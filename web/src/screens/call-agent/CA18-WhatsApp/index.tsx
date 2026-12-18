@@ -1,149 +1,211 @@
-import { useState } from 'react';
-import { MediaPreview } from './MediaPreview';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
-import { SelectField, TextField } from '../../../components/fields/TextField';
+import { SelectField } from '../../../components/fields/TextField';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
-import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
+import { useLiveEvent } from '../../../lib/live/liveChannel';
+import { formatDateTimeIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
 import {
   seedRegistrationDraft,
-  useConversationAction,
   useConversations,
   useLeadAction,
   useReferralLeads,
   useWhatsAppOverview,
-  useThread,
   useCallById,
   useRegistrationPrefill,
-  type BotDetails,
   type ConversationRow,
-  type LinkKind,
+  type ListFilter,
   type ReferralLeadRow,
-  type Thread,
 } from './api';
+import { ThreadPanel } from './ChatPane';
+import { Avatar, Ticks } from './Parts';
+import { isSeniorRole, last4, listTime, recordToCall, waitedText } from './helpers';
 import './whatsapp.css';
 
+export { chatTime, waitedText } from './helpers';
+
 type Tab = 'open' | 'closed' | 'leads';
+/** The chips above the list: the server filters; "closed" is the closed list and "leads" the partner leads tab. */
+type Chip = ListFilter | 'closed' | 'leads';
 
-/** The number as shown in the inbox: whole for staff allowed it (owner, 17 Dec 2026), else the last 4 the server sent. */
-const last4 = (phone: string) => (phone.replace(/\D/g, '').length >= 10 ? phone : `···${phone.replace(/\D/g, '').slice(-4)}`);
+const LIST_FILTERS: readonly ListFilter[] = ['all', 'unread', 'waiting', 'mine', 'unassigned'];
 
-/** A registered person is called through their record (consent and calling window checks on the server). */
-function recordToCall(e: unknown): { subjectType: 'job_seeker' | 'business' | 'referral'; subjectId: string } | null {
-  if (!isApiError(e)) return null;
-  const d = e.details as { code?: string; subjectType?: string; subjectId?: string } | undefined;
-  if (d?.code !== 'USE_RECORD_CALL' || !d.subjectId) return null;
-  if (d.subjectType !== 'job_seeker' && d.subjectType !== 'business' && d.subjectType !== 'referral') return null;
-  return { subjectType: d.subjectType, subjectId: d.subjectId };
+/** The text typed in the search box, settled for 300 ms before it goes to the server. */
+function useDebounced(value: string, ms: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
 }
 
 /**
- * WhatsApp tab of the call agent console (Master Guide rev 202, 21 Nov; no
- * design file — built like CA10 with a list and a thread). Every message
- * people send Laboura on WhatsApp is a lead the software assigns like a missed
- * call: the agent answers inside the 24-hour window (templates after), uses the
- * quick buttons (call, send a link, register) and closes it with an outcome.
- * The "Partner leads" tab lists leads referral partners sent.
+ * WhatsApp tab of the call agent console (Master Guide rev 202, 21 Nov). Inbox v2 (owner, 18 Dec
+ * 2026): built like WhatsApp Web, a list of chats on the left (search, filter chips, unread badges,
+ * ticks) and the chat on the right, with every Laboura action in a drawer. Every message people
+ * send Laboura on WhatsApp is a lead the software assigns like a missed call: the agent answers
+ * inside the 24-hour window (templates after), uses the quick buttons (call, send a link, register)
+ * and closes it with an outcome. The "Partner leads" chip lists leads referral partners sent.
  *
- * Seniors (owner decision 1 Dec): the CEO (every chat), Managers and Team Leads
- * (their tree plus the unassigned) open the same screen. They reply, send links
- * and templates and close chats; a reply keeps the chat with its agent and shows
- * the senior's name. They don't take or call (call agent only): they reassign to
- * one of their call agents instead. Partner leads: seniors see who has each open lead and give it to an agent (5 Dec).
+ * Seniors (owner decision 1 Dec): the CEO (every chat), Managers and Team Leads (their tree plus the
+ * unassigned) open the same screen. They reply, send links and templates and close chats; a reply
+ * keeps the chat with its agent and shows the senior's name. They don't take or call (call agent
+ * only): they reassign to one of their call agents instead. Partner leads: seniors see who has each
+ * open lead and give it to an agent (5 Dec).
  */
-const isSeniorRole = (role: string | undefined) => role === 'ceo' || role === 'manager' || role === 'team_lead';
 export default function WhatsAppTab() {
   const t = useT();
   const { session } = useAuth();
+  const client = useQueryClient();
   const senior = isSeniorRole(session?.staff.role);
   // 5 Dec (Team Lead plan S-10): seniors see Partner leads too, to give a waiting lead to an agent
   // (the "partner lead waiting" bell opens this tab).
-  const tabs: readonly Tab[] = ['open', 'closed', 'leads'];
   const [params, setParams] = useSearchParams();
-  const tab = (tabs.includes((params.get('tab') ?? '') as Tab) ? params.get('tab') : 'open') as Tab;
+  const tab = (['open', 'closed', 'leads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'open') as Tab;
+  const rawFilter = params.get('f') as ListFilter | null;
+  const filter: ListFilter = rawFilter && LIST_FILTERS.includes(rawFilter) && (senior || (rawFilter !== 'mine' && rawFilter !== 'unassigned')) ? rawFilter : 'all';
+  const chip: Chip = tab === 'leads' ? 'leads' : tab === 'closed' ? 'closed' : filter;
   const selected = params.get('c');
-  const select = (next: { tab?: Tab; c?: string | null }) => {
+  const select = (next: { tab?: Tab; f?: ListFilter; c?: string | null }) => {
     const p = new URLSearchParams(params);
     if (next.tab) p.set('tab', next.tab);
+    if (next.f) {
+      if (next.f === 'all') p.delete('f');
+      else p.set('f', next.f);
+    }
     if (next.c === null) p.delete('c');
     else if (next.c) p.set('c', next.c);
     setParams(p, { replace: true });
   };
+  const pickChip = (next: Chip) => {
+    if (next === 'closed' || next === 'leads') select({ tab: next, f: 'all', c: null });
+    else select({ tab: 'open', f: next, c: null });
+  };
+  const chips: readonly Chip[] = senior ? ['all', 'unread', 'waiting', 'mine', 'unassigned', 'closed', 'leads'] : ['all', 'unread', 'waiting', 'closed', 'leads'];
+
+  const [search, setSearch] = useState('');
+  const settled = useDebounced(search.trim(), 300);
+  const q = settled.length >= 2 ? settled : '';
+
+  // Live: a new message or a change in a chat refreshes the list and the open chat. Polling stays as backup.
+  useLiveEvent('whatsapp_message', () => void client.invalidateQueries({ queryKey: ['whatsapp'] }));
+  useLiveEvent('whatsapp_update', () => void client.invalidateQueries({ queryKey: ['whatsapp'] }));
+
+  const leads = tab === 'leads';
   return (
     <div className="lb-page lb-ca">
       <TopBar icon="callCenter" iconTone="good" title={t('wa.title')} subtitle={t(senior ? 'wa.subSenior' : 'wa.sub')} />
-      <div className="wa-tabs" role="tablist" aria-label={t('wa.title')}>
-        {tabs.map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`wa-tab${tab === key ? ' on' : ''}`} onClick={() => select({ tab: key, c: null })}>
-            {t(`wa.tab.${key}` as MessageKey)}
-          </button>
-        ))}
+      <div className={`wa-app${selected && !leads ? ' has-thread' : ''}${leads ? ' leads' : ''}`}>
+        <div className="card wa-list">
+          <div className="wa-list-head">
+            {!leads && (
+              <input
+                type="search"
+                className="wa-search"
+                aria-label={t('wa.search')}
+                placeholder={t('wa.search')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )}
+            <div className="wa-chips" role="tablist" aria-label={t('wa.title')}>
+              {chips.map((key) => (
+                <button key={key} type="button" role="tab" aria-selected={chip === key} className={`wa-chip${chip === key ? ' on' : ''}`} onClick={() => pickChip(key)}>
+                  {t(`wa.filter.${key}` as MessageKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+          {leads ? <PartnerLeads senior={senior} /> : <ConversationRows status={tab === 'closed' ? 'closed' : 'open'} filter={filter} q={q} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
+        </div>
+        {!leads && (
+          <div className="wa-right">
+            {selected ? <ThreadPanel id={selected} onBack={() => select({ c: null })} senior={senior} /> : <div className="card wa-pick"><span className="wa-pick-icon" aria-hidden="true">💬</span><p className="sub">{t('wa.pick')}</p></div>}
+          </div>
+        )}
       </div>
-      {tab === 'leads' ? <PartnerLeads senior={senior} /> : <Conversations status={tab} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
     </div>
   );
 }
 
-function Conversations({ status, selected, onSelect, senior }: { status: 'open' | 'closed'; selected: string | null; onSelect: (id: string | null) => void; senior: boolean }) {
+function ConversationRows({ status, filter, q, selected, onSelect, senior }: { status: 'open' | 'closed'; filter: ListFilter; q: string; selected: string | null; onSelect: (id: string | null) => void; senior: boolean }) {
   const t = useT();
-  const list = useConversations(status);
-  const rows = list.data?.rows ?? [];
+  const list = useConversations(status, status === 'closed' ? 'all' : filter, q);
+  const rows = (list.data?.pages ?? []).flatMap((p) => p.rows);
   const now = useNow(60_000);
+  const more = () => {
+    if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+  };
   return (
-    <div className={`wa-grid${selected ? ' has-thread' : ''}`}>
-      <div className="card wa-list" style={{ padding: 0 }}>
-        {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
-        {!list.data && !list.error && <SkeletonCard height={240} />}
-        {list.data && rows.length === 0 && <EmptyState emoji="💬" title={t(status === 'open' ? (senior ? 'wa.emptySenior' : 'wa.empty') : 'wa.emptyClosed')} />}
-        <ul className="wa-rows">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <button type="button" className={`wa-row${selected === r.id ? ' on' : ''}`} onClick={() => onSelect(r.id)} aria-current={selected === r.id || undefined}>
-                <span className="wa-row-top">
-                  <span className="nm">{r.name ?? t('wa.newContact', { last4: last4(r.phone) })}</span>
-                  {r.lastMessage && <span className="sub">{chatTime(r.lastMessage.at, now)}</span>}
-                </span>
-                <span className="wa-row-tags">
-                  {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
-                  <RowStatus row={r} />
-                  {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
-                </span>
-                {r.lastMessage && <span className="sub wa-preview">{r.lastMessage.direction === 'out' ? '↩ ' : ''}{r.lastMessage.text}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="wa-thread-col">
-        {selected ? <ThreadPanel id={selected} onBack={() => onSelect(null)} senior={senior} /> : <div className="card wa-pick"><p className="sub">{t('wa.pick')}</p></div>}
-      </div>
+    <div
+      className="wa-rows-scroll"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) more();
+      }}
+    >
+      {list.error && !list.data && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {!list.data && !list.error && <SkeletonCard height={240} />}
+      {list.data && rows.length === 0 && (
+        <EmptyState emoji="💬" title={q ? t('wa.noMatches') : filter !== 'all' && status === 'open' ? t('wa.noMatches') : t(status === 'open' ? (senior ? 'wa.emptySenior' : 'wa.empty') : 'wa.emptyClosed')} />
+      )}
+      <ul className="wa-rows">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <ChatRow row={r} selected={selected === r.id} onSelect={() => onSelect(r.id)} now={now} senior={senior} />
+          </li>
+        ))}
+      </ul>
+      {list.hasNextPage && (
+        <div className="wa-more">
+          <button type="button" className="wa-link-btn" disabled={list.isFetchingNextPage} onClick={more}>{list.isFetchingNextPage ? t('wa.loadingMore') : t('wa.loadMore')}</button>
+        </div>
+      )}
     </div>
   );
 }
 
-/** C2-25: today's messages show the time; older ones the date too ("1 Dec 00:15"). */
-export function chatTime(at: string, now: Date): string {
-  return istDateKey(at) === istDateKey(now) ? formatTimeIST(at) : formatDateTimeIST(at);
-}
-
-/** C2-25: how long the person has waited, from their last unanswered message ("12 min", "3 h 5 min", "4 days"). */
-export function waitedText(since: string | null, now: Date): string | null {
-  if (!since) return null;
-  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 60000));
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
-  const days = Math.floor(minutes / (24 * 60));
-  return `${days} ${days === 1 ? 'day' : 'days'}`;
+function ChatRow({ row: r, selected, onSelect, now, senior }: { row: ConversationRow; selected: boolean; onSelect: () => void; now: Date; senior: boolean }) {
+  const t = useT();
+  const name = r.displayName ?? r.name ?? t('wa.newContact', { last4: last4(r.phone) });
+  const at = r.lastMessageAt ?? r.lastMessage?.at ?? null;
+  const unread = r.unreadCount ?? 0;
+  return (
+    <button type="button" className={`wa-row${selected ? ' on' : ''}`} onClick={onSelect} aria-current={selected || undefined}>
+      <Avatar name={name} initials={r.initials} />
+      <span className="wa-row-main">
+        <span className="wa-row-top">
+          <span className="nm">{name}</span>
+          {at && <span className={`wa-time${unread > 0 ? ' unread' : ''}`}>{listTime(at, now, t('wa.yesterday'))}</span>}
+        </span>
+        <span className="wa-row-mid">
+          <span className="wa-preview">
+            {r.lastMessage?.direction === 'out' && (r.lastMessage.status ? <Ticks status={r.lastMessage.status} /> : '↩ ')}
+            {r.lastMessage?.text}
+          </span>
+          {unread > 0 && <span className="wa-badge" role="img" aria-label={t('wa.unreadCount', { n: unread })}>{unread > 99 ? '99+' : unread}</span>}
+        </span>
+        <span className="wa-row-tags">
+          {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
+          {r.ad && <span className="tag tc wa-ad">{r.ad.headline ?? t('wa.fromAd')}</span>}
+          <RowStatus row={r} />
+          {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
+        </span>
+      </span>
+    </button>
+  );
 }
 
 function RowStatus({ row }: { row: ConversationRow }) {
@@ -162,284 +224,6 @@ function RowStatus({ row }: { row: ConversationRow }) {
     );
   }
   return <span className="tag tg">{t('wa.answered')}</span>;
-}
-
-function ThreadPanel({ id, onBack, senior }: { id: string; onBack: () => void; senior: boolean }) {
-  const t = useT();
-  const thread = useThread(id);
-  if (thread.error) return <div className="card"><ErrorState error={thread.error} onRetry={() => void thread.refetch()} /></div>;
-  if (!thread.data) return <SkeletonCard height={320} />;
-  return <ThreadView key={thread.data.id} thread={thread.data} onBack={onBack} backLabel={t('wa.backToList')} senior={senior} />;
-}
-
-/** "Details from the bot": what a new person answered the WhatsApp details bot, so the agent knows who they are before calling. */
-function BotDetailsCard({ details: d }: { details: BotDetails }) {
-  const t = useT();
-  const rows: Array<[string, string | null]> = [
-    [t('wa.botCard.lookingFor'), d.lookingFor ? t(`wa.botCard.${d.lookingFor}` as MessageKey) : null],
-    [t('wa.botCard.name'), d.name],
-    [t(d.lookingFor === 'staff' ? 'wa.botCard.business' : 'wa.botCard.work'), d.workOrBusiness],
-    [t('wa.botCard.staffNeeded'), d.staffNeeded],
-    [t('wa.botCard.area'), d.area],
-  ];
-  return (
-    <section className="wa-botcard" aria-label={t('wa.botCard.title')}>
-      <div className="lbl">{t('wa.botCard.title')}</div>
-      <dl>
-        {rows.filter(([, value]) => value).map(([label, value]) => (
-          <div key={label} style={{ display: 'contents' }}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {!d.finished && <p className="sub">{t('wa.botCard.asking')}</p>}
-    </section>
-  );
-}
-
-/** The profile page of the linked person: the call agent's CA04, or the senior portals' own profile screens. */
-const SENIOR_PROFILE: Record<'job_seeker' | 'business' | 'referral', string> = {
-  job_seeker: 'C-JobSeeker',
-  business: 'C-Business',
-  referral: 'C-Partner',
-};
-
-function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; onBack: () => void; backLabel: string; senior: boolean }) {
-  const t = useT();
-  const toast = useToast();
-  const to = useScreenPath();
-  const navigate = useNavigate();
-  const { session } = useAuth();
-  const { call, placing } = useCallActions();
-  const [text, setText] = useState('');
-  const [template, setTemplate] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const [note, setNote] = useState('');
-  const [code, setCode] = useState('');
-  const reply = useConversationAction<{ text: string }>(c.id, 'reply');
-  const sendTemplate = useConversationAction<{ template: string }>(c.id, 'template');
-  const sendLink = useConversationAction<{ kind: LinkKind }, { sentBy: 'whatsapp' | 'sms' }>(c.id, 'send-link');
-  const close = useConversationAction<{ outcome: string; note: string }>(c.id, 'outcome');
-  const link = useConversationAction<{ code: string }>(c.id, 'link');
-  const take = useConversationAction<Record<string, never>>(c.id, 'take');
-  const callNew = useCallById((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/call`);
-  const prefill = useRegistrationPrefill((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/registration-prefill`);
-  const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
-  const name = c.person?.name ?? c.profileName ?? t('wa.newContact', { last4: last4(c.phone) });
-
-  const register = (screen: 'CA08-Register' | 'CA13-BusinessLead' | 'CA15-RegisterReferral') => {
-    const form = screen === 'CA08-Register' ? 'job-seeker' : screen === 'CA13-BusinessLead' ? 'business' : 'referral';
-    prefill.mutate(c.id, {
-      onSuccess: (p) => {
-        // The number stays on the server: the form gets the name, "heard from" and a prefill reference only.
-        // 16 Dec 2026: what the person told the details bot goes in too (a business: its name and the contact's name).
-        const values = form === 'business' && p.businessName
-          ? { name: p.name, contactName: p.name, boardName: p.businessName, heardFrom: p.heardFrom, prefillRef: p.prefillRef }
-          : { name: p.name, heardFrom: p.heardFrom, prefillRef: p.prefillRef };
-        seedRegistrationDraft(form, session?.staff.id, values);
-        toast.success(t('wa.registerNote', { phone: p.maskedPhone }));
-        navigate(to(screen));
-      },
-      onError: fail,
-    });
-  };
-
-  return (
-    <div className="card wa-thread">
-      <div className="wa-thread-head">
-        <button type="button" className="wa-back" onClick={onBack}>← {backLabel}</button>
-        <div>
-          <div className="nm">{name}</div>
-          <div className="sub">
-            {c.person ? (
-              <Link to={senior ? to(SENIOR_PROFILE[c.person.type], { id: c.person.id }) : to('CA04-Profile', { id: c.person.code })}>{t('wa.openProfile', { code: c.person.code })}</Link>
-            ) : (
-              <span className="tag tc">{t('wa.new')}</span>
-            )}
-            {' · '}
-            {c.phone}
-            {' · '}
-            {c.assignedTo ? t('wa.with', { name: c.assignedTo.name }) : t('wa.unassigned')}
-          </div>
-        </div>
-        {c.canTake && (
-          <Button variant="primary" className="lb-ca-small" loading={take.isPending} onClick={() => take.mutate({}, { onSuccess: () => toast.success(t('wa.taken')), onError: fail })}>
-            {t('wa.take')}
-          </Button>
-        )}
-      </div>
-
-      {senior && c.status === 'open' && <Reassign conversationId={c.id} current={c.assignedTo?.id ?? null} />}
-
-      {c.botDetails && <BotDetailsCard details={c.botDetails} />}
-
-      <ol className="wa-messages" aria-label={name}>
-        {c.messages.map((m) => (
-          <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}${m.kind === 'bot' ? ' bot' : ''}`}>
-            <span className="wa-bubble">
-              {m.text}
-              {m.media ? <MediaPreview message={m} /> : null}
-            </span>
-            <span className="sub">
-              {m.kind === 'auto' ? t('wa.auto') : m.kind === 'bot' ? t('wa.bot') : m.by ? t('wa.by', { name: m.by }) : ''} {formatDateTimeIST(m.at)}
-              {m.status === 'failed' && <strong className="wa-failed"> · {t('wa.failed')}</strong>}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      {c.status === 'closed' && (
-        <p className="ok">{t('wa.closedAs', { outcome: c.outcome ? t(`wa.outcome.${c.outcome}` as MessageKey) : '' })}{c.outcomeNote ? ` · ${c.outcomeNote}` : ''}</p>
-      )}
-
-      {c.canAct && (
-        <>
-          {c.windowOpen ? (
-            <form
-              className="wa-reply"
-              onSubmit={(e) => {
-                e.preventDefault();
-                reply.mutate({ text }, { onSuccess: () => { setText(''); toast.success(t('wa.sent')); }, onError: fail });
-              }}
-            >
-              <TextField label={t('wa.replyLabel')} value={text} onChange={setText} placeholder={t('wa.replyPlaceholder')} maxLength={1000} />
-              <Button type="submit" variant="primary" loading={reply.isPending} disabled={!text.trim()}>{t('wa.send')}</Button>
-              {c.windowEndsAt && <p className="sub">{t('wa.windowOpen', { time: formatDateTimeIST(c.windowEndsAt) })}</p>}
-            </form>
-          ) : (
-            <div className="wa-reply">
-              <p className="warn">{t('wa.windowClosed')}</p>
-              <SelectField label={t('wa.templateLabel')} value={template} onChange={(v) => setTemplate(v)} options={c.templates.map((x) => ({ value: x.name, label: x.label }))} />
-              {template && <p className="sub">{c.templates.find((x) => x.name === template)?.text}</p>}
-              <Button variant="primary" disabled={!template} loading={sendTemplate.isPending} onClick={() => sendTemplate.mutate({ template }, { onSuccess: () => { setTemplate(''); toast.success(t('wa.sent')); }, onError: fail })}>
-                {t('wa.sendTemplate')}
-              </Button>
-            </div>
-          )}
-
-          <div className="wa-section">
-            <div className="lbl">{t('wa.quick')}</div>
-            <div className="lb-ca-actions">
-              {senior ? null : c.person ? (
-                <Button className="lb-ca-small" disabled={placing} onClick={() => call({ subjectType: c.person!.type, subjectId: c.person!.id, purpose: 'general' })}>
-                  📞 {t('wa.callNow')}
-                </Button>
-              ) : (
-                <Button
-                  className="lb-ca-small"
-                  loading={callNew.isPending}
-                  onClick={() =>
-                    callNew.mutate(c.id, {
-                      onSuccess: () => toast.success(t('wa.calling')),
-                      onError: (e) => {
-                        const record = recordToCall(e);
-                        if (record) call({ ...record, purpose: 'general' });
-                        else fail(e);
-                      },
-                    })
-                  }
-                >
-                  📞 {t('wa.callNow')}
-                </Button>
-              )}
-              {(['registration', 'agreement', 'referral_terms'] as const).filter((k) => c.links[k]).map((k) => (
-                <Button
-                  key={k}
-                  className="lb-ca-small"
-                  loading={sendLink.isPending}
-                  onClick={() => sendLink.mutate({ kind: k }, { onSuccess: (res) => toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp')), onError: fail })}
-                >
-                  {t(`wa.sendLink.${k}` as MessageKey)}
-                </Button>
-              ))}
-            </div>
-            {!c.person && (
-              <>
-                {!senior && (
-                  <div className="lb-ca-actions" style={{ marginTop: 8 }}>
-                    <span className="sub">{t('wa.register')}</span>
-                    <Button className="lb-ca-small" onClick={() => register('CA08-Register')}>{t('wa.register.seeker')}</Button>
-                    <Button className="lb-ca-small" onClick={() => register('CA13-BusinessLead')}>{t('wa.register.business')}</Button>
-                    <Button className="lb-ca-small" onClick={() => register('CA15-RegisterReferral')}>{t('wa.register.partner')}</Button>
-                  </div>
-                )}
-                <form
-                  className="wa-inline"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    link.mutate({ code }, { onSuccess: () => { toast.success(t('wa.linked', { code: code.toUpperCase() })); setCode(''); }, onError: fail });
-                  }}
-                >
-                  <TextField label={t('wa.linkRecordLabel')} value={code} onChange={setCode} maxLength={20} />
-                  <Button type="submit" className="lb-ca-small" disabled={code.trim().length < 4} loading={link.isPending}>{t('wa.link')}</Button>
-                </form>
-              </>
-            )}
-          </div>
-
-          <form
-            className="wa-section wa-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              close.mutate({ outcome, note }, { onSuccess: () => { toast.success(t('wa.closedToast')); setOutcome(''); setNote(''); }, onError: fail });
-            }}
-          >
-            <SelectField label={t('wa.outcome')} value={outcome} onChange={(v) => setOutcome(v)} options={c.outcomes.map((o) => ({ value: o, label: t(`wa.outcome.${o}` as MessageKey) }))} />
-            <TextField label={t('wa.outcomeNote')} value={note} onChange={setNote} maxLength={500} />
-            <Button type="submit" disabled={!outcome} loading={close.isPending}>{t('wa.close')}</Button>
-          </form>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Seniors hand a chat to one of their call agents (on shift first). The server checks the agent is in their tree. */
-function Reassign({ conversationId, current }: { conversationId: string; current: string | null }) {
-  const t = useT();
-  const toast = useToast();
-  const overview = useWhatsAppOverview(true);
-  const assign = useConversationAction<{ staffId: string }, { assigned: boolean; staffCode: string }>(conversationId, 'assign');
-  const [staffId, setStaffId] = useState('');
-  const agents = [...(overview.data?.agents ?? [])]
-    .filter((a) => a.id !== current)
-    .sort((a, b) => Number(b.onShift) - Number(a.onShift) || a.open - b.open || a.name.localeCompare(b.name));
-  // B6 (5 Dec): with one call agent in the team who already has the chat, say so (not "no call agents").
-  const holder = overview.data?.agents.find((a) => a.id === current);
-  if (overview.data && agents.length === 0) {
-    return <p className="sub wa-section">{holder ? t('wa.onlyAgentHasIt', { name: holder.name }) : t('wa.noAgents')}</p>;
-  }
-  return (
-    <form
-      className="wa-section wa-inline"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const agent = agents.find((a) => a.id === staffId);
-        assign.mutate(
-          { staffId },
-          {
-            onSuccess: () => {
-              toast.success(t('wa.reassigned', { name: agent?.name ?? '' }));
-              setStaffId('');
-            },
-            onError: (err) => toast.error(isApiError(err) ? err.message : t('error.server')),
-          },
-        );
-      }}
-    >
-      <SelectField
-        label={t('wa.reassignLabel')}
-        value={staffId}
-        onChange={(v) => setStaffId(v)}
-        options={agents.map((a) => ({
-          value: a.id,
-          label: t('wa.agentOption', { name: a.name, code: a.code, state: t(a.onShift ? 'wa.onShift' : 'wa.offShift'), open: a.open }),
-        }))}
-      />
-      <Button type="submit" className="lb-ca-small" disabled={!staffId} loading={assign.isPending}>{t('wa.reassign')}</Button>
-    </form>
-  );
 }
 
 /** A senior's view of a partner lead: who has it, and give it to one of their call agents (the server checks the tree). */
@@ -507,7 +291,7 @@ function PartnerLeads({ senior = false }: { senior?: boolean }) {
   const leads = useReferralLeads();
   const rows = (leads.data?.rows ?? []).filter((r) => r.status === 'open');
   return (
-    <div className="card" style={{ padding: 0 }}>
+    <div className="wa-rows-scroll">
       {leads.error && <ErrorState error={leads.error} onRetry={() => void leads.refetch()} />}
       {!leads.data && !leads.error && <SkeletonCard height={200} />}
       {leads.data && rows.length === 0 && <EmptyState emoji="🤝" title={t('wa.leads.empty')} />}

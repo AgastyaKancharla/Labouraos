@@ -85,4 +85,23 @@ describe('Team Lead WhatsApp widget (rev 202)', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Assign' })[1]!);
     await waitFor(() => expect(api.calls('POST /referral-leads/l1/assign')[0]!.body).toEqual({ staffId: 'a2' }));
   });
+  it('inbox v2 (18 Dec 2026): shows chats from ads today and each agent\'s first reply time when the server sends them', async () => {
+    mockApi({
+      'GET /whatsapp/overview': {
+        open: 1, waiting: 0, waitingOver15: 0, unassigned: 0, closedLast24h: 0, referralLeadsOpen: 0, referralLeadsUnassigned: 0, onShift: 1, adsToday: 37,
+        agents: [
+          { id: 'a1', code: 'CA-00002', name: 'Kavya', onShift: true, open: 1, waiting: 0, firstReplyMinutesToday: 4 },
+          { id: 'a2', code: 'CA-00003', name: 'Arun', onShift: true, open: 0, waiting: 0, firstReplyMinutesToday: null },
+        ],
+        waitingList: [],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<WhatsAppOverview />, { portal: 'team-lead', path: '/team-lead' });
+    expect(await screen.findByText('37 from ads today')).toBeInTheDocument();
+    const table = screen.getByTestId('first-reply-today');
+    expect(table).toHaveTextContent('Kavya');
+    expect(table).toHaveTextContent('4 min');
+    expect(table).not.toHaveTextContent('Arun');
+  });
 });

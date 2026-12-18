@@ -21,8 +21,12 @@ export interface WhatsAppOverviewData {
   onShift: number;
   /** Items the owner's shift left untouched for 2 working hours (#325). They never move by themselves; the Team Lead hands them over. */
   waitingTooLong?: number;
+  /** Inbox v2 (18 Dec 2026): chats that came from a Meta ad today. */
+  adsToday?: number;
   agents: Array<{
     id: string; code: string; name: string; onShift: boolean; open: number; waiting: number;
+    /** Minutes from the person's first message to the agent's first reply, average of today's chats. */
+    firstReplyMinutesToday?: number | null;
     waitingItems?: Array<{ kind: 'conversation' | 'referral_lead'; id: string; name: string; waitingSince: string; waitingTooLongAt: string | null }>;
   }>;
   waitingList: Array<{ id: string; name: string; waitingWorkMinutes: number; waitingSince: string; assignedTo: { id: string; code: string; name: string } | null }>;
@@ -76,8 +80,30 @@ export function WhatsAppOverview() {
             {d.waitingOver15 > 0 && <StatusPill tone="danger">{d.waitingOver15} over 15 min</StatusPill>}
             {tooLong.length > 0 && <StatusPill tone="danger">{tooLong.length} waiting too long (2 hours)</StatusPill>}
             {d.unassigned > 0 && <StatusPill tone="danger">{d.unassigned} not assigned</StatusPill>}
+            {d.adsToday !== undefined && <StatusPill tone="muted">{d.adsToday} from ads today</StatusPill>}
             <StatusPill tone="muted">{d.referralLeadsOpen} partner leads open{d.referralLeadsUnassigned ? ` (${d.referralLeadsUnassigned} not assigned)` : ''}</StatusPill>
           </div>
+          {d.agents.some((a) => a.firstReplyMinutesToday != null) && (
+            <div className="scrollx" style={{ marginBottom: 12 }} data-testid="first-reply-today">
+              <table>
+                <caption className="sr-only">Average first reply time today, per call agent</caption>
+                <thead>
+                  <tr>
+                    <th>Call agent</th>
+                    <th>First reply today</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.agents.filter((a) => a.firstReplyMinutesToday != null).map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.name}</td>
+                      <td>{a.firstReplyMinutesToday} min</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {tooLong.length > 0 && (
             <div className="scrollx" style={{ marginBottom: 12 }} data-testid="waiting-too-long">
               <table>
