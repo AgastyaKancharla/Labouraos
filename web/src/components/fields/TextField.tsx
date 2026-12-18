@@ -118,7 +118,7 @@ export function SelectField<V extends string>({
               onOther={(otherValue !== undefined || otherLabel) && onOtherText ? onOtherText : undefined}
               otherLabel={otherLabel}
               selectedLabel={
-                otherValue !== undefined && value === otherValue ? otherText?.trim() ?? '' : selected ? selected.label : ''
+                otherValue !== undefined && value === otherValue ? otherText?.trim() || (selected?.label ?? '') : selected ? selected.label : ''
               }
               placeholder={placeholder ?? t('form.select.placeholder')}
               invalid={invalid}

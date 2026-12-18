@@ -11,6 +11,7 @@ export const visit22En = {
   'reg.biz.legalSame': 'Same as the shop name',
   'reg.addr.findLabel': 'Find the address: type it or paste a Google Maps link',
   'reg.addr.find': 'Find on the map',
+  'reg.addr.findPlaceholder': 'Type the shop address, or paste a Google Maps link',
   'reg.addr.finding': 'Finding…',
   'reg.addr.check': 'Is this the shop? Check the pin and the address.',
   'reg.addr.use': 'Yes, fill the address',

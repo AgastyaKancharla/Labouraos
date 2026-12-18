@@ -127,7 +127,8 @@ export function nextInTurn(candidates: string[], lastGiven: Map<string, Date | n
 /** Active, unlocked call agents, by staff code: who a missed call goes to in turn when nobody is logged in. */
 export async function activeCallAgents(prisma: PrismaService, now: Date): Promise<string[]> {
   const staff = await prisma.staff.findMany({
-    where: { role: 'call_agent', status: 'active', lockedByStaffId: null, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+    // Owner, 18 Dec 2026: an owner account (no calling phone) never gets missed calls handed to it.
+    where: { role: 'call_agent', status: 'active', isOwnerAccount: false, lockedByStaffId: null, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
     select: { id: true },
     orderBy: { code: 'asc' },
   });

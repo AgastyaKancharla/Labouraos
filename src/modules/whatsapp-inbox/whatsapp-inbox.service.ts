@@ -67,7 +67,7 @@ export const ESCALATED_NOTIFICATION_KIND = 'whatsapp_escalated' as const;
 export const LEAD_ESCALATED_NOTIFICATION_KIND = 'referral_lead_escalated' as const;
 export const REFERRAL_LEAD_SUBJECT = 'referral_lead';
 /** "Send on WhatsApp": live links one person may get in 24 hours. */
-export const WHATSAPP_LINKS_PER_DAY = 3;
+export const WHATSAPP_LINKS_PER_DAY = 12; // Owner, 18 Dec 2026: "links sent … change it to 1–12" (was 3).
 /** The typing indicator goes to Meta at most this often per chat. */
 export const TYPING_GAP_MS = 20_000;
 

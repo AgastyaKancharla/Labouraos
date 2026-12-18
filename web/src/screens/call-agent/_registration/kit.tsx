@@ -355,11 +355,13 @@ function UncheckedMobile({
 }) {
   useUncheckedMobile(linkTarget(value.mobile, whatsapp), value, onChange);
   if (codeOnly) return null;
+  // Owner, 18 Dec 2026 ("below that mobile number, full white space"): the number and the WhatsApp question sit in the
+  // form's row beside the name, not on a row of their own.
   return (
-    <div className="reg-full">
+    <>
       <MobileField label={label} value={value.mobile} onChange={(mobile) => onChange({ mobile, requestId: null, verifiedAt: null, proof: null })} required error={error} />
       {whatsappField}
-    </div>
+    </>
   );
 }
 
@@ -476,6 +478,8 @@ export function PlaceFields({
   const [finding, setFinding] = useState(false);
   // The area name the pin filled in, so a later pin can replace it (never one the agent picked).
   const [autoArea, setAutoArea] = useState<string | null>(null);
+  // The pin the PIN code placed (not one the agent set): a corrected PIN code moves it again.
+  const [autoPin, setAutoPin] = useState(false);
   const areas = options.data?.areas ?? [];
   // Owner, 18 Dec 2026: a missing area is added from the form ("+ Add area").
   const addArea = useAddArea();
@@ -493,6 +497,7 @@ export function PlaceFields({
         ? t('reg.area.noneNear', { distance: distanceText(maxMeters) })
         : undefined;
   const placePin = (pin: { latitude: number; longitude: number }, lookedUpPincode?: string | null) => {
+    setAutoPin(false);
     // The lookup's PIN code fills an empty one only; a PIN code already typed stays.
     const base = lookedUpPincode && !value.pincode ? { ...value, pincode: lookedUpPincode } : value;
     if (!areaFromPin) return onChange({ ...base, ...pin });
@@ -534,6 +539,7 @@ export function PlaceFields({
         onChange={(area) => {
           const found = areas.find((a) => a.name === area);
           setAutoArea(null);
+          setAutoPin(false);
           // A business keeps its own map pin; other forms start the pin at the area's centre.
           const keepPin = areaFromPin && hasPin;
           onChange({
@@ -572,8 +578,12 @@ export function PlaceFields({
         onChange={(pincode) => {
           // Owner, 18 Dec 2026 ("set pin is not working"): with no pin yet, a full PIN code places the pin at the middle
           // of the listed areas with that PIN code, so a new area never needs the map search.
-          const centre = !hasPin ? centreOfPincode(areas, pincode) : null;
-          onChange(centre ? { ...value, pincode, ...centre } : { ...value, pincode });
+          if (hasPin && !autoPin) return onChange({ ...value, pincode });
+          const centre = centreOfPincode(areas, pincode);
+          setAutoPin(Boolean(centre));
+          if (centre) return onChange({ ...value, pincode, ...centre });
+          // A PIN code placed the pin earlier and the new one matches no listed area: the old point no longer fits.
+          onChange(hasPin ? { ...value, pincode, latitude: null, longitude: null } : { ...value, pincode });
         }}
         resolvedLabel={city ?? undefined}
         error={errors?.pincode}
@@ -956,7 +966,10 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
   };
   return (
     <div className="fld reg-addr-finder" data-testid="address-finder">
+      {/* Owner, 18 Dec 2026 ("address has become one headache"): the box and its Find button on one line; the example is
+          a plain hint, never text that looks already typed in. */}
       <form
+        className="reg-addr-line"
         onSubmit={(e) => {
           e.preventDefault();
           void find();
@@ -971,9 +984,14 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
             setError(null);
           }}
           error={error ?? undefined}
-          placeholder={t('reg.pin.findPlaceholder')}
+          placeholder={t('reg.addr.findPlaceholder')}
           autoComplete="off"
         />
+        {!found && (
+          <Button type="submit" loading={busy}>
+            📍 {busy ? t('reg.addr.finding') : t('reg.addr.find')}
+          </Button>
+        )}
       </form>
       {found ? (
         <div className="lb-pin-confirm" data-testid="address-preview">
@@ -989,11 +1007,7 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
             </Button>
           </div>
         </div>
-      ) : (
-        <Button onClick={() => void find()} loading={busy}>
-          📍 {busy ? t('reg.addr.finding') : t('reg.addr.find')}
-        </Button>
-      )}
+      ) : null}
       {note ? (
         <span className="sub" role="status" data-testid="address-filled">
           {note}

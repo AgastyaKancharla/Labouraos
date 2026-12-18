@@ -465,6 +465,7 @@ export const en = {
   "form.select.useTyped": "Use “{text}” (new)",
   "form.select.addTrade": "+ Add trade “{text}”",
   "form.select.addArea": "+ Add area “{text}”",
+  "form.select.addBusinessType": "+ Add type “{text}”",
   "form.select.adding": "Adding…",
   "auth.signIn.title": "Staff sign in",
   "auth.staffCode": "Staff code",

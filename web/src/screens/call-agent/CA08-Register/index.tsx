@@ -236,17 +236,16 @@ export default function RegisterJobSeeker() {
           <SectionHead n={1} title={t('reg.js.basics')} />
           <div className="fg">
             <TextField label={t('reg.js.fullName')} hint={t('reg.js.fullNameHint')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} autoComplete="off" />
-            <div className="reg-full">
-              <MobileField
-                value={mobile.mobile}
-                onChange={(next) => {
-                  setMobile({ mobile: next, requestId: null, verifiedAt: null });
-                  set('mobile', next);
-                }}
-                required
-                hint={mobile.requestId ? t(noCode ? 'proof.formChecked' : 'reg.checkMobile.checked') : t(noCode ? 'proof.formHint' : 'reg.checkMobile.below')}
-              />
-            </div>
+            {/* Owner, 18 Dec 2026 ("full white space"): the number sits beside the name, not on a row of its own. */}
+            <MobileField
+              value={mobile.mobile}
+              onChange={(next) => {
+                setMobile({ mobile: next, requestId: null, verifiedAt: null });
+                set('mobile', next);
+              }}
+              required
+              hint={mobile.requestId ? t(noCode ? 'proof.formChecked' : 'reg.checkMobile.checked') : t(noCode ? 'proof.formHint' : 'reg.checkMobile.below')}
+            />
             <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />
             <DateField
               label={t('reg.js.dob')}
