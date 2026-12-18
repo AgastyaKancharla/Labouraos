@@ -51,6 +51,11 @@ export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttri
   /** The "Other" option's value: with `onOtherText`, typed text that matches nothing can be used as it is. */
   otherValue?: V;
   onOtherText?: (text: string) => void;
+  /**
+   * What was typed for "Other" (owner, 18 Dec 2026: a new trade like "Wall painter" was kept, but the box went empty
+   * and looked as if nothing was taken). Shown in the box while the value is `otherValue`.
+   */
+  otherText?: string;
   /** The words on that choice, e.g. `+ Add trade “Welder”` (default `Use “Welder” (new)`). */
   otherLabel?: (text: string) => string;
 }
@@ -90,6 +95,7 @@ export function SelectField<V extends string>({
   searchable,
   otherValue,
   onOtherText,
+  otherText,
   otherLabel,
   ...rest
 }: SelectFieldProps<V>) {
@@ -111,7 +117,9 @@ export function SelectField<V extends string>({
               onPick={(v) => onChange(v)}
               onOther={(otherValue !== undefined || otherLabel) && onOtherText ? onOtherText : undefined}
               otherLabel={otherLabel}
-              selectedLabel={selected && selected.value !== otherValue ? selected.label : ''}
+              selectedLabel={
+                otherValue !== undefined && value === otherValue ? otherText?.trim() ?? '' : selected ? selected.label : ''
+              }
               placeholder={placeholder ?? t('form.select.placeholder')}
               invalid={invalid}
             />

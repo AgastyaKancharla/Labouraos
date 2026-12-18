@@ -401,6 +401,32 @@ describe('SelectField search (owner, 17 Dec 2026: type to find an area)', () => 
     await user.click(screen.getByRole('option', { name: 'Use “Welder” (new)' }));
     expect(others).toEqual(['Welder']);
   });
+  it('a new trade added from the box shows in the box (owner, 18 Dec 2026: it looked as if it was not taken)', async () => {
+    const user = userEvent.setup();
+    function Trade() {
+      const [value, setValue] = useState('');
+      const [other, setOther] = useState('');
+      return (
+        <SelectField
+          label="Trade"
+          value={value}
+          onChange={(v) => setValue(v)}
+          options={[...areas, { value: 'other', label: 'Other' }]}
+          otherValue="other"
+          otherText={other}
+          onOtherText={(text) => {
+            setValue('other');
+            setOther(text);
+          }}
+        />
+      );
+    }
+    renderScreen(<Trade />);
+    const box = screen.getByRole('combobox', { name: 'Type to search…' });
+    await user.type(box, 'Wall painter');
+    await user.click(screen.getByRole('option', { name: 'Use “Wall painter” (new)' }));
+    expect(box).toHaveValue('Wall painter');
+  });
   it('a short list has no search box', () => {
     renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={areas.slice(0, 3)} />);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

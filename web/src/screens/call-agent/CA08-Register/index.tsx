@@ -317,6 +317,7 @@ export default function RegisterJobSeeker() {
                     searchable
                     otherValue={OTHER_TRADE}
                     onOtherText={(text) => setTrade(i, { trade: OTHER_TRADE, other: text })}
+                    otherText={row.other}
                     otherLabel={(text) => t('form.select.addTrade', { text })}
                   />
                   {isOther && (

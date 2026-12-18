@@ -569,7 +569,12 @@ export function PlaceFields({
       <PincodeField
         required
         value={value.pincode}
-        onChange={(pincode) => onChange({ ...value, pincode })}
+        onChange={(pincode) => {
+          // Owner, 18 Dec 2026 ("set pin is not working"): with no pin yet, a full PIN code places the pin at the middle
+          // of the listed areas with that PIN code, so a new area never needs the map search.
+          const centre = !hasPin ? centreOfPincode(areas, pincode) : null;
+          onChange(centre ? { ...value, pincode, ...centre } : { ...value, pincode });
+        }}
         resolvedLabel={city ?? undefined}
         error={errors?.pincode}
       />
@@ -662,6 +667,21 @@ export function PlaceFields({
       </Modal>
     </>
   );
+}
+
+/** The middle of the listed areas (with a centre) that have this PIN code, or null (not 6 digits, or none). */
+export function centreOfPincode(
+  areas: readonly { pincode?: string | null; latitude: number; longitude: number }[],
+  pincode: string,
+): { latitude: number; longitude: number } | null {
+  if (!/^\d{6}$/.test(pincode)) return null;
+  const points = areas.filter((a) => a.pincode === pincode && (a.latitude !== 0 || a.longitude !== 0));
+  if (points.length === 0) return null;
+  const round = (n: number) => Math.round(n * 1e6) / 1e6;
+  return {
+    latitude: round(points.reduce((sum, a) => sum + a.latitude, 0) / points.length),
+    longitude: round(points.reduce((sum, a) => sum + a.longitude, 0) / points.length),
+  };
 }
 
 /** What POST /maps-link/locate answers (21 Nov, rev 204). */
