@@ -183,6 +183,39 @@ describe('Phase 11 Task 4: click to call', () => {
     expect(matchingCallWithoutConsent.status).toBe(403);
     expect(matchingCallWithoutConsent.body.message).toContain('job_matching');
 
+    // Owner, 18 Dec 2026: "Call again" to someone who has not given consent yet is the call that explains it — placed and
+    // recorded as consent_explain; a call about a job still needs his consent.
+    const jobCallBeforeConsent = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'offer' });
+    expect(jobCallBeforeConsent.status).toBe(403);
+    expect(jobCallBeforeConsent.body.message).toContain('call_recording');
+    const callBackBeforeConsent = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'general' })
+      .expect(201);
+    const consentCall = await prisma.callRecord.findUniqueOrThrow({ where: { id: callBackBeforeConsent.body.callRecordId } });
+    expect(consentCall.purpose).toBe('consent_explain');
+    // Someone who gave it and withdrew it is never called this way (review on #469).
+    const withdrawn = await prisma.jobSeeker.create({
+      data: { code: `JS-CT3-${stamp}`, name: 'Withdrawn Candidate', phone: '+919811100099', minSalary: 1000000, maxSalary: 2000000, preferredCallWindowStart: '10:00', preferredCallWindowEnd: '18:00', status: 'active' },
+    });
+    seekerIds.push(withdrawn.id);
+    await prisma.consent.create({
+      data: {
+        subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'call_recording', noticeVersion: 'click-to-call-test',
+        granted: false, language: 'en', method: 'sms_link', grantedAt: new Date(Date.now() - 60_000), withdrawnAt: new Date(),
+      },
+    });
+    const callWithdrawn = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'general' });
+    expect(callWithdrawn.status).toBe(403);
+    expect(callWithdrawn.body.message).toContain('call_recording');
+
     await prisma.consent.create({
       data: {
         subjectType: 'job_seeker',

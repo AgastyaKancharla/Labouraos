@@ -569,7 +569,7 @@ export class CallService {
   ) {
     const subjectType = input.subjectType ?? '';
     const subjectId = input.subjectId ?? '';
-    const purpose = input.purpose ?? '';
+    let purpose = input.purpose ?? '';
     if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
       throw new BadRequestException('subjectType must be job_seeker, business or referral');
     }
@@ -595,7 +595,17 @@ export class CallService {
         subject.id,
         'call_recording',
       );
-      if (!hasCallRecordingConsent) {
+      // Owner, 18 Dec 2026: calling back someone we spoke to who has not finished consent yet ("Call again" on the Call
+      // page) must work. Before his consent, such a call IS the call that explains it: it is placed and recorded as
+      // `consent_explain`. Calls about jobs (offer, follow-up, …) still need his consent.
+      // A person who gave it once and withdrew it is never called this way (review on #469): only someone who has not
+      // answered the recording question yet (no consent row at all).
+      const recordingAnswered = hasCallRecordingConsent
+        ? true
+        : (await this.prisma.consent.count({ where: { subjectType: 'job_seeker', subjectId: subject.id, purpose: 'call_recording' } })) > 0;
+      if (!hasCallRecordingConsent && !recordingAnswered && purpose === 'general') {
+        purpose = 'consent_explain';
+      } else if (!hasCallRecordingConsent) {
         throw new ForbiddenException(
           'Consent for call_recording is required before calling a job seeker',
         );
