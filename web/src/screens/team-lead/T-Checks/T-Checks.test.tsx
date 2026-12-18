@@ -53,11 +53,12 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     expect(within(checks).getByText(/PAN ending 234F · Lakshmi · Pending/)).toBeInTheDocument();
     expect(within(checks).getByRole('button', { name: 'ID looks right' })).toBeInTheDocument();
     expect(within(checks).getByRole('button', { name: 'Address checked' })).toBeInTheDocument();
+    expect(screen.getByTestId('small-business-missing')).toHaveTextContent('Not given yet (not needed to approve): ');
     expect(screen.getByTestId('small-business-missing')).toHaveTextContent('the video call with the Team Lead');
     expect(screen.getByText("Workplace is the owner's home")).toBeInTheDocument();
-    // Approve waits for the small-business steps.
+    // 18 Dec 2026 (owner): Approve no longer waits for the small-business steps.
     const approves = screen.getAllByRole('button', { name: 'Approve' });
-    expect(approves[1]).toBeDisabled();
+    expect(approves[1]).toBeEnabled();
     await userEvent.click(within(checks).getByRole('button', { name: 'Video call done' }));
     await userEvent.type(screen.getByRole('textbox', { name: /What the video call showed/ }), 'Saw the home kitchen');
     await userEvent.click(screen.getAllByRole('button', { name: 'Video call done' }).at(-1)!);
@@ -69,28 +70,23 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     await waitFor(() => expect(api.calls('POST /vacancies/v1/tl-check')[0]!.body).toEqual({ decision: 'approve' }));
   });
 
-  it('1 Dec: a business without documents needs the Team Lead\'s answered verification call; the call unlocks Approve', async () => {
-    const ready = {
-      ...small, id: 'b3', code: 'BZ-00013', name: 'Sri Sai Tea Stall',
-      smallBusiness: { ...small.smallBusiness, ownerId: { ...small.smallBusiness.ownerId, result: 'verified' }, addressProof: { ...small.smallBusiness.addressProof, result: 'checked' }, videoCall: { done: true, at: '2026-12-01T08:50:00Z' }, idPhotoWaiting: false, addressPhotoWaiting: false, missing: [] },
-      verificationCall: { required: true, answeredAt: null },
-    };
+  it('18 Dec 2026 (owner): a business without documents needs no verification call; Approve sends only the approval', async () => {
+    const noDocs = { ...small, id: 'b3', code: 'BZ-00013', name: 'Sri Sai Tea Stall' };
     const api = mockApi({
-      'GET /team-lead/business-checks': { businesses: [ready], vacancies: [] },
+      'GET /team-lead/business-checks': { businesses: [noDocs], vacancies: [] },
       'GET /team-lead/businesses/b3/owner-photos': photos,
-      'POST /calls': { callRecordId: 'call-9' },
-      'GET /calls/call-9': { id: 'call-9', answered: false, endedAt: null, final: false, status: 'ringing', testMode: true },
-      'POST /calls/call-9/test-mode': {},
+      'POST /businesses/b3/verification/approve': { id: 'b3', verificationStatus: 'verified' },
     });
     renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
-    expect(await screen.findByText('Not yet · needed before Approve (no documents)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Call the owner (verification call)' }));
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Call now' }));
-    await waitFor(() => expect(api.calls('POST /calls')[0]?.body).toEqual({ subjectType: 'business', subjectId: 'b3', purpose: 'verification' }));
-    // 7 Dec: placing a call takes the Team Lead to the Call tab (the test router has only this page, so leaving it shows the stand-in).
-    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    await screen.findByText('Sri Sai Tea Stall');
+    expect(screen.queryByText(/needed before Approve/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Call the owner (verification call)' })).toBeNull();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve).toBeEnabled();
+    await userEvent.click(approve);
+    await userEvent.click(screen.getByRole('button', { name: 'Approve the business' }));
+    await waitFor(() => expect(api.calls('POST /businesses/b3/verification/approve')).toHaveLength(1));
+    expect(api.calls('POST /businesses/b3/verification/approve')[0]!.body).toEqual({});
   });
 
   it('1 Dec (owner): an owner whose ID matches other owners or job seekers shows a same-ID warning', async () => {
@@ -136,12 +132,11 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     expect(screen.getByText('Waiting for your check').closest('[class]')).toBeTruthy();
   });
 
-  it('C2-15 (owner, 5 Dec 2026): the CEO clears a check routed to him with a reason and ticks; the calling-phone hint says where to set it', async () => {
+  it('C2-15 / 18 Dec 2026: the CEO approves a check routed to him with the plain Approve (no call, no override needed)', async () => {
     const reddy = {
       ...small, id: 'b9', code: 'BZ-00009', name: 'Reddy mess',
-      verificationCall: { required: true, answeredAt: null },
       checkBy: { to: 'ceo', name: null, label: "Waiting for the CEO's check" }, onboardedBy: { name: 'Agastya', role: 'field_agent', ownerAccount: true }, waitingForYou: true,
-      ceoOverride: { minReason: 10, checks: [{ key: 'spoke_to_owner', label: 'Spoke to the owner' }, { key: 'workplace_seen', label: 'Saw the workplace (visit, photo or video)' }] },
+      ceoOverride: { minReason: 10, checks: [{ key: 'spoke_to_owner', label: 'Spoke to the owner' }] },
     };
     const api = mockApi({
       'GET /ceo/business-checks': { businesses: [reddy], vacancies: [] },
@@ -150,17 +145,14 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     });
     renderScreen(<BusinessChecks />, { portal: 'ceo', path: '/ceo/checks' });
     await screen.findByText('Waiting for your check (CEO)');
-    expect(screen.getAllByRole('button', { name: 'Approve' })[0]).toBeDisabled();
-    expect(screen.getByTestId('ceo-calling-phone-hint')).toHaveTextContent(/Team & Access → Staff & roles → your own row → Access → "Set calling phone".*Or approve with a reason/);
-    await userEvent.click(screen.getByRole('button', { name: 'Approve with a reason (CEO)' }));
-    const confirm = screen.getByRole('button', { name: 'Approve (CEO override)' });
-    expect(confirm).toBeDisabled();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Spoke to the owner' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Why you approve it/ }), 'Visited the mess myself');
-    expect(confirm).toBeEnabled();
-    await userEvent.click(confirm);
+    expect(screen.queryByTestId('ceo-calling-phone-hint')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve with a reason (CEO)' })).toBeNull();
+    const approve = screen.getAllByRole('button', { name: 'Approve' })[0]!;
+    expect(approve).toBeEnabled();
+    await userEvent.click(approve);
+    await userEvent.click(screen.getByRole('button', { name: 'Approve the business' }));
     await waitFor(() => expect(api.calls('POST /businesses/b9/verification/approve')).toHaveLength(1));
-    expect(api.calls('POST /businesses/b9/verification/approve')[0]!.body).toEqual({ override: { reason: 'Visited the mess myself', verified: ['spoke_to_owner'] } });
+    expect(api.calls('POST /businesses/b9/verification/approve')[0]!.body).toEqual({});
   });
 
   it('C2-15: no override button for a Team Lead, or for a check that is not routed to the CEO', async () => {

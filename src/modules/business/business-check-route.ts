@@ -106,6 +106,8 @@ export async function businessCheckRoutes(
  * Team Lead's own steps (his answered verification call for a business without documents; the small
  * business checks with the Team Lead's video call). Audited as an override. The Team Lead path is
  * unchanged, and a Manager or Team Lead can never use it.
+ * 18 Dec 2026 (owner: no Team Lead check): Approve no longer asks for those steps, so the override
+ * skips nothing; it is still accepted (and audited) so an older screen's request keeps working.
  */
 export const CEO_OVERRIDE_CHECKS = {
   spoke_to_owner: 'Spoke to the owner',

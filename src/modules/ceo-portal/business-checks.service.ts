@@ -15,7 +15,7 @@ export interface BusinessChecksScope {
   vacancy: Prisma.VacancyWhereInput | null;
   /** Businesses the viewer may decide (a Team Lead: his own team's; unowned ones he assigns first). */
   decidable?: Prisma.BusinessWhereInput | null;
-  /** Who is looking: a business without documents needs THIS person's answered verification call to approve. */
+  /** Who is looking (whose check is first, and whether a Team Lead onboarded it himself). */
   viewerId?: string | null;
 }
 
@@ -117,7 +117,6 @@ export class BusinessChecksService {
     });
     const trades = new Map((await this.prisma.trade.findMany({ select: { nameKey: true, salaryMinPaise: true, salaryMaxPaise: true } })).map((t) => [t.nameKey, t]));
     const sameIds = await this.ownerSameIds(businesses, scope.business);
-    const calls = await this.verificationCalls(businesses.filter((b) => b.documentsStatus === 'no_documents').map((b) => b.id), scope.viewerId ?? null);
 
     return {
       businesses: mineFirst.map((b) => ({
@@ -146,9 +145,8 @@ export class BusinessChecksService {
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
         smallBusiness: b.verificationPath === 'small_business' ? { ...smallBusinessView(b), sameIdAs: sameIds.get(b.id) ?? null } : null,
-        // 1 Dec: a business without documents is approved only after the decider's answered
-        // verification call to the owner (business-verification.service approve()).
-        verificationCall: b.documentsStatus === 'no_documents' ? { required: true, answeredAt: calls.get(b.id) ?? null } : { required: false, answeredAt: null },
+        // 18 Dec 2026 (owner: no Team Lead check): Approve no longer needs the no-documents verification
+        // call or the small-business steps; the steps above are shown for information only.
         photosFromPin: photosFromPin(b, staff),
       })),
       vacancies: vacancies.map((v) => {
@@ -219,33 +217,5 @@ export class BusinessChecksService {
       out.set(x.id, { businesses: codes.slice(0, 3), otherBusinesses: sameOwners.length - Math.min(codes.length, 3), people });
     }
     return out;
-  }
-
-  /**
-   * 1 Dec: the latest answered outbound verification call to each business since it last went to
-   * the Team Lead's check — the viewer's own when known (the approve rule needs the decider's call).
-   */
-  private async verificationCalls(businessIds: string[], viewerId: string | null): Promise<Map<string, string>> {
-    if (!businessIds.length) return new Map();
-    const moves = await this.prisma.statusHistory.findMany({
-      where: { subjectType: 'business', subjectId: { in: businessIds }, toStatus: 'pending_tl_check' },
-      orderBy: { changedAt: 'desc' },
-      select: { subjectId: true, changedAt: true },
-    });
-    const since = new Map<string, Date>();
-    for (const move of moves) if (!since.has(move.subjectId)) since.set(move.subjectId, move.changedAt);
-    const calls = await this.prisma.callRecord.findMany({
-      where: { subjectType: 'business', subjectId: { in: businessIds }, direction: 'outbound', purpose: 'verification', answered: true, ...(viewerId ? { staffId: viewerId } : {}) },
-      orderBy: { startedAt: 'desc' },
-      select: { subjectId: true, startedAt: true, answeredAt: true },
-    });
-    const answered = new Map<string, string>();
-    for (const call of calls) {
-      if (!call.subjectId || answered.has(call.subjectId)) continue;
-      const from = since.get(call.subjectId);
-      if (!from || !call.startedAt || call.startedAt <= from) continue;
-      answered.set(call.subjectId, (call.answeredAt ?? call.startedAt).toISOString());
-    }
-    return answered;
   }
 }

@@ -436,9 +436,12 @@ export class CeoBusinessesService {
       let waitingFor: string;
       // 25 Nov (rev 211, B5): only households wait for a verification visit; every other business
       // waits for its agreement (with the owner photos), then the automatic check decides.
+      // 18 Dec 2026 (owner: no Team Lead check): a signed business whose check failed and that no field
+      // agent has proven yet waits in pending_visit for the verification visit.
       const household = isHouseholdBusiness(b.businessType);
       if (b.verificationStatus === 'pending_tl_check') waitingFor = 'tl_review';
       else if (!household && !b.agreements.length) waitingFor = 'agreement';
+      else if (!household && b.verificationStatus === 'pending_visit') waitingFor = 'visit';
       else if (!household) waitingFor = 'auto_check';
       else if (!b.agreements.length && b.inPersonOnboardedAt === null && b.verificationStatus === 'pending_visit') waitingFor = 'agreement';
       else waitingFor = 'visit';
