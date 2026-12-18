@@ -99,6 +99,11 @@ export class CreateBusinessDto {
   sendAgreementLink?: boolean;
   /** How that link goes: WhatsApp first (default) or SMS. */
   linkChannel?: string;
+  /**
+   * Owner, 19 Dec 2026: the agent picks the fee plan on the form ('starter' = ₹499 first person, no replacement;
+   * 'guarantee' = 15% with the guarantee); the owner's link then only asks him to pay, never to choose.
+   */
+  firstHirePlan?: string;
   yearsInOperation?: number;
   hiringFrequency?: string;
   billingName?: string;

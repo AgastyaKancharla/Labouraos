@@ -115,6 +115,7 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
         `99${timestamp.toString().slice(-8)}`,
         `90${timestamp.toString().slice(-8)}`,
         `89${timestamp.toString().slice(-8)}`,
+        `86${timestamp.toString().slice(-8)}`,
         `75${timestamp.toString().slice(-8)}`,
         `72${timestamp.toString().slice(-8)}`,
         `71${timestamp.toString().slice(-8)}`,
@@ -268,6 +269,26 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
       .send({ locality: 'Koramangala', name: 'Contact Role Required', phone: `96${timestamp.toString().slice(-8)}`, contactPersonName: 'Asha Rao' });
     expect(response.status).toBe(400);
     expect(response.body.message).toContain('Contact person role');
+  });
+
+  it('BUSINESS_QUICK_ONBOARDING=on (owner, 19 Dec 2026): the vacancies staff type on the form are open at once', async () => {
+    process.env.BUSINESS_QUICK_ONBOARDING = 'on';
+    try {
+      const phone = `86${timestamp.toString().slice(-8)}`;
+      const otpRequestId = await getVerifiedOtp(phone);
+      const response = await request(app.getHttpServer())
+        .post('/businesses')
+        .set('Authorization', `Bearer ${fieldAgentKoramangalaToken}`)
+        .send({
+          name: 'Quick Open Cafe', phone, otpRequestId,
+          contactPersonName: 'Asha Rao', contactPersonRole: 'owner', heardFrom: 'field_visit',
+          businessType: 'restaurant_hotel', locality: 'Koramangala',
+          staffNeededRows: [{ trade: 'Cook', headcount: 2, salaryMinPaise: 2900000, salaryMaxPaise: 3200000, shift: 'day', startDate: '2026-12-01' }],
+        }).expect(201);
+      expect(response.body.vacancies[0]).toMatchObject({ status: 'open', confirmationMethod: 'agent_form', confirmedByName: 'Asha Rao', confirmedByRole: 'owner' });
+    } finally {
+      delete process.env.BUSINESS_QUICK_ONBOARDING;
+    }
   });
 
   it('creates OTP-verified branch contacts and draft vacancies from staff-needed rows', async () => {

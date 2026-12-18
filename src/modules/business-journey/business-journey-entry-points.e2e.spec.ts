@@ -99,4 +99,18 @@ describe('one link on save: every staff entry point that creates a business', ()
     expect(bad.status).toBe(201);
     expect(bad.body.agreementLink).toMatchObject({ sent: false });
   });
+
+  it('owner, 19 Dec 2026: the plan the agent picks on the form is saved with the business; a wrong one saves nothing', async () => {
+    const staff = await prisma.staff.findFirstOrThrow({ where: { code: `CA-E-${suffix}` } });
+    const token = jwt.sign({ sub: staff.id, role: staff.role, code: staff.code, email: staff.email });
+    const picked = await save(token, { sendAgreementLink: false, firstHirePlan: 'guarantee' });
+    expect(picked.status).toBe(201);
+    const saved = await prisma.business.findUniqueOrThrow({ where: { id: picked.body.id } });
+    expect(saved.firstHirePlan).toBe('guarantee');
+    expect(saved.firstHirePlanChangedAt).not.toBeNull();
+    const before = await prisma.business.count();
+    const wrong = await save(token, { sendAgreementLink: false, firstHirePlan: 'free' });
+    expect(wrong.status).toBe(400);
+    expect(await prisma.business.count()).toBe(before);
+  });
 });

@@ -78,6 +78,7 @@ export async function saveFirstHireChoice(
   plan: unknown,
   actorId: string,
   now: Date,
+  by = 'business on its link',
 ): Promise<void> {
   if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
   const business = await prisma.business.findUnique({ where: { id: businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
@@ -87,6 +88,6 @@ export async function saveFirstHireChoice(
   await prisma.business.update({ where: { id: business.id }, data: { firstHirePlan: plan, firstHirePlanChangedAt: now } });
   await audit?.log({
     action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId, city: business.city,
-    before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by: 'business on its link' },
+    before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by },
   });
 }

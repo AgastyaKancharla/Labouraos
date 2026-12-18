@@ -236,8 +236,11 @@ describe('FA07 Register a business', () => {
     expect(screen.queryByLabelText('Owner told about the legal minimum wage')).toBeNull();
     // The usual pay for Cook (₹18,000) is below the legal minimum (₹23,400): the hint says so.
     expect(screen.getByText(/never offer less/)).toBeTruthy();
+    // Owner, 19 Dec 2026: the agent picks the fee plan with the owner (₹499 to start with).
+    await fireEvent.press(screen.getByTestId('fa07-plan-guarantee'));
     await fireEvent.press(screen.getByTestId('fa07-save'));
     await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ firstHirePlan: 'guarantee' });
     expect(posted[0]).toMatchObject({
       name: 'Annapoorna Mess', contactPersonName: 'Shankar Rao', contactPersonRole: 'owner', phone: '9900054321', otpRequestId: 'otp-9',
       heardFrom: 'field_visit', businessType: 'restaurant', locality: 'BTM Layout 2nd Stage', pincode: '560076',

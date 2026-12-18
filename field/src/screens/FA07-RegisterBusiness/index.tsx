@@ -1,3 +1,4 @@
+import { useSellingSettings } from '../_selling';
 import { useNoNumberCheck } from '@/api/serverFeatures';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -130,6 +131,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
     noDocuments: false,
     // Staff needed is optional (redesign, 16 Nov): a business can be onboarded with no vacancy.
     staff: [],
+    firstHirePlan: 'starter',
   }));
   const [showErrors, setShowErrors] = useState(false);
   // 21 Nov: a shop nearby with a similar name: "Is this the same shop?" before a second record.
@@ -417,6 +419,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
   const tradeChoices = [...tradeList.map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_TRADE, label: t('fa07.otherTrade') }];
   // "Explain Laboura": the business agreement's "In short" from the server, in English
   // (rev 193), with every number filled from Settings (never a number written in the app).
+  const fees = useSellingSettings().data;
   const inShort = useQuery({
     queryKey: ['legal-document', 'business_agreement', 'en'],
     queryFn: () => legal.document('business_agreement', 'en'),
@@ -646,6 +649,27 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
 
         <Card style={styles.gapCard} stripe accent={SECTION_ACCENTS[5]}>
           <Section n={6} title={t('fa07.s6')} />
+          {/* Owner, 19 Dec 2026: "I don't want to give options to customers … let my agent only do it". */}
+          {form.businessType !== 'household' ? (
+            <View testID="fa07-plan">
+              <Text variant="h2">{t('fa07.plan')}</Text>
+              <Text variant="muted">{t('fa07.planHint')}</Text>
+              <View style={styles.dupButtons}>
+                <Button
+                  label={t('fh.planStarter', { fee: fees?.firstHireFeePaise ? Math.round(fees.firstHireFeePaise / 100).toLocaleString('en-IN') : '499' })}
+                  variant={(form.firstHirePlan ?? 'starter') === 'starter' ? 'primary' : 'secondary'}
+                  onPress={() => set({ firstHirePlan: 'starter' })}
+                  testID="fa07-plan-starter"
+                />
+                <Button
+                  label={t('fh.planGuarantee', { percent: fees?.feePercent ?? 15 })}
+                  variant={form.firstHirePlan === 'guarantee' ? 'primary' : 'secondary'}
+                  onPress={() => set({ firstHirePlan: 'guarantee' })}
+                  testID="fa07-plan-guarantee"
+                />
+              </View>
+            </View>
+          ) : null}
           <View style={styles.script} testID="fa07-script">
             {inShort.data ? (
               <Text>{inShortText(inShort.data)}</Text>
