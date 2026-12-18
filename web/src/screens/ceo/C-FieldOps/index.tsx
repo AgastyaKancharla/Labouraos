@@ -128,7 +128,7 @@ export default function FieldOpsScreen() {
     setVisitFilter((current) => (filter && current === filter ? '' : filter));
     visitsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
-  const visitRows = (d?.visits ?? []).filter((v) => (visitFilter === 'away' ? v.geofenceFlag || v.gpsSuspect : true));
+  const visitRows = (d?.visits ?? []).filter((v) => (visitFilter === 'away' ? v.geofenceFlag : true));
   const bizLink = (b: Biz) => (
     <Link to={to('C-Business', { id: b.id })}>
       <strong>{b.name}</strong>

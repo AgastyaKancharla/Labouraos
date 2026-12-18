@@ -35,7 +35,7 @@ function visit(over: Partial<VisitRow>): VisitRow {
 const visits = [
   visit({ id: 'v1', business: biz, shopName: 'Tumble Dry', area: 'Chamrajpet', outcome: 'onboarded', durationSeconds: 900 }),
   visit({ id: 'v2', shopName: 'Sri Ganesh Stores', outcome: 'not_interested', outcomeReason: 'fee_too_high', geofenceFlag: true, flags: ['visit_far_from_pin', 'visit_short'], durationSeconds: 60 }),
-  visit({ id: 'v3', shopName: 'Art of Brass', outcome: 'owner_not_there', revisitOn: '2026-12-20', revisitTime: '16:30' }),
+  visit({ id: 'v3', shopName: 'Art of Brass', outcome: 'owner_not_there', revisitOn: '2026-12-20', revisitTime: '16:30', gpsSuspect: true }),
 ];
 
 const answer = {
@@ -84,7 +84,7 @@ describe('C-FieldOps: every shop visit of the period (18 Dec)', () => {
     expect(screen.getByText(/3 in this period/)).toBeInTheDocument();
   });
 
-  it('the Geofence mismatch tile filters the table to GPS away from the pin, and Show every visit clears it', async () => {
+  it('the Geofence mismatch tile filters the table to GPS away from the pin (as it counts; not a GPS that only looks faked), and Show every visit clears it', async () => {
     mockApi({ ...common, 'GET /ceo/field-ops': answer });
     render();
     await screen.findByText('Not interested (fee too high)');
