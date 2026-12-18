@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { useT } from '../i18n/I18nProvider';
 import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBuild';
 import { clockText, type CallContext } from './phone';
-import { EndedCallNotice, QuickActions } from './QuickActions';
+import { EndedCallNotice } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
@@ -35,7 +35,7 @@ function PhoneBar() {
   const newVersion = useSyncExternalStore(subscribeNewVersionWaiting, isNewVersionWaiting, () => false);
   const drag = useDraggable('lb-phone-position');
   if (!phone || phone.state.kind === 'off') return null;
-  const { state, seconds, actions, callContext, endedCall } = phone;
+  const { state, actions, callContext, endedCall } = phone;
   const inCall = state.kind === 'live' || state.kind === 'ringing';
   const who = callContext ? callerText(callContext, t) : null;
 
@@ -84,20 +84,13 @@ function PhoneBar() {
           )}
         </>
       )}
+      {/* Owner, 18 Dec 2026: during a call the bar is ONE slim line — who (name · number) and Hang up. Mute, the timer
+          and the "+ Job seeker / Business / Find / Note / Book interview" buttons are on the Call page. */}
       {state.kind === 'live' && (
-        <>
-          <span>
-            {state.held ? t('phone.onHold') : t('phone.live')} · {clockText(seconds)}
-          </span>
-          <button type="button" className="btn bs lb-btn" onClick={actions.toggleMute} aria-pressed={state.muted}>
-            {state.muted ? t('phone.unmute') : t('phone.mute')}
-          </button>
-          <button type="button" className="btn bd lb-btn" onClick={actions.hangUp}>
-            {t('phone.hangup')}
-          </button>
-        </>
+        <button type="button" className="btn bd lb-btn" onClick={actions.hangUp}>
+          {t('phone.hangup')}
+        </button>
       )}
-      {inCall && <QuickActions variant="bar" />}
       {inCall && newVersion && (
         <span className="lb-phone__note" role="note">
           {t('phone.newVersion')}

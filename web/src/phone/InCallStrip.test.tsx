@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
 import { usePhone } from './PhoneProvider';
+import { QuickActions } from './QuickActions';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { reloadForNewVersion, resetStaleBuildForTests } from '../lib/staleBuild';
@@ -67,6 +68,8 @@ async function setup(portal: PortalKey = 'call-agent', path = '/call-agent') {
         <PortalContext.Provider value={portalByKey(portal)}>
           <BrowserPhone engineFactory={async () => phone}>
             <Probe />
+            {/* Owner, 18 Dec 2026: the call's buttons live on the Call page now (the bar is one slim line). */}
+            <QuickActions variant="panel" />
           </BrowserPhone>
         </PortalContext.Provider>
       </MemoryRouter>
@@ -208,7 +211,7 @@ describe('the in-call strip on the phone bar', () => {
     });
     phone.fire('inComingCall');
     phone.fire('answered');
-    expect(await screen.findByText(/On a call/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Hang up' })).toBeTruthy();
     expect(screen.queryByTestId('quick-actions')).toBeNull();
   });
 

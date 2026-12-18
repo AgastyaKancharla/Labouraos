@@ -71,7 +71,7 @@ describe('the browser phone', () => {
     expect(await screen.findByText('Phone ready')).toBeTruthy();
   });
 
-  it('answers by itself when the Call button was just pressed, then shows the call with Mute and Hang up', async () => {
+  it('answers by itself when the Call button was just pressed; the bar is one slim line with Hang up (owner, 18 Dec 2026)', async () => {
     const phone = setup();
     await waitFor(() => expect(phone.login).toHaveBeenCalled());
     phone.fire('login');
@@ -81,11 +81,10 @@ describe('the browser phone', () => {
     phone.fire('inComingCall');
     expect(phone.answer).toHaveBeenCalledTimes(1);
     phone.fire('answered');
-    expect(await screen.findByText(/On a call/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
-    expect(phone.mute).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Unmute' }));
-    expect(phone.unMute).toHaveBeenCalled();
+    await screen.findByRole('button', { name: 'Hang up' });
+    // Mute and the call's other buttons are on the Call page, not on the bar.
+    expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull();
+    expect(screen.queryByTestId('quick-actions')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Hang up' }));
     expect(phone.terminate).toHaveBeenCalled();
     phone.fire('ended');
