@@ -289,35 +289,6 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     expect(byCode.body.counts.job_seeker).toBe(1);
   });
 
-  it('18 Dec 2026: a business in search counts its vacancies waiting for the owner beside the open ones', async () => {
-    const fieldAgent = await makeStaff('field_agent', { teamLeadId: otherLead.id });
-    const business = await prisma.business.create({
-      data: {
-        code: `BZ-CW${String(stamp).slice(-6)}`, name: `Tumble Dry Searchable ${stamp}`, phone: `+91${digits(77)}`, phoneVerified: true,
-        latitude: 12.93, longitude: 77.63, locality: 'Chamrajpet', businessType: 'laundry', verificationStatus: 'lead',
-      },
-    });
-    const vacancy = (status: string, n: number) => prisma.vacancy.create({
-      data: {
-        code: `VC-CW${String(stamp).slice(-6)}${n}`, city: 'Bengaluru', businessId: business.id, capturedByStaffId: fieldAgent.id,
-        tradeSkill: 'Washerman', headcount: 1, status, salaryMinPaise: 1200000, salaryPeriod: 'monthly', shift: 'day',
-        latitude: 12.93, longitude: 77.63, locality: 'Chamrajpet', interviewType: 'walk_in',
-      },
-    });
-    try {
-      await vacancy('open', 1);
-      await vacancy('awaiting_confirmation', 2);
-      await vacancy('draft', 3);
-      await vacancy('cancelled', 4);
-      const res = await request(app.getHttpServer()).get(`/search?q=${encodeURIComponent(business.name)}&type=business`).set('Authorization', `Bearer ${tokenFor(fieldAgent)}`).expect(200);
-      const hit = (res.body.results as Array<{ id: string; extra: Record<string, unknown> }>).find((r) => r.id === business.id);
-      expect(hit?.extra).toEqual({ openVacancies: 1, waitingVacancies: 2 });
-    } finally {
-      await prisma.vacancy.deleteMany({ where: { businessId: business.id } });
-      await prisma.business.delete({ where: { id: business.id } });
-    }
-  });
-
   it('pops an inbound call up on the agent it rings only, once, even when the webhook repeats', async () => {
     const mine = collect(agent.id);
     const theirs = collect(idleAgent.id);

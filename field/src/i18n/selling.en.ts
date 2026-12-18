@@ -14,8 +14,6 @@ export const sellingEn = {
   'selling.registerThisBusiness': 'Not in the list? Register this business →',
   'selling.openCount.one': '{count} open',
   'selling.openCount.other': '{count} open',
-  'selling.waitingCount.one': '{count} waiting for owner',
-  'selling.waitingCount.other': '{count} waiting for owner',
   'selling.noVacancy': 'No vacancy',
   'selling.signedToday': 'signed today',
   'selling.change': 'Change',
