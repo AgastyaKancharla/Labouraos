@@ -90,11 +90,18 @@ export const commandCenterKeys = {
   health: ['system', 'status'] as const,
 };
 
+/**
+ * The pipeline and verticals requests as query options, so the CEO's bell ("Needs you", 18 Dec 2026) asks with the
+ * very same key and function and shares the Command Center's answer instead of asking twice.
+ */
+export const pipelineQuery = (period: Period) => ({ queryKey: commandCenterKeys.pipeline(period), queryFn: () => api.get<CcPipeline>('/ceo/command-center/pipeline', { query: periodToUtcRange(period) }) });
+export const verticalsQuery = (period: Period) => ({ queryKey: commandCenterKeys.verticals(period), queryFn: () => api.get<CcVerticals>('/ceo/command-center/verticals', { query: periodToUtcRange(period) }) });
+
 export function useCommandCenter(period: Period) {
   const range = periodToUtcRange(period);
   const money = useQuery({ queryKey: commandCenterKeys.money(period), queryFn: () => api.get<CcMoney>('/ceo/command-center/money', { query: range }) });
-  const pipeline = useQuery({ queryKey: commandCenterKeys.pipeline(period), queryFn: () => api.get<CcPipeline>('/ceo/command-center/pipeline', { query: range }) });
-  const verticals = useQuery({ queryKey: commandCenterKeys.verticals(period), queryFn: () => api.get<CcVerticals>('/ceo/command-center/verticals', { query: range }) });
+  const pipeline = useQuery(pipelineQuery(period));
+  const verticals = useQuery(verticalsQuery(period));
   const insights = useQuery({ queryKey: commandCenterKeys.insights(period), queryFn: () => api.get<CcInsights>('/ceo/command-center/insights', { query: range }) });
   // N1 (confirmed 11 Nov): money still under guarantee, for the IST days of the period.
   const guarantee = useQuery({ queryKey: commandCenterKeys.guarantee(period), queryFn: () => api.get<MoneyUnderGuarantee>('/growth/money-under-guarantee', { query: { from: period.from, to: period.to } }) });

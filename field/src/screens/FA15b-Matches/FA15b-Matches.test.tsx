@@ -92,11 +92,11 @@ describe('FA15b Matches', () => {
     expect(screen.getByTestId('vacancy-chip-VC-0004')).toHaveTextContent('Cook · VC-0004');
   });
 
-  it('a vacancy still waiting for the owner\'s OTP opens the confirmation', async () => {
+  it('a vacancy still waiting for the owner opens the confirmation', async () => {
     const { route } = api();
     await renderWithApp(<MatchesScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId('vacancy-chip-VC-0002'));
-    expect(screen.getByTestId('vacancy-chip-VC-0002')).toHaveTextContent(/Kitchen helper.*waiting for OTP/);
+    expect(screen.getByTestId('vacancy-chip-VC-0002')).toHaveTextContent(/Kitchen helper.*Waiting for owner/);
     await fireEvent.press(screen.getByTestId('vacancy-chip-VC-0002'));
     expect(router.push).toHaveBeenCalledWith('/businesses/vacancy/vac-2');
   });

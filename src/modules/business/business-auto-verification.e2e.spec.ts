@@ -36,6 +36,7 @@ describe('Business automatic verification (rev 211–212)', () => {
   let otherLead: { id: string; token: string };
   let callAgent: { id: string; token: string };
   let otherAgent: { id: string; token: string };
+  let fieldAgent: { id: string; token: string };
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
   // A tiny real JPEG header so the image type check passes.
   const jpeg = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`photo-${suffix}-${n}-${Math.random()}`)]);
@@ -78,6 +79,25 @@ describe('Business automatic verification (rev 211–212)', () => {
     return business;
   }
 
+  /**
+   * 18 Dec 2026 (owner: no Team Lead check): a business still waiting in pending_tl_check is one left
+   * from before the decision. The tests of that queue (routing, Approve) put a business there directly.
+   */
+  async function leftFromBefore(businessId: string, extra: { documentsStatus?: string } = {}) {
+    await prisma.business.update({ where: { id: businessId }, data: { verificationStatus: 'pending_tl_check', ...extra } });
+  }
+
+  /** A field agent's visit at the shop with GPS at the pin, the live board photo and his selfie (rule of 18 Dec 2026). */
+  async function agentVisitAtShop(businessId: string, staffId: string, at: { latitude: number; longitude: number }) {
+    return prisma.businessVisit.create({
+      data: {
+        businessId, staffId, latitude: at.latitude, longitude: at.longitude, shopName: 'Field shop', geofenceFlag: false,
+        boardPhotoPath: `visits/${businessId}/board-fa.jpg`, selfieUrl: `visits/${businessId}/selfie-fa.jpg`, selfieHash: `hash-${businessId}`, photoLive: true,
+        visitedAt: new Date(),
+      },
+    });
+  }
+
   async function sign(businessId: string) {
     const link = await consentLinks.createAgreementLink(businessId, callAgent.id, 'en');
     const sent = await consentLinks.sendOtp(link.token);
@@ -108,6 +128,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     otherLead = await createStaff('team_lead', 'TL2');
     callAgent = await createStaff('call_agent', 'CA', teamLead.id);
     otherAgent = await createStaff('call_agent', 'CA2', otherLead.id);
+    fieldAgent = await createStaff('field_agent', 'FA', teamLead.id);
   }, 120000);
 
   afterAll(async () => {
@@ -115,6 +136,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     await prisma.reviewFlag.deleteMany({ where: { subjectId: { in: businessIds } } });
     await prisma.callRecord.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds }, provider: 'mock', providerCallId: { startsWith: 'av-' } } });
     await prisma.statusHistory.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds } } });
+    await prisma.visitAssignment.deleteMany({ where: { businessId: { in: businessIds } } }).catch(() => undefined);
     await app.close();
   });
 
@@ -166,7 +188,9 @@ describe('Business automatic verification (rev 211–212)', () => {
     const business = await makeBusiness({ leadCreatedByStaffId: ceo.id });
     await seedOwnerPhotos(prisma, business.id, { at: { latitude: business.mapsLatitude! + 260 / 111_195, longitude: business.mapsLongitude! } });
     await sign(business.id);
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_tl_check');
+    // 18 Dec 2026: a failed check now waits for a field visit, not for a check; this one is left from before.
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_visit');
+    await leftFromBefore(business.id);
 
     // The CEO's "To check": his own, first, with who onboarded it.
     const queue = await request(app.getHttpServer()).get('/ceo/business-checks').set(ceoAuth).expect(200);
@@ -188,6 +212,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     const agentBusiness = await makeBusiness();
     await seedOwnerPhotos(prisma, agentBusiness.id, { at: { latitude: agentBusiness.mapsLatitude! + 260 / 111_195, longitude: agentBusiness.mapsLongitude! } });
     await sign(agentBusiness.id);
+    await leftFromBefore(agentBusiness.id);
     const again = await request(app.getHttpServer()).get('/ceo/business-checks').set(ceoAuth).expect(200);
     expect(again.body.businesses.find((b: { id: string }) => b.id === agentBusiness.id)).toMatchObject({ waitingForYou: false, checkBy: { to: 'team_lead', label: "Waiting for the Team Lead's check (Auto TL)" } });
     const tlAgain = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
@@ -214,13 +239,12 @@ describe('Business automatic verification (rev 211–212)', () => {
     const business = await makeBusiness({ gstNumber: null, mapsLatitude: null, mapsLongitude: null, leadCreatedByStaffId: owner.id });
     await seedOwnerPhotos(prisma, business.id, { at: { latitude: 12.95, longitude: 77.6 } });
     await sign(business.id);
-    await prisma.business.update({ where: { id: business.id }, data: { documentsStatus: 'no_documents' } });
-    expect(await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).toMatchObject({ verificationStatus: 'pending_tl_check', verificationPath: 'small_business' });
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).toMatchObject({ verificationStatus: 'pending_visit', verificationPath: 'small_business' });
+    // Left from before 18 Dec 2026, waiting in the CEO queue.
+    await leftFromBefore(business.id, { documentsStatus: 'no_documents' });
     const approve = (who: Record<string, string>, body: object, id = business.id) => request(app.getHttpServer()).post(`/businesses/${id}/verification/approve`).set(who).send(body);
 
-    // The usual approve still needs the verification call / small-business steps.
-    expect((await approve(ceo.auth, {}).expect(400)).body.message).toMatch(/verification call/);
-    // The CEO's queue offers the override for it.
+    // The CEO's queue still offers the override for it.
     const row = (await request(app.getHttpServer()).get('/ceo/business-checks').set(ceo.auth).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
     expect(row).toMatchObject({ checkBy: { to: 'ceo' }, waitingForYou: true, ceoOverride: { minReason: 10 } });
     expect(row.ceoOverride.checks.map((c: { key: string }) => c.key)).toContain('spoke_to_owner');
@@ -236,6 +260,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     const agentBusiness = await makeBusiness({ gstNumber: null, mapsLatitude: null, mapsLongitude: null });
     await seedOwnerPhotos(prisma, agentBusiness.id, { at: { latitude: 12.95, longitude: 77.6 } });
     await sign(agentBusiness.id);
+    await leftFromBefore(agentBusiness.id, { documentsStatus: 'no_documents' });
     expect((await approve(ceo.auth, { override: { reason: 'Known to me personally for years' } }, agentBusiness.id).expect(403)).body.code).toBe('CHECK_NOT_ROUTED_TO_CEO');
     const tlRow = (await request(app.getHttpServer()).get('/ceo/business-checks').set(ceo.auth).expect(200)).body.businesses.find((b: { id: string }) => b.id === agentBusiness.id);
     expect(tlRow.ceoOverride).toBeNull();
@@ -246,35 +271,39 @@ describe('Business automatic verification (rev 211–212)', () => {
     const overrideRow = await prisma.auditLog.findFirst({ where: { action: 'business.verification_ceo_override', entityCode: business.code } });
     expect(overrideRow).toMatchObject({ actorId: ceo.id, reason: 'Spoke to the owner and visited the mess myself' });
     const approved = await prisma.auditLog.findFirst({ where: { action: 'business.verification_approved', entityCode: business.code } });
-    expect(approved?.after).toMatchObject({ ceoOverride: true, overrideSkipped: ['verification_call', 'small_business_checks'], verifiedByCeo: ['Spoke to the owner', 'Saw the workplace (visit, photo or video)'] });
+    expect(approved?.after).toMatchObject({ ceoOverride: true, verifiedByCeo: ['Spoke to the owner', 'Saw the workplace (visit, photo or video)'] });
+    // 18 Dec 2026: nothing is skipped any more — Approve no longer needs the call or the small-business steps.
+    expect(approved?.after).not.toHaveProperty('overrideSkipped');
     expect((await prisma.business.findUniqueOrThrow({ where: { id: agentBusiness.id } })).verificationStatus).toBe('pending_tl_check');
+    // ... so its Team Lead approves the agent's no-documents small business with a plain Approve: no call, no steps.
+    await approve(auth(teamLead.token), {}, agentBusiness.id).expect(201);
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: agentBusiness.id } })).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: teamLead.id });
   });
 
-  it('B3 fail: the shop photo 260 m from the pin → pending_tl_check with the reason; the Team Lead queue shows it; approve needs no visit', async () => {
+  it("B3 fail (18 Dec 2026): the shop photo 260 m from the pin → recorded, pending_visit with one visit request, no Team Lead item; the field agent's visit verifies it", async () => {
     const business = await makeBusiness();
     await seedOwnerPhotos(prisma, business.id, { at: { latitude: business.mapsLatitude! + 260 / 111_195, longitude: business.mapsLongitude! } });
     await sign(business.id);
     const after = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-    expect(after).toMatchObject({ verificationStatus: 'pending_tl_check', autoCheckStatus: 'failed' });
+    expect(after).toMatchObject({ verificationStatus: 'pending_visit', autoCheckStatus: 'failed' });
     expect(JSON.stringify(after.autoCheckReasons)).toMatch(/more than 200 m/);
-    expect(await prisma.reviewFlag.count({ where: { kind: 'business_auto_check_failed', subjectId: business.id, status: 'open' } })).toBe(1);
+    expect(await prisma.reviewFlag.count({ where: { kind: 'business_auto_check_failed', subjectId: business.id, status: 'open' } })).toBe(0);
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'verification', status: 'pending' } })).toBe(1);
     expect(businessCandidateAccess(after).allowed).toBe(false);
-
+    // Nothing waits for a Team Lead.
     const queue = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
-    const row = queue.body.businesses.find((b: { id: string }) => b.id === business.id);
-    expect(row).toMatchObject({ canDecide: true, verification: { autoCheck: { status: 'failed', distanceMeters: expect.any(Number) } } });
-    expect(row.verification.autoCheck.failed.join(' ')).toMatch(/200 m/);
-    // Another team's Team Lead does not see it.
-    const other = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(otherLead.token)).expect(200);
-    expect(other.body.businesses.some((b: { id: string }) => b.id === business.id)).toBe(false);
+    expect(queue.body.businesses.some((b: { id: string }) => b.id === business.id)).toBe(false);
     // TL owner photos: another team's business is 404
     await request(app.getHttpServer()).get(`/team-lead/businesses/${business.id}/owner-photos`).set(auth(otherLead.token)).expect(404);
     const photos = await request(app.getHttpServer()).get(`/team-lead/businesses/${business.id}/owner-photos`).set(auth(teamLead.token)).expect(200);
     expect(photos.body).toMatchObject({ selfie: { kind: 'owner_selfie' }, shop: { kind: 'shop_board' } });
 
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(201);
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('verified');
-    expect(await prisma.reviewFlag.count({ where: { kind: 'business_auto_check_failed', subjectId: business.id, status: 'open' } })).toBe(0);
+    // The field agent visits the shop (GPS at the pin, live photos): verified, no Team Lead.
+    await agentVisitAtShop(business.id, fieldAgent.id, { latitude: 12.95, longitude: 77.6 });
+    const verifying = app.get((await import('./business-verification.service')).BusinessVerificationService);
+    await verifying.advanceToPendingTlCheckIfReady(business.id, fieldAgent.id);
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: fieldAgent.id, accountAgentId: fieldAgent.id });
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(0);
   });
 
   /** Rev 213: a field agent's in-person visit — board photo with GPS and his selfie at the board. */
@@ -309,7 +338,8 @@ describe('Business automatic verification (rev 211–212)', () => {
     await fieldVisit(far.id, { latitude: far.mapsLatitude! + 400 / 111_195, longitude: far.mapsLongitude! });
     await sign(far.id);
     const farAfter = await prisma.business.findUniqueOrThrow({ where: { id: far.id } });
-    expect(farAfter.verificationStatus).toBe('pending_tl_check');
+    // 18 Dec 2026: no field agent's proof (the visit is far from the Maps pin and not a field agent's) → a visit, not a check.
+    expect(farAfter.verificationStatus).toBe('pending_visit');
     expect(JSON.stringify(farAfter.autoCheckReasons)).toMatch(/more than 200 m/);
 
     const suspect = await makeBusiness();
@@ -325,7 +355,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     await seedOwnerPhotos(prisma, twin.id, { at: { latitude: twin.mapsLatitude!, longitude: twin.mapsLongitude! } });
     await sign(twin.id);
     const after = await prisma.business.findUniqueOrThrow({ where: { id: twin.id } });
-    expect(after.verificationStatus).toBe('pending_tl_check');
+    expect(after).toMatchObject({ verificationStatus: 'pending_visit', autoCheckStatus: 'failed' });
     expect(JSON.stringify(after.autoCheckReasons)).toContain(`Same GST number as ${first.code}`);
   });
 
@@ -333,15 +363,16 @@ describe('Business automatic verification (rev 211–212)', () => {
     const business = await makeBusiness({ mapsLatitude: null, mapsLongitude: null });
     await seedOwnerPhotos(prisma, business.id, { at: { latitude: 12.9716, longitude: 77.5946 } });
     await sign(business.id);
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_tl_check');
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_visit');
     // An agent of another team cannot add it; the business's Team Lead can.
     await request(app.getHttpServer()).post(`/businesses/${business.id}/proofs`).set(auth(otherAgent.token)).send({ mapsLink: 'https://www.google.com/maps/place/X/@12.9716,77.5946,17z' }).expect(403);
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/proofs`).set(auth(teamLead.token)).send({ fssaiNumber: '123' }).expect(400);
     await request(app.getHttpServer()).post(`/businesses/${business.id}/proofs`).set(auth(teamLead.token))
       .send({ mapsLink: 'https://www.google.com/maps/place/X/@12.9716,77.5946,17z' }).expect(201);
     const after = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
     expect(after).toMatchObject({ verificationStatus: 'verified', autoCheckStatus: 'passed', mapsLatitude: 12.9716 });
     expect(await prisma.reviewFlag.count({ where: { kind: 'business_auto_check_failed', subjectId: business.id, status: 'open' } })).toBe(0);
+    // The visit asked for while it waited is no longer needed.
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(0);
   });
 
   it('B4: a vacancy with more than 5 openings waits for the Team Lead before candidates; approved, it opens', async () => {
@@ -395,7 +426,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     await prisma.callRecord.deleteMany({ where: { id: call.id } });
   });
 
-  it('B9: fewer than 2 proofs → the small-business path; approve waits for ID, address proof, business proof and the video call', async () => {
+  it('B9 (18 Dec 2026): fewer than 2 proofs → the small-business path; a visit is asked for, and a business left in the check is approved with no Team Lead steps', async () => {
     const business = await makeBusiness({ gstNumber: null, mapsLatitude: null, mapsLongitude: null });
     const link = await consentLinks.createAgreementLink(business.id, callAgent.id, 'en');
     const state0 = await request(app.getHttpServer()).get(`/consent/${link.token}/small-business`).expect(200);
@@ -408,12 +439,9 @@ describe('Business automatic verification (rev 211–212)', () => {
     const code = (otp.getProvider() as MockOtpProvider).getCode(sent.requestId)!;
     await consentLinks.submitConsent({ token: link.token, otpRequestId: sent.requestId, otpCode: code, signedName: 'Ravi Kumar', purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] });
     const signed = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-    expect(signed).toMatchObject({ verificationStatus: 'pending_tl_check', verificationPath: 'small_business' });
+    expect(signed).toMatchObject({ verificationStatus: 'pending_visit', verificationPath: 'small_business' });
     expect(JSON.stringify(signed.autoCheckReasons)).toMatch(/small business checks instead/);
-    expect(await prisma.visitAssignment.count({ where: { businessId: business.id } })).toBe(0);
-
-    const refused = await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(400);
-    expect(refused.body.code).toBe('SMALL_BUSINESS_CHECKS_MISSING');
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'verification', status: 'pending' } })).toBe(1);
 
     // The owner's steps still work on the signed (used) link.
     await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/other-id`).field('idType', 'pan').field('idNumber', 'ABCDE1234F').field('nameOnId', 'Ravi Kumar')
@@ -422,9 +450,11 @@ describe('Business automatic verification (rev 211–212)', () => {
     await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/business-proof`).send({ kind: 'bank_upi', value: '123456789012' }).expect(201);
     const check = await prisma.businessOwnerCheck.findUniqueOrThrow({ where: { businessId: business.id } });
     expect(check).toMatchObject({ idType: 'pan', idLast4: '234F', idResult: 'pending', addressResult: 'pending', businessProofValue: 'Account ending 9012' });
-    const idPath = check.idPhotoPath!;
-    const addressPath = check.addressPhotoPath!;
-    expect(photoStorage.has(idPath)).toBe(true);
+    expect(photoStorage.has(check.idPhotoPath!)).toBe(true);
+    // Still pending_visit, with the one request (the owner's steps never make a second one).
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(1);
+    // Left from before 18 Dec 2026 in the Team Lead's check (no documents at all):
+    await leftFromBefore(business.id, { documentsStatus: 'no_documents' });
 
     const queue = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
     const row = queue.body.businesses.find((b: { id: string }) => b.id === business.id);
@@ -438,36 +468,24 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(twinRow.smallBusiness.sameIdAs.businesses.length + twinRow.smallBusiness.sameIdAs.otherBusinesses).toBe(1);
     await prisma.businessOwnerCheck.delete({ where: { businessId: twin.id } });
 
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/owner-id`).set(auth(teamLead.token)).send({ decision: 'approve' }).expect(201);
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/address-proof`).set(auth(teamLead.token)).send({ decision: 'approve', addressMatched: '12, 3rd Cross, JP Nagar' }).expect(201);
-    expect(photoStorage.has(idPath)).toBe(false);
-    expect(photoStorage.has(addressPath)).toBe(false);
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(400);
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/video-call`).set(auth(teamLead.token)).send({ note: 'Saw the home kitchen and the owner' }).expect(201);
-    // 1 Dec: with no documents at all, Approve also needs the Team Lead's answered verification call;
-    // the queue says so, and shows it once answered.
-    await prisma.business.update({ where: { id: business.id }, data: { documentsStatus: 'no_documents' } });
-    const needsCall = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
-    expect(needsCall.verificationCall).toEqual({ required: true, answeredAt: null });
-    await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(400);
-    const callAt = new Date(Date.now() + 1000);
-    await prisma.callRecord.create({
-      data: { code: `CALL-AV-${business.id.slice(0, 8)}`, provider: 'mock', providerCallId: `av-${business.id}`, direction: 'outbound', staffId: teamLead.id, subjectType: 'business', subjectId: business.id, purpose: 'verification', providerStatus: 'completed', answered: true, startedAt: callAt, answeredAt: callAt },
-    });
-    const called = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
-    expect(called.verificationCall).toEqual({ required: true, answeredAt: callAt.toISOString() });
+    // ... the queue no longer asks for a verification call, and Approve needs none of the Team Lead's steps.
+    expect(row).not.toHaveProperty('verificationCall');
     await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(201);
-    const done = await prisma.businessOwnerCheck.findUniqueOrThrow({ where: { businessId: business.id } });
-    expect(done).toMatchObject({ idResult: 'verified', idPhotoPath: null, addressResult: 'checked', addressPhotoPath: null, addressMatched: '12, 3rd Cross, JP Nagar' });
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('verified');
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: teamLead.id });
+    expect(await prisma.businessOwnerCheck.findUniqueOrThrow({ where: { businessId: business.id } })).toMatchObject({ idResult: 'pending', addressResult: 'pending', videoCallDoneAt: null });
   });
 
-  it('households keep the visit: never checked automatically', async () => {
+  it('households keep the visit: never checked automatically; signed, a visit is asked for (18 Dec 2026) and the field agent\'s visit verifies it', async () => {
     const household = await makeBusiness({ businessType: 'household' });
     await seedOwnerPhotos(prisma, household.id, { at: { latitude: household.mapsLatitude!, longitude: household.mapsLongitude! } });
     await sign(household.id);
     const after = await prisma.business.findUniqueOrThrow({ where: { id: household.id } });
-    expect(after.verificationStatus).toBe('lead');
+    expect(after.verificationStatus).toBe('pending_visit');
     expect(after.autoCheckStatus).toBeNull();
+    expect(await prisma.visitAssignment.count({ where: { businessId: household.id, purpose: 'verification', status: 'pending' } })).toBe(1);
+    await agentVisitAtShop(household.id, fieldAgent.id, { latitude: 12.95, longitude: 77.6 });
+    const verifying = app.get((await import('./business-verification.service')).BusinessVerificationService);
+    expect(await verifying.advanceToPendingTlCheckIfReady(household.id, fieldAgent.id)).toMatchObject({ verificationStatus: 'verified' });
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: household.id } })).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: fieldAgent.id });
   });
 });

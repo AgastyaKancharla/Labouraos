@@ -38,7 +38,7 @@ export function MediaPreview({ message }: { message: ThreadMessage }) {
     if (type === 'video') return <video className="wa-media" controls src={url} />;
     if (type === 'image' || type === 'sticker') return <img className="wa-media" src={url} alt={t('wa.mediaImage')} />;
     return (
-      <a className="wa-media-link" href={url} download="whatsapp-file">
+      <a className="wa-media-link" href={url} download={message.media?.fileName ?? 'whatsapp-file'}>
         {t('wa.mediaSave')}
       </a>
     );

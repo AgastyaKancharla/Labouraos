@@ -24,10 +24,13 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
+import { waReplySearchEn } from './waReplySearch';
+import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
+import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
@@ -58,6 +61,7 @@ export const en = {
   "bell.empty.info": "Nothing new.",
   "bell.open": "Open",
   "bell.gotIt": "Got it",
+  "bell.needsYou": "Needs you",
   "bell.done": "Done",
   "bell.doneWhy": "Why is it done?",
   "bell.reason.handled": "I handled it",
@@ -536,6 +540,7 @@ export const en = {
   "cc.gstLedger": "Ledger ready for export",
   "cc.noMoneyYet": "No money has been received in this period yet.",
   "nav.commandCenter": "Command Center",
+  "nav.whoIsDoingWhat": "Who's doing what",
   "nav.reports": "Reports",
   "nav.jobSeekers": "Job Seekers",
   "nav.referrals": "Referrals",
@@ -824,6 +829,8 @@ export const en = {
   ...callAgentEn,
   ...whatsappEn,
   ...waFirst25En,
+  ...waReplySearchEn,
+  ...waQuickLabelsEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,
@@ -836,6 +843,7 @@ export const en = {
   ...matchmakerEn,
   ...myQualityEn,
   ...statementEn,
+  ...waMediaEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

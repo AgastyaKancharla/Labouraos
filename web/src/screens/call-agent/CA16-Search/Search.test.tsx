@@ -32,6 +32,18 @@ describe('Search (CA16)', () => {
     await waitFor(() => expect(api.calls('GET /search').some((c) => c.query.get('type') === 'business')).toBe(true));
   });
 
+  it('18 Dec: a business says its vacancies still waiting for the owner or a check', async () => {
+    mockApi({
+      'GET /search': {
+        ...result,
+        results: [{ ...result.results[2], status: 'lead', extra: { openVacancies: 0, vacanciesWaitingForOwner: 2, vacanciesWaitingForCheck: 1 } }],
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<Search />, { portal: 'call-agent', path: '/call-agent/search?q=Ramesh' });
+    expect(await screen.findByText('Lead · 0 open vacancies · 2 waiting for owner · 1 waiting for a check')).toBeInTheDocument();
+  });
+
   it('links to the portal’s own detail screens for the CEO', async () => {
     mockApi({ 'GET /search': result });
     signInAs('ceo');

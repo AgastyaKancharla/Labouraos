@@ -476,6 +476,13 @@ describe('Attendance', () => {
     expect(screen.getAllByText('Not logged in').length).toBeGreaterThan(0);
   });
 
+  it('live board says at which shop a field agent on a visit is (owner, 18 Dec 2026)', async () => {
+    const field = { ...liveRow('f', 'Kiran Kumar', 'on_visit'), staff: { id: 'f', code: 'FA-7', name: 'Kiran Kumar', role: 'field_agent' }, atBusiness: { id: 'b1', code: 'BZ-0012', name: 'Tumble Dry' } };
+    mockApi({ ...common, 'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [field] } });
+    render(<AttendanceLive />, '/ceo/attendance/live');
+    expect(await screen.findByText('at Tumble Dry')).toBeInTheDocument();
+  });
+
   it('today shows each person\'s day and what it counts as, for the period picked', async () => {
     const api = mockApi({
       ...common,
@@ -784,6 +791,24 @@ describe('Audit, flags, privacy, system and notifications', () => {
     await waitFor(() => expect(api.calls('POST /notifications/seen')).toHaveLength(1));
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'money');
     expect(screen.queryByText('Leave request')).not.toBeInTheDocument();
+  });
+
+  it('notifications list the "Needs you" counts on top, each opening its screen (owner, 18 Dec 2026: moved from the Command Center)', async () => {
+    const near = { count: 0, atStakePaise: 0, buckets: { '0-5': 0, '6-10': 0, '11-15': 0 } };
+    mockApi({
+      ...common,
+      'GET /notifications': { openCount: 0, unseenCount: 0, total: 0, items: [], asOf: NOW.toISOString() },
+      'GET /ceo/command-center/verticals': { refunds: { waiting: 2 }, payments: { failed: 0 } },
+      'GET /ceo/command-center/pipeline': { jobSeekers: { closeToRefund: { ...near, count: 3, buckets: { ...near.buckets, '0-5': 3 } } }, businesses: { closeToRefund: near }, windowDays: 15 },
+      'GET /hr/today': { asOf: '2026-11-11', rows: [], people: {}, byRole: [], attendance: null, hiring: {}, month: {} },
+      'GET /complaints/summary': { open: 0, overdue: 0, toAcknowledge: 0, escalated: 0 },
+    });
+    render(<Notifications />, '/ceo/notifications');
+    const list = await screen.findByTestId('needs-you');
+    expect(within(list).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['2 refunds are waiting for your decision→', '/ceo/refunds'],
+      ['3 people are 0 to 5 days from a refund→', '/ceo/job-seekers/near-refund'],
+    ]);
   });
 });
 

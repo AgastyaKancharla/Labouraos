@@ -24,18 +24,18 @@ describe('a Team Lead approving a business (owner decision 5 Dec 2026)', () => {
 
   function service(actorKey: string, business: typeof own) {
     // After the Team Lead rule passes, the approval goes on to its other checks. The stop below
-    // (documentsStatus read) proves it got past the rule; a refused call never reaches it.
+    // (the signed agreement's read, the one check left since 18 Dec 2026) proves it got past the
+    // rule; a refused call never reaches it.
     let reachedLaterChecks = false;
-    const row = {
-      ...business,
-      get documentsStatus() {
-        reachedLaterChecks = true;
-        throw new Error('STOP_AFTER_RULE');
-      },
-    };
     const prisma = {
       staff: { findUnique: jest.fn().mockResolvedValue(actors[actorKey]) },
-      business: { findUnique: jest.fn().mockResolvedValue(row) },
+      business: { findUnique: jest.fn().mockResolvedValue(business) },
+      businessAgreement: {
+        findFirst: jest.fn(() => {
+          reachedLaterChecks = true;
+          throw new Error('STOP_AFTER_RULE');
+        }),
+      },
     };
     const clock = { now: () => new Date('2026-12-05T10:00:00Z') };
     const svc = new BusinessVerificationService(prisma as never, {} as never, {} as never, {} as never, clock as never);

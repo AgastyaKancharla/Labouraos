@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { BUTTONS_TEMPLATE, FREE_MEDIA_TEMPLATE, FREE_TEXT_TEMPLATE, MAX_BUTTON_TITLE, MAX_BUTTONS_TEXT, MAX_REPLY_BUTTONS, OutgoingWhatsAppMedia, SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
@@ -79,6 +79,26 @@ export function templatePayload(templateName: string, params: Record<string, str
         })),
       },
     ],
+  };
+}
+
+/**
+ * Details bot v2 (owner, 18 Dec 2026): the Cloud API `interactive` object for a message with reply
+ * buttons. Null when Meta would refuse it: no button or more than 3, an empty or too long title
+ * (20 characters), the same id twice, or an empty or too long text (1024 characters).
+ */
+export function buttonsPayload(text: string, buttons: Array<{ id: string; title: string }>) {
+  const body = String(text ?? '').trim();
+  if (!body || [...body].length > MAX_BUTTONS_TEXT) return null;
+  if (!buttons.length || buttons.length > MAX_REPLY_BUTTONS) return null;
+  const titles = buttons.map((b) => String(b.title ?? '').trim());
+  if (titles.some((t) => !t || [...t].length > MAX_BUTTON_TITLE)) return null;
+  const ids = buttons.map((b) => String(b.id ?? '').trim());
+  if (ids.some((id) => !id || id.length > 256) || new Set(ids).size !== ids.length) return null;
+  return {
+    type: 'button',
+    body: { text: body },
+    action: { buttons: buttons.map((_, i) => ({ type: 'reply', reply: { id: ids[i], title: titles[i] } })) },
   };
 }
 
@@ -241,8 +261,9 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
   /**
    * A free-form text reply inside the 24-hour window (Cloud API `type: text`).
    * Outside the window Meta refuses it (error 131047); the caller then offers a template.
+   * With `replyToProviderMessageId` the person sees it as a reply to that message (`context`, 18 Dec 2026).
    */
-  async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {
+  async sendTextMessage(phone: string, text: string, options?: SendTextOptions): Promise<WhatsAppMessageResult> {
     const timestamp = new Date();
     const indian = parseIndianMobile(phone);
     const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
@@ -254,6 +275,7 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
           to,
+          ...(options?.replyToProviderMessageId ? { context: { message_id: options.replyToProviderMessageId } } : {}),
           type: 'text',
           text: { preview_url: false, body: text },
         }),
@@ -271,6 +293,42 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       const error = err instanceof Error ? err.message : String(err);
       this.logger.error(`[REAL WHATSAPP] Text reply request failed: ${error}`);
       return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+    }
+  }
+
+  /**
+   * Details bot v2 (owner, 18 Dec 2026): a message with up to 3 reply buttons inside the 24-hour
+   * window (Cloud API `type: interactive`, interactive type `button`). A message Meta would refuse
+   * (see buttonsPayload) is not sent and comes back failed.
+   */
+  async sendButtonsMessage(phone: string, text: string, buttons: Array<{ id: string; title: string }>): Promise<WhatsAppMessageResult> {
+    const timestamp = new Date();
+    const interactive = buttonsPayload(text, buttons);
+    if (!interactive) {
+      this.logger.error('[REAL WHATSAPP] Buttons message not sent: Meta would refuse it (1 to 3 buttons, titles up to 20 characters)');
+      return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error: 'Invalid buttons message', timestamp };
+    }
+    const indian = parseIndianMobile(phone);
+    const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
+    try {
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive', interactive }),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        const errorCode = (data.error as { code?: number | string } | undefined)?.code;
+        this.logger.error(`[REAL WHATSAPP] Buttons message failed: ${error}`);
+        return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error, ...(errorCode !== undefined && errorCode !== null ? { errorCode: String(errorCode) } : {}), timestamp };
+      }
+      const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
+      return { messageId, status: 'sent', phone, templateName: BUTTONS_TEMPLATE, timestamp };
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[REAL WHATSAPP] Buttons message request failed: ${error}`);
+      return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error, timestamp };
     }
   }
 
@@ -322,6 +380,86 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       return null;
     }
   }
+
+  /**
+   * 18 Dec 2026 (agents send media): a photo, voice note, audio file, video or document. Two Cloud API calls:
+   * the file is uploaded (POST /{phone-number-id}/media, multipart, messaging_product=whatsapp) and the message
+   * is sent with the media id Meta answers. A voice note goes as `audio` with `voice: true` (Ogg/Opus only);
+   * a document carries its file name; photos, videos and documents carry the caption (Meta takes none on audio).
+   * Never logs the file, the caption or the number.
+   */
+  async sendMediaMessage(phone: string, media: OutgoingWhatsAppMedia): Promise<WhatsAppMessageResult> {
+    const timestamp = new Date();
+    const indian = parseIndianMobile(phone);
+    const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
+    const failed = (error: string, errorCode?: unknown): WhatsAppMessageResult => ({
+      messageId: '',
+      status: 'failed',
+      phone,
+      templateName: FREE_MEDIA_TEMPLATE,
+      error,
+      ...(errorCode !== undefined && errorCode !== null ? { errorCode: String(errorCode) } : {}),
+      timestamp,
+    });
+    try {
+      const form = new FormData();
+      form.append('messaging_product', 'whatsapp');
+      form.append('type', media.contentType);
+      form.append('file', new Blob([new Uint8Array(media.data)], { type: media.contentType }), uploadName(media));
+      const upload = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+        body: form,
+      });
+      const uploaded = (await upload.json()) as { id?: unknown; error?: { message?: string; code?: number | string } };
+      if (!upload.ok || typeof uploaded.id !== 'string' || !uploaded.id) {
+        const error = uploaded.error?.message || `WhatsApp media upload returned status ${upload.status}`;
+        this.logger.error(`[REAL WHATSAPP] Media upload failed: ${error}`);
+        return failed(error, uploaded.error?.code);
+      }
+      const mediaId = uploaded.id;
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(mediaMessagePayload(to, mediaId, media)),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        this.logger.error(`[REAL WHATSAPP] Media message failed: ${error}`);
+        return { ...failed(error, (data.error as { code?: number | string } | undefined)?.code), mediaId };
+      }
+      const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
+      return { messageId, status: 'sent', phone, templateName: FREE_MEDIA_TEMPLATE, timestamp, mediaId };
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[REAL WHATSAPP] Media message request failed: ${error}`);
+      return failed(error);
+    }
+  }
+}
+
+/** The name the uploaded file goes to Meta with (a document keeps its own; others a plain one). */
+function uploadName(media: OutgoingWhatsAppMedia): string {
+  if (media.kind === 'document' && media.filename) return media.filename;
+  const ext: Record<string, string> = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/mp4': 'm4a',
+    'audio/amr': 'amr', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'application/pdf': 'pdf',
+  };
+  return `${media.kind}.${ext[media.contentType] ?? 'bin'}`;
+}
+
+/** The Cloud API message for an uploaded file (exported for the payload spec). */
+export function mediaMessagePayload(to: string, mediaId: string, media: OutgoingWhatsAppMedia) {
+  const caption = media.caption?.trim();
+  const object: Record<string, unknown> = { id: mediaId };
+  if (media.kind === 'audio') {
+    if (media.voice && media.contentType === 'audio/ogg') object.voice = true;
+  } else if (caption) {
+    object.caption = caption;
+  }
+  if (media.kind === 'document' && media.filename) object.filename = media.filename;
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: media.kind, [media.kind]: object };
 }
 
 /** Largest incoming file passed through to the inbox (bytes). */

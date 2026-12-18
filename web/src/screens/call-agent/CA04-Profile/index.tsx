@@ -325,7 +325,13 @@ function BusinessDetails({ profile }: { profile: BusinessProfile }) {
       {profile.openVacancies.map((v) => (
         <div className="row" key={v.id}>
           <span>{v.roleTitle ?? v.tradeSkill}</span>
-          <span className="tag tb">{v.code} · {t('ca.biz.headcount', { count: v.headcount })}</span>
+          <span className="tag tb">
+            {[
+              v.code,
+              t('ca.biz.headcount', { count: v.headcount }),
+              v.status === 'draft' || v.status === 'awaiting_confirmation' ? t('ca.biz.waitingOwner') : v.status === 'pending_tl_check' ? t('ca.biz.waitingCheck') : null,
+            ].filter(Boolean).join(' · ')}
+          </span>
         </div>
       ))}
     </div>

@@ -10,6 +10,8 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.overview',
       items: [
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
+        // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
+        { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
       ],
     },
@@ -58,6 +60,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
+        { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
@@ -140,6 +143,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
+        { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },

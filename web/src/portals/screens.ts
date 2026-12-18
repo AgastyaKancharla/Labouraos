@@ -71,6 +71,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
+  // 18 Dec 2026: WhatsApp quick replies (saved answers above the composer); the CEO and the Manager manage them.
+  { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
   // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
   { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
@@ -128,6 +130,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
   { id: 'MG-Complaints', path: 'complaints', title: 'screen.MG-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+  // 18 Dec 2026: WhatsApp quick replies, the CEO's screen (built once in screens/ceo/C-QuickReplies).
+  { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
 
   // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
   { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },

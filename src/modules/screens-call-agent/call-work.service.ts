@@ -38,6 +38,7 @@ import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { isMatchmakerChaseKind, MATCHMAKER_FOLLOW_UP_KINDS } from '../follow-up/follow-up.constants';
 import { liveBlocks } from '../call/contact-block';
+import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 import { tenDigits } from '../telephony/inbound-call-router.service';
 import {
   countByCategory,
@@ -1256,7 +1257,8 @@ export class CallWorkService {
     const found = await this.prisma.business.findUniqueOrThrow({
       where: { id },
       include: {
-        vacancies: { where: { status: 'open' }, select: { id: true, code: true, tradeSkill: true, headcount: true, roleTitle: true } },
+        // 18 Dec 2026 (owner): open ones and the ones still waiting for the owner or the check (each with its status).
+        vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, orderBy: { createdAt: 'asc' }, select: { id: true, code: true, tradeSkill: true, headcount: true, roleTitle: true, status: true } },
       },
     });
     // M2: an agent sees the owner's name and registration details only of businesses they hold.

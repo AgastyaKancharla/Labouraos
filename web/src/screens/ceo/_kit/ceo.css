@@ -79,3 +79,27 @@
 .ceo-today-clear { margin: 0; padding: 12px 14px; border: 1px solid rgba(28, 154, 108, 0.40); border-radius: var(--radius-md, 10px); background: var(--good-bg); }
 .ceo-today-clear strong { color: var(--good); }
 .ceo-today-note { margin: 0; font-size: 12px; color: var(--text-faint); }
+/* 18 Dec 2026 (owner: "make them small icons"): small icon tiles in a row — icon, number, short label. */
+.ceo-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ceo-mini { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 10px); background: var(--panel); color: var(--text); text-decoration: none; min-width: 0; }
+.ceo-mini:hover, .ceo-mini:focus-visible { border-color: var(--royal); }
+.ceo-mini__icon.tile { width: 30px; height: 30px; border-radius: 8px; }
+.ceo-mini__body { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.ceo-mini__value { font-family: var(--font-display); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ceo-mini__label { font-size: 11.5px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ceo-mini__chip { margin-left: auto; flex-shrink: 0; font-size: 11px; }
+.ceo-mini__chip .pill { font-size: 10.5px; padding: 1px 7px; }
+@media (max-width: 760px) {
+  .ceo-minis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ceo-mini { padding: 8px 10px; gap: 8px; }
+  .ceo-mini__chip { position: absolute; top: 4px; right: 6px; }
+}
+/* 18 Dec 2026: "Who's doing what now" on the Command Center (the live board, compact). */
+.ceo-who__counts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ceo-who__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; }
+.ceo-who__row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 0; border-bottom: 1px solid var(--line); min-width: 0; font-size: 13px; }
+.ceo-who__name { font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ceo-who__name:hover { color: var(--royal); text-decoration: underline; }
+.ceo-who__role { font-size: 11px; color: var(--text-faint); flex-shrink: 0; }
+.ceo-who__now { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; text-align: right; }
+.ceo-who__where { font-size: 11.5px; color: var(--text-soft); max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

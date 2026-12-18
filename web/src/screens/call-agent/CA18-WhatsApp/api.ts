@@ -21,6 +21,8 @@ export interface ConversationRow {
   lastMessageAt?: string | null;
   lastMessage: { text: string; direction: 'in' | 'out'; at: string; status?: string; kind?: string; mediaType?: string | null } | null;
   ad?: { sourceId: string; headline: string | null } | null;
+  /** Details bot v2 (owner, 18 Dec 2026): when they asked for a call ("Wants a call"); cleared when an agent calls or closes. */
+  urgentAt?: string | null;
   lastInboundAt: string | null;
   waitingSince: string | null;
   waitingWorkMinutes: number;
@@ -28,6 +30,8 @@ export interface ConversationRow {
   windowEndsAt: string | null;
   assignedTo: { id: string; code: string; name: string } | null;
   autoReplied: boolean;
+  /** 18 Dec 2026: Paid / Vacancy / Future (QuickReplies.tsx CHAT_LABELS); optional for an older server. */
+  labels?: string[];
 }
 
 export interface ThreadMessage {
@@ -36,12 +40,15 @@ export interface ThreadMessage {
   kind: 'text' | 'template' | 'auto' | 'bot' | 'other';
   text: string;
   /** Item 37 (3 Dec 2026): an incoming voice note, photo, video or document the agent can open. */
-  media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
+  media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker'; /** A document an agent sent (18 Dec 2026). */ fileName?: string } | null;
   templateName: string | null;
   status: string;
   at: string;
   by: string | null;
-  replyTo?: { id: string | null; text: string } | null;
+  /** `direction` (18 Dec 2026): who wrote the quoted message (null when it is not in this chat any more). */
+  replyTo?: { id: string | null; text: string; direction?: 'in' | 'out' | null } | null;
+  /** 18 Dec 2026: it reached WhatsApp, so a reply can quote it (missing from an older server: treated as yes). */
+  canQuote?: boolean;
   /** The emoji the person reacted with, shown under this message. */
   reaction?: string | null;
   location?: { latitude: number; longitude: number; name: string | null; address: string | null } | null;
@@ -60,6 +67,16 @@ export interface BotDetails {
   area: string | null;
   /** False while the bot is still asking its questions. */
   finished: boolean;
+  /** Details bot v2 (owner, 18 Dec 2026): optional, so the screen also works with an older server. */
+  age?: string | null;
+  stayArea?: string | null;
+  workArea?: string | null;
+  startWhen?: 'soon' | 'this_week' | 'later' | null;
+  /** Their own words when "when can you start" was none of the three. */
+  startText?: string | null;
+  fromAd?: boolean;
+  /** Why the bot ended early. */
+  ended?: 'under_age' | 'call_me' | null;
 }
 
 export interface Thread {
@@ -80,6 +97,8 @@ export interface Thread {
   canTake: boolean;
   links: { registration: boolean; agreement: boolean; referral_terms: boolean };
   botDetails?: BotDetails | null;
+  /** Details bot v2 (owner, 18 Dec 2026): when they asked for a call ("Wants a call"). */
+  urgentAt?: string | null;
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
   messages: ThreadMessage[];
@@ -90,6 +109,11 @@ export interface Thread {
   lastReadAt?: string | null;
   /** True when older messages exist before the first one in `messages`. */
   hasMore?: boolean;
+  /** 18 Dec 2026: true when newer messages exist after the last one (a page opened around a message). */
+  hasMoreAfter?: boolean;
+  /** 18 Dec 2026: the chat's labels, and whether this person may change them (open or closed chat). */
+  labels?: string[];
+  canLabel?: boolean;
 }
 
 export interface ReferralLeadRow {
@@ -139,7 +163,7 @@ export function useRegistrationPrefill(path: (id: string) => string) {
 export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned';
 
 export const waKeys = {
-  list: (status: string, filter: ListFilter = 'all', q = '') => ['whatsapp', 'conversations', status, filter, q] as const,
+  list: (status: string, filter: ListFilter = 'all', q = '', label = '') => ['whatsapp', 'conversations', status, filter, q, label] as const,
   thread: (id: string) => ['whatsapp', 'thread', id] as const,
   leads: () => ['whatsapp', 'referral-leads'] as const,
 };
@@ -152,13 +176,13 @@ export interface ConversationPage {
 export const LIST_PAGE_SIZE = 50;
 
 /** The list, newest activity first, 50 at a time (`nextCursor`); the server does the filtering and searching. */
-export function useConversations(status: 'open' | 'closed', filter: ListFilter = 'all', q = '') {
+export function useConversations(status: 'open' | 'closed', filter: ListFilter = 'all', q = '', label = '') {
   return useInfiniteQuery({
-    queryKey: waKeys.list(status, filter, q),
+    queryKey: waKeys.list(status, filter, q, label),
     initialPageParam: '',
     queryFn: ({ pageParam }) =>
       api.get<ConversationPage>('/whatsapp/conversations', {
-        query: { status, filter: filter === 'all' ? undefined : filter, q: q || undefined, cursor: pageParam || undefined, limit: LIST_PAGE_SIZE },
+        query: { status, filter: filter === 'all' ? undefined : filter, q: q || undefined, label: label || undefined, cursor: pageParam || undefined, limit: LIST_PAGE_SIZE },
       }),
     getNextPageParam: (last) => last.nextCursor || undefined,
     refetchInterval: 15_000,

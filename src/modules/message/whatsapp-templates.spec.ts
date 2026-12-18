@@ -1,3 +1,4 @@
+import { BUTTONS_TEMPLATE, FREE_MEDIA_TEMPLATE, FREE_TEXT_TEMPLATE } from '../../common/whatsapp/whatsapp.interface';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import {
@@ -115,8 +116,10 @@ describe('WhatsApp templates follow Meta\'s rules (rev 211)', () => {
     for (const name of ['interview_offer', 'call_attempt_notice', 'payment_receipt', 'phone_number_changed', 'attendance_leave_decision', 'payment_stuck', 'consent_link']) {
       expect(used).toContain(name);
     }
-    // free_text is a free-form reply inside the 24-hour window (FREE_TEXT_TEMPLATE), not a template.
-    const missing = [...used].filter((name) => name !== 'free_text' && !whatsappTemplate(name));
+    // free_text, free_media and free_buttons are free-form messages inside the 24-hour window
+    // (a text reply, a photo / voice note / file, the details bot's reply buttons), not templates.
+    const freeForm = new Set<string>([FREE_TEXT_TEMPLATE, FREE_MEDIA_TEMPLATE, BUTTONS_TEMPLATE]);
+    const missing = [...used].filter((name) => !freeForm.has(name) && !whatsappTemplate(name));
     expect(missing).toEqual([]);
   });
 

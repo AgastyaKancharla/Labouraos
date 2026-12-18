@@ -1,43 +1,39 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
+import { WHATSAPP_PROVIDER, WhatsAppMessageResult, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { isOfficeOpen } from '../../common/office-hours';
 import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
-import { MessagingService } from '../message/messaging.service';
+import { inQuietHours } from '../message/quiet-hours';
+import { PricingService } from '../pricing/pricing.service';
 import { LeadCallService } from './lead-call.service';
 import { previewOf } from './whatsapp-inbox-view';
-import { BotAnswers, BotStep, BotTurn, botNext, botStart, isBotStep } from './whatsapp-bot';
+import { BotContext, BotReply, BotTurn, answersOf, asksForCall, botNext, botNudge, botStart, upgradeV1 } from './whatsapp-bot';
+import { numberedChoices } from './whatsapp-bot-text';
 
 /** The kind and template name saved on every message the bot sends, so the agent sees the chat as it happened. */
 export const BOT_MESSAGE_KIND = 'bot';
 
-/**
- * The WhatsApp details bot's engine (owner decision, 16 Dec 2026; the rules are
- * in whatsapp-bot.ts). Called by WhatsAppInboxService for every inbound message
- * after the message and conversation are saved.
- *
- * - Only a NEW person: a conversation with no job seeker / business / partner
- *   record, whose very first message this is. Older conversations (written
- *   before the bot existed) are left alone.
- * - Free-text replies only (the person wrote to us within 24 hours). There is
- *   no template for a bot question, so with a provider that cannot send free
- *   text nothing is sent.
- * - The bot stops for good (botDoneAt) as soon as any staff member has sent a
- *   message in the conversation, the conversation is linked to a record, or the
- *   number is on a wrong-number / do-not-call block.
- * - Day and night: office hours only choose the closing sentence.
- * - The answers are personal data: kept on the conversation, never in the audit log,
- *   cleared when the conversation is anonymised (whatsapp-retention.ts).
- */
 /** How recent the first incoming message must be for the bot to start (a new chat, not an older one). */
 export const BOT_FIRST_MESSAGE_WINDOW_MS = 10 * 60 * 1000;
 
-/** One incoming message as the bot sees it (`interactiveId`: the id of the button or list row tapped). */
+/** Details bot v2 (owner, 18 Dec 2026): one nudge after this much quiet while the bot waits on an answer. */
+export const BOT_NUDGE_AFTER_MS = 30 * 60 * 1000;
+
+/** Meta's 24-hour window for free messages after the person's last message (as REPLY_WINDOW_MS in the inbox service). */
+const FREE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A nudge goes only well inside that window. */
+const NUDGE_WINDOW_MARGIN_MS = 10 * 60 * 1000;
+
+/** Adult age when the pricing policy cannot be read (PricingPolicy.adultMinimumAge's default). */
+const DEFAULT_MIN_AGE = 18;
+
+/** One incoming message as the bot sees it (`interactiveId`: the id of the button tapped; `mediaType`: audio for a voice note). */
 export interface BotInboundMessage {
   kind: 'text' | 'other';
   body: string;
   interactiveId?: string | null;
+  mediaType?: string | null;
 }
 
 /** What else is known about the chat: the click-to-WhatsApp ad it came from, if any. */
@@ -45,14 +41,33 @@ export interface BotInboundContext {
   ad: { sourceId: string; headline: string | null; body: string | null } | null;
 }
 
+/**
+ * The WhatsApp details bot's engine (v1 16 Dec 2026, v2 owner, 18 Dec 2026; the rules are in
+ * whatsapp-bot.ts, every word in whatsapp-bot-text.ts). Called by WhatsAppInboxService for every
+ * inbound message after the message and conversation are saved, and by the WhatsApp sweep job
+ * for the one nudge (sweepNudges).
+ *
+ * - Only a NEW person: a conversation with no job seeker / business / partner record, whose very
+ *   first message this is. Older conversations (written before the bot existed) are left alone.
+ * - Free messages only (the person wrote to us within 24 hours). Questions with choices go as
+ *   reply buttons when the provider can send them, else as text with "Reply 1 / 2 / 3".
+ * - The bot stops for good (botDoneAt) as soon as any staff member has sent a message in the
+ *   conversation, the conversation is linked to a record, or the number is on a wrong-number /
+ *   do-not-call block. It also ends itself: the last answer (done), under the adult age
+ *   (under_age), or they asked for a call (call_me: the chat is marked urgent, "Wants a call").
+ * - Day and night: office hours only choose the closing sentence. The nudge keeps the quiet
+ *   hours of the other automatic messages of the sweep (no message 9 PM to 9 AM).
+ * - The answers are personal data: kept on the conversation, never in the audit log, cleared when
+ *   the conversation is anonymised (whatsapp-retention.ts).
+ */
 @Injectable()
 export class WhatsAppBotService {
   private readonly logger = new Logger(WhatsAppBotService.name);
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly messaging: MessagingService,
     private readonly leadCalls: LeadCallService,
+    private readonly pricing: PricingService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
   ) {}
 
@@ -71,16 +86,19 @@ export class WhatsAppBotService {
     }
   }
 
-  // `context` (the ad the chat came from) and `message.interactiveId` are for the ad-aware bot that
-  // replaces these questions in a later change (owner, 18 Dec 2026); they change nothing here yet.
   private async run(conversation: WhatsAppConversation, message: BotInboundMessage, now: Date, context?: BotInboundContext): Promise<boolean> {
-    if (context?.ad) this.logger.debug(`Chat ${conversation.id} came from ad ${context.ad.sourceId}`);
     // A person with a record gets only the existing reply rules.
     if (conversation.subjectType || conversation.subjectId) {
       if (conversation.botStep && !conversation.botDoneAt) await this.stop(conversation.id, now);
       return false;
     }
-    if (conversation.botDoneAt) return true;
+    if (conversation.botDoneAt) {
+      // After the bot's own end, "call me" still marks the chat (no message: the agent takes it from here).
+      if (message.kind === 'text' && !conversation.urgentAt && (conversation.botStep === 'done' || conversation.botStep === 'under_age') && asksForCall(message.body)) {
+        await this.prisma.whatsAppConversation.updateMany({ where: { id: conversation.id, urgentAt: null }, data: { urgentAt: now } });
+      }
+      return true;
+    }
     if (!conversation.botStep) {
       // Only a conversation that begins now: an older chat is never started (and never greeted out of the blue).
       // Judged by the oldest incoming message, not by a count, so two quick first messages saved before either is
@@ -96,9 +114,30 @@ export class WhatsAppBotService {
       await this.stop(conversation.id, now);
       return true;
     }
-    const turn = await this.advance(conversation.id, message, now);
+    const ctx = await this.contextFor(conversation, now, context);
+    const turn = await this.advance(conversation.id, message, ctx, now);
     if (turn) await this.say(conversation, turn.replies, now);
     return true;
+  }
+
+  /** The trade list only where a question may need it (the start, job or staff, kind of job); the adult age at the age question. */
+  private async contextFor(conversation: WhatsAppConversation, now: Date, context?: BotInboundContext): Promise<BotContext> {
+    const step = conversation.botStep;
+    const needsTrades = !step || step === 'kind' || step === 'trade' || step === 'work';
+    const [trades, minAge] = await Promise.all([
+      needsTrades ? this.prisma.trade.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } }).then((rows) => rows.map((r) => r.name)) : Promise.resolve([] as string[]),
+      step === 'age' ? this.minAge() : Promise.resolve(DEFAULT_MIN_AGE),
+    ]);
+    return { ad: context?.ad ?? null, trades, officeOpen: isOfficeOpen(now), minAge, now };
+  }
+
+  private async minAge(): Promise<number> {
+    try {
+      const age = (await this.pricing.current()).adultMinimumAge;
+      return Number.isInteger(age) && age > 0 ? age : DEFAULT_MIN_AGE;
+    } catch {
+      return DEFAULT_MIN_AGE;
+    }
   }
 
   /** A staff message in the conversation, or a messaging block on the number, ends the bot for good. */
@@ -118,49 +157,112 @@ export class WhatsAppBotService {
   }
 
   /** The state change for one inbound message, under a row lock so two quick messages never both take the same step. */
-  private async advance(conversationId: string, message: { kind: 'text' | 'other'; body: string }, now: Date): Promise<BotTurn | null> {
+  private async advance(conversationId: string, message: BotInboundMessage, ctx: BotContext, now: Date): Promise<BotTurn | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "WhatsAppConversation" WHERE "id" = ${conversationId} FOR UPDATE`;
       const fresh = await tx.whatsAppConversation.findUniqueOrThrow({ where: { id: conversationId } });
       if (fresh.botDoneAt || fresh.subjectId) return null;
-      let turn: BotTurn;
+      const input = { kind: message.kind, body: message.body, interactiveId: message.interactiveId ?? null, mediaType: message.mediaType ?? null };
+      let turn: BotTurn | null;
       if (!fresh.botStep) {
-        turn = botStart();
-      } else if (isBotStep(fresh.botStep)) {
-        // A photo, voice note or sticker is not an answer: nothing changes and nothing is asked again.
-        if (message.kind !== 'text') return null;
-        const previous = (fresh.botAnswers && typeof fresh.botAnswers === 'object' && !Array.isArray(fresh.botAnswers) ? fresh.botAnswers : {}) as BotAnswers;
-        turn = botNext(fresh.botStep as BotStep, previous, message.body, isOfficeOpen(now));
+        turn = botStart(input, ctx);
       } else {
-        return null;
+        // A v1 chat (16 Dec) carries on with its waiting step mapped to v2.
+        const state = upgradeV1(fresh.botStep, answersOf(fresh.botAnswers));
+        turn = state ? botNext(state.step, state.answers, input, ctx) : null;
       }
+      if (!turn) return null;
       await tx.whatsAppConversation.update({
         where: { id: conversationId },
         data: {
-          botStep: turn.step ?? 'done',
+          botStep: turn.end ?? turn.step ?? 'done',
           botAnswers: turn.answers as Prisma.InputJsonValue,
-          botDoneAt: turn.step ? null : now,
+          botDoneAt: turn.end ? now : null,
+          // They asked for a call: "Wants a call" for the agents (the first time counts).
+          urgentAt: turn.urgent && !fresh.urgentAt ? now : undefined,
         },
       });
       return turn;
     });
   }
 
-  /** Sends each text as a free-text message and saves it as an outbound message of the chat. Stops at the first failure. */
-  private async say(conversation: WhatsAppConversation, texts: string[], now: Date) {
-    const send = this.provider.sendTextMessage?.bind(this.provider);
-    for (const text of texts) {
-      if (!send) {
+  /**
+   * The WhatsApp sweep (every 2 minutes): ONE nudge per chat after 30 minutes of quiet while the
+   * bot waits on an answer, inside the 24-hour window, never in quiet hours (9 PM to 9 AM, like the
+   * sweep's other automatic messages). The nudge repeats the waiting question.
+   */
+  async sweepNudges(now: Date): Promise<{ nudged: number; quietHours?: true }> {
+    if (inQuietHours(now)) return { nudged: 0, quietHours: true };
+    const quietSince = new Date(now.getTime() - BOT_NUDGE_AFTER_MS);
+    const windowFrom = new Date(now.getTime() - FREE_WINDOW_MS + NUDGE_WINDOW_MARGIN_MS);
+    const due: Prisma.WhatsAppConversationWhereInput = {
+      status: 'open',
+      subjectId: null,
+      botStep: { not: null },
+      botDoneAt: null,
+      botNudgedAt: null,
+      lastMessageAt: { lte: quietSince },
+      lastInboundAt: { gte: windowFrom },
+    };
+    const rows = await this.prisma.whatsAppConversation.findMany({ where: due, orderBy: { lastMessageAt: 'asc' }, take: 100 });
+    let nudged = 0;
+    for (const conversation of rows) {
+      try {
+        if (await this.mustStop(conversation)) {
+          await this.stop(conversation.id, now);
+          continue;
+        }
+        const nudge = await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "WhatsAppConversation" WHERE "id" = ${conversation.id} FOR UPDATE`;
+          const fresh = await tx.whatsAppConversation.findFirst({ where: { id: conversation.id, ...due } });
+          if (!fresh?.botStep) return null;
+          // Marked first: a failed send is not tried again (one nudge per chat).
+          await tx.whatsAppConversation.update({ where: { id: fresh.id }, data: { botNudgedAt: now } });
+          const state = upgradeV1(fresh.botStep, answersOf(fresh.botAnswers));
+          return state ? botNudge(state.step) : null;
+        });
+        if (!nudge) continue;
+        await this.say(conversation, [nudge], now);
+        nudged += 1;
+      } catch (error) {
+        this.logger.warn(`WhatsApp details bot nudge failed on conversation ${conversation.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+    }
+    return { nudged };
+  }
+
+  /**
+   * Sends each message and saves it as an outbound message of the chat. A question with choices goes as
+   * reply buttons; with a provider that has no buttons, as text with numbered choices ("Reply 1 / 2 / 3").
+   * There is no template for a bot message, so with a provider that cannot send free text nothing is sent.
+   * Stops at the first failure.
+   */
+  private async say(conversation: Pick<WhatsAppConversation, 'id' | 'phone'>, replies: BotReply[], now: Date) {
+    const sendText = this.provider.sendTextMessage?.bind(this.provider);
+    const sendButtons = this.provider.sendButtonsMessage?.bind(this.provider);
+    for (const r of replies) {
+      const buttons = r.buttons?.length ? r.buttons : null;
+      let body: string;
+      let send: () => Promise<WhatsAppMessageResult>;
+      if (buttons && sendButtons) {
+        // What the agent sees: the text, then the buttons as they showed.
+        body = `${r.text}\n\n${buttons.map((b) => `[${b.title}]`).join('  ')}`;
+        send = () => sendButtons(conversation.phone, r.text, buttons);
+      } else if (sendText) {
+        body = buttons ? `${r.text}\n\n${numberedChoices(buttons)}` : r.text;
+        const text = body;
+        send = () => sendText(conversation.phone, text);
+      } else {
         this.logger.warn('WhatsApp details bot: the provider cannot send free text, nothing sent');
         return;
       }
-      const result = await runWithOutboxSubject({ subjectType: 'whatsapp_conversation', subjectId: conversation.id }, () => send(conversation.phone, text));
+      const result = await runWithOutboxSubject({ subjectType: 'whatsapp_conversation', subjectId: conversation.id }, send);
       await this.prisma.whatsAppMessage.create({
         data: {
           conversationId: conversation.id,
           direction: 'out',
           kind: BOT_MESSAGE_KIND,
-          body: text,
+          body,
           templateName: BOT_MESSAGE_KIND,
           providerMessageId: result.status === 'sent' && result.messageId ? result.messageId : null,
           status: result.status,
@@ -170,7 +272,7 @@ export class WhatsAppBotService {
       });
       await this.prisma.whatsAppConversation.update({
         where: { id: conversation.id },
-        data: { lastMessageAt: now, lastMessagePreview: previewOf(text), lastOutboundAt: result.status === 'sent' ? now : undefined },
+        data: { lastMessageAt: now, lastMessagePreview: previewOf(r.text), lastOutboundAt: result.status === 'sent' ? now : undefined },
       });
       if (result.status !== 'sent') return;
     }

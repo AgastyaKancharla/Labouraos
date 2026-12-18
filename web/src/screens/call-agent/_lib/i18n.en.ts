@@ -292,6 +292,8 @@ export const callAgentEn = {
   'ca.biz.vacancies': 'Open vacancies',
   'ca.biz.noVacancies': 'No open vacancies.',
   'ca.biz.headcount': '{count} needed',
+  'ca.biz.waitingOwner': 'Waiting for owner',
+  'ca.biz.waitingCheck': 'Waiting for a check',
   'ca.ref.type': 'Partner type',
   'ca.ref.kind.individual': 'Individual',
   'ca.ref.kind.business': 'Business',
@@ -454,6 +456,9 @@ export const callAgentEn = {
   'ca.search.type.vacancy': 'Vacancy',
   'ca.search.type.placement': 'Placement',
   'ca.search.openVacancies': '{count} open vacancies',
+  // 18 Dec 2026 (owner): vacancies still waiting are said too.
+  'ca.search.waitingOwner': '{count} waiting for owner',
+  'ca.search.waitingCheck': '{count} waiting for a check',
   'ca.search.none': 'No one found for “{q}”.',
   'ca.search.notRight': 'Not the right person?',
   'ca.search.register': 'No one found? Register them:',

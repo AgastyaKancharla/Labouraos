@@ -243,12 +243,15 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
 
     // The contact person signs the agreement by OTP during the visit.
     await signAgreement(businessId, fieldAgentId);
+    // 18 Dec 2026 (owner): the field agent's visit proof (GPS, live photos) and the signed agreement verify it;
+    // no Team Lead check, and no review flag is left open.
     const onboarded = await prisma.business.findUniqueOrThrow({ where: { id: businessId } });
-    expect(onboarded.verificationStatus).toBe('pending_tl_check');
+    expect(onboarded).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: fieldAgentId, accountAgentId: fieldAgentId });
     expect(onboarded.inPersonOnboardedAt).not.toBeNull();
     expect(await prisma.reviewFlag.count({
       where: { subjectType: 'business', subjectId: businessId, kind: 'in_person_onboarding_review', status: 'open' },
-    })).toBe(1);
+    })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'business.verified_by_field_visit', entityCode: created.body.code } })).toBe(1);
 
     // 1 Dec 2026: agreement 1.3 asks the ₹499 first hire before any candidate is shown; it is paid here.
     await prisma.business.update({ where: { id: businessId }, data: { firstHirePaidAt: new Date() } });
@@ -281,16 +284,12 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
       .send({ reason: 'Owner sent the right pin' }).expect(201);
     await request(app.getHttpServer()).get(`/vacancies/${vacancyId}/shortlist`).set(auth(tokens.fieldAgent)).expect(200);
 
-    // Same-day Team Lead review approves it without a separate verification visit.
-    const approved = await request(app.getHttpServer())
+    // Nothing is left for a Team Lead to approve.
+    await request(app.getHttpServer())
       .post(`/businesses/${businessId}/verification/approve`)
       .set(auth(tokens.teamLead))
       .send({})
-      .expect(201);
-    expect(approved.body).toMatchObject({ verificationStatus: 'verified', accountAgentId: fieldAgentId, verifiedByStaffId: teamLeadId });
-    expect(await prisma.reviewFlag.count({
-      where: { subjectType: 'business', subjectId: businessId, kind: 'in_person_onboarding_review', status: 'open' },
-    })).toBe(0);
+      .expect(400);
 
     // A verified business can be paused too.
     await request(app.getHttpServer()).post(`/businesses/${businessId}/pause`).set(auth(tokens.manager))
@@ -298,7 +297,7 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
     await request(app.getHttpServer()).get(`/vacancies/${vacancyId}/shortlist`).set(auth(tokens.fieldAgent)).expect(403);
   }, 120000);
 
-  it('keeps a business that was not onboarded in person hidden until the Team Lead verifies it (rev 211: the automatic check sends it to the Team Lead)', async () => {
+  it('keeps a business that was not onboarded in person hidden until it is verified (18 Dec 2026: a failed automatic check asks for a field visit)', async () => {
     const business = await prisma.business.create({
       data: {
         code: `BZ-SV-PH-${suffix}`,
@@ -319,9 +318,10 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
     const vacancyId = await openVacancy(business.id);
     await signAgreement(business.id, callAgentId);
     const after = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-    expect(after.verificationStatus).toBe('pending_tl_check');
+    expect(after.verificationStatus).toBe('pending_visit');
     expect(after.autoCheckStatus).toBe('failed');
     expect(after.inPersonOnboardedAt).toBeNull();
+    expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'verification', status: 'pending' } })).toBe(1);
     await request(app.getHttpServer()).get(`/vacancies/${vacancyId}/shortlist`).set(auth(tokens.fieldAgent)).expect(403);
   }, 60000);
 

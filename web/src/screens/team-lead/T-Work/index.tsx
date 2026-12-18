@@ -110,17 +110,19 @@ export default function TeamLeadWork() {
   const mgr = team.data?.manager ? firstName(team.data.manager.name) : 'the Manager';
 
   const refundColumns: Column<Refund['rows'][number]>[] = [
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong">{r.code} · {firstName(r.name)}</div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    // 18 Dec 2026: each job seeker opens his profile (before, plain text).
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.id })}>{r.code} · {firstName(r.name)}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
     { key: 'due', header: 'Refund due in', cell: (r) => <StatusPill tone={r.daysLeft <= 5 ? 'danger' : r.daysLeft <= 10 ? 'warn' : 'info'}>{r.daysLeft} day{r.daysLeft === 1 ? '' : 's'}</StatusPill>, sortValue: (r) => r.daysLeft },
     { key: 'agent', header: 'Agent', cell: (r) => r.agent?.name ?? '—' },
     { key: 'act', header: '', cell: (r) => (r.agent ? <Remind staffId={r.agent.id} jobSeekerId={r.id} name={r.agent.name} /> : null) },
   ];
   const n2Columns: Column<N2['rows'][number]>[] = [
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong">{r.code} · {r.firstName}</div><div className="tl-sub">{r.trade ?? ''}</div></div> },
-    { key: 'days', header: 'Days since paying', cell: (r) => `${r.daysSincePaid} days`, sortValue: (r) => r.daysSincePaid },
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.jobSeekerId })}>{r.code} · {r.firstName}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    // 18 Dec 2026: the days count from the start of his 30 days (paid and ID checked), not from the payment.
+    { key: 'days', header: 'Days into the 30', cell: (r) => `${r.daysSincePaid} days`, sortValue: (r) => r.daysSincePaid },
     { key: 'left', header: 'Guarantee left', cell: (r) => `${r.daysLeftOnGuarantee} days` },
     { key: 'agent', header: 'Agent', cell: (r) => r.registeredBy?.name ?? '—' },
-    { key: 'act', header: '', cell: (r) => (r.registeredBy ? <Remind staffId={r.registeredBy.id} jobSeekerId={r.jobSeekerId} name={r.registeredBy.name} text="Paid 10+ days ago, no interview booked yet — find a match today" /> : null) },
+    { key: 'act', header: '', cell: (r) => (r.registeredBy ? <Remind staffId={r.registeredBy.id} jobSeekerId={r.jobSeekerId} name={r.registeredBy.name} text="10+ days into the 30 days, no interview booked yet — find a match today" /> : null) },
   ];
   const interviewColumns: Column<Work['interviews'][number]>[] = [
     { key: 'when', header: 'When', cell: (r) => (istDateKey(r.at) === istDateKey(now) ? formatTimeIST(r.at) : formatDateIST(r.at)), sortValue: (r) => r.at },
@@ -175,8 +177,8 @@ export default function TeamLeadWork() {
         <DataTable columns={refundColumns} rows={refund.data?.rows} rowKey={(r) => r.id} caption="Close to a refund" loading={refund.isPending} error={refund.error} onRetry={() => void refund.refetch()} emptyTitle="Nobody in your team is close to a refund." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>Refund due within 15 days and no suitable offer yet · these come first in your agents' Call next and matching</div>
       </Card>
-      <Card title="Paid, no interview after 10+ days" flush>
-        <DataTable columns={n2Columns} rows={n2.data?.rows} rowKey={(r) => r.jobSeekerId} caption="Paid job seekers with no interview booked 10 or more days after paying" loading={n2.isPending} error={n2.error} emptyTitle="Every paid job seeker has an interview within 10 days." />
+      <Card title="No interview 10+ days into the 30 days" flush>
+        <DataTable columns={n2Columns} rows={n2.data?.rows} rowKey={(r) => r.jobSeekerId} caption="Job seekers with no interview booked 10 or more days after their 30 days started" loading={n2.isPending} error={n2.error} emptyTitle="Every job seeker has an interview within 10 days of the 30 days starting." />
       </Card>
       {(n3.data?.length ?? 0) > 0 && (
         <Card title="Shortage tasks · register this trade here">

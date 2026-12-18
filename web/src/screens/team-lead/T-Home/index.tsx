@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ButtonLink } from '../../../components/Button';
+import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatusPill } from '../../../components/Badge';
@@ -59,6 +60,7 @@ export default function TeamLeadHome() {
   const loginCodes = useBadgeCount('login-codes');
   const registrations = useBadgeCount('registrations-to-check');
   const quality = useQuery({ queryKey: ['team-lead', 'quality'], queryFn: () => api.get<{ summary: { auditsLeft: number } }>('/team-lead/quality') });
+  const [showAllN2, setShowAllN2] = useState(false);
 
   const info = team.data;
   const teamName = info?.teamName ?? 'Your team';
@@ -93,7 +95,8 @@ export default function TeamLeadHome() {
   for (const p of overBreak) attention.push({ label: 'Break', color: 'var(--red-raw)', text: `${p.staff.name} is over the break`, link: to('T-Attendance-Live'), linkLabel: 'Live board' });
   if (work.data?.summary.stuck) attention.push({ label: 'Stuck', color: 'var(--orange-raw)', text: `${work.data.summary.stuck} registration links not finished for over 24 hours (${stuckByAgent})`, link: to('T-Work'), linkLabel: 'Work list' });
   if (work.data?.summary.resultsOverdue) attention.push({ label: 'Owners', color: 'var(--gold-raw)', text: `${work.data.summary.resultsOverdue} interview results overdue from owners`, link: to('T-Work'), linkLabel: 'Work list' });
-  if (n2.data?.total) attention.push({ label: 'Interviews', color: 'var(--orange-raw)', text: `${n2.data.total} paid job seekers with no interview booked 10+ days after paying`, link: to('T-Work'), linkLabel: 'Work list' });
+  // 18 Dec 2026: the days count from the start of his 30 days (paid and ID checked), not from the payment.
+  if (n2.data?.total) attention.push({ label: 'Interviews', color: 'var(--orange-raw)', text: `${n2.data.total} job seekers with no interview booked 10+ days into their 30 days`, link: to('T-Work'), linkLabel: 'Work list' });
   for (const s of shortage.slice(0, 3)) attention.push({ label: 'Shortage', color: 'var(--orange-raw)', text: `${s.tradeName ?? s.trade ?? 'Trade'}, ${s.areaName ?? s.area ?? 'area'}: ${s.openPositions} open, no job seeker nearby · send agents to register this trade`, link: to('T-Work'), linkLabel: 'Work list' });
   for (const v of shortVisits.slice(0, 3)) attention.push({ label: 'Visits', color: 'var(--red-raw)', text: `${v.agent?.name ?? 'An agent'}: one visit at ${v.shop}${v.durationSeconds !== null ? ` lasted ${Math.max(1, Math.round(v.durationSeconds / 60))} minutes` : ' needs a check'}`, link: to('T-Visits'), linkLabel: 'Visit proof' });
   if (quality.data?.summary.auditsLeft) attention.push({ label: 'Quality', color: 'var(--royal)', text: `${quality.data.summary.auditsLeft} call audits left this week`, link: to('T-Quality'), linkLabel: 'Choose a call' });
@@ -246,11 +249,12 @@ export default function TeamLeadHome() {
       <WhatsAppOverview />
 
       <StatGrid>
-        <StatTile label="Calls today" value={today.data?.totals.calls ?? '—'} tone="royal" loading={today.isPending} />
-        <StatTile label="Registered today" value={today.data?.totals.registered ?? '—'} tone="cyan" loading={today.isPending} />
-        <StatTile label="Paid and ID checked today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} />
-        <StatTile label="Shop visits today" value={today.data?.totals.visits ?? '—'} tone="orange" loading={today.isPending} />
-        <StatTile label="Interviews today" value={today.data?.totals.interviews ?? '—'} tone="gold" loading={today.isPending} />
+        {/* 18 Dec 2026 (owner: every number opens what is behind it): each tile opens its list or the day's report. */}
+        <StatTile label="Calls today" value={today.data?.totals.calls ?? '—'} tone="royal" loading={today.isPending} to={to('T-Reports')} />
+        <StatTile label="Registered today" value={today.data?.totals.registered ?? '—'} tone="cyan" loading={today.isPending} to={to('T-Reports')} />
+        <StatTile label="Paid and ID checked today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} to={to('T-Reports')} />
+        <StatTile label="Shop visits today" value={today.data?.totals.visits ?? '—'} tone="orange" loading={today.isPending} to={to('T-Visits')} />
+        <StatTile label="Interviews today" value={today.data?.totals.interviews ?? '—'} tone="gold" loading={today.isPending} to={to('C-Interviews')} />
       </StatGrid>
       {/* 5 Dec (S-2/S-3): the same rule as Reports, said once under the tiles. */}
       <p className="tl-note" data-testid="today-rule">
@@ -271,24 +275,26 @@ export default function TeamLeadHome() {
       </Card>
 
       {n2.data && n2.data.rows.length > 0 && (
-        <Card icon="interviews" tone="navy" title="Paid, no interview after 10+ days" aside={<span className="tl-sub">Book an interview before the refund comes close</span>}>
+        <Card icon="interviews" tone="navy" title="No interview 10+ days into the 30 days" aside={<span className="tl-sub">Book an interview before the refund comes close</span>}>
           <div className="scrollx">
             <table>
-              <caption className="sr-only">Paid job seekers with no interview booked 10 or more days after paying</caption>
+              <caption className="sr-only">Job seekers with no interview booked 10 or more days after their 30 days started</caption>
               <thead>
                 <tr>
                   <th>Job seeker</th>
                   <th>Trade</th>
-                  <th>Days since paying</th>
+                  <th>Days into the 30</th>
                   <th>Guarantee left</th>
                   <th>Agent</th>
                 </tr>
               </thead>
               <tbody>
-                {n2.data.rows.slice(0, 10).map((row) => (
+                {(showAllN2 ? n2.data.rows : n2.data.rows.slice(0, 10)).map((row) => (
                   <tr key={row.jobSeekerId}>
                     <td>
-                      {row.code} · {row.firstName}
+                      <Link to={to('C-JobSeeker', { id: row.jobSeekerId })}>
+                        {row.code} · {row.firstName}
+                      </Link>
                     </td>
                     <td>{row.trade ?? '—'}</td>
                     <td>{row.daysSincePaid} days</td>
@@ -299,6 +305,12 @@ export default function TeamLeadHome() {
               </tbody>
             </table>
           </div>
+          {/* 18 Dec 2026: the list said nothing about the rows past the first 10. */}
+          {n2.data.rows.length > 10 && (
+            <Button size="compact" onClick={() => setShowAllN2((v) => !v)} aria-expanded={showAllN2}>
+              {showAllN2 ? 'Show the first 10' : `Show all ${n2.data.rows.length}`}
+            </Button>
+          )}
         </Card>
       )}
     </div>

@@ -29,7 +29,8 @@ export function groupByKind(items: NotificationItem[]): NotificationItem[][] {
  * with a quick reason (recorded with your name; it does not come back); each
  * info item has "Got it". Three or more of the same kind fold into one row.
  * The red count is To-dos waiting plus info not seen yet. `onOpen` runs when
- * the list opens (marks them seen, clears nothing).
+ * the list opens (marks them seen, clears nothing). Pinned items (the CEO's
+ * "Needs you", 18 Dec 2026) come first in To do, each a link with no Done.
  */
 export function NotificationBell({
   items,
@@ -175,6 +176,24 @@ function BellItem({ item, onDone, close }: { item: NotificationItem; onDone?: (i
   const t = useT();
   const [asking, setAsking] = useState(false);
   const isInfo = item.category === 'info';
+  if (item.pinned) {
+    // 18 Dec 2026: a CEO "Needs you" row — a live count with its link; it has no Done (it clears when the count is 0).
+    return (
+      <div className={`lb-bell__item lb-bell__item--todo lb-bell__item--pinned lb-bell__item--${item.level ?? 'amber'}`} data-testid={`bell-item-${item.id}`}>
+        <span className={`lb-bell__dot lb-bell__dot--${item.level ?? 'amber'}`} aria-hidden="true" />
+        <span className="lb-bell__text">
+          <span className="lb-bell__meta">{t('bell.needsYou')}</span>
+          {item.to ? (
+            <Link to={item.to} className="lb-bell__title lb-bell__pinlink" onClick={close}>
+              {item.title} <span aria-hidden="true">→</span>
+            </Link>
+          ) : (
+            <span className="lb-bell__title">{item.title}</span>
+          )}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={`lb-bell__item lb-bell__item--${isInfo ? 'info' : 'todo'}${item.unseen ? ' is-new' : ''}`} data-testid={`bell-item-${item.id}`}>
       <span className={`lb-bell__dot lb-bell__dot--${item.state}`} aria-hidden="true" />

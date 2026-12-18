@@ -86,6 +86,10 @@ export const consoleListsEn = {
   'cl.biz.action.finishVacancy': 'Finish vacancy',
   'cl.biz.action.add_vacancy': 'Add vacancy',
   'cl.biz.numbers': '{vacancies} vacancies · {shown} candidates shown · {interviews} interviews today',
+  // 18 Dec 2026 (owner): vacancies still waiting are counted too, and said so.
+  'cl.biz.numbersWaiting': '{vacancies} vacancies ({waiting}) · {shown} candidates shown · {interviews} interviews today',
+  'cl.biz.waitingOwner': '{count} waiting for owner',
+  'cl.biz.waitingCheck': '{count} waiting for a check',
 
   'cl.ref.status.paused': 'Paused by the CEO',
   'cl.ref.status.terms_not_signed': 'Partner terms not accepted',

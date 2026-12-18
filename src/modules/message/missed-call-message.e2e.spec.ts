@@ -256,7 +256,8 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     const sig = `sha256=${createHmac('sha256', APP_SECRET).update(raw).digest('hex')}`;
     await api().post('/whatsapp/webhook').set('Content-Type', 'application/json').set('X-Hub-Signature-256', sig).send(raw).expect(200);
     const conv = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone } });
-    expect(conv.botStep).toBe('kind');
+    // Details bot v2 (owner, 18 Dec 2026): "I need a job" says job, so the first question is the kind of job.
+    expect(conv.botStep).toBe('trade');
     const bot = await prisma.whatsAppMessage.findFirstOrThrow({ where: { conversationId: conv.id, kind: 'bot' } });
     expect(bot.body).toContain('Welcome to Laboura!');
   });

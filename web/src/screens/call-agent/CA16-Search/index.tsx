@@ -110,7 +110,17 @@ function ResultRow({ row, to, appLabel }: { row: SearchRow; to: string | null; a
   const t = useT();
   const sub = [t(`ca.search.type.${row.type}` as MessageKey), row.code, row.maskedPhone, words(row.trade), row.locality].filter(Boolean).join(' · ');
   let tag = words(row.status);
-  if (row.type === 'business') tag = [words(row.status), t('ca.search.openVacancies', { count: Number(row.extra.openVacancies ?? 0) })].filter(Boolean).join(' · ');
+  if (row.type === 'business') {
+    const waitingForOwner = Number(row.extra.vacanciesWaitingForOwner ?? 0);
+    const waitingForCheck = Number(row.extra.vacanciesWaitingForCheck ?? 0);
+    tag = [
+      words(row.status),
+      t('ca.search.openVacancies', { count: Number(row.extra.openVacancies ?? 0) }),
+      // 18 Dec 2026 (owner): a vacancy still waiting for the owner's yes is not "0 vacancies".
+      waitingForOwner ? t('ca.search.waitingOwner', { count: waitingForOwner }) : null,
+      waitingForCheck ? t('ca.search.waitingCheck', { count: waitingForCheck }) : null,
+    ].filter(Boolean).join(' · ');
+  }
   if (row.type === 'referral') tag = t('ca.ref.referred', { referred: Number(row.extra.referred ?? 0), joined: Number(row.extra.joined ?? 0) });
   const body = (
     <>

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TopBar } from '../components/TopBar';
 import { sessionStore } from '../auth/session';
 import { TEST_STAFF, fakeJwt, mockApi, renderScreen, signInAs } from '../test/utils';
-import { toBellItems, type NotificationBellData } from './notifications';
+import { needsYouBadge, toBellItems, toNeedsYouItems, type NotificationBellData } from './notifications';
 
 const bell: NotificationBellData = {
   openCount: 2,
@@ -230,5 +230,37 @@ describe('Bell redesign (1 Dec, owner)', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'For your info · 3' }));
     await userEvent.click(within(screen.getByTestId('bell-item-i1')).getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(api.calls('POST /notifications/i1/done')).toHaveLength(1));
+  });
+});
+
+describe('"Needs you" in the CEO bell (owner, 18 Dec 2026)', () => {
+  const row = (key: string, covers: string[], screen = 'C-Refunds') => ({ key, level: 'red' as const, text: `${key} row`, screen, covers });
+
+  it('makes each row a pinned To-do with its own kind and the CEO link', () => {
+    const items = toNeedsYouItems([row('refunds', ['refund_needs_ceo']), row('payouts-failed', [], 'C-Payments-Out')]);
+    expect(items.map((i) => [i.id, i.kind, i.to, i.category, i.pinned])).toEqual([
+      ['needs-you-refunds', 'needs-you-refunds', '/ceo/refunds', 'todo', true],
+      ['needs-you-payouts-failed', 'needs-you-payouts-failed', '/ceo/payments/out', 'todo', true],
+    ]);
+  });
+
+  it('counts one per row in the badge, except a row whose work the bell already holds one by one', () => {
+    const rows = [row('refunds', ['refund_needs_ceo']), row('complaints', ['complaint']), row('payouts-failed', [])];
+    expect(needsYouBadge(rows, undefined)).toBe(3);
+    expect(needsYouBadge(rows, bell)).toBe(3);
+    const withRefund: NotificationBellData = { ...bell, latest: [{ ...bell.latest[0], kind: 'refund_needs_ceo', category: 'todo' }] };
+    expect(needsYouBadge(rows, withRefund)).toBe(2);
+    // An info item of the same kind is not the work itself.
+    expect(needsYouBadge(rows, { ...bell, latest: [{ ...bell.latest[0], kind: 'complaint', category: 'info' }] })).toBe(3);
+  });
+
+  it('asks for nothing extra outside the CEO portal', async () => {
+    const api = mockApi({ 'GET /notifications/bell': bell });
+    signInAs('team_lead');
+    renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead' });
+    await screen.findByRole('button', { name: 'Notifications, 2 waiting' });
+    expect(api.calls('GET /ceo/command-center/verticals')).toHaveLength(0);
+    expect(api.calls('GET /hr/today')).toHaveLength(0);
+    expect(api.calls('GET /complaints/summary')).toHaveLength(0);
   });
 });

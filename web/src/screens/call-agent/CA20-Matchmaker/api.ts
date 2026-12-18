@@ -89,6 +89,8 @@ export interface StaffResultInput {
 export interface StaffResultOtpAnswer {
   otpRequestId: string;
   sentToLast4: string;
+  /** The whole number the code went to ("98765 43210"); older servers leave it out. */
+  sentToPhone?: string | null;
   contactName: string | null;
   contactRole: string | null;
 }

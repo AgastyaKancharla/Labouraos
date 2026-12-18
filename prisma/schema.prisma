@@ -4323,7 +4323,7 @@ model WhatsAppConversation {
   escalatedFromStaffId String?
   /// The "we will call you by 10 AM" reply sent while nobody was on shift.
   autoReplyAt          DateTime?
-  /// 16 Dec 2026: the details bot for a new person. The step it waits on (kind, name, work, job_area, business, staff_needed, biz_area; done or stopped at the end), or null before it starts.
+  /// 16 Dec 2026: the details bot for a new person. The step it waits on (v2, 18 Dec: kind, trade, name, age, stay_area, work_area, start, business, staff_needed, biz_area, owner_name; v1: work, job_area; done, under_age, call_me or stopped at the end), or null before it starts.
   botStep              String?
   /// What the person answered (kind job/staff/unsure, name, work, businessName, staffNeeded, area). Personal data: never in the audit log, cleared on anonymisation.
   botAnswers           Json?
@@ -4355,11 +4355,39 @@ model WhatsAppConversation {
   adAt                 DateTime?
   /// Last time the typing indicator went to Meta (at most once per 20 seconds).
   lastTypingAt         DateTime?
+  /// Details bot v2 (owner, 18 Dec 2026): when the person asked for a call ("call me", "agent"): agents see "Wants a call". Cleared when an agent calls from the chat or closes it.
+  urgentAt             DateTime?
+  /// Details bot v2: the one nudge after 30 quiet minutes went (never twice per chat).
+  botNudgedAt          DateTime?
+  /// 18 Dec 2026 (owner): the chat's labels, from the fixed set paid, vacancy, future (WHATSAPP_LABELS). Kept when the chat closes or reopens; cleared on anonymisation.
+  labels               String[]          @default([])
   messages             WhatsAppMessage[]
 
   @@index([status, assignedStaffId])
   @@index([subjectType, subjectId])
   @@index([status, lastMessageAt])
+}
+
+/// 18 Dec 2026 (owner): a saved answer agents put into the WhatsApp composer with one tap
+/// (or by typing "/" and its shortcut). The agent still checks and sends it; it never sends
+/// by itself. The CEO and the Manager add, edit, reorder and switch them off (audited).
+model WhatsAppQuickReply {
+  id               String   @id @default(uuid())
+  /// Lower-case letters, digits and dashes ("video"), unique; typed after "/" in the composer.
+  shortcut         String   @unique
+  /// The button's label.
+  title            String
+  /// The words put into the composer, at most 1000 characters, any language.
+  text             String
+  sortOrder        Int      @default(0)
+  /// Switched off: kept, but no longer offered in the chat.
+  active           Boolean  @default(true)
+  createdByStaffId String?
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([active, sortOrder])
 }
 
 /// One WhatsApp message in a conversation, in or out. The provider's message id
@@ -4394,6 +4422,13 @@ model WhatsAppMessage {
   forwarded         Boolean              @default(false)
   /// Meta's error code on a failed message (131047: more than 24 hours, 131026: not on WhatsApp).
   errorCode         String?
+  /// 18 Dec 2026 (agents send media): where the photo, voice note or file an agent sent is kept (private document
+  /// store, `whatsapp-media/`). Removed with the message text (retention and anonymisation).
+  mediaStoragePath  String?
+  /// The type read from the file's bytes (image/jpeg, audio/ogg, application/pdf...).
+  mediaContentType  String?
+  /// A sent document's file name, as the person sees it. Personal data: cleared with the message text.
+  mediaFileName     String?
   createdAt         DateTime             @default(now())
 
   @@index([conversationId, createdAt])

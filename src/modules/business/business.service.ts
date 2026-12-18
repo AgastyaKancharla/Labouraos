@@ -885,9 +885,9 @@ export class BusinessService {
       changedFields: ['storefrontPhotoPath', 'storefrontPhotoHash', 'storefrontPhotoLive'],
       city: business.city,
     });
-    // The storefront photo may be the last piece of an in-person onboarding.
+    // The storefront photo may be the last piece of an in-person onboarding (verified by the field visit, 18 Dec 2026).
     const onboarding = await this.verificationService.advanceToPendingTlCheckIfReady(business.id, actorId);
-    if (onboarding && 'inPersonOnboardedAt' in onboarding) {
+    if (onboarding) {
       return this.prisma.business.findUniqueOrThrow({ where: { id: business.id } });
     }
     return updated;

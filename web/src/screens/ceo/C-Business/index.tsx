@@ -21,7 +21,7 @@ import { StuckBox } from '../../shared/StuckBox';
 import { OwnerPhotos, ProfileHero, VisitPhotos } from '../_kit/photos';
 import { ActionButton } from '../_kit/actions';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
-import { BUSINESS_STATUS, VACANCY_STATUS, businessStatusLabel } from '../_kit/labels';
+import { BUSINESS_STATUS, VACANCY_STATUS, businessStageView, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BypassChargesCard } from './BypassCharges';
 import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
@@ -55,6 +55,8 @@ interface Detail {
   status: string;
   /** 5 Dec 2026 (owner): in "Team Lead check", whose check it waits for and who onboarded it. */
   check?: { to: 'team_lead' | 'manager' | 'ceo'; name: string | null; label: string; onboardedBy: { name: string; role: string; ownerAccount: boolean } | null } | null;
+  /** 18 Dec 2026: what is really happening, worked out on the server ("Visited · waiting for owner to sign"). */
+  stage?: BusinessStage;
   pauseReason: string | null;
   /** D6 (rev 176): CEO suspension. */
   suspension?: { since: string | null; until: string | null; permanent: boolean; reason: string | null } | null;
@@ -70,7 +72,7 @@ interface Detail {
   };
   createdAt: string;
   /** Money fields (fees, fee terms) are the CEO's only: a Manager's answer leaves them out. */
-  tiles: { openVacancies: number; openPositions: number; candidatesShown: number; noBypassMonths: number; interviews: number; placements: number; feesPaidPaise?: number; replacementsUsed: number };
+  tiles: { openVacancies: number; openPositions: number; vacancies?: LiveVacancies; candidatesShown: number; noBypassMonths: number; interviews: number; placements: number; feesPaidPaise?: number; replacementsUsed: number };
   agreement: { signedAt: string; signedName: string; signedRole: string | null; version: string; feePercent?: number; gstPercent?: number; noBypassMonths: number; noBypassPenaltyPercent?: number } | null;
   callRecordingConsent: boolean | null;
   vacancies: { id: string; code: string; role: string; headcount: number; salaryMinPaise: number | null; salaryMaxPaise: number | null; belowLegalMinimum: boolean; confirmed: boolean; confirmationMethod: string | null; openDays: number; status: string; interviews: number }[];
@@ -136,7 +138,9 @@ export default function BusinessDetail() {
       </div>
     );
 
-  const statusLabel = d.status in BUSINESS_STATUS ? businessStatusLabel(d.status, d.check?.label) : humanize(d.status);
+  const statusLabel = businessStageView(d.status, d.stage, d.check?.label).label;
+  // 18 Dec 2026: every live vacancy (open or still waiting); an older answer counts the open ones only.
+  const liveVacancies: LiveVacancies = d.tiles.vacancies ?? { count: d.tiles.openVacancies, positions: d.tiles.openPositions, open: d.tiles.openVacancies, waitingForOwner: 0, waitingForCheck: 0 };
   // 4 Dec 2026: "1 placement", not "1 placements".
   const placementsText = `${d.tiles.placements} placement${d.tiles.placements === 1 ? '' : 's'}`;
   const openAgreement = async () => {
@@ -211,7 +215,7 @@ export default function BusinessDetail() {
       <StuckBox kind="business" id={d.id} />
       <SuspensionBanner suspension={d.suspension} />
       <StatGrid>
-        <StatTile label={`Open vacancies · ${d.tiles.openPositions} positions`} value={d.tiles.openVacancies} tone="gold" />
+        <StatTile label={`Open vacancies · ${liveVacancies.positions} positions`} value={liveVacancies.count} tone="gold" detail={vacancyWaitingText(liveVacancies)} />
         <StatTile label={`Candidates shown (${d.tiles.noBypassMonths}-month no-bypass)`} value={d.tiles.candidatesShown} tone="cyan" />
         <StatTile label="Interviews" value={d.tiles.interviews} tone="royal" />
         <StatTile label="Placements" value={d.tiles.placements} tone="navy" />
