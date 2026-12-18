@@ -8,6 +8,7 @@ import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { queryText } from '../../common/http/plain-query';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
+import { WhatsAppMediaSendService } from './whatsapp-media-send.service';
 
 type AuthRequest = Request & { user: JwtPayload };
 const actorOf = (req: AuthRequest) => ({ id: req.user.sub, role: req.user.role });
@@ -23,7 +24,11 @@ const actorOf = (req: AuthRequest) => ({ id: req.user.sub, role: req.user.role }
 @UseGuards(JwtAuthGuard, RbacGuard)
 @UseInterceptors(PiiMaskingInterceptor)
 export class WhatsAppInboxController {
-  constructor(private readonly inbox: WhatsAppInboxService) {}
+  constructor(
+    private readonly inbox: WhatsAppInboxService,
+    /** 18 Dec 2026: photos, voice notes and files agents send (retry and open go through it; the rest as before). */
+    private readonly mediaSend: WhatsAppMediaSendService,
+  ) {}
 
   @Get('conversations')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
@@ -92,7 +97,7 @@ export class WhatsAppInboxController {
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   retry(@Req() req: AuthRequest, @Param('id') id: string) {
-    return this.inbox.retry(actorOf(req), id);
+    return this.mediaSend.retry(actorOf(req), id);
   }
 
   /**
@@ -102,7 +107,7 @@ export class WhatsAppInboxController {
   @Get('messages/:id/media')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   async media(@Req() req: AuthRequest, @Param('id') id: string, @Res() res: Response) {
-    const file = await this.inbox.media(actorOf(req), id);
+    const file = await this.mediaSend.open(actorOf(req), id);
     const type = file.contentType.split(';')[0]!.trim().toLowerCase();
     const inline = /^(audio|image|video)\/[a-z0-9.+-]+$/.test(type) && type !== 'image/svg+xml' || type === 'application/pdf';
     res.setHeader('Content-Type', inline ? type : 'application/octet-stream');

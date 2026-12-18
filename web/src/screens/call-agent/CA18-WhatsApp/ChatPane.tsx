@@ -14,6 +14,9 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionsDrawer } from './ActionsDrawer';
 import { fetchOlderMessages, sendTyping, useConversationAction, useMarkRead, useRetryMessage, useThread, type BotDetails, type Thread, type ThreadMessage } from './api';
 import { MediaPreview } from './MediaPreview';
+import { AttachPreview } from './AttachPreview';
+import { VoiceRecorder, canRecordVoice } from './VoiceRecorder';
+import { ACCEPT } from './mediaSend';
 import { Avatar, Ticks } from './Parts';
 import { ChatSearch } from './ChatSearch';
 import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
@@ -182,6 +185,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const [searchOpen, setSearchOpen] = useState(false);
   const [jumped, setJumped] = useState<ThreadMessage[] | null>(null);
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
+  // 18 Dec 2026: a photo or file picked to send (shown before it goes), and the voice note bar.
+  const [picked, setPicked] = useState<File | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const micOk = useMemo(() => canRecordVoice(), []);
+  const fileRef = useRef<HTMLInputElement>(null);
   const reply = useConversationAction<{ text: string; replyToMessageId?: string }>(c.id, 'reply');
   const sendTemplate = useConversationAction<{ template: string }>(c.id, 'template');
   const take = useConversationAction<Record<string, never>>(c.id, 'take');
@@ -509,7 +517,26 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             )}
             {quote && <QuoteBar message={quote} name={name} onCancel={() => { setQuote(null); boxRef.current?.focus(); }} />}
             <QuickReplyBar replies={quick.data ?? []} matches={slash} onPick={pickQuick} />
+            {picked && <AttachPreview conversationId={c.id} file={picked} onClose={() => { setPicked(null); boxRef.current?.focus(); }} />}
+            {voiceOpen ? (
+              <VoiceRecorder conversationId={c.id} onClose={() => { setVoiceOpen(false); boxRef.current?.focus(); }} />
+            ) : (
             <form className="wa-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+              <button type="button" className="wa-icon-btn" aria-label={t('wa.media.attach')} title={t('wa.media.attach')} disabled={Boolean(picked)} onClick={() => fileRef.current?.click()}>
+                <span aria-hidden="true">📎</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                accept={ACCEPT}
+                data-testid="wa-file-input"
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0];
+                  e.target.value = '';
+                  if (chosen) setPicked(chosen);
+                }}
+              />
               <textarea
                 ref={boxRef}
                 rows={1}
@@ -520,8 +547,19 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
                 onChange={(e) => onType(e.target.value)}
                 onKeyDown={onKeyDown}
               />
+              <button
+                type="button"
+                className="wa-icon-btn"
+                aria-label={micOk ? t('wa.media.mic') : t('wa.media.micUnsupported')}
+                title={micOk ? t('wa.media.mic') : t('wa.media.micUnsupported')}
+                disabled={!micOk || Boolean(picked)}
+                onClick={() => setVoiceOpen(true)}
+              >
+                <span aria-hidden="true">🎤</span>
+              </button>
               <Button type="submit" variant="primary" loading={reply.isPending} disabled={!text.trim()}>{t('wa.send')}</Button>
             </form>
+            )}
           </div>
         ) : (
           <div className="wa-composer-wrap">

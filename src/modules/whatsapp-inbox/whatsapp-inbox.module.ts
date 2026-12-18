@@ -21,6 +21,9 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 import { WhatsAppQuickRepliesController } from './whatsapp-quick-replies.controller';
 import { WhatsAppQuickRepliesService } from './whatsapp-quick-replies.service';
 import { WhatsAppLabelsController } from './whatsapp-labels.controller';
+import { WhatsAppMediaController } from './whatsapp-media.controller';
+import { WhatsAppMediaSendService } from './whatsapp-media-send.service';
+import { WHATSAPP_MEDIA_STORAGE, whatsappMediaStorageFactory } from './whatsapp-media.storage';
 
 /**
  * WhatsApp (Master Guide rev 202, 21 Nov): inbound conversations as tracked
@@ -30,8 +33,8 @@ import { WhatsAppLabelsController } from './whatsapp-labels.controller';
  */
 @Module({
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule],
-  controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController, WhatsAppQuickRepliesController, WhatsAppLabelsController],
-  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService, WhatsAppQuickRepliesService],
+  controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController, WhatsAppQuickRepliesController, WhatsAppLabelsController, WhatsAppMediaController],
+  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService, WhatsAppQuickRepliesService, WhatsAppMediaSendService, { provide: WHATSAPP_MEDIA_STORAGE, useFactory: whatsappMediaStorageFactory }],
   exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService],
 })
 export class WhatsAppInboxModule {}

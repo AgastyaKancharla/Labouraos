@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
+import { FREE_MEDIA_TEMPLATE, OutgoingWhatsAppMedia, SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
 import { SmsProvider, SmsSendResult } from '../../modules/message/sms.provider';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from '../otp/otp.interface';
 import { MockOtpProvider } from '../otp/mock-otp.provider';
@@ -58,6 +58,7 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
   sendButtonsMessage?: (phone: string, text: string, buttons: Array<{ id: string; title: string }>) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
   markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
+  sendMediaMessage?: (phone: string, media: OutgoingWhatsAppMedia) => Promise<WhatsAppMessageResult>;
 
   constructor(
     private readonly inner: WhatsAppProvider,
@@ -79,6 +80,14 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
       this.sendButtonsMessage = async (phone, text, buttons) => {
         if (!heldBySafetyList(phone, this.env)) return sendButtons(phone, text, buttons);
         return this.hold(phone, 'free_buttons', { text, buttons: buttons.map((b) => b.title).join(' | ') });
+      };
+    }
+    // 18 Dec 2026: a photo, voice note or file an agent sends is held like a text reply (only its kind and caption are kept, never the file).
+    if (inner.sendMediaMessage) {
+      const sendMedia = inner.sendMediaMessage.bind(inner);
+      this.sendMediaMessage = async (phone, media) => {
+        if (!heldBySafetyList(phone, this.env)) return sendMedia(phone, media);
+        return this.hold(phone, FREE_MEDIA_TEMPLATE, { kind: media.voice ? 'voice' : media.kind, ...(media.caption ? { caption: media.caption } : {}) });
       };
     }
     if (inner.downloadMedia) this.downloadMedia = inner.downloadMedia.bind(inner);

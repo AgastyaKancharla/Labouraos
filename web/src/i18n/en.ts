@@ -30,6 +30,7 @@ import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
+import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
@@ -840,6 +841,7 @@ export const en = {
   ...matchmakerEn,
   ...myQualityEn,
   ...statementEn,
+  ...waMediaEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

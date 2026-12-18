@@ -40,7 +40,7 @@ export interface ThreadMessage {
   kind: 'text' | 'template' | 'auto' | 'bot' | 'other';
   text: string;
   /** Item 37 (3 Dec 2026): an incoming voice note, photo, video or document the agent can open. */
-  media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
+  media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker'; /** A document an agent sent (18 Dec 2026). */ fileName?: string } | null;
   templateName: string | null;
   status: string;
   at: string;

@@ -45,7 +45,7 @@ import { orderedLabels, parseWhatsAppLabel } from './whatsapp-labels';
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** The record a reply is about, for a reply the test site's safety list holds (TEST_SAFE_RECIPIENTS). */
-function outboxSubjectOf(conversation: Pick<WhatsAppConversation, 'id' | 'subjectType' | 'subjectId'>): OutboxSubject {
+export function outboxSubjectOf(conversation: Pick<WhatsAppConversation, 'id' | 'subjectType' | 'subjectId'>): OutboxSubject {
   return conversation.subjectType && conversation.subjectId
     ? { subjectType: conversation.subjectType, subjectId: conversation.subjectId }
     : { subjectType: 'whatsapp_conversation', subjectId: conversation.id };
@@ -1066,7 +1066,10 @@ export class WhatsAppInboxService {
           kind: m.kind,
           text: m.body ?? '',
           // Item 37 (3 Dec 2026): a voice note, photo, video or document the agent can open (GET messages/:id/media).
-          media: m.mediaId && m.mediaType ? { type: m.mediaType } : null,
+          // 18 Dec 2026: a photo, voice note or file an agent sent opens the same way, from where Laboura keeps it.
+          media: m.mediaType && (m.direction === 'in' ? m.mediaId : m.mediaStoragePath)
+            ? { type: m.mediaType, ...(m.mediaFileName ? { fileName: m.mediaFileName } : {}) }
+            : null,
           templateName: m.templateName,
           status: m.status,
           at: m.createdAt.toISOString(),
@@ -1865,5 +1868,30 @@ export class WhatsAppInboxService {
         sentAt: status === 'sent' ? this.clock.now() : null,
       },
     });
+  }
+
+  // ---- Agents send photos, voice notes and files (18 Dec 2026, whatsapp-media-send.service.ts): the text reply's rules ----
+
+  /** The chat, if this person may see it (else 404), as opening it. */
+  async visibleConversation(actor: InboxActor, id: string): Promise<WhatsAppConversation> {
+    return this.load(actor, id);
+  }
+
+  /** The chat, if this person may write in it (the text reply's rule: its agent, or a senior who sees it). */
+  async writableConversation(actor: InboxActor, id: string): Promise<WhatsAppConversation> {
+    const conversation = await this.load(actor, id);
+    await this.assertCanAct(actor, conversation);
+    return conversation;
+  }
+
+  /** True while free messages may go (24 hours after the person's last message). */
+  freeWindowOpen(conversation: WhatsAppConversation, now: Date): boolean {
+    return this.windowOf(conversation, now).windowOpen;
+  }
+
+  /** After a free message: the chat's preview, time and live event; when it went, the wait stops as for a text reply. */
+  async afterFreeMessage(conversation: WhatsAppConversation, actor: InboxActor, preview: string, at: Date, sent: boolean) {
+    await this.noteOutgoing(conversation, preview, at);
+    if (sent) await this.answered(conversation, actor, at, 'whatsapp_reply');
   }
 }

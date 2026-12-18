@@ -17,6 +17,8 @@ export interface WhatsAppMessageResult {
   timestamp: Date;
   /** The safety list (TEST_SAFE_RECIPIENTS) held it: nothing went to the vendor (src/common/safe-recipients). */
   heldBySafetyList?: boolean;
+  /** sendMediaMessage: Meta's id for the uploaded file. */
+  mediaId?: string;
 }
 
 /** 18 Dec 2026 (reply to a message): extra details of a free-text send. */
@@ -57,7 +59,29 @@ export interface WhatsAppProvider {
    */
   markRead?(providerMessageId: string, options?: { typing?: boolean }): Promise<void>;
   downloadMedia?(mediaId: string): Promise<{ contentType: string; data: Buffer } | null>;
+  /**
+   * 18 Dec 2026 (agents send media): a photo, voice note, audio file, video or document, inside the 24-hour
+   * window like free text. The real provider uploads the file to Meta first and sends the message with the
+   * media id it gets back (`mediaId` on the result). Optional: a provider without it cannot send media.
+   */
+  sendMediaMessage?(phone: string, media: OutgoingWhatsAppMedia): Promise<WhatsAppMessageResult>;
 }
+
+/** What an agent sends (the type is the one read from the file's bytes, never the name). */
+export interface OutgoingWhatsAppMedia {
+  kind: 'image' | 'audio' | 'document' | 'video';
+  data: Buffer;
+  contentType: string;
+  /** A document's name as the person sees it. */
+  filename?: string;
+  /** Photos, videos and documents only (Meta takes no caption on audio). */
+  caption?: string;
+  /** An Ogg/Opus recording sent as a voice note (the play button with the waveform), not as an audio file. */
+  voice?: boolean;
+}
+
+/** templateName recorded for a photo, voice note or file an agent sent. */
+export const FREE_MEDIA_TEMPLATE = 'free_media';
 
 /** templateName recorded for a free-form text reply. */
 export const FREE_TEXT_TEMPLATE = 'free_text';
