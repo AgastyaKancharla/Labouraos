@@ -27,14 +27,20 @@ const VERIFICATION_REQUEST_PURPOSES = ['verification', 'business_signup'];
 /** The automatic check acts on these statuses only (never a verified or rejected business). */
 const CHECKABLE_STATUSES = ['lead', 'pending_visit', 'pending_tl_check'];
 
-export type AutoCheckOutcome = { ran: false; why: 'household' | 'not_found' | 'not_signed' | 'not_checkable' } | { ran: true; passed: boolean; result: AutoCheckResult };
+export type AutoCheckOutcome =
+  | { ran: false; why: 'household' | 'not_found' | 'not_signed' | 'not_checkable' }
+  | { ran: true; passed: boolean; result: AutoCheckResult; heldForBan?: boolean };
 
 /**
  * The automatic business verification (Master Guide rev 211, B3). Runs right after the
  * agreement is signed and again whenever a missing proof or photo is added. Verified
- * with no Team Lead (who: "automatic") when every condition holds; otherwise
- * pending_tl_check with the failed reasons, a review flag for the Team Lead (bell and
- * queue), the status history and the audit log.
+ * with no Team Lead (who: "automatic") when every condition holds.
+ *
+ * Owner decision 18 Dec 2026 (no Team Lead check of a business): a failed check is recorded
+ * (status, reasons, path, audit log) but no longer sends the business to pending_tl_check
+ * or raises the Team Lead's flag; BusinessVerificationService then verifies it by a field
+ * agent's visit proof or asks for a verification visit. Only a business that matches a
+ * permanent ban still waits in pending_tl_check, with the flag, for a person to decide.
  */
 @Injectable()
 export class BusinessAutoCheckService {
@@ -166,7 +172,7 @@ export class BusinessAutoCheckService {
   async run(businessId: string, trigger: string): Promise<AutoCheckOutcome> {
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
-      select: { id: true, code: true, city: true, businessType: true, verificationStatus: true, autoCheckStatus: true, leadCreatedByStaffId: true, accountAgentId: true, agreements: { take: 1, select: { id: true } } },
+      select: { id: true, code: true, city: true, businessType: true, verificationStatus: true, autoCheckStatus: true, autoCheckReasons: true, leadCreatedByStaffId: true, accountAgentId: true, agreements: { take: 1, select: { id: true } } },
     });
     if (!business) return { ran: false, why: 'not_found' };
     if (isHouseholdBusiness(business.businessType)) return { ran: false, why: 'household' };
@@ -227,7 +233,7 @@ export class BusinessAutoCheckService {
       });
       // The Team Lead's open items about this business are done: it passed by itself.
       const open = await this.prisma.reviewFlag.findMany({
-        where: { subjectType: 'business', subjectId: businessId, kind: { in: [AUTO_CHECK_FLAG, 'in_person_onboarding_review'] }, status: 'open' },
+        where: { subjectType: 'business', subjectId: businessId, kind: { in: [AUTO_CHECK_FLAG, 'in_person_onboarding_review', 'no_documents_check'] }, status: 'open' },
         select: { id: true },
       });
       for (const flag of open) await this.reviewFlags.resolveAutomatically(flag.id, 'The automatic check passed after the missing proof or photo was added');
@@ -237,11 +243,15 @@ export class BusinessAutoCheckService {
     }
 
     const failedText = failedReasonText(result.reasons);
+    const failed = result.reasons.filter((r) => !r.ok).map((r) => ({ code: r.code, detail: r.detail }));
+    const heldForBan = evaluated.facts.banned;
+    // 18 Dec 2026: the status moves only for a ban match (a person decides); otherwise it stays as it is.
+    const nextStatus = heldForBan ? 'pending_tl_check' : status;
     await this.prisma.$transaction(async (tx) => {
       await tx.business.update({
         where: { id: businessId },
         data: {
-          verificationStatus: 'pending_tl_check',
+          verificationStatus: nextStatus,
           verificationPath: path,
           autoCheckStatus: 'failed',
           autoCheckedAt: now,
@@ -249,30 +259,35 @@ export class BusinessAutoCheckService {
           autoCheckDistanceMeters: result.distanceMeters,
         },
       });
-      if (status !== 'pending_tl_check') {
+      if (status !== nextStatus) {
         await recordStatusChange(tx, {
           subjectType: 'business',
           subjectId: businessId,
           fromStatus: status,
-          toStatus: 'pending_tl_check',
+          toStatus: nextStatus,
           changedByStaffId: null,
-          reason: `Automatic check failed, Team Lead to check: ${failedText}`.slice(0, 1000),
+          reason: `Automatic check failed and the business matches a permanent ban: a person decides. ${failedText}`.slice(0, 1000),
           changedAt: now,
         });
       }
     });
-    await this.audit.log({
-      actorId: 'system',
-      action: 'business.auto_check_failed',
-      entityType: 'business',
-      entityCode: business.code,
-      before: { verificationStatus: status, autoCheckStatus: business.autoCheckStatus },
-      after: { verificationStatus: 'pending_tl_check', autoCheckStatus: 'failed', checkedBy: 'automatic', reasons: reasonsJson, distanceMeters: result.distanceMeters },
-      changedFields: ['verificationStatus', 'autoCheckStatus', 'autoCheckReasons'],
-      reason: `Automatic verification (${trigger}) failed: sent to the Team Lead`,
-      city: business.city,
-    });
-    const failed = result.reasons.filter((r) => !r.ok).map((r) => ({ code: r.code, detail: r.detail }));
+    const unchanged = business.autoCheckStatus === 'failed' && status === nextStatus && sameReasons(business.autoCheckReasons, reasonsJson);
+    if (!unchanged) {
+      await this.audit.log({
+        actorId: 'system',
+        action: 'business.auto_check_failed',
+        entityType: 'business',
+        entityCode: business.code,
+        before: { verificationStatus: status, autoCheckStatus: business.autoCheckStatus },
+        after: { verificationStatus: nextStatus, autoCheckStatus: 'failed', checkedBy: 'automatic', reasons: reasonsJson, distanceMeters: result.distanceMeters },
+        changedFields: ['verificationStatus', 'autoCheckStatus', 'autoCheckReasons'],
+        reason: heldForBan
+          ? `Automatic verification (${trigger}) failed and matches a permanent ban: a person decides`
+          : `Automatic verification (${trigger}) failed: the field agent's visit proof verifies it (no Team Lead check, owner 18 Dec 2026)`,
+        city: business.city,
+      });
+    }
+    if (!heldForBan) return { ran: true, passed: false, result };
     const existing = await this.prisma.reviewFlag.findFirst({ where: { subjectType: 'business', subjectId: businessId, kind: AUTO_CHECK_FLAG, status: 'open' }, select: { id: true } });
     if (existing) {
       await this.prisma.reviewFlag.update({
@@ -288,6 +303,11 @@ export class BusinessAutoCheckService {
         details: { businessCode: business.code, failed, distanceMeters: result.distanceMeters, smallBusiness: path === 'small_business' },
       });
     }
-    return { ran: true, passed: false, result };
+    return { ran: true, passed: false, result, heldForBan: true };
   }
+}
+
+/** The same failed and passed reasons as last time (a repeat check writes no new audit row). */
+function sameReasons(before: Prisma.JsonValue | null, after: Prisma.InputJsonValue): boolean {
+  return JSON.stringify(before ?? null) === JSON.stringify(after);
 }
