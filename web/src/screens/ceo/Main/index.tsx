@@ -15,7 +15,9 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
+import { MiniTile } from '../_kit/MiniTile';
 import { CeoToday, useCeoToday } from './CeoToday';
+import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
 /**
@@ -165,14 +167,11 @@ export default function CommandCenter() {
   const to = useScreenPath();
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
   const { money, pipeline, verticals, insights, guarantee, firstInterview, health } = useCommandCenter(period);
-  // C-1: the "Today" block asks for three more things (HR today, complaints, the bell). The bell is refreshed by Refresh
-  // too but does not drive the button's spinner: it also reloads by itself every 30 seconds.
+  // C-1: the "Today" row asks for two more things (HR today, complaints), shared with the CEO's bell, which now holds
+  // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
   const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, today.hr, today.complaints];
-  const refreshAll = () => {
-    all.forEach((q) => void q.refetch());
-    void today.bell.refetch();
-  };
+  const refreshAll = () => all.forEach((q) => void q.refetch());
   const refreshing = all.some((q) => q.isFetching);
 
   const firstName = session?.staff.name.split(/\s+/)[0] ?? '';
@@ -183,7 +182,6 @@ export default function CommandCenter() {
   const v = verticals.data;
   const ins = insights.data;
   const g = guarantee.data?.range?.total;
-  const reviewCount = v ? v.refunds.waiting + v.payments.failed + (p ? p.jobSeekers.closeToRefund.buckets['0-5'] + p.businesses.closeToRefund.buckets['0-5'] : 0) : null;
   const windowDays = p?.windowDays ?? 15;
 
   return (
@@ -195,7 +193,6 @@ export default function CommandCenter() {
           </span>
         }
         title={t(`greeting.${istPartOfDay(now)}`, { name: firstName })}
-        titleBadge={reviewCount ? <Link to={to('C-Refunds')} className="pill" style={{ background: 'var(--gold-raw)', color: 'var(--navy)' }}>{`${reviewCount} item${reviewCount === 1 ? '' : 's'} need your review`}</Link> : undefined}
         subtitle={t('cc.subtitle', { label: periodRangeLabel(period) })}
         period={period}
         onPeriodChange={setPeriod}
@@ -206,162 +203,82 @@ export default function CommandCenter() {
         }
       />
 
-      {/* Today (C-1): what is waiting for the CEO, then four numbers for today ---- */}
+      {/* Today (C-1): four small tiles for today; "Needs you" is in the bell (18 Dec 2026) ---- */}
       <CeoToday verticals={verticals} pipeline={pipeline} today={today} filledWhen={inPeriod} />
+
+      {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
+      <WhoIsDoingWhat />
 
       {/* Money ------------------------------------------------------------ */}
       <section className="lb-section" aria-labelledby="cc-money">
         <div className="eyebrow" id="cc-money">
           {t('cc.money', { label })}
         </div>
-        <div className="money-grid">
-          <Link to={to('C-Reports')} className="hero" aria-busy={money.isPending || undefined}>
-            <div className="lb-row-between">
-              <span className="lb-hero__label">{t('cc.netRevenue')}</span>
-              {m && m.changePercent !== null && (
-                <span className="pill" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff' }}>
-                  {m.changePercent >= 0 ? '↑' : '↓'} {Math.abs(m.changePercent)}% vs the period before
-                </span>
-              )}
-            </div>
-            {money.isPending ? (
-              <>
-                <Skeleton width="60%" height={40} style={{ opacity: 0.35 }} />
-                <Skeleton width="80%" style={{ opacity: 0.35 }} />
-              </>
-            ) : money.isError || !m ? (
-              <span className="lb-hero__detail">{t('error.title')}</span>
-            ) : (
-              <>
-                <div className="lb-hero__value" data-testid="cc-net">
-                  {formatINR(m.netPaise)}
-                </div>
-                <div className="lb-hero__detail">{t('cc.netRevenueDetail', { gross: formatINR(m.grossPaise), refunds: formatINR(m.refundsPaidPaise) })}</div>
-                {m.grossPaise > 0 ? (
-                  <div className="lb-hero__split" aria-hidden="true">
-                    <div style={{ width: `${percent(m.placementFeePaise, m.grossPaise)}%`, background: 'var(--cyan-raw)' }} />
-                    <div style={{ width: `${percent(m.activationPaise, m.grossPaise)}%`, background: 'var(--gold-raw)' }} />
-                    {(m.bypassChargePaise ?? 0) > 0 && <div style={{ width: `${percent(m.bypassChargePaise ?? 0, m.grossPaise)}%`, background: 'var(--orange-raw)' }} />}
-                  </div>
-                ) : (
-                  <div className="lb-hero__detail">{t('cc.noMoneyYet')}</div>
-                )}
-                <div className="lb-hero__legend">
-                  <span>
-                    <i style={{ background: 'var(--cyan-raw)' }} />
-                    {t('cc.placementFees', { amount: formatINR(m.placementFeePaise), count: m.placementCount })}
-                  </span>
-                  <span>
-                    <i style={{ background: 'var(--gold-raw)' }} />
-                    {t('cc.activationFees', { amount: formatINR(m.activationPaise), count: m.activationCount })}
-                  </span>
-                  {(m.bypassChargeCount ?? 0) > 0 && (
-                    <span>
-                      <i style={{ background: 'var(--orange-raw)' }} />
-                      {t('cc.bypassCharges', { amount: formatINR(m.bypassChargePaise ?? 0), count: m.bypassChargeCount ?? 0 })}
-                    </span>
-                  )}
-                </div>
-              </>
-            )}
-            <div className="swoosh lb-hero__swoosh" />
-          </Link>
-
-          <Link to={to('C-Refunds')} className="panel lb-money-card" aria-busy={money.isPending || undefined}>
-            <div className="lb-row-between">
-              <span className="lb-money-card__title">
-                <span className="tile t-red">
-                  <NavIcon name="refundApprovals" />
-                </span>
-                {t('cc.refundExposure')}
-              </span>
-              {m && m.refundExposure.totalPaise > 0 && <span className="pill crit">{t('cc.act')}</span>}
-            </div>
-            {money.isError ? (
-              <ErrorState error={money.error} onRetry={() => void money.refetch()} compact />
-            ) : !m ? (
-              <>
-                <Skeleton width="55%" height={34} />
-                <Skeleton width="85%" />
-              </>
-            ) : (
-              <>
-                <div className="num-xl" data-testid="cc-exposure">
-                  {formatINR(m.refundExposure.totalPaise)}
-                </div>
-                <div className="lb-money-card__lines">
-                  <span>
-                    <b style={{ color: 'var(--critical)' }}>{formatINR(m.refundExposure.owedNowPaise)}</b> {t('cc.awaitingApproval')}
-                  </span>
-                  {(m.refundExposure.approvedToPayPaise ?? 0) > 0 && (
-                    <span data-testid="cc-approved-to-pay">
-                      incl. <b>{formatINR(m.refundExposure.approvedToPayPaise ?? 0)}</b> approved, waiting for Finance to pay
-                    </span>
-                  )}
-                  <span>
-                    <b style={{ color: 'var(--amber)' }}>{formatINR(m.refundExposure.atRiskPaise)}</b> {t('cc.atRisk')}
-                  </span>
-                </div>
-              </>
-            )}
-          </Link>
-
-          <Link to={to('C-Payments-Out')} className="panel lb-money-card" aria-busy={money.isPending || undefined}>
-            <div className="lb-row-between">
-              <span className="lb-money-card__title">
-                <span className="tile t-orange">
-                  <NavIcon name="referrals" />
-                </span>
-                {t('cc.payoutsDue')}
-              </span>
-              {m && m.payouts.failedCount > 0 && <span className="pill danger">{t('cc.failed', { count: m.payouts.failedCount })}</span>}
-            </div>
-            {!m ? (
-              <>
-                <Skeleton width="45%" height={34} />
-                <Skeleton width="80%" />
-              </>
-            ) : (
-              <>
-                <div className="num-xl" data-testid="cc-payouts">
-                  {formatINR(m.payouts.duePaise)}
-                </div>
-                <div className="lb-money-card__lines">
-                  <span>{t('cc.payoutsDetail', { count: m.payouts.dueCount })}</span>
-                  <span>{t('cc.payoutsRule')}</span>
-                </div>
-              </>
-            )}
-          </Link>
-
-          <Link to={to('C-Payments-GST')} className="panel lb-money-card" aria-busy={money.isPending || undefined}>
-            <div className="lb-row-between">
-              <span className="lb-money-card__title">
-                <span className="tile t-gold">
-                  <NavIcon name="vacancies" />
-                </span>
-                {t('cc.gst')}
-              </span>
-              <span className="pill info">{t('cc.toRemit')}</span>
-            </div>
-            {!m ? (
-              <>
-                <Skeleton width="50%" height={34} />
-                <Skeleton width="75%" />
-              </>
-            ) : (
-              <>
-                <div className="num-xl" data-testid="cc-gst">
-                  {formatINR(m.gstPaise)}
-                </div>
-                <div className="lb-money-card__lines">
-                  <span>{t('cc.gstDetail', { count: m.placementCount })}</span>
-                  <span>{t('cc.gstLedger')}</span>
-                </div>
-              </>
-            )}
-          </Link>
+        {/* 18 Dec 2026 (owner: "net revenue, refund exposure, payout, GST, make them small icons"): one row of small tiles. */}
+        <div className="ceo-minis" aria-label={t('cc.money', { label })}>
+          <MiniTile
+            to={to('C-Reports')}
+            icon="payments"
+            tone="t-navy"
+            label={t('cc.netRevenue')}
+            loading={money.isPending}
+            value={m ? formatINR(m.netPaise) : '—'}
+            testId="cc-net"
+            chip={m && m.changePercent !== null ? <span className={`pill ${m.changePercent >= 0 ? 'good' : 'crit'}`}>{`${m.changePercent >= 0 ? '↑' : '↓'} ${Math.abs(m.changePercent)}%`}</span> : undefined}
+            detail={
+              m
+                ? [
+                    t('cc.netRevenueDetail', { gross: formatINR(m.grossPaise), refunds: formatINR(m.refundsPaidPaise) }),
+                    m.grossPaise > 0 ? t('cc.placementFees', { amount: formatINR(m.placementFeePaise), count: m.placementCount }) : t('cc.noMoneyYet'),
+                    m.grossPaise > 0 ? t('cc.activationFees', { amount: formatINR(m.activationPaise), count: m.activationCount }) : '',
+                    (m.bypassChargeCount ?? 0) > 0 ? t('cc.bypassCharges', { amount: formatINR(m.bypassChargePaise ?? 0), count: m.bypassChargeCount ?? 0 }) : '',
+                    m.changePercent !== null ? `${m.changePercent >= 0 ? '↑' : '↓'} ${Math.abs(m.changePercent)}% vs the period before` : '',
+                  ]
+                : []
+            }
+          />
+          <MiniTile
+            to={to('C-Refunds')}
+            icon="refundApprovals"
+            tone="t-red"
+            label={t('cc.refundExposure')}
+            loading={money.isPending}
+            value={m ? formatINR(m.refundExposure.totalPaise) : '—'}
+            testId="cc-exposure"
+            chip={m && m.refundExposure.totalPaise > 0 ? <span className="pill crit">{t('cc.act')}</span> : undefined}
+            detail={
+              m
+                ? [
+                    `${formatINR(m.refundExposure.owedNowPaise)} ${t('cc.awaitingApproval')}`,
+                    (m.refundExposure.approvedToPayPaise ?? 0) > 0 ? `incl. ${formatINR(m.refundExposure.approvedToPayPaise ?? 0)} approved, waiting for Finance to pay` : '',
+                    `${formatINR(m.refundExposure.atRiskPaise)} ${t('cc.atRisk')}`,
+                  ]
+                : []
+            }
+          />
+          <MiniTile
+            to={to('C-Payments-Out')}
+            icon="payouts"
+            tone="t-orange"
+            label={t('cc.payoutsDue')}
+            loading={money.isPending}
+            value={m ? formatINR(m.payouts.duePaise) : '—'}
+            testId="cc-payouts"
+            chip={m && m.payouts.failedCount > 0 ? <span className="pill danger">{t('cc.failed', { count: m.payouts.failedCount })}</span> : undefined}
+            detail={m ? [t('cc.payoutsDetail', { count: m.payouts.dueCount }), t('cc.payoutsRule')] : []}
+          />
+          <MiniTile
+            to={to('C-Payments-GST')}
+            icon="tax"
+            tone="t-gold"
+            label={`${t('cc.gst')} · ${t('cc.toRemit').toLowerCase()}`}
+            loading={money.isPending}
+            value={m ? formatINR(m.gstPaise) : '—'}
+            testId="cc-gst"
+            detail={m ? [t('cc.gstDetail', { count: m.placementCount }), t('cc.gstLedger')] : []}
+          />
         </div>
+        {money.isError && <ErrorState error={money.error} onRetry={() => void money.refetch()} compact />}
         {/* N1: money still under guarantee (confirmed 11 Nov) */}
         <Link to={to('C-Reports')} className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center', padding: '12px 18px', textDecoration: 'none', color: 'var(--text)' }} aria-busy={guarantee.isPending || undefined}>
           <span className="ceo-stage-label" style={{ minWidth: 200 }}>
