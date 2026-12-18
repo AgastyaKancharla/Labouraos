@@ -33,7 +33,11 @@ export type LiveEventType =
   | 'notification'
   | 'attendance_status'
   /** New work handed to this person (a missed call, a WhatsApp chat): their lists refresh at once (17 Dec 2026). */
-  | 'work_assigned';
+  | 'work_assigned'
+  /** Inbox v2 (18 Dec 2026): a NEW incoming WhatsApp message for the assigned agent: { conversationId, displayName, preview, at, unreadCount }. */
+  | 'whatsapp_message'
+  /** A WhatsApp chat changed without a new incoming message (tick, reply, reassignment, close, read): { conversationId }. */
+  | 'whatsapp_update';
 
 export interface LiveEvent {
   type: LiveEventType;

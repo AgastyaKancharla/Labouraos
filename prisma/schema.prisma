@@ -4337,10 +4337,29 @@ model WhatsAppConversation {
   openedAt             DateTime          @default(now())
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
+  /// 18 Dec 2026 (inbox v2): newest activity (any message in or out, a reaction too); the list sorts on it.
+  lastMessageAt        DateTime?
+  /// Short text of the newest message ("📷 Photo", the first 120 characters). Personal data: cleared like message text.
+  lastMessagePreview   String?
+  /// When the ASSIGNED agent last opened the chat (POST /whatsapp/conversations/:id/read).
+  agentLastReadAt      DateTime?
+  /// Incoming messages the assigned agent has not read yet.
+  unreadCount          Int               @default(0)
+  /// The click-to-WhatsApp ad the chat came from (the first referral that arrived).
+  adSourceId           String?
+  adHeadline           String?
+  /// The ad's primary text (referral body), for the ad-aware details bot.
+  adBody               String?
+  /// Meta's click id for the ad click. Personal data: cleared on anonymisation.
+  adCtwaClid           String?
+  adAt                 DateTime?
+  /// Last time the typing indicator went to Meta (at most once per 20 seconds).
+  lastTypingAt         DateTime?
   messages             WhatsAppMessage[]
 
   @@index([status, assignedStaffId])
   @@index([subjectType, subjectId])
+  @@index([status, lastMessageAt])
 }
 
 /// One WhatsApp message in a conversation, in or out. The provider's message id
@@ -4361,6 +4380,20 @@ model WhatsAppMessage {
   mediaId           String?
   /// audio, image, video, document or sticker
   mediaType         String?
+  /// 18 Dec 2026 (inbox v2): the provider id of the message this one replies to.
+  replyToProviderId String?
+  /// The id of the button or list row the person tapped (stable, for the details bot).
+  interactiveId     String?
+  /// The emoji the person reacted to THIS message with (a reaction is not a bubble of its own).
+  reaction          String?
+  /// A shared location. Personal data: cleared with the message text.
+  latitude          Float?
+  longitude         Float?
+  locationName      String?
+  locationAddress   String?
+  forwarded         Boolean              @default(false)
+  /// Meta's error code on a failed message (131047: more than 24 hours, 131026: not on WhatsApp).
+  errorCode         String?
   createdAt         DateTime             @default(now())
 
   @@index([conversationId, createdAt])

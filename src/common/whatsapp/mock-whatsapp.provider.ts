@@ -54,6 +54,13 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
     return result;
   }
 
+  /** Tests only: the read marks and typing indicators asked for (the mock sends nothing to Meta). */
+  public readonly readMarks: Array<{ providerMessageId: string; typing: boolean }> = [];
+
+  async markRead(providerMessageId: string, options?: { typing?: boolean }): Promise<void> {
+    this.readMarks.push({ providerMessageId, typing: Boolean(options?.typing) });
+  }
+
   async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {
     const messageId = `wamid_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     // Never the text (it may carry personal details or a link token), never the full number.

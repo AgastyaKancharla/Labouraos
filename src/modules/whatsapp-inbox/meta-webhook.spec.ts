@@ -45,7 +45,7 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
         { from: '919876543210', id: 'b3', timestamp: '1', type: 'image', image: { id: 'media1', caption: 'my card' } },
       ],
     }));
-    expect(parsed.messages.map((m) => [m.kind, m.body])).toEqual([['text', 'Call me'], ['text', 'Cook'], ['other', '[image] my card']]);
+    expect(parsed.messages.map((m) => [m.kind, m.body])).toEqual([['text', 'Call me'], ['text', 'Cook'], ['other', '📷 Photo my card']]);
     // Item 37 (3 Dec 2026): the media id and type are kept so the agent can open it (the file stays at Meta).
     expect(parsed.messages.map((m) => m.media)).toEqual([null, null, { id: 'media1', type: 'image' }]);
   });
@@ -57,7 +57,59 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
         { from: '919876543210', id: 'v2', timestamp: '1', type: 'audio', audio: { id: '../../etc' } },
       ],
     }));
-    expect(parsed.messages.map((m) => [m.body, m.media])).toEqual([['[audio]', { id: '1234567890', type: 'audio' }], ['[audio]', null]]);
+    expect(parsed.messages.map((m) => [m.body, m.media])).toEqual([['🎤 Voice message', { id: '1234567890', type: 'audio' }], ['🎤 Voice message', null]]);
+  });
+
+  it('inbox v2: reads an ad referral, a reply-to, forwarded flags and the tapped button id', () => {
+    const parsed = parseWhatsAppWebhook(envelope({
+      messages: [
+        { from: '919876543210', id: 'r1', timestamp: '1', type: 'text', text: { body: 'Hi' }, referral: { source_url: 'https://fb.me/x', source_id: '120200000001', source_type: 'ad', headline: 'Car wash jobs', body: 'Join us', ctwa_clid: 'AbCd123' } },
+        { from: '919876543210', id: 'r2', timestamp: '1', type: 'text', text: { body: 'Yes' }, context: { from: '918000000000', id: 'wamid.OUT1' } },
+        { from: '919876543210', id: 'r3', timestamp: '1', type: 'text', text: { body: 'fw' }, context: { forwarded: true } },
+        { from: '919876543210', id: 'r4', timestamp: '1', type: 'text', text: { body: 'fw2' }, context: { frequently_forwarded: true } },
+        { from: '919876543210', id: 'r5', timestamp: '1', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'kind_job', title: 'Job' } } },
+        { from: '919876543210', id: 'r6', timestamp: '1', type: 'text', text: { body: 'x' }, referral: { source_type: 'ad' } },
+      ],
+    }));
+    const [ad, reply, fwd, fwd2, button, noId] = parsed.messages;
+    expect(ad!.referral).toEqual({ sourceId: '120200000001', sourceType: 'ad', headline: 'Car wash jobs', body: 'Join us', ctwaClid: 'AbCd123' });
+    expect(reply!.replyToProviderId).toBe('wamid.OUT1');
+    expect(reply!.forwarded).toBeUndefined();
+    expect(fwd!.forwarded).toBe(true);
+    expect(fwd2!.forwarded).toBe(true);
+    expect([button!.body, button!.interactiveId]).toEqual(['Job', 'kind_job']);
+    expect(noId!.referral).toBeUndefined();
+  });
+
+  it('inbox v2: a reaction is not a message; it names the message it reacts to, and an empty emoji takes it back', () => {
+    const parsed = parseWhatsAppWebhook(envelope({
+      messages: [
+        { from: '919876543210', id: 'x1', timestamp: '1795000000', type: 'reaction', reaction: { message_id: 'wamid.OUT1', emoji: '👍' } },
+        { from: '919876543210', id: 'x2', timestamp: '1795000001', type: 'reaction', reaction: { message_id: 'wamid.OUT1' } },
+        { from: '919876543210', id: 'x3', timestamp: '1', type: 'reaction', reaction: {} },
+      ],
+    }));
+    expect(parsed.messages).toEqual([]);
+    expect(parsed.reactions).toEqual([
+      { providerMessageId: 'x1', targetProviderId: 'wamid.OUT1', emoji: '👍', phone: '+919876543210', receivedAt: new Date(1795000000 * 1000) },
+      { providerMessageId: 'x2', targetProviderId: 'wamid.OUT1', emoji: null, phone: '+919876543210', receivedAt: new Date(1795000001 * 1000) },
+    ]);
+  });
+
+  it('inbox v2: location, contact, document, video, sticker and voice previews', () => {
+    const parsed = parseWhatsAppWebhook(envelope({
+      messages: [
+        { from: '919876543210', id: 'l1', timestamp: '1', type: 'location', location: { latitude: 12.97, longitude: 77.59, name: 'Shop', address: 'MG Road' } },
+        { from: '919876543210', id: 'l2', timestamp: '1', type: 'location', location: { latitude: 'x', longitude: 77 } },
+        { from: '919876543210', id: 'c1', timestamp: '1', type: 'contacts', contacts: [{ name: { formatted_name: 'Asha Rao' }, phones: [{ phone: '+91 98765 43210' }] }] },
+        { from: '919876543210', id: 'd1', timestamp: '1', type: 'document', document: { id: 'doc1', caption: 'CV' } },
+        { from: '919876543210', id: 'v1', timestamp: '1', type: 'video', video: { id: 'vid1' } },
+        { from: '919876543210', id: 's1', timestamp: '1', type: 'sticker', sticker: { id: 'stk1' } },
+      ],
+    }));
+    expect(parsed.messages.map((m) => m.body)).toEqual(['📍 Location Shop', '📍 Location', '👤 Contact: Asha Rao', '📄 Document CV', '🎥 Video', 'Sticker']);
+    expect(parsed.messages[0]!.location).toEqual({ latitude: 12.97, longitude: 77.59, name: 'Shop', address: 'MG Road' });
+    expect(parsed.messages[1]!.location).toBeUndefined();
   });
 
   it('reads delivery statuses and skips anything else', () => {
@@ -69,8 +121,8 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
       ],
     }));
     expect(parsed.statuses).toEqual([{ providerMessageId: 'wamid.S1', status: 'delivered' }]);
-    expect(parseWhatsAppWebhook({ object: 'page', entry: [] })).toEqual({ messages: [], statuses: [] });
-    expect(parseWhatsAppWebhook('garbage')).toEqual({ messages: [], statuses: [] });
+    expect(parseWhatsAppWebhook({ object: 'page', entry: [] })).toEqual({ messages: [], reactions: [], statuses: [] });
+    expect(parseWhatsAppWebhook('garbage')).toEqual({ messages: [], reactions: [], statuses: [] });
     expect(parseWhatsAppWebhook(envelope({ messages: [{ id: 'no-sender' }, 'x'] })).messages).toEqual([]);
   });
 
