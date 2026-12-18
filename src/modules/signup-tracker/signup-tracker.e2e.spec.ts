@@ -508,7 +508,7 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
     expect(await prisma.auditLog.count({ where: { actorId: ceo.id, action: 'staff.spoken_languages_changed' } })).toBe(1);
   });
 
-  it('an owner account has no attendance: it takes sign-ups while signed in, and its help never counts toward targets', async () => {
+  it('an owner account is never handed a sign-up (owner, 18 Dec 2026), and its help never counts toward targets', async () => {
     const owner = await makeStaff('call_agent', { teamLeadId: lead1.id, languages: ['Tamil'] });
     await prisma.staff.update({ where: { id: owner.id }, data: { isOwnerAccount: true } });
     const seeker = await makeSeeker('Owner Appsignup');
@@ -524,9 +524,12 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
       data: { staffId: owner.id, expiresAt: new Date(WED_11.getTime() + hour), absoluteExpiresAt: new Date(WED_11.getTime() + 2 * hour), lastActivityAt: WED_11 },
     });
     await tracker.process(t.id, await tracker.context(WED_11));
+    // Signed in, the only Tamil speaker: still not picked ("don't divert any chats or calls to this one").
     const after = await prisma.signupTracker.findUniqueOrThrow({ where: { id: t.id } });
-    expect(after).toMatchObject({ assignedStaffId: owner.id, assignmentReason: 'language' });
+    expect(after.assignedStaffId).not.toBe(owner.id);
 
+    // Work the owner account did itself still never counts toward targets.
+    await prisma.signupTracker.update({ where: { id: t.id }, data: { assignedStaffId: owner.id, assignedAt: WED_11 } });
     await prisma.signupTracker.update({ where: { id: t.id }, data: { outcome: 'assisted', finishedAt: WED_11 } });
     await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { paymentReceivedAt: new Date(WED_11.getTime() + 3600_000), guaranteeStartsAt: new Date(WED_11.getTime() + 3600_000), status: 'active' } });
     const month = { from: new Date('2026-11-30T18:30:00.000Z'), to: new Date('2026-12-31T18:29:59.999Z') };

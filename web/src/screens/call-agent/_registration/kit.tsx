@@ -355,11 +355,13 @@ function UncheckedMobile({
 }) {
   useUncheckedMobile(linkTarget(value.mobile, whatsapp), value, onChange);
   if (codeOnly) return null;
+  // Owner, 18 Dec 2026 ("below that mobile number, full white space"): the number and the WhatsApp question sit in the
+  // form's row beside the name, not on a row of their own.
   return (
-    <div className="reg-full">
+    <>
       <MobileField label={label} value={value.mobile} onChange={(mobile) => onChange({ mobile, requestId: null, verifiedAt: null, proof: null })} required error={error} />
       {whatsappField}
-    </div>
+    </>
   );
 }
 
@@ -956,7 +958,10 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
   };
   return (
     <div className="fld reg-addr-finder" data-testid="address-finder">
+      {/* Owner, 18 Dec 2026 ("address has become one headache"): the box and its Find button on one line; the example is
+          a plain hint, never text that looks already typed in. */}
       <form
+        className="reg-addr-line"
         onSubmit={(e) => {
           e.preventDefault();
           void find();
@@ -971,9 +976,14 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
             setError(null);
           }}
           error={error ?? undefined}
-          placeholder={t('reg.pin.findPlaceholder')}
+          placeholder={t('reg.addr.findPlaceholder')}
           autoComplete="off"
         />
+        {!found && (
+          <Button type="submit" loading={busy}>
+            📍 {busy ? t('reg.addr.finding') : t('reg.addr.find')}
+          </Button>
+        )}
       </form>
       {found ? (
         <div className="lb-pin-confirm" data-testid="address-preview">
@@ -989,11 +999,7 @@ export function AddressFinder({ value, onUse }: { value: PlaceState; onUse: (fil
             </Button>
           </div>
         </div>
-      ) : (
-        <Button onClick={() => void find()} loading={busy}>
-          📍 {busy ? t('reg.addr.finding') : t('reg.addr.find')}
-        </Button>
-      )}
+      ) : null}
       {note ? (
         <span className="sub" role="status" data-testid="address-filled">
           {note}

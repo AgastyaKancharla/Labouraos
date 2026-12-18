@@ -165,8 +165,9 @@ export class InboundCallRouter {
 
   private async availableCallAgent(staffId: string | null | undefined, callerDigits = ''): Promise<string | null> {
     if (!staffId) return null;
-    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true } });
-    if (!staff || staff.status !== 'active' || staff.role !== 'call_agent') return null;
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true, isOwnerAccount: true } });
+    // Owner, 18 Dec 2026: an owner account (no calling phone) is never rung by our routing.
+    if (!staff || staff.status !== 'active' || staff.role !== 'call_agent' || staff.isOwnerAccount) return null;
     if (!(await this.attendance.isAvailable(staffId))) return null;
     if (!(await this.inOwnShift(staffId))) return null;
     return (await this.onACall(staffId, callerDigits)) ? null : staffId;
@@ -178,7 +179,7 @@ export class InboundCallRouter {
    */
   private async freeCallAgentWithFewestItems(callerDigits = ''): Promise<string | null> {
     const agents = await this.prisma.staff.findMany({
-      where: { role: 'call_agent', status: 'active' },
+      where: { role: 'call_agent', status: 'active', isOwnerAccount: false },
       select: { id: true },
       orderBy: { code: 'asc' },
     });

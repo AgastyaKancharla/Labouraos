@@ -16,10 +16,10 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { RetentionService } from '../retention/retention.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
-import { WhatsAppInboxService } from './whatsapp-inbox.service';
+import { WHATSAPP_LINKS_PER_DAY, WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WhatsAppEventsService, MAX_SEND_TRIES } from './whatsapp-events.service';
 import { resolveRegistrationPrefill } from './lead-call.service';
-import { loadLeadAgents } from './lead-assignment';
+import { loadLeadAgents, pickLeadAgent } from './lead-assignment';
 import { PricingService } from '../pricing/pricing.service';
 import { CallService } from '../call/call.service';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
@@ -305,7 +305,13 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
       expect(at1530?.onShift).toBe(true);
       // agentA has no own shift: the company shift (09:30–18:30 by default) counts.
       expect((await loadLeadAgents(prisma, clock.now(), policy)).find((a) => a.id === agentA.id)?.onShift).toBe(true);
+      // Owner, 18 Dec 2026: an owner account is never in the list that chats and leads go to.
+      await prisma.staff.update({ where: { id: agentB.id }, data: { isOwnerAccount: true } });
+      const listed = await loadLeadAgents(prisma, clock.now(), policy);
+      expect(listed.find((a) => a.id === agentB.id)?.ownerAccount).toBe(true);
+      expect(pickLeadAgent(listed.filter((a) => a.id === agentB.id || a.id === agentA.id), [agentB.id])?.staffId).toBe(agentA.id);
     } finally {
+      await prisma.staff.update({ where: { id: agentB.id }, data: { isOwnerAccount: false } });
       await prisma.staff.update({ where: { id: agentB.id }, data: { shiftStart: null, shiftEnd: null } });
       await prisma.attendanceDay.updateMany({ where: { staffId: agentB.id }, data: { logoutAt: clock.now() } });
     }
@@ -402,12 +408,13 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
     await prisma.messageLog.delete({ where: { id: ghost.id } });
   });
 
-  it('Send on WhatsApp: at most 3 links a day for one person', async () => {
+  it('Send on WhatsApp: at most 12 links a day for one person (owner, 18 Dec 2026: was 3)', async () => {
     const s = await makeSeeker({ registeredByStaffId: agentA.id });
     // The day is counted from the rows' own times (written now): count with the real clock.
     clock.at = new Date();
     try {
-      for (let i = 0; i < 3; i += 1) await api().post(`/whatsapp/send-link/registration/${s.id}`).set('Authorization', bearer(agentA)).expect(200);
+      for (let i = 0; i < WHATSAPP_LINKS_PER_DAY; i += 1) await api().post(`/whatsapp/send-link/registration/${s.id}`).set('Authorization', bearer(agentA)).expect(200);
+      expect(WHATSAPP_LINKS_PER_DAY).toBe(12);
       const fourth = await api().post(`/whatsapp/send-link/registration/${s.id}`).set('Authorization', bearer(agentA));
       expect(fourth.status).toBe(429);
       expect(fourth.body.code).toBe('WHATSAPP_LINK_LIMIT');

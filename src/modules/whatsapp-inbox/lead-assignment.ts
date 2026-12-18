@@ -36,6 +36,11 @@ export interface LeadAgent {
   onLeave?: boolean;
   /** Now is inside the agent's shift hours on a day that is not a full leave day, signed in or not (counts the 2-hour waiting-too-long clock). Older callers leave it out. */
   inShiftWindow?: boolean;
+  /**
+   * An owner's own agent account (owner, 18 Dec 2026: "don't divert any chats or calls to this one … that is my account,
+   * phone is not connected"). Listed (screens show it), but never handed a chat or lead by itself. Older callers leave it out.
+   */
+  ownerAccount?: boolean;
 }
 
 export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift';
@@ -63,6 +68,7 @@ export function pickLeadAgent(
   ownAgentIds: Array<string | null | undefined>,
   options: PickOptions = {},
 ): { staffId: string; reason: LeadAssignmentReason } | null {
+  candidates = candidates.filter((c) => !c.ownerAccount);
   if (!options.skipOwner) {
     for (const id of ownAgentIds) {
       const own = id ? candidates.find((c) => c.id === id) : undefined;
@@ -81,7 +87,7 @@ export function pickLeadAgent(
 
 /** The next free agent on shift (fewest open items first), never `excludeId`; null when nobody else is on shift. No longer used by the sweep; kept for callers. */
 export function pickNextFreeAgent(candidates: LeadAgent[], excludeId: string | null): LeadAgent | null {
-  const free = candidates.filter((c) => c.onShift && !c.onLeave && c.id !== excludeId);
+  const free = candidates.filter((c) => c.onShift && !c.onLeave && !c.ownerAccount && c.id !== excludeId);
   return free.length > 0 ? [...free].sort(fairShareOrder)[0] : null;
 }
 
@@ -142,6 +148,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     lastAssignedAt: last.get(s.id) ?? null,
     onLeave: onLeave.has(s.id),
     inShiftWindow: !onLeave.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
+    ownerAccount: owners.has(s.id),
   }));
 }
 
