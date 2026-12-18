@@ -40,7 +40,15 @@ export interface LiveRow {
   idleSeconds: number;
   /** Time in Start of day today (22 Nov): unproductive, shown with its own label. */
   startOfDaySeconds: number;
+  /**
+   * 18 Dec 2026 (owner: "which agent is doing what"): the shop a field agent is in right now — his visit started
+   * today and not ended yet. The business's name, or the name on the board for a shop not registered yet.
+   */
+  atBusiness: { id: string | null; code: string | null; name: string } | null;
 }
+
+/** A visit started more than this long ago and never ended is not "where he is now". */
+const OPEN_VISIT_MAX_MS = 12 * 3600 * 1000;
 
 export interface MonthSheetRow {
   staffCode: string;
@@ -141,8 +149,10 @@ export class AttendanceReportsService {
         idle: status === 'idle',
         idleSeconds: today.idleSeconds,
         startOfDaySeconds: today.startOfDaySeconds ?? 0,
+        atBusiness: null,
       });
     }
+    await this.addOpenVisits(rows, now);
     const counts: Record<string, number> = {};
     for (const row of rows) counts[row.status] = (counts[row.status] ?? 0) + 1;
     return {
@@ -155,6 +165,24 @@ export class AttendanceReportsService {
       },
       people: rows,
     };
+  }
+
+  /** Fills `atBusiness` for field agents with a visit open right now (one query for the whole board). */
+  private async addOpenVisits(rows: LiveRow[], now: Date): Promise<void> {
+    const fieldIds = rows.filter((row) => row.staff.role === 'field_agent').map((row) => row.staff.id);
+    if (fieldIds.length === 0) return;
+    const visits = await this.prisma.businessVisit.findMany({
+      where: { staffId: { in: fieldIds }, startedAt: { gte: new Date(now.getTime() - OPEN_VISIT_MAX_MS), lte: now }, endedAt: null },
+      orderBy: [{ startedAt: 'desc' }, { id: 'asc' }],
+      select: { staffId: true, shopName: true, business: { select: { id: true, code: true, name: true } } },
+    });
+    const latest = new Map<string, (typeof visits)[number]>();
+    for (const visit of visits) if (visit.staffId && !latest.has(visit.staffId)) latest.set(visit.staffId, visit);
+    for (const row of rows) {
+      const visit = latest.get(row.staff.id);
+      const name = visit?.business?.name ?? visit?.shopName ?? null;
+      if (visit && name) row.atBusiness = { id: visit.business?.id ?? null, code: visit.business?.code ?? null, name };
+    }
   }
 
   /**
