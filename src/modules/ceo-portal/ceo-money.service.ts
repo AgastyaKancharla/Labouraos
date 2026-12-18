@@ -1,3 +1,4 @@
+import { numberCheckOff } from '../../common/number-proof/no-code-proof';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { isFeePaymentType } from '../payment/fee-payment-types';
 import { refundBasis } from '../placement/chain-refund';
@@ -763,7 +764,8 @@ export class CeoMoneyService {
         referred: referred.length,
         // 5 Dec (browser test B9): "Registered" is a registration made (mobile verified), as the
         // partner's page says "Registered, not paid"; paying the ₹499 is its own column.
-        registered: referred.filter((j) => j.phoneVerified).length,
+        // NUMBER_CHECK=off (owner, 18 Dec 2026): no number is ever verified, so every saved one counts.
+        registered: referred.filter((j) => numberCheckOff() || j.phoneVerified).length,
         paid: referred.filter((j) => j.paymentReceivedAt).length,
         joined: referred.filter((j) => j.placements.length > 0).length,
         earnedPaise: sumPaise([...paid, ...due].map((x) => x.amount)),
