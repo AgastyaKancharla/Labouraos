@@ -67,7 +67,16 @@ export class VacancyBoardService {
       AND: [
         base,
         ...(trade ? [{ tradeSkill: { equals: trade, mode: 'insensitive' as const } }] : []),
-        ...(area ? [{ locality: { equals: area, mode: 'insensitive' as const } }] : []),
+        // The area shown is the vacancy's, else its branch's, else its business's: the filter matches the same one.
+        ...(area
+          ? [{
+              OR: [
+                { locality: { equals: area, mode: 'insensitive' as const } },
+                { locality: null, branch: { locality: { equals: area, mode: 'insensitive' as const } } },
+                { locality: null, OR: [{ branchId: null }, { branch: { locality: null } }], business: { locality: { equals: area, mode: 'insensitive' as const } } },
+              ],
+            }]
+          : []),
         ...(q
           ? [{
               OR: [
@@ -75,6 +84,8 @@ export class VacancyBoardService {
                 { tradeSkill: { contains: q, mode: 'insensitive' as const } },
                 { roleTitle: { contains: q, mode: 'insensitive' as const } },
                 { locality: { contains: q, mode: 'insensitive' as const } },
+                { locality: null, branch: { locality: { contains: q, mode: 'insensitive' as const } } },
+                { locality: null, business: { locality: { contains: q, mode: 'insensitive' as const } } },
                 { business: { name: { contains: q, mode: 'insensitive' as const } } },
                 { business: { code: { contains: q, mode: 'insensitive' as const } } },
               ],
@@ -132,7 +143,7 @@ export class VacancyBoardService {
         },
       }),
       // The filter lists: every trade and area that has an open vacancy in the viewer's scope (not narrowed by the filters).
-      this.prisma.vacancy.findMany({ where: base, select: { tradeSkill: true, locality: true }, take: 5000 }),
+      this.prisma.vacancy.findMany({ where: base, select: { tradeSkill: true, locality: true, branch: { select: { locality: true } }, business: { select: { locality: true } } }, take: 5000 }),
       user.role === 'call_agent' ? callLaneOf(this.prisma, user.sub) : Promise.resolve(null),
     ]);
 
@@ -189,7 +200,7 @@ export class VacancyBoardService {
       offset,
       limit,
       rows: shaped.slice(offset, offset + limit),
-      filters: { trades: distinct(options.map((o) => o.tradeSkill)), areas: distinct(options.map((o) => o.locality)) },
+      filters: { trades: distinct(options.map((o) => o.tradeSkill)), areas: distinct(options.map((o) => o.locality ?? o.branch?.locality ?? o.business.locality)) },
       // What was applied, so the screen can tell "no vacancy at all" from "none for this filter".
       applied: { trade: trade ?? null, area: area ?? null, q: q ?? null, ready: query.ready === '1' },
     };

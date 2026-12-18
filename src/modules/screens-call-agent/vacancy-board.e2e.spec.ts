@@ -101,7 +101,8 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     rec.bOther = await business('C', fa2.id);
 
     rec.vNew = await vacancy('NEW', rec.bReady, 1, { genderRequirement: 'male', experienceRequiredYears: 2, headcount: 3 });
-    rec.vOld = await vacancy('OLD', rec.bUnpaid, 10, { locality: 'BTM Layout', salaryMinPaise: 70000, salaryMaxPaise: 80000, salaryPeriod: 'daily' });
+    // No area of its own: it shows (and is filtered by) its business's area, BTM Layout (review fix).
+    rec.vOld = await vacancy('OLD', rec.bUnpaid, 10, { locality: null, salaryMinPaise: 70000, salaryMaxPaise: 80000, salaryPeriod: 'daily' });
     rec.vOther = await vacancy('OTH', rec.bOther, 5);
     rec.vFull = await vacancy('FULL', rec.bReady, 2);
     rec.vClosed = await vacancy('CLOSED', rec.bReady, 3, { status: 'filled' });
