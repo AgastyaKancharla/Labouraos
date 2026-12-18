@@ -18,6 +18,8 @@ import { useTargetDashboard } from '../FA03-Home/useHome';
  */
 /** Friendly medals for the top three on the leaderboard (the position number stays in the words). */
 const MEDALS: Record<number, string | undefined> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+/** How many places the leaderboard lists before the agent's own (when below them). */
+const LEADERBOARD_TOP = 10;
 
 export default function TargetsScreen() {
   const { t } = useI18n();
@@ -27,6 +29,11 @@ export default function TargetsScreen() {
   const extra = useQuery({ queryKey: queryKeys.fieldTargets, queryFn: () => fieldWork.targets() });
   const board = useQuery({ queryKey: queryKeys.leaderboard, queryFn: () => visits.leaderboard() });
   const month = dashboard.data?.period.month ?? extra.data?.month;
+  // The top 10, and the agent's own place under them when further down (18 Dec).
+  const all = board.data?.leaderboard ?? [];
+  const top = all.slice(0, LEADERBOARD_TOP);
+  const mine = all.find((r) => r.staffId === session?.staff.id);
+  const shownRows = mine && !top.includes(mine) ? [...top, mine] : top;
 
   function metric(m: MetricPace | undefined, label: string, testID: string, look: { icon: IconName; accent: Accent }, showPace = false) {
     const achieved = m?.achieved ?? 0;
@@ -79,13 +86,13 @@ export default function TargetsScreen() {
         <Card title={t('fa12.leaderboard')} icon="trophy" accent="gold" testID="fa12-leaderboard">
           {board.isPending ? <LoadingState compact /> : null}
           {board.data && board.data.leaderboard.length === 0 ? <EmptyState compact /> : null}
-          {(board.data?.leaderboard ?? []).slice(0, 10).map((row, i, all) => (
+          {shownRows.map((row, i, rows) => (
             <ListRow
               key={row.staffId}
               title={`${row.position}. ${row.staffId === session?.staff.id ? t('fa12.you') : row.name}`}
               leading={<IconTile emoji={MEDALS[row.position]} icon={MEDALS[row.position] ? undefined : 'user'} accent={row.staffId === session?.staff.id ? 'royal' : row.position <= 3 ? 'gold' : 'navy'} size={34} />}
               trailing={<Text variant="bodyStrong">{String(row.placementsClosed)}</Text>}
-              last={i === all.length - 1}
+              last={i === rows.length - 1}
             />
           ))}
         </Card>
