@@ -18,6 +18,7 @@ import { Avatar, Ticks } from './Parts';
 import { ChatSearch } from './ChatSearch';
 import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
 import { FLASH_MS, fetchAround } from './replySearch';
+import { LabelToggles, QuickReplyBar, composerAfterPick, slashMatches, useQuickReplies, type QuickReply } from './QuickReplies';
 import { dayLabel, googleMapsUrl, last4, windowEndText } from './helpers';
 
 const MAX_LENGTH = 1000;
@@ -187,6 +188,8 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const retry = useRetryMessage();
   const markRead = useMarkRead(c.id);
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
+  // 18 Dec 2026: quick replies above the composer, only while free text can go (inside the 24-hour window).
+  const quick = useQuickReplies(c.canAct && c.windowOpen);
   const name = c.displayName ?? c.person?.name ?? c.profileName ?? t('wa.newContact', { last4: last4(c.phone) });
 
   const listRef = useRef<HTMLOListElement>(null);
@@ -384,6 +387,13 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     );
   };
 
+  const slash = slashMatches(quick.data ?? [], text);
+  // A pick only fills the composer: the agent checks the words and presses Send.
+  const pickQuick = (r: QuickReply) => {
+    setText(composerAfterPick(text, r, MAX_LENGTH));
+    boxRef.current?.focus();
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape' && quote) {
       e.preventDefault();
@@ -392,7 +402,9 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      submit();
+      // "/video" + Enter takes the first quick reply that matches instead of sending "/video".
+      if (slash?.length) pickQuick(slash[0]!);
+      else submit();
     }
   };
 
@@ -427,6 +439,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {c.assignedTo ? t('wa.with', { name: c.assignedTo.name }) : t('wa.unassigned')}
             {c.ad && <span className="tag tn wa-ad">{c.ad.headline ?? t('wa.fromAd')}</span>}
             {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
+            <LabelToggles conversationId={c.id} labels={c.labels} canLabel={c.canLabel} />
           </div>
         </div>
         {c.canTake && (
@@ -495,6 +508,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
               </div>
             )}
             {quote && <QuoteBar message={quote} name={name} onCancel={() => { setQuote(null); boxRef.current?.focus(); }} />}
+            <QuickReplyBar replies={quick.data ?? []} matches={slash} onPick={pickQuick} />
             <form className="wa-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
               <textarea
                 ref={boxRef}

@@ -1,0 +1,55 @@
+/* Quick replies and chat labels (CA18-WhatsApp, owner 18 Dec 2026). Colours come from the Laboura tokens. */
+.wa-quick-bar {
+  display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px 0; scrollbar-width: thin;
+}
+.wa-quick-btn {
+  flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 30px;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wa-quick-btn:hover, .wa-quick-btn:focus-visible { background: var(--sky-bg); border-color: var(--royal); }
+.wa-quick-suggest {
+  display: flex; flex-direction: column; gap: 2px; margin: 6px 12px 0; padding: 4px; max-height: 220px; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+.wa-quick-option {
+  display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text);
+  border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer;
+}
+.wa-quick-option.first, .wa-quick-option:hover, .wa-quick-option:focus-visible { background: var(--sky-bg); }
+.wa-quick-short { font-weight: 700; color: var(--royal); }
+.wa-quick-title { font-weight: 600; }
+.wa-quick-text {
+  display: block; color: var(--text-soft); font-size: 12.5px; line-height: 1.5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wa-quick-hint { padding: 0 10px 2px; font-size: 12px; }
+
+/* Labels: Paid green, Vacancy blue, Future amber. */
+.wa-label.paid, .wa-label-toggle.paid.on, .wa-label-chip.paid.on { color: var(--green); background: var(--green100); border-color: var(--green); }
+.wa-label.vacancy, .wa-label-toggle.vacancy.on, .wa-label-chip.vacancy.on { color: var(--blue); background: var(--blue100); border-color: var(--blue); }
+.wa-label.future, .wa-label-toggle.future.on, .wa-label-chip.future.on { color: var(--amber); background: var(--amber100); border-color: var(--amber); }
+.wa-label-row { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-left: 6px; }
+.wa-label-toggle {
+  border: 1px solid var(--line); background: var(--panel); color: var(--text-soft);
+  border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; min-height: 26px;
+}
+.wa-label-toggle:disabled { opacity: 0.6; cursor: default; }
+.wa-label-chips { padding-top: 0; }
+
+/* The Quick replies screen (C-QuickReplies). */
+.qr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.qr-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--panel); }
+.qr-item.off { background: var(--panel-2); }
+.qr-item-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qr-item-head .nm { font-weight: 700; }
+.qr-text {
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; line-height: 1.6;
+  font-family: var(--font-body), "Noto Sans Kannada", "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+}
+.qr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.qr-form { display: flex; flex-direction: column; gap: 8px; }
+.qr-form textarea {
+  width: 100%; box-sizing: border-box; min-height: 110px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  font: inherit; line-height: 1.6; font-family: var(--font-body), "Noto Sans Kannada", "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+}

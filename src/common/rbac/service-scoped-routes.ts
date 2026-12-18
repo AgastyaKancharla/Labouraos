@@ -66,6 +66,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',
     proof: "// WhatsApp v2 read: another agent's conversation is 404",
   },
+  'WhatsAppLabelsController.setLabel': {
+    reason: "Labels Paid / Vacancy / Future: the same visibility and write rule as a reply (WhatsAppInboxService.setLabel -> load + assertCanAct); another agent's or another team's chat is 404, an unassigned one 403 for a call agent.",
+    test: 'modules/whatsapp-inbox/whatsapp-quick-replies-labels.e2e.spec.ts',
+    proof: "// WhatsApp labels: another agent's conversation is 404",
+  },
   'WhatsAppInboxController.typing': {
     reason: 'Same visibility and write rule as the reply, and the assigned agent only (WhatsAppInboxService.typing).',
     test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',

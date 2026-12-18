@@ -18,6 +18,9 @@ import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
 import { WhatsAppInboxController } from './whatsapp-inbox.controller';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
+import { WhatsAppQuickRepliesController } from './whatsapp-quick-replies.controller';
+import { WhatsAppQuickRepliesService } from './whatsapp-quick-replies.service';
+import { WhatsAppLabelsController } from './whatsapp-labels.controller';
 
 /**
  * WhatsApp (Master Guide rev 202, 21 Nov): inbound conversations as tracked
@@ -27,8 +30,8 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
  */
 @Module({
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule],
-  controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController],
-  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService],
+  controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController, WhatsAppQuickRepliesController, WhatsAppLabelsController],
+  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService, WhatsAppQuickRepliesService],
   exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService],
 })
 export class WhatsAppInboxModule {}

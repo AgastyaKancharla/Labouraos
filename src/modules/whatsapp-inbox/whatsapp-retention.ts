@@ -12,7 +12,8 @@ import { getProfileRetentionCutoff } from '../retention/retention.policy';
  *   (an open replacement claim or bypass flag); then the text is removed and
  *   only that a message came or went is kept.
  * - A conversation whose person was anonymised, or a new lead nobody
- *   registered with no message for 23 months, loses its number, WhatsApp name and the details the bot collected.
+ *   registered with no message for 23 months, loses its number, WhatsApp name and the details the bot collected
+ *   (and its labels Paid / Vacancy / Future, 18 Dec 2026: an anonymised chat is not worked again).
  * - A partner's lead whose person or partner was anonymised, or closed /
  *   untouched for 23 months, loses its name, number, area and note; the app's
  *   own copy (CustomerReferralLead) loses its name, number and area too.
@@ -119,7 +120,7 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
     await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null } });
     await prisma.$executeRaw`
       UPDATE "WhatsAppConversation"
-      SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()
+      SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "labels" = ARRAY[]::TEXT[], "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()
       WHERE "id" IN (${Prisma.join(convIds)})`;
   }
 

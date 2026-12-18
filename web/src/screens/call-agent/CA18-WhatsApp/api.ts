@@ -30,6 +30,8 @@ export interface ConversationRow {
   windowEndsAt: string | null;
   assignedTo: { id: string; code: string; name: string } | null;
   autoReplied: boolean;
+  /** 18 Dec 2026: Paid / Vacancy / Future (QuickReplies.tsx CHAT_LABELS); optional for an older server. */
+  labels?: string[];
 }
 
 export interface ThreadMessage {
@@ -109,6 +111,9 @@ export interface Thread {
   hasMore?: boolean;
   /** 18 Dec 2026: true when newer messages exist after the last one (a page opened around a message). */
   hasMoreAfter?: boolean;
+  /** 18 Dec 2026: the chat's labels, and whether this person may change them (open or closed chat). */
+  labels?: string[];
+  canLabel?: boolean;
 }
 
 export interface ReferralLeadRow {
@@ -158,7 +163,7 @@ export function useRegistrationPrefill(path: (id: string) => string) {
 export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned';
 
 export const waKeys = {
-  list: (status: string, filter: ListFilter = 'all', q = '') => ['whatsapp', 'conversations', status, filter, q] as const,
+  list: (status: string, filter: ListFilter = 'all', q = '', label = '') => ['whatsapp', 'conversations', status, filter, q, label] as const,
   thread: (id: string) => ['whatsapp', 'thread', id] as const,
   leads: () => ['whatsapp', 'referral-leads'] as const,
 };
@@ -171,13 +176,13 @@ export interface ConversationPage {
 export const LIST_PAGE_SIZE = 50;
 
 /** The list, newest activity first, 50 at a time (`nextCursor`); the server does the filtering and searching. */
-export function useConversations(status: 'open' | 'closed', filter: ListFilter = 'all', q = '') {
+export function useConversations(status: 'open' | 'closed', filter: ListFilter = 'all', q = '', label = '') {
   return useInfiniteQuery({
-    queryKey: waKeys.list(status, filter, q),
+    queryKey: waKeys.list(status, filter, q, label),
     initialPageParam: '',
     queryFn: ({ pageParam }) =>
       api.get<ConversationPage>('/whatsapp/conversations', {
-        query: { status, filter: filter === 'all' ? undefined : filter, q: q || undefined, cursor: pageParam || undefined, limit: LIST_PAGE_SIZE },
+        query: { status, filter: filter === 'all' ? undefined : filter, q: q || undefined, label: label || undefined, cursor: pageParam || undefined, limit: LIST_PAGE_SIZE },
       }),
     getNextPageParam: (last) => last.nextCursor || undefined,
     refetchInterval: 15_000,

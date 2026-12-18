@@ -4359,11 +4359,35 @@ model WhatsAppConversation {
   urgentAt             DateTime?
   /// Details bot v2: the one nudge after 30 quiet minutes went (never twice per chat).
   botNudgedAt          DateTime?
+  /// 18 Dec 2026 (owner): the chat's labels, from the fixed set paid, vacancy, future (WHATSAPP_LABELS). Kept when the chat closes or reopens; cleared on anonymisation.
+  labels               String[]          @default([])
   messages             WhatsAppMessage[]
 
   @@index([status, assignedStaffId])
   @@index([subjectType, subjectId])
   @@index([status, lastMessageAt])
+}
+
+/// 18 Dec 2026 (owner): a saved answer agents put into the WhatsApp composer with one tap
+/// (or by typing "/" and its shortcut). The agent still checks and sends it; it never sends
+/// by itself. The CEO and the Manager add, edit, reorder and switch them off (audited).
+model WhatsAppQuickReply {
+  id               String   @id @default(uuid())
+  /// Lower-case letters, digits and dashes ("video"), unique; typed after "/" in the composer.
+  shortcut         String   @unique
+  /// The button's label.
+  title            String
+  /// The words put into the composer, at most 1000 characters, any language.
+  text             String
+  sortOrder        Int      @default(0)
+  /// Switched off: kept, but no longer offered in the chat.
+  active           Boolean  @default(true)
+  createdByStaffId String?
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([active, sortOrder])
 }
 
 /// One WhatsApp message in a conversation, in or out. The provider's message id

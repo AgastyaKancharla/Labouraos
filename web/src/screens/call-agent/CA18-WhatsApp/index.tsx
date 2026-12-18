@@ -30,6 +30,7 @@ import {
 } from './api';
 import { ThreadPanel } from './ChatPane';
 import { Avatar, Ticks } from './Parts';
+import { CHAT_LABELS, LabelFilterChips, LabelTags, type ChatLabel } from './QuickReplies';
 import { isSeniorRole, last4, listTime, recordToCall, waitedText } from './helpers';
 import './whatsapp.css';
 
@@ -78,8 +79,13 @@ export default function WhatsAppTab() {
   const filter: ListFilter = rawFilter && LIST_FILTERS.includes(rawFilter) && (senior || (rawFilter !== 'mine' && rawFilter !== 'unassigned')) ? rawFilter : 'all';
   const chip: Chip = tab === 'leads' ? 'leads' : tab === 'closed' ? 'closed' : filter;
   const selected = params.get('c');
-  const select = (next: { tab?: Tab; f?: ListFilter; c?: string | null }) => {
+  // 18 Dec 2026: the label chips (Paid / Vacancy / Future) narrow the open or the closed list, with the other chips.
+  const rawLabel = params.get('l');
+  const label: ChatLabel | null = rawLabel && (CHAT_LABELS as readonly string[]).includes(rawLabel) ? (rawLabel as ChatLabel) : null;
+  const select = (next: { tab?: Tab; f?: ListFilter; c?: string | null; l?: ChatLabel | null }) => {
     const p = new URLSearchParams(params);
+    if (next.l === null) p.delete('l');
+    else if (next.l) p.set('l', next.l);
     if (next.tab) p.set('tab', next.tab);
     if (next.f) {
       if (next.f === 'all') p.delete('f');
@@ -127,8 +133,9 @@ export default function WhatsAppTab() {
                 </button>
               ))}
             </div>
+            {!leads && <LabelFilterChips value={label} onChange={(l) => select({ l, c: null })} />}
           </div>
-          {leads ? <PartnerLeads senior={senior} /> : <ConversationRows status={tab === 'closed' ? 'closed' : 'open'} filter={filter} q={q} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
+          {leads ? <PartnerLeads senior={senior} /> : <ConversationRows status={tab === 'closed' ? 'closed' : 'open'} filter={filter} q={q} label={label} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
         </div>
         {!leads && (
           <div className="wa-right">
@@ -140,9 +147,9 @@ export default function WhatsAppTab() {
   );
 }
 
-function ConversationRows({ status, filter, q, selected, onSelect, senior }: { status: 'open' | 'closed'; filter: ListFilter; q: string; selected: string | null; onSelect: (id: string | null) => void; senior: boolean }) {
+function ConversationRows({ status, filter, q, label = null, selected, onSelect, senior }: { status: 'open' | 'closed'; filter: ListFilter; q: string; label?: ChatLabel | null; selected: string | null; onSelect: (id: string | null) => void; senior: boolean }) {
   const t = useT();
-  const list = useConversations(status, status === 'closed' ? 'all' : filter, q);
+  const list = useConversations(status, status === 'closed' ? 'all' : filter, q, label ?? '');
   const rows = (list.data?.pages ?? []).flatMap((p) => p.rows);
   const now = useNow(60_000);
   const more = () => {
@@ -159,7 +166,7 @@ function ConversationRows({ status, filter, q, selected, onSelect, senior }: { s
       {list.error && !list.data && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {!list.data && !list.error && <SkeletonCard height={240} />}
       {list.data && rows.length === 0 && (
-        <EmptyState emoji="💬" title={q ? t('wa.noMatches') : filter !== 'all' && status === 'open' ? t('wa.noMatches') : t(status === 'open' ? (senior ? 'wa.emptySenior' : 'wa.empty') : 'wa.emptyClosed')} />
+        <EmptyState emoji="💬" title={q || label ? t('wa.noMatches') : filter !== 'all' && status === 'open' ? t('wa.noMatches') : t(status === 'open' ? (senior ? 'wa.emptySenior' : 'wa.empty') : 'wa.emptyClosed')} />
       )}
       <ul className="wa-rows">
         {rows.map((r) => (
@@ -201,6 +208,7 @@ function ChatRow({ row: r, selected, onSelect, now, senior }: { row: Conversatio
           {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
           {r.ad && <span className="tag tc wa-ad">{r.ad.headline ?? t('wa.fromAd')}</span>}
           {r.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
+          <LabelTags labels={r.labels} />
           <RowStatus row={r} />
           {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
         </span>
