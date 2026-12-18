@@ -10,6 +10,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { useFollowUps, type FollowUpRow } from '../_lib/api';
 import { followUpKindLabel } from '../_lib/format';
 import { useCallActions } from '../_lib/useCallActions';
+import { CallbackLeadsSection } from '../_callback/CallbackLeadsSection';
 
 /**
  * My follow-up calls — design CA10-FollowUps. These catch a business that
@@ -42,6 +43,8 @@ export default function FollowUps() {
   return (
     <div className="lb-page lb-ca">
       <TopBar icon="requests" iconTone="orange" title={t('ca.fus.title')} />
+      {/* Owner, 19 Dec 2026: half-finished registrations saved with "Call back later". */}
+      <CallbackLeadsSection />
       {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {!list.data && !list.error && <SkeletonCard height={240} />}
       {list.data && (

@@ -79,6 +79,7 @@ export async function resetToCeoOnly(tx: Tx, keptStaffId: string): Promise<Recor
   note('TestOutboxMessage', await tx.testOutboxMessage.deleteMany({}));
   note('NoWhatsAppPhone', await tx.noWhatsAppPhone.deleteMany({}));
   note('RegistrationDraft', await tx.registrationDraft.deleteMany({}));
+  note('CallbackLead', await tx.callbackLead.deleteMany({}));
   note('FieldDialpadCall', await tx.fieldDialpadCall.deleteMany({}));
   note('TradeSuggestion', await tx.tradeSuggestion.deleteMany({}));
   note('ShortageTask', await tx.shortageTask.deleteMany({}));

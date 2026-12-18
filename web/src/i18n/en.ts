@@ -5,6 +5,7 @@ import { payslipEn } from '../screens/call-agent/CA14g-Payslip/i18n';
 import { attendanceEn } from '../attendance/i18n';
 import { phoneEn } from '../phone/i18n';
 import { callTabEn } from '../screens/call-agent/CA19-Call/i18n';
+import { callbackLeadsEn } from '../screens/call-agent/_callback/i18n';
 import { workerLeftEn } from '../claims/i18n';
 import { registrationEn } from './registration';
 import { staffAccessEn } from './staffAccess';
@@ -840,6 +841,7 @@ export const en = {
   ...attendanceEn,
   ...phoneEn,
   ...callTabEn,
+  ...callbackLeadsEn,
   ...workerLeftEn,
   ...consoleListsEn,
   ...matchmakerEn,
