@@ -27,6 +27,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Business', path: 'businesses/:id', title: 'screen.C-Business' },
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
+  // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
+  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Introductions', path: 'introductions', title: 'screen.C-Introductions' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
@@ -191,6 +193,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'C-Business', path: 'businesses/:id', title: 'screen.C-Business' },
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
+  // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
+  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
@@ -288,6 +292,8 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
   { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
   { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  // No design file: the Vacancies tab (owner, 18 Dec 2026): open vacancies with a place left, newest first.
+  { id: 'CA-Vacancies', path: 'vacancies', title: 'screen.CA-Vacancies' },
   { id: 'CA12-Withdraw', path: 'consent/withdraw', title: 'screen.CA12-Withdraw' },
   { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
   { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
