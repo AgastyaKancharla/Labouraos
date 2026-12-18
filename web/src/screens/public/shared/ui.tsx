@@ -411,25 +411,17 @@ export function UpiQr({ svg, payeeName, reference, upiUri }: { svg: string; paye
       const blob = await qrPng(svg);
       if (!blob) throw new Error('no canvas');
       const name = `Laboura-pay-${reference || 'QR'}.png`;
-      // A phone that can share a file offers "Save image" there; else a normal download.
-      const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
-      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-      if (file && nav.canShare?.({ files: [file] }) && nav.share) {
-        await nav.share({ files: [file], title: name });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      }
+      // Owner, 18 Dec 2026: straight to the phone's downloads (no share sheet), so it shows in the gallery.
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       setSaved('saved');
-    } catch (e) {
-      // The person closed the share sheet: nothing to say.
-      if (e instanceof Error && e.name === 'AbortError') return;
+    } catch {
       setSaved('failed');
     }
   };

@@ -60,6 +60,7 @@ export const visit22En = {
   'form.noMatchFor': 'Nothing found for “{text}”',
   'form.addTyped': '+ Add “{text}”',
   'form.addArea': '+ Add area “{text}”',
+  'form.addAreaFailed': 'Could not add that area. Check the name and try again.',
   'form.addTrade': '+ Add trade “{text}”',
   'fa07.legalSame': 'Same as the shop name',
   'fa07.typeOther': 'What kind of business? *',

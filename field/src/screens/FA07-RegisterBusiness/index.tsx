@@ -87,6 +87,8 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
   const { registration, legal, fieldOps, redesign } = useEndpoints();
   const queue = useOfflineQueue();
   const client = useQueryClient();
+  // Owner's review, 18 Dec 2026: a failed "+ Add area" says why, under the area field.
+  const [areaAddError, setAreaAddError] = useState<string | null>(null);
   const options = useQuery({ queryKey: queryKeys.registrationOptions, queryFn: () => registration.options(), staleTime: 3_600_000 });
   const trades = useQuery({ queryKey: queryKeys.trades, queryFn: () => registration.trades(), staleTime: 600_000 });
   const [openedAt] = useState(() => Date.now());
@@ -535,16 +537,18 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
             }}
             onAddNew={(text) => {
               // Owner, 18 Dec 2026: an area missing from the list is added right here.
+              setAreaAddError(null);
               void registration.addArea(text, form.pincode).then((added) => {
                 void client.invalidateQueries();
                 setAutoArea(null);
                 set({ area: added.name, pincode: form.pincode || added.pincode || '' });
-              }).catch(() => undefined);
+              }).catch((e: unknown) => setAreaAddError(e instanceof Error && e.message ? e.message : t('form.addAreaFailed')));
             }}
             addLabel={(text) => t('form.addArea', { text })}
-            error={err('area')}
+            error={Boolean(areaAddError) || err('area')}
             testID="fa07-area"
           />
+          {areaAddError ? <Text variant="small" color={colors.tomato} testID="fa07-area-add-error">{areaAddError}</Text> : null}
           {autoArea && form.area === autoArea ? (
             <Text variant="muted" testID="fa07-area-from-pin">{t('fa07.areaFromPin', { distance: distanceText(areaMaxMeters) })}</Text>
           ) : noAreaNear && !form.area ? (

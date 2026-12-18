@@ -99,6 +99,8 @@ export default function CaptureSeekerScreen() {
   const { t } = useI18n();
   const { selling, legal, registration } = useEndpoints();
   const client = useQueryClient();
+  // Owner's review, 18 Dec 2026: a failed "+ Add area" says why, under the area field.
+  const [areaAddError, setAreaAddError] = useState<string | null>(null);
   const queue = useOfflineQueue();
   const location = useLocation();
   const afterSave = useAfterSave();
@@ -220,13 +222,14 @@ export default function CaptureSeekerScreen() {
             }}
             onAddNew={(text) => {
               // Owner, 18 Dec 2026: an area missing from the list is added right here.
+              setAreaAddError(null);
               void registration.addArea(text, form.place.pincode).then((added) => {
                 void client.invalidateQueries({ queryKey: queryKeys.formOptions });
                 set('place', { ...form.place, area: added.name, pincode: form.place.pincode || added.pincode || '' });
-              }).catch(() => undefined);
+              }).catch((e: unknown) => setAreaAddError(e instanceof Error && e.message ? e.message : t('form.addAreaFailed')));
             }}
             addLabel={(text) => t('form.addArea', { text })}
-            error={err('area')}
+            error={areaAddError ?? err('area')}
             testID="area"
           />
           <TextField
