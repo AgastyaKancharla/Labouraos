@@ -404,6 +404,13 @@ export class CeoPortalController {
     return this.ops.fieldOps(req.user.sub, parseRange(q.fromDate, q.toDate, now), now);
   }
 
+  /** Field ops: one shop visit's name-board photo and selfie, registered shop or not (short-lived links, audited). */
+  @Get('field-ops/visits/:visitId/photos')
+  @RequireRoles('ceo')
+  fieldVisitPhotos(@Req() req: AuthedRequest, @Param('visitId') visitId: string) {
+    return this.recordPhotos.fieldVisitPhotos({ id: req.user.sub, role: req.user.role }, visitId);
+  }
+
   @Get('check-ins')
   @RequireRoles('ceo')
   checkins(@Query() q: Q) {

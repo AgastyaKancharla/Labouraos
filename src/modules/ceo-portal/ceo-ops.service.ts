@@ -5,7 +5,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { ATTENDANCE_ROLES, AttendanceDaysService, DayRow } from '../attendance/attendance-days.service';
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
-import { DateRange, DAY_MS, istDayKey, istStartOfMonth, percent, average, fieldVacanciesThisWeekWhere } from './ceo-common';
+import { DateRange, DAY_MS, istDayKey, istStartOfMonth, percent, average, fieldVacanciesInRangeWhere } from './ceo-common';
+import { FIELD_WORK_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { teamLabel } from './ceo-team.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
@@ -28,6 +29,11 @@ export const FOLLOW_UP_GROUPS: { key: string; label: string; kinds: string[] }[]
 function leaveWord(kind: string): string {
   return kind === 'paid_other' ? 'Paid' : kind.charAt(0).toUpperCase() + kind.slice(1);
 }
+
+/** Field ops lists every visit of the period up to this many (newest first), with a note when cut. */
+export const FIELD_VISIT_LIST_CAP = 500;
+/** "Visit proof to check" shows this many; the rest are in the Shop visits table. */
+export const FIELD_PROOF_CAP = 20;
 
 /** The CEO portal's reader: the CEO may see menstrual leave by name (leave-kind-visibility.ts). */
 const CEO_VIEWER = { id: 'ceo-portal', role: 'ceo' } as const;
@@ -323,11 +329,14 @@ export class CeoOpsService {
     return out;
   }
 
-  /** C-FieldOps: tiles, where agents are, visit proof to check, per-agent table, visit requests and revisits. */
+  /**
+   * C-FieldOps: tiles, where agents are, visit proof to check, per-agent table, every shop visit in
+   * the period (newest first, up to FIELD_VISIT_LIST_CAP), visit requests and revisits.
+   */
   async fieldOps(actorId: string, range: DateRange, now: Date) {
     const agents = (await this.people()).filter((p) => p.role === 'field_agent');
     const ids = agents.map((a) => a.id);
-    const [live, visits, onboarded, vacanciesWeek, shown, interviews, flags, checkIns, assignments] = await Promise.all([
+    const [live, visits, onboarded, vacanciesInRange, shown, interviews, flags, checkIns, assignments] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
       this.prisma.businessVisit.findMany({
         where: { visitedAt: { gte: range.from, lte: range.to } },
@@ -338,11 +347,12 @@ export class CeoOpsService {
         where: { leadCreatedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } },
         select: { leadCreatedByStaffId: true },
       }),
-      this.prisma.vacancy.count({ where: fieldVacanciesThisWeekWhere(now) }),
+      this.prisma.vacancy.count({ where: fieldVacanciesInRangeWhere(range) }),
       this.prisma.candidateIntroduction.groupBy({ by: ['shownByStaffId'], where: { shownByStaffId: { in: ids }, shownAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
       this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       this.prisma.reviewFlag.findMany({
-        where: { status: 'open', raisedForStaffId: { in: ids } },
+        // Only flags about field work (18 Dec): the business check's flags are not the agent's.
+        where: { status: 'open', raisedForStaffId: { in: ids }, kind: { in: [...FIELD_WORK_FLAG_KINDS] } },
         select: { id: true, code: true, kind: true, subjectType: true, subjectId: true, raisedForStaffId: true, details: true, raisedAt: true },
         orderBy: { raisedAt: 'desc' },
       }),
@@ -427,28 +437,65 @@ export class CeoOpsService {
     for (const r of rows) r.vacancies = vacancyCounts.find((v) => v.capturedByStaffId === r.staff.id)?._count._all ?? 0;
     const visitCount = visits.length;
     const onboardedCount = onboarded.length;
-    const proof = visits
-      .filter((v) => v.geofenceFlag || v.photoLive === false || v.selfieUrl)
-      .slice(0, 12)
-      .map((v) => ({
-        id: v.id,
-        at: v.visitedAt.toISOString(),
-        business: v.business,
-        agent: v.staff,
-        hasSelfie: Boolean(v.selfieUrl),
-        photoLive: v.photoLive,
-        geofenceFlag: v.geofenceFlag,
-        flag: flags.find((f) => f.subjectId === v.businessId || f.subjectId === v.id) ?? null,
-      }));
+    // The open field flags about one visit: raised on the visit itself, naming it, or (a GPS mismatch) on its business.
+    const flagsOfVisit = (v: (typeof visits)[number]) =>
+      flags.filter((f) => {
+        if (v.staffId && f.raisedForStaffId !== v.staffId) return false;
+        if (f.subjectId === v.id) return true;
+        const details = f.details && typeof f.details === 'object' && !Array.isArray(f.details) ? (f.details as Record<string, unknown>) : {};
+        if (details.visitId === v.id) return true;
+        return f.kind === 'gps_mismatch' && v.businessId !== null && f.subjectId === v.businessId;
+      });
+    const shopNameOf = (v: (typeof visits)[number]) => v.business?.name ?? v.shopName ?? 'Unregistered shop';
+    const toCheck = visits
+      .map((v) => ({ v, flags: flagsOfVisit(v) }))
+      .filter(({ v, flags: mine }) => v.geofenceFlag || v.gpsSuspect || v.photoLive === false || v.selfieUrl || mine.length > 0);
+    const proof = toCheck.slice(0, FIELD_PROOF_CAP).map(({ v, flags: mine }) => ({
+      id: v.id,
+      at: v.visitedAt.toISOString(),
+      // Null for a shop that is not registered (yet): shopName is the name on its board.
+      business: v.business,
+      shopName: shopNameOf(v),
+      agent: v.staff,
+      hasSelfie: Boolean(v.selfieUrl),
+      photoLive: v.photoLive,
+      geofenceFlag: v.geofenceFlag,
+      flag: mine[0] ? { id: mine[0].id, code: mine[0].code, kind: mine[0].kind } : null,
+    }));
+    const visitRows = visits.slice(0, FIELD_VISIT_LIST_CAP).map((v) => ({
+      id: v.id,
+      at: v.visitedAt.toISOString(),
+      business: v.business ? { id: v.business.id, code: v.business.code, name: v.business.name, locality: v.business.locality } : null,
+      shopName: shopNameOf(v),
+      area: v.business?.locality ?? null,
+      agent: v.staff,
+      purpose: v.purpose,
+      outcome: v.outcome,
+      outcomeReason: v.outcomeReason,
+      durationSeconds: v.durationSeconds,
+      geofenceFlag: v.geofenceFlag,
+      gpsSuspect: v.gpsSuspect,
+      hasBoardPhoto: Boolean(v.boardPhotoPath),
+      hasSelfie: Boolean(v.selfieUrl),
+      revisitOn: v.revisitOn ? v.revisitOn.toISOString().slice(0, 10) : null,
+      revisitTime: v.revisitTime,
+      flags: [...new Set(flagsOfVisit(v).map((f) => f.kind))],
+    }));
     return {
       summary: {
         visits: visitCount,
         onboarded: onboardedCount,
-        vacanciesThisWeek: vacanciesWeek,
+        vacancies: vacanciesInRange,
         visitToOnboardPercent: percent(onboardedCount, visitCount),
         geofenceMismatches: visits.filter((v) => v.geofenceFlag).length,
         openFlags: flags.length,
       },
+      /** The kinds "Open field flags" counts. */
+      fieldFlagKinds: [...FIELD_WORK_FLAG_KINDS],
+      visits: visitRows,
+      visitsTotal: visitCount,
+      visitsCut: visitCount > visitRows.length,
+      proofTotal: toCheck.length,
       agentsNow: rows.map((r) => ({ staff: r.staff, status: r.now?.status ?? 'not_logged_in', area: r.lastVisit?.area ?? null, lastCheckInAt: r.lastCheckInAt })),
       proof,
       rows,

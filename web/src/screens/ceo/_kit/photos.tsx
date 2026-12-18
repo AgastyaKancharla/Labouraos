@@ -164,6 +164,28 @@ export function VisitPhotos({ businessId, businessName, visit }: { businessId: s
   );
 }
 
+/**
+ * CEO Field operations (18 Dec 2026): one shop visit's name-board photo and selfie by the visit
+ * alone, so a visit to a shop that is not registered yet can be checked too.
+ */
+export function FieldVisitPhotos({ visitId, shopName, by, at }: { visitId: string; shopName: string; by: string | null; at: string }) {
+  const query = useQuery({
+    queryKey: ['ceo', 'field-ops', 'visit', visitId, 'photos'],
+    queryFn: () => api.get<{ boardPhoto: Photo; selfie: Photo }>(`/ceo/field-ops/visits/${visitId}/photos`),
+    staleTime: LINK_FRESH_MS,
+    refetchInterval: LINK_FRESH_MS,
+    refetchIntervalInBackground: false,
+  });
+  const data = query.isError ? { boardPhoto: NO_PHOTO, selfie: NO_PHOTO } : query.data;
+  const when = formatDateIST(at);
+  return (
+    <div style={{ display: 'flex', gap: 8 }} data-testid="field-visit-photos">
+      <Thumb photo={data?.boardPhoto} alt={`Shop name board of ${shopName}, visit on ${when}`} size={120} />
+      <Thumb photo={data?.selfie} alt={`Selfie of ${by ?? 'the agent'} at ${shopName}, ${when}`} size={120} />
+    </div>
+  );
+}
+
 interface OwnerPhoto extends Photo {
   kind: string;
   takenAt: string | null;

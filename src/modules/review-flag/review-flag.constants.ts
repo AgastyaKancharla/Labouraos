@@ -98,3 +98,22 @@ export const CEO_OWNED_FLAG_KINDS: readonly string[] = [
   'aadhaar_cert_missing',
   'aadhaar_key_rotation_suspected',
 ];
+
+/**
+ * Flags about a field agent's own field work (CEO Field operations, 18 Dec 2026): the shop visit
+ * checks (short visit, far from the pin, too far apart, photo used before, faked-looking GPS, many
+ * visits with no onboarding, flagged by the Team Lead), a GPS mismatch and a sign-in at an odd hour.
+ * Not the business check flags (business_auto_check_failed, no_documents_check,
+ * in_person_onboarding_review, duplicate_business, vacancy_tl_check …), which are about the business.
+ */
+export const FIELD_WORK_FLAG_KINDS: readonly ReviewFlagKind[] = [
+  'visit_short',
+  'visit_far_from_pin',
+  'visits_too_far_apart',
+  'visit_photo_reused',
+  'visit_gps_suspect',
+  'visits_no_onboarding',
+  'visit_flagged',
+  'gps_mismatch',
+  'odd_hour_login',
+];
