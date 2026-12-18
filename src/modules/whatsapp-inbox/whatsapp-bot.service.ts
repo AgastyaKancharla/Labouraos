@@ -170,7 +170,7 @@ export class WhatsAppBotService {
       });
       await this.prisma.whatsAppConversation.update({
         where: { id: conversation.id },
-        data: { lastMessageAt: now, lastMessagePreview: previewOf(text), ...(result.status === 'sent' ? { lastOutboundAt: now } : {}) },
+        data: { lastMessageAt: now, lastMessagePreview: previewOf(text), lastOutboundAt: result.status === 'sent' ? now : undefined },
       });
       if (result.status !== 'sent') return;
     }

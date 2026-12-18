@@ -29,9 +29,7 @@ export interface WhatsAppRetentionResult {
 /** The kept subjects: "type:id" of people with an open dispute (their message text stays). */
 type ProtectedSubjects = () => Promise<Set<string>>;
 
-/** A shared location is personal data and goes with the message text (inbox v2). */
-const LOCATION_CLEARED = { latitude: null, longitude: null, locationName: null, locationAddress: null };
-
+/** (A shared location is personal data and goes with the message text, inbox v2.) */
 const PERSON_TYPES = ['job_seeker', 'business', 'referral'] as const;
 
 function monthsBefore(now: Date, months: number): Date {
@@ -93,7 +91,7 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
       const where = { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } };
       result.messagesCleared = dryRun
         ? await prisma.whatsAppMessage.count({ where })
-        : (await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } }, data: { body: null, ...LOCATION_CLEARED } })).count;
+        : (await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null } })).count;
       // 16 Dec 2026: what the details bot collected (name, work or business, area) goes with the message text once the chat has been silent that long.
       if (!dryRun) {
         await prisma.whatsAppConversation.updateMany({
@@ -118,7 +116,7 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
   const convIds = conversations.filter((c) => !c.subjectId || goneConvKeys.has(`${c.subjectType}:${c.subjectId}`)).map((c) => c.id);
   result.conversationsAnonymised = convIds.length;
   if (!dryRun && convIds.length) {
-    await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, ...LOCATION_CLEARED } });
+    await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null } });
     await prisma.$executeRaw`
       UPDATE "WhatsAppConversation"
       SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()

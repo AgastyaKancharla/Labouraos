@@ -155,7 +155,7 @@ export class WhatsAppInboxService {
       if (row && canAdvanceMessageStatus(row.status, s.status)) {
         await this.prisma.whatsAppMessage.update({
           where: { id: row.id },
-          data: { status: s.status, ...(s.status === 'failed' && s.errorCode ? { errorCode: s.errorCode } : {}) },
+          data: { status: s.status, errorCode: s.status === 'failed' && s.errorCode ? s.errorCode : undefined },
         });
         statuses += 1;
         this.publishUpdate(row.conversation.assignedStaffId, row.conversationId);
@@ -227,9 +227,13 @@ export class WhatsAppInboxService {
           closedAt: reopening ? null : conversation.closedAt,
           closedByStaffId: reopening ? null : conversation.closedByStaffId,
           lastMessageAt: newest ? message.receivedAt : conversation.lastMessageAt,
-          ...(newest ? { lastMessagePreview: previewOf(message.body, message.media?.type) } : {}),
+          lastMessagePreview: newest ? previewOf(message.body, message.media?.type) : undefined,
           unreadCount: { increment: 1 },
-          ...(ad ? { adSourceId: ad.sourceId, adHeadline: ad.headline, adBody: ad.body, adCtwaClid: ad.ctwaClid, adAt: message.receivedAt } : {}),
+          adSourceId: ad ? ad.sourceId : undefined,
+          adHeadline: ad ? ad.headline : undefined,
+          adBody: ad ? ad.body : undefined,
+          adCtwaClid: ad ? ad.ctwaClid : undefined,
+          adAt: ad ? message.receivedAt : undefined,
         },
       });
     });
