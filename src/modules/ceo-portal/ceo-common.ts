@@ -25,6 +25,14 @@ export function fieldVacanciesThisWeekWhere(now: Date): { createdAt: { gte: Date
   return { createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS), lte: now }, capturedBy: { role: 'field_agent' } };
 }
 
+/**
+ * "Vacancies" on Field ops (CEO, 18 Dec 2026): vacancies field agents captured in the period the
+ * CEO chose (the tile used to count the last 7 days whatever the period).
+ */
+export function fieldVacanciesInRangeWhere(range: { from: Date; to: Date }): { createdAt: { gte: Date; lte: Date }; capturedBy: { role: 'field_agent' } } {
+  return { createdAt: { gte: range.from, lte: range.to }, capturedBy: { role: 'field_agent' } };
+}
+
 export interface DateRange {
   from: Date;
   to: Date;

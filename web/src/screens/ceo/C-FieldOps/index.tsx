@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
+import { Modal } from '../../../components/Modal';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
@@ -13,6 +15,8 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { initials, liveLabel } from '../_kit/format';
 import { humanize } from '../_kit/kit';
+import { FieldVisitPhotos } from '../_kit/photos';
+import { fieldFlagWords, outcomeWords, purposeWords } from './visitWords';
 
 /** Field operations — design C-FieldOps.dc.html. Location is saved only at login, at visits and on calls. */
 interface Biz {
@@ -34,10 +38,36 @@ interface AgentRow {
   openFlags: string[];
   avgVisitSeconds: number | null;
 }
+/** One shop visit in the period (18 Dec): every BusinessVisit row, newest first. */
+export interface VisitRow {
+  id: string;
+  at: string;
+  /** Null for a shop that is not registered (yet). */
+  business: Biz | null;
+  shopName: string;
+  area: string | null;
+  agent: { id: string; name: string } | null;
+  purpose: string | null;
+  outcome: string | null;
+  outcomeReason: string | null;
+  durationSeconds: number | null;
+  geofenceFlag: boolean;
+  gpsSuspect: boolean;
+  hasBoardPhoto: boolean;
+  hasSelfie: boolean;
+  revisitOn: string | null;
+  revisitTime: string | null;
+  flags: string[];
+}
 interface FieldOps {
-  summary: { visits: number; onboarded: number; vacanciesThisWeek: number; visitToOnboardPercent: number; geofenceMismatches: number; openFlags: number };
+  summary: { visits: number; onboarded: number; vacancies: number; visitToOnboardPercent: number; geofenceMismatches: number; openFlags: number };
+  fieldFlagKinds?: string[];
+  visits: VisitRow[];
+  visitsTotal: number;
+  visitsCut: boolean;
+  proofTotal?: number;
   agentsNow: { staff: { id: string; name: string }; status: string; area: string | null; lastCheckInAt: string | null }[];
-  proof: { id: string; at: string; business: Biz; agent: { id: string; name: string } | null; hasSelfie: boolean; photoLive: boolean | null; geofenceFlag: boolean; flag: { id: string; code: string; kind: string } | null }[];
+  proof: { id: string; at: string; business: Biz | null; shopName?: string; agent: { id: string; name: string } | null; hasSelfie: boolean; photoLive: boolean | null; geofenceFlag: boolean; flag: { id: string; code: string; kind: string } | null }[];
   rows: AgentRow[];
   requests: { id: string; business: Biz; purpose: string; createdAt: string; suggested: { id: string; name: string } | null; nearest: { id: string; name: string; distanceKm: number } | null }[];
   revisitsDue: { id: string; on: string; business: Biz | null; shopName: string; outcome: string | null; agent: { id: string; name: string } | null }[];
@@ -51,6 +81,35 @@ function minutesText(seconds: number | null): string {
   return `${Math.max(1, Math.round(seconds / 60))} min`;
 }
 
+/** "GPS at the shop" or "GPS away from the pin" (also when the GPS looked faked). */
+function gpsWords(v: Pick<VisitRow, 'geofenceFlag' | 'gpsSuspect'>): string {
+  if (v.gpsSuspect) return 'GPS looks faked';
+  return v.geofenceFlag ? 'GPS away from the pin' : 'GPS at the shop';
+}
+
+function photoWords(v: Pick<VisitRow, 'hasBoardPhoto' | 'hasSelfie'>): string {
+  return [v.hasBoardPhoto ? 'Shop photo' : 'No shop photo', v.hasSelfie ? 'selfie' : 'no selfie'].join(' · ');
+}
+
+/** "20 Dec" or "20 Dec, 4:30 PM" for the come-back date. */
+function revisitWords(v: Pick<VisitRow, 'revisitOn' | 'revisitTime'>): string {
+  if (!v.revisitOn) return '';
+  const day = formatDateIST(`${v.revisitOn}T00:00:00+05:30`);
+  if (!v.revisitTime) return day;
+  return `${day}, ${formatTimeIST(`${v.revisitOn}T${v.revisitTime}:00+05:30`)}`;
+}
+
+/** The kinds of a flag list: "3 flags" with the kinds in its tooltip. */
+function FlagCount({ kinds }: { kinds: string[] }) {
+  if (!kinds.length) return <>—</>;
+  const words = [...new Set(kinds)].map(fieldFlagWords);
+  return (
+    <span title={words.join(', ')} aria-label={`${kinds.length} open ${kinds.length === 1 ? 'flag' : 'flags'}: ${words.join(', ')}`}>
+      <StatusPill tone="warn">{kinds.length === 1 ? '1 flag' : `${kinds.length} flags`}</StatusPill>
+    </span>
+  );
+}
+
 export default function FieldOpsScreen() {
   const to = useScreenPath();
   const now = useNow();
@@ -60,6 +119,21 @@ export default function FieldOpsScreen() {
   const d = fo.data;
   const s = d?.summary;
   const today = period.preset === 'today';
+  const week = period.preset === 'week';
+  /** A tile narrows the Shop visits table: '' shows every visit, 'away' only GPS away from the pin. */
+  const [visitFilter, setVisitFilter] = useState<'' | 'away'>('');
+  const [photosOf, setPhotosOf] = useState<VisitRow | null>(null);
+  const visitsRef = useRef<HTMLDivElement>(null);
+  const showVisits = (filter: '' | 'away') => () => {
+    setVisitFilter((current) => (filter && current === filter ? '' : filter));
+    visitsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
+  const visitRows = (d?.visits ?? []).filter((v) => (visitFilter === 'away' ? v.geofenceFlag || v.gpsSuspect : true));
+  const bizLink = (b: Biz) => (
+    <Link to={to('C-Business', { id: b.id })}>
+      <strong>{b.name}</strong>
+    </Link>
+  );
 
   const nowText = (r: AgentRow) => {
     const l = liveLabel(r.now?.status ?? 'not_logged_in').label;
@@ -75,7 +149,65 @@ export default function FieldOpsScreen() {
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, align: 'right', hideOnPhone: true },
     { key: 'int', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
     { key: 'geo', header: 'GPS mismatches', cell: (r) => r.geofenceMismatches || '—', csv: (r) => r.geofenceMismatches, align: 'right', hideOnPhone: true },
-    { key: 'flags', header: 'Flags', cell: (r) => (r.openFlags.length ? <StatusPill tone="warn">{[...new Set(r.openFlags)].map((k) => humanize(k)).join(', ')}</StatusPill> : '—'), filter: 'select', filterValue: (r) => (r.openFlags.length ? 'Flagged' : 'None'), csv: (r) => [...new Set(r.openFlags)].map((k) => humanize(k)).join(', ') },
+    { key: 'flags', header: 'Flags', cell: (r) => <FlagCount kinds={r.openFlags} />, sortValue: (r) => r.openFlags.length, filter: 'select', filterValue: (r) => (r.openFlags.length ? 'Flagged' : 'None'), csv: (r) => [...new Set(r.openFlags)].map(fieldFlagWords).join(', ') },
+  ];
+  const visitColumns: Column<VisitRow>[] = [
+    {
+      key: 'shop',
+      header: 'Shop',
+      cell: (v) => (
+        <div>
+          {v.business ? bizLink(v.business) : <strong>{v.shopName}</strong>}
+          <div className="sub">{[v.area, v.business ? null : 'Not registered'].filter(Boolean).join(' · ') || '—'}</div>
+        </div>
+      ),
+      filter: 'text',
+      filterValue: (v) => `${v.shopName} ${v.business?.code ?? ''} ${v.area ?? ''}`,
+      sortValue: (v) => v.shopName,
+      csv: (v) => v.shopName,
+    },
+    { key: 'code', header: 'Code', cell: (v) => (v.business ? <Link to={to('C-Business', { id: v.business.id })} className="code">{v.business.code}</Link> : '—'), csv: (v) => v.business?.code ?? '', hideOnPhone: true },
+    { key: 'area', header: 'Area', cell: (v) => v.area ?? '—', csv: (v) => v.area ?? '', csvOnly: true },
+    { key: 'agent', header: 'Agent', cell: (v) => v.agent?.name ?? '—', filter: 'select', filterValue: (v) => v.agent?.name ?? '—', sortValue: (v) => v.agent?.name ?? '', csv: (v) => v.agent?.name ?? '' },
+    { key: 'at', header: 'Time (IST)', cell: (v) => (today ? formatTimeIST(v.at) : formatDateTimeIST(v.at)), sortValue: (v) => v.at, csv: (v) => formatDateTimeIST(v.at) },
+    {
+      key: 'what',
+      header: 'Why · result',
+      cell: (v) => (
+        <div>
+          {outcomeWords(v.outcome, v.outcomeReason)}
+          <div className="sub">{purposeWords(v.purpose)}</div>
+        </div>
+      ),
+      filter: 'select',
+      filterValue: (v) => outcomeWords(v.outcome),
+      csv: (v) => `${purposeWords(v.purpose)} · ${outcomeWords(v.outcome, v.outcomeReason)}`,
+    },
+    { key: 'len', header: 'Time in shop', cell: (v) => minutesText(v.durationSeconds), sortValue: (v) => v.durationSeconds ?? -1, csv: (v) => (v.durationSeconds === null ? '' : Math.max(1, Math.round(v.durationSeconds / 60))), align: 'right' },
+    {
+      key: 'gps',
+      header: 'GPS',
+      cell: (v) => <StatusPill tone={v.geofenceFlag || v.gpsSuspect ? 'warn' : 'good'}>{gpsWords(v)}</StatusPill>,
+      filter: 'select',
+      filterValue: gpsWords,
+      csv: gpsWords,
+    },
+    {
+      key: 'photo',
+      header: 'Photo · selfie',
+      cell: (v) =>
+        v.hasBoardPhoto || v.hasSelfie ? (
+          <button type="button" className="ceo-linkbtn" onClick={() => setPhotosOf(v)} aria-label={`See the photos of the visit to ${v.shopName}`}>
+            {photoWords(v)}
+          </button>
+        ) : (
+          photoWords(v)
+        ),
+      csv: photoWords,
+      hideOnPhone: true,
+    },
+    { key: 'revisit', header: 'Revisit', cell: (v) => revisitWords(v) || '—', sortValue: (v) => v.revisitOn ?? '', csv: revisitWords, hideOnPhone: true },
+    { key: 'vflags', header: 'Flags', cell: (v) => <FlagCount kinds={v.flags} />, csv: (v) => v.flags.map(fieldFlagWords).join(', '), hideOnPhone: true },
   ];
   const agentOptions = (d?.agents ?? []).map((a) => ({ value: a.id, label: a.name }));
 
@@ -83,12 +215,12 @@ export default function FieldOpsScreen() {
     <div className="lb-page">
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Field operations" subtitle="Where field agents are, what they've done today, and visit proof to check." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
-        <StatTile label={today ? 'Shop visits today' : 'Shop visits'} value={s?.visits ?? '—'} tone="navy" loading={fo.isPending} />
-        <StatTile label={today ? 'Onboarded today' : 'Onboarded'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} />
-        <StatTile label="Vacancies this week" value={s?.vacanciesThisWeek ?? '—'} tone="cyan" loading={fo.isPending} to={to('C-Vacancies')} />
+        <StatTile label={today ? 'Shop visits today' : 'Shop visits'} value={s?.visits ?? '—'} tone="navy" loading={fo.isPending} onClick={showVisits('')} />
+        <StatTile label={today ? 'Onboarded today' : 'Onboarded'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} to={`${to('C-Businesses')}?from=${period.from}&to=${period.to}`} />
+        <StatTile label={week ? 'Vacancies this week' : today ? 'Vacancies today' : 'Vacancies'} value={s?.vacancies ?? '—'} tone="cyan" loading={fo.isPending} to={`${to('C-Vacancies')}?from=${period.from}&to=${period.to}`} />
         <StatTile label="Visit → onboard rate" value={s ? `${s.visitToOnboardPercent}%` : '—'} tone="royal" loading={fo.isPending} />
-        <StatTile label="Geofence mismatch" value={s?.geofenceMismatches ?? '—'} tone="orange" loading={fo.isPending} />
-        <StatTile label="Open field flags" value={s?.openFlags ?? '—'} tone="red" loading={fo.isPending} to={to('C-Audit-Flags')} />
+        <StatTile label="Geofence mismatch" value={s?.geofenceMismatches ?? '—'} tone="orange" loading={fo.isPending} onClick={showVisits('away')} active={visitFilter === 'away'} />
+        <StatTile label="Open field flags" value={s?.openFlags ?? '—'} tone="red" loading={fo.isPending} to={to('C-Audit-Flags')} detail={d?.fieldFlagKinds ? <span title={d.fieldFlagKinds.map(fieldFlagWords).join(', ')}>Visit and GPS checks only</span> : undefined} />
       </StatGrid>
       <div className="two-col">
         <Card title="Agents now">
@@ -114,9 +246,10 @@ export default function FieldOpsScreen() {
               {d?.proof.map((p) => (
                 <div key={p.id} className="ceo-rule-row">
                   <span>
-                    <strong>{p.business.name}</strong> · {p.agent?.name ?? '—'} · {formatTimeIST(p.at)}
-                    <div className="ceo-cell-sub">
+                    {p.business ? bizLink(p.business) : <strong>{p.shopName ?? 'Unregistered shop'}</strong>} · {p.agent?.name ?? '—'} · {today ? formatTimeIST(p.at) : formatDateTimeIST(p.at)}
+                    <div className="sub">
                       {p.hasSelfie ? 'Selfie' : 'No selfie'} · {p.photoLive === false ? 'photo not live' : 'live photo'}
+                      {p.flag ? ` · ${fieldFlagWords(p.flag.kind)}` : ''}
                     </div>
                   </span>
                   <span>{p.geofenceFlag ? <StatusPill tone="warn">GPS away from pin</StatusPill> : <StatusPill tone="good">GPS at the shop</StatusPill>}</span>
@@ -132,10 +265,54 @@ export default function FieldOpsScreen() {
                   </span>
                 </div>
               ))}
+              {d && (d.proofTotal ?? 0) > d.proof.length ? (
+                <p className="ceo-note">
+                  Showing the newest {d.proof.length} of {d.proofTotal}.{' '}
+                  <button type="button" className="ceo-linkbtn" onClick={showVisits('')}>
+                    See every visit below
+                  </button>
+                </p>
+              ) : null}
             </div>
           )}
         </Card>
       </div>
+      <div className="panel" style={{ padding: '6px 18px 14px' }} ref={visitsRef} id="shop-visits">
+        <DataTable
+          columns={visitColumns}
+          rows={d ? visitRows : undefined}
+          rowKey={(v) => v.id}
+          caption="Shop visits"
+          loading={fo.isPending}
+          error={fo.error}
+          onRetry={() => void fo.refetch()}
+          download={`shop-visits-${period.from}-${period.to}`}
+          emptyTitle={visitFilter === 'away' ? 'No visit with GPS away from the pin in this period.' : 'No shop visits in this period.'}
+          toolbar={
+            visitFilter === 'away' ? (
+              <span className="ceo-actions">
+                <StatusPill tone="warn">GPS away from the pin only</StatusPill>
+                <button type="button" className="ceo-linkbtn" onClick={() => setVisitFilter('')}>
+                  Show every visit
+                </button>
+              </span>
+            ) : undefined
+          }
+        />
+        <div className="ceo-note">
+          Shop visits · {d ? (d.visitsCut ? `the newest ${d.visits.length} of ${d.visitsTotal} — pick a shorter period to see the rest` : `${d.visitsTotal} in this period`) : '…'}
+        </div>
+      </div>
+      <Modal open={Boolean(photosOf)} onClose={() => setPhotosOf(null)} title={photosOf ? `Visit to ${photosOf.shopName}` : 'Visit photos'} width={320}>
+        {photosOf ? (
+          <>
+            <FieldVisitPhotos visitId={photosOf.id} shopName={photosOf.shopName} by={photosOf.agent?.name ?? null} at={photosOf.at} />
+            <p className="sub">
+              {photosOf.agent?.name ?? '—'} · {formatDateTimeIST(photosOf.at)} · {gpsWords(photosOf)}
+            </p>
+          </>
+        ) : null}
+      </Modal>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.staff.id} caption="Field agents" loading={fo.isPending} error={fo.error} onRetry={() => void fo.refetch()} download={`field-ops-${period.from}-${period.to}`} emptyTitle="No field agents yet." />
         <div className="ceo-note">A visit counts only with a live shop photo and GPS</div>
@@ -177,8 +354,12 @@ export default function FieldOpsScreen() {
                 <thead><tr><th>Shop</th><th>Due</th><th>Agent</th></tr></thead>
                 <tbody>
                   {d?.revisitsDue.map((r) => (
-                    <tr key={r.id}>
-                      <td>{r.shopName}{r.business?.locality ? ` · ${r.business.locality}` : ''}{r.outcome ? <div className="ceo-cell-sub">{humanize(r.outcome)}</div> : null}</td>
+                    <tr key={r.id} style={{ color: 'var(--text)' }}>
+                      <td>
+                        {r.business ? bizLink(r.business) : <strong>{r.shopName}</strong>}
+                        {r.business?.locality ? ` · ${r.business.locality}` : ''}
+                        <div className="sub">{outcomeWords(r.outcome)}</div>
+                      </td>
                       <td>{formatDateIST(`${r.on}T00:00:00+05:30`)}</td>
                       <td>{r.agent?.name ?? '—'}</td>
                     </tr>

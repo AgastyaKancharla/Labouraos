@@ -34,4 +34,17 @@ describe('FA12 My targets', () => {
     await waitFor(() => expect(screen.getByTestId('fa12-activated')).toHaveTextContent(/Job seekers you activated.*6.*no target/));
     await waitFor(() => expect(screen.getByTestId('fa12-leaderboard')).toHaveTextContent(/1\. You.*9.*2\. Meera Joshi.*7/));
   });
+
+  it("shows the agent's own place under the top 10 when further down the leaderboard", async () => {
+    const others = Array.from({ length: 12 }, (_, i) => ({ position: i + 1, staffId: `fa-x${i}`, staffCode: `FA-X${i}`, name: `Agent ${i + 1}`, placementsClosed: 20 - i }));
+    await renderWithApp(<TargetsScreen />, {
+      signedInAs: kiran,
+      route: (url) => {
+        if (url.endsWith('/targets/leaderboard')) return { status: 200, body: { leaderboard: [...others, { position: 13, staffId: kiran.id, staffCode: kiran.code, name: kiran.name, placementsClosed: 2 }] } };
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(screen.getByTestId('fa12-leaderboard')).toHaveTextContent(/10\. Agent 10.*13\. You.*2/));
+    expect(screen.getByTestId('fa12-leaderboard')).not.toHaveTextContent(/11\. Agent 11/);
+  });
 });

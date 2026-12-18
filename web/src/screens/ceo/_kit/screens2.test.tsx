@@ -653,7 +653,10 @@ describe('Call center and field ops', () => {
     const api = mockApi({
       ...common,
       'GET /ceo/field-ops': {
-        summary: { visits: 14, onboarded: 3, vacanciesThisWeek: 9, visitToOnboardPercent: 21, geofenceMismatches: 1, openFlags: 2 },
+        summary: { visits: 14, onboarded: 3, vacancies: 9, visitToOnboardPercent: 21, geofenceMismatches: 1, openFlags: 2 },
+        visits: [],
+        visitsTotal: 0,
+        visitsCut: false,
         agentsNow: [{ staff: { id: 'fa1', name: 'Kiran Kumar' }, status: 'on_visit', area: 'BTM Layout', lastCheckInAt: null }],
         proof: [],
         rows: [{ staff: { id: 'fa1', name: 'Kiran Kumar', team: null }, now: { status: 'on_visit', since: null }, lastVisit: { business: 'Annapoorna Mess', area: 'BTM', at: NOW.toISOString() }, visits: 6, onboarded: 2, vacancies: 3, shown: 4, interviews: 1, geofenceMismatches: 0, openFlags: [], avgVisitSeconds: 720 }],

@@ -81,6 +81,27 @@ export class RecordPhotosService {
   }
 
   /**
+   * CEO Field operations (18 Dec 2026): any shop visit's name-board photo and selfie by the visit
+   * alone, so a visit to a shop that is not registered (no business yet) can be checked too. The
+   * CEO only (no record filter); audited like every other photo view.
+   */
+  async fieldVisitPhotos(viewer: PhotoViewer, visitId: string) {
+    const visit = await this.prisma.businessVisit.findUnique({
+      where: { id: visitId },
+      select: { id: true, boardPhotoPath: true, selfieUrl: true, business: { select: { city: true } }, staff: { select: { city: true } } },
+    });
+    if (!visit) throw new NotFoundException(`Visit '${visitId}' not found`);
+    const sign = async (path: string | null): Promise<ProfilePhoto> => {
+      if (!path || !this.businessPhotos.signedUrl) return { kept: false, url: null, expiresInSeconds: 0 };
+      const url = await this.businessPhotos.signedUrl(path, BUSINESS_PHOTO_LINK_TTL_SECONDS);
+      return { kept: Boolean(url), url: url ?? null, expiresInSeconds: url ? BUSINESS_PHOTO_LINK_TTL_SECONDS : 0 };
+    };
+    const result = { boardPhoto: await sign(visit.boardPhotoPath), selfie: await sign(visit.selfieUrl), expiresInSeconds: BUSINESS_PHOTO_LINK_TTL_SECONDS };
+    await this.logView(viewer, 'record.visit_photos_viewed', 'business_visit', visit.id, visit.business?.city ?? visit.staff?.city ?? 'Bengaluru');
+    return result;
+  }
+
+  /**
    * 25 Nov (rev 211, B1): the owner's live selfie and the shop photo (name board, or the owner
    * holding the FSSAI licence for a home business) taken before he signed — the latest of each,
    * through short-lived private links, for a business the viewer may open. Audited.

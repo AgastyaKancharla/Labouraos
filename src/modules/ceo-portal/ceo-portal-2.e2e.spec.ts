@@ -69,6 +69,7 @@ describe('CEO portal part 2 endpoints and the Areas list', () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.target.deleteMany({ where: { staffId: { in: staffIds } } });
+    await prisma.reviewFlag.deleteMany({ where: { raisedForStaffId: { in: staffIds } } });
     await prisma.businessVisit.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
     await prisma.area.deleteMany({ where: { id: { in: areaIds } } });
@@ -130,6 +131,82 @@ describe('CEO portal part 2 endpoints and the Areas list', () => {
     const revisit = (res.body.revisitsDue as Array<{ id: string; on: string; shopName: string }>).find((r) => r.id === later.id);
     expect(revisit).toMatchObject({ on: due, shopName: `W4C Revisit ${stamp}` });
     expect(Array.isArray(res.body.requests)).toBe(true);
+  });
+
+  it('Field operations (18 Dec): every visit of the period, unregistered shops in visit proof, only field-work flags counted', async () => {
+    const now = Date.now();
+    const shop = await prisma.businessVisit.create({
+      data: {
+        staffId: fieldAgent.id,
+        businessId: null,
+        shopName: `W4C Far Shop ${stamp}`,
+        latitude: 12.92,
+        longitude: 77.62,
+        geofenceFlag: true,
+        selfieUrl: 'visits/selfie.jpg',
+        boardPhotoPath: 'visits/board.jpg',
+        purpose: 'shop_visit',
+        outcome: 'not_interested',
+        outcomeReason: 'fee_too_high',
+        durationSeconds: 120,
+        visitedAt: new Date(now - 10_000),
+      },
+    });
+    const old = await prisma.businessVisit.create({
+      data: { staffId: fieldAgent.id, shopName: `W4C Old ${stamp}`, latitude: 12.92, longitude: 77.62, visitedAt: new Date(now - 3 * 86_400_000) },
+    });
+    await prisma.reviewFlag.create({ data: { code: `RFL-W4C-${stamp}-1`, kind: 'visit_short', subjectType: 'business_visit', subjectId: shop.id, raisedForStaffId: fieldAgent.id, details: { durationSeconds: 120 } } });
+    await prisma.reviewFlag.create({ data: { code: `RFL-W4C-${stamp}-2`, kind: 'business_auto_check_failed', subjectType: 'business', subjectId: `w4c-biz-${stamp}`, raisedForStaffId: fieldAgent.id, details: {} } });
+    await prisma.reviewFlag.create({ data: { code: `RFL-W4C-${stamp}-3`, kind: 'no_documents_check', subjectType: 'business', subjectId: `w4c-biz2-${stamp}`, raisedForStaffId: fieldAgent.id, details: {} } });
+
+    const fromDate = new Date(now - 3_600_000).toISOString();
+    const toDate = new Date(now + 60_000).toISOString();
+    const res = await request(server()).get('/ceo/field-ops').query({ fromDate, toDate }).set(as('ceo')).expect(200);
+    const body = res.body as {
+      summary: { visits: number; vacancies: number; openFlags: number };
+      fieldFlagKinds: string[];
+      visits: Array<{ id: string; business: unknown; shopName: string; agent: { id: string } | null; outcome: string; outcomeReason: string; durationSeconds: number; geofenceFlag: boolean; hasBoardPhoto: boolean; hasSelfie: boolean; flags: string[] }>;
+      visitsTotal: number;
+      visitsCut: boolean;
+      proof: Array<{ id: string; business: unknown; shopName: string; flag: { kind: string } | null }>;
+      rows: Array<{ staff: { id: string }; openFlags: string[] }>;
+    };
+    // The list: this period only, newest first, the unregistered shop by its board name.
+    const mine = body.visits.filter((v) => v.agent?.id === fieldAgent.id);
+    expect(mine.map((v) => v.id)).toContain(shop.id);
+    expect(mine.map((v) => v.id)).not.toContain(old.id);
+    expect(mine.find((v) => v.id === shop.id)).toMatchObject({
+      business: null,
+      shopName: `W4C Far Shop ${stamp}`,
+      outcome: 'not_interested',
+      outcomeReason: 'fee_too_high',
+      durationSeconds: 120,
+      geofenceFlag: true,
+      hasBoardPhoto: true,
+      hasSelfie: true,
+      flags: ['visit_short'],
+    });
+    const times = body.visits.map((v) => (v as unknown as { at: string }).at);
+    expect([...times].sort().reverse()).toEqual(times);
+    expect(body.visitsTotal).toBe(body.summary.visits);
+    expect(body.visitsCut).toBe(false);
+    expect(typeof body.summary.vacancies).toBe('number');
+    // Visit proof: a visit with no business does not break, and shows the shop's name.
+    expect(body.proof.find((p) => p.id === shop.id)).toMatchObject({ business: null, shopName: `W4C Far Shop ${stamp}`, flag: { kind: 'visit_short' } });
+    // Only field-work flags: the business check's flags are not counted for the agent.
+    expect(body.rows.find((r) => r.staff.id === fieldAgent.id)?.openFlags).toEqual(['visit_short']);
+    expect(body.fieldFlagKinds).toContain('visit_short');
+    expect(body.fieldFlagKinds).not.toContain('business_auto_check_failed');
+    expect(body.fieldFlagKinds).not.toContain('no_documents_check');
+    expect(body.fieldFlagKinds).not.toContain('in_person_onboarding_review');
+  });
+
+  it('Field operations: a visit\'s photos open by the visit alone, for the CEO only', async () => {
+    const v = await prisma.businessVisit.create({ data: { staffId: fieldAgent.id, shopName: `W4C Photos ${stamp}`, latitude: 12.9, longitude: 77.6 } });
+    const res = await request(server()).get(`/ceo/field-ops/visits/${v.id}/photos`).set(as('ceo')).expect(200);
+    expect(res.body).toMatchObject({ boardPhoto: { kept: false }, selfie: { kept: false } });
+    expect((await request(server()).get(`/ceo/field-ops/visits/${v.id}/photos`).set(as('manager'))).status).toBe(403);
+    expect((await request(server()).get(`/ceo/field-ops/visits/no-such-visit/photos`).set(as('ceo'))).status).toBe(404);
   });
 
   it('titles on the one top-level role: the CEO sets founder or co-founder on a CEO-level account only, audited', async () => {
