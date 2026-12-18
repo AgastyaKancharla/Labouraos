@@ -49,7 +49,7 @@ describe('InterviewStaffResultService', () => {
   });
 
   describe('POST /interviews/:id/staff-result/otp', () => {
-    it('sends the owner his bound code and the approved "confirming" text, answering with the last 4 digits only', async () => {
+    it('sends the owner his bound code and the approved "confirming" text, answering with the number it went to', async () => {
       const res = await service.sendOtp('iv-1', agent, selected);
       expect(otp.sendBoundOtp).toHaveBeenCalledWith('+919800000001', interviewStaffResultOtpPurpose('iv-1', resultDetailsHash(selected)), 'agent-1', undefined, undefined);
       expect(otp.sendBoundOtp.mock.calls[0][1]).toMatch(/^interview_result_staff:iv-1:[0-9a-f]{16}$/);
@@ -57,8 +57,8 @@ describe('InterviewStaffResultService', () => {
         template: 'interview_result_confirm_details',
         variables: expect.objectContaining({ candidateFirstName: 'Asha' }),
       }));
-      expect(res).toMatchObject({ otpRequestId: 'otp-1', sentToLast4: '0001' });
-      expect(JSON.stringify(res)).not.toContain('9800000001');
+      // Owner, 17 Dec 2026: staff see whole numbers (the masking interceptor still cuts it for roles not allowed it, and audits).
+      expect(res).toMatchObject({ otpRequestId: 'otp-1', sentToLast4: '0001', sentToPhone: '98000 00001' });
     });
 
     it('does not send the confirming text again on a resend', async () => {

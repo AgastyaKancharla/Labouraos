@@ -139,6 +139,7 @@ function RemindAgent({ row }: { row: NearRow }) {
 export function CloseToRefund({ selfId }: { selfId?: string }) {
   const to = useScreenPath();
   const query = useQuery({ queryKey: ['team-lead', 'close-to-refund'], queryFn: () => api.get<NearResponse>('/team-lead/close-to-refund') });
+  const [showAll, setShowAll] = useState(false);
   const d = query.data;
   return (
     <Card icon="refunds" tone="orange" title={`Close to a refund · next ${d?.windowDays ?? 15} days`} aside={d ? <span className="tl-sub">{d.jobSeekers} job seekers · {d.businesses} businesses</span> : undefined}>
@@ -168,7 +169,7 @@ export function CloseToRefund({ selfId }: { selfId?: string }) {
                 </tr>
               </thead>
               <tbody>
-                {d.rows.slice(0, 10).map((r) => (
+                {(showAll ? d.rows : d.rows.slice(0, 10)).map((r) => (
                   <tr key={`${r.kind}-${r.id}`}>
                     <td>
                       {r.kind === 'job_seeker' ? <Link to={to('C-JobSeeker', { id: r.id })}>{`${r.code} · ${r.name ?? ''}`}</Link> : `${r.businessName ?? r.name ?? r.code} · replacement`}
@@ -189,6 +190,12 @@ export function CloseToRefund({ selfId }: { selfId?: string }) {
               </tbody>
             </table>
           </div>
+          {/* 18 Dec 2026: the list said nothing about the rows past the first 10. */}
+          {d.rows.length > 10 && (
+            <Button size="compact" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? 'Show the first 10' : `Show all ${d.rows.length}`}
+            </Button>
+          )}
         </>
       )}
     </Card>

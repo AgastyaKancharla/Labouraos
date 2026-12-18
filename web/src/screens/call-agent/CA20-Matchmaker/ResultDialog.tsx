@@ -32,7 +32,7 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
   const [via, setVia] = useState<'code' | 'call'>('code');
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
-  const [otp, setOtp] = useState<{ requestId: string; last4: string } | null>(null);
+  const [otp, setOtp] = useState<{ requestId: string; sentTo: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const send = useSendResultCode(row.interviewId);
   const record = useRecordResult(row.interviewId);
@@ -57,7 +57,7 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
     if (!input) return;
     setError(null);
     send.mutate(input, {
-      onSuccess: (res) => setOtp({ requestId: res.otpRequestId, last4: res.sentToLast4 }),
+      onSuccess: (res) => setOtp({ requestId: res.otpRequestId, sentTo: res.sentToPhone || res.sentToLast4 }),
       onError: fail,
     });
   };
@@ -133,7 +133,7 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
           <>
             <Button variant="secondary" onClick={sendCode} disabled={!input || busy} loading={send.isPending}>{t('mm.result.sendCode')}</Button>
             {!input && <p className="sub">{t('mm.result.needDetails')}</p>}
-            {otp && <p className="sub" role="status">{t('mm.result.codeSent', { last4: otp.last4 })}</p>}
+            {otp && <p className="sub" role="status">{t(otp.sentTo.replace(/\D/g, '').length > 4 ? 'mm.result.codeSentTo' : 'mm.result.codeSent', { last4: otp.sentTo, number: otp.sentTo })}</p>}
             {otp && (
               <label className="lbl">
                 {t('mm.result.code')}

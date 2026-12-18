@@ -68,6 +68,7 @@ export const matchmakerEn = {
   'mm.result.viaCall': 'No code: my own call to the owner',
   'mm.result.sendCode': 'Send the code to the owner',
   'mm.result.codeSent': 'Code sent to the number ending {last4}. Ask the owner to read it out.',
+  'mm.result.codeSentTo': 'Code sent to {number}. Ask the owner to read it out.',
   'mm.result.code': 'Code the owner reads out',
   'mm.result.note': 'Note about the call (at least 5 characters)',
   'mm.result.callHint': 'Only works after you answered a call to this business since the interview ended.',

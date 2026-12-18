@@ -1,6 +1,7 @@
 import '../_kit/tl.css';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -56,6 +57,7 @@ const REASON: Record<string, string> = {
 };
 
 const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business: 'Business', referral: 'Partner' };
+const CALLER_SCREEN = { job_seeker: 'C-JobSeeker', business: 'C-Business', referral: 'C-Partner' } as const;
 
 /**
  * T-MissedCalls (21 Nov fixes, Master Guide rev 202): every missed call of
@@ -91,7 +93,8 @@ export default function TeamLeadMissedCalls() {
     {
       key: 'caller',
       header: 'Caller',
-      cell: (r) => (r.caller ? <span>{r.caller.name} · {r.caller.code}<span className="sub" style={{ display: 'block' }}>{CALLER_KIND[r.caller.type]} · {r.maskedPhone}</span></span> : <span>New caller<span className="sub" style={{ display: 'block' }}>{r.maskedPhone}</span></span>),
+      // 18 Dec 2026: a known caller opens his profile (before, plain text).
+      cell: (r) => (r.caller ? <span><Link to={to(CALLER_SCREEN[r.caller.type], { id: r.caller.id })}>{r.caller.name} · {r.caller.code}</Link><span className="sub" style={{ display: 'block' }}>{CALLER_KIND[r.caller.type]} · {r.maskedPhone}</span></span> : <span>New caller<span className="sub" style={{ display: 'block' }}>{r.maskedPhone}</span></span>),
       filter: 'text',
       filterValue: (r) => `${r.caller?.name ?? 'New caller'} ${r.caller?.code ?? ''} ${r.maskedPhone}`,
     },

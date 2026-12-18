@@ -142,8 +142,11 @@ export default function CaptureSeekerScreen() {
       if (!requestId) throw new UserFacingError(t('fa10.verifyFirst'));
       const created = await queue.live(() => selling.createJobSeeker(createBody(form, requestId)));
       const extras = profileBody(form);
-      if (extras) await queue.live(() => selling.updateProfile(created.id, extras)).catch(() => undefined);
-      return created;
+      // 18 Dec 2026: the job seeker is saved even when the extra details are not; the next screen then says so
+      // (before, they were dropped without a word).
+      let extrasFailed = false;
+      if (extras) await queue.live(() => selling.updateProfile(created.id, extras)).catch(() => { extrasFailed = true; });
+      return { ...created, extrasFailed };
     },
     onError: (error) => {
       // The code is good for 5 minutes: when it ran out, ask for a fresh one (the form stays).
@@ -156,7 +159,7 @@ export default function CaptureSeekerScreen() {
       clearSeekerDraft();
       // My job seekers and Today show the new person at once (fix list A1).
       afterSave();
-      router.replace(pageRoutes.seekerSaved(created.id));
+      router.replace(created.extrasFailed ? `${pageRoutes.seekerSaved(created.id)}?extras=failed` : pageRoutes.seekerSaved(created.id));
     },
   });
 

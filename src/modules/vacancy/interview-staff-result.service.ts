@@ -7,6 +7,7 @@ import { interviewStaffResultOtpPurpose } from '../../common/otp/bound-otp-purpo
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { OtpService } from '../../common/otp/otp.service';
 import { normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { formatINR } from '../../common/money/money';
@@ -124,6 +125,8 @@ export class InterviewStaffResultService {
     return {
       otpRequestId: result.requestId,
       sentToLast4: phoneLast4(contact.phone),
+      // 18 Dec 2026 (whole numbers for staff, 17 Dec): the number the code went to, as the field agent's in-shop code shows it.
+      sentToPhone: shownNumber(contact.phone),
       contactName: contact.name,
       contactRole: contact.role,
       resendAvailableAt: result.resendAvailableAt,
