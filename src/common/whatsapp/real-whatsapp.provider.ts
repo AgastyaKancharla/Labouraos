@@ -261,8 +261,9 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok) {
         const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        const errorCode = (data.error as { code?: number | string } | undefined)?.code;
         this.logger.error(`[REAL WHATSAPP] Text reply failed: ${error}`);
-        return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+        return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, ...(errorCode !== undefined && errorCode !== null ? { errorCode: String(errorCode) } : {}), timestamp };
       }
       const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
       return { messageId, status: 'sent', phone, templateName: FREE_TEXT_TEMPLATE, timestamp };
@@ -270,6 +271,29 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       const error = err instanceof Error ? err.message : String(err);
       this.logger.error(`[REAL WHATSAPP] Text reply request failed: ${error}`);
       return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+    }
+  }
+
+  /**
+   * Inbox v2 (18 Dec 2026): the person's message is read (blue ticks), optionally with the typing
+   * indicator. Cloud API: POST /{phone-number-id}/messages with `status: read`. Never throws.
+   */
+  async markRead(providerMessageId: string, options?: { typing?: boolean }): Promise<void> {
+    if (!providerMessageId) return;
+    try {
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          status: 'read',
+          message_id: providerMessageId,
+          ...(options?.typing ? { typing_indicator: { type: 'text' } } : {}),
+        }),
+      });
+      if (!response.ok) this.logger.warn(`[REAL WHATSAPP] Mark as read refused (${response.status})`);
+    } catch (err: unknown) {
+      this.logger.warn(`[REAL WHATSAPP] Mark as read failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

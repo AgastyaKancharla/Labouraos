@@ -37,6 +37,12 @@ export interface WhatsAppProvider {
    * media id (Meta keeps media for 30 days). Null when Meta no longer has it. Optional: a provider
    * without it cannot open media.
    */
+  /**
+   * Inbox v2 (18 Dec 2026): tells Meta the person's message was read (blue ticks), and with
+   * `typing` also shows "typing…" to the person for up to 25 seconds. Optional; a mock does nothing.
+   * Never throws: a refusal by Meta is only logged (it must never fail an agent's request).
+   */
+  markRead?(providerMessageId: string, options?: { typing?: boolean }): Promise<void>;
   downloadMedia?(mediaId: string): Promise<{ contentType: string; data: Buffer } | null>;
 }
 

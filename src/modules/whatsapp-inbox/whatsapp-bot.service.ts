@@ -6,6 +6,7 @@ import { isOfficeOpen } from '../../common/office-hours';
 import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { MessagingService } from '../message/messaging.service';
 import { LeadCallService } from './lead-call.service';
+import { previewOf } from './whatsapp-inbox-view';
 import { BotAnswers, BotStep, BotTurn, botNext, botStart, isBotStep } from './whatsapp-bot';
 
 /** The kind and template name saved on every message the bot sends, so the agent sees the chat as it happened. */
@@ -32,6 +33,18 @@ export const BOT_MESSAGE_KIND = 'bot';
 /** How recent the first incoming message must be for the bot to start (a new chat, not an older one). */
 export const BOT_FIRST_MESSAGE_WINDOW_MS = 10 * 60 * 1000;
 
+/** One incoming message as the bot sees it (`interactiveId`: the id of the button or list row tapped). */
+export interface BotInboundMessage {
+  kind: 'text' | 'other';
+  body: string;
+  interactiveId?: string | null;
+}
+
+/** What else is known about the chat: the click-to-WhatsApp ad it came from, if any. */
+export interface BotInboundContext {
+  ad: { sourceId: string; headline: string | null; body: string | null } | null;
+}
+
 @Injectable()
 export class WhatsAppBotService {
   private readonly logger = new Logger(WhatsAppBotService.name);
@@ -49,16 +62,19 @@ export class WhatsAppBotService {
    * False for a person with a record and for an older conversation: the existing reply rules apply.
    * Never throws: the webhook must always answer.
    */
-  async onInbound(conversation: WhatsAppConversation, message: { kind: 'text' | 'other'; body: string }, now: Date): Promise<boolean> {
+  async onInbound(conversation: WhatsAppConversation, message: BotInboundMessage, now: Date, context?: BotInboundContext): Promise<boolean> {
     try {
-      return await this.run(conversation, message, now);
+      return await this.run(conversation, message, now, context);
     } catch (error) {
       this.logger.error(`WhatsApp details bot failed on conversation ${conversation.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
       return false;
     }
   }
 
-  private async run(conversation: WhatsAppConversation, message: { kind: 'text' | 'other'; body: string }, now: Date): Promise<boolean> {
+  // `context` (the ad the chat came from) and `message.interactiveId` are for the ad-aware bot that
+  // replaces these questions in a later change (owner, 18 Dec 2026); they change nothing here yet.
+  private async run(conversation: WhatsAppConversation, message: BotInboundMessage, now: Date, context?: BotInboundContext): Promise<boolean> {
+    if (context?.ad) this.logger.debug(`Chat ${conversation.id} came from ad ${context.ad.sourceId}`);
     // A person with a record gets only the existing reply rules.
     if (conversation.subjectType || conversation.subjectId) {
       if (conversation.botStep && !conversation.botDoneAt) await this.stop(conversation.id, now);
@@ -148,11 +164,15 @@ export class WhatsAppBotService {
           templateName: BOT_MESSAGE_KIND,
           providerMessageId: result.status === 'sent' && result.messageId ? result.messageId : null,
           status: result.status,
+          errorCode: result.status === 'failed' ? result.errorCode ?? null : null,
           createdAt: now,
         },
       });
+      await this.prisma.whatsAppConversation.update({
+        where: { id: conversation.id },
+        data: { lastMessageAt: now, lastMessagePreview: previewOf(text), ...(result.status === 'sent' ? { lastOutboundAt: now } : {}) },
+      });
       if (result.status !== 'sent') return;
-      await this.prisma.whatsAppConversation.update({ where: { id: conversation.id }, data: { lastOutboundAt: now } });
     }
   }
 }
