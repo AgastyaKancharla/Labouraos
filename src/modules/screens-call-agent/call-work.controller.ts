@@ -11,6 +11,7 @@ import { MatchmakerService, MarkChasingBody } from './matchmaker.service';
 import { CallPeopleService } from './call-people.service';
 import { queryText } from '../../common/http/plain-query';
 import { SearchService } from './search.service';
+import { VacancyBoardService } from './vacancy-board.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -35,7 +36,34 @@ export class CallWorkController {
     private readonly work: CallWorkService,
     private readonly people: CallPeopleService,
     private readonly matchmaker: MatchmakerService,
+    private readonly vacancyBoard: VacancyBoardService,
   ) {}
+
+  /**
+   * 18 Dec 2026 (owner: "agents need to see the available vacancies so they can finalise in one call"): the Vacancies tab.
+   * Open vacancies with an opening left, newest first; ?trade= ?area= ?q= ?ready=1 ?offset= ?limit=. No phone, no fee.
+   * A call agent (any lane) and the CEO see every vacancy; a Team Lead his team's, a Manager his tree's (role table).
+   */
+  @Get('vacancies')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  vacancies(
+    @Req() req: AuthedRequest,
+    @Query('trade') trade?: unknown,
+    @Query('area') area?: unknown,
+    @Query('q') q?: unknown,
+    @Query('ready') ready?: unknown,
+    @Query('offset') offset?: unknown,
+    @Query('limit') limit?: unknown,
+  ) {
+    return this.vacancyBoard.list(req.user, {
+      trade: queryText(trade, 'trade'),
+      area: queryText(area, 'area'),
+      q: queryText(q, 'q'),
+      ready: queryText(ready, 'ready'),
+      offset: queryText(offset, 'offset'),
+      limit: queryText(limit, 'limit'),
+    });
+  }
 
   /**
    * The console lists (rev 210, 23 Nov): My job seekers, My businesses, My referral partners —

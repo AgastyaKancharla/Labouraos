@@ -705,7 +705,16 @@ export class MatchingService {
    * candidates.
    */
   private async fullVacancyIds(vacancies: Array<{ id: string; headcount?: number }>): Promise<Set<string>> {
-    if (vacancies.length === 0) return new Set();
+    const left = await this.openingsLeft(vacancies);
+    return new Set(vacancies.filter((v) => (left.get(v.id) ?? 0) <= 0).map((v) => v.id));
+  }
+
+  /**
+   * Openings still free on each vacancy: its headcount less the placements that hold a place (an unpaid selection holds
+   * one only while its fee window is open). The same rule decides when a vacancy is full for matching.
+   */
+  async openingsLeft(vacancies: Array<{ id: string; headcount?: number }>): Promise<Map<string, number>> {
+    if (vacancies.length === 0) return new Map();
     const now = this.clock.now();
     const rows = await this.prisma.placement.findMany({
       where: { vacancyId: { in: vacancies.map((v) => v.id) }, status: { notIn: ['cancelled', 'dropped_out', 'replaced'] } },
@@ -716,7 +725,7 @@ export class MatchingService {
       if (row.status === 'awaiting_payment' && row.paymentDueAt && row.paymentDueAt <= now) continue;
       taken.set(row.vacancyId, (taken.get(row.vacancyId) ?? 0) + 1);
     }
-    return new Set(vacancies.filter((v) => (taken.get(v.id) ?? 0) >= Math.max(1, v.headcount ?? 1)).map((v) => v.id));
+    return new Map(vacancies.map((v) => [v.id, Math.max(0, Math.max(1, v.headcount ?? 1) - (taken.get(v.id) ?? 0))]));
   }
 
   private hasLiveOffer(_jobSeekerId: string, seeker: MatchCandidate): boolean {
