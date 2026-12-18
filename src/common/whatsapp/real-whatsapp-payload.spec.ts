@@ -97,6 +97,25 @@ describe('Real WhatsApp provider: template payload shape', () => {
     await expect(unset.templateStatuses()).rejects.toThrow('WHATSAPP_BUSINESS_ACCOUNT_ID is not set');
   });
 
+  it('18 Dec 2026: a reply to a message carries Meta\'s context with the quoted message id; a plain reply carries none', async () => {
+    const { provider, calls } = capture();
+    const res = await provider.sendTextMessage('+919876543210', 'Yes, Monday works', { replyToProviderMessageId: 'wamid.QUOTED' });
+    expect(res).toMatchObject({ status: 'sent', messageId: 'wamid.X', templateName: 'free_text' });
+    expect(calls[0].url).toBe('https://graph.example/v21.0/123/messages');
+    expect(calls[0].body).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '919876543210',
+      context: { message_id: 'wamid.QUOTED' },
+      type: 'text',
+      text: { preview_url: false, body: 'Yes, Monday works' },
+    });
+    await provider.sendTextMessage('+919876543210', 'Plain');
+    await provider.sendTextMessage('+919876543210', 'Empty quote', { replyToProviderMessageId: '' });
+    expect(calls[1].body).not.toHaveProperty('context');
+    expect(calls[2].body).not.toHaveProperty('context');
+  });
+
   // WhatsApp deep check, 3 Dec 2026: Meta refuses a template when a detail is empty or has a line break.
   it('never sends an empty or multi-line detail', () => {
     expect(metaParameterText('address', '12, 24th Main Road\nJP Nagar\r\n  Bengaluru')).toBe('12, 24th Main Road, JP Nagar, Bengaluru');

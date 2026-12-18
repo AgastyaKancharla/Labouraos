@@ -19,6 +19,12 @@ export interface WhatsAppMessageResult {
   heldBySafetyList?: boolean;
 }
 
+/** 18 Dec 2026 (reply to a message): extra details of a free-text send. */
+export interface SendTextOptions {
+  /** Meta's id of the message this one replies to: WhatsApp shows it quoted above the reply (`context.message_id`). */
+  replyToProviderMessageId?: string;
+}
+
 export interface WhatsAppProvider {
   sendTemplateMessage(
     phone: string,
@@ -31,7 +37,7 @@ export interface WhatsAppProvider {
    * template is needed. Optional so test doubles that only send templates still
    * fit; a provider without it cannot reply in free text.
    */
-  sendTextMessage?(phone: string, text: string): Promise<WhatsAppMessageResult>;
+  sendTextMessage?(phone: string, text: string, options?: SendTextOptions): Promise<WhatsAppMessageResult>;
   /**
    * Details bot v2 (owner, 18 Dec 2026): a free-form message with up to 3 reply buttons (Cloud API
    * interactive "button"), inside the 24-hour window like free text. A tap comes back as a message

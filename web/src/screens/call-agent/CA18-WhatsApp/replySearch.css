@@ -1,0 +1,52 @@
+/* WhatsApp inbox phase 2 (owner, 18 Dec 2026): reply to a message (quote) and search inside a chat. */
+
+/* The ↩ Reply button on a bubble: on hover or focus with a mouse; always (small) on a touch screen. */
+.wa-msg { position: relative; }
+.wa-reply-btn {
+  position: absolute; top: 2px; border: 1px solid var(--line); background: var(--panel); color: var(--text-soft);
+  border-radius: 999px; width: 28px; height: 28px; font: inherit; font-size: 14px; cursor: pointer; opacity: 0;
+  box-shadow: var(--shadow-panel); transition: opacity 0.12s;
+}
+.wa-msg.in .wa-reply-btn { right: -34px; }
+.wa-msg.out .wa-reply-btn { left: -34px; }
+.wa-msg:hover .wa-reply-btn, .wa-msg:focus-within .wa-reply-btn, .wa-reply-btn:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .wa-reply-btn { opacity: 0.7; width: 26px; height: 26px; }
+}
+
+/* A quote inside a bubble that opens the quoted message. */
+button.wa-quote { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; cursor: pointer; border-top: 0; border-right: 0; border-bottom: 0; }
+.wa-quote-who { display: block; font-weight: 700; color: var(--royal); font-size: 12px; }
+
+/* A message opened from search or a quote is highlighted for a moment. */
+.wa-msg.flash .wa-bubble { animation: wa-flash 2s ease-out; }
+@keyframes wa-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--royal); } 100% { box-shadow: var(--shadow-panel); } }
+
+/* The quote bar above the composer. */
+.wa-quote-bar { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 6px 6px 6px 10px; border-left: 4px solid var(--royal); border-radius: 8px; background: var(--panel-2); }
+.wa-quote-bar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.wa-quote-bar-who { font-weight: 700; color: var(--royal); }
+.wa-quote-bar-words { color: var(--text-soft); }
+
+/* "Go to latest" when the thread shows a page from further up. */
+.wa-latest-btn {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; border: 0; border-radius: 999px; background: var(--royal); color: #fff;
+  font: inherit; font-weight: 700; padding: 7px 14px; cursor: pointer; box-shadow: var(--shadow-pop);
+}
+
+/* Search inside a chat. */
+.wa-search-btn { flex: none; }
+.wa-chat-search { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); max-height: 45%; min-height: 0; }
+.wa-chat-search-bar { display: flex; gap: 6px; align-items: center; }
+.wa-chat-search-status { margin: 0; }
+.wa-chat-search-results { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
+.wa-chat-search-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.wa-chat-search-row.on, .wa-chat-search-row:hover { background: var(--sky-bg); }
+.wa-chat-search-snippet { overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; }
+.wa-chat-search-snippet mark { background: var(--amber-bg); color: inherit; font-weight: 700; border-radius: 2px; }
+.wa-chat-search-you { color: var(--text-soft); }
+@media (max-width: 760px) {
+  .wa-chat-search { max-height: 55%; }
+  .wa-msg.in .wa-reply-btn { right: -30px; }
+  .wa-msg.out .wa-reply-btn { left: -30px; }
+}

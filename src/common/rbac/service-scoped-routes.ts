@@ -86,6 +86,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp reply: another agent's conversation is 404",
   },
+  'WhatsAppInboxController.search': {
+    reason: "Search inside a chat (18 Dec 2026) loads the conversation with the same visibility as the thread (WhatsAppInboxService.searchMessages -> load) and searches only that chat's messages; another agent's or another team's is 404.",
+    test: 'modules/whatsapp-inbox/whatsapp-reply-search.e2e.spec.ts',
+    proof: "// WhatsApp search: another agent's conversation is 404",
+  },
   'WhatsAppInboxController.template': {
     reason: 'Same visibility and write rule as the reply (WhatsAppInboxService.load + assertCanAct).',
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
@@ -843,6 +848,12 @@ export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
     reason: "A Team Lead or Manager gives a conversation only to an active call agent under them (WhatsAppInboxService.reassign).",
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp assign body:staffId: a Team Lead cannot hand it to another team's agent (403)",
+  },
+  // 18 Dec 2026: a reply may quote only a message of the same chat (quotedProviderId), else 400 before anything is sent.
+  'WhatsAppInboxController.reply body:replyToMessageId': {
+    reason: "The quoted message is looked up only inside the conversation already loaded with the thread's visibility and write rule (quotedProviderId); a message of any other chat is 400 and nothing is sent.",
+    test: 'modules/whatsapp-inbox/whatsapp-reply-search.e2e.spec.ts',
+    proof: '// WhatsApp reply body:replyToMessageId: a message of another chat is refused (400) and never quoted',
   },
   'ReferralLeadStaffController.assign body:staffId': {
     reason: "A Team Lead or Manager gives a partner lead only to an active call agent under them (ReferralLeadService.assign).",

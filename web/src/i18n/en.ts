@@ -24,6 +24,7 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
+import { waReplySearchEn } from './waReplySearch';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
@@ -824,6 +825,7 @@ export const en = {
   ...callAgentEn,
   ...whatsappEn,
   ...waFirst25En,
+  ...waReplySearchEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,

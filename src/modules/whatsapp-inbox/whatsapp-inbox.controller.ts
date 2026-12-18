@@ -58,8 +58,15 @@ export class WhatsAppInboxController {
 
   @Get('conversations/:id')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  thread(@Req() req: AuthRequest, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
-    return this.inbox.thread(actorOf(req), id, { before: queryText(before, 'before'), limit: queryText(limit, 'limit') });
+  thread(@Req() req: AuthRequest, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string, @Query('around') around?: string) {
+    return this.inbox.thread(actorOf(req), id, { before: queryText(before, 'before'), limit: queryText(limit, 'limit'), around: queryText(around, 'around') });
+  }
+
+  /** 18 Dec 2026: search inside this chat (text and captions, newest first, at most 50). Same people as opening it. */
+  @Get('conversations/:id/search')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  search(@Req() req: AuthRequest, @Param('id') id: string, @Query('q') q?: string) {
+    return this.inbox.searchMessages(actorOf(req), id, queryText(q, 'q'));
   }
 
   /** Inbox v2: the assigned agent opened the chat (a senior gets the count back unchanged). */
@@ -107,8 +114,8 @@ export class WhatsAppInboxController {
   @Post('conversations/:id/reply')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  reply(@Req() req: AuthRequest, @Param('id') id: string, @Body('text') text: unknown) {
-    return this.inbox.reply(actorOf(req), id, text);
+  reply(@Req() req: AuthRequest, @Param('id') id: string, @Body('text') text: unknown, @Body('replyToMessageId') replyToMessageId: unknown) {
+    return this.inbox.reply(actorOf(req), id, text, replyToMessageId);
   }
 
   @Post('conversations/:id/template')
