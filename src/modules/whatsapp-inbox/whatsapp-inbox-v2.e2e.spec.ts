@@ -249,7 +249,7 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     await prisma.whatsAppMessage.createMany({
       data: Array.from({ length: 120 }, (_, i) => ({ conversationId: c.id, direction: 'in', kind: 'text', body: `m${i}`, status: 'received', createdAt: new Date(base + (i + 1) * 1000) })),
     });
-    const newest = await api().get(`/whatsapp/conversations/${c.id}`).set('Authorization', bearer(agentA)).expect(200);
+    const newest = await api().get(`/whatsapp/conversations/${c.id}`).query({ limit: 50 }).set('Authorization', bearer(agentA)).expect(200);
     expect(newest.body.messages).toHaveLength(50);
     expect(newest.body.messages[49].text).toBe('m119');
     expect(newest.body.messages[0].text).toBe('m70');
@@ -336,6 +336,15 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     expect(again.body.code).toBe('ALREADY_SENT');
     // A message that did not fail is not retried.
     await api().post(`/whatsapp/messages/${copy.id}/retry`).set('Authorization', bearer(agentA)).expect(409);
+
+    // Two retries at once send once.
+    const twice = await prisma.whatsAppMessage.create({
+      data: { conversationId: ids.first!, direction: 'out', kind: 'text', body: 'Double tap', templateName: 'free_text', status: 'failed', sentByStaffId: agentA.id, createdAt: clock.now() },
+    });
+    const sentMid = provider.sentMessages.length;
+    const both = await Promise.all([1, 2].map(() => api().post(`/whatsapp/messages/${twice.id}/retry`).set('Authorization', bearer(agentA))));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(provider.sentMessages.length).toBe(sentMid + 1);
 
     // After 24 hours only a template can go.
     const stale = await prisma.whatsAppMessage.create({

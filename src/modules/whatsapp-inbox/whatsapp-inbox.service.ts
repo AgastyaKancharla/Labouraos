@@ -873,7 +873,8 @@ export class WhatsAppInboxService {
     const now = this.clock.now();
     const wanted = status === 'closed' ? 'closed' : 'open';
     const asked = Number(options.limit);
-    const limit = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), 100) : 50;
+    // Without a limit the answer is as big as before inbox v2 (200 chats), so a screen that does not page yet loses none.
+    const limit = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), 100) : 200;
     const and: Prisma.WhatsAppConversationWhereInput[] = [{ status: wanted }, await this.visibleWhere(actor)];
     const seniors = OFFICE_ROLES.has(actor.role);
     switch (options.filter) {
@@ -976,7 +977,8 @@ export class WhatsAppInboxService {
       }
     }
     const asked = Number(options.limit);
-    const limit = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), 100) : 50;
+    // Without a limit: the newest 300 (as many as before inbox v2, but the newest, not the oldest).
+    const limit = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), 100) : 300;
     let olderThan: Prisma.WhatsAppMessageWhereInput | null = null;
     if (options.before) {
       const anchor = await this.prisma.whatsAppMessage.findFirst({ where: { id: options.before, conversationId: conversation.id }, select: { id: true, createdAt: true } });
@@ -1073,8 +1075,24 @@ export class WhatsAppInboxService {
     const conversation = await this.load(actor, id);
     if (actor.role !== 'call_agent' || conversation.assignedStaffId !== actor.id) return { unreadCount: conversation.unreadCount };
     const now = this.clock.now();
-    await this.prisma.whatsAppConversation.updateMany({ where: { id: conversation.id, assignedStaffId: actor.id }, data: { unreadCount: 0, agentLastReadAt: now } });
-    if (conversation.unreadCount > 0) await this.tellMetaRead(conversation.id, false);
+    // Under the chat's row lock (a new incoming message takes the same lock): what is cleared and ticked is exactly what was
+    // there when the agent opened it; a message that arrives after stays unread.
+    const seen = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "WhatsAppConversation" WHERE "id" = ${conversation.id} FOR UPDATE`;
+      const fresh = await tx.whatsAppConversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { unreadCount: true, assignedStaffId: true } });
+      if (fresh.assignedStaffId !== actor.id) return null;
+      const latest = fresh.unreadCount > 0
+        ? await tx.whatsAppMessage.findFirst({
+            where: { conversationId: conversation.id, direction: 'in', providerMessageId: { not: null } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            select: { providerMessageId: true },
+          })
+        : null;
+      await tx.whatsAppConversation.update({ where: { id: conversation.id }, data: { unreadCount: 0, agentLastReadAt: now } });
+      return { hadUnread: fresh.unreadCount > 0, latestProviderId: latest?.providerMessageId ?? null };
+    });
+    if (!seen) return { unreadCount: conversation.unreadCount };
+    if (seen.latestProviderId) await this.tellMetaRead(seen.latestProviderId, false);
     this.publishUpdate(actor.id, conversation.id);
     return { unreadCount: 0 };
   }
@@ -1089,22 +1107,27 @@ export class WhatsAppInboxService {
       where: { id: conversation.id, OR: [{ lastTypingAt: null }, { lastTypingAt: { lte: new Date(now.getTime() - TYPING_GAP_MS) } }] },
       data: { lastTypingAt: now },
     });
-    if (taken.count > 0 && this.windowOf(conversation, now).windowOpen) await this.tellMetaRead(conversation.id, true);
+    if (taken.count > 0 && this.windowOf(conversation, now).windowOpen) await this.tellMetaRead(await this.latestIncomingId(conversation.id), true);
     return { ok: true };
   }
 
-  /** Tells Meta the newest incoming message is read (and optionally shows "typing…"). Never throws. */
-  private async tellMetaRead(conversationId: string, typing: boolean) {
+  /** Meta's id of the person's newest message in the chat, if any. */
+  private async latestIncomingId(conversationId: string): Promise<string | null> {
+    const latest = await this.prisma.whatsAppMessage.findFirst({
+      where: { conversationId, direction: 'in', providerMessageId: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { providerMessageId: true },
+    });
+    return latest?.providerMessageId ?? null;
+  }
+
+  /** Tells Meta a message of the person is read (and optionally shows "typing…"). Never throws. */
+  private async tellMetaRead(providerMessageId: string | null, typing: boolean) {
     try {
-      if (!this.provider.markRead) return;
-      const latest = await this.prisma.whatsAppMessage.findFirst({
-        where: { conversationId, direction: 'in', providerMessageId: { not: null } },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: { providerMessageId: true },
-      });
-      if (latest?.providerMessageId) await this.provider.markRead(latest.providerMessageId, typing ? { typing: true } : undefined);
+      if (!providerMessageId || !this.provider.markRead) return;
+      await this.provider.markRead(providerMessageId, typing ? { typing: true } : undefined);
     } catch (error) {
-      this.logger.warn(`WhatsApp read mark for ${conversationId} did not go: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`WhatsApp read mark did not go: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -1146,7 +1169,7 @@ export class WhatsAppInboxService {
   }
 
   /** Sends one free-text message and saves it; throws SEND_FAILED (the row stays, failed) when WhatsApp refuses. */
-  private async sendFreeText(actor: InboxActor, conversation: WhatsAppConversation, body: string) {
+  private async sendFreeText(actor: InboxActor, conversation: WhatsAppConversation, body: string, claimedRowId?: string) {
     const now = this.clock.now();
     if (!this.windowOf(conversation, now).windowOpen) {
       throw codedError(HttpStatus.CONFLICT, 'WINDOW_CLOSED', 'More than 24 hours since their last message: send a template instead.');
@@ -1156,20 +1179,25 @@ export class WhatsAppInboxService {
     }
     const send = this.provider.sendTextMessage.bind(this.provider);
     const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () => send(conversation.phone, body));
-    const row = await this.prisma.whatsAppMessage.create({
-      data: {
-        conversationId: conversation.id,
-        direction: 'out',
-        kind: 'text',
-        body,
-        templateName: FREE_TEXT_TEMPLATE,
-        providerMessageId: result.status === 'sent' && result.messageId ? result.messageId : null,
-        status: result.status,
-        errorCode: result.status === 'failed' ? result.errorCode ?? null : null,
-        sentByStaffId: actor.id,
-        createdAt: now,
-      },
-    });
+    const providerMessageId = result.status === 'sent' && result.messageId ? result.messageId : null;
+    const errorCode = result.status === 'failed' ? result.errorCode ?? null : null;
+    // A retry already holds its row (queued, so a second request cannot send it again); a first send makes it now.
+    const row = claimedRowId
+      ? await this.prisma.whatsAppMessage.update({ where: { id: claimedRowId }, data: { providerMessageId, status: result.status, errorCode } })
+      : await this.prisma.whatsAppMessage.create({
+          data: {
+            conversationId: conversation.id,
+            direction: 'out',
+            kind: 'text',
+            body,
+            templateName: FREE_TEXT_TEMPLATE,
+            providerMessageId,
+            status: result.status,
+            errorCode,
+            sentByStaffId: actor.id,
+            createdAt: now,
+          },
+        });
     await this.noteOutgoing(conversation, body, now);
     if (result.status !== 'sent') {
       throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'WhatsApp did not take the message. Try again, or call them.');
@@ -1192,12 +1220,31 @@ export class WhatsAppInboxService {
     if (message.direction !== 'out' || message.status !== 'failed' || message.kind !== 'text' || message.templateName !== FREE_TEXT_TEMPLATE || !message.body) {
       throw codedError(HttpStatus.CONFLICT, 'NOT_RETRYABLE', 'Only a message that failed to send as text can be sent again.');
     }
-    const later = await this.prisma.whatsAppMessage.count({
-      where: { conversationId: conversation.id, id: { not: message.id }, direction: 'out', kind: 'text', body: message.body, createdAt: { gte: message.createdAt }, status: { not: 'failed' } },
+    const now = this.clock.now();
+    if (!this.windowOf(conversation, now).windowOpen) {
+      throw codedError(HttpStatus.CONFLICT, 'WINDOW_CLOSED', 'More than 24 hours since their last message: send a template instead.');
+    }
+    const body = message.body;
+    // Claim the retry before sending: under a lock, one request makes the new (queued) row, any other finds it and is refused.
+    const claimed = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`whatsapp-retry:${message.id}`}))`);
+      const later = await tx.whatsAppMessage.count({
+        where: { conversationId: conversation.id, id: { not: message.id }, direction: 'out', kind: 'text', body, createdAt: { gte: message.createdAt }, status: { not: 'failed' } },
+      });
+      if (later > 0) return null;
+      return tx.whatsAppMessage.create({
+        data: { conversationId: conversation.id, direction: 'out', kind: 'text', body, templateName: FREE_TEXT_TEMPLATE, status: 'queued', sentByStaffId: actor.id, createdAt: now },
+      });
     });
-    if (later > 0) throw codedError(HttpStatus.CONFLICT, 'ALREADY_SENT', 'This message was already sent again.');
-    const row = await this.sendFreeText(actor, conversation, message.body);
-    return { sent: true, id: row.id };
+    if (!claimed) throw codedError(HttpStatus.CONFLICT, 'ALREADY_SENT', 'This message was already sent again.');
+    try {
+      const row = await this.sendFreeText(actor, conversation, body, claimed.id);
+      return { sent: true, id: row.id };
+    } catch (error) {
+      // Nothing went (WhatsApp not set up here, or a failure before the send): the claim must not block a later retry.
+      await this.prisma.whatsAppMessage.updateMany({ where: { id: claimed.id, status: 'queued' }, data: { status: 'failed' } });
+      throw error;
+    }
   }
 
   /** A template (after the window, or any time): the person can answer and the window opens again. */
