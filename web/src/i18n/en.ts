@@ -24,10 +24,13 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
+import { waReplySearchEn } from './waReplySearch';
+import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
+import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
@@ -824,6 +827,8 @@ export const en = {
   ...callAgentEn,
   ...whatsappEn,
   ...waFirst25En,
+  ...waReplySearchEn,
+  ...waQuickLabelsEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,
@@ -836,6 +841,7 @@ export const en = {
   ...matchmakerEn,
   ...myQualityEn,
   ...statementEn,
+  ...waMediaEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { getProfileRetentionCutoff } from '../retention/retention.policy';
+import { isWhatsAppMediaPath } from './whatsapp-media.storage';
 
 /**
  * Keeping data for WhatsApp and partner leads (21 Nov review S7), run by the
@@ -12,7 +13,8 @@ import { getProfileRetentionCutoff } from '../retention/retention.policy';
  *   (an open replacement claim or bypass flag); then the text is removed and
  *   only that a message came or went is kept.
  * - A conversation whose person was anonymised, or a new lead nobody
- *   registered with no message for 23 months, loses its number, WhatsApp name and the details the bot collected.
+ *   registered with no message for 23 months, loses its number, WhatsApp name and the details the bot collected
+ *   (and its labels Paid / Vacancy / Future, 18 Dec 2026: an anonymised chat is not worked again).
  * - A partner's lead whose person or partner was anonymised, or closed /
  *   untouched for 23 months, loses its name, number, area and note; the app's
  *   own copy (CustomerReferralLead) loses its name, number and area too.
@@ -24,7 +26,12 @@ export interface WhatsAppRetentionResult {
   conversationsAnonymised: number;
   referralLeadsAnonymised: number;
   appLeadsAnonymised?: number;
+  /** 18 Dec 2026: photos, voice notes and files agents sent, removed with the message text. */
+  mediaFilesDeleted?: number;
 }
+
+/** Removes one kept file (the private document store); a failure leaves the row's path for the next night. */
+export type DeleteMediaFile = (path: string) => Promise<void>;
 
 /** The kept subjects: "type:id" of people with an open dispute (their message text stays). */
 type ProtectedSubjects = () => Promise<Set<string>>;
@@ -74,14 +81,35 @@ export async function openDisputeSubjects(prisma: PrismaService): Promise<Set<st
   return out;
 }
 
-export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryRun: boolean, protectedSubjects: ProtectedSubjects): Promise<WhatsAppRetentionResult> {
-  const result: WhatsAppRetentionResult = { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0, appLeadsAnonymised: 0 };
+/**
+ * 18 Dec 2026 (agents send media): the kept files of these messages go with their text. Each file is deleted first;
+ * only the rows whose file is gone lose its path (a failed delete is tried again the next night).
+ */
+async function deleteSentMedia(prisma: PrismaService, where: Prisma.WhatsAppMessageWhereInput, dryRun: boolean, deleteFile: DeleteMediaFile | undefined): Promise<number> {
+  const rows = await prisma.whatsAppMessage.findMany({ where: { AND: [where, { mediaStoragePath: { not: null } }] }, select: { mediaStoragePath: true } });
+  const paths = [...new Set(rows.map((r) => r.mediaStoragePath).filter(isWhatsAppMediaPath))];
+  if (dryRun || !deleteFile || paths.length === 0) return dryRun ? paths.length : 0;
+  const deleted: string[] = [];
+  for (const path of paths) {
+    try {
+      await deleteFile(path);
+      deleted.push(path);
+    } catch {
+      // Kept for the next run.
+    }
+  }
+  if (deleted.length) await prisma.whatsAppMessage.updateMany({ where: { mediaStoragePath: { in: deleted } }, data: { mediaStoragePath: null, mediaFileName: null } });
+  return deleted.length;
+}
+
+export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryRun: boolean, protectedSubjects: ProtectedSubjects, deleteMediaFile?: DeleteMediaFile): Promise<WhatsAppRetentionResult> {
+  const result: WhatsAppRetentionResult = { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0, appLeadsAnonymised: 0, mediaFilesDeleted: 0 };
   const bodyCutoff = monthsBefore(now, WHATSAPP_MESSAGE_BODY_RETENTION_MONTHS);
   const profileCutoff = getProfileRetentionCutoff(now);
 
   // 1. Old message text, except for people with an open dispute.
   const withOld = await prisma.whatsAppConversation.findMany({
-    where: { messages: { some: { createdAt: { lte: bodyCutoff }, body: { not: null } } } },
+    where: { messages: { some: { createdAt: { lte: bodyCutoff }, OR: [{ body: { not: null } }, { mediaStoragePath: { not: null } }] } } },
     select: { id: true, subjectType: true, subjectId: true },
   });
   if (withOld.length) {
@@ -89,9 +117,10 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
     const ids = withOld.filter((c) => !(c.subjectType && c.subjectId && kept.has(`${c.subjectType}:${c.subjectId}`))).map((c) => c.id);
     if (ids.length) {
       const where = { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } };
+      result.mediaFilesDeleted = (result.mediaFilesDeleted ?? 0) + await deleteSentMedia(prisma, { conversationId: { in: ids }, createdAt: { lte: bodyCutoff } }, dryRun, deleteMediaFile);
       result.messagesCleared = dryRun
         ? await prisma.whatsAppMessage.count({ where })
-        : (await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null } })).count;
+        : (await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: ids }, createdAt: { lte: bodyCutoff }, body: { not: null } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null, mediaFileName: null } })).count;
       // 16 Dec 2026: what the details bot collected (name, work or business, area) goes with the message text once the chat has been silent that long.
       if (!dryRun) {
         await prisma.whatsAppConversation.updateMany({
@@ -115,11 +144,18 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
   const goneConvKeys = await anonymisedKeys(prisma, conversations.map((c) => ({ type: c.subjectType, id: c.subjectId })));
   const convIds = conversations.filter((c) => !c.subjectId || goneConvKeys.has(`${c.subjectType}:${c.subjectId}`)).map((c) => c.id);
   result.conversationsAnonymised = convIds.length;
+  // Every kept file of these chats, and any an earlier night could not delete in a chat already anonymised.
+  result.mediaFilesDeleted = (result.mediaFilesDeleted ?? 0) + await deleteSentMedia(
+    prisma,
+    { OR: [{ conversationId: { in: convIds } }, { conversation: { phone: { startsWith: 'anon:' } } }] },
+    dryRun,
+    deleteMediaFile,
+  );
   if (!dryRun && convIds.length) {
-    await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null } });
+    await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null, mediaFileName: null } });
     await prisma.$executeRaw`
       UPDATE "WhatsAppConversation"
-      SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()
+      SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "labels" = ARRAY[]::TEXT[], "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()
       WHERE "id" IN (${Prisma.join(convIds)})`;
   }
 

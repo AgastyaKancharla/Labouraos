@@ -14,7 +14,14 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionsDrawer } from './ActionsDrawer';
 import { fetchOlderMessages, sendTyping, useConversationAction, useMarkRead, useRetryMessage, useThread, type BotDetails, type Thread, type ThreadMessage } from './api';
 import { MediaPreview } from './MediaPreview';
+import { AttachPreview } from './AttachPreview';
+import { VoiceRecorder, canRecordVoice } from './VoiceRecorder';
+import { ACCEPT } from './mediaSend';
 import { Avatar, Ticks } from './Parts';
+import { ChatSearch } from './ChatSearch';
+import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
+import { FLASH_MS, fetchAround } from './replySearch';
+import { LabelToggles, QuickReplyBar, composerAfterPick, slashMatches, useQuickReplies, type QuickReply } from './QuickReplies';
 import { dayLabel, googleMapsUrl, last4, windowEndText } from './helpers';
 
 const MAX_LENGTH = 1000;
@@ -47,6 +54,11 @@ function BotDetailsCard({ details: d }: { details: BotDetails }) {
     [t(d.lookingFor === 'staff' ? 'wa.botCard.business' : 'wa.botCard.work'), d.workOrBusiness],
     [t('wa.botCard.staffNeeded'), d.staffNeeded],
     [t('wa.botCard.area'), d.area],
+    // Details bot v2 (owner, 18 Dec 2026).
+    [t('wa.botCard.age'), d.age ?? null],
+    [t('wa.botCard.stayArea'), d.stayArea ?? null],
+    [t('wa.botCard.workArea'), d.workArea ?? null],
+    [t('wa.botCard.start'), d.startWhen ? t(`wa.botCard.start.${d.startWhen}` as MessageKey) : d.startText ?? null],
   ];
   return (
     <section className="wa-botcard" aria-label={t('wa.botCard.title')}>
@@ -66,6 +78,8 @@ function BotDetailsCard({ details: d }: { details: BotDetails }) {
               </div>
             ))}
           </dl>
+          {d.fromAd && <p className="sub">{t('wa.botCard.fromAd')}</p>}
+          {d.ended && <p className="sub">{t(`wa.botCard.ended.${d.ended}` as MessageKey)}</p>}
           {!d.finished && <p className="sub">{t('wa.botCard.asking')}</p>}
         </>
       )}
@@ -73,17 +87,55 @@ function BotDetailsCard({ details: d }: { details: BotDetails }) {
   );
 }
 
-function MessageBubble({ m, canRetry, retrying, onRetry }: { m: ThreadMessage; canRetry: boolean; retrying: boolean; onRetry: () => void }) {
+function MessageBubble({ m, canRetry, retrying, onRetry, chatName, onReply, onOpenQuote, flash }: {
+  m: ThreadMessage;
+  canRetry: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+  /** 18 Dec 2026: the chat's name, for "who wrote it" on a quote. */
+  chatName?: string;
+  /** Reply to this message (quote); missing when a reply cannot quote it now. */
+  onReply?: () => void;
+  /** Opens the quoted message in the thread. */
+  onOpenQuote?: (messageId: string) => void;
+  /** Opened from search or a quote: highlighted for a moment. */
+  flash?: boolean;
+}) {
   const t = useT();
+  const press = useLongPress(onReply);
+  const quoted = m.replyTo;
+  const quoteWho = quoted?.direction === 'out' ? t('wa.quote.you') : quoted?.direction === 'in' ? chatName ?? null : null;
+  const openQuote = quoted?.id && onOpenQuote ? () => onOpenQuote(quoted.id!) : null;
   const sender = m.kind === 'auto' ? t('wa.auto') : m.kind === 'bot' ? t('wa.bot') : m.direction === 'out' && m.by ? t('wa.by', { name: m.by }) : '';
   const hideText = Boolean(m.location) && /^(📍 Location|\[location\])$/.test(m.text.trim());
   const failed = m.direction === 'out' && m.status === 'failed';
   return (
-    <li className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}${m.kind === 'bot' ? ' bot' : ''}${failed ? ' failed' : ''}`}>
-      <span className="wa-bubble">
+    <li data-message-id={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}${m.kind === 'bot' ? ' bot' : ''}${failed ? ' failed' : ''}${flash ? ' flash' : ''}`}>
+      <span className="wa-bubble" {...press}>
         {sender && <span className="wa-sender">{sender}</span>}
         {m.forwarded && <span className="wa-forwarded">↪ {t('wa.forwarded')}</span>}
-        {m.replyTo && <blockquote className="wa-quote">{m.replyTo.text}</blockquote>}
+        {quoted && (
+          <blockquote
+            className={`wa-quote${openQuote ? ' open' : ''}`}
+            {...(openQuote
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `${t('wa.quote.open')}: ${quoted.text}`,
+                  onClick: openQuote,
+                  onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openQuote();
+                    }
+                  },
+                }
+              : {})}
+          >
+            {quoteWho && <span className="wa-quote-who">{quoteWho}</span>}
+            {quoted.id ? quoted.text : t('wa.quote.older')}
+          </blockquote>
+        )}
         {m.location && (
           <a className="wa-location" href={googleMapsUrl(m.location.latitude, m.location.longitude)} target="_blank" rel="noopener noreferrer">
             📍 {m.location.name ?? t('wa.location')}
@@ -110,6 +162,7 @@ function MessageBubble({ m, canRetry, retrying, onRetry }: { m: ThreadMessage; c
         )}
       </span>
       {m.reaction && <span className="wa-reaction" aria-label={t('wa.reactedWith', { emoji: m.reaction })}>{m.reaction}</span>}
+      {onReply && <ReplyButton onReply={onReply} />}
     </li>
   );
 }
@@ -127,12 +180,24 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [newCount, setNewCount] = useState(0);
-  const reply = useConversationAction<{ text: string }>(c.id, 'reply');
+  // 18 Dec 2026: the message a reply quotes, the chat's search box, a page opened further up (search or a quote), and the message to highlight.
+  const [quote, setQuote] = useState<ThreadMessage | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [jumped, setJumped] = useState<ThreadMessage[] | null>(null);
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
+  // 18 Dec 2026: a photo or file picked to send (shown before it goes), and the voice note bar.
+  const [picked, setPicked] = useState<File | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const micOk = useMemo(() => canRecordVoice(), []);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const reply = useConversationAction<{ text: string; replyToMessageId?: string }>(c.id, 'reply');
   const sendTemplate = useConversationAction<{ template: string }>(c.id, 'template');
   const take = useConversationAction<Record<string, never>>(c.id, 'take');
   const retry = useRetryMessage();
   const markRead = useMarkRead(c.id);
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
+  // 18 Dec 2026: quick replies above the composer, only while free text can go (inside the 24-hour window).
+  const quick = useQuickReplies(c.canAct && c.windowOpen);
   const name = c.displayName ?? c.person?.name ?? c.profileName ?? t('wa.newContact', { last4: last4(c.phone) });
 
   const listRef = useRef<HTMLOListElement>(null);
@@ -142,15 +207,19 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const anchor = useRef<number | null>(null);
   const loadingRef = useRef(false);
   const lastTyping = useRef<number | null>(null);
+  const jumpTo = useRef<string | null>(null);
+  const flashCount = useRef(0);
 
-  // The newest page the server gave plus any older pages loaded by scrolling up.
+  // The newest page the server gave (or a page opened further up) plus any older pages loaded by scrolling up.
   const messages = useMemo(() => {
-    const seen = new Set(c.messages.map((m) => m.id));
-    return [...older.filter((m) => !seen.has(m.id)), ...c.messages];
-  }, [older, c.messages]);
+    const shown = jumped ?? c.messages;
+    const seen = new Set(shown.map((m) => m.id));
+    return [...older.filter((m) => !seen.has(m.id)), ...shown];
+  }, [older, c.messages, jumped]);
   const hasOlder = olderHasMore ?? Boolean(c.hasMore);
   const assigned = c.canAct && !senior;
-  const lastIncomingId = useMemo(() => [...messages].reverse().find((m) => m.direction === 'in')?.id ?? null, [messages]);
+  const lastIncomingId = useMemo(() => [...(jumped ? c.messages : messages)].reverse().find((m) => m.direction === 'in')?.id ?? null, [jumped, c.messages, messages]);
+  const canReply = c.canAct && c.windowOpen;
 
   const scrollToBottom = () => {
     const el = listRef.current;
@@ -159,10 +228,23 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     setNewCount(0);
   };
 
+  const scrollToMessage = (messageId: string) => {
+    const target = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []).find((n) => n.dataset.messageId === messageId);
+    target?.scrollIntoView?.({ block: 'center' });
+  };
+
   // Opens at the newest message; follows new ones while the agent is at the bottom, else counts them.
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
+    if (jumpTo.current) {
+      // A page around a message was opened (search or a quote): show that message, not the bottom.
+      scrollToMessage(jumpTo.current);
+      jumpTo.current = null;
+      atBottom.current = false;
+      prevNewest.current = messages.length ? messages[messages.length - 1]!.id : null;
+      return;
+    }
     if (anchor.current !== null) {
       // An older page was added on top: keep what the agent was reading where it was.
       el.scrollTop += el.scrollHeight - anchor.current;
@@ -199,6 +281,55 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
       loadingRef.current = false;
       setLoadingOlder(false);
     }
+  };
+
+  // The highlight of a message opened from search or a quote fades after 2 seconds.
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
+  /** Shows a message in the thread: in place when loaded, else the page around it from the server. */
+  const openMessage = async (messageId: string, notFound: string) => {
+    flashCount.current += 1;
+    const n = flashCount.current;
+    if (messages.some((m) => m.id === messageId)) {
+      scrollToMessage(messageId);
+      atBottom.current = false;
+      setFlash({ id: messageId, n });
+      return;
+    }
+    try {
+      const page = await fetchAround(c.id, messageId);
+      jumpTo.current = messageId;
+      anchor.current = null;
+      if (page.hasMoreAfter) {
+        setJumped(page.messages);
+        setOlder([]);
+      } else {
+        // The page reaches the newest message: it joins the live thread (new messages keep coming in).
+        setJumped(null);
+        setOlder(page.messages);
+      }
+      setOlderHasMore(Boolean(page.hasMore));
+      setFlash({ id: messageId, n });
+    } catch {
+      toast.error(notFound);
+    }
+  };
+
+  const goToLatest = () => {
+    setJumped(null);
+    setOlder([]);
+    setOlderHasMore(null);
+    prevNewest.current = null;
+    atBottom.current = true;
+  };
+
+  const startReply = (m: ThreadMessage) => {
+    setQuote(m);
+    boxRef.current?.focus();
   };
 
   const onScroll = () => {
@@ -249,10 +380,13 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     const body = text.trim();
     if (!body || reply.isPending) return;
     reply.mutate(
-      { text: body },
+      quote ? { text: body, replyToMessageId: quote.id } : { text: body },
       {
         onSuccess: () => {
           setText('');
+          setQuote(null);
+          // The reply is the newest message: show it.
+          if (jumped) goToLatest();
           atBottom.current = true;
           boxRef.current?.focus();
         },
@@ -261,10 +395,24 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     );
   };
 
+  const slash = slashMatches(quick.data ?? [], text);
+  // A pick only fills the composer: the agent checks the words and presses Send.
+  const pickQuick = (r: QuickReply) => {
+    setText(composerAfterPick(text, r, MAX_LENGTH));
+    boxRef.current?.focus();
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape' && quote) {
+      e.preventDefault();
+      setQuote(null);
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      submit();
+      // "/video" + Enter takes the first quick reply that matches instead of sending "/video".
+      if (slash?.length) pickQuick(slash[0]!);
+      else submit();
     }
   };
 
@@ -272,8 +420,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const labels = { today: t('wa.today'), yesterday: t('wa.yesterday') };
   const hasActions = c.canAct || (senior && c.status === 'open');
 
+  // Esc anywhere in the chat cancels a reply (the search box keeps Esc for itself).
+  const onChatKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape' && quote && !e.defaultPrevented) {
+      e.preventDefault();
+      setQuote(null);
+    }
+  };
+
   return (
-    <div className="card wa-chat">
+    <div className="card wa-chat" onKeyDown={onChatKeyDown}>
       <div className="wa-chat-head">
         <button type="button" className="wa-back" onClick={onBack}>← {backLabel}</button>
         <Avatar name={name} initials={c.initials} />
@@ -290,6 +446,8 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {' · '}
             {c.assignedTo ? t('wa.with', { name: c.assignedTo.name }) : t('wa.unassigned')}
             {c.ad && <span className="tag tn wa-ad">{c.ad.headline ?? t('wa.fromAd')}</span>}
+            {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
+            <LabelToggles conversationId={c.id} labels={c.labels} canLabel={c.canLabel} />
           </div>
         </div>
         {c.canTake && (
@@ -297,12 +455,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {t('wa.take')}
           </Button>
         )}
+        <button type="button" className={`wa-actions-btn wa-search-btn${searchOpen ? ' on' : ''}`} aria-label={t('wa.search.open')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
+          <span aria-hidden="true">🔍</span>
+        </button>
         {hasActions && (
           <button type="button" className={`wa-actions-btn${drawer ? ' on' : ''}`} aria-label={t('wa.actions')} aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}>
             <span aria-hidden="true">ⓘ</span> <span className="wa-actions-text">{t('wa.actions')}</span>
           </button>
         )}
       </div>
+
+      {searchOpen && <ChatSearch conversationId={c.id} onPick={(messageId) => void openMessage(messageId, t('wa.search.notFound'))} onClose={() => setSearchOpen(false)} />}
 
       {c.botDetails && <BotDetailsCard details={c.botDetails} />}
 
@@ -314,7 +477,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             return (
               <Fragment key={m.id}>
                 {newDay && <li className="wa-day"><span>{dayLabel(m.at, now, labels)}</span></li>}
-                <MessageBubble m={m} canRetry={c.canAct} retrying={retry.isPending} onRetry={() => retry.mutate(m.id, { onSuccess: () => toast.success(t('wa.retried')), onError: fail })} />
+                <MessageBubble
+                  m={m}
+                  canRetry={c.canAct}
+                  retrying={retry.isPending}
+                  onRetry={() => retry.mutate(m.id, { onSuccess: () => toast.success(t('wa.retried')), onError: fail })}
+                  chatName={name}
+                  onReply={canReply && m.canQuote !== false ? () => startReply(m) : undefined}
+                  onOpenQuote={(messageId) => void openMessage(messageId, t('wa.quote.notLoaded'))}
+                  flash={flash?.id === m.id}
+                />
               </Fragment>
             );
           })}
@@ -322,6 +494,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
         {newCount > 0 && (
           <button type="button" className="wa-new-btn" onClick={scrollToBottom}>
             {t('wa.newMessages', { n: newCount })}
+          </button>
+        )}
+        {jumped && (
+          <button type="button" className="wa-latest-btn" onClick={goToLatest}>
+            ↓ {t('wa.search.goLatest')}
           </button>
         )}
       </div>
@@ -338,7 +515,28 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
                 {t('wa.freeUntil', { when: windowEndText(c.windowEndsAt, now, { today: t('wa.when.today'), tomorrow: t('wa.when.tomorrow') }) })}
               </div>
             )}
+            {quote && <QuoteBar message={quote} name={name} onCancel={() => { setQuote(null); boxRef.current?.focus(); }} />}
+            <QuickReplyBar replies={quick.data ?? []} matches={slash} onPick={pickQuick} />
+            {picked && <AttachPreview conversationId={c.id} file={picked} onClose={() => { setPicked(null); boxRef.current?.focus(); }} />}
+            {voiceOpen ? (
+              <VoiceRecorder conversationId={c.id} onClose={() => { setVoiceOpen(false); boxRef.current?.focus(); }} />
+            ) : (
             <form className="wa-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+              <button type="button" className="wa-icon-btn" aria-label={t('wa.media.attach')} title={t('wa.media.attach')} disabled={Boolean(picked)} onClick={() => fileRef.current?.click()}>
+                <span aria-hidden="true">📎</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                accept={ACCEPT}
+                data-testid="wa-file-input"
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0];
+                  e.target.value = '';
+                  if (chosen) setPicked(chosen);
+                }}
+              />
               <textarea
                 ref={boxRef}
                 rows={1}
@@ -349,8 +547,19 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
                 onChange={(e) => onType(e.target.value)}
                 onKeyDown={onKeyDown}
               />
+              <button
+                type="button"
+                className="wa-icon-btn"
+                aria-label={micOk ? t('wa.media.mic') : t('wa.media.micUnsupported')}
+                title={micOk ? t('wa.media.mic') : t('wa.media.micUnsupported')}
+                disabled={!micOk || Boolean(picked)}
+                onClick={() => setVoiceOpen(true)}
+              >
+                <span aria-hidden="true">🎤</span>
+              </button>
               <Button type="submit" variant="primary" loading={reply.isPending} disabled={!text.trim()}>{t('wa.send')}</Button>
             </form>
+            )}
           </div>
         ) : (
           <div className="wa-composer-wrap">

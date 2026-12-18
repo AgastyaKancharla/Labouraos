@@ -8,6 +8,7 @@ import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { queryText } from '../../common/http/plain-query';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
+import { WhatsAppMediaSendService } from './whatsapp-media-send.service';
 
 type AuthRequest = Request & { user: JwtPayload };
 const actorOf = (req: AuthRequest) => ({ id: req.user.sub, role: req.user.role });
@@ -23,7 +24,11 @@ const actorOf = (req: AuthRequest) => ({ id: req.user.sub, role: req.user.role }
 @UseGuards(JwtAuthGuard, RbacGuard)
 @UseInterceptors(PiiMaskingInterceptor)
 export class WhatsAppInboxController {
-  constructor(private readonly inbox: WhatsAppInboxService) {}
+  constructor(
+    private readonly inbox: WhatsAppInboxService,
+    /** 18 Dec 2026: photos, voice notes and files agents send (retry and open go through it; the rest as before). */
+    private readonly mediaSend: WhatsAppMediaSendService,
+  ) {}
 
   @Get('conversations')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
@@ -34,12 +39,14 @@ export class WhatsAppInboxController {
     @Query('q') q?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('label') label?: string,
   ) {
     return this.inbox.list(actorOf(req), queryText(status, 'status'), {
       filter: queryText(filter, 'filter'),
       q: queryText(q, 'q'),
       cursor: queryText(cursor, 'cursor'),
       limit: queryText(limit, 'limit'),
+      label: queryText(label, 'label'),
     });
   }
 
@@ -58,8 +65,15 @@ export class WhatsAppInboxController {
 
   @Get('conversations/:id')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  thread(@Req() req: AuthRequest, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
-    return this.inbox.thread(actorOf(req), id, { before: queryText(before, 'before'), limit: queryText(limit, 'limit') });
+  thread(@Req() req: AuthRequest, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string, @Query('around') around?: string) {
+    return this.inbox.thread(actorOf(req), id, { before: queryText(before, 'before'), limit: queryText(limit, 'limit'), around: queryText(around, 'around') });
+  }
+
+  /** 18 Dec 2026: search inside this chat (text and captions, newest first, at most 50). Same people as opening it. */
+  @Get('conversations/:id/search')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  search(@Req() req: AuthRequest, @Param('id') id: string, @Query('q') q?: string) {
+    return this.inbox.searchMessages(actorOf(req), id, queryText(q, 'q'));
   }
 
   /** Inbox v2: the assigned agent opened the chat (a senior gets the count back unchanged). */
@@ -83,7 +97,7 @@ export class WhatsAppInboxController {
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   retry(@Req() req: AuthRequest, @Param('id') id: string) {
-    return this.inbox.retry(actorOf(req), id);
+    return this.mediaSend.retry(actorOf(req), id);
   }
 
   /**
@@ -93,7 +107,7 @@ export class WhatsAppInboxController {
   @Get('messages/:id/media')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   async media(@Req() req: AuthRequest, @Param('id') id: string, @Res() res: Response) {
-    const file = await this.inbox.media(actorOf(req), id);
+    const file = await this.mediaSend.open(actorOf(req), id);
     const type = file.contentType.split(';')[0]!.trim().toLowerCase();
     const inline = /^(audio|image|video)\/[a-z0-9.+-]+$/.test(type) && type !== 'image/svg+xml' || type === 'application/pdf';
     res.setHeader('Content-Type', inline ? type : 'application/octet-stream');
@@ -107,8 +121,8 @@ export class WhatsAppInboxController {
   @Post('conversations/:id/reply')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  reply(@Req() req: AuthRequest, @Param('id') id: string, @Body('text') text: unknown) {
-    return this.inbox.reply(actorOf(req), id, text);
+  reply(@Req() req: AuthRequest, @Param('id') id: string, @Body('text') text: unknown, @Body('replyToMessageId') replyToMessageId: unknown) {
+    return this.inbox.reply(actorOf(req), id, text, replyToMessageId);
   }
 
   @Post('conversations/:id/template')

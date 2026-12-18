@@ -15,6 +15,7 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { WhatsAppInboxJob } from '../../jobs/whatsapp-inbox.job';
 import { MessagingService } from '../message/messaging.service';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
+import { BOT_WORDS, joinWords, render } from './whatsapp-bot-text';
 
 const APP_SECRET = 'whatsapp_app_secret_for_e2e_tests_32ch';
 const VERIFY_TOKEN = 'verify-token-for-e2e-tests';
@@ -207,7 +208,7 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     const res = await deliver(first.raw).expect(200);
     expect(res.body).toEqual({ received: 1, duplicates: 0, statuses: 0 });
     const conv = await conversation(unknownPhone);
-    expect(conv).toMatchObject({ status: 'open', subjectType: null, profileName: 'Sender Name', assignmentReason: 'fair_share_off_shift', botStep: 'kind' });
+    expect(conv).toMatchObject({ status: 'open', subjectType: null, profileName: 'Sender Name', assignmentReason: 'fair_share_off_shift', botStep: 'name' });
     expect(conv.assignedStaffId).not.toBeNull();
     // 16 Dec 2026: the bot's welcome replaces the off-shift reply for a new person.
     expect(conv.autoReplyAt).toBeNull();
@@ -215,7 +216,8 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     expect(replies).toHaveLength(1);
     expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, kind: 'auto' } })).toBe(0);
     const bot = await prisma.whatsAppMessage.findFirst({ where: { conversationId: conv.id, kind: 'bot' } });
-    expect(bot?.body).toBe('Welcome to Laboura! Are you looking for a job or looking for staff? Reply 1 for a job, 2 for staff.');
+    // Details bot v2 (owner, 18 Dec 2026): "I need a cook job" gives the job and the trade, so the first question is the name.
+    expect(bot?.body).toBe(render(joinWords(BOT_WORDS.introJobKnown('Cook'), BOT_WORDS.askName)));
 
     // The same delivery again (Meta retries): no second message row, no second reply.
     const again = await deliver(first.raw).expect(200);

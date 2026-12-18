@@ -215,6 +215,12 @@ describe('WhatsApp (templates and inbox replies)', () => {
     expect(JSON.stringify(rows)).not.toContain('482913');
   });
 
+  it('a reply to a message keeps its quote on the way to Meta (18 Dec 2026)', async () => {
+    const { inner, wa } = gate();
+    await wa.sendTextMessage!(`+91${LISTED_A}`, 'Yes, Monday', { replyToProviderMessageId: 'wamid.quoted' });
+    expect(inner.sendTextMessage).toHaveBeenCalledWith(`+91${LISTED_A}`, 'Yes, Monday', { replyToProviderMessageId: 'wamid.quoted' });
+  });
+
   it('keeps optional abilities optional', () => {
     const prisma = fakePrisma();
     const templatesOnly = new SafeListWhatsAppProvider({ sendTemplateMessage: jest.fn() }, asPrisma(prisma), ON);

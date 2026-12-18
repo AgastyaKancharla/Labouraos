@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
+import { FREE_MEDIA_TEMPLATE, OutgoingWhatsAppMedia, SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
 import { SmsProvider, SmsSendResult } from '../../modules/message/sms.provider';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from '../otp/otp.interface';
 import { MockOtpProvider } from '../otp/mock-otp.provider';
@@ -54,9 +54,11 @@ function logHeld(kind: string, phone: string | null | undefined): void {
 // ----------------------------------------------------------------- WhatsApp
 
 export class SafeListWhatsAppProvider implements WhatsAppProvider {
-  sendTextMessage?: (phone: string, text: string) => Promise<WhatsAppMessageResult>;
+  sendTextMessage?: (phone: string, text: string, options?: SendTextOptions) => Promise<WhatsAppMessageResult>;
+  sendButtonsMessage?: (phone: string, text: string, buttons: Array<{ id: string; title: string }>) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
   markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
+  sendMediaMessage?: (phone: string, media: OutgoingWhatsAppMedia) => Promise<WhatsAppMessageResult>;
 
   constructor(
     private readonly inner: WhatsAppProvider,
@@ -66,9 +68,26 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
     // Optional abilities stay optional: the gate has them only when the real sender does.
     if (inner.sendTextMessage) {
       const send = inner.sendTextMessage.bind(inner);
-      this.sendTextMessage = async (phone, text) => {
-        if (!heldBySafetyList(phone, this.env)) return send(phone, text);
+      // A reply to a message keeps its quote (18 Dec 2026).
+      this.sendTextMessage = async (phone, text, options) => {
+        if (!heldBySafetyList(phone, this.env)) return send(phone, text, options);
         return this.hold(phone, 'free_text', { text });
+      };
+    }
+    // Details bot v2 (owner, 18 Dec 2026): a message with reply buttons is held like free text.
+    if (inner.sendButtonsMessage) {
+      const sendButtons = inner.sendButtonsMessage.bind(inner);
+      this.sendButtonsMessage = async (phone, text, buttons) => {
+        if (!heldBySafetyList(phone, this.env)) return sendButtons(phone, text, buttons);
+        return this.hold(phone, 'free_buttons', { text, buttons: buttons.map((b) => b.title).join(' | ') });
+      };
+    }
+    // 18 Dec 2026: a photo, voice note or file an agent sends is held like a text reply (only its kind and caption are kept, never the file).
+    if (inner.sendMediaMessage) {
+      const sendMedia = inner.sendMediaMessage.bind(inner);
+      this.sendMediaMessage = async (phone, media) => {
+        if (!heldBySafetyList(phone, this.env)) return sendMedia(phone, media);
+        return this.hold(phone, FREE_MEDIA_TEMPLATE, { kind: media.voice ? 'voice' : media.kind, ...(media.caption ? { caption: media.caption } : {}) });
       };
     }
     if (inner.downloadMedia) this.downloadMedia = inner.downloadMedia.bind(inner);

@@ -198,7 +198,8 @@ export class RetentionService {
       // 10. Unfinished registrations in the call agent console (> 7 days; rev 204, 21 Nov)
       await this.cleanupRegistrationDrafts(now, dryRun, summary);
       // 9. WhatsApp message text (call-recording rule) and the numbers and names of anonymised or stale leads
-      summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma));
+      // (18 Dec 2026: with the files agents sent, kept in the agreements store under whatsapp-media/.)
+      summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma), (path) => this.agreementStorage.delete(path));
     } catch (err: unknown) {
       // A run that fails part-way is recorded too (start, finish, error), like every scheduled job.
       try {
