@@ -1,3 +1,4 @@
+import { quickOnboardingOn, savedByStaff } from '../business/quick-onboarding';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
@@ -101,7 +102,9 @@ export class BusinessJourneyService {
       awaiting,
       facts: {
         signed,
-        proofsRequired: owner.required,
+        // Owner, 19 Dec 2026: no minimum documents; a business staff saved (on a call or a visit) is never asked for the
+        // owner's ID and proofs on its link: the link is sign → pay. Only a customer-app sign-up keeps the step.
+        proofsRequired: owner.required && !(quickOnboardingOn() && savedByStaff(business.leadChannel)),
         proofsDone: idDone && addressDone && owner.businessProof.given,
         vacanciesPending: awaiting.length,
         vacanciesConfirmedInJourney: confirmedSince,
@@ -119,6 +122,7 @@ export class BusinessJourneyService {
       select: {
         id: true, code: true, name: true, phone: true, city: true, ownerName: true, additionalContactName: true,
         firstHireRequired: true, firstHirePaidAt: true, firstHireFeePaise: true, journeyStartedAt: true, journeyDoneAt: true,
+        leadChannel: true,
       },
     });
   }

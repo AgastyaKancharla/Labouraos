@@ -59,7 +59,7 @@ import { AGREEMENT_RECEIPT_TEMPLATE, agreementReceiptText } from './agreement-re
  * business's live (not withdrawn) agreement links created in the last 24 hours.
  */
 export const AGREEMENT_LINK_MIN_GAP_MS = 60 * 1000;
-export const AGREEMENT_LINK_MAX_PER_DAY = 5;
+export const AGREEMENT_LINK_MAX_PER_DAY = 12; // Owner, 18 Dec 2026: "change it to 1–12" (was 5).
 export const AGREEMENT_LINK_WINDOW_MS = 24 * 3600 * 1000;
 
 export type AgreementLinkWindow = { allowedNow: boolean; retryAt: Date | null; limit: 'gap' | 'day' | null };

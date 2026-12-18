@@ -258,6 +258,7 @@ export default function AddVacancy() {
               searchable
               otherValue={OTHER_TRADE}
               onOtherText={(text) => setForm((f) => ({ ...f, trade: OTHER_TRADE, otherTrade: text }))}
+              otherText={form.otherTrade}
               otherLabel={(text) => t('form.select.addTrade', { text })}
             />
             {form.trade === OTHER_TRADE && (

@@ -143,7 +143,7 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     const c = await conv(ids.firstPhone);
     ids.first = c.id;
     // The newest activity is the details bot's first question, sent right after the message.
-    expect(c).toMatchObject({ unreadCount: 1, lastMessagePreview: expect.stringContaining('Welcome to Laboura'), assignedStaffId: agentA.id });
+    expect(c).toMatchObject({ unreadCount: 1, lastMessagePreview: expect.stringContaining('Laboura'), assignedStaffId: agentA.id });
     expect(await prisma.whatsAppMessage.count({ where: { conversationId: c.id, direction: 'in' } })).toBe(1);
     expect(c.lastMessageAt?.toISOString()).toBe(DAY_11.toISOString());
     const incoming = events.filter((e) => e.type === 'whatsapp_message');
@@ -160,8 +160,9 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     await deliver(ids.secondPhone, [text('I am looking for a car wash job', undefined, { referral })], [], 'Mohan').expect(200);
     const c = await conv(ids.secondPhone);
     ids.second = c.id;
-    expect(c).toMatchObject({ adSourceId: '120200000009', adHeadline: 'Car wash jobs', adBody: 'Join our car wash team', adCtwaClid: 'CLID123', botStep: 'kind', unreadCount: 1 });
+    expect(c).toMatchObject({ adSourceId: '120200000009', adHeadline: 'Car wash jobs', adBody: 'Join our car wash team', adCtwaClid: 'CLID123', botStep: 'trade', unreadCount: 1 });
     expect(c.adAt?.toISOString()).toBe(clock.now().toISOString());
+    // Details bot v2 (owner, 18 Dec 2026): a job ad, and Car wash is not on the trade list, so the bot asks the kind of job.
     // A later message with another referral does not replace the first ad.
     await deliver(ids.secondPhone, [text('hello', undefined, { referral: { ...referral, source_id: 'other' } })], [], 'Mohan').expect(200);
     expect((await conv(ids.secondPhone)).adSourceId).toBe('120200000009');

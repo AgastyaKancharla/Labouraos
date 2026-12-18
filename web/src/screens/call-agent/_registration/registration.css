@@ -371,4 +371,14 @@
 .reg-type-search { margin-bottom: 6px; width: 100%; }
 .reg-check { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-height: 32px; }
 .reg-addr-finder { margin-bottom: 12px; }
+.reg-addr-finder .reg-addr-line { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.reg-addr-finder .reg-addr-line > .fld { flex: 1 1 320px; min-width: 0; }
+.reg-addr-finder .reg-addr-line > .btn { margin-bottom: 2px; }
 .reg-addr-finder .reg-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Owner, 19 Dec 2026: the agent picks the fee plan on the form. */
+.reg-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.reg-plan__card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.reg-plan__card.on { border-color: var(--royal, #0055c0); box-shadow: 0 0 0 1px var(--royal, #0055c0); }
+.reg-plan__card input { position: absolute; opacity: 0; pointer-events: none; }
+.reg-plan__title { font-weight: 700; }

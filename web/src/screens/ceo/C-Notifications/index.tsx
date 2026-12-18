@@ -12,6 +12,7 @@ import { istDateKey } from '../../../lib/format/date';
 import type { ApiNotification } from '../../../portals/notifications';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter } from '../_kit/kit';
+import { useCeoNeedsYou } from '../_kit/needsYou';
 
 /** Notifications — design C-Notifications.dc.html, on GET /notifications (Phase 21 Task 6). */
 interface ListResponse {
@@ -57,6 +58,8 @@ export default function Notifications() {
   const [status, setStatus] = useState('all');
   const [group, setGroup] = useState('');
   const [search, setSearch] = useState('');
+  // 18 Dec 2026: the "Needs you" rows (moved from the Command Center into the bell) are listed here too.
+  const needs = useCeoNeedsYou(true);
   const list = useQuery({ queryKey: ['notifications', 'list', status], queryFn: () => api.get<ListResponse>('/notifications', { query: { status, limit: '200' } }), refetchInterval: 30_000 });
   const seen = useMutation({ mutationFn: () => api.post('/notifications/seen', { clear: false }), onSuccess: () => void qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const unseen = list.data?.unseenCount ?? 0;
@@ -88,6 +91,22 @@ export default function Notifications() {
   return (
     <div className="lb-page">
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Notifications" subtitle="Everything that needs someone's attention, newest first. Each one opens the place where the work is done." />
+      {needs.rows.length > 0 && (
+        <Card title="Needs you" aside="Live counts · each clears by itself when its count is 0">
+          <ul className="ceo-today-list" aria-label="Needs you" data-testid="needs-you">
+            {needs.rows.map((row) => (
+              <li key={row.key}>
+                <Link to={to(row.screen)} className={`ceo-today-row ceo-today-row--${row.level}`} data-row={row.key}>
+                  <span className="ceo-today-row__text">{row.text}</span>
+                  <span className="ceo-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <StatGrid>
         <StatTile label="New" value={list.data?.openCount ?? '—'} tone="red" loading={list.isPending} />
         <StatTile label="Done today · cleared by themselves" value={list.data ? all.filter((n) => n.clearedAt && istDateKey(n.clearedAt) === today).length : '—'} tone="good" loading={list.isPending} />

@@ -45,7 +45,6 @@ export const sellingEn = {
   'fa15.paused': 'Paused by the Team Lead',
 
   'fa15b.addVacancy': '+ Vacancy',
-  'fa15b.waitingOtp': 'waiting for OTP',
   'fa15b.signFirstBody': 'The contact person must sign the agreement by OTP before candidates are shown.',
   'fa15b.paused': 'The Team Lead paused this business: no candidates or interviews until it is unpaused.',
   'fa15b.notVerified': 'Candidates are shown once the business is verified, or onboarded in person by you.',
@@ -582,6 +581,7 @@ export const sellingEn = {
   'fa10.err.mobile': 'Enter 10 digits starting with 6, 7, 8 or 9.',
 
   'fa10b.saved': '✓ Job seeker details saved · {code}',
+  'fa10b.extrasFailed': 'Saved, but the other details (WhatsApp number, preferred areas, current or last job, licence) did not save. Open the profile and add them again.',
   'fa10b.linkSent': '✓ Link sent · valid 48 hours',
   'fa10b.active': '✓ Registration complete · {code}',
   'fa10b.paidWaitingId': 'Paid, waiting for ID · {code}. The 30 days start when the ID check passes — scan the Aadhaar QR or photograph another ID.',

@@ -5,6 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { draftExpiryCutoff } from '../registration-draft/registration-draft.rules';
+import { callbackLeadExpiredOr } from '../callback-lead/callback-lead.rules';
 import { WhatsAppRetentionResult, cleanupWhatsAppData, openDisputeSubjects } from '../whatsapp-inbox/whatsapp-retention';
 import { BUSINESS_PHOTO_STORAGE, BusinessPhotoStorage } from '../business/storefront-photo.storage';
 import { deleteExpiredOwnerCheckPhotos } from '../business/business-owner-check.service';
@@ -96,6 +97,8 @@ export interface RetentionSummary {
   ownerCheckPhotosDeleted?: number;
   /** Unfinished call-agent registrations older than 7 days (21 Nov, rev 204). */
   registrationDraftsDeleted?: number;
+  /** "Call back later" leads past their keeping time (owner, 19 Dec 2026): closed > 7 days, open > 30 days after the call-back time. */
+  callbackLeadsDeleted?: number;
   /** WhatsApp message text past its time, anonymised conversations and partner leads (21 Nov). */
   whatsapp?: WhatsAppRetentionResult;
 }
@@ -164,6 +167,7 @@ export class RetentionService {
       aadhaarQrPhotosDeleted: 0,
       ownerCheckPhotosDeleted: 0,
       registrationDraftsDeleted: 0,
+      callbackLeadsDeleted: 0,
       whatsapp: { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0, appLeadsAnonymised: 0 },
     };
 
@@ -197,8 +201,11 @@ export class RetentionService {
 
       // 10. Unfinished registrations in the call agent console (> 7 days; rev 204, 21 Nov)
       await this.cleanupRegistrationDrafts(now, dryRun, summary);
+      // 10b. "Call back later" leads (owner, 19 Dec 2026)
+      await this.cleanupCallbackLeads(now, dryRun, summary);
       // 9. WhatsApp message text (call-recording rule) and the numbers and names of anonymised or stale leads
-      summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma));
+      // (18 Dec 2026: with the files agents sent, kept in the agreements store under whatsapp-media/.)
+      summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma), (path) => this.agreementStorage.delete(path));
     } catch (err: unknown) {
       // A run that fails part-way is recorded too (start, finish, error), like every scheduled job.
       try {
@@ -236,7 +243,8 @@ export class RetentionService {
             summary.shopVisitsCleaned +
             summary.aadhaarQrPhotosDeleted +
             (summary.ownerCheckPhotosDeleted ?? 0) +
-            (summary.registrationDraftsDeleted ?? 0),
+            (summary.registrationDraftsDeleted ?? 0) +
+            (summary.callbackLeadsDeleted ?? 0),
           hitsRecorded: 0,
           details: {
             executedAt: summary.executedAt.toISOString(),
@@ -254,6 +262,7 @@ export class RetentionService {
             aadhaarQrPhotosDeleted: summary.aadhaarQrPhotosDeleted,
             ownerCheckPhotosDeleted: summary.ownerCheckPhotosDeleted ?? 0,
             registrationDraftsDeleted: summary.registrationDraftsDeleted ?? 0,
+            callbackLeadsDeleted: summary.callbackLeadsDeleted ?? 0,
             whatsapp: {
               messagesCleared: summary.whatsapp?.messagesCleared ?? 0,
               conversationsAnonymised: summary.whatsapp?.conversationsAnonymised ?? 0,
@@ -307,6 +316,7 @@ export class RetentionService {
       aadhaarQrPhotosDeleted: Number(details.aadhaarQrPhotosDeleted ?? 0),
       ownerCheckPhotosDeleted: Number(details.ownerCheckPhotosDeleted ?? 0),
       registrationDraftsDeleted: Number(details.registrationDraftsDeleted ?? 0),
+      callbackLeadsDeleted: Number(details.callbackLeadsDeleted ?? 0),
       whatsapp: (details.whatsapp as WhatsAppRetentionResult | undefined) ?? { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0 },
     };
   }
@@ -316,6 +326,13 @@ export class RetentionService {
     summary.registrationDraftsDeleted = dryRun
       ? await this.prisma.registrationDraft.count({ where: { updatedAt: { lt: draftExpiryCutoff(now) } } })
       : (await this.prisma.registrationDraft.deleteMany({ where: { updatedAt: { lt: draftExpiryCutoff(now) } } })).count;
+  }
+
+  /** Owner, 19 Dec 2026: a closed "call back later" lead goes 7 days after it closed, an open one 30 days after its call-back time. */
+  private async cleanupCallbackLeads(now: Date, dryRun: boolean, summary: RetentionSummary): Promise<void> {
+    summary.callbackLeadsDeleted = dryRun
+      ? await this.prisma.callbackLead.count({ where: { OR: callbackLeadExpiredOr(now) } })
+      : (await this.prisma.callbackLead.deleteMany({ where: { OR: callbackLeadExpiredOr(now) } })).count;
   }
 
   /**

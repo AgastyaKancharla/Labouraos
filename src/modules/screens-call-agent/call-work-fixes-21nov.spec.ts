@@ -18,6 +18,7 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { openAvailableDay } from '../../test-support/available-day';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
+import { activeCallAgents } from '../telephony/call-agent-load';
 import { FollowUpHandoverService } from '../follow-up/follow-up-handover.service';
 import { WorkHandoverService, FIELD_HANDOVER, WHATSAPP_HANDOVER } from '../follow-up/work-handover.service';
 import { CallWorkClock } from './call-work-clock';
@@ -385,6 +386,16 @@ describe('21 Nov fixes: call work and leads', () => {
     await prisma.callTask.create({ data: { staffId: agentD.id, subjectType: 'job_seeker', subjectId: someone.id, kind: 'retry', dueAt: NOW } });
     // B: 1 task + 1 missed call = 2, D: 2 tasks, A: 3. D was never rung, B was rung a minute ago.
     expect(await router.pickAgent({}, null)).toBe(agentD.id);
+    // Owner, 18 Dec 2026: an owner account (no calling phone) is never rung by our routing, even when it is the pick,
+    // and never gets missed calls when nobody is logged in.
+    await prisma.staff.update({ where: { id: agentD.id }, data: { isOwnerAccount: true } });
+    try {
+      expect(await router.pickAgent({}, null)).toBe(agentB.id);
+      expect(await activeCallAgents(prisma, NOW)).not.toContain(agentD.id);
+      expect(await activeCallAgents(prisma, NOW)).toContain(agentB.id);
+    } finally {
+      await prisma.staff.update({ where: { id: agentD.id }, data: { isOwnerAccount: false } });
+    }
   });
 
   it('a second inbound call never rings an agent whose first call is still ringing', async () => {

@@ -14,6 +14,7 @@ import { CallWorkClock } from './call-work-clock';
 import { SearchService } from './search.service';
 import { CallPeopleService } from './call-people.service';
 import { MatchmakerService } from './matchmaker.service';
+import { VacancyBoardService } from './vacancy-board.service';
 import { AuditModule } from '../../common/audit/audit.module';
 import { ScreensFieldModule } from '../screens-field/screens-field.module';
 
@@ -21,7 +22,7 @@ import { ScreensFieldModule } from '../screens-field/screens-field.module';
 @Module({
   imports: [PrismaModule, PricingModule, AttendanceModule, CallModule, VacancyModule, TelephonyModule, TargetModule, SignupTrackerModule, ScreensFieldModule, LegalModule, AuditModule],
   controllers: [CallWorkController, SearchController],
-  providers: [CallWorkService, CallWorkClock, SearchService, CallPeopleService, MatchmakerService],
+  providers: [CallWorkService, CallWorkClock, SearchService, CallPeopleService, MatchmakerService, VacancyBoardService],
   exports: [CallWorkService, SearchService, MatchmakerService],
 })
 export class ScreensCallAgentModule {}

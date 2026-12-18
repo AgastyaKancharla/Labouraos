@@ -77,6 +77,8 @@ export interface FormState {
   /** 25 Nov (rev 211, B1): runs from the owner's home (not a household hiring help). Older drafts have none. */
   runsFromHome?: boolean;
   staff: StaffRow[];
+  /** Owner, 19 Dec 2026: the agent picks the fee plan with the owner; the owner's link only asks him to pay. */
+  firstHirePlan?: 'starter' | 'guarantee';
 }
 
 /** The city when nothing else is known (the business form's old fixed value). */
@@ -188,6 +190,7 @@ export function businessBody(form: FormState, visitId: string | null): Record<st
   const address = [form.shopNumber, form.street, form.landmark, form.area, form.pincode].map((s) => s.trim()).filter(Boolean).join(', ');
   const rows = form.staff.filter((r) => staffTrade(r));
   return {
+    firstHirePlan: form.firstHirePlan ?? 'starter',
     name: form.boardName.trim(),
     ...(household
       ? { familyName: form.familyName.trim() }

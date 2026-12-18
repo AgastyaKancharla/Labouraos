@@ -27,6 +27,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Business', path: 'businesses/:id', title: 'screen.C-Business' },
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
+  // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
+  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Introductions', path: 'introductions', title: 'screen.C-Introductions' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
@@ -71,6 +73,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
+  // 18 Dec 2026: WhatsApp quick replies (saved answers above the composer); the CEO and the Manager manage them.
+  { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
   // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
   { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
@@ -128,6 +132,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
   { id: 'MG-Complaints', path: 'complaints', title: 'screen.MG-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+  // 18 Dec 2026: WhatsApp quick replies, the CEO's screen (built once in screens/ceo/C-QuickReplies).
+  { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
 
   // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
   { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },
@@ -191,6 +197,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'C-Business', path: 'businesses/:id', title: 'screen.C-Business' },
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
+  // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
+  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
@@ -288,6 +296,8 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
   { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
   { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  // No design file: the Vacancies tab (owner, 18 Dec 2026): open vacancies with a place left, newest first.
+  { id: 'CA-Vacancies', path: 'vacancies', title: 'screen.CA-Vacancies' },
   { id: 'CA12-Withdraw', path: 'consent/withdraw', title: 'screen.CA12-Withdraw' },
   { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
   { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },

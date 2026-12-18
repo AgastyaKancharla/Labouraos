@@ -8,6 +8,27 @@ import Profile from './index';
 const opts = { portal: 'call-agent' as const, path: '/call-agent/people/JS-00198', route: '/call-agent/people/:id', now: NOW };
 
 describe('Profile (CA04 / CA04b)', () => {
+  it('18 Dec: a vacancy still waiting for the owner is listed and says so', async () => {
+    const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00003', route: '/call-agent/people/:id', now: NOW };
+    mockApi({
+      'GET /call-work/people/BZ-00003': {
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true,
+        id: 'b3', code: 'BZ-00003', name: 'Tumbledry', maskedPhone: '******0003', businessType: 'other', businessTypeOther: 'Laundry', locality: 'Chamrajpet',
+        contactName: 'Owner', contactRole: 'owner', verificationStatus: 'lead', accountAgent: null,
+        openVacancies: [
+          { id: 'v1', code: 'VC-00031', tradeSkill: 'Washerman', headcount: 1, roleTitle: null, status: 'awaiting_confirmation' },
+          { id: 'v2', code: 'VC-00032', tradeSkill: 'Ironing', headcount: 2, roleTitle: null, status: 'open' },
+        ],
+      },
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts2);
+    expect(await screen.findByText('VC-00031 · 1 needed · Waiting for owner')).toBeInTheDocument();
+    expect(screen.getByText('VC-00032 · 2 needed')).toBeInTheDocument();
+    expect(screen.queryByText('No open vacancies.')).toBeNull();
+  });
+
   it('30 Nov: a business reads its type in words, calls its contact person, and says when no account agent is set yet', async () => {
     const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00013', route: '/call-agent/people/:id', now: NOW };
     mockApi({

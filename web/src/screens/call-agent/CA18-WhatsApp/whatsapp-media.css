@@ -1,0 +1,30 @@
+/* Agents send photos, voice notes and files (owner, 18 Dec 2026): the composer's attach and mic buttons,
+   the preview before sending and the voice note bar. */
+.wa-icon-btn {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text-soft); font-size: 18px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.wa-icon-btn:hover:not(:disabled) { color: var(--royal); border-color: var(--royal); }
+.wa-icon-btn:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
+.wa-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.wa-attach, .wa-voice { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.wa-attach-body { display: flex; flex-direction: column; gap: 6px; }
+.wa-attach-img { max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; align-self: flex-start; background: var(--panel); }
+.wa-attach-audio { width: 100%; max-width: 360px; }
+.wa-attach-file { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 13.5px; }
+.wa-attach-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wa-attach-caption {
+  resize: none; border: 1px solid var(--line); border-radius: 18px; padding: 9px 14px; font: inherit; line-height: 21px;
+  background: var(--panel); color: var(--text); box-sizing: border-box; width: 100%;
+}
+.wa-attach-error { color: var(--tomato); margin: 0; font-size: 13px; }
+.wa-attach-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.wa-voice-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wa-voice-time { flex: 1; min-width: 120px; font-variant-numeric: tabular-nums; }
+.wa-voice-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tomato); animation: wa-voice-pulse 1.2s ease-in-out infinite; }
+@keyframes wa-voice-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .wa-voice-dot { animation: none; } }
+@media (max-width: 760px) {
+  .wa-icon-btn { width: 36px; height: 36px; font-size: 16px; }
+  .wa-attach-actions .lb-btn { flex: 1; }
+}

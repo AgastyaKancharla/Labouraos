@@ -245,6 +245,8 @@ export const redesignEn = {
   'biz.next.none': 'Nothing to do now',
   'biz.next.candidates_hidden': 'Candidates hidden for now',
   'fh.title': 'First hire',
+  'fa07.plan': 'Fee plan (you pick it with the owner)',
+  'fa07.planHint': 'His link will only ask him to pay. Every later person is the percentage fee.',
   'fh.planStarter': '₹{fee} · first person, no replacement',
   'fh.planGuarantee': '{percent}% · with the guarantee',
   'fh.fixed': 'Fixed: the first person is selected',

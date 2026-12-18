@@ -28,10 +28,7 @@ import { recheckVacancyWageFlags } from '../vacancy/wage-recheck';
 import { ownerVisitOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { onApprovedLeave } from '../field-visit/field-handover.service';
 import { AUTO_CHECK_FLAG, BusinessAutoCheckService, isHouseholdBusiness } from './business-auto-check.service';
-import { allowedShopKinds } from './business-paths';
-import { validProofCount } from './business-proofs';
-import { findFieldVisitProof } from './business-field-proof';
-import { smallBusinessMissing } from './business-owner-check.service';
+import { findFieldAgentShopProof } from './business-field-proof';
 import { codedError } from '../../common/http/coded-error';
 import { CEO_OVERRIDE_CHECKS, CeoOverride, TL_OWN_BUSINESS_MESSAGE, businessCheckRoutes, parseCeoOverride, teamLeadOnboardedHimself } from './business-check-route';
 
@@ -43,6 +40,17 @@ import { CEO_OVERRIDE_CHECKS, CeoOverride, TL_OWN_BUSINESS_MESSAGE, businessChec
 export function isAtShopVerification(visit: { geofenceFlag: boolean; photoLive: boolean | null; selfieHash: string | null; gpsSuspect: boolean }): boolean {
   return visit.geofenceFlag === false && visit.photoLive === true && Boolean(visit.selfieHash) && !visit.gpsSuspect;
 }
+
+/** Owner decision 18 Dec 2026: the reason written when a field agent's visit verifies a business. */
+export const FIELD_VISIT_VERIFIED_REASON = "Field agent's visit proof (GPS, live photos) and signed agreement: no Team Lead check (owner, 18 Dec 2026)";
+/** Owner decision 18 Dec 2026: a signed business with no field visit proof waits for a visit, not for a Team Lead. */
+export const FIELD_VISIT_NEEDED_REASON = "Agreement signed, no field agent's visit proof yet: verification visit requested (no Team Lead check, owner 18 Dec 2026)";
+/** The statuses a business can still be verified from. */
+const FIELD_VERIFY_STATUSES = ['lead', 'pending_visit', 'pending_tl_check'];
+/** Visit requests that verify a business (an app sign-up's request is one). */
+const VERIFICATION_REQUEST_PURPOSES = ['verification', 'business_signup'];
+/** The Team Lead's open items about a business's check, closed once it is verified or decided. */
+export const BUSINESS_CHECK_FLAG_KINDS = [AUTO_CHECK_FLAG, 'in_person_onboarding_review', 'no_documents_check'] as const;
 
 /** The IST calendar day of an instant, "YYYY-MM-DD". */
 function getCalendarDateKey(at: Date): string {
@@ -425,244 +433,249 @@ export class BusinessVerificationService {
   }
 
   /**
-   * 25 Nov (rev 211, B3/B5): after the agreement is signed, and again whenever a missing proof
-   * or photo is added, the automatic check decides. Passed: verified with no Team Lead and no
-   * field visit. Failed: pending_tl_check with every failed reason; a business a field agent
-   * onboarded in person still shows candidates the same day while it waits (the same-day Team
-   * Lead review applies only now, when the check failed). Households hiring help keep the
-   * verification visit and the Team Lead check below, unchanged.
+   * Owner decision 18 Dec 2026: no Team Lead check of a business ("their field agent is doing the
+   * visit, taking the pictures; that is enough"). After the agreement is signed, after a field
+   * agent's visit, and again whenever a missing proof or photo is added:
+   * 1. the automatic check passes → verified automatically, as before (rev 211, B3);
+   * 2. a field agent's visit proof at the shop (findFieldAgentShopProof: GPS at the pin, live photo,
+   *    selfie) and the signed agreement → verified straight away, whether the automatic check
+   *    passed or failed, documents or not, small business, standard or household
+   *    ({@link verifyByFieldVisitIfReady});
+   * 3. signed but no such visit (an app sign-up or a call-in whose automatic check failed) →
+   *    pending_visit with ONE open verification visit request; the field agent's visit then
+   *    finishes it by (2) ({@link sendForFieldVisit}).
+   * Nothing is sent to pending_tl_check any more, except a business that matches a permanent ban
+   * (BusinessAutoCheckService.run: a person decides that). The method name is kept for its callers.
    */
   async advanceToPendingTlCheckIfReady(businessId: string, changedByStaffId?: string | null) {
-    if (this.autoCheck) {
-      const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { businessType: true } });
-      if (business && !isHouseholdBusiness(business.businessType)) {
-        const evaluated = await this.autoCheck.evaluate(businessId);
-        const signed = await this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { id: true } });
-        if (!evaluated || !signed) return null;
-        if (evaluated.result.passed) {
-          const outcome = await this.autoCheck.run(businessId, changedByStaffId ? 'field or staff step' : 'agreement or owner photo');
-          return outcome.ran && outcome.passed ? { verificationStatus: 'verified' } : null;
-        }
-        // Failed: in-person onboarding (lead → pending_tl_check, candidates the same day) first, or a
-        // verification visit a Team Lead asked for, then the reasons.
-        const inPerson = await this.completeInPersonOnboardingIfReady(businessId, changedByStaffId);
-        const visited = inPerson ? null : await this.advanceAfterVerificationVisit(businessId, changedByStaffId);
-        const outcome = await this.autoCheck.run(businessId, changedByStaffId ? 'field or staff step' : 'agreement or owner photo');
-        if (inPerson) return inPerson;
-        if (visited) return visited;
-        return outcome.ran ? { verificationStatus: 'pending_tl_check' } : null;
-      }
+    const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { businessType: true, verificationStatus: true } });
+    if (!business || !FIELD_VERIFY_STATUSES.includes(business.verificationStatus ?? 'lead')) return null;
+    const signed = await this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { id: true } });
+    if (!signed) return null;
+    if (this.autoCheck && !isHouseholdBusiness(business.businessType)) {
+      // Records the check's result and reasons. Passed: verified. Failed: the status is left alone.
+      const outcome = await this.autoCheck.run(businessId, changedByStaffId ? 'field or staff step' : 'agreement or owner photo');
+      if (outcome.ran && outcome.passed) return { verificationStatus: 'verified' };
+      if (outcome.ran && outcome.heldForBan) return { verificationStatus: 'pending_tl_check' };
     }
-    const inPerson = await this.completeInPersonOnboardingIfReady(businessId, changedByStaffId);
-    if (inPerson) return inPerson;
-    return this.advanceAfterVerificationVisit(businessId, changedByStaffId);
-  }
-
-  /** A completed verification visit plus the signed agreement: pending_visit → pending_tl_check (households; or a visit a Team Lead asked for). */
-  private async advanceAfterVerificationVisit(businessId: string, changedByStaffId?: string | null) {
-    const transition = await this.prisma.$transaction(async (tx) => {
-      const business = await tx.business.findUnique({ where: { id: businessId } });
-      if (!business || business.verificationStatus !== 'pending_visit') return null;
-      const verificationVisit = await tx.businessVisit.findFirst({
-        where: {
-          businessId,
-          purpose: { in: [...VERIFICATION_VISIT_PURPOSES] },
-          ownerOtpRequestId: { not: null },
-          selfieUrl: { not: null },
-          assignmentId: { not: null },
-        },
-        orderBy: { visitedAt: 'desc' },
-      });
-      if (!verificationVisit) return null;
-      const assignment = await tx.visitAssignment.findFirst({
-        where: {
-          id: verificationVisit.assignmentId!,
-          purpose: { in: [...VERIFICATION_VISIT_PURPOSES] },
-          status: 'done',
-          visitId: verificationVisit.id,
-        },
-      });
-      if (!assignment) return null;
-      const agreement = await tx.businessAgreement.findFirst({ where: { businessId } });
-      if (!agreement) return null;
-
-      // 21 Nov: verified by a field agent AT THE SHOP (GPS inside the geofence, live camera photos,
-      // a hashed selfie, no faked-GPS sign — the same proof as in-person onboarding): candidates can be
-      // shown straight away. Anything less waits for the Team Lead's check, as before.
-      // A business with no map pin cannot be checked against it: it waits for the Team Lead.
-      // A pin a field agent moved himself proves nothing until a Team Lead has checked it (the
-      // pin-move flag is resolved): the verification would be measured against his own pin.
-      const pinMovedUnchecked = await tx.reviewFlag.findFirst({
-        where: { kind: 'gps_mismatch', subjectType: 'business', subjectId: businessId, status: 'open' },
-        select: { id: true },
-      });
-      const atShop = business.latitude !== null && business.longitude !== null && !pinMovedUnchecked && isAtShopVerification(verificationVisit);
-      await tx.business.update({
-        where: { id: businessId },
-        data: { verificationStatus: 'pending_tl_check', fieldVerifiedAt: atShop ? this.clock.now() : null },
-      });
-      await recordStatusChange(tx, {
-        subjectType: 'business',
-        subjectId: businessId,
-        fromStatus: 'pending_visit',
-        toStatus: 'pending_tl_check',
-        changedByStaffId: changedByStaffId ?? verificationVisit.staffId,
-        reason: 'Verification visit completed and owner agreement signed',
-        changedAt: this.clock.now(),
-      });
-      return { business, verificationVisit, assignment, atShop };
-    });
-    if (!transition) return null;
-    const fieldVerifiedActor = changedByStaffId ?? transition.verificationVisit.staffId;
-    if (transition.atShop && fieldVerifiedActor) {
-      await this.auditService.log({
-        actorId: fieldVerifiedActor,
-        action: 'business.field_verified',
-        entityType: 'business',
-        entityCode: transition.business.code,
-        before: { fieldVerifiedAt: null },
-        after: { fieldVerifiedAt: this.clock.now().toISOString(), verificationVisitId: transition.verificationVisit.id },
-        changedFields: ['fieldVerifiedAt'],
-        reason: 'Verified at the shop by the field agent (GPS, live photos, owner code, signed agreement): candidates can be shown before the Team Lead check',
-        city: transition.business.city,
-      });
-    }
-
-    if (transition.business.documentsStatus === 'no_documents') {
-      const openFlag = await this.prisma.reviewFlag.findFirst({
-        where: {
-          subjectType: 'business',
-          subjectId: businessId,
-          kind: 'no_documents_check',
-          status: 'open',
-        },
-      });
-      if (!openFlag) {
-        const flag = await this.reviewFlagService.raise({
-          kind: 'no_documents_check',
-          subjectType: 'business',
-          subjectId: businessId,
-          raisedForStaffId:
-            transition.business.leadCreatedByStaffId ?? transition.verificationVisit.staffId,
-          details: { verificationVisitId: transition.verificationVisit.id },
-        });
-        const flagActorId = changedByStaffId ?? transition.verificationVisit.staffId;
-        if (flagActorId) {
-          await this.auditService.log({
-            actorId: flagActorId,
-            action: 'business.no_documents_check_raised',
-            entityType: 'review_flag',
-            entityCode: flag.code,
-            after: { kind: flag.kind, businessId },
-            changedFields: ['kind', 'status'],
-            reason: 'No-documents business reached Team Lead review',
-            city: transition.business.city,
-          });
-        }
-      }
-    }
-
-    const actorId = changedByStaffId ?? transition.verificationVisit.staffId;
-    if (actorId) {
-      await this.auditService.log({
-        actorId,
-        action: 'business.verification_visit_completed',
-        entityType: 'business',
-        entityCode: transition.business.code,
-        before: { verificationStatus: 'pending_visit' },
-        after: { verificationStatus: 'pending_tl_check', agreementId: (await this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { id: true } }))?.id },
-        changedFields: ['verificationStatus'],
-        reason: 'Verification visit and signed agreement are complete',
-        city: transition.business.city,
-      });
-    }
-    return { verificationStatus: 'pending_tl_check' };
+    const verified = await this.verifyByFieldVisitIfReady(businessId, changedByStaffId);
+    if (verified) return verified;
+    return this.sendForFieldVisit(businessId, changedByStaffId);
   }
 
   /**
-   * Same-visit selling (Master Guide, decided 9 Nov): a business the field agent
-   * registered at the shop is onboarded in person once it has
-   * - the field agent's visit at registration with GPS inside the geofence and the visit photo,
-   * - the storefront photo, and
-   * - the agreement signed by the contact person's OTP.
-   * It then moves to `pending_tl_check` with `inPersonOnboardedAt` set, so candidates
-   * can be shown and interviews booked straight away; the Team Lead reviews it the
-   * same day and can pause it.
+   * Rule (2) of {@link advanceToPendingTlCheckIfReady} (owner, 18 Dec 2026): the signed agreement and
+   * a field agent's visit proof at the shop make the business verified, with no Team Lead. The
+   * visiting field agent is who verified it and, when it has none, its account agent. Open visit
+   * requests not yet started are cancelled, and the Team Lead's open items about the business
+   * (in-person review, no-documents check, failed automatic check) are closed. Returns null, and
+   * changes nothing, when either piece is missing. Safe to run many times.
    */
-  private async completeInPersonOnboardingIfReady(businessId: string, changedByStaffId?: string | null) {
+  async verifyByFieldVisitIfReady(businessId: string, changedByStaffId?: string | null) {
     const now = this.clock.now();
-    const transition = await this.prisma.$transaction(async (tx) => {
+    const done = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`business-verification:${businessId}`}))`);
       const business = await tx.business.findUnique({ where: { id: businessId } });
-      if (!business || business.verificationStatus !== 'lead' || business.inPersonOnboardedAt) return null;
-      if (business.leadChannel !== 'field_visit' || !business.accountAgentId) return null;
-      if (business.accountAgentId !== business.leadCreatedByStaffId) return null;
-      if (!business.storefrontPhotoPath) return null;
-      const visit = await tx.businessVisit.findFirst({
-        where: {
-          businessId,
-          staffId: business.accountAgentId,
-          geofenceFlag: false,
-          selfieUrl: { not: null },
-          selfieHash: { not: null },
-        },
-        orderBy: { visitedAt: 'desc' },
-      });
-      if (!visit) return null;
-      const agreement = await tx.businessAgreement.findFirst({ where: { businessId }, select: { id: true } });
+      if (!business || !FIELD_VERIFY_STATUSES.includes(business.verificationStatus ?? 'lead')) return null;
+      const agreement = await tx.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { id: true } });
       if (!agreement) return null;
-      const moved = await tx.business.updateMany({
-        where: { id: businessId, verificationStatus: 'lead', inPersonOnboardedAt: null },
-        data: { verificationStatus: 'pending_tl_check', inPersonOnboardedAt: now },
+      const proof = await findFieldAgentShopProof(tx, business);
+      if (!proof) return null;
+      const accountAgentSet = !business.accountAgentId;
+      // Onboarded in person: registered at the shop by the agent whose visit it is (kept for the screens).
+      const inPerson = !business.inPersonOnboardedAt && business.leadChannel === 'field_visit' && business.leadCreatedByStaffId === proof.staffId;
+      const row = await tx.business.update({
+        where: { id: businessId },
+        data: {
+          verificationStatus: 'verified',
+          verifiedAt: now,
+          verifiedByStaffId: proof.staffId,
+          fieldVerifiedAt: business.fieldVerifiedAt ?? now,
+          inPersonOnboardedAt: inPerson ? now : business.inPersonOnboardedAt,
+          accountAgentId: accountAgentSet ? proof.staffId : business.accountAgentId,
+          accountAgentAssignedAt: accountAgentSet ? now : business.accountAgentAssignedAt,
+        },
       });
-      if (moved.count !== 1) return null;
       await recordStatusChange(tx, {
         subjectType: 'business',
         subjectId: businessId,
-        fromStatus: 'lead',
-        toStatus: 'pending_tl_check',
-        changedByStaffId: changedByStaffId ?? business.accountAgentId,
-        reason: 'Onboarded in person: GPS-checked visit, storefront photo and agreement signed by OTP',
+        fromStatus: business.verificationStatus,
+        toStatus: 'verified',
+        changedByStaffId: changedByStaffId ?? null,
+        reason: FIELD_VISIT_VERIFIED_REASON,
         changedAt: now,
       });
-      return { business, visit, agreementId: agreement.id };
-    });
-    if (!transition) return null;
-
-    const { business, visit } = transition;
-    const accountAgentId = business.accountAgentId!;
-    await this.reviewFlagService.raise({
-      kind: 'in_person_onboarding_review',
-      subjectType: 'business',
-      subjectId: businessId,
-      raisedForStaffId: accountAgentId,
-      details: { businessCode: business.code, visitId: visit.id, agreementId: transition.agreementId },
-    });
-    if (business.documentsStatus === 'no_documents') {
-      const openFlag = await this.prisma.reviewFlag.findFirst({
-        where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
+      // No other visit is needed: a request nobody has started is cancelled (one with a visit under way stays).
+      const cancelled = await tx.visitAssignment.updateMany({
+        where: {
+          businessId,
+          purpose: { in: VERIFICATION_REQUEST_PURPOSES },
+          OR: [{ status: 'pending' }, { status: 'assigned', businessVisits: { none: {} } }],
+        },
+        data: { status: 'cancelled' },
       });
-      if (!openFlag) {
-        await this.reviewFlagService.raise({
-          kind: 'no_documents_check',
-          subjectType: 'business',
-          subjectId: businessId,
-          raisedForStaffId: accountAgentId,
-          details: { verificationVisitId: visit.id },
-        });
-      }
-    }
+      return { business, row, proof, agreementId: agreement.id, accountAgentSet, inPerson, cancelled: cancelled.count };
+    });
+    if (!done) return null;
+    const { business, row, proof } = done;
     await this.auditService.log({
-      actorId: changedByStaffId ?? accountAgentId,
-      action: 'business.in_person_onboarding_completed',
+      actorId: changedByStaffId ?? 'system',
+      action: 'business.verified_by_field_visit',
       entityType: 'business',
       entityCode: business.code,
-      before: { verificationStatus: 'lead', inPersonOnboardedAt: null },
-      after: { verificationStatus: 'pending_tl_check', inPersonOnboardedAt: now.toISOString(), agreementId: transition.agreementId },
-      changedFields: ['verificationStatus', 'inPersonOnboardedAt'],
-      reason: 'Onboarded in person: candidates allowed before the Team Lead review',
+      before: { verificationStatus: business.verificationStatus, accountAgentId: business.accountAgentId, fieldVerifiedAt: business.fieldVerifiedAt?.toISOString() ?? null },
+      after: {
+        verificationStatus: 'verified',
+        verifiedAt: now.toISOString(),
+        verifiedByStaffId: proof.staffId,
+        accountAgentId: row.accountAgentId,
+        visitId: proof.visitId,
+        agreementId: done.agreementId,
+        autoCheckStatus: business.autoCheckStatus,
+        documentsStatus: business.documentsStatus,
+        visitRequestsCancelled: done.cancelled,
+        ...(done.inPerson ? { inPersonOnboardedAt: now.toISOString() } : {}),
+      },
+      changedFields: ['verificationStatus', 'verifiedAt', 'verifiedByStaffId', 'fieldVerifiedAt', ...(done.inPerson ? ['inPersonOnboardedAt'] : []), ...(done.accountAgentSet ? ['accountAgentId', 'accountAgentAssignedAt'] : [])],
+      reason: FIELD_VISIT_VERIFIED_REASON,
       city: business.city,
     });
-    return { verificationStatus: 'pending_tl_check', inPersonOnboardedAt: now };
+    if (done.accountAgentSet) {
+      await this.logAccountAgentSet(business, {
+        actorId: changedByStaffId ?? 'system',
+        accountAgentId: proof.staffId,
+        assignedAt: now,
+        action: 'business.account_agent_assigned',
+        reason: "Verified by this field agent's visit; the business had no account agent",
+      });
+    }
+    await this.closeBusinessCheckFlags(businessId, "Verified by the field agent's visit proof and the signed agreement: no Team Lead check (owner, 18 Dec 2026)");
+    await this.customerNotifications?.businessApproved(businessId);
+    return { verificationStatus: 'verified', verifiedByStaffId: proof.staffId };
+  }
+
+  /**
+   * Rule (3) of {@link advanceToPendingTlCheckIfReady}: signed, but no field agent has proven the
+   * shop yet. The business waits for a visit (pending_visit), never for a Team Lead, and has one
+   * open verification visit request (an app sign-up's own request counts; a second is never made).
+   */
+  private async sendForFieldVisit(businessId: string, changedByStaffId?: string | null) {
+    const business = await this.prisma.business.findUnique({ where: { id: businessId } });
+    if (!business || !FIELD_VERIFY_STATUSES.includes(business.verificationStatus ?? 'lead')) return null;
+    const suggestedStaffId = await this.suggestFieldAgent(business);
+    const now = this.clock.now();
+    const done = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`business-verification:${businessId}`}))`);
+      const current = await tx.business.findUnique({ where: { id: businessId }, select: { verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true } });
+      const from = current?.verificationStatus ?? 'lead';
+      if (!current || !FIELD_VERIFY_STATUSES.includes(from)) return null;
+      // A business that already sees candidates while it waits (onboarded in person, or verified at the
+      // shop before 18 Dec) keeps its status: moving it to pending_visit would take its candidates away.
+      // It only gets the visit request; that visit then verifies it.
+      const keepsCandidates = from === 'pending_tl_check' && Boolean(current.inPersonOnboardedAt || current.fieldVerifiedAt);
+      const to = keepsCandidates ? from : 'pending_visit';
+      if (from !== to) {
+        await tx.business.update({ where: { id: businessId }, data: { verificationStatus: 'pending_visit' } });
+        await recordStatusChange(tx, {
+          subjectType: 'business',
+          subjectId: businessId,
+          fromStatus: from,
+          toStatus: 'pending_visit',
+          changedByStaffId: changedByStaffId ?? null,
+          reason: FIELD_VISIT_NEEDED_REASON,
+          changedAt: now,
+        });
+      }
+      const open = await tx.visitAssignment.findFirst({
+        where: { businessId, purpose: { in: VERIFICATION_REQUEST_PURPOSES }, status: { in: ['pending', 'assigned'] } },
+        select: { id: true },
+      });
+      const created = open
+        ? null
+        : await tx.visitAssignment.create({ data: { businessId, purpose: 'verification', suggestedStaffId, status: 'pending' }, select: { id: true } });
+      return { from, to, assignmentId: (open ?? created)!.id, created: Boolean(created) };
+    });
+    if (!done) return null;
+    // Kept its status and already had its visit request: nothing changed.
+    if (done.from === done.to && done.from === 'pending_tl_check' && !done.created) return null;
+    if (done.from !== done.to) {
+      await this.auditService.log({
+        actorId: changedByStaffId ?? 'system',
+        action: 'business.sent_for_field_visit',
+        entityType: 'business',
+        entityCode: business.code,
+        before: { verificationStatus: done.from },
+        after: { verificationStatus: 'pending_visit', visitAssignmentId: done.assignmentId },
+        changedFields: ['verificationStatus'],
+        reason: FIELD_VISIT_NEEDED_REASON,
+        city: business.city,
+      });
+    }
+    if (done.created) {
+      await this.auditService.log({
+        actorId: changedByStaffId ?? 'system',
+        action: 'business.visit_assignment_created',
+        entityType: 'visit_assignment',
+        entityCode: done.assignmentId,
+        after: { businessId, purpose: 'verification', suggestedStaffId, status: 'pending' },
+        changedFields: ['purpose', 'suggestedStaffId', 'status'],
+        reason: FIELD_VISIT_NEEDED_REASON,
+        city: business.city,
+      });
+    }
+    return { verificationStatus: done.to, visitAssignmentId: done.assignmentId };
+  }
+
+  /**
+   * Owner decision 18 Dec 2026: every business still waiting in pending_tl_check (from before the
+   * decision) goes through the new rules once: the automatic check if it now passes, else the field
+   * agent's visit proof, else a verification visit. A business that matches a permanent ban, or has
+   * no signed agreement, is left for a person. Writes nothing for a business it cannot move, so it
+   * is safe to run many times (at start-up and with the daily first-hire job).
+   */
+  async sweepTeamLeadChecks(): Promise<{ checked: number; verified: number; sentForVisit: number; left: number }> {
+    const rows = await this.prisma.business.findMany({
+      where: { verificationStatus: 'pending_tl_check', anonymisedAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, businessType: true, agreements: { take: 1, select: { id: true } } },
+    });
+    const tally = { checked: rows.length, verified: 0, sentForVisit: 0, left: 0 };
+    for (const row of rows) {
+      if (!row.agreements.length) {
+        tally.left += 1;
+        continue;
+      }
+      if (this.autoCheck && !isHouseholdBusiness(row.businessType)) {
+        const evaluated = await this.autoCheck.evaluate(row.id);
+        if (evaluated?.facts.banned) {
+          tally.left += 1;
+          continue;
+        }
+        if (evaluated?.result.passed) {
+          const outcome = await this.autoCheck.run(row.id, 'Team Lead check removed (owner, 18 Dec 2026)');
+          if (outcome.ran && outcome.passed) {
+            tally.verified += 1;
+            continue;
+          }
+        }
+      }
+      if (await this.verifyByFieldVisitIfReady(row.id, null)) tally.verified += 1;
+      else if (await this.sendForFieldVisit(row.id, null)) tally.sentForVisit += 1;
+      else tally.left += 1;
+    }
+    return tally;
+  }
+
+  /** Closes the Team Lead's open items about a business's check (verified by field visit, approved or rejected). */
+  private async closeBusinessCheckFlags(businessId: string, resolution: string, actor?: { id: string; role: string }) {
+    const open = await this.prisma.reviewFlag.findMany({
+      where: { subjectType: 'business', subjectId: businessId, kind: { in: [...BUSINESS_CHECK_FLAG_KINDS] }, status: 'open' },
+      select: { id: true },
+    });
+    for (const flag of open) {
+      if (actor) await this.reviewFlagService.resolve(flag.id, actor, { status: 'resolved', resolution }, { closedByOwnWork: true });
+      else await this.reviewFlagService.resolveAutomatically(flag.id, resolution);
+    }
   }
 
   /** A Team Lead (own team), Manager or CEO pauses a business: no matching and no new interviews. */
@@ -749,98 +762,46 @@ export class BusinessVerificationService {
       }
     }
 
-    if (business.documentsStatus === 'no_documents' && !override) {
-      const transition = await this.prisma.statusHistory.findFirst({
-        where: {
-          subjectType: 'business',
-          subjectId: businessId,
-          toStatus: 'pending_tl_check',
-        },
-        orderBy: { changedAt: 'desc' },
-      });
-      const answeredCall = transition
-        ? await this.prisma.callRecord.findFirst({
-            where: {
-              staffId: actorId,
-              subjectType: 'business',
-              subjectId: businessId,
-              direction: 'outbound',
-              purpose: 'verification',
-              answered: true,
-              startedAt: { gt: transition.changedAt },
-            },
-          })
-        : null;
-      if (!answeredCall) {
-        throw new BadRequestException(
-          'No-documents businesses require your answered verification call after the verification visit before approval',
-        );
-      }
-    }
-
-    // An in-person onboarded business already has its visit proof from registration;
-    // every other business needs the assigned verification visit.
-    let visitStaffId: string | null;
-    if (business.inPersonOnboardedAt && business.accountAgentId) {
-      visitStaffId = business.accountAgentId;
-    } else if (!isHouseholdBusiness(business.businessType) && business.autoCheckedAt) {
-      // 25 Nov (rev 211, B3): the automatic check sent it here; no field visit is needed. The account
-      // agent stays as it is (or the one the Team Lead names).
-      visitStaffId = business.accountAgentId;
-    } else {
-      const visit = await this.prisma.businessVisit.findFirst({
+    // Owner decision 18 Dec 2026: the Team Lead check is gone, so Approve (kept for a business still
+    // waiting in pending_tl_check) needs only the signed agreement. The no-documents answered call and
+    // the small-business steps (ID, address proof, video call) are no longer asked for. The account
+    // agent defaults to the agent who visited, as before.
+    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId } });
+    if (!agreement) throw new BadRequestException('A signed business agreement is required before approval');
+    let visitStaffId: string | null = business.accountAgentId;
+    if (!visitStaffId) {
+      const verificationVisit = await this.prisma.businessVisit.findFirst({
         where: {
           businessId,
           purpose: { in: [...VERIFICATION_VISIT_PURPOSES] },
           assignmentId: { not: null },
           ownerOtpRequestId: { not: null },
           selfieUrl: { not: null },
+          staff: { role: 'field_agent' },
         },
         orderBy: { visitedAt: 'desc' },
+        select: { staffId: true },
       });
-      if (!visit?.staffId) throw new BadRequestException('A completed verification visit by a field agent is required');
-      const completedAssignment = await this.prisma.visitAssignment.findFirst({
-        where: { id: visit.assignmentId!, status: 'done', visitId: visit.id, purpose: { in: [...VERIFICATION_VISIT_PURPOSES] } },
-      });
-      if (!completedAssignment) {
-        throw new BadRequestException('A completed verification visit by its assigned field agent is required');
-      }
-      visitStaffId = visit.staffId;
+      visitStaffId = verificationVisit?.staffId ?? (await findFieldAgentShopProof(this.prisma, business))?.staffId ?? null;
     }
-    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId } });
-    if (!agreement) throw new BadRequestException('A signed business agreement is required before approval');
-    // 25 Nov (rev 212, B9): a small business is approved only once the owner's ID, the photos, one
-    // business proof, the checked address proof and the Team Lead's video call are all in.
-    if (business.verificationPath === 'small_business' && !isHouseholdBusiness(business.businessType) && !override) {
-      const [check, photos] = await Promise.all([
-        this.prisma.businessOwnerCheck.findUnique({ where: { businessId } }),
-        this.prisma.businessOwnerPhoto.findMany({ where: { businessId }, select: { kind: true } }),
-      ]);
-      const shopKinds: string[] = allowedShopKinds(business);
-      const fieldVisit = Boolean(await findFieldVisitProof(this.prisma, businessId));
-      const missing = smallBusinessMissing({
-        fieldVisit,
-        ownerId: { method: check?.idMethod ?? null, type: check?.idType ?? null, result: check?.idResult ?? null, last4: null, failureReason: null },
-        businessProof: { given: Boolean(check?.businessProofKind) || validProofCount(business) >= 1, kind: check?.businessProofKind ?? null, fromProofs: validProofCount(business) >= 1 },
-        addressProof: { submitted: Boolean(check?.addressSubmittedAt), docType: check?.addressDocType ?? null, result: check?.addressResult ?? null },
-        videoCall: { done: Boolean(check?.videoCallDoneAt), at: null },
-        photos: {
-          selfie: fieldVisit || photos.some((p) => p.kind === 'owner_selfie'),
-          workspace: fieldVisit || photos.some((p) => shopKinds.includes(p.kind)),
-        },
-      });
-      if (missing.length) throw codedError(HttpStatus.BAD_REQUEST, 'SMALL_BUSINESS_CHECKS_MISSING', `Before approving this small business: ${missing.join(', ')}`, { missing });
-    }
-    const finalAccountAgentId = accountAgentId ?? visitStaffId;
-    if (finalAccountAgentId && (accountAgentId || finalAccountAgentId !== business.accountAgentId)) {
-      const accountAgent = await this.prisma.staff.findUnique({ where: { id: finalAccountAgentId } });
+    let finalAccountAgentId = accountAgentId ?? visitStaffId;
+    if (accountAgentId) {
+      const accountAgent = await this.prisma.staff.findUnique({ where: { id: accountAgentId } });
       if (!accountAgent) throw new NotFoundException('Account agent not found');
       // A Team Lead who names a different account agent picks one from their own team (L1).
-      if (accountAgentId) await this.assertTeamLeadPicksOwnAgent(actor, accountAgent.id);
+      await this.assertTeamLeadPicksOwnAgent(actor, accountAgent.id);
       if (accountAgent.city !== business.city) {
         throw new BadRequestException('The account agent must work in the business city');
       }
       this.assertAvailableFieldAgent(accountAgent, this.clock.now());
+    } else if (finalAccountAgentId && finalAccountAgentId !== business.accountAgentId) {
+      // 18 Dec 2026: the visiting agent becomes the account agent only when he can take it (active, unlocked,
+      // same city); otherwise the business keeps the account agent it has, and Approve still goes through.
+      const visitor = await this.prisma.staff.findUnique({ where: { id: finalAccountAgentId } });
+      const now = this.clock.now();
+      if (!visitor || visitor.city !== business.city || visitor.role !== 'field_agent' || visitor.status !== 'active' || this.isLocked(visitor, now)) {
+        finalAccountAgentId = business.accountAgentId;
+      }
     }
 
     const now = this.clock.now();
@@ -861,39 +822,17 @@ export class BusinessVerificationService {
         fromStatus: 'pending_tl_check',
         toStatus: 'verified',
         changedByStaffId: actorId,
-        reason: override ? 'Business verification approved by the CEO without the Team Lead checks (override)' : 'Business verification approved',
+        reason: override ? 'Business verification approved by the CEO (override)' : 'Business verification approved',
         changedAt: now,
       });
       return row;
     });
 
-    await this.closeAutoCheckFlag(businessId, { id: actorId, role: actor.role }, override ? 'The CEO approved the business without the Team Lead checks (override, reason in the audit log)' : 'Team Lead checked the reasons and approved the business');
-    if (business.inPersonOnboardedAt) {
-      const reviewFlag = await this.prisma.reviewFlag.findFirst({
-        where: { subjectType: 'business', subjectId: businessId, kind: 'in_person_onboarding_review', status: 'open' },
-      });
-      if (reviewFlag) {
-        await this.reviewFlagService.resolve(
-          reviewFlag.id,
-          { id: actorId, role: actor.role },
-          { status: 'resolved', resolution: 'Team Lead reviewed the in-person onboarding and approved it' },
-          { closedByOwnWork: true },
-        );
-      }
-    }
-    if (business.documentsStatus === 'no_documents') {
-      const flag = await this.prisma.reviewFlag.findFirst({
-        where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
-      });
-      if (flag) {
-        await this.reviewFlagService.resolve(
-          flag.id,
-          { id: actorId, role: actor.role },
-          { status: 'resolved', resolution: override ? 'The CEO approved without the verification call (override, reason in the audit log)' : 'Business verification approved after answered verification call' },
-          { closedByOwnWork: true },
-        );
-      }
-    }
+    await this.closeBusinessCheckFlags(
+      businessId,
+      override ? 'The CEO approved the business (override, reason in the audit log)' : 'The business was approved',
+      { id: actorId, role: actor.role },
+    );
     await this.auditService.log({
       actorId,
       action: 'business.verification_approved',
@@ -910,10 +849,6 @@ export class BusinessVerificationService {
         ...(override
           ? {
               ceoOverride: true,
-              overrideSkipped: [
-                ...(business.documentsStatus === 'no_documents' ? ['verification_call'] : []),
-                ...(business.verificationPath === 'small_business' ? ['small_business_checks'] : []),
-              ],
               verifiedByCeo: override.verified.map((v) => CEO_OVERRIDE_CHECKS[v]),
             }
           : {}),
@@ -937,15 +872,6 @@ export class BusinessVerificationService {
     // Customer app notification (Agent C).
     await this.customerNotifications?.businessApproved(businessId);
     return updated;
-  }
-
-  /** The open "automatic check failed" item is answered by the Team Lead's approve or reject. */
-  private async closeAutoCheckFlag(businessId: string, actor: { id: string; role: string }, resolution: string) {
-    const flag = await this.prisma.reviewFlag.findFirst({
-      where: { subjectType: 'business', subjectId: businessId, kind: AUTO_CHECK_FLAG, status: 'open' },
-      select: { id: true },
-    });
-    if (flag) await this.reviewFlagService.resolve(flag.id, actor, { status: 'resolved', resolution }, { closedByOwnWork: true });
   }
 
   async reject(businessId: string, actorId: string, reason: string) {
@@ -985,7 +911,7 @@ export class BusinessVerificationService {
       reason: trimmedReason,
       city: business.city,
     });
-    await this.closeAutoCheckFlag(businessId, { id: actorId, role: actor.role }, `Team Lead rejected the business: ${trimmedReason}`);
+    await this.closeBusinessCheckFlags(businessId, `The business was rejected: ${trimmedReason}`, { id: actorId, role: actor.role });
     return updated;
   }
 

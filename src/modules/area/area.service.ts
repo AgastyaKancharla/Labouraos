@@ -149,9 +149,12 @@ export class AreaService {
     if (name.length < 2 || name.length > 60) throw new BadRequestException('Area name must be 2 to 60 characters');
     let created;
     try {
-      // No centre point yet (the CEO or a Manager can add one in Areas); the form keeps its own pin.
+      // Owner, 18 Dec 2026: "set pin is not working … it is giving a full glitch". A new area takes the centre of the
+      // listed areas with the same PIN code, so the form places the pin itself and no agent has to find it on a map.
+      // With no PIN code (or none like it on the list) it has no centre yet: the form keeps its own pin.
+      const centre = pincode ? await this.centreOfPincode(pincode) : null;
       created = await this.prisma.area.create({
-        data: { name, nameKey: areaNameKey(name), pincode: pincode ?? null, latitude: null, longitude: null, active: true, createdByStaffId: actor.id, updatedByStaffId: actor.id },
+        data: { name, nameKey: areaNameKey(name), pincode: pincode ?? null, latitude: centre?.latitude ?? null, longitude: centre?.longitude ?? null, active: true, createdByStaffId: actor.id, updatedByStaffId: actor.id },
       });
     } catch (e) {
       // Added by someone else a moment ago: use that one.
@@ -168,6 +171,22 @@ export class AreaService {
       after: { name: created.name, pincode: created.pincode, from: 'form', role: actor.role },
     });
     return { name: created.name, pincode: created.pincode ?? '', latitude: created.latitude ?? 0, longitude: created.longitude ?? 0 };
+  }
+
+  /** The middle of the listed areas (with a centre) that share this PIN code, or null when there are none. */
+  private async centreOfPincode(pincode: string): Promise<{ latitude: number; longitude: number } | null> {
+    const rows = await this.prisma.area.findMany({
+      // Only areas still on the list (a switched-off or merged area keeps its old point).
+      where: { pincode, active: true, latitude: { not: null }, longitude: { not: null } },
+      select: { latitude: true, longitude: true },
+    });
+    const points = rows.filter((r) => r.latitude !== null && r.longitude !== null && (r.latitude !== 0 || r.longitude !== 0));
+    if (points.length === 0) return null;
+    const round = (n: number) => Math.round(n * 1e6) / 1e6;
+    return {
+      latitude: round(points.reduce((sum, r) => sum + (r.latitude as number), 0) / points.length),
+      longitude: round(points.reduce((sum, r) => sum + (r.longitude as number), 0) / points.length),
+    };
   }
 
   async create(actor: AreaActor, input: AreaInput) {

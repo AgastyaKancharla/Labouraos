@@ -1,6 +1,6 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
-import { botDetailsOf, type BotDetails } from './whatsapp-bot';
+import { START_WHEN_LABEL, botDetailsOf, type BotDetails } from './whatsapp-bot';
 import { shownNumber } from '../../common/phone/shown-number';
 
 /**
@@ -72,12 +72,26 @@ export async function loadAgentWaiting(prisma: PrismaService, staffId: string, n
   return { waiting: rows.filter((r) => !offShift(r)), waitingForYou: rows.filter(offShift) };
 }
 
-/** "Job · cook · JP Nagar" or "Staff · Sri Foods · 3 cooks · JP Nagar", from the bot's answers. */
+/**
+ * "Job · Ravi · Car wash · Age 24 · Stays in HSR · Work in Koramangala · Start: This week" or
+ * "Staff · Meena · Sri Foods · 3 cooks · JP Nagar", from the bot's answers (details bot v2, owner, 18 Dec 2026).
+ */
 export function botSummaryOf(botAnswers: unknown, botDoneAt: Date | null): { lookingFor: BotDetails['lookingFor']; botSummary: string | null } {
   const d = botDetailsOf(botAnswers, botDoneAt);
   if (!d) return { lookingFor: null, botSummary: null };
   const kind = d.lookingFor === 'job' ? 'Job' : d.lookingFor === 'staff' ? 'Staff' : null;
-  const parts = [kind, d.name, d.workOrBusiness, d.staffNeeded, d.area].filter((v): v is string => Boolean(v));
+  const parts = [
+    kind,
+    d.name,
+    d.workOrBusiness,
+    d.age ? `Age ${d.age}` : null,
+    d.staffNeeded,
+    d.area,
+    d.stayArea ? `Stays in ${d.stayArea}` : null,
+    d.workArea ? `Work in ${d.workArea}` : null,
+    d.startWhen ? `Start: ${START_WHEN_LABEL[d.startWhen]}` : d.startText ? `Start: ${d.startText}` : null,
+    d.ended === 'call_me' ? 'Wants a call' : d.ended === 'under_age' ? 'Under 18' : null,
+  ].filter((v): v is string => Boolean(v));
   return { lookingFor: d.lookingFor, botSummary: parts.join(' · ') || null };
 }
 

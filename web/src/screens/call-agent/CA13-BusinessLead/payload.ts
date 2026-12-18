@@ -63,6 +63,11 @@ export interface BusinessForm {
   /** 25 Nov (rev 211, B1): the business runs from the owner's home (not a household hiring help). */
   runsFromHome?: boolean;
   staff: StaffRow[];
+  /**
+   * Owner, 19 Dec 2026: the agent picks the fee plan on the call; the owner's link only asks him to pay.
+   * 'starter' = ₹499, the first person, no replacement (company default); 'guarantee' = the percentage with the guarantee.
+   */
+  firstHirePlan?: 'starter' | 'guarantee';
 }
 
 export const EMPTY_PLACE: PlaceState = { area: '', pincode: '', latitude: null, longitude: null };
@@ -120,6 +125,7 @@ export const EMPTY_BUSINESS: BusinessForm = {
   mapsLink: '',
   runsFromHome: false,
   staff: [],
+  firstHirePlan: 'starter',
 };
 
 /** 25 Nov (rev 211, B2): how many of the 3 proofs the form has (GST, a licence number, a Maps link). Fewer than 2 → small-business checks. */
@@ -191,6 +197,7 @@ export function businessBody(
   const docs = household || form.noDocuments;
   const address = [form.shopNumber, form.street, form.landmark, form.place.area, form.place.pincode].map((s) => s.trim()).filter(Boolean).join(', ');
   return {
+    firstHirePlan: form.firstHirePlan ?? 'starter',
     name: form.boardName.trim(),
     ...(household
       ? { familyName: form.familyName.trim() }

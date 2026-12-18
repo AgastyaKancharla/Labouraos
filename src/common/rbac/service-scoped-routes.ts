@@ -55,6 +55,22 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/complaints/complaints.e2e.spec.ts',
     proof: "// complaints reroute: another team's complaint is 404",
   },
+  // ---------------------------------------------------------------- "Call back later" leads (owner, 19 Dec 2026)
+  'CallbackLeadController.update': {
+    reason: "A call agent changes only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead, a closed one or an unknown id is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead update: another agent's lead is 404",
+  },
+  'CallbackLeadController.done': {
+    reason: "A call agent closes only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead done: another agent's lead is 404",
+  },
+  'CallbackLeadController.drop': {
+    reason: "A call agent drops only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead drop: another agent's lead is 404",
+  },
   // ---------------------------------------------------------------- WhatsApp conversations and partner leads (rev 202, 21 Nov)
   'WhatsAppInboxController.thread': {
     reason: "A call agent reads only conversations assigned to him; a Team Lead or Manager their team's and the unassigned ones (WhatsAppInboxService.visibleWhere); anything else is 404.",
@@ -65,6 +81,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "Same visibility as the thread (WhatsAppInboxService.load); only the agent it is assigned to clears the unread count, anyone else gets it unchanged.",
     test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',
     proof: "// WhatsApp v2 read: another agent's conversation is 404",
+  },
+  'WhatsAppLabelsController.setLabel': {
+    reason: "Labels Paid / Vacancy / Future: the same visibility and write rule as a reply (WhatsAppInboxService.setLabel -> load + assertCanAct); another agent's or another team's chat is 404, an unassigned one 403 for a call agent.",
+    test: 'modules/whatsapp-inbox/whatsapp-quick-replies-labels.e2e.spec.ts',
+    proof: "// WhatsApp labels: another agent's conversation is 404",
   },
   'WhatsAppInboxController.typing': {
     reason: 'Same visibility and write rule as the reply, and the assigned agent only (WhatsAppInboxService.typing).',
@@ -81,10 +102,20 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: '// WhatsApp media: another agent cannot open a voice note or photo in this conversation (404)',
   },
+  'WhatsAppMediaController.send': {
+    reason: "Sending a photo, voice note or file: the same visibility and write rule as the text reply (WhatsAppInboxService.writableConversation = load + assertCanAct); another agent's or another team's chat is 404 and an unassigned one an agent can see is 403 NOT_YOURS, before anything is kept or sent.",
+    test: 'modules/whatsapp-inbox/whatsapp-media-send.e2e.spec.ts',
+    proof: "// WhatsApp media send: another agent's or another team's conversation is refused",
+  },
   'WhatsAppInboxController.reply': {
     reason: 'Same visibility as the thread, and only the agent it is assigned to (or a Team Lead / Manager over him) writes in it.',
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp reply: another agent's conversation is 404",
+  },
+  'WhatsAppInboxController.search': {
+    reason: "Search inside a chat (18 Dec 2026) loads the conversation with the same visibility as the thread (WhatsAppInboxService.searchMessages -> load) and searches only that chat's messages; another agent's or another team's is 404.",
+    test: 'modules/whatsapp-inbox/whatsapp-reply-search.e2e.spec.ts',
+    proof: "// WhatsApp search: another agent's conversation is 404",
   },
   'WhatsAppInboxController.template': {
     reason: 'Same visibility and write rule as the reply (WhatsAppInboxService.load + assertCanAct).',
@@ -843,6 +874,12 @@ export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
     reason: "A Team Lead or Manager gives a conversation only to an active call agent under them (WhatsAppInboxService.reassign).",
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp assign body:staffId: a Team Lead cannot hand it to another team's agent (403)",
+  },
+  // 18 Dec 2026: a reply may quote only a message of the same chat (quotedProviderId), else 400 before anything is sent.
+  'WhatsAppInboxController.reply body:replyToMessageId': {
+    reason: "The quoted message is looked up only inside the conversation already loaded with the thread's visibility and write rule (quotedProviderId); a message of any other chat is 400 and nothing is sent.",
+    test: 'modules/whatsapp-inbox/whatsapp-reply-search.e2e.spec.ts',
+    proof: '// WhatsApp reply body:replyToMessageId: a message of another chat is refused (400) and never quoted',
   },
   'ReferralLeadStaffController.assign body:staffId': {
     reason: "A Team Lead or Manager gives a partner lead only to an active call agent under them (ReferralLeadService.assign).",

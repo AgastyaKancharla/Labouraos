@@ -1,3 +1,4 @@
+import { numberCheckOff } from '../../common/number-proof/no-code-proof';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -94,10 +95,10 @@ export class TeamLeadRecordsService {
       partnersPaid,
       partnersNotPaid,
     ] = await Promise.all([
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, phoneVerified: true }] } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, ...verifiedIfChecked() }] } }),
       this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, status: { in: NOT_PAID_STATUSES } }] } }),
       this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { paymentReceivedAt: r }] } }),
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, phoneVerified: true, paymentReceivedAt: { not: null } }] } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, ...verifiedIfChecked(), paymentReceivedAt: { not: null } }] } }),
       this.prisma.interview.findMany({ where: { AND: [w.interview, { slotStartsAt: r, status: { in: ['completed', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
       this.prisma.interview.findMany({ where: { AND: [w.interview, { offerSentAt: r, status: { in: OFFER_STATUSES } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
       this.prisma.interview.findMany({ where: { AND: [w.interview, { offerSentAt: r, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
@@ -148,4 +149,9 @@ export class TeamLeadRecordsService {
       },
     };
   }
+}
+
+/** A saved number counts as a registration: only a verified one while numbers are checked; every one with NUMBER_CHECK=off (owner, 18 Dec 2026). */
+function verifiedIfChecked(): { phoneVerified?: true } {
+  return numberCheckOff() ? {} : { phoneVerified: true };
 }

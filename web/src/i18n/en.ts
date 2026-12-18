@@ -5,6 +5,7 @@ import { payslipEn } from '../screens/call-agent/CA14g-Payslip/i18n';
 import { attendanceEn } from '../attendance/i18n';
 import { phoneEn } from '../phone/i18n';
 import { callTabEn } from '../screens/call-agent/CA19-Call/i18n';
+import { callbackLeadsEn } from '../screens/call-agent/_callback/i18n';
 import { workerLeftEn } from '../claims/i18n';
 import { registrationEn } from './registration';
 import { staffAccessEn } from './staffAccess';
@@ -24,10 +25,14 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
+import { waReplySearchEn } from './waReplySearch';
+import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
+import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
+import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
@@ -59,6 +64,7 @@ export const en = {
   "bell.empty.info": "Nothing new.",
   "bell.open": "Open",
   "bell.gotIt": "Got it",
+  "bell.needsYou": "Needs you",
   "bell.done": "Done",
   "bell.doneWhy": "Why is it done?",
   "bell.reason.handled": "I handled it",
@@ -455,6 +461,7 @@ export const en = {
   "form.select.useTyped": "Use “{text}” (new)",
   "form.select.addTrade": "+ Add trade “{text}”",
   "form.select.addArea": "+ Add area “{text}”",
+  "form.select.addBusinessType": "+ Add type “{text}”",
   "form.select.adding": "Adding…",
   "auth.signIn.title": "Staff sign in",
   "auth.staffCode": "Staff code",
@@ -530,6 +537,7 @@ export const en = {
   "cc.gstLedger": "Ledger ready for export",
   "cc.noMoneyYet": "No money has been received in this period yet.",
   "nav.commandCenter": "Command Center",
+  "nav.whoIsDoingWhat": "Who's doing what",
   "nav.reports": "Reports",
   "nav.jobSeekers": "Job Seekers",
   "nav.referrals": "Referrals",
@@ -819,6 +827,8 @@ export const en = {
   ...callAgentEn,
   ...whatsappEn,
   ...waFirst25En,
+  ...waReplySearchEn,
+  ...waQuickLabelsEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,
@@ -826,11 +836,14 @@ export const en = {
   ...attendanceEn,
   ...phoneEn,
   ...callTabEn,
+  ...callbackLeadsEn,
   ...workerLeftEn,
   ...consoleListsEn,
   ...matchmakerEn,
+  ...vacancyBoardEn,
   ...myQualityEn,
   ...statementEn,
+  ...waMediaEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

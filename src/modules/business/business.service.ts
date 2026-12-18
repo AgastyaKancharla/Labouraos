@@ -24,6 +24,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { saveFirstHireChoice } from '../first-hire/first-hire-choice';
 import { OtpService } from '../../common/otp/otp.service';
 import { clearDraftAfterSubmit, consumeDraftPhoneCheck, draftPhoneCheckHolds } from '../registration-draft/registration-draft.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -61,6 +62,7 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { ownerVisitOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { MapsLinkService } from '../maps-link/maps-link.service';
 import { isHouseholdBusiness } from './business-auto-check.service';
+import { quickOnboardingOn } from './quick-onboarding';
 import { proofFormatError } from './business-proofs';
 import { parseOtherLicences } from './other-licences';
 
@@ -274,6 +276,11 @@ export class BusinessService {
    * agent, no visit or selfie, no branches (each needs its own OTP) and lead
    * channel "laboura_app" (customer app proposal 2.2, 5.3).
    */
+  /** Owner, 19 Dec 2026: the fee plan the agent picked on the form, saved with the business (the link never asks the owner). */
+  async setFirstHirePlanFromForm(businessId: string, plan: unknown, actorId: string): Promise<void> {
+    await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
+  }
+
   async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
@@ -686,6 +693,7 @@ export class BusinessService {
         branchIds.set(branch.name.trim(), savedBranch.id);
       }
       const draftVacancies: Array<{ code: string; headcount: number }> = [];
+      const openOnSave = Boolean(staff) && quickOnboardingOn();
       for (const row of dto.staffNeededRows ?? []) {
         const vacancyCode = await this.idService.generateCode('vacancy');
         const namedBranch = row.branchName?.trim()
@@ -698,7 +706,16 @@ export class BusinessService {
         const vacancy = await tx.vacancy.create({ data: {
           code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: staffId,
           branchId,
-          tradeSkill: row.trade.trim(), headcount: row.headcount, status: 'draft',
+          tradeSkill: row.trade.trim(), headcount: row.headcount,
+          // Owner, 19 Dec 2026: "What do you mean by draft? … no OTP, so that should not be there". A vacancy the agent
+          // adds on the form with the owner on the call (or in his shop) is open at once; only the customer app's own
+          // vacancies still wait as drafts.
+          status: openOnSave ? 'open' : 'draft',
+          confirmedAt: openOnSave ? this.clock.now() : null,
+          confirmationMethod: openOnSave ? 'agent_form' : null,
+          confirmedByName: openOnSave ? dto.contactPersonName?.trim() || null : null,
+          confirmedByRole: openOnSave ? dto.contactPersonRole?.trim() || null : null,
+          confirmationRecordedByStaffId: openOnSave ? staffId : null,
           salaryMinPaise: row.salaryMinPaise, salaryMaxPaise: row.salaryMaxPaise,
           salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly',
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
@@ -744,7 +761,7 @@ export class BusinessService {
     for (const vacancy of created.draftVacancies) {
       await this.auditService.log({
         actorId: auditActorId, action: 'business.staff_need_draft_created', entityType: 'vacancy', entityCode: vacancy.code,
-        after: { businessCode: business.code, headcount: vacancy.headcount, status: 'draft' },
+        after: { businessCode: business.code, headcount: vacancy.headcount, status: staff && quickOnboardingOn() ? 'open' : 'draft' },
         changedFields: ['tradeSkill', 'headcount', 'salaryMinPaise', 'salaryMaxPaise', 'shift', 'startDate', 'status', 'latitude', 'longitude'],
         city,
       });
@@ -885,9 +902,9 @@ export class BusinessService {
       changedFields: ['storefrontPhotoPath', 'storefrontPhotoHash', 'storefrontPhotoLive'],
       city: business.city,
     });
-    // The storefront photo may be the last piece of an in-person onboarding.
+    // The storefront photo may be the last piece of an in-person onboarding (verified by the field visit, 18 Dec 2026).
     const onboarding = await this.verificationService.advanceToPendingTlCheckIfReady(business.id, actorId);
-    if (onboarding && 'inPersonOnboardedAt' in onboarding) {
+    if (onboarding) {
       return this.prisma.business.findUniqueOrThrow({ where: { id: business.id } });
     }
     return updated;

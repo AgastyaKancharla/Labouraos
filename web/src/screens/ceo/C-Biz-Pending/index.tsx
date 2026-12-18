@@ -37,10 +37,10 @@ interface Row {
 }
 
 const WAITING = {
-  visit: 'Needs a verification visit (household)',
+  visit: 'Needs a field agent’s verification visit',
   agreement: 'Agreement and owner photos not done yet',
   auto_check: 'Signed: the automatic check runs once the owner photos and proofs are in',
-  tl_review: 'Team Lead check',
+  tl_review: 'Left from the old Team Lead check',
 };
 
 export default function BusinessesWaiting() {
@@ -153,7 +153,7 @@ export default function BusinessesWaiting() {
             </div>
           )}
           <div className="ceo-note" style={{ padding: '10px 16px' }}>
-            No candidate is shown until the business is verified: automatically after the agreement (owner photos, 2 proofs, location), or by the Team Lead when anything is missing. Households keep the visit and the Team Lead check.
+            No candidate is shown until the business is verified: automatically after the agreement (owner photos, 2 proofs, location), or by a field agent’s visit at the shop (GPS, live photos) with the signed agreement. There is no Team Lead check any more (owner, 18 Dec 2026).
           </div>
         </Card>
       )}

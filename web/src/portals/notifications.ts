@@ -5,7 +5,8 @@ import { useT } from '../i18n/I18nProvider';
 import { api } from '../lib/api/client';
 import { formatDateTimeIST } from '../lib/format/date';
 import { useLiveEvent } from '../lib/live/liveChannel';
-import type { PortalKey } from './index';
+import { useCeoNeedsYou, type NeedLevel } from '../screens/ceo/_kit/needsYou';
+import { portalByKey, screenPath, type PortalKey } from './index';
 
 /**
  * Items for the notification bell in the top bar (designs: "Notifications ·
@@ -34,6 +35,13 @@ export interface NotificationItem {
   kind?: string;
   /** Not yet seen (bold). */
   unseen?: boolean;
+  /**
+   * 18 Dec 2026: a CEO "Needs you" row (moved here from the top of the Command Center): a live count, not a stored
+   * notification, so it has no Done; it goes away by itself when its count reaches zero. Shown above the To-dos.
+   */
+  pinned?: boolean;
+  /** For a pinned row: how urgent (red, amber, grey), shown as the dot's colour. */
+  level?: NeedLevel;
 }
 
 /** One notification as the API sends it. */
@@ -103,6 +111,33 @@ export function toBellItems(data: NotificationBellData | undefined, doneBy: (nam
   return [...open, ...done];
 }
 
+/** The CEO's "Needs you" rows as bell items: pinned, To-do, each opening the CEO screen that handles it. */
+export function toNeedsYouItems(rows: { key: string; level: NeedLevel; text: string; screen: string }[]): NotificationItem[] {
+  if (rows.length === 0) return [];
+  const ceo = portalByKey('ceo');
+  return rows.map((row) => ({
+    id: `needs-you-${row.key}`,
+    title: row.text,
+    to: screenPath(ceo, row.screen),
+    state: 'open',
+    category: 'todo',
+    action: null,
+    // Its own kind each, so three rows never fold into "and 2 more like it".
+    kind: `needs-you-${row.key}`,
+    pinned: true,
+    level: row.level,
+  }));
+}
+
+/**
+ * How many "Needs you" rows add to the red badge: one per row, except a row whose work the bell already counts
+ * one by one (an open notification of a kind it covers, e.g. a `refund_needs_ceo` bell for "refunds waiting").
+ */
+export function needsYouBadge(rows: { covers: string[] }[], data: NotificationBellData | undefined): number {
+  const open = new Set((data?.latest ?? []).filter((n) => n.status === 'open' && (n.category ?? 'todo') === 'todo').map((n) => n.kind));
+  return rows.filter((row) => !row.covers.some((kind) => open.has(kind))).length;
+}
+
 /** `GET /notifications/bell`, shared by the top-bar bell and the Home notifications block. */
 export function useBellQuery(portal: PortalKey) {
   const signedIn = sessionStore.token() !== null;
@@ -147,10 +182,14 @@ export function usePortalNotifications(portal: PortalKey): {
   const onOpen = useCallback(() => {
     if (unseen > 0) mutate();
   }, [unseen, mutate]);
+  // 18 Dec 2026 (owner): the CEO's "Needs you" lives in the bell, above the To-dos.
+  const needs = useCeoNeedsYou(portal === 'ceo' && enabled);
+  const pinned = toNeedsYouItems(needs.rows);
+  const extra = needsYouBadge(needs.rows, bell.data);
   return {
-    items: toBellItems(bell.data, (name) => (name ? t('common.notificationDoneBy', { name }) : t('common.notificationClearedItself'))),
-    count: bell.data?.badgeCount ?? bell.data?.openCount ?? 0,
-    totals: bell.data?.todoCount !== undefined && bell.data?.infoCount !== undefined ? { todo: bell.data.todoCount, info: bell.data.infoCount } : undefined,
+    items: [...pinned, ...toBellItems(bell.data, (name) => (name ? t('common.notificationDoneBy', { name }) : t('common.notificationClearedItself')))],
+    count: (bell.data?.badgeCount ?? bell.data?.openCount ?? 0) + extra,
+    totals: bell.data?.todoCount !== undefined && bell.data?.infoCount !== undefined ? { todo: bell.data.todoCount + extra, info: bell.data.infoCount } : undefined,
     onOpen: enabled ? onOpen : undefined,
     onDone: enabled ? (id: string, reason?: DoneReason) => done.mutate({ id, reason }) : undefined,
   };

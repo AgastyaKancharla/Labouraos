@@ -124,7 +124,26 @@ describe('Team Lead home (T-Home)', () => {
     expect(screen.getByText('Short by 2')).toBeInTheDocument();
     expect(screen.getByText('Emergency leave')).toBeInTheDocument();
     expect(await screen.findByText('JS-00190 · Prakash')).toBeInTheDocument();
-    expect(screen.getByText(/1 paid job seekers with no interview booked 10\+ days after paying/)).toBeInTheDocument();
+    expect(screen.getByText(/1 job seekers with no interview booked 10\+ days into their 30 days/)).toBeInTheDocument();
+  });
+
+  it("18 Dec 2026: today's tiles open their lists; the no-interview list opens each job seeker and shows past the first 10", async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ jobSeekerId: `j${i}`, code: `JS-${String(200 + i).padStart(5, '0')}`, firstName: `Name${i}`, trade: 'Driver', daysSincePaid: 12, daysLeftOnGuarantee: 18, registeredBy: sneha }));
+    mockApi({
+      ...homeRoutes,
+      'GET /team-lead/today': { asOf: NOW.toISOString(), totals: { calls: 153, registered: 13, paid: 6, visits: 10, businesses: 3, interviews: 4 }, agents: [] },
+      'GET /growth/days-to-first-interview': { total: 12, rows },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
+    expect(await screen.findByRole('link', { name: /Calls today/ })).toHaveAttribute('href', '/team-lead/reports');
+    expect(screen.getByRole('link', { name: /Shop visits today/ })).toHaveAttribute('href', '/team-lead/visits');
+    expect(screen.getByRole('link', { name: /Interviews today/ })).toHaveAttribute('href', '/team-lead/interviews');
+    expect(await screen.findByRole('link', { name: 'JS-00200 · Name0' })).toHaveAttribute('href', '/team-lead/job-seekers/j0');
+    expect(screen.getByRole('columnheader', { name: 'Days into the 30' })).toBeInTheDocument();
+    expect(screen.queryByText('JS-00211 · Name11')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
+    expect(screen.getByText('JS-00211 · Name11')).toBeInTheDocument();
   });
 
   const homeRoutes = {
@@ -866,6 +885,29 @@ describe('Work list (T-Work), 22 Nov', () => {
     await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Remind the agent' }));
     await waitFor(() => expect(api.calls('POST /team-lead/remind')).toHaveLength(1));
     expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', text: expect.stringContaining('BZ-00005') });
+  });
+});
+
+describe('Work list (T-Work): 18 Dec 2026', () => {
+  it('opens each job seeker from the refund and no-interview lists; the days are counted into his 30 days', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/work': { summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 0, resultsOverdue: 0 }, stuck: [], interviews: [], businesses: [], fieldAgents: [] },
+      'GET /close-to-refund': { rows: [{ kind: 'job_seeker', id: 'j7', code: 'JS-00007', name: 'Harish Kumar', trade: 'Cook', daysLeft: 4, agent: { id: 'ca-3', name: 'Sneha K' } }] },
+      'GET /growth/days-to-first-interview': { total: 1, rows: [{ jobSeekerId: 'j8', code: 'JS-00008', firstName: 'Prakash', trade: 'Driver', daysSincePaid: 12, daysLeftOnGuarantee: 18, registeredBy: { id: 'ca-3', name: 'Sneha K' } }] },
+      'GET /growth/shortage-tasks': [],
+      'GET /profile-stuck/list': { rows: [] },
+      'POST /team-lead/remind': { ok: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
+    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/job-seekers/j7');
+    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/job-seekers/j8');
+    expect(screen.getByText('No interview 10+ days into the 30 days')).toBeInTheDocument();
+    const n2Row = screen.getByRole('link', { name: 'JS-00008 · Prakash' }).closest('tr')!;
+    await userEvent.click(within(n2Row).getByRole('button', { name: 'Remind the agent' }));
+    await waitFor(() => expect(api.calls('POST /team-lead/remind')).toHaveLength(1));
+    expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j8', text: '10+ days into the 30 days, no interview booked yet — find a match today' });
   });
 });
 

@@ -6,6 +6,7 @@ import { recordJobRun } from './job-run-recorder';
 import { PlacementService } from '../modules/placement/placement.service';
 import { dailyInIndia } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
+import { BusinessVerificationService } from '../modules/business/business-verification.service';
 
 /**
  * Every job shares one queue (see job-queue.ts).
@@ -27,6 +28,8 @@ export class FirstHireDailyJob implements OnModuleInit, OnModuleDestroy {
     private readonly placementService: PlacementService,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
+    /** 18 Dec 2026 (owner: no Team Lead check of a business): the daily sweep of businesses left in pending_tl_check. */
+    @Optional() private readonly businessVerification?: BusinessVerificationService,
   ) {}
 
   getQueue(): Queue {
@@ -83,7 +86,21 @@ export class FirstHireDailyJob implements OnModuleInit, OnModuleDestroy {
     await this.placementService.syncVacancies?.(undefined, now);
     // 1 Dec 2026: the ₹499 first hire refunded when no one was selected in 15 days (daily, same run).
     const firstHireRefunds = await this.placementService.queueFirstHireRefunds(now);
+    // 18 Dec 2026 (owner): a business still waiting for the removed Team Lead check is verified by its
+    // field agent's visit proof, or sent for a verification visit (idempotent; nothing to do is a no-op).
+    await this.sweepBusinessChecks();
     return { firstHireRefunds, firstHiresRecorded };
+  }
+
+  /** The pending_tl_check sweep (BusinessVerificationService.sweepTeamLeadChecks); a failure never stops the job. */
+  async sweepBusinessChecks(): Promise<void> {
+    if (!this.businessVerification) return;
+    try {
+      const tally = await this.businessVerification.sweepTeamLeadChecks();
+      if (tally.checked) this.logger.log(`Businesses waiting for the old Team Lead check: ${JSON.stringify(tally)}`);
+    } catch (error: unknown) {
+      this.logger.error(`Business check sweep failed: ${String(error)}`);
+    }
   }
 
   async onModuleInit(): Promise<void> {
@@ -96,7 +113,9 @@ export class FirstHireDailyJob implements OnModuleInit, OnModuleDestroy {
       .then(() => this.placementService.correctPaidOutsideFirstHireAmounts?.())
       .then(() => this.placementService.issueMissingFirstHireInvoices?.())
       .then(() => this.placementService.syncVacancies?.())
-      .catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
+      .catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`))
+      // 18 Dec 2026 (owner): once at start, the businesses left in pending_tl_check (see sweepBusinessChecks).
+      .then(() => this.sweepBusinessChecks());
     await startScheduledJob({
       name: FIRST_HIRE_DAILY_SWEEP,
       handler: this.handle,

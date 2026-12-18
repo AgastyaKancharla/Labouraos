@@ -10,6 +10,8 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.overview',
       items: [
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
+        // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
+        { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
       ],
     },
@@ -21,6 +23,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Businesses', label: 'nav.businesses', icon: 'businesses' },
         { screen: 'C-AppSignups', label: 'nav.appSignups', icon: 'pipeline' },
         { screen: 'C-Vacancies', label: 'nav.vacancies', icon: 'vacancies' },
+        { screen: 'CA-Vacancies', label: 'nav.openVacancies', icon: 'vacancies' },
         { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews', badge: { tone: 'cyan', source: 'interviews-today' } },
         { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
       ],
@@ -58,6 +61,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
+        { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
@@ -140,6 +144,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
+        { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
@@ -192,6 +197,7 @@ export const teamLeadSidebar: SidebarConfig = {
         { screen: 'C-Businesses', label: 'nav.businesses', icon: 'businesses' },
         { screen: 'C-Referrals', label: 'nav.referrals', icon: 'referrals' },
         { screen: 'C-Vacancies', label: 'nav.vacancies', icon: 'vacancies' },
+        { screen: 'CA-Vacancies', label: 'nav.openVacancies', icon: 'vacancies' },
         { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews' },
         { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
       ],
@@ -229,6 +235,8 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyJobSeekers', label: 'screen.CA-MyJobSeekers', icon: 'jobSeekers' },
         { screen: 'CA-MyBusinesses', label: 'screen.CA-MyBusinesses', icon: 'businesses' },
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
+        // 18 Dec 2026 (owner): every open vacancy with a place left, so an agent can close a job seeker in one call.
+        { screen: 'CA-Vacancies', label: 'screen.CA-Vacancies', icon: 'vacancies' },
         // 12 Dec 2026: the matchmaker's lists. Shown only on the matchmaker lane (the server refuses the supply lane, 403).
         { screen: 'CA20-Matchmaker', label: 'screen.CA20-Matchmaker', icon: 'interviews', onlyForLane: 'matchmaker' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },

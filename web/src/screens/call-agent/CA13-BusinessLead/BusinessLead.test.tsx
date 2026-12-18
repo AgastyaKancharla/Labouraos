@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -246,7 +246,7 @@ describe('Register a new business (CA13)', () => {
     expect(noDocs).not.toHaveProperty('gstNumber');
   });
 
-  it('22 Nov (rev 207–208): grouped business types with a search, Other needs the type in words, and "Same as the shop name"', async () => {
+  it('business types in one box (owner, 18 Dec 2026), Other needs the type in words, and "Same as the shop name"', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({ 'POST /businesses': { id: 'biz-9', code: 'BZ-00319', agreementLink: { sent: true } } }));
     signInAs('call_agent');
@@ -254,25 +254,31 @@ describe('Register a new business (CA13)', () => {
     sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await verify(user);
-    const select = screen.getByLabelText(/Type of business/) as HTMLSelectElement;
-    const groups = Array.from(select.querySelectorAll('optgroup')).map((g) => g.label);
-    expect(groups[0]).toBe('Food & hospitality');
-    expect(groups).toContain('Agriculture');
-    await user.type(screen.getByLabelText('Search business types'), 'tea');
-    expect(select.querySelectorAll('option[value="tea_coffee_stall"]')).toHaveLength(1);
-    expect(select.querySelector('option[value="dairy"]')).toBeNull();
-    await user.clear(screen.getByLabelText('Search business types'));
-    await user.selectOptions(select, 'other');
+    // One box: typing "hospital" offers Hospital, never "Hotel / lodge" (the sector name "hospitality" no longer matches).
+    const box = (screen.getByText(/Type of business/).closest('.fld') as HTMLElement).querySelector('input[role="combobox"]') as HTMLInputElement;
+    await user.type(box, 'hospital');
+    const offered = within(screen.getByRole('listbox', { name: 'Matches' })).getAllByRole('option').map((o) => o.textContent);
+    expect(offered).toContain('Hospital');
+    expect(offered).not.toContain('Hotel / lodge');
+    await user.clear(box);
+    await user.type(box, 'Flower shop');
+    await user.click(screen.getByRole('option', { name: '+ Add type “Flower shop”' }));
+    expect(box).toHaveValue('Flower shop');
+    expect((screen.getByLabelText(/What kind of business/) as HTMLInputElement).value).toBe('Flower shop');
+    await user.clear(screen.getByLabelText(/What kind of business/));
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     expect(api.calls('POST /businesses')).toHaveLength(0);
     expect(screen.getByText('Type what kind of business it is.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/What kind of business/), 'Flower shop');
+    // Owner, 19 Dec 2026: the agent picks the fee plan on the form (₹499 is chosen to start with).
+    expect((screen.getByRole('radio', { name: /first person/ }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole('radio', { name: /with guarantee/ }));
     await user.click(screen.getByLabelText('Same as the shop name'));
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).value).toBe('Annapoorna Mess');
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).readOnly).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
-    expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess' });
+    expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess', firstHirePlan: 'guarantee' });
   });
 
   it('22 Nov (rev 208): the call agent finds the address (typed or a Maps link), checks it on the map, and it fills the street, area, PIN code and pin', async () => {

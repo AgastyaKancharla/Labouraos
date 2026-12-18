@@ -493,9 +493,9 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     expect(status.resendAvailableAt).not.toBeNull();
     expect((await post(agent, `/field-work/businesses/${shop.id}/agreement-link`).expect(429)).body.code).toBe('AGREEMENT_RESEND_TOO_SOON');
 
-    // Five links in 24 hours is the most.
+    // Twelve links in 24 hours is the most (owner, 18 Dec 2026: was five).
     await prisma.publicLink.updateMany({ where: { subjectId: shop.id }, data: { createdAt: new Date(Date.now() - 2 * MIN) } });
-    for (let h = 2; h <= 5; h += 1) await makeLink(shop.id, 'business_agreement', new Date(Date.now() - h * HOUR), new Date(Date.now() + HOUR));
+    for (let h = 2; h <= 12; h += 1) await makeLink(shop.id, 'business_agreement', new Date(Date.now() - h * HOUR), new Date(Date.now() + HOUR));
     const limited = await post(agent, `/field-work/businesses/${shop.id}/agreement-link`).expect(429);
     expect(limited.body).toMatchObject({ code: 'AGREEMENT_RESEND_LIMIT', retryAt: expect.any(String) });
 
@@ -523,9 +523,9 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     expect(office.body.linkId).toBeUndefined();
     // ...and it counts: Resend right after is refused.
     expect((await post(agent, `/field-work/businesses/${other.id}/agreement-link`).expect(429)).body.code).toBe('AGREEMENT_RESEND_TOO_SOON');
-    // Five links in 24 hours, whichever route sent them: the office route is refused as well.
+    // Twelve links in 24 hours (owner, 18 Dec 2026), whichever route sent them: the office route is refused as well.
     await prisma.publicLink.updateMany({ where: { subjectId: other.id }, data: { createdAt: new Date(Date.now() - 2 * MIN) } });
-    for (let h = 2; h <= 4; h += 1) await makeLink(other.id, 'business_agreement', new Date(Date.now() - h * HOUR), new Date(Date.now() + HOUR));
+    for (let h = 2; h <= 11; h += 1) await makeLink(other.id, 'business_agreement', new Date(Date.now() - h * HOUR), new Date(Date.now() + HOUR));
     expect((await post(agent, `/businesses/${other.id}/agreement-links`, { language: 'en' }).expect(429)).body.code).toBe('AGREEMENT_RESEND_LIMIT');
     // A failed SMS on the office route is withdrawn too, so it never uses up the limit.
     const third = await makeBusiness(agent, { name: 'Office SMS Fail Shop', createdAt: new Date() });

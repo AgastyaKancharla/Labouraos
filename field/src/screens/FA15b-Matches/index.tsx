@@ -126,7 +126,8 @@ function Matches({ business, initialView }: { business: BusinessDetail; initialV
               testID={`vacancy-chip-${v.code}`}
             >
               <Text style={on ? styles.chipTextOn : styles.chipText}>{label}</Text>
-              {v.status !== 'open' ? <StatusChip label={t('fa15b.waitingOtp')} tone="amber" /> : null}
+              {/* 18 Dec 2026: the vacancy's own state; a draft is not waiting for any code, and the owner may confirm on his link. */}
+              {v.status !== 'open' ? <StatusChip label={t(v.status === 'draft' ? 'vac.status.draft' : 'vac.status.waiting')} tone="amber" /> : null}
             </Pressable>
           );
         })}

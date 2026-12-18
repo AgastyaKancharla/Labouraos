@@ -675,6 +675,8 @@ export class SignupTrackerService {
       where: {
         role: 'call_agent',
         status: 'active',
+        // Owner, 18 Dec 2026: an owner account is never handed work automatically (no chats, calls or sign-ups).
+        isOwnerAccount: false,
         lockedByStaffId: null,
         OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
       },

@@ -73,6 +73,28 @@ export async function firstHireChoice(
   };
 }
 
+/** Saves the plan the agent picked on the business form (always stamped). Refused once the first person is selected. */
+export async function saveFirstHireChoice(
+  prisma: PrismaService,
+  audit: { log: (entry: Record<string, unknown>) => Promise<unknown> } | undefined,
+  businessId: string,
+  plan: unknown,
+  actorId: string,
+  now: Date,
+  by = 'staff',
+): Promise<void> {
+  if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+  const business = await prisma.business.findUnique({ where: { id: businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
+  if (!business) throw new BadRequestException('Business not found');
+  const first = await prisma.placement.findFirst({ where: FIRST_PLACEMENT_WHERE(businessId), select: { id: true } });
+  if (first) throw new ConflictException('The first person is already selected: the plan can no longer change here');
+  await prisma.business.update({ where: { id: business.id }, data: { firstHirePlan: plan, firstHirePlanChangedAt: now } });
+  await audit?.log({
+    action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId, city: business.city,
+    before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by },
+  });
+}
+
 /**
  * Owner, 19 Dec 2026: the customer never changes the plan on a link. The two old link routes stay for pages still open
  * from before: asking for the plan the business already has is answered as before (nothing written); any other plan is
