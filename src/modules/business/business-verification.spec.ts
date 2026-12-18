@@ -321,14 +321,17 @@ describe('Phase 13 Task 5 — verification visits and verified gate', () => {
       .get(`/businesses/${businessId}/agreement`)
       .set('Authorization', `Bearer ${nearestAgentToken}`)
       .expect(403);
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).verificationStatus).toBe('pending_tl_check');
+    // 18 Dec 2026 (owner: no Team Lead check): this visit came by the old visits route with no live photo,
+    // so it is no field agent's visit proof. The business waits for a proper visit (one open request),
+    // not for a Team Lead, and candidates stay hidden.
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).verificationStatus).toBe('pending_visit');
+    expect(await prisma.visitAssignment.count({
+      where: { businessId, purpose: { in: ['verification', 'business_signup'] }, status: { in: ['pending', 'assigned'] } },
+    })).toBe(1);
+    // No Team Lead item is raised for it any more.
     expect(await prisma.reviewFlag.count({
       where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
-    })).toBe(1);
-
-    // 21 Nov review: only a verification proven at the shop (Laboura Field: GPS inside the geofence,
-    // live photos, stored selfie) shows candidates before the Team Lead's check. This one came by the
-    // old visits route (no live photo), so candidates stay hidden until the Team Lead approves.
+    })).toBe(0);
     expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).fieldVerifiedAt).toBeNull();
     await request(app.getHttpServer())
       .get(`/vacancies/${vacancyId}/shortlist`)
@@ -340,34 +343,25 @@ describe('Phase 13 Task 5 — verification visits and verified gate', () => {
       .send({})
       .expect(400);
 
-    const call = await prisma.callRecord.create({
+    // The field agent's visit at the shop (GPS inside the geofence, live board photo, selfie) verifies it:
+    // no documents, no call, no Team Lead.
+    await prisma.businessVisit.create({
       data: {
-        code: `CA-VF-${suffix}`,
-        provider: 'mock',
-        providerCallId: `verification-call-${suffix}`,
-        direction: 'outbound',
-        staffId: teamLeadId,
-        subjectType: 'business',
-        subjectId: businessId,
-        purpose: 'verification',
-        providerStatus: 'completed',
-        answered: true,
-        startedAt: new Date('2026-11-05T10:01:00.000Z'),
-        answeredAt: new Date('2026-11-05T10:01:01.000Z'),
+        businessId, staffId: nearestAgentId, latitude: 12.9716, longitude: 77.5946, shopName: 'Verification shop', geofenceFlag: false,
+        boardPhotoPath: `private/business-visits/${suffix}-board.jpg`, selfieUrl: `private/business-visits/${suffix}-live.jpg`,
+        selfieHash: suffix.toLowerCase().padEnd(64, 'b'), photoLive: true, visitedAt: new Date(),
       },
     });
-    callIds.push(call.id);
-    const approved = await request(app.getHttpServer())
-      .post(`/businesses/${businessId}/verification/approve`)
-      .set('Authorization', `Bearer ${teamLeadToken}`)
-      .send({})
-      .expect(201);
+    const verifying = app.get((await import('./business-verification.service')).BusinessVerificationService);
+    await verifying.advanceToPendingTlCheckIfReady(businessId, nearestAgentId);
+    const approved = { body: await prisma.business.findUniqueOrThrow({ where: { id: businessId } }) };
     expect(approved.body.verificationStatus).toBe('verified');
     expect(approved.body.accountAgentId).toBe(nearestAgentId);
-    expect(approved.body.verifiedByStaffId).toBe(teamLeadId);
+    expect(approved.body.verifiedByStaffId).toBe(nearestAgentId);
     expect(await prisma.reviewFlag.count({
       where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
     })).toBe(0);
+    expect(await prisma.visitAssignment.count({ where: { businessId, status: { in: ['pending', 'assigned'] } } })).toBe(0);
     // 1 Dec 2026: agreement 1.3 asks the ₹499 first hire before any candidate is shown; it is paid here.
     await prisma.business.update({ where: { id: businessId }, data: { firstHirePaidAt: new Date() } });
     const shortlist = await request(app.getHttpServer())

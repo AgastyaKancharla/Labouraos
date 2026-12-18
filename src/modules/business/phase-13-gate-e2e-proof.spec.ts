@@ -188,9 +188,11 @@ describe('Phase 13 gate — complete verification and consent journeys', () => {
     expect(businessConsents).toHaveLength(2);
     expect(new Set(businessConsents.map(row => row.otpRequestId))).toEqual(new Set([signingOtp.body.requestId]));
     expect(signedAgreement.otpRequestId).toBe(signingOtp.body.requestId);
-    expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).verificationStatus).toBe('pending_tl_check');
-    expect(await prisma.reviewFlag.count({
-      where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
+    // 18 Dec 2026 (owner: no Team Lead check): the old visits route's photo is not live, so it is no field
+    // agent's visit proof; the business waits for a proper visit (one open request), not for a Team Lead.
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).verificationStatus).toBe('pending_visit');
+    expect(await prisma.visitAssignment.count({
+      where: { businessId, purpose: { in: ['verification', 'business_signup'] }, status: { in: ['pending', 'assigned'] } },
     })).toBe(1);
 
     const candidatePhone = `8${String(Math.floor(100000000 + Math.random() * 900000000))}`;
@@ -227,8 +229,7 @@ describe('Phase 13 gate — complete verification and consent journeys', () => {
     const vacancyId = vacancyResponse.body.id as string;
     await confirmVacancyForTest(app, vacancyResponse.body);
     vacancyIds.push(vacancyId);
-    // 21 Nov review: verified by the old visits route (no live photo), it is not proven at the
-    // shop, so candidates stay hidden until the Team Lead's check.
+    // Not proven at the shop (old visits route, no live photo), so candidates stay hidden.
     await request(server).get(`/vacancies/${vacancyId}/shortlist`)
       .set('Authorization', `Bearer ${visitingAgent.token}`)
       .expect(403);
@@ -241,22 +242,23 @@ describe('Phase 13 gate — complete verification and consent journeys', () => {
     expect(`${String(walkInEnd.hour).padStart(2, '0')}:${String(walkInEnd.minute).padStart(2, '0')}`).toBe(policy.walkInEnd);
     expect(walkInSlot.endsAt.getTime()).toBeGreaterThan(walkInSlot.startsAt.getTime());
 
+    // Nothing waits for a Team Lead's Approve.
     await request(server).post(`/businesses/${businessId}/verification/approve`)
       .set('Authorization', `Bearer ${lead.token}`).send({}).expect(400);
-    const approvalCall = await prisma.callRecord.create({
+    // The field agent's visit at the shop (GPS inside the geofence, live board photo, selfie) verifies it.
+    await prisma.businessVisit.create({
       data: {
-        code: `CR-P13-VERIFY-${suffix}`,
-        provider: 'mock', providerCallId: `p13-verify-${suffix}`,
-        direction: 'outbound', staffId: lead.staff.id, subjectType: 'business', subjectId: businessId,
-        purpose: 'verification', providerStatus: 'completed', answered: true,
-        startedAt: new Date(gateNow.getTime() + 1000), answeredAt: new Date(gateNow.getTime() + 1000),
+        businessId, staffId: visitingAgent.staff.id, latitude: 12.9716, longitude: 77.5946, shopName: 'Gate shop', geofenceFlag: false,
+        boardPhotoPath: `private/business-visits/p13-${suffix}-board.jpg`, selfieUrl: `private/business-visits/p13-${suffix}-live.jpg`,
+        selfieHash: randomUUID().replace(/-/g, '').padEnd(64, 'c'), photoLive: true, visitedAt: new Date(),
       },
     });
-    callIds.push(approvalCall.id);
-    const approved = await request(server).post(`/businesses/${businessId}/verification/approve`)
-      .set('Authorization', `Bearer ${lead.token}`).send({}).expect(201);
-    expect(approved.body.verificationStatus).toBe('verified');
-    expect(approved.body.accountAgentId).toBe(visitingAgent.staff.id);
+    await app.get((await import('./business-verification.service')).BusinessVerificationService)
+      .advanceToPendingTlCheckIfReady(businessId, visitingAgent.staff.id);
+    const verified = await prisma.business.findUniqueOrThrow({ where: { id: businessId } });
+    expect(verified.verificationStatus).toBe('verified');
+    expect(verified.accountAgentId).toBe(visitingAgent.staff.id);
+    expect(verified.verifiedByStaffId).toBe(visitingAgent.staff.id);
     expect(await prisma.reviewFlag.count({
       where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
     })).toBe(0);
