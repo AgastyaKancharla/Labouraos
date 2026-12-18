@@ -156,9 +156,12 @@ export function SearchPopup<V extends string>({
   selectedLabel = '',
   placeholder,
   invalid,
+  ariaLabel,
 }: {
   options: readonly SelectOption<V>[];
   onPick: (value: V) => void;
+  /** The field's own name for screen readers (Area, Trade…); else "Type to search…". */
+  ariaLabel?: string;
   onOther?: (text: string) => void;
   otherLabel?: (text: string) => string;
   /** What the box shows when it is not being typed in (the chosen option). */
@@ -225,7 +228,7 @@ export function SearchPopup<V extends string>({
           }
         }}
         placeholder={open && selectedLabel ? selectedLabel : placeholder ?? t('form.select.search')}
-        aria-label={t('form.select.search')}
+        aria-label={ariaLabel ?? t('form.select.search')}
         aria-autocomplete="list"
         aria-expanded={open && items.length > 0}
         aria-controls={listId}
