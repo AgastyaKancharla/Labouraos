@@ -203,11 +203,12 @@ export class CeoOpsService {
       }),
       this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
       this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
+      // 19 Dec 2026 (owner): waiting ones AND the ones returned in this period (who called back, when).
       this.prisma.callbackTask.findMany({
-        where: { status: { in: ['pending', 'assigned'] } },
+        where: { OR: [{ status: { in: ['pending', 'assigned'] } }, { status: 'completed', completedAt: { gte: range.from, lte: range.to } }] },
         include: { jobSeeker: { select: { id: true, code: true, name: true } }, assignedToStaff: { select: { id: true, name: true } } },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        take: 100,
       }),
       this.prisma.callRecord.count({ where: { startedAt: { not: null, gte: new Date(now.getTime() - 2 * 3600 * 1000) }, endedAt: null } }),
       this.prisma.callRecord.findMany({
@@ -222,6 +223,14 @@ export class CeoOpsService {
       }),
     ]);
     const liveById = new Map(live.people.map((p) => [p.staff.id, p]));
+    // 19 Dec 2026 (owner): more per agent — missed calls returned and call quality in the period.
+    const [returnedBy, audits] = await Promise.all([
+      this.prisma.callbackTask.groupBy({ by: ['assignedToStaffId'], where: { assignedToStaffId: { in: ids }, status: 'completed', completedAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      this.prisma.callQualityScore.findMany({ where: { staffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, select: { staffId: true, score: true, criticalFails: true } }),
+    ]);
+    const recordingAudits = recordings.length
+      ? await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: recordings.map((r) => r.id) } }, select: { callRecordId: true, scoredByStaffId: true, score: true, criticalFails: true } })
+      : [];
     const prodBy = new Map<string, number>();
     for (const agent of agents) {
       const days = await this.days.rowsBetween(agent.id, dbDate(range.from), dbDate(range.to));
@@ -241,6 +250,10 @@ export class CeoOpsService {
         registered: registered.find((r) => r.registeredByStaffId === agent.id)?._count._all ?? 0,
         interviews: interviews.find((r) => r.proposedByStaffId === agent.id)?._count._all ?? 0,
         productionSeconds: prodBy.get(agent.id) ?? 0,
+        missedReturned: returnedBy.find((r) => r.assignedToStaffId === agent.id)?._count._all ?? 0,
+        // Each audit counts once; a critical fail counts as 0 (AGENTS.md, call quality audits).
+        qualityAverage: average(audits.filter((a) => a.staffId === agent.id).map((a) => (a.criticalFails.length ? 0 : a.score))),
+        audits: audits.filter((a) => a.staffId === agent.id).length,
       };
     });
     const answeredAll = calls.filter((c) => c.answered);
@@ -260,6 +273,9 @@ export class CeoOpsService {
         calls: calls.length,
         connectPercent: percent(answeredAll.length, calls.length),
         missedToReturn: missed.filter((m) => m.status === 'pending').length,
+        // 19 Dec 2026: every missed call not called back yet (nobody has it + an agent has it), and the ones returned.
+        missedNotReturned: missed.filter((m) => m.status !== 'completed').length,
+        missedReturned: missed.filter((m) => m.status === 'completed').length,
         linesInUse: openCalls,
         lineCapacity: capacity,
         averageTalkSeconds: average(answeredAll.map((c) => c.durationSec ?? 0)),
@@ -274,6 +290,9 @@ export class CeoOpsService {
         jobSeeker: m.jobSeeker,
         status: m.status,
         assignedTo: m.assignedToStaff,
+        assignedAt: m.assignedAt?.toISOString() ?? null,
+        firstAttemptAt: m.firstAttemptAt?.toISOString() ?? null,
+        completedAt: m.completedAt?.toISOString() ?? null,
       })),
       recordings: recordings.map((r) => ({
         id: r.id,
@@ -284,6 +303,8 @@ export class CeoOpsService {
         durationSec: r.durationSec,
         agent: r.staff,
         subjectType: r.subjectType,
+        // Who already scored it (the CEO scores from here, 19 Dec 2026).
+        audits: recordingAudits.filter((a) => a.callRecordId === r.id).map((a) => ({ score: a.criticalFails.length ? 0 : a.score, criticalFail: a.criticalFails.length > 0, byMe: a.scoredByStaffId === actorId })),
       })),
       followUps: groups,
       stuck: await this.stuckRegistrations(now),

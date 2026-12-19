@@ -217,6 +217,25 @@ describe('Manager quality tab (spot checks across his tree)', () => {
     expect(board.body.criticalFailList.map((r: { callCode: string }) => r.callCode)).toContain(c.code);
   });
 
+  it("19 Dec 2026: the CEO scores a recording from his Call center: anyone's call, a Manager's too, never his own; agents and Managers are refused his route", async () => {
+    const c = await call(agent);
+    const detail = await get(ceo, `/ceo/quality/calls/${c.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.canAudit).toBe(true);
+    const saved = await post(ceo, `/ceo/quality/calls/${c.id}/audit`, { answers: allYes() });
+    expect(saved.status).toBe(200);
+    expect(saved.body.auditType).toBe('ceo');
+    expect(await prisma.callQualityScore.count({ where: { callRecordId: c.id, scoredByStaffId: ceo.id, auditType: 'ceo' } })).toBe(1);
+    const managersCall = await call(manager);
+    expect((await post(ceo, `/ceo/quality/calls/${managersCall.id}/audit`, { answers: allYes() })).status).toBe(200);
+    const ownCall = await call(ceo);
+    expect((await post(ceo, `/ceo/quality/calls/${ownCall.id}/audit`, { answers: allYes() })).status).toBe(403);
+    for (const person of [manager, lead, agent]) {
+      expect((await get(person, `/ceo/quality/calls/${c.id}`)).status).toBe(403);
+      expect((await post(person, `/ceo/quality/calls/${c.id}/audit`, { answers: allYes() })).status).toBe(403);
+    }
+  });
+
   it('refuses a call with no recording and a phone number in a comment', async () => {
     const none = await call(agent, { recorded: false });
     expect((await post(manager, `/manager/quality/calls/${none.id}/audit`, { answers: allYes() })).status).toBe(400);

@@ -637,15 +637,41 @@ describe('Call center and field ops', () => {
     });
     render(<CallCenter />, '/ceo/call-center');
     expect(await screen.findByText('Ramesh Gowda · JS-00203')).toBeInTheDocument();
-    expect(screen.getByText('******4412')).toBeInTheDocument();
+    // Owner, 19 Dec 2026: the whole number, and the status in plain words.
+    expect(screen.getByText('+91 98450 14412')).toBeInTheDocument();
+    expect(screen.getByText('Not called back · nobody has it')).toBeInTheDocument();
     expect(screen.getByText('18 / 60')).toBeInTheDocument();
     expect(screen.getByText('4m 10s')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: 'Give this missed call to an agent' }));
     await waitFor(() => expect(api.calls('POST /telephony/callbacks/cb1/assign')[0].body).toEqual({ staffId: 'ca1' }));
+    await userEvent.click(screen.getByRole('tab', { name: /Stuck registrations/ }));
     expect(screen.getByText(/Pooja Nair/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Send on WhatsApp|Send by SMS/ })).toBeNull();
+  });
+
+  it('19 Dec 2026: returned missed calls say who called back; a recording opens to listen and score', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': {
+        summary: { calls: 1, connectPercent: 100, missedToReturn: 0, missedNotReturned: 0, missedReturned: 1, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: 60, agentsIdleNow: 0 },
+        rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: null }, now: null, calls: 1, answered: 1, connectPercent: 100, talkSeconds: 60, registered: 0, interviews: 0, productionSeconds: 0, missedReturned: 1, qualityAverage: 82, audits: 2 }],
+        missed: [{ id: 'cb2', at: '2026-11-11T06:12:00Z', phone: '+919845014412', callerName: 'Vital', jobSeeker: null, status: 'completed', assignedTo: { id: 'ca1', name: 'Deepa Nair' }, completedAt: '2026-11-11T06:30:00Z' }],
+        recordings: [{ id: 'call9', code: 'CL-9', at: '2026-11-11T06:40:00Z', purpose: 'general', direction: 'outbound', durationSec: 95, agent: { id: 'ca1', name: 'Deepa Nair' }, audits: [] }],
+        followUps: [],
+        stuck: [],
+        agents: [{ id: 'ca1', name: 'Deepa Nair' }],
+      },
+      'GET /ceo/quality/calls/call9': { error: 'not needed' },
+    });
+    render(<CallCenter />, '/ceo/call-center');
+    expect(await screen.findByText(/Called back by Deepa Nair/)).toBeInTheDocument();
+    expect(screen.getByText('82 (2)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /Recordings to review/ }));
+    expect(screen.getByText('Not scored')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '▶ Listen and score' })).toBeInTheDocument();
   });
 
   it('field ops assigns a visit request to an agent', async () => {

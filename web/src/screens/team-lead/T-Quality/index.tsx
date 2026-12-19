@@ -28,7 +28,7 @@ import { ReviewsPanel, useOpenReviewCount } from './Reviews';
  * Nothing is picked for the auditor: he chooses calls from the list with filters (9 Dec 2026). The same console
  * serves the Manager (MG-Quality, `/manager/quality`, his whole tree incl. Team Leads); only the API base differs.
  */
-export type QualityBase = '/team-lead' | '/manager' | '/quality';
+export type QualityBase = '/team-lead' | '/manager' | '/quality' | '/ceo';
 /** The quality routes under a base: the Team Lead's and Manager's are `<base>/quality/...`, the Auditor's are `/quality/...`. */
 export const qualityRoot = (base: string): string => (base === '/quality' ? '/quality' : `${base}/quality`);
 const boardUrl = (base: string): string => (base === '/quality' ? '/quality/board' : `${base}/quality`);
