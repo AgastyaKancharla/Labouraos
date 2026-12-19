@@ -64,6 +64,7 @@ describe('Call tab (dial pad, recent calls, team)', () => {
   afterAll(async () => {
     delete process.env.TELECMI_AGENTS;
     await prisma.contactBlock.deleteMany({ where: { subjectId: { in: seekerIds } } });
+    await prisma.consent.deleteMany({ where: { subjectType: 'job_seeker', subjectId: { in: seekerIds } } });
     await prisma.callbackTask.deleteMany({ where: { callId: { startsWith: `ct-${stamp}` } } });
     await prisma.callRecord.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
@@ -300,6 +301,13 @@ describe('Call tab (dial pad, recent calls, team)', () => {
         data: { code: `JS-A${stamp.slice(-5)}`, name: 'Add Me', phone, minSalary: 1500000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', trades: { create: { trade: 'Cook', isPrimary: true } } },
       });
       seekerIds.push(seeker.id);
+      // Review on #492: without his call-recording consent he is not added to a recorded call.
+      const noConsent = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker', subjectId: seeker.id });
+      expect(noConsent.status).toBe(403);
+      expect(noConsent.body.code).toBe('CONSENT_REQUIRED');
+      await prisma.consent.create({
+        data: { subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'call_recording', granted: true, noticeVersion: '1.3', language: 'en', method: 'sms_link', grantedAt: new Date() },
+      });
       const res = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker', subjectId: seeker.id }).expect(200);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.body).toMatchObject({ dialTarget: `91${phone.slice(-10)}`, label: `Add Me · ${seeker.code}` });

@@ -1,6 +1,7 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { callsBlocked } from '../call/contact-block';
+import { ConsentService } from '../consent/consent.service';
 import { codedError } from '../../common/http/coded-error';
 import { parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
@@ -35,6 +36,7 @@ export class CallTabService {
     private readonly router: InboundCallRouter,
     private readonly clock: WhatsAppInboxClock,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly consent?: ConsentService,
   ) {}
 
   /**
@@ -58,6 +60,11 @@ export class CallTabService {
       if (!seeker) throw new NotFoundException('Job seeker not found');
       if (await callsBlocked(this.prisma, { subjectType: 'job_seeker', subjectId: seeker.id })) {
         throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This person asked not to be called (do not call). A Team Lead can lift it.');
+      }
+      // Review on #492: the call is recorded, so a job seeker joins it only with his call-recording consent (as POST /calls).
+      // Fail closed when the consent service is missing.
+      if (!this.consent || !(await this.consent.hasConsent('job_seeker', seeker.id, 'call_recording'))) {
+        throw codedError(HttpStatus.FORBIDDEN, 'CONSENT_REQUIRED', 'This job seeker has not agreed to recorded calls yet. Call him on his own first.');
       }
       phone = seeker.phone;
       label = `${seeker.name} · ${seeker.code}`;
