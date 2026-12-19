@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { CallPlaceGuard } from '../call/call-access.guard';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -54,6 +55,23 @@ export class CallTabController {
   @HttpCode(200)
   prefillMissed(@Param('callbackTaskId') callbackTaskId: string, @Req() req: AuthRequest) {
     return this.tab.prefillOfMissed(actorOf(req), callbackTaskId);
+  }
+
+  /**
+   * Owner, 19 Dec 2026: the number the browser phone dials to add a job seeker or a business (a vacancy's contact) to the
+   * live call, so all three can talk. A Team Lead only for his own team's people and businesses (CallPlaceGuard, as for
+   * POST /calls). Never cached; audited.
+   */
+  @Post('add-to-call')
+  @HttpCode(200)
+  @UseGuards(CallPlaceGuard)
+  @Header('Cache-Control', 'no-store')
+  addToCall(@Body() body: { subjectType?: unknown; subjectId?: unknown; vacancyId?: unknown }, @Req() req: AuthRequest) {
+    const subjectType = typeof body?.subjectType === 'string' ? body.subjectType : '';
+    const subjectId = typeof body?.subjectId === 'string' && body.subjectId.length <= 64 ? body.subjectId : '';
+    const vacancyId = typeof body?.vacancyId === 'string' && body.vacancyId.length <= 64 ? body.vacancyId : null;
+    if (!subjectId) throw new BadRequestException('subjectId is required');
+    return this.tab.addToCall(actorOf(req), { subjectType, subjectId, vacancyId });
   }
 
   @Get('team')

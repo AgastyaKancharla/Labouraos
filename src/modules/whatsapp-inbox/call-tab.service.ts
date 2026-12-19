@@ -1,4 +1,7 @@
-import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { AuditService } from '../../common/audit/audit.service';
+import { callsBlocked } from '../call/contact-block';
+import { ConsentService } from '../consent/consent.service';
 import { codedError } from '../../common/http/coded-error';
 import { parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
@@ -32,7 +35,76 @@ export class CallTabService {
     private readonly attendance: AttendanceService,
     private readonly router: InboundCallRouter,
     private readonly clock: WhatsAppInboxClock,
+    @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly consent?: ConsentService,
   ) {}
+
+  /**
+   * Owner, 19 Dec 2026: "Add business to call" on a vacancy and "Add job seeker" on a business call. The browser phone
+   * needs the number to dial the third person (job seeker on hold, the agent talks to them, then "Join all three"), so
+   * this is the one Call-tab answer that carries a whole number: for a job seeker or business the agent may call, never
+   * one marked "do not call", and every answer is audited first (last 4 digits only). For a vacancy the number is its
+   * branch's contact person, else the business's own number.
+   */
+  async addToCall(actor: LeadCallActor, input: { subjectType: string; subjectId: string; vacancyId?: string | null }) {
+    const { subjectType, subjectId } = input;
+    let phone: string;
+    let label: string;
+    let entityType: 'JobSeeker' | 'Business';
+    let entityCode: string;
+    if (subjectType === 'job_seeker') {
+      const seeker = await this.prisma.jobSeeker.findFirst({
+        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null },
+        select: { id: true, code: true, name: true, phone: true },
+      });
+      if (!seeker) throw new NotFoundException('Job seeker not found');
+      if (await callsBlocked(this.prisma, { subjectType: 'job_seeker', subjectId: seeker.id })) {
+        throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This person asked not to be called (do not call). A Team Lead can lift it.');
+      }
+      // Review on #492: the call is recorded, so a job seeker joins it only with his call-recording consent (as POST /calls).
+      // Fail closed when the consent service is missing.
+      if (!this.consent || !(await this.consent.hasConsent('job_seeker', seeker.id, 'call_recording'))) {
+        throw codedError(HttpStatus.FORBIDDEN, 'CONSENT_REQUIRED', 'This job seeker has not agreed to recorded calls yet. Call him on his own first.');
+      }
+      phone = seeker.phone;
+      label = `${seeker.name} · ${seeker.code}`;
+      entityType = 'JobSeeker';
+      entityCode = seeker.code;
+    } else if (subjectType === 'business') {
+      const business = await this.prisma.business.findFirst({
+        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null },
+        select: { id: true, code: true, name: true, phone: true },
+      });
+      if (!business) throw new NotFoundException('Business not found');
+      if (await callsBlocked(this.prisma, { subjectType: 'business', subjectId: business.id })) {
+        throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This business asked not to be called (do not call). A Team Lead can lift it.');
+      }
+      phone = business.phone;
+      if (input.vacancyId) {
+        const vacancy = await this.prisma.vacancy.findFirst({
+          where: { id: input.vacancyId, businessId: business.id },
+          select: { branch: { select: { contactPersonPhone: true } } },
+        });
+        if (!vacancy) throw new NotFoundException('Vacancy not found');
+        if (vacancy.branch?.contactPersonPhone) phone = vacancy.branch.contactPersonPhone;
+      }
+      label = `${business.name} · ${business.code}`;
+      entityType = 'Business';
+      entityCode = business.code;
+    } else {
+      throw new BadRequestException('subjectType must be job_seeker or business');
+    }
+    const ten = tenDigits(phone);
+    if (!/^[6-9]\d{9}$/.test(ten)) throw codedError(HttpStatus.CONFLICT, 'NO_MOBILE', 'There is no mobile number on this record to add.');
+    // Fail closed: the number is never given out unless its showing is recorded.
+    if (!this.audit) throw new ServiceUnavailableException('Could not add them to the call. Try again.');
+    await this.audit.log({
+      actorId: actor.id, action: 'pii.full_phone_viewed', entityType, entityCode,
+      after: { last4: ten.slice(-4), screen: 'add_to_call' },
+      reason: 'Number given to the browser phone to add this person to a live call (owner decision, 19 Dec 2026)',
+    });
+    return { dialTarget: `91${ten}`, label, shownNumber: shownNumber(ten) };
+  }
 
   dial(actor: LeadCallActor, phone: string) {
     return this.leadCalls.dial(actor, phone, this.clock.now());

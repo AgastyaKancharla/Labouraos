@@ -15,6 +15,7 @@ import { salaryRange } from '../_lib/format';
 import { OTHER_BUSINESS_TYPE, businessTypeLabel } from '../_registration/businessTypes';
 import { VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { useVacancyBoard, type BoardVacancy } from './api';
+import { useAddToCall } from '../../../phone/addToCall';
 import '../_lib/console.css';
 import './vacancies.css';
 
@@ -200,6 +201,9 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
   const navigate = useNavigate();
   const [code, setCode] = useState(person);
   useEffect(() => setCode(person), [person, v?.id]);
+  // Owner, 19 Dec 2026: during a call with a job seeker, add this vacancy's business so all three talk.
+  const addToCall = useAddToCall();
+  const portal = usePortal();
   if (!v) return null;
   const rows: Array<[MessageKey, string | null]> = [
     ['vb.panel.salary', salaryText(v, t)],
@@ -239,6 +243,24 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
           </span>
         </div>
         <p className="sub lb-vb-panel__note">{t('vb.panel.hideName')}</p>
+        {addToCall.canAdd && (
+          <div className="lb-vb-panel__call" data-testid="vb-add-to-call">
+            <Button
+              variant="primary"
+              disabled={addToCall.busy}
+              onClick={() => {
+                void addToCall.add({ subjectType: 'business', subjectId: v.business.id, vacancyId: v.id }).then((ringing) => {
+                  // The Call page has "Join all three".
+                  if (ringing && portal.screens.some((s) => s.id === 'CA19-Call')) navigate(to('CA19-Call'));
+                });
+              }}
+            >
+              {t('vb.addToCall')}
+            </Button>
+            <span className="sub">{t('vb.addToCallHint')}</span>
+            {addToCall.error && <p className="lb-error" role="alert">{addToCall.error}</p>}
+          </div>
+        )}
         <dl className="lb-vb-dl">
           <div className="lb-vb-dl__row">
             <dt>{t('vb.panel.profiles')}</dt>
