@@ -254,6 +254,20 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     );
   });
 
+  it('owner, 19 Dec 2026: no map pin sent — a Mysuru PIN code places him at its centre and the city is Mysuru', async () => {
+    const phone = `9${timestamp.toString().slice(-8)}7`;
+    const otpRequestId = await getVerifiedOtp(phone);
+    const body = completeJobSeekerRegistration({ name: 'Mysuru Candidate', phone, otpRequestId, locality: `Mandi Mohalla ${timestamp}`, pincode: '570001' });
+    delete body.latitude;
+    delete body.longitude;
+    delete body.city;
+    const response = await request(app.getHttpServer()).post('/job-seekers').set('Authorization', `Bearer ${callAgentToken}`).send(body).expect(201);
+    const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(saved.latitude).toBeCloseTo(12.314, 2);
+    expect(saved.longitude).toBeCloseTo(76.657, 2);
+    expect(saved.city).toBe('Mysuru');
+  });
+
   it('owner, 17 Dec 2026: a typed primary trade is added at once, so the guarantee floor is set from it', async () => {
     const phone = `9${timestamp.toString().slice(-8)}6`;
     const otpRequestId = await getVerifiedOtp(phone);

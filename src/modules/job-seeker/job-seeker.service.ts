@@ -53,6 +53,7 @@ import { PAID_WAITING_ID, REACTIVATABLE_STATUSES, isJobSeekerStatus } from './jo
 import { assertRejectionOverride, findRefundRejection, refundLockKey } from '../refund/refund-rejection';
 import { markJobSeekerRefunded } from './job-seeker-refunded';
 import { validateJobSeekerAge } from './job-seeker.validator';
+import { cityOfPincode, placeCoordinates } from '../../common/geo/pincode-place';
 import { UpdateJobSeekerProfileDto } from './dto/update-job-seeker-profile.dto';
 import {
   CreateJobSeekerTradeDto,
@@ -242,9 +243,20 @@ export class JobSeekerService {
    */
   async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
-    const dto: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
+    const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
       : dtoIn;
+    // Owner, 19 Dec 2026 ("remove the set pin completely"): the forms send no map pin; the position is the area's centre,
+    // else the PIN code's (every Karnataka PIN code), else none (he is then matched once a position is added).
+    // A point that was sent is kept as it is (the validator refuses an impossible one); only a missing one (or 0, 0) is filled.
+    const sentPoint = typeof withPhone.latitude === 'number' && typeof withPhone.longitude === 'number' && !(withPhone.latitude === 0 && withPhone.longitude === 0);
+    const located = sentPoint ? null : await placeCoordinates(this.prisma, {
+      locality: typeof withPhone.locality === 'string' ? withPhone.locality : null,
+      pincode: typeof withPhone.pincode === 'string' ? withPhone.pincode : null,
+    });
+    const dto: CreateJobSeekerDto = sentPoint
+      ? withPhone
+      : { ...withPhone, latitude: located?.latitude ?? null, longitude: located?.longitude ?? null };
     // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
     const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
@@ -375,7 +387,7 @@ export class JobSeekerService {
           maxSalary: dto.maxSalary,
           preferredCallWindowStart: form.preferredCallWindowStart,
           preferredCallWindowEnd: form.preferredCallWindowEnd,
-          city: dto.city ?? 'Bengaluru',
+          city: dto.city ?? cityOfPincode(dto.pincode) ?? 'Bengaluru',
           status,
           dateOfBirth: form.dateOfBirth,
           // English only (rev 193): every message to him is in English.
@@ -384,8 +396,8 @@ export class JobSeekerService {
           gender: dto.gender.trim(),
           locality: dto.locality.trim(),
           pincode: dto.pincode.trim(),
-          latitude: dto.latitude,
-          longitude: dto.longitude,
+          latitude: dto.latitude ?? null,
+          longitude: dto.longitude ?? null,
           travelDistanceKm: dto.travelDistanceKm,
           availableFrom: form.availableFrom,
           lookingSince: form.lookingSince,

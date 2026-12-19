@@ -37,6 +37,8 @@ export const vacancyBoardEn = {
   'vb.experienceNone': 'Freshers OK',
   'vb.pin': 'PIN {pin}',
   'vb.profiles.ready': 'Can send profiles',
+  // Owner, 19 Dec 2026: a vacancy typed on a call before quick onboarding (a draft) is listed too.
+  'vb.savedOnCall': 'Saved on a call — not open for matching yet',
   'vb.profiles.first_hire_unpaid': 'First-hire payment not done',
   'vb.profiles.not_verified': 'Business not checked yet',
   'vb.profiles.paused': 'Business paused',

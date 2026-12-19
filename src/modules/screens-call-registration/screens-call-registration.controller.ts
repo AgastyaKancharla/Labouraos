@@ -1,4 +1,5 @@
-import { Controller, Get, Param, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { pincodePlace } from '../../common/geo/pincode-place';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -27,6 +28,18 @@ export class ScreensCallRegistrationController {
   @RequireRoles(...REGISTERING_ROLES)
   options() {
     return this.service.options();
+  }
+
+  /**
+   * Owner, 19 Dec 2026 ("whole Karnataka"): what a typed PIN code is (district and centre, India Post directory), so the
+   * form shows "Mysuru" beside it. 404 for a PIN code outside Karnataka or unknown. No personal data.
+   */
+  @Get('pincode/:pincode')
+  @RequireRoles(...REGISTERING_ROLES)
+  pincode(@Param('pincode') pincode: string) {
+    const place = pincodePlace(pincode);
+    if (!place) throw new NotFoundException('Not a Karnataka PIN code we know');
+    return place;
   }
 
   @Get('job-seekers/:id')

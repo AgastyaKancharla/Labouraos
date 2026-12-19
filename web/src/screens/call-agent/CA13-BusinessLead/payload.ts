@@ -169,7 +169,7 @@ export function businessErrors(
   if (!form.landmark.trim()) e.push('landmark');
   if (!form.place.area) e.push('area');
   if (!/^\d{6}$/.test(form.place.pincode)) e.push('pincode');
-  if (form.place.latitude === null) e.push('pin');
+  // Owner, 19 Dec 2026: "remove the set pin completely" — no map pin is asked.
   if (!household && !form.noDocuments) {
     if (form.gstin && !GSTIN.test(form.gstin.trim().toUpperCase())) e.push('gstin');
     if (form.pan && !PAN.test(form.pan.trim().toUpperCase())) e.push('pan');
@@ -227,9 +227,9 @@ export function businessBody(
     locality: form.place.area,
     pincode: form.place.pincode,
     address,
-    latitude: form.place.latitude,
-    longitude: form.place.longitude,
-    city: 'Bengaluru',
+    // Owner, 19 Dec 2026: no map pin and no fixed city. The server keeps the business without a guessed pin (a field
+    // visit's GPS sets the real one), places its vacancies at the area's or PIN code's centre and works the city out
+    // from the PIN code.
     ...(docs
       ? { noDocuments: !household }
       : {
@@ -249,8 +249,6 @@ export function businessBody(
             landmark: b.landmark.trim() || undefined,
             locality: b.place.area || undefined,
             pincode: b.place.pincode || undefined,
-            latitude: b.place.latitude ?? undefined,
-            longitude: b.place.longitude ?? undefined,
             contactPersonName: b.contactName.trim(),
             contactPersonRole: b.contactRole,
             contactPersonPhone: b.mobile,

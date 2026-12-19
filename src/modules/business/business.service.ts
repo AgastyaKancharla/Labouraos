@@ -1,4 +1,5 @@
 import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { cityOfPincode, placeCoordinates } from '../../common/geo/pincode-place';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
 import type { FormProof } from '../../common/number-proof/form-proof';
@@ -575,7 +576,22 @@ export class BusinessService {
       if (!locality) throw areaRequiredError(maxMeters);
     }
     const code = await this.idService.generateCode('business');
-    const city = dto.city?.trim() ?? staff?.city ?? 'Bengaluru';
+    const city = dto.city?.trim() || cityOfPincode(dto.pincode) || staff?.city || 'Bengaluru';
+    // Owner, 19 Dec 2026 ("remove the set pin completely"): the business keeps only a real pin (GPS at the shop, a sent
+    // point), so no visit is ever judged against a guessed one; its vacancies, which matching measures from, take the
+    // area's or the PIN code's centre when there is none.
+    const vacancyPlace = latitude !== null && longitude !== null
+      ? { latitude, longitude }
+      : await placeCoordinates(this.prisma, { locality, pincode: dto.pincode ?? null });
+    const branchPlaces = new Map<string, { latitude: number; longitude: number } | null>();
+    for (const branch of dto.branches ?? []) {
+      branchPlaces.set(branch.name.trim(), await placeCoordinates(this.prisma, {
+        locality: branch.locality ?? null,
+        pincode: branch.pincode ?? null,
+        latitude: branch.latitude ?? null,
+        longitude: branch.longitude ?? null,
+      }));
+    }
 
     // D11 (rev 176): a permanently banned phone, GSTIN or PAN cannot register again.
     await assertNotBanned(this.prisma, {
@@ -700,9 +716,7 @@ export class BusinessService {
           ? (dto.branches ?? []).find((branch) => branch.name.trim() === row.branchName!.trim())
           : undefined;
         const branchId = namedBranch ? branchIds.get(namedBranch.name.trim()) ?? null : null;
-        const branchLatitude = namedBranch?.latitude;
-        const branchLongitude = namedBranch?.longitude;
-        const branchHasPin = typeof branchLatitude === 'number' && typeof branchLongitude === 'number';
+        const branchPlace = namedBranch ? branchPlaces.get(namedBranch.name.trim()) ?? null : null;
         const vacancy = await tx.vacancy.create({ data: {
           code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: staffId,
           branchId,
@@ -721,8 +735,8 @@ export class BusinessService {
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
           experienceRequiredYears: typeof row.experienceRequiredYears === 'number' ? row.experienceRequiredYears : null,
           locality: namedBranch?.locality?.trim() || locality,
-          latitude: branchHasPin ? branchLatitude : latitude,
-          longitude: branchHasPin ? branchLongitude : longitude,
+          latitude: (branchPlace ?? vacancyPlace)?.latitude ?? null,
+          longitude: (branchPlace ?? vacancyPlace)?.longitude ?? null,
           capturedChannel,
         } });
         await this.tradeService.recordSuggestion(tx, row.trade.trim(), staffId, 'vacancy', vacancy.id);

@@ -70,7 +70,10 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     return row.id;
   }
 
+  const quickBefore = process.env.BUSINESS_QUICK_ONBOARDING;
   beforeAll(async () => {
+    // The lists below are the open vacancies only; the quick-onboarding test switches it on for itself.
+    process.env.BUSINESS_QUICK_ONBOARDING = 'off';
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -106,6 +109,9 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     rec.vOther = await vacancy('OTH', rec.bOther, 5);
     rec.vFull = await vacancy('FULL', rec.bReady, 2);
     rec.vClosed = await vacancy('CLOSED', rec.bReady, 3, { status: 'filled' });
+    // Owner, 19 Dec 2026: typed on a call before quick onboarding (a draft); a customer-app draft never shows.
+    rec.vDraftCall = await vacancy('DCALL', rec.bReady, 4, { status: 'draft', capturedByStaffId: people.ca.id, capturedChannel: 'phone_call' });
+    rec.vDraftApp = await vacancy('DAPP', rec.bReady, 4, { status: 'draft', capturedChannel: 'laboura_app' });
 
     // One placement holds a place on vNew (3 → 2 left); one fills vFull.
     for (const [key, vacancyId] of [['P1', rec.vNew], ['P2', rec.vFull]] as const) {
@@ -128,6 +134,8 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { teamLeadId: null, reportsToId: null } });
     await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
     await app.close();
+    if (quickBefore === undefined) delete process.env.BUSINESS_QUICK_ONBOARDING;
+    else process.env.BUSINESS_QUICK_ONBOARDING = quickBefore;
   });
 
   it('a call agent sees every open vacancy with an opening left, newest first, with the business and whether profiles can be sent', async () => {
@@ -192,6 +200,23 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     expect(mgr2.body.rows[0].salaryMinPaise).toBe(1500000);
     const ceo = await get('ceo', '/call-work/vacancies').expect(200);
     expect(ceo.body.rows).toHaveLength(3);
+  });
+
+  it('owner, 19 Dec 2026: with quick onboarding on, drafts saved on a call are listed as "saved on a call"; app drafts never', async () => {
+    const before = process.env.BUSINESS_QUICK_ONBOARDING;
+    try {
+      process.env.BUSINESS_QUICK_ONBOARDING = 'off';
+      const off = await get('ca', '/call-work/vacancies').expect(200);
+      expect(off.body.rows.map((r: { code: string }) => r.code)).not.toContain(`VC-VB-${tail}-DCALL`);
+      process.env.BUSINESS_QUICK_ONBOARDING = 'on';
+      const on = await get('ca', '/call-work/vacancies').expect(200);
+      const rows = on.body.rows as Array<{ code: string; savedOnCall: boolean }>;
+      expect(rows.find((r) => r.code === `VC-VB-${tail}-DCALL`)?.savedOnCall).toBe(true);
+      expect(rows.find((r) => r.code === `VC-VB-${tail}-NEW`)?.savedOnCall).toBe(false);
+      expect(rows.map((r) => r.code)).not.toContain(`VC-VB-${tail}-DAPP`);
+    } finally {
+      process.env.BUSINESS_QUICK_ONBOARDING = before;
+    }
   });
 
   it('refuses a field agent and Finance (403)', async () => {

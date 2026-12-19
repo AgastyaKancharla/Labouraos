@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { placeCoordinates } from '../../common/geo/pincode-place';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import {
@@ -559,6 +560,14 @@ export class VacancyService {
     const interviewType = dto.interviewType ?? 'walk_in';
     const slots = this.buildInterviewSlots(dto, interviewType, policy.walkInStart, policy.walkInEnd);
     const code = await this.idService.generateCode('vacancy');
+    // Owner, 19 Dec 2026 (no map pin on the forms): a business with no pin of its own still gets a matching position,
+    // the centre of the vacancy's area or the business's PIN code.
+    const place = await placeCoordinates(this.prisma, {
+      locality: dto.locality?.trim() || business.locality,
+      pincode: business.pincode,
+      latitude: dto.latitude ?? business.latitude,
+      longitude: dto.longitude ?? business.longitude,
+    });
 
     const vacancy = await this.prisma.$transaction(async (tx) => {
       const v = await tx.vacancy.create({
@@ -581,8 +590,8 @@ export class VacancyService {
           shiftStartTime: picked?.shiftStartTime ?? null,
           shiftEndTime: picked?.shiftEndTime ?? null,
           weeklyOff: dto.weeklyOff?.trim() ?? null,
-          latitude: dto.latitude ?? business.latitude,
-          longitude: dto.longitude ?? business.longitude,
+          latitude: place?.latitude ?? null,
+          longitude: place?.longitude ?? null,
           locality: dto.locality?.trim() || business.locality,
           experienceRequiredYears: dto.experienceRequiredYears ?? null,
           educationRequired: dto.educationRequired?.trim() ?? null,

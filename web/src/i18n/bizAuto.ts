@@ -11,6 +11,9 @@ export const bizAutoEn = {
   'reg.biz.mapsLinkHint': 'One of the 3 proofs, with the GST number and a licence (FSSAI, trade licence, Udyam).',
   'reg.biz.runsFromHome': "Runs from the owner's home (home kitchen, tiffin, tailoring): not a household hiring help",
   'reg.biz.proofsEnough': '{count} of 3 proofs: checked automatically after the owner signs.',
+  // Owner, 19 Dec 2026 (quick onboarding on): no documents needed, the business goes into the pool when the owner signs.
+  'reg.biz.proofsQuick': 'Documents are optional. The business goes into the pool as soon as the owner signs.',
+  'reg.biz.staffAsideOpen': 'each role opens as a vacancy straight away',
   'reg.biz.proofsSmall': '{count} of 3 proofs: the small-business checks apply (owner ID, address proof, video call with the Team Lead).',
   'reg.biz.stepAutoCheck': 'Automatic check (no visit)',
   'reg.biz.autoPassed': 'Passed: verified without a visit',

@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import { nearestArea } from '../_registration/nearestArea';
 import RegisterBusiness from './index';
 import { businessBody, EMPTY_BUSINESS, EMPTY_STAFF_ROW, type BusinessForm } from './payload';
 
@@ -81,12 +80,13 @@ describe('Register a new business (CA13)', () => {
       landmark: 'Opposite BTM water tank',
       locality: 'BTM Layout 2nd Stage',
       pincode: '560076',
-      latitude: 12.9166,
-      longitude: 77.6101,
       gstNumber: '29ABCDE1234F1Z5',
       fssaiNumber: '11223344556677',
       staffNeededRows: [{ trade: 'Cook', headcount: 2, salaryMinPaise: 1600000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shift: 'day', startDate: '2026-11-16' }],
     });
+    // Owner, 19 Dec 2026: no map pin and no fixed city; the server places the vacancies and works the city out.
+    expect(api.calls('POST /businesses')[0].body).not.toHaveProperty('latitude');
+    expect(api.calls('POST /businesses')[0].body).not.toHaveProperty('city');
     // The page sends no second link of its own.
     expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
@@ -113,127 +113,22 @@ describe('Register a new business (CA13)', () => {
     expect(await screen.findByRole('link', { name: 'Open Annapoorna’s record' })).toHaveAttribute('href', '/call-agent/register/business/saved?id=b-211');
   });
 
-  describe('area from the map pin within 1 km (decided 14 Nov)', () => {
-    const areas = [
-      { name: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 },
-      { name: 'Jayanagar', pincode: '560041', latitude: 12.925, longitude: 77.5838 },
-    ];
+  it('owner, 19 Dec 2026: no "Find the address" box and no map pin', async () => {
+    mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    expect(await screen.findByLabelText(/Shop \/ building number/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Find the address/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Set pin|Find on the map/ })).toBeNull();
+  });
 
-    it('picks the nearest area centre within the limit, and none beyond it', () => {
-      // ~700 m and ~1.5 km north of BTM's centre.
-      expect(nearestArea(areas, { latitude: 12.9229, longitude: 77.6101 })?.name).toBe('BTM Layout 2nd Stage');
-      expect(nearestArea(areas, { latitude: 12.9301, longitude: 77.6101 })).toBeNull();
-      expect(nearestArea(areas, { latitude: 12.9301, longitude: 77.6101 }, 2000)?.name).toBe('BTM Layout 2nd Stage');
-    });
-
-    async function setPin(user: ReturnType<typeof userEvent.setup>, coords: string) {
-      await user.click(screen.getByRole('button', { name: /Set pin|Pin set · change/ }));
-      const input = await screen.findByLabelText(/Address, Google Maps link or coordinates/);
-      await user.clear(input);
-      await user.type(input, coords);
-      await user.click(screen.getByRole('button', { name: 'Find on the map' }));
-      // 21 Nov: the pin is shown on the map to confirm before it is used.
-      expect(await screen.findByText('Is this the right place?')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Yes, use this pin' }));
-    }
-
-    it('finds the pin from a typed address and shows it on the map to confirm (21 Nov)', async () => {
-      const user = userEvent.setup();
-      const api = mockApi(
-        routes({
-          'GET /screens/call-registration/options': { city: 'Bengaluru', areas, areaAutoFillMaxMeters: 1000 },
-          'POST /maps-link/locate': {
-            latitude: 12.9229,
-            longitude: 77.6101,
-            source: 'address',
-            placeName: null,
-            matched: '16th Main Road, BTM Layout 2nd Stage, Bengaluru, 560076, India',
-            address: { pincode: '560076', area: 'BTM Layout', city: 'Bengaluru', displayName: '16th Main Road, BTM Layout 2nd Stage, Bengaluru, 560076, India' },
-            shortLink: false,
-          },
-        }),
-      );
-      signInAs('call_agent');
-      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, place: { area: '', pincode: '', latitude: null, longitude: null } }));
-      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
-      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
-      const area = (await screen.findByLabelText(/Area \(from the list\)/)) as HTMLSelectElement;
-      await waitFor(() => expect(area.options.length).toBeGreaterThan(2));
-      await user.click(screen.getByRole('button', { name: /Set pin/ }));
-      await user.type(await screen.findByLabelText(/Address, Google Maps link or coordinates/), '16th Main Road, BTM 2nd Stage');
-      await user.click(screen.getByRole('button', { name: 'Find on the map' }));
-      expect(await screen.findByText('Is this the right place?')).toBeInTheDocument();
-      expect(screen.getByText('16th Main Road, BTM Layout 2nd Stage, Bengaluru, 560076, India')).toBeInTheDocument();
-      expect(screen.getByTestId('pin-map')).toBeInTheDocument();
-      expect(api.calls('POST /maps-link/locate')[0].body).toEqual({ text: '16th Main Road, BTM 2nd Stage' });
-      await user.click(screen.getByRole('button', { name: 'Yes, use this pin' }));
-      await waitFor(() => expect(area.value).toBe('BTM Layout 2nd Stage'));
-      expect(screen.getByText('At 12.9229, 77.6101')).toBeInTheDocument();
-    });
-
-    it('shows the server’s reason when an address or link cannot be read, and "No, search again" keeps the old pin', async () => {
-      const user = userEvent.setup();
-      mockApi(
-        routes({
-          'POST /maps-link/locate': { status: 422, body: { statusCode: 422, message: 'Couldn’t find that address. Add the area and city.', details: { code: 'MAPS_ADDRESS_NOT_FOUND' } } },
-        }),
-      );
-      signInAs('call_agent');
-      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form }));
-      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
-      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
-      await user.click(await screen.findByRole('button', { name: /Pin set · change/ }));
-      const input = await screen.findByLabelText(/Address, Google Maps link or coordinates/);
-      await user.clear(input);
-      await user.type(input, 'Nowhere street');
-      await user.click(screen.getByRole('button', { name: 'Find on the map' }));
-      expect(await screen.findByText('Couldn’t find that address. Add the area and city.')).toBeInTheDocument();
-      expect(screen.queryByText('Is this the right place?')).toBeNull();
-    });
-
-    it('fills the area in from a pin within 1 km, and asks the agent to pick when none is that close', async () => {
-      const user = userEvent.setup();
-      mockApi(routes({ 'GET /screens/call-registration/options': { city: 'Bengaluru', areas, areaAutoFillMaxMeters: 1000 } }));
-      signInAs('call_agent');
-      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, place: { area: '', pincode: '', latitude: null, longitude: null } }));
-      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
-      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
-      const area = (await screen.findByLabelText(/Area \(from the list\)/)) as HTMLSelectElement;
-      await waitFor(() => expect(area.options.length).toBeGreaterThan(2));
-
-      await setPin(user, '12.9229, 77.6101');
-      await waitFor(() => expect(area.value).toBe('BTM Layout 2nd Stage'));
-      expect(screen.getByText(/Filled in from the map pin/)).toBeInTheDocument();
-
-      await setPin(user, '12.9301, 77.6101');
-      await waitFor(() => expect(area.value).toBe(''));
-      expect(screen.getByText('Pick the area — no area is within 1 km of this shop')).toBeInTheDocument();
-
-      // The agent picks; the shop's own pin stays where it was.
-      await user.selectOptions(area, 'Jayanagar');
-      expect(area.value).toBe('Jayanagar');
-      expect(screen.getByText('At 12.9301, 77.6101')).toBeInTheDocument();
-      expect(screen.queryByText('Pick the area — no area is within 1 km of this shop')).not.toBeInTheDocument();
-    });
-
-    it('shows the server refusal as "pick the area" in the agent’s language', async () => {
-      const user = userEvent.setup();
-      mockApi(
-        routes({
-          'POST /businesses': {
-            status: 400,
-            body: { statusCode: 400, message: 'Pick the area — no area is within 1 km of this shop', details: { code: 'area_required', maxMeters: 1000 } },
-          },
-        }),
-      );
-      signInAs('call_agent');
-      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [] }));
-      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
-      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
-      await verify(user);
-      await user.click(screen.getByRole('button', { name: 'Save business' }));
-      expect(await screen.findByText('Pick the area — no area is within 1 km of this shop')).toBeInTheDocument();
-    });
+  it('owner, 19 Dec 2026: with quick onboarding on, the form says documents are optional and roles open as vacancies', async () => {
+    mockApi(routes({ 'GET /health': { status: 'ok', quickOnboarding: true } }));
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    expect(await screen.findByText(/each role opens as a vacancy straight away/)).toBeInTheDocument();
+    expect(screen.getByTestId('proof-count')).toHaveTextContent('Documents are optional. The business goes into the pool as soon as the owner signs.');
+    expect(screen.queryByText(/video call with the Team Lead/)).toBeNull();
   });
 
   it('a household gives a family name and no documents', () => {
@@ -279,31 +174,5 @@ describe('Register a new business (CA13)', () => {
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
     expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess', firstHirePlan: 'guarantee' });
-  });
-
-  it('22 Nov (rev 208): the call agent finds the address (typed or a Maps link), checks it on the map, and it fills the street, area, PIN code and pin', async () => {
-    const user = userEvent.setup();
-    const api = mockApi(
-      routes({
-        'POST /maps-link/locate': {
-          latitude: 12.9165, longitude: 77.6102, source: 'address', placeName: null, matched: '16th Main Road, BTM Layout 2nd Stage, Bengaluru 560076', shortLink: false,
-          address: { shopNumber: null, street: '16th Main Road, BTM Layout 2nd Stage', area: 'BTM Layout 2nd Stage', city: 'Bengaluru', state: 'Karnataka', pincode: '560076', displayName: '16th Main Road, BTM Layout 2nd Stage, Bengaluru 560076', locality: 'BTM Layout 2nd Stage' },
-        },
-      }),
-    );
-    signInAs('call_agent');
-    sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, street: '', place: { area: '', pincode: '', latitude: null, longitude: null } }));
-    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
-    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
-    await user.type(await screen.findByLabelText(/Find the address/), '1273 45th Cross, BTM');
-    await user.click(screen.getByRole('button', { name: /Find on the map/ }));
-    await screen.findByTestId('address-preview');
-    expect(api.calls('POST /maps-link/locate')[0].body).toEqual({ text: '1273 45th Cross, BTM' });
-    expect(screen.getByTestId('address-words')).toHaveTextContent('16th Main Road, BTM Layout 2nd Stage, Bengaluru 560076');
-    await user.click(screen.getByRole('button', { name: 'Yes, fill the address' }));
-    expect((screen.getByLabelText(/^Street/) as HTMLInputElement).value).toBe('16th Main Road, BTM Layout 2nd Stage');
-    expect(screen.getByTestId('address-filled')).toHaveTextContent(/Add the shop number, floor or street/);
-    // The agent's own shop number stays.
-    expect((screen.getByLabelText(/Shop \/ building number/) as HTMLInputElement).value).toBe('No. 14, 1st floor');
   });
 });

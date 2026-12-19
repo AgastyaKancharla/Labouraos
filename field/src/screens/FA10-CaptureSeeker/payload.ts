@@ -124,7 +124,7 @@ export function hasDriverTrade(form: Pick<JobSeekerForm, 'trades'>): boolean {
 }
 
 export type FieldError =
-  | 'name' | 'dateOfBirth' | 'gender' | 'heardFrom' | 'area' | 'pincode' | 'pin'
+  | 'name' | 'dateOfBirth' | 'gender' | 'heardFrom' | 'area' | 'pincode'
   | 'travelKm' | 'trade' | 'years' | 'minSalary' | 'maxSalary' | 'salaryOrder' | 'availableFrom'
   | 'shift' | 'jobType' | 'spoken' | 'duplicateTrade' | 'whatsapp';
 
@@ -137,7 +137,7 @@ export function validate(form: JobSeekerForm): FieldError[] {
   if (!form.heardFrom) errors.push('heardFrom');
   if (!form.place.area) errors.push('area');
   if (!/^\d{6}$/.test(form.place.pincode)) errors.push('pincode');
-  if (form.place.latitude === null || form.place.longitude === null) errors.push('pin');
+  // Owner, 19 Dec 2026: "remove the set pin completely" — the server places him at his area's or PIN code's centre.
   if (!form.travelKm) errors.push('travelKm');
   if (!form.whatsappSame && !/^[6-9]\d{9}$/.test(form.whatsapp)) errors.push('whatsapp');
   const first = form.trades[0];
@@ -168,8 +168,7 @@ export function createBody(form: JobSeekerForm, otpRequestId: string) {
     heardFrom: form.referredBy ? 'referral_partner' : form.heardFrom,
     locality: form.place.area,
     pincode: form.place.pincode,
-    latitude: form.place.latitude,
-    longitude: form.place.longitude,
+    ...(form.place.latitude !== null && form.place.longitude !== null ? { latitude: form.place.latitude, longitude: form.place.longitude } : {}),
     travelDistanceKm: Number(form.travelKm),
     trades: form.trades
       .filter((row) => tradeName(row))
@@ -182,7 +181,7 @@ export function createBody(form: JobSeekerForm, otpRequestId: string) {
     jobType: form.jobType,
     spokenLanguages: form.spoken,
     ...(form.referredBy ? { referredById: form.referredBy.id } : {}),
-    city: 'Bengaluru',
+    // Owner, 19 Dec 2026 (whole Karnataka): the server works the city out from the PIN code.
   };
 }
 

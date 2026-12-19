@@ -21,6 +21,8 @@ export interface ServerFeatures {
   noCodeGates?: string[];
   /** false (NUMBER_CHECK=off, 17 Dec 2026): no number check at all; the forms hide it and save straight away. */
   numberCheck?: boolean;
+  /** true (BUSINESS_QUICK_ONBOARDING=on, 19 Dec 2026): a business saved by staff needs no documents and its form's vacancies open at once. */
+  quickOnboarding?: boolean;
   /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
   whatsappNumber?: string;
 }
@@ -72,4 +74,10 @@ export function useNoCodeProof(gate: NoCodeGate): boolean {
 export function useNoNumberCheck(): boolean {
   const features = useServerFeatures();
   return features.isSuccess && features.data?.noCodeProof === true && features.data?.numberCheck === false;
+}
+
+/** True when the server said quick business onboarding is on (19 Dec 2026); false while loading or on an older server. */
+export function useQuickOnboarding(): boolean {
+  const features = useServerFeatures();
+  return features.isSuccess && features.data?.quickOnboarding === true;
 }

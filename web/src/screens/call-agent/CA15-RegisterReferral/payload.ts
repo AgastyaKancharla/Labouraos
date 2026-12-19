@@ -59,7 +59,7 @@ export function referralBody(form: ReferralForm, otpRequestId: string) {
   const fromBusiness = placeFromBusiness(form);
   if (fromBusiness) {
     // The pin comes from the business on the server; nothing typed is sent for the place.
-    return { ...referralBodyBase(form, otpRequestId), locality: fromBusiness.area, pincode: fromBusiness.pincode, heardFrom: form.heardFrom, city: 'Bengaluru' };
+    return { ...referralBodyBase(form, otpRequestId), locality: fromBusiness.area, pincode: fromBusiness.pincode, heardFrom: form.heardFrom };
   }
   return {
     name: form.name.trim(),
@@ -76,7 +76,7 @@ export function referralBody(form: ReferralForm, otpRequestId: string) {
     pincode: form.place.pincode,
     ...(form.place.latitude !== null && form.place.longitude !== null ? { latitude: form.place.latitude, longitude: form.place.longitude } : {}),
     heardFrom: form.heardFrom,
-    city: 'Bengaluru',
+    // Owner, 19 Dec 2026 (whole Karnataka): the server works the city out from the PIN code.
   };
 }
 

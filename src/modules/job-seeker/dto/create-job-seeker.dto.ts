@@ -23,8 +23,9 @@ export interface CreateJobSeekerDto {
   heardFrom: 'toll_free_missed_call' | 'ad' | 'referral_partner' | 'field_visit' | 'social_media' | 'walk_in' | 'other' | 'laboura_app' | 'whatsapp';
   locality: string;
   pincode: string;
-  latitude: number;
-  longitude: number;
+  /** Optional (owner, 19 Dec 2026: no map pin on the forms): the server takes the area's or PIN code's centre. */
+  latitude?: number | null;
+  longitude?: number | null;
   travelDistanceKm: number;
   trades: Array<{ trade: string; yearsExperience: number }>;
   availableFrom: string;

@@ -1,4 +1,5 @@
 import { Controller, Get, Header, HttpException, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { quickOnboardingOn } from '../modules/business/quick-onboarding';
 import { Request } from 'express';
 import { HealthService, ScheduleCheckStatus, WorkerHeartbeatStatus } from './health.service';
 import { Public } from '../common/rbac/public.decorator';
@@ -27,6 +28,8 @@ export class HealthController {
     noCodeGates?: string[];
     /** NUMBER_CHECK=off (17 Dec 2026): no number check at all; the screens hide the check. */
     numberCheck?: false;
+    /** BUSINESS_QUICK_ONBOARDING=on (19 Dec 2026): staff-saved businesses need no documents; their vacancies open at once. */
+    quickOnboarding?: true;
     whatsappNumber?: string;
     safetyList?: string;
     testSite?: TestSiteNotice;
@@ -51,6 +54,8 @@ export class HealthController {
       // Number proof instead of codes (NO_CODE_PROOF; noCodeGates empty = every gate) and Laboura's WhatsApp number for "Send Hi".
       // Present only while the setting is on (absent = off), so with NO_CODE_PROOF=off the answer is exactly what it was.
       ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting(), ...(numberCheckOff() ? { numberCheck: false as const } : {}) } : {}),
+      // Present only while the setting is on, so with it off the answer is exactly what it was.
+      ...(quickOnboardingOn() ? { quickOnboarding: true as const } : {}),
       ...(whatsappDisplayNumber() ? { whatsappNumber: whatsappDisplayNumber() as string } : {}),
       ...(safetyList ? { safetyList } : {}),
       ...(testSite ? { testSite } : {}),
