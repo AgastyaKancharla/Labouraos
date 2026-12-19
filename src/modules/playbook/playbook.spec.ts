@@ -46,6 +46,18 @@ describe('playbook', () => {
     expect(steps.join(' ')).not.toMatch(/send (a|the) screenshot|aadhaar number\b(?!.*never)/i);
   });
 
+  // Job seeker terms 7.1 and 8.4 (REFUND_FORFEITING_HIT_REASONS): saying no to a suitable offer is a hit AND ends the refund.
+  it('says that a no to a suitable offer ends the refund, wherever it says it is a hit', () => {
+    const book = buildPlaybook(numbers);
+    const item = (section: string, id: string) => flat(book.sections.find((s) => s.id === section)!.items.find((i) => i.id === id));
+    expect(item('job-seeker', 'js-offer')).toContain('ends his refund');
+    expect(item('faq', 'faq-salary')).toContain('ends his refund');
+    expect(item('faq', 'faq-salary')).toContain('never a hit');
+    const p5 = book.practice.find((q) => q.id === 'p5')!;
+    expect(p5.options[p5.correct]).toContain('ends his refund');
+    expect(flat(book)).not.toContain('pause the profile');
+  });
+
   // QA BUG-MGR-01 (14 Dec 2026): a Manager's answer goes through the money-visibility interceptor,
   // which replaces every rupee amount with the literal text "₹ (hidden)". Built with showAmounts
   // false (as the controller does for a Manager), the playbook must never embed a rupee figure in
