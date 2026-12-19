@@ -233,20 +233,15 @@ export class ScorecardService {
     for (const js of saved) {
       const trade = js.trades[0]?.trade;
       if (!trade) continue;
-      const open = await this.prisma.vacancy.count({
-        where: {
-          tradeSkill: { equals: trade, mode: 'insensitive' },
-          createdAt: { lte: js.createdAt },
-          OR: [{ status: 'open' }, { updatedAt: { gt: js.createdAt } }],
-        },
-      });
-      if (open > 0) wanted += 1;
+      // Review on #493: the vacancy must have been open AT that time (its status history), not open now.
+      const open = await this.openTradeVacancyAt(trade, js.createdAt);
+      if (open) wanted += 1;
     }
     const refund = await this.callMetrics.getCallAgentMetrics(staffId, year, month, undefined, r.now);
     // Lost to 3 hits: his job seekers whose third hit (not reversed) came this month.
     const hit3 = await this.prisma.jobSeeker.findMany({
       where: { registeredByStaffId: staffId, hitCount: { gte: 3 } },
-      select: { hits: { where: { reversedAt: null }, orderBy: { recordedAt: 'asc' }, select: { recordedAt: true } } },
+      select: { hits: { where: { reversedAt: null, supersededAt: null }, orderBy: { recordedAt: 'asc' }, select: { recordedAt: true } } },
     });
     const lost = hit3.filter((js) => {
       const third = js.hits[2]?.recordedAt;
@@ -347,6 +342,27 @@ export class ScorecardService {
       { key: 'activeReferralPartners', label: 'Active referral partners', unit: 'count', better: 'higher', value: partners },
       { key: 'replacementsInside15Days', label: 'Replacements within 15 days', unit: 'count', better: 'higher', value: base.metrics.replacementsSecuredInside15Days },
     ];
+  }
+
+  /** Was a vacancy of this trade open at that moment? Its status then is the last status change up to that moment, else the
+   * "from" of its first later change, else its status now (never changed). */
+  private async openTradeVacancyAt(trade: string, at: Date): Promise<boolean> {
+    const vacancies = await this.prisma.vacancy.findMany({
+      where: { tradeSkill: { equals: trade, mode: 'insensitive' }, createdAt: { lte: at } },
+      select: { id: true, status: true },
+    });
+    if (vacancies.length === 0) return false;
+    const history = await this.prisma.statusHistory.findMany({
+      where: { subjectType: 'vacancy', subjectId: { in: vacancies.map((v) => v.id) } },
+      orderBy: { changedAt: 'asc' },
+      select: { subjectId: true, fromStatus: true, toStatus: true, changedAt: true },
+    });
+    return vacancies.some((v) => {
+      const rows = history.filter((h) => h.subjectId === v.id);
+      const before = rows.filter((h) => h.changedAt <= at);
+      const then = before.length > 0 ? before[before.length - 1].toStatus : rows.length > 0 ? rows[0].fromStatus : v.status;
+      return then === 'open';
+    });
   }
 
   /** Call quality: his audits done this month (a critical fail is 0). */

@@ -44,7 +44,14 @@ describe('ScorecardService', () => {
       whatsAppConversation: { findMany: jest.fn(async ({ where }: { where: W }) => (where.assignedStaffId === 'ca-1' ? [{ id: 'c1', assignedAt: new Date(NOW.getTime() - 60 * 60_000) }] : [])) },
       whatsAppMessage: { findFirst: jest.fn(async () => ({ createdAt: new Date(NOW.getTime() - 50 * 60_000) })) },
       callbackTask: { findMany: jest.fn(async ({ where }: { where: W }) => (where.assignedToStaffId === 'ca-1' ? [{ assignedAt: new Date(NOW.getTime() - 30 * 60_000), firstAttemptAt: new Date(NOW.getTime() - 10 * 60_000) }] : [])) },
-      vacancy: { count: jest.fn().mockResolvedValue(1) },
+      // V1 was open when the seekers were saved (closed only later); V2 opened after.
+      vacancy: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', status: 'filled' }, { id: 'v2', status: 'open' }]) },
+      statusHistory: {
+        findMany: jest.fn().mockResolvedValue([
+          { subjectId: 'v1', fromStatus: 'open', toStatus: 'filled', changedAt: new Date(NOW.getTime() + 60_000) },
+          { subjectId: 'v2', fromStatus: 'awaiting_confirmation', toStatus: 'open', changedAt: new Date(NOW.getTime() + 60_000) },
+        ]),
+      },
       interview: { count: zero(), findMany: jest.fn().mockResolvedValue([{ status: 'completed' }, { status: 'no_show' }]) },
       placement: { findMany: empty() },
       business: { findMany: empty() },
@@ -140,6 +147,21 @@ describe('ScorecardService', () => {
         expect(['count', 'percent', 'minutes', 'score']).toContain(m.unit);
       }
     }
+  });
+
+  it('wanted trades: only a vacancy open at the sign-up time counts (status history, review on #493)', async () => {
+    const { service, prisma } = build();
+    prisma.vacancy.findMany.mockResolvedValue([{ id: 'v2', status: 'open' }]);
+    const a = await service.forViewer(actor('ca-1', 'call_agent'), {}, NOW);
+    expect(a.agents[0].metrics.find((m) => m.key === 'wantedTradeSignups')!.value).toBe(0);
+  });
+
+  it('lost to 3 hits reads only live hits (not reversed, not superseded by paying again)', async () => {
+    const { service, prisma } = build();
+    await service.forViewer(actor('ca-1', 'call_agent'), {}, NOW);
+    type Q = { where: { hitCount?: unknown }; select: { hits: { where: unknown } } };
+    const hitQuery = (prisma.jobSeeker.findMany.mock.calls as unknown as Array<[Q]>).map((c) => c[0]).find((q) => q.where.hitCount);
+    expect(hitQuery?.select.hits.where).toEqual({ reversedAt: null, supersededAt: null });
   });
 
   it('a bad month is refused', async () => {
