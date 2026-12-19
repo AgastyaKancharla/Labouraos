@@ -15,6 +15,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { monthLong, roleTeam } from '../_kit/kit';
 import { PlanSplitCard, type PlanSplit } from './Split';
 import { ResetLink, SplitTag, TransferDialog, type TransferPerson } from '../../../components/TargetSplit';
+import { TeamScorecards } from '../../../scorecards/Scorecards';
 
 type Key = 'candidatesActivated' | 'vacanciesCaptured' | 'placementsClosed' | 'repeatBusinesses';
 const COLUMNS: { key: Key; label: string; roles: string[] }[] = [
@@ -325,6 +326,7 @@ export default function ManagerTargets() {
           </Card>
         </>
       )}
+      <TeamScorecards />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { formatMonthIST } from '../../../lib/format/date';
 import { useTargets, type MetricView } from '../_lib/api';
+import { MyScorecard } from '../../../scorecards/Scorecards';
 
 /**
  * My targets — design CA11-Targets. Worked out from real records; nothing is
@@ -47,6 +48,7 @@ export default function MyTargets() {
           </div>
         </>
       )}
+      <MyScorecard />
     </div>
   );
 }

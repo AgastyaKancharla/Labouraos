@@ -17,6 +17,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { Link } from 'react-router-dom';
 import { firstName, useTargets, useTeam, type PaceRow, type TeamTargets } from '../_kit/api';
 import { TeamTargetsTable, Verdict, monthName } from '../_kit/targets';
+import { TeamScorecards } from '../../../scorecards/Scorecards';
 
 /** Targets — design T-Targets.dc.html, with the automatic split (17 Nov). */
 type AgentRow = TeamTargets['agents'][number];
@@ -305,6 +306,7 @@ export default function TeamLeadTargets() {
           </div>
         </Card>
       )}
+      {tab === 'this' && <TeamScorecards />}
     </div>
   );
 }

@@ -880,6 +880,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 19 Dec 2026: agent scorecards. staffId only picks among the people the viewer already sees.
+  'ScorecardController.get query:staffId': {
+    reason: 'ScorecardService.forViewer works out the people from the sign-in (agent: himself; Team Lead: peopleUnder) and refuses a staffId outside them (404), or another agent for an agent (403).',
+    test: 'modules/target/scorecard.spec.ts',
+    proof: '// Scorecard query:staffId: another team and another agent are refused',
+  },
   // WhatsApp conversations and partner leads (rev 202): a Team Lead hands over only to their own team's call agents.
   'WhatsAppInboxController.assign body:staffId': {
     reason: "A Team Lead or Manager gives a conversation only to an active call agent under them (WhatsAppInboxService.reassign).",
