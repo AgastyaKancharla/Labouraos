@@ -10,6 +10,7 @@ import { liveLabel } from '../../ceo/_kit/format';
 import { rightNow, type LiveBoard, type LiveRow } from '../../ceo/C-Att-Live';
 import { roleTeam, teamShort } from '../_kit/kit';
 import { AttendanceTabs } from '../_kit/tabs';
+import { LogOutPersonButton } from '../../../attendance/LogOutPersonButton';
 
 const BUSY = ['on_call', 'after_call_notes', 'on_visit', 'travelling'];
 const BREAKS = ['short_break', 'lunch'];
@@ -50,6 +51,7 @@ export default function ManagerAttendanceLive() {
       filterValue: (r) => liveLabel(r.status).label,
       csv: (r) => rightNow(r, now),
     },
+    { key: 'logout', header: '', cell: (r) => <LogOutPersonButton staffId={r.staff.id} name={r.staff.name} status={r.status} />, csv: () => '' },
   ];
 
   return (

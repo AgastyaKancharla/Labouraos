@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 import { parseWhatsAppWebhook, verifyChallenge, whatsappSignatureMatches } from './meta-webhook';
-import { LeadAgent, OWNER_ESCALATION_SECONDS, pickLeadAgent, pickNextFreeAgent } from './lead-assignment';
+import { LeadAgent, OWNER_ESCALATION_SECONDS, morningShare, pickLeadAgent, pickNextFreeAgent } from './lead-assignment';
 import { agentTemplates, renderTemplate, whatsappTemplate, WHATSAPP_TEMPLATES } from '../message/whatsapp-templates';
 import { APPROVED_TEMPLATES } from '../../common/whatsapp/real-whatsapp.provider';
 
@@ -191,13 +191,23 @@ describe('Who gets a WhatsApp conversation or a partner lead (owner keeps the co
     expect(pickLeadAgent([agent('a', true, 9, '2026-12-02T06:00:00Z'), agent('c', true, 1, '2026-12-02T05:00:00Z')], ['a'], { skipOwner: true })).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
 
-  it('nobody logged in and no owner: in turn among the active agents anyway (not unassigned)', () => {
-    expect(pickLeadAgent([agent('a', false, 5, '2026-12-02T06:00:00Z'), agent('b', false, 2, '2026-12-02T05:00:00Z')], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
-    // Agents on a leave day are last choice.
-    expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', false, 4)], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
-    expect(pickLeadAgent([agent('a', false, 0, null, true)], [])).toEqual({ staffId: 'a', reason: 'fair_share_off_shift' });
-    // The current holder stays put so a sweep does not shuffle items.
-    expect(pickLeadAgent([agent('a', false, 5), agent('b', false, 2)], [], { keepId: 'a' })).toEqual({ staffId: 'a', reason: 'fair_share_off_shift' });
+  it('owner, 19 Dec 2026: nobody logged in and no owner: it waits (unassigned) for the morning share-out', () => {
+    expect(pickLeadAgent([agent('a', false, 5, '2026-12-02T06:00:00Z'), agent('b', false, 2, '2026-12-02T05:00:00Z')], [])).toBeNull();
+    expect(pickLeadAgent([agent('a', false, 0, null, true)], [])).toBeNull();
+    expect(pickLeadAgent([agent('a', false, 5), agent('b', false, 2)], [], { keepId: 'a' })).toBeNull();
+  });
+
+  it('morning share-out: an agent with his share is skipped for waiting chats until the wait is over', () => {
+    const full = { ...agent('a', true, 0, '2026-12-02T05:00:00Z'), poolFull: true };
+    const free = { ...agent('b', true, 0, '2026-12-02T06:00:00Z'), poolFull: false };
+    expect(pickLeadAgent([full, free], [], { fromPool: true, morning: true })).toEqual({ staffId: 'b', reason: 'morning_share' });
+    expect(pickLeadAgent([full], [], { fromPool: true, morning: true })).toBeNull();
+    // A new chat (not from the waiting pile) goes in turn as usual.
+    expect(pickLeadAgent([full, free], [])).toEqual({ staffId: 'a', reason: 'fair_share' });
+    // Share = (waiting + already handed out) ÷ day agents, rounded up.
+    expect(morningShare(100, 0, 5)).toBe(20);
+    expect(morningShare(81, 20, 5)).toBe(21);
+    expect(morningShare(3, 0, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('unassigned only when there is no active call agent at all', () => {

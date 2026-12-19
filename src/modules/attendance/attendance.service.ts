@@ -1048,6 +1048,18 @@ export class AttendanceService implements OnApplicationBootstrap {
    * (no status), the day is open again as Available, and it is recorded
    * (audit row, and the Team Lead sees the gap on the day's timeline).
    */
+  /**
+   * Log out someone else (owner, 19 Dec 2026: "an agent went home without logging out and every chat went to her"):
+   * the person's open day ends now exactly as their own Log out does. Who may do it is checked by the caller
+   * (AttendanceDaysService.logOutPerson). Returns false when there is no open day today.
+   */
+  async endDayBySenior(staffId: string, now: Date): Promise<boolean> {
+    const day = await this.findOpenDay(staffId, now);
+    if (!day) return false;
+    await this.finishDay(day.id, now, 'logout', false);
+    return true;
+  }
+
   async resumeDay(staffId: string): Promise<TodayView> {
     const now = this.clock.now();
     const day = await this.prisma.attendanceDay.findUnique({

@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { hm, liveLabel, roleLabel } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { LogOutPersonButton } from '../../../attendance/LogOutPersonButton';
 
 /** Attendance · live board — design C-Att-Live.dc.html. Refreshes every few seconds. */
 export { rightNow, type LiveBoard, type LiveRow } from '../_kit/liveBoard';
@@ -42,6 +43,7 @@ export default function AttendanceLive() {
     { key: 'login', header: 'Login', cell: (r) => (r.loginAt ? <span>{formatTimeIST(r.loginAt)}{r.lateMinutes > 0 ? <span className="ceo-cell-sub"> · {formatLateMinutes(r.lateMinutes)} late</span> : null}</span> : '—'), csv: (r) => r.loginAt, hideOnPhone: true },
     { key: 'prod', header: 'Production today', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
     { key: 'breaks', header: 'Breaks', cell: (r) => `${hm(r.breakSeconds)}${r.breakOverSeconds ? ` (${hm(r.breakOverSeconds)} over)` : ''}`, csv: (r) => hm(r.breakSeconds), hideOnPhone: true },
+    { key: 'logout', header: '', cell: (r) => <LogOutPersonButton staffId={r.staff.id} name={r.staff.name} status={r.status} />, csv: () => '' },
   ];
 
   return (

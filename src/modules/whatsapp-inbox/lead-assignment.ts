@@ -17,13 +17,20 @@ import { ShiftPolicy, onShiftAt, shiftFor } from '../attendance/staff-shift';
  *   2. Otherwise IN TURN (owner, 17 Dec 2026) among the call agents logged in now:
  *      whoever was given one longest ago goes next (agent 1, 2, 3 ... then 1
  *      again); ties by staff code. Open items do not count.
- *   3. Nobody logged in and no own agent: in turn among the active call agents
- *      (not on leave); unassigned only when there is no active call agent at all.
+ *   3. Nobody logged in and no own agent: it WAITS, unassigned, for the morning
+ *      share-out (owner, 19 Dec 2026: "an agent forgot to log out and every chat
+ *      went to her"). It was given in turn to every active call agent before.
+ *   4. Morning share-out (owner, 19 Dec 2026): waiting chats are shared among the
+ *      day's call agents (active, not on leave): each one who logs in gets up to
+ *      his share (waiting ÷ agents, rounded up); MORNING_SHARE_WAIT_MINUTES after the
+ *      company shift start, whatever is still waiting goes in turn to whoever is
+ *      logged in, so an absent agent's share is not left waiting.
  *
  * "Logged in" (onShift below): the agent's attendance day is open today (signed
- * in, not logged out) and is not a leave day, whatever the shift hours (owner,
- * 17 Dec 2026) and whatever the status, Start of day included (owner, 19 Dec
- * 2026). An owner account (no attendance) counts while it is signed in.
+ * in, not logged out), is not a leave day, and now is inside his shift hours
+ * (owner, 19 Dec 2026: after office hours nobody gets new chats, even if he forgot
+ * to log out), whatever the status, Start of day included (owner, 19 Dec 2026).
+ * An owner account (no attendance) counts while it is signed in.
  */
 export interface LeadAgent {
   id: string;
@@ -41,9 +48,22 @@ export interface LeadAgent {
    * phone is not connected"). Listed (screens show it), but never handed a chat or lead by itself. Older callers leave it out.
    */
   ownerAccount?: boolean;
+  /** Morning share-out (19 Dec 2026): he already has his share of the waiting chats; skipped for waiting ones until the wait is over. */
+  poolFull?: boolean;
+  /** Waiting chats handed to him in this morning's share-out so far. */
+  morningGiven?: number;
 }
 
-export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift';
+export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift' | 'morning_share';
+
+/** Morning share-out (owner, 19 Dec 2026): after the company shift start plus this, what still waits goes to whoever is logged in. */
+export const MORNING_SHARE_WAIT_MINUTES = 45;
+
+/** Each day agent's share of the waiting chats: (waiting now + already handed out this morning) ÷ agents, rounded up. */
+export function morningShare(waiting: number, handedOut: number, dayAgents: number): number {
+  if (dayAgents <= 0) return Number.POSITIVE_INFINITY;
+  return Math.ceil((waiting + handedOut) / dayAgents);
+}
 
 /** An owner-assigned item untouched for this many working (shift) seconds rings the Team Lead once and is marked "waiting too long"; it never moves by itself (owner decision, 9 Dec 2026). */
 export const OWNER_ESCALATION_SECONDS = 2 * 60 * 60;
@@ -61,6 +81,10 @@ export interface PickOptions {
   skipOwner?: boolean;
   /** With nobody on shift, keep this agent when they are a candidate (so a sweep does not shuffle items). */
   keepId?: string | null;
+  /** A waiting chat from the morning share-out: agents who already have their share (poolFull) are skipped. */
+  fromPool?: boolean;
+  /** Inside the morning share-out wait: the pick is recorded as 'morning_share' (it counts toward the share). */
+  morning?: boolean;
 }
 
 export function pickLeadAgent(
@@ -76,13 +100,10 @@ export function pickLeadAgent(
     }
   }
   const working = candidates.filter((c) => !c.onLeave);
-  const onShift = working.filter((c) => c.onShift);
-  if (onShift.length > 0) return { staffId: [...onShift].sort(fairShareOrder)[0].id, reason: 'fair_share' };
-  // Nobody on shift: still give it to someone (the next shift sees it first); everyone on leave counts too, last.
-  const pool = working.length > 0 ? working : candidates;
-  if (pool.length === 0) return null;
-  const kept = options.keepId ? pool.find((c) => c.id === options.keepId) : undefined;
-  return { staffId: (kept ?? [...pool].sort(fairShareOrder)[0]).id, reason: 'fair_share_off_shift' };
+  const onShift = working.filter((c) => c.onShift && !(options.fromPool && c.poolFull));
+  if (onShift.length > 0) return { staffId: [...onShift].sort(fairShareOrder)[0].id, reason: options.fromPool && options.morning ? 'morning_share' : 'fair_share' };
+  // Nobody logged in (or everyone has his morning share): it waits (owner, 19 Dec 2026).
+  return null;
 }
 
 /** The next free agent on shift (fewest open items first), never `excludeId`; null when nobody else is on shift. No longer used by the sweep; kept for callers. */
@@ -145,8 +166,8 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     id: s.id,
     code: s.code,
     teamLeadId: s.teamLeadId,
-    // Logged in today (not logged out), whatever the shift hours (owner, 17 Dec 2026).
-    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id),
+    // Logged in today (not logged out) and inside his shift hours (owner, 19 Dec 2026; was "whatever the shift hours").
+    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
     openItems: open.get(s.id) ?? 0,
     lastAssignedAt: last.get(s.id) ?? null,
     onLeave: onLeave.has(s.id),

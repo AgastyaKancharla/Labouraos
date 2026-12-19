@@ -201,6 +201,31 @@ export class AttendanceDaysService {
   }
 
   /**
+   * "Log out" a person (owner, 19 Dec 2026): their Team Lead, a Manager over them or the CEO ends the person's open
+   * day now (as their own Log out) and signs them out of every device. Never oneself. Audited with the reason.
+   */
+  async logOutPerson(actor: Actor, staffId: string, body: { reason?: unknown }): Promise<{ loggedOut: true; sessionsEnded: number }> {
+    const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+    if (actor.id === staffId) throw new ForbiddenException('Use Log out for yourself');
+    if (!(await this.canManage(actor, staffId))) throw new NotFoundException('Not a person in your team');
+    const now = this.clock.now();
+    const ended = await this.attendance.endDayBySenior(staffId, now);
+    if (!ended) throw new BadRequestException('This person has no open day today');
+    const sessions = await this.prisma.staffSession.updateMany({ where: { staffId, revokedAt: null }, data: { revokedAt: now, endedReason: 'logged_out_by_senior' } });
+    const person = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { code: true } });
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'attendance.logged_out_by_senior',
+      entityType: 'staff',
+      entityCode: person?.code ?? staffId,
+      after: { loggedOutAt: now.toISOString(), sessionsEnded: sessions.count },
+      changedFields: ['logoutAt'],
+      reason: reason || null,
+    });
+    return { loggedOut: true, sessionsEnded: sessions.count };
+  }
+
+  /**
    * Who may act on a person's attendance (Change day, corrections): their
    * Team Lead, a Manager over them, or the CEO. Never the person themselves.
    */
