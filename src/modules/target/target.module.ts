@@ -1,3 +1,5 @@
+import { ScorecardController } from './scorecard.controller';
+import { ScorecardService } from './scorecard.service';
 import { Module } from '@nestjs/common';
 import { TargetService } from './target.service';
 import { CallAgentMetricsService } from './call-agent-metrics.service';
@@ -16,7 +18,7 @@ import { BehindPaceBellsService } from './behind-pace-bells.service';
 
 @Module({
   imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, WorkingDaysModule, NotificationModule],
-  controllers: [TargetController],
+  controllers: [TargetController, ScorecardController],
   providers: [
     TargetService,
     CallAgentMetricsService,
@@ -25,6 +27,7 @@ import { BehindPaceBellsService } from './behind-pace-bells.service';
     TargetOverviewService,
     LeaderboardService,
     BehindPaceBellsService,
+    ScorecardService,
   ],
   exports: [
     TargetService,

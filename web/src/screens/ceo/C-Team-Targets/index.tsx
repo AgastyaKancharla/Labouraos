@@ -16,6 +16,7 @@ import { MonthPicker, monthName, shiftMonth } from '../_kit/month';
 import { TargetTabs } from '../_kit/tabs';
 import { PACE_LABEL, useTargetsBoard, type TargetRow } from '../_kit/targets';
 import { CompanyPlan } from './CompanyPlan';
+import { TeamScorecards } from '../../../scorecards/Scorecards';
 
 /** Targets — design C-Team-Targets.dc.html, with the CEO's monthly company plan on top (GET/PUT /plans/company). */
 export default function Targets() {
@@ -81,6 +82,7 @@ export default function Targets() {
         </div>
       </div>
       {editing && <SetTargets monthKey={editing} onClose={() => setEditing(null)} />}
+      <TeamScorecards />
     </div>
   );
 }
