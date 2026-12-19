@@ -9,10 +9,19 @@ Owner, 19 Dec 2026: "expand that set pin from Bangalore to whole Karnataka".
 Usage:  npm pack india-pincode@2.5.9 && tar xzf india-pincode-2.5.9.tgz
         python3 -I scripts/geo/build-karnataka-pincodes.py package/data/pincodes.json.gz > src/common/geo/karnataka-pincodes.ts
 
-The centre of a PIN code is the median latitude and longitude of its post offices inside Karnataka's box (post offices
-with no or wrong coordinates are left out). PIN codes with no usable post office are left out.
+The centre of a PIN code is the median latitude and longitude of its post offices inside Karnataka's box. Some post
+offices carry wrong coordinates (Cambridge Layout, 560008, sits 90 km south of Bengaluru), so a post office farther than
+70 km from the middle of its district (25 km for Bengaluru Urban) is left out. PIN codes with no usable post office are
+left out. The server still prefers the areas on our own list with the same PIN code (pincode-place.ts).
 """
-import gzip, json, statistics, sys
+import gzip, json, math, statistics, sys
+
+def km(a, b, c, d):
+    p = math.radians
+    x = math.sin(p(c - a) / 2) ** 2 + math.cos(p(a)) * math.cos(p(c)) * math.sin(p(d - b) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(x))
+
+DISTRICT_RADIUS_KM = {'BENGALURU URBAN': 25}
 
 rows = json.load(gzip.open(sys.argv[1]))
 ka = [r for r in rows if r.get('s') == 'KARNATAKA' and str(r.get('p', '')).isdigit() and len(str(r['p'])) == 6]
@@ -20,10 +29,25 @@ by_pin = {}
 for r in ka:
     by_pin.setdefault(r['p'], []).append(r)
 
+def in_box(r):
+    return 11.5 <= float(r['a'] or 0) <= 18.6 and 74.0 <= float(r['n'] or 0) <= 78.7
+
+district_points = {}
+for r in ka:
+    if in_box(r):
+        district_points.setdefault(r.get('i'), []).append((float(r['a']), float(r['n'])))
+district_middle = {d: (statistics.median(p[0] for p in pts), statistics.median(p[1] for p in pts)) for d, pts in district_points.items()}
+
+def believable(r):
+    if not in_box(r):
+        return False
+    mid = district_middle.get(r.get('i'))
+    return mid is not None and km(float(r['a']), float(r['n']), mid[0], mid[1]) <= DISTRICT_RADIUS_KM.get(r.get('i'), 70)
+
 out = []
 for pin in sorted(by_pin):
     offices = by_pin[pin]
-    pts = [(float(r['a']), float(r['n'])) for r in offices if 11.5 <= float(r['a'] or 0) <= 18.6 and 74.0 <= float(r['n'] or 0) <= 78.7]
+    pts = [(float(r['a']), float(r['n'])) for r in offices if believable(r)]
     if not pts:
         continue
     lat = round(statistics.median(p[0] for p in pts), 5)

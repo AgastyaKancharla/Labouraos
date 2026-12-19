@@ -41,7 +41,7 @@ function usable(n: unknown): n is number {
 
 /**
  * The map position to save with a record: the one sent (when both numbers are real), else the centre of its area from
- * the list, else the centre of its PIN code, else null. (0, 0) is never a position: it was a form's "no pin yet".
+ * the list, else the middle of the listed areas with its PIN code, else the India Post centre of its PIN code, else null. (0, 0) is never a position: it was a form's "no pin yet".
  */
 export async function placeCoordinates(
   prisma: AreaCentreReader,
@@ -58,6 +58,24 @@ export async function placeCoordinates(
     });
     if (area && usable(area.latitude) && usable(area.longitude)) return { latitude: area.latitude, longitude: area.longitude, source: 'area' };
   }
-  const pin = pincodePlace(input.pincode);
+  // Our own areas with that PIN code come before the India Post point: theirs is a post office's position and some are
+  // wrong (Indiranagar, 560038, is placed 8 km away), ours were set by the team.
+  const pincode = (input.pincode ?? '').trim();
+  if (/^\d{6}$/.test(pincode)) {
+    const listed = await prisma.area.findMany({
+      where: { pincode, active: true, mergedIntoId: null, latitude: { not: null }, longitude: { not: null } },
+      select: { latitude: true, longitude: true },
+    });
+    const points = listed.filter((a): a is { latitude: number; longitude: number } => usable(a.latitude) && usable(a.longitude));
+    if (points.length > 0) {
+      const round = (n: number) => Math.round(n * 1e6) / 1e6;
+      return {
+        latitude: round(points.reduce((sum, a) => sum + a.latitude, 0) / points.length),
+        longitude: round(points.reduce((sum, a) => sum + a.longitude, 0) / points.length),
+        source: 'pincode',
+      };
+    }
+  }
+  const pin = pincodePlace(pincode);
   return pin ? { latitude: pin.latitude, longitude: pin.longitude, source: 'pincode' } : null;
 }
