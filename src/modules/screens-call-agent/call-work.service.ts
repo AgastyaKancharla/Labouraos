@@ -1,3 +1,4 @@
+import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { canChange } from '../vacancy/interview-change';
@@ -133,14 +134,6 @@ function withinClock(minute: number, start: string, end: string): boolean {
  * history (Phase 21 Task 7: agents see their own people near a refund as
  * counts, without rupees).
  */
-/** Whole years on that day (UTC dates, as the date of birth is stored). */
-function ageInYears(dob: Date, now: Date): number {
-  let years = now.getUTCFullYear() - dob.getUTCFullYear();
-  const m = now.getUTCMonth() - dob.getUTCMonth();
-  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) years -= 1;
-  return years;
-}
-
 @Injectable()
 export class CallWorkService {
   constructor(
@@ -1212,7 +1205,8 @@ export class CallWorkService {
       // except what has its own place (phone, consent, ID check, payment). Salaries are job details, as everywhere.
       about: {
         dateOfBirth: s.dateOfBirth?.toISOString() ?? null,
-        age: s.dateOfBirth ? ageInYears(s.dateOfBirth, ctx.now) : null,
+        // On the IST calendar day, as everywhere else (review on #495).
+        age: s.dateOfBirth ? candidateAge(s.dateOfBirth, ctx.now) : null,
         gender: s.gender,
         whatsappNumber: s.whatsappPhone && s.whatsappPhone !== s.phone ? shownNumber(s.whatsappPhone) : null,
         city: s.city,
