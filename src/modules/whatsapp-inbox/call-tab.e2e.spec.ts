@@ -285,4 +285,63 @@ describe('Call tab (dial pad, recent calls, team)', () => {
     // (Ids are random UUIDs and can hold ten digits in a row by chance, so they are left out of the check.)
     expect(JSON.stringify(res.body, (key, value) => (key === 'id' ? undefined : value))).not.toMatch(/\d{10}/);
   });
+
+  describe('add to call (owner, 19 Dec 2026: add the business, or the job seeker, so all three talk)', () => {
+    const businessIds: string[] = [];
+    afterAll(async () => {
+      await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
+      await prisma.businessBranch.deleteMany({ where: { businessId: { in: businessIds } } });
+      await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
+    });
+
+    it('gives the job seeker\'s whole number to the browser phone, audited with the last 4 digits only', async () => {
+      const phone = newPhone();
+      const seeker = await prisma.jobSeeker.create({
+        data: { code: `JS-A${stamp.slice(-5)}`, name: 'Add Me', phone, minSalary: 1500000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', trades: { create: { trade: 'Cook', isPrimary: true } } },
+      });
+      seekerIds.push(seeker.id);
+      const res = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker', subjectId: seeker.id }).expect(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({ dialTarget: `91${phone.slice(-10)}`, label: `Add Me · ${seeker.code}` });
+      const logged = await prisma.auditLog.findFirst({ where: { actorId: agent.id, action: 'pii.full_phone_viewed', entityCode: seeker.code }, orderBy: { createdAt: 'desc' } });
+      expect(logged?.after).toMatchObject({ screen: 'add_to_call' });
+      expect(JSON.stringify(logged)).not.toContain(phone.slice(-10));
+    });
+
+    it('for a vacancy, the branch contact person\'s number; else the business\'s own number', async () => {
+      const ownPhone = newPhone();
+      const branchPhone = newPhone();
+      const business = await prisma.business.create({
+        data: { code: `BZ-A${stamp.slice(-5)}`, name: 'Add Hotel', phone: ownPhone, ownerName: 'Owner', locality: 'JP Nagar', city: 'Bengaluru', verificationStatus: 'verified' },
+      });
+      businessIds.push(business.id);
+      const branch = await prisma.businessBranch.create({
+        data: { businessId: business.id, name: 'Branch 2', contactPersonName: 'Manager', contactPersonRole: 'manager', contactPersonPhone: branchPhone, locality: 'BTM' },
+      });
+      const vacancy = await prisma.vacancy.create({
+        data: { code: `VC-A${stamp.slice(-5)}`, businessId: business.id, branchId: branch.id, tradeSkill: 'cook', headcount: 1, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, status: 'open' },
+      });
+      const viaVacancy = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'business', subjectId: business.id, vacancyId: vacancy.id }).expect(200);
+      expect(viaVacancy.body.dialTarget).toBe(`91${branchPhone.slice(-10)}`);
+      const own = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'business', subjectId: business.code }).expect(200);
+      expect(own.body.dialTarget).toBe(`91${ownPhone.slice(-10)}`);
+      // A vacancy of another business is not found.
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'business', subjectId: business.id, vacancyId: 'nope' }).expect(404);
+    });
+
+    it('refuses "do not call", an unknown subject, a field agent, and a Team Lead outside his team', async () => {
+      const blocked = await prisma.jobSeeker.findFirstOrThrow({ where: { id: { in: seekerIds }, name: 'Blocked Person' } });
+      const res = await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker', subjectId: blocked.id });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('DO_NOT_CALL');
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'referral', subjectId: blocked.id }).expect(400);
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker' }).expect(400);
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(agent)).send({ subjectType: 'job_seeker', subjectId: 'not-there' }).expect(404);
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(field)).send({ subjectType: 'job_seeker', subjectId: blocked.id }).expect(403);
+      // The Team Lead's team has no one who registered this person.
+      const seeker = await prisma.jobSeeker.findFirstOrThrow({ where: { id: { in: seekerIds }, name: 'Add Me' } });
+      await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { registeredByStaffId: field.id } });
+      await api().post('/call-tab/add-to-call').set('Authorization', bearer(lead)).send({ subjectType: 'job_seeker', subjectId: seeker.id }).expect(403);
+    });
+  });
 });

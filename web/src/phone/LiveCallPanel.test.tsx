@@ -11,7 +11,7 @@ import { I18nProvider } from '../i18n/I18nProvider';
 
 vi.mock('../lib/api/client', async (orig) => {
   const real = await orig<typeof import('../lib/api/client')>();
-  return { ...real, api: { ...real.api, get: vi.fn() } };
+  return { ...real, api: { ...real.api, get: vi.fn(), post: vi.fn() } };
 });
 
 class FakePhone implements PhoneEngine {
@@ -47,6 +47,15 @@ async function liveCall() {
   (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (path: string) => {
     if (path === '/telephony/browser-phone') return { enabled: true, userId: 'u1', password: 'pw', sbc: 'sbc.example' };
     if (path === '/call-tab/team') return TEAM;
+    if (path === '/search') {
+      return {
+        query: 'ravi', kind: 'name', counts: { all: 2, job_seeker: 1, business: 1, referral: 0, vacancy: 0, placement: 0 },
+        results: [
+          { type: 'job_seeker', id: 'js-1', code: 'JS-00012', name: 'Ravi Kumar', maskedPhone: null, status: 'active', trade: 'Cook', locality: 'JP Nagar', openRef: 'JS-00012', extra: {} },
+          { type: 'business', id: 'bz-1', code: 'BZ-00003', name: 'Ravi Hotel', maskedPhone: null, status: 'verified', trade: null, locality: 'BTM', openRef: 'BZ-00003', extra: {} },
+        ],
+      };
+    }
     return [];
   });
   render(
@@ -203,5 +212,23 @@ describe('the live call panel', () => {
     inbound.phone.fire('answered');
     await screen.findByTestId('live-call');
     expect(screen.queryByText(/Say first/)).toBeNull();
+  });
+
+  it('owner, 19 Dec 2026: adds a job seeker found by name; the caller waits on hold, then "Join all three"', async () => {
+    const user = userEvent.setup();
+    (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({ dialTarget: '919876543210', label: 'Ravi Kumar · JS-00012', shownNumber: '98765 43210' });
+    const phone = await liveCall();
+    await user.click(screen.getByRole('button', { name: 'Transfer' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Add a job seeker or business' }), 'ravi');
+    const results = await screen.findByTestId('add-to-call-results');
+    expect(within(results).getByText('Ravi Hotel')).toBeInTheDocument();
+    const row = within(results).getByText('Ravi Kumar').closest('li')!;
+    await user.click(within(row as HTMLElement).getByRole('button', { name: 'Add to call' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/call-tab/add-to-call', { subjectType: 'job_seeker', subjectId: 'js-1' }));
+    await waitFor(() => expect(phone.transfer).toHaveBeenCalledWith('919876543210'));
+    phone.fire('transfer', 'init');
+    phone.fire('transfer', 'bridged');
+    await user.click(await screen.findByRole('button', { name: 'Join all three' }));
+    expect(phone.merge).toHaveBeenCalled();
   });
 });

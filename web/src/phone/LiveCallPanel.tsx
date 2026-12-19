@@ -6,6 +6,8 @@ import { api } from '../lib/api/client';
 import { clockText, transferTarget } from './phone';
 import { usePhone } from './PhoneProvider';
 import { QuickActions } from './QuickActions';
+import { useAddToCall } from './addToCall';
+import { isSearchable, useSearch } from '../lib/search/searchApi';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
 
@@ -49,6 +51,10 @@ export function LiveCallPanel() {
   const team = useTeam(sheet === 'transfer');
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Owner, 19 Dec 2026: add a job seeker or a business from our records (search by name, code or number).
+  const [find, setFind] = useState('');
+  const found = useSearch(sheet === 'transfer' ? find : '', null);
+  const addToCall = useAddToCall();
   if (!phone) return null;
   const { state, seconds, actions } = phone;
 
@@ -192,6 +198,40 @@ export function LiveCallPanel() {
               </li>
             ))}
           </ul>
+          <h4 className="lb-live__sub">{t('phone.add.title')}</h4>
+          <p className="lb-live__help">{t('phone.add.help')}</p>
+          <input
+            className="lb-live__input"
+            type="search"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            placeholder={t('phone.add.placeholder')}
+            aria-label={t('phone.add.title')}
+            maxLength={64}
+          />
+          {isSearchable(find) && found.data && (
+            <ul className="lb-live__people" data-testid="add-to-call-results">
+              {found.data.results.filter((r) => r.type === 'job_seeker' || r.type === 'business').slice(0, 8).map((r) => (
+                <li key={`${r.type}-${r.id}`} className="lb-live__person">
+                  <span>
+                    <strong>{r.name}</strong> · {r.code}{r.locality ? ` · ${r.locality}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn bg lb-btn"
+                    disabled={addToCall.busy || !addToCall.canAdd}
+                    onClick={() => {
+                      void addToCall.add({ subjectType: r.type as 'job_seeker' | 'business', subjectId: r.id }).then((ringing) => ringing && setSheet(null));
+                    }}
+                  >
+                    {t('phone.add.go')}
+                  </button>
+                </li>
+              ))}
+              {found.data.results.every((r) => r.type !== 'job_seeker' && r.type !== 'business') && <li className="lb-live__help">{t('phone.add.none')}</li>}
+            </ul>
+          )}
+          {addToCall.error && <p className="lb-live__error" role="alert">{addToCall.error}</p>}
           <h4 className="lb-live__sub">{t('phone.transfer.number')}</h4>
           <div className="lb-live__row">
             <input

@@ -51,6 +51,12 @@ export const phoneEn = {
   'phone.live.noPhone': 'The phone is not ready yet. Wait for "Phone ready" at the bottom left.',
   'phone.live.recorded': 'Recorded',
   'phone.transfer.title': 'Transfer or add someone',
+  // Owner, 19 Dec 2026: add a job seeker or a business from our records (three-way call; the agent stays on).
+  'phone.add.title': 'Add a job seeker or business',
+  'phone.add.help': 'Search by name, code or number. The person you are talking to waits on hold; then press "Join all three".',
+  'phone.add.placeholder': 'Name, JS-/BZ- code or number',
+  'phone.add.go': 'Add to call',
+  'phone.add.none': 'No job seeker or business found.',
   'phone.transfer.help': 'Pick a colleague, or type any mobile number. The person you are talking to is put on hold while you call.',
   'phone.transfer.team': 'Team',
   'phone.transfer.number': 'Or type a mobile number',

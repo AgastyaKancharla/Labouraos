@@ -39,6 +39,9 @@ export const vacancyBoardEn = {
   'vb.profiles.ready': 'Can send profiles',
   // Owner, 19 Dec 2026: a vacancy typed on a call before quick onboarding (a draft) is listed too.
   'vb.savedOnCall': 'Saved on a call — not open for matching yet',
+  // Owner, 19 Dec 2026: three-way call from a vacancy.
+  'vb.addToCall': 'Add business to call',
+  'vb.addToCallHint': 'The job seeker waits on hold while the business rings. Talk to them, then press "Join all three".',
   'vb.profiles.first_hire_unpaid': 'First-hire payment not done',
   'vb.profiles.not_verified': 'Business not checked yet',
   'vb.profiles.paused': 'Business paused',
