@@ -1,0 +1,31 @@
+/* Matches tab (19 Dec 2026): one filter bar, then one row per vacancy or job seeker; tap a row to see who fits. */
+.mt-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
+.mt-switch { display: inline-flex; border: 1px solid var(--line, #d6dbe6); border-radius: 999px; overflow: hidden; }
+.mt-switch button { border: 0; background: transparent; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+.mt-switch button.on { background: var(--royal, #1f4fd1); color: #fff; }
+.mt-input { min-width: 180px; padding: 8px 10px; border: 1px solid var(--line, #d6dbe6); border-radius: 8px; }
+.mt-check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.mt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mt-row { padding: 0; }
+.mt-head { width: 100%; display: flex; gap: 12px; align-items: center; justify-content: space-between; text-align: left; background: transparent; border: 0; padding: 14px 16px; cursor: pointer; font: inherit; color: inherit; }
+.mt-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mt-count { white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+.mt-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.mt-good { background: #e3f6ea; color: #136c37; }
+.mt-warn { background: #fff3dc; color: #8a5a00; }
+.mt-info { background: #e5efff; color: #1f4fd1; }
+.mt-grey { background: #eef0f4; color: #4b5565; }
+.mt-bad { background: #fde7e7; color: #a42020; }
+.mt-pairs { border-top: 1px solid var(--line, #e6e9f0); padding: 8px 16px 14px; display: grid; gap: 8px; }
+.mt-pair { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line, #e6e9f0); }
+.mt-pair:last-child { border-bottom: 0; }
+.mt-why { font-size: 13px; color: #4b5565; }
+.mt-missing { color: #8a5a00; }
+.mt-act { flex-shrink: 0; }
+.mt-note { margin: 4px 0; font-size: 13px; color: #8a5a00; }
+.mt-pad { padding: 10px 16px; }
+.mt-pages { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 12px; }
+@media (max-width: 700px) {
+  .mt-head, .mt-pair { flex-direction: column; align-items: flex-start; }
+  .mt-input { min-width: 0; width: 100%; }
+}

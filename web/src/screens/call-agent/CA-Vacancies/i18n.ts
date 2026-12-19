@@ -4,6 +4,8 @@
  */
 export const vacancyBoardEn = {
   'screen.CA-Vacancies': 'Vacancies',
+  // 19 Dec 2026 (owner): the Matches tab.
+  'screen.CA-Matches': 'Matches',
   // The same list in the Team Lead and CEO portals, beside their own "Vacancies" page.
   'nav.openVacancies': 'Open vacancies',
   'vb.panel.openVacancy': 'Open vacancy',
