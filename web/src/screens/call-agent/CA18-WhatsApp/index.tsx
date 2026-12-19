@@ -40,7 +40,7 @@ type Tab = 'open' | 'closed' | 'leads';
 /** The chips above the list: the server filters; "closed" is the closed list and "leads" the partner leads tab. */
 type Chip = ListFilter | 'closed' | 'leads';
 
-const LIST_FILTERS: readonly ListFilter[] = ['all', 'unread', 'waiting', 'mine', 'unassigned'];
+const LIST_FILTERS: readonly ListFilter[] = ['all', 'unread', 'waiting', 'mine', 'unassigned', 'job', 'staff', 'replied', 'not_replied'];
 
 /** The text typed in the search box, settled for 300 ms before it goes to the server. */
 function useDebounced(value: string, ms: number): string {
@@ -99,7 +99,9 @@ export default function WhatsAppTab() {
     if (next === 'closed' || next === 'leads') select({ tab: next, f: 'all', c: null });
     else select({ tab: 'open', f: next, c: null });
   };
-  const chips: readonly Chip[] = senior ? ['all', 'unread', 'waiting', 'mine', 'unassigned', 'closed', 'leads'] : ['all', 'unread', 'waiting', 'closed', 'leads'];
+  const chips: readonly Chip[] = senior
+    ? ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'mine', 'unassigned', 'closed', 'leads']
+    : ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'closed', 'leads'];
 
   const [search, setSearch] = useState('');
   const settled = useDebounced(search.trim(), 300);

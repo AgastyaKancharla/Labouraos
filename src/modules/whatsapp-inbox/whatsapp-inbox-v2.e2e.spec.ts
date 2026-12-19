@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -203,6 +204,37 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     expect(pagedIds).toEqual(all.body.rows.map((r: { id: string }) => r.id));
     await api().get('/whatsapp/conversations').query({ cursor: 'garbage' }).set('Authorization', bearer(agentA)).expect(400);
     await api().get('/whatsapp/conversations').query({ filter: ['a', 'b'] }).set('Authorization', bearer(agentA)).expect(400);
+  });
+
+  it('filters (owner, 19 Dec 2026): job wanted, staff wanted, replied by us, not replied yet', async () => {
+    const first = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: ids.first } });
+    const second = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: ids.second } });
+    await prisma.whatsAppConversation.update({ where: { id: ids.first }, data: { botAnswers: { v: 2, kind: 'job' } } });
+    await prisma.whatsAppConversation.update({ where: { id: ids.second }, data: { botAnswers: { v: 2, kind: 'staff' } } });
+    const staffMsg = await prisma.whatsAppMessage.create({
+      data: { conversationId: ids.first!, direction: 'out', kind: 'text', body: 'Hello from an agent', status: 'sent', sentByStaffId: agentA.id, createdAt: clock.now() },
+    });
+    try {
+      const rows = async (filter: string) =>
+        (await api().get('/whatsapp/conversations').query({ filter, limit: 100 }).set('Authorization', bearer(agentA)).expect(200)).body.rows.map((r: { id: string }) => r.id);
+      const job = await rows('job');
+      expect(job).toContain(ids.first);
+      expect(job).not.toContain(ids.second);
+      const staffWanted = await rows('staff');
+      expect(staffWanted).toContain(ids.second);
+      expect(staffWanted).not.toContain(ids.first);
+      // The bot's own replies do not count as replied.
+      const replied = await rows('replied');
+      expect(replied).toContain(ids.first);
+      expect(replied).not.toContain(ids.second);
+      const notReplied = await rows('not_replied');
+      expect(notReplied).toContain(ids.second);
+      expect(notReplied).not.toContain(ids.first);
+    } finally {
+      await prisma.whatsAppMessage.delete({ where: { id: staffMsg.id } });
+      await prisma.whatsAppConversation.update({ where: { id: ids.first }, data: { botAnswers: first.botAnswers ?? Prisma.DbNull } });
+      await prisma.whatsAppConversation.update({ where: { id: ids.second }, data: { botAnswers: second.botAnswers ?? Prisma.DbNull } });
+    }
   });
 
   it('a reaction goes on the message it reacts to: no bubble, no unread, the chat moves up; taking it back clears it', async () => {

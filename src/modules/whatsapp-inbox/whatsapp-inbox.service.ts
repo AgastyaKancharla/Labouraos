@@ -893,6 +893,21 @@ export class WhatsAppInboxService {
       case 'unassigned':
         if (seniors) and.push({ assignedStaffId: null });
         break;
+      // 19 Dec 2026 (owner): split the chats by what the person wants and by whether an agent has replied.
+      // Job / staff: what they told the bot, or the kind of record the chat is already tied to.
+      case 'job':
+        and.push({ OR: [{ botAnswers: { path: ['kind'], equals: 'job' } }, { subjectType: 'job_seeker' }] });
+        break;
+      case 'staff':
+        and.push({ OR: [{ botAnswers: { path: ['kind'], equals: 'staff' } }, { subjectType: 'business' }] });
+        break;
+      // Replied: an agent sent at least one message in it (bot and automatic messages do not count).
+      case 'replied':
+        and.push({ messages: { some: { direction: 'out', sentByStaffId: { not: null } } } });
+        break;
+      case 'not_replied':
+        and.push({ messages: { none: { direction: 'out', sentByStaffId: { not: null } } } });
+        break;
       default:
         break;
     }

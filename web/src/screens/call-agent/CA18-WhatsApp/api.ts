@@ -160,7 +160,7 @@ export function useRegistrationPrefill(path: (id: string) => string) {
   });
 }
 
-export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned';
+export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned' | 'job' | 'staff' | 'replied' | 'not_replied';
 
 export const waKeys = {
   list: (status: string, filter: ListFilter = 'all', q = '', label = '') => ['whatsapp', 'conversations', status, filter, q, label] as const,
