@@ -118,6 +118,13 @@ export function seekerProfile(over: Partial<SeekerProfile> = {}): SeekerProfile 
     travelDistanceKm: 8,
     shiftPreference: 'day',
     availableFrom: '2026-11-16T00:00:00Z',
+    about: {
+      dateOfBirth: '1996-04-02T00:00:00Z', age: 30, gender: 'Male', whatsappNumber: null, city: 'Bengaluru', pincode: '560078',
+      preferredLocalities: ['Jayanagar'], willingToRelocate: false, needsAccommodation: true, jobType: 'full_time', lookingSince: null,
+      currentlyWorking: false, lastEmployer: 'Sri Electricals', lastRole: 'Helper', lastSalaryPaise: 1400000, currentSalaryPaise: null,
+      educationLevel: '10th', qualification: 'ITI Electrician', keySkills: ['Wiring'], certificates: [], drivingLicenceType: 'two_wheeler',
+      ownVehicle: true, hasSmartphone: true, heardFrom: 'friend',
+    },
     bestTime: { start: '10:00', end: '19:00' },
     withinBestTimeNow: true,
     registeredBy: 'Arun P',

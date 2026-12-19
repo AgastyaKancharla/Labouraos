@@ -188,6 +188,33 @@ interface ProfileBase {
   maskedPhone: string;
 }
 
+export interface SeekerAbout {
+  dateOfBirth: string | null;
+  age: number | null;
+  gender: string | null;
+  whatsappNumber: string | null;
+  city: string | null;
+  pincode: string | null;
+  preferredLocalities: string[];
+  willingToRelocate: boolean | null;
+  needsAccommodation: boolean | null;
+  jobType: string | null;
+  lookingSince: string | null;
+  currentlyWorking: boolean | null;
+  lastEmployer: string | null;
+  lastRole: string | null;
+  lastSalaryPaise: number | null;
+  currentSalaryPaise: number | null;
+  educationLevel: string | null;
+  qualification: string | null;
+  keySkills: string[];
+  certificates: string[];
+  drivingLicenceType: string | null;
+  ownVehicle: boolean | null;
+  hasSmartphone: boolean | null;
+  heardFrom: string | null;
+}
+
 export interface SeekerProfile extends ProfileBase {
   type: 'job_seeker';
   status: string;
@@ -198,6 +225,8 @@ export interface SeekerProfile extends ProfileBase {
   travelDistanceKm: number | null;
   shiftPreference: string | null;
   availableFrom: string | null;
+  /** Owner, 19 Dec 2026: everything else his profile holds (shown in Details). Older servers may not send it. */
+  about?: SeekerAbout;
   /** His own best time to call: information only, never locks the Call button (owner, 5 Dec 2026). */
   bestTime: { start: string; end: string };
   withinBestTimeNow: boolean;

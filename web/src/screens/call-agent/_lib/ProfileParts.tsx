@@ -36,6 +36,8 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
   let status = '';
   if (profile.type === 'job_seeker') {
     const main = profile.trades[0];
+    // Owner, 19 Dec 2026: his age (and gender) at a glance, from the date of birth.
+    if (profile.about?.age != null) line.push(`Age ${profile.about.age}${profile.about.gender ? ` · ${profile.about.gender}` : ''}`);
     if (main) line.push(`${main.trade}, ${t('ca.years', { count: main.years })}`);
     if (profile.languages.length) line.push(profile.languages.join(', '));
     line.push(t('ca.profile.wants', { salary: salaryRange(profile.salary.minPaise, profile.salary.maxPaise) }));

@@ -7,6 +7,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatDayMonthIST } from '../../../lib/format/date';
+import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, useProfile, type BusinessProfile, type Profile, type ReferralProfile, type SeekerProfile, type WorkItem } from '../_lib/api';
@@ -143,6 +144,54 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
   );
 }
 
+/** Owner, 19 Dec 2026: every detail we take from a job seeker, on his profile. Empty ones show "—". */
+function AboutRows({ profile }: { profile: SeekerProfile }) {
+  const a = profile.about;
+  const yesNo = (v: boolean | null | undefined) => (v === null || v === undefined ? '—' : v ? 'Yes' : 'No');
+  const list = (v: string[] | undefined) => (v && v.length ? v.join(', ') : '—');
+  const rupees = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatINR(v));
+  const period = profile.salary.period === 'daily' ? 'a day' : 'a month';
+  const rows: Array<[string, string]> = [
+    ['Expected salary', `${formatINR(profile.salary.minPaise)} – ${formatINR(profile.salary.maxPaise)} ${period}`],
+    ['Languages', list(profile.languages)],
+  ];
+  if (a) {
+    rows.push(
+      ['Date of birth', a.dateOfBirth ? `${formatDateIST(a.dateOfBirth)}${a.age !== null ? ` (${a.age} years)` : ''}` : '—'],
+      ['Gender', a.gender ?? '—'],
+      ['WhatsApp number', a.whatsappNumber ?? 'Same as phone'],
+      ['Area', [profile.locality, a.city].filter(Boolean).join(', ') || '—'],
+      ['PIN code', a.pincode ?? '—'],
+      ['Other areas he would work in', list(a.preferredLocalities)],
+      ['Will move for a job', yesNo(a.willingToRelocate)],
+      ['Needs a place to stay', yesNo(a.needsAccommodation)],
+      ['Job type', a.jobType ?? '—'],
+      ['Looking for work since', a.lookingSince ? formatDateIST(a.lookingSince) : '—'],
+      ['Working now', yesNo(a.currentlyWorking)],
+      ['Current salary', rupees(a.currentSalaryPaise)],
+      ['Last job', [a.lastRole, a.lastEmployer].filter(Boolean).join(' at ') || '—'],
+      ['Last salary', rupees(a.lastSalaryPaise)],
+      ['Education', [a.educationLevel, a.qualification].filter(Boolean).join(' · ') || '—'],
+      ['Skills', list(a.keySkills)],
+      ['Certificates', list(a.certificates)],
+      ['Driving licence', a.drivingLicenceType ?? '—'],
+      ['Own vehicle', yesNo(a.ownVehicle)],
+      ['Smartphone', yesNo(a.hasSmartphone)],
+      ['Heard about us from', a.heardFrom ?? '—'],
+    );
+  }
+  return (
+    <>
+      {rows.map(([label, value]) => (
+        <div className="row" key={label}>
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function SeekerDetails({ profile }: { profile: SeekerProfile }) {
   const t = useT();
   return (
@@ -169,6 +218,7 @@ function SeekerDetails({ profile }: { profile: SeekerProfile }) {
             <span>{t('ca.profile.availableFrom')}</span>
             <b>{profile.availableFrom ? formatDateIST(profile.availableFrom) : '—'}</b>
           </div>
+          <AboutRows profile={profile} />
           {profile.editLocked && <p className="sub" style={{ marginTop: 8 }}>{t('ca.profile.editLocked')}</p>}
         </div>
         <Glance profile={profile} />

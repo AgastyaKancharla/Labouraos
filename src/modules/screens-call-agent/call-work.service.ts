@@ -1,3 +1,4 @@
+import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { canChange } from '../vacancy/interview-change';
@@ -1200,6 +1201,35 @@ export class CallWorkService {
       travelDistanceKm: s.travelDistanceKm,
       shiftPreference: s.shiftPreference,
       availableFrom: s.availableFrom?.toISOString() ?? null,
+      // Owner, 19 Dec 2026: "show every single thing of a job seeker that we are taking". Everything his profile holds,
+      // except what has its own place (phone, consent, ID check, payment). Salaries are job details, as everywhere.
+      about: {
+        dateOfBirth: s.dateOfBirth?.toISOString() ?? null,
+        // On the IST calendar day, as everywhere else (review on #495).
+        age: s.dateOfBirth ? candidateAge(s.dateOfBirth, ctx.now) : null,
+        gender: s.gender,
+        whatsappNumber: s.whatsappPhone && s.whatsappPhone !== s.phone ? shownNumber(s.whatsappPhone) : null,
+        city: s.city,
+        pincode: s.pincode,
+        preferredLocalities: s.preferredLocalities,
+        willingToRelocate: s.willingToRelocate,
+        needsAccommodation: s.needsAccommodation,
+        jobType: s.jobType,
+        lookingSince: s.lookingSince?.toISOString() ?? null,
+        currentlyWorking: s.currentlyWorking,
+        lastEmployer: s.lastEmployer,
+        lastRole: s.lastRole,
+        lastSalaryPaise: s.lastSalaryPaise,
+        currentSalaryPaise: s.currentSalaryPaise,
+        educationLevel: s.educationLevel,
+        qualification: s.qualification,
+        keySkills: s.keySkills,
+        certificates: s.certificates,
+        drivingLicenceType: s.drivingLicenceType,
+        ownVehicle: s.ownVehicle,
+        hasSmartphone: s.hasSmartphone,
+        heardFrom: s.heardFrom,
+      },
       bestTime: { start: s.preferredCallWindowStart, end: s.preferredCallWindowEnd },
       withinBestTimeNow: withinClock(minute, s.preferredCallWindowStart, s.preferredCallWindowEnd),
       registeredBy: s.registeredBy?.name ?? null,
