@@ -10,6 +10,8 @@ export type ProfilesBlockedReason = 'first_hire_unpaid' | 'not_verified' | 'paus
 export interface BoardVacancy {
   id: string;
   code: string;
+  /** Owner, 19 Dec 2026: a draft typed on a call or shop visit (listed only with quick onboarding on). */
+  savedOnCall?: boolean;
   trade: string;
   roleTitle: string | null;
   area: string | null;

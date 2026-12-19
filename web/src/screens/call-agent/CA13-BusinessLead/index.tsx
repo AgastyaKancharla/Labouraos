@@ -8,7 +8,7 @@ import { DateField, MoneyField, SelectField, TextField } from '../../../componen
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { useNoCodeProof } from '../../../lib/api/serverFeatures';
+import { useNoCodeProof, useQuickOnboarding } from '../../../lib/api/serverFeatures';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
@@ -16,7 +16,6 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, findTrade, useScriptTerms, useTrades } from '../_registration/api';
 import { BusinessTypeField } from '../_registration/BusinessTypeField';
 import {
-  AddressFinder,
   AlreadyRegistered,
   choiceOptions,
   DraftNote,
@@ -89,6 +88,8 @@ export default function RegisterBusiness() {
   const [saveError, setSaveError] = useState<string | null>(null);
   // NO_CODE_PROOF (13 Dec 2026): numbers are proved by a WhatsApp "Hi" or the agent's own call, not a code.
   const noCode = useNoCodeProof('agent_form');
+  // Owner, 19 Dec 2026: with quick onboarding on, documents are optional and the form's vacancies open at once.
+  const quick = useQuickOnboarding();
 
   const set = <K extends keyof BusinessForm>(key: K, value: BusinessForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setStaff = (i: number, patch: Partial<StaffRow>) => setForm((f) => ({ ...f, staff: f.staff.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
@@ -250,16 +251,12 @@ export default function RegisterBusiness() {
 
         <fieldset className="sec">
           <SectionHead n={3} title={t('reg.biz.address')} />
-          {/* 22 Nov (rev 208): find the address (typed or a Google Maps link), check it on the map, then it fills in. */}
-          <AddressFinder
-            value={form.place}
-            onUse={(fill) => setForm((f) => ({ ...f, street: fill.street ?? f.street, place: fill.place }))}
-          />
+          {/* Owner, 19 Dec 2026: "remove that find address … I know it doesn't work", and no map pin. */}
           <div className="fg">
             <TextField label={t('reg.biz.shopNumber')} required value={form.shopNumber} onChange={(v) => set('shopNumber', v)} error={err('shopNumber')} />
             <TextField label={t('reg.biz.street')} required value={form.street} onChange={(v) => set('street', v)} error={err('street')} />
             <TextField label={t('reg.biz.landmark')} required value={form.landmark} onChange={(v) => set('landmark', v)} error={err('landmark')} />
-            <PlaceFields areaFromPin value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode'), pin: err('pin') }} />
+            <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
           </div>
           {form.branches.map((b, i) => (
             <div className="reg-box" key={i}>
@@ -281,7 +278,7 @@ export default function RegisterBusiness() {
                 <TextField label={t('reg.biz.shopNumber')} value={b.shopNumber} onChange={(v) => setBranch(i, { shopNumber: v })} />
                 <TextField label={t('reg.biz.street')} value={b.street} onChange={(v) => setBranch(i, { street: v })} />
                 <TextField label={t('reg.biz.landmark')} value={b.landmark} onChange={(v) => setBranch(i, { landmark: v })} />
-                <PlaceFields value={b.place} onChange={(p) => setBranch(i, { place: p })} pinRequired={false} />
+                <PlaceFields value={b.place} onChange={(p) => setBranch(i, { place: p })} />
                 <TextField label={t('reg.biz.contactName')} required value={b.contactName} onChange={(v) => setBranch(i, { contactName: v })} />
                 <SelectField label={t('reg.biz.role')} required value={b.contactRole} onChange={(v) => setBranch(i, { contactRole: v })} options={choiceOptions(t, CONTACT_ROLES)} />
                 <VerifiedMobile
@@ -338,13 +335,13 @@ export default function RegisterBusiness() {
               <input type="checkbox" checked={Boolean(form.runsFromHome)} onChange={(e) => setForm((f) => ({ ...f, runsFromHome: e.target.checked }))} /> {t('reg.biz.runsFromHome')}
             </label>
             <p className="sub" data-testid="proof-count">
-              {proofCount(form) >= 2 ? t('reg.biz.proofsEnough', { count: proofCount(form) }) : t('reg.biz.proofsSmall', { count: proofCount(form) })}
+              {quick ? t('reg.biz.proofsQuick') : proofCount(form) >= 2 ? t('reg.biz.proofsEnough', { count: proofCount(form) }) : t('reg.biz.proofsSmall', { count: proofCount(form) })}
             </p>
           </fieldset>
         )}
 
         <fieldset className="sec">
-          <SectionHead n={household ? 4 : 5} title={t('reg.biz.staff')} aside={t('reg.biz.staffAside')} />
+          <SectionHead n={household ? 4 : 5} title={t('reg.biz.staff')} aside={t(quick ? 'reg.biz.staffAsideOpen' : 'reg.biz.staffAside')} />
           {form.staff.map((row, i) => {
             const trade = rowTrade(row);
             const below = belowLegal(row);

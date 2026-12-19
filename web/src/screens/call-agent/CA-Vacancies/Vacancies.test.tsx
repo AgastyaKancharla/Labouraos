@@ -61,6 +61,13 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
     expect(screen.getByTestId('vb-count')).toHaveTextContent('2 open vacancies');
   });
 
+  it('owner, 19 Dec 2026: a vacancy saved on a call (before quick onboarding) shows as "Saved on a call"', async () => {
+    mockApi({ 'GET /call-work/vacancies': board({ total: 1, rows: [vacancy({ savedOnCall: true, profiles: { canSend: false, blockedReason: 'not_verified', agreementSigned: false, firstHire: 'not_needed' } })] }) });
+    signInAs('call_agent');
+    renderScreen(<Vacancies />, path);
+    expect(await screen.findByTestId('vb-saved-on-call')).toHaveTextContent('Saved on a call — not open for matching yet');
+  });
+
   it('sends the trade, area, search text and "ready" filters to the server', async () => {
     const api = mockApi({ 'GET /call-work/vacancies': board() });
     signInAs('call_agent');

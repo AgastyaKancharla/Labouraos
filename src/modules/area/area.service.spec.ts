@@ -117,10 +117,17 @@ describe('AreaService', () => {
     const prisma = makePrisma();
     const { service } = makeService(prisma);
     await expect(service.create(actor, { name: '', pincode: '560068', latitude: 12.9, longitude: 77.6 })).rejects.toThrow(BadRequestException);
-    await expect(service.create(actor, { name: 'Begur', pincode: '600001', latitude: 12.9, longitude: 77.6 })).rejects.toThrow(/Bengaluru pincode/);
-    await expect(service.create(actor, { name: 'Begur', pincode: '560068', latitude: 19.07, longitude: 72.87 })).rejects.toThrow(/inside Bengaluru/);
+    await expect(service.create(actor, { name: 'Begur', pincode: '600001', latitude: 12.9, longitude: 77.6 })).rejects.toThrow(/Karnataka pincode/);
+    await expect(service.create(actor, { name: 'Begur', pincode: '560068', latitude: 19.07, longitude: 72.87 })).rejects.toThrow(/inside Karnataka/);
     prisma.area.findUnique.mockResolvedValue(area({ name: 'Begur', nameKey: 'begur' }));
     await expect(service.create(actor, { name: 'BEGUR', pincode: '560068', latitude: 12.9, longitude: 77.6 })).rejects.toThrow(ConflictException);
+  });
+
+  it('adds a Mysuru area (owner, 19 Dec 2026: whole Karnataka) and takes the PIN code centre when no point is given', async () => {
+    const prisma = makePrisma();
+    const { service } = makeService(prisma);
+    await service.create(actor, { name: 'Mandi Mohalla', pincode: '570001' });
+    expect(prisma.area.create.mock.calls[0][0].data).toMatchObject({ pincode: '570001', latitude: 12.31417, longitude: 76.65656 });
   });
 
   it('renames an area and moves every record that names it', async () => {
@@ -182,7 +189,8 @@ describe('Areas routes', () => {
     const { service, audit } = makeService(prisma);
     const added = await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: ' jp nagar 9th  phase ', pincode: '560062' });
     expect(prisma.area.create.mock.calls[0][0].data).toMatchObject({ name: 'Jp Nagar 9th Phase', nameKey: 'jp nagar 9th phase', pincode: '560062', active: true, createdByStaffId: 'ca-1' });
-    expect(added).toEqual({ name: 'Jp Nagar 9th Phase', pincode: '560062', latitude: 0, longitude: 0 });
+    // Owner, 19 Dec 2026: no listed area on that PIN code, so the PIN code's own centre (India Post directory).
+    expect(added).toEqual({ name: 'Jp Nagar 9th Phase', pincode: '560062', latitude: 12.90703, longitude: 77.57482 });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'area.created' }));
     prisma.area.findUnique.mockResolvedValue(area());
     expect(await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'btm  LAYOUT' })).toMatchObject({ name: 'BTM Layout', pincode: '560076' });
@@ -206,6 +214,9 @@ describe('Areas routes', () => {
     prisma.area.findMany.mockClear();
     expect(await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'New Place' })).toMatchObject({ latitude: 0, longitude: 0 });
     expect(prisma.area.findMany).not.toHaveBeenCalled();
+    // Owner, 19 Dec 2026 ("whole Karnataka"): a Mysuru PIN code with no listed area there takes the PIN code's centre.
+    prisma.area.findMany.mockResolvedValue([]);
+    expect(await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'Mandi Mohalla', pincode: '570001' })).toEqual({ name: 'Mandi Mohalla', pincode: '570001', latitude: 12.31417, longitude: 76.65656 });
   });
 
   it('lets the CEO and Managers manage the list, and every form role read it; never Finance', () => {

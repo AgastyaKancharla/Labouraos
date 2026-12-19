@@ -8,6 +8,7 @@ import { businessCandidateAccess } from '../business/business-candidate-access';
 import { MatchingService } from '../vacancy/matching.service';
 import { callLaneOf } from './call-lane-scope';
 import { CallWorkClock, DAY_MS } from './call-work-clock';
+import { quickOnboardingOn } from '../business/quick-onboarding';
 
 /** The newest this many open vacancies are read; the filters narrow them on the server before that. */
 const CAP = 500;
@@ -58,7 +59,13 @@ export class VacancyBoardService {
     const limit = Math.max(1, count(query.limit, 'limit', PAGE_DEFAULT, PAGE_MAX));
     const now = this.clock.now();
     const scope = await this.scopeFor(user);
-    const base: Prisma.VacancyWhereInput = { AND: [{ status: 'open', business: { anonymisedAt: null } }, scope] };
+    // Owner, 19 Dec 2026 ("Vacancies are not shown. We already have some vacancies"): with quick onboarding on, the
+    // vacancies agents typed on a business form before it was switched on (still drafts, never asked of the owner by
+    // code) are listed too, marked "Saved on a call", so agents can pitch them.
+    const listed: Prisma.VacancyWhereInput = quickOnboardingOn()
+      ? { OR: [{ status: 'open' }, { status: 'draft', capturedByStaffId: { not: null }, capturedChannel: { in: ['phone_call', 'field_visit'] } }] }
+      : { status: 'open' };
+    const base: Prisma.VacancyWhereInput = { AND: [listed, { business: { anonymisedAt: null } }, scope] };
 
     const trade = query.trade?.trim().slice(0, 64) || undefined;
     const area = query.area?.trim().slice(0, 64) || undefined;
@@ -102,6 +109,7 @@ export class VacancyBoardService {
         select: {
           id: true,
           code: true,
+          status: true,
           tradeSkill: true,
           roleTitle: true,
           locality: true,
@@ -156,6 +164,8 @@ export class VacancyBoardService {
         return {
           id: v.id,
           code: v.code,
+          /** A draft saved on a call or shop visit (listed only with quick onboarding on): not open for matching yet. */
+          savedOnCall: v.status === 'draft',
           trade: v.tradeSkill,
           roleTitle: v.roleTitle,
           area: v.locality ?? v.branch?.locality ?? b.locality ?? null,

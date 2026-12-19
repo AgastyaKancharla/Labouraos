@@ -5,10 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
-import { Banner, Button, Card, Emoji, PinFinder, PlaceLine, Screen, Text, TextField } from '@/components';
+import { Banner, Button, Card, Emoji, Screen, Text, TextField } from '@/components';
 import { addDays, Checkbox, ChipPicker, DateField, MobileField, MoneyField, SelectField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { useLocation } from '@/device/location/useLocation';
 import { useI18n, type MessageKey } from '@/i18n';
 import { duplicateMessage, readOtpSend, UNCHECKED_PROOF } from '@/lib/otp-send';
 import { useNoCodeProof, useNoNumberCheck } from '@/api/serverFeatures';
@@ -34,7 +33,6 @@ const ERROR_KEYS: Record<FieldError, MessageKey> = {
   heardFrom: 'fa10.err.required',
   area: 'fa10.err.required',
   pincode: 'fa10.err.pincode',
-  pin: 'fa10.err.pin',
   travelKm: 'fa10.err.required',
   trade: 'fa10.err.required',
   years: 'fa10.err.required',
@@ -57,7 +55,6 @@ const FIELD_NAMES: Record<FieldError, MessageKey> = {
   heardFrom: 'fa10.heardFrom',
   area: 'fa10.area',
   pincode: 'fa10.pincode',
-  pin: 'fa10.missing.pin',
   travelKm: 'fa10.travel',
   trade: 'fa10.trade',
   years: 'fa10.years',
@@ -102,7 +99,6 @@ export default function CaptureSeekerScreen() {
   // Owner's review, 18 Dec 2026: a failed "+ Add area" says why, under the area field.
   const [areaAddError, setAreaAddError] = useState<string | null>(null);
   const queue = useOfflineQueue();
-  const location = useLocation();
   const afterSave = useAfterSave();
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => selling.formOptions(), staleTime: 60 * 60_000 });
   const trades = useQuery({ queryKey: queryKeys.trades, queryFn: () => selling.trades(), staleTime: 10 * 60_000 });
@@ -245,33 +241,7 @@ export default function CaptureSeekerScreen() {
             error={err('pincode')}
             testID="pincode"
           />
-          <View style={styles.pinRow}>
-            <Text style={styles.pinText} testID="pin">
-              {form.place.latitude !== null ? t('fa10.pinSet') : t('fa10.pinMissing')}
-            </Text>
-            {/* 22 Nov (rev 207): the pin's area in words. */}
-            {form.place.latitude !== null && form.place.longitude !== null ? (
-              <PlaceLine latitude={form.place.latitude} longitude={form.place.longitude} variant="muted" testID="pin-place" />
-            ) : null}
-            <Button
-              label={t('fa10.pinHere')}
-              variant="secondary"
-              loading={location.loading}
-              onPress={async () => {
-                const fix = await location.read();
-                if (fix) set('place', { ...form.place, latitude: fix.latitude, longitude: fix.longitude });
-              }}
-              testID="pin-here"
-            />
-          </View>
-          {err('pin') ? <Text variant="small" color={colors.tomato}>{err('pin')}</Text> : null}
-          <Text variant="muted">{t('fa10.pinOrFind')}</Text>
-          <PinFinder
-            onConfirm={(found) =>
-              set('place', { ...form.place, latitude: found.latitude, longitude: found.longitude, pincode: form.place.pincode || found.address?.pincode || '' })
-            }
-            testID="pin-finder"
-          />
+          {/* Owner, 19 Dec 2026: "remove the set pin completely" — area and PIN code only. */}
           <SelectField label={t('fa10.travel')} required value={form.travelKm} choices={TRAVEL_KM.map((k) => ({ value: k, label: k === '20' ? '20 km+' : `${k} km` }))} onChange={(v) => set('travelKm', v)} error={err('travelKm')} testID="travel" />
           <ChipPicker label={t('fa10.preferredAreas')} values={form.preferredAreas} choices={areas.map((a) => ({ value: a.name, label: a.name }))} onChange={(v) => set('preferredAreas', v)} addLabel={t('fa10.addArea')} testID="preferred" />
           <Checkbox label={t('fa10.relocate')} checked={form.relocate} onChange={(v) => set('relocate', v)} />
@@ -524,8 +494,6 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   badge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: fonts.display700, fontSize: 13 },
-  pinRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  pinText: { color: colors.ink, flex: 1 },
   tradeRow: { gap: 8, paddingBottom: 4 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

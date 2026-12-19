@@ -147,7 +147,6 @@ describe('Register a job seeker (CA08)', () => {
       shiftPreference: 'day',
       jobType: 'full_time',
       spokenLanguages: ['Kannada', 'Hindi'],
-      city: 'Bengaluru',
     });
     await waitFor(() => expect(api.calls('PATCH /job-seekers/js-uuid/profile')).toHaveLength(1));
     expect(api.calls('PATCH /job-seekers/js-uuid/profile')[0].body).toMatchObject({
@@ -241,7 +240,7 @@ describe('Register a job seeker (CA08)', () => {
 describe('job seeker payload', () => {
   it('lists every missing required field', () => {
     expect(validate(EMPTY_FORM)).toEqual(
-      expect.arrayContaining(['name', 'dateOfBirth', 'gender', 'heardFrom', 'area', 'pincode', 'pin', 'travelKm', 'trade', 'minSalary', 'maxSalary', 'availableFrom', 'shift', 'jobType', 'spoken']),
+      expect.arrayContaining(['name', 'dateOfBirth', 'gender', 'heardFrom', 'area', 'pincode', 'travelKm', 'trade', 'minSalary', 'maxSalary', 'availableFrom', 'shift', 'jobType', 'spoken']),
     );
     expect(validate(EMPTY_FORM)).not.toEqual(expect.arrayContaining(['bestTime']));
     expect(validate(filled)).toEqual([]);

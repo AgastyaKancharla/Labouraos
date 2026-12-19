@@ -36,7 +36,7 @@ describe('Register a referral partner (CA15)', () => {
     await waitFor(() => expect(api.calls('POST /referrals')).toHaveLength(1));
     expect(api.calls('POST /referrals')[0].body).toEqual({
       name: 'Raju Kumar', phone: '9945670011', otpRequestId: 'otp-r', type: 'individual', whatsappPhone: '9945670011',
-      individualRole: 'shop_owner', locality: 'Madiwala', pincode: '560068', heardFrom: 'field_visit', city: 'Bengaluru',
+      individualRole: 'shop_owner', locality: 'Madiwala', pincode: '560068', heardFrom: 'field_visit',
     });
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe('Register a referral partner (CA15)', () => {
     await waitFor(() => expect(api.calls('POST /referrals')).toHaveLength(1));
     expect(api.calls('POST /referrals')[0].body).toEqual({
       name: 'Raju Kumar', phone: '9945670011', otpRequestId: 'otp-r', type: 'business', whatsappPhone: '9945670011',
-      businessId: 'b5', locality: 'JP Nagar', pincode: '560078', heardFrom: 'field_visit', city: 'Bengaluru',
+      businessId: 'b5', locality: 'JP Nagar', pincode: '560078', heardFrom: 'field_visit',
     });
     // A business with no pincode on file: the fields are asked as before.
     expect(placeFromBusiness({ type: 'business', business: { ...zoom, pincode: null } })).toBeNull();

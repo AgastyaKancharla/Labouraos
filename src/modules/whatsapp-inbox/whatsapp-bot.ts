@@ -290,6 +290,24 @@ export function readIntent(text: string, trades: readonly string[], options: { n
   return { kind, trade: hit?.trade ?? null, saysStaff: kind === 'staff' && (hit !== null || /\d/.test(normalise(text))) };
 }
 
+/**
+ * Owner, 19 Dec 2026 (a reply "Manasa Chikkalasandra 29 House keeping" to the Job / Staff question got "Sorry, we did
+ * not understand"): an answer to that question that names a trade of the list and says nothing about staff is a job
+ * seeker telling us about himself. A small count right before the trade ("2 cooks") is still staff; a number of 18 or
+ * more there is read as an age. Null when no trade is named.
+ */
+export function tradeOnlyIsJob(text: string, trades: readonly string[]): 'job' | 'staff' | null {
+  const hit = matchTrade(text, trades);
+  if (!hit) return null;
+  const t = normalise(text);
+  if (STAFF_WORDS.test(t) || STAFF_WORDS_KN.some((w) => t.includes(w)) || /\b(need|needed|want(ed)?|require[sd]?|beku|chahiye|venum)\b|ಬೇಕು/.test(t) && !JOB_WORDS.test(t)) {
+    return null;
+  }
+  const before = hit.start > 0 ? tokens(text)[hit.start - 1] : '';
+  if (/^\d{1,3}$/.test(before) && Number(before) < 18) return 'staff';
+  return 'job';
+}
+
 /** An ad meant for businesses ("Need staff? Hire with Laboura"); every other ad is a job ad. */
 export function adIsForBusinesses(text: string): boolean {
   const t = normalise(text);
@@ -490,7 +508,7 @@ export function botNext(step: BotStep, previous: BotAnswers, input: BotInput, ct
   if (tapped && !(STEP_BUTTONS[step] ?? []).some((b) => b.id === tapped)) return null;
   switch (step) {
     case 'kind': {
-      const kind = tapped === 'kind_job' ? 'job' : tapped === 'kind_staff' ? 'staff' : parseKindAnswer(text);
+      const kind = tapped === 'kind_job' ? 'job' : tapped === 'kind_staff' ? 'staff' : parseKindAnswer(text) ?? tradeOnlyIsJob(text, ctx.trades);
       if (!kind) return unclear(step, answers, ctx, BOT_WORDS.kindAgain, (a) => { a.kind = 'unsure'; delete a.tradeHint; });
       answers.kind = kind;
       const said = tapped ? null : readIntent(text, ctx.trades);

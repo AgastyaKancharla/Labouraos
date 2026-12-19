@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Area, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { BENGALURU_AREAS, cityForPincode } from '../screens-call-registration/bengaluru-areas';
+import { BENGALURU_AREAS } from '../screens-call-registration/bengaluru-areas';
+import { pincodePlace } from '../../common/geo/pincode-place';
 
 export interface AreaActor {
   id: string;
@@ -30,9 +31,9 @@ export function areaNameKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-/** Bengaluru's rough bounding box; a centre point outside it is a typo. */
-const LAT_RANGE = [12.6, 13.4] as const;
-const LNG_RANGE = [77.2, 78.0] as const;
+/** Karnataka's rough bounding box (owner, 19 Dec 2026: areas for the whole state, not only Bengaluru); a centre point outside it is a typo. */
+const LAT_RANGE = [11.5, 18.6] as const;
+const LNG_RANGE = [74.0, 78.7] as const;
 
 /** Tables whose rows carry an area name in `locality`. */
 const LOCALITY_TABLES = ['jobSeeker', 'business', 'businessBranch', 'referral', 'vacancy'] as const;
@@ -152,7 +153,8 @@ export class AreaService {
       // Owner, 18 Dec 2026: "set pin is not working … it is giving a full glitch". A new area takes the centre of the
       // listed areas with the same PIN code, so the form places the pin itself and no agent has to find it on a map.
       // With no PIN code (or none like it on the list) it has no centre yet: the form keeps its own pin.
-      const centre = pincode ? await this.centreOfPincode(pincode) : null;
+      // Owner, 19 Dec 2026 ("whole Karnataka"): with no listed area on that PIN code, the PIN code's own centre.
+      const centre = pincode ? (await this.centreOfPincode(pincode)) ?? pincodeCentre(pincode) : null;
       created = await this.prisma.area.create({
         data: { name, nameKey: areaNameKey(name), pincode: pincode ?? null, latitude: centre?.latitude ?? null, longitude: centre?.longitude ?? null, active: true, createdByStaffId: actor.id, updatedByStaffId: actor.id },
       });
@@ -310,7 +312,7 @@ export class AreaService {
         out.pincode = null;
       } else {
         const pin = String(input.pincode).trim();
-        if (!cityForPincode(pin)) throw new BadRequestException('Pincode must be a Bengaluru pincode (560001–560300)');
+        if (!pincodePlace(pin)) throw new BadRequestException('Pincode must be a Karnataka pincode');
         out.pincode = pin;
       }
     }
@@ -319,13 +321,16 @@ export class AreaService {
       ['longitude', LNG_RANGE],
     ] as const) {
       const raw = input[field];
-      if (raw === undefined) {
-        if (creating) throw new BadRequestException(`The centre point (${field}) is required`);
+      if (raw === undefined || raw === null || raw === '') {
+        // Owner, 19 Dec 2026 ("remove the set pin"): with no centre point the area takes its PIN code's centre.
+        const fromPin = creating ? pincodePlace(out.pincode) : null;
+        if (fromPin) out[field] = fromPin[field];
+        else if (creating) throw new BadRequestException(`The centre point (${field}) is required`);
         continue;
       }
       const value = typeof raw === 'number' ? raw : Number(raw);
       if (!Number.isFinite(value) || value < range[0] || value > range[1]) {
-        throw new BadRequestException(`The centre point must be inside Bengaluru (${field} ${range[0]}–${range[1]})`);
+        throw new BadRequestException(`The centre point must be inside Karnataka (${field} ${range[0]}–${range[1]})`);
       }
       out[field] = value;
     }
@@ -336,4 +341,10 @@ export class AreaService {
     if (!creating && !Object.keys(out).length) throw new BadRequestException('Nothing to change');
     return out;
   }
+}
+
+/** The centre of a Karnataka PIN code (India Post directory), rounded like the areas' centres; null when unknown. */
+function pincodeCentre(pincode: string): { latitude: number; longitude: number } | null {
+  const place = pincodePlace(pincode);
+  return place ? { latitude: place.latitude, longitude: place.longitude } : null;
 }

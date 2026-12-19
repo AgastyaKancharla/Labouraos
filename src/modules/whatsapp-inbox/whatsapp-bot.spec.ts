@@ -10,6 +10,7 @@ import {
   botNext,
   botNudge,
   botStart,
+  tradeOnlyIsJob,
   cleanAnswer,
   matchTrade,
   nextStep,
@@ -440,5 +441,30 @@ describe('Details bot v2: what agents see', () => {
     expect(nextStep({ kind: 'job', work: 'Cook', name: 'A' })).toBe('age');
     expect(nextStep({ kind: 'staff', businessName: 'B', staffNeeded: '2', area: 'X' })).toBe('owner_name');
     expect(nextStep({ kind: 'unsure', name: 'A' })).toBeNull();
+  });
+});
+
+describe('Details bot v2: a job seeker who answers Job / Staff with his details (owner, 19 Dec 2026)', () => {
+  const kindStep = () => botStart({ kind: 'text', body: 'Hi' }, ctx());
+
+  it('"Manasa Chikkalasandra 29 House keeping" is a job seeker for housekeeping, not "did not understand"', () => {
+    const turn = botNext('kind', kindStep().answers, { kind: 'text', body: 'Manasa Chikkalasandra 29 House keeping' }, ctx())!;
+    expect(turn.answers.kind).toBe('job');
+    expect(turn.answers.work).toBe('Housekeeping');
+    expect(turn.step).toBe('name');
+  });
+
+  it('a trade with a small count, or with "need", is not read as a job', () => {
+    expect(tradeOnlyIsJob('2 cooks', TRADES)).toBe('staff');
+    expect(tradeOnlyIsJob('need cook', TRADES)).toBeNull();
+    expect(tradeOnlyIsJob('cook staff', TRADES)).toBeNull();
+    expect(tradeOnlyIsJob('driver', TRADES)).toBe('job');
+    expect(tradeOnlyIsJob('ok', TRADES)).toBeNull();
+  });
+
+  it('"Hi, I want a job" as the first message goes straight to the kind of job', () => {
+    const turn = botStart({ kind: 'text', body: 'Hi, I want a job' }, ctx());
+    expect(turn.answers.kind).toBe('job');
+    expect(turn.step).toBe('trade');
   });
 });

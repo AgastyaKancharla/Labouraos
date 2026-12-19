@@ -56,6 +56,19 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
     });
   });
 
+  it('says quickOnboarding only while BUSINESS_QUICK_ONBOARDING=on (owner, 19 Dec 2026)', () => {
+    const before = process.env.BUSINESS_QUICK_ONBOARDING;
+    try {
+      process.env.BUSINESS_QUICK_ONBOARDING = 'on';
+      expect(controller.getHealth().quickOnboarding).toBe(true);
+      process.env.BUSINESS_QUICK_ONBOARDING = 'off';
+      expect(controller.getHealth()).not.toHaveProperty('quickOnboarding');
+    } finally {
+      if (before === undefined) delete process.env.BUSINESS_QUICK_ONBOARDING;
+      else process.env.BUSINESS_QUICK_ONBOARDING = before;
+    }
+  });
+
   describe('2. Dependency Readiness Probe (GET /health/ready)', () => {
     it('returns 200 with status ready when both Postgres and Redis answer', async () => {
       jest.spyOn(healthService, 'checkDatabase').mockResolvedValue({ healthy: true });

@@ -207,7 +207,7 @@ export default function RegisterReferral() {
                 {fromBusiness.hasPin ? <span className="sub">{t('reg.ref.pinFromBusiness')}</span> : null}
               </div>
             ) : (
-              <PlaceFields value={form.place} onChange={(p) => set('place', p)} pinRequired={false} errors={{ area: err('area'), pincode: err('pincode') }} />
+              <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
             )}
             <SelectField label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
           </div>

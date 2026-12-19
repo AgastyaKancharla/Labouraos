@@ -43,3 +43,20 @@ describe('the pin from the PIN code (owner, 18 Dec 2026: "set pin is not working
     expect(screen.getByTestId('pin')).toHaveTextContent('none');
   });
 });
+
+describe('no map pin, whole Karnataka (owner, 19 Dec 2026)', () => {
+  it('has no Set pin button and shows the district of a Mysuru PIN code', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      'GET /screens/call-registration/options': { city: 'Bengaluru', areas: [] },
+      'GET /screens/call-registration/pincode/570001': { pincode: '570001', latitude: 12.31417, longitude: 76.65656, district: 'Mysuru', state: 'Karnataka' },
+    });
+    signInAs('call_agent');
+    renderScreen(<Form />, { portal: 'call-agent', path: '/call-agent/register/job-seeker' });
+    const pin = await screen.findByLabelText(/PIN code|Pincode/i);
+    expect(screen.queryByRole('button', { name: /set pin/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/map pin/i)).not.toBeInTheDocument();
+    await user.type(pin, '570001');
+    expect(await screen.findByText('Mysuru')).toBeInTheDocument();
+  });
+});

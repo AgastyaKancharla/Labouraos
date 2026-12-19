@@ -84,10 +84,11 @@ export function validateJobSeekerRegistration(
     throw new BadRequestException('salaryPeriod must be monthly or daily');
   }
 
-  if (!Number.isFinite(dto.latitude) || dto.latitude < -90 || dto.latitude > 90) {
+  // Owner, 19 Dec 2026: the position is optional (the server fills it from the area or the PIN code); a sent one must be real.
+  if (dto.latitude != null && (!Number.isFinite(dto.latitude) || dto.latitude < -90 || dto.latitude > 90)) {
     throw new BadRequestException('latitude must be between -90 and 90');
   }
-  if (!Number.isFinite(dto.longitude) || dto.longitude < -180 || dto.longitude > 180) {
+  if (dto.longitude != null && (!Number.isFinite(dto.longitude) || dto.longitude < -180 || dto.longitude > 180)) {
     throw new BadRequestException('longitude must be between -180 and 180');
   }
   if (!Number.isSafeInteger(dto.travelDistanceKm) || dto.travelDistanceKm <= 0) {

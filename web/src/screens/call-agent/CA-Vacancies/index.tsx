@@ -156,6 +156,7 @@ function needsText(v: BoardVacancy, t: Translate): string {
 }
 
 function profilesTag(v: BoardVacancy, t: Translate) {
+  if (v.savedOnCall) return <span className="tag ta" data-testid="vb-saved-on-call">{t('vb.savedOnCall')}</span>;
   return v.profiles.canSend
     ? <span className="tag tg">{t('vb.profiles.ready')}</span>
     : <span className="tag ta">{t(`vb.profiles.${v.profiles.blockedReason ?? 'not_verified'}` as MessageKey)}</span>;

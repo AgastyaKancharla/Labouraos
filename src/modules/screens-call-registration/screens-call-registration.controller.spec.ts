@@ -1,4 +1,4 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -21,7 +21,7 @@ describe('ScreensCallRegistrationController access', () => {
   };
   const guard = new RbacGuard(reflector, prisma as unknown as PrismaService);
   const handlers = [
-    'options', 'jobSeeker', 'signedConsent', 'record', 'findReferralPartner', 'searchBusinesses', 'business', 'referral',
+    'options', 'pincode', 'jobSeeker', 'signedConsent', 'record', 'findReferralPartner', 'searchBusinesses', 'business', 'referral',
   ] as const;
   const contextFor = (handler: (...args: never[]) => unknown, role: string) => ({
     getHandler: () => handler,
@@ -48,5 +48,13 @@ describe('ScreensCallRegistrationController access', () => {
   it('masks phone numbers (except for the CEO) and strips money for Managers on every answer', () => {
     const interceptors = Reflect.getMetadata(INTERCEPTORS_METADATA, ScreensCallRegistrationController) as unknown[];
     expect(interceptors).toContain(PiiMaskingInterceptor);
+  });
+
+  it('owner, 19 Dec 2026: a Karnataka PIN code gives its district and centre; anything else is 404', () => {
+    // pincode route: a PIN code is not a record
+    const controller = new ScreensCallRegistrationController({} as never);
+    expect(controller.pincode('570001')).toMatchObject({ district: 'Mysuru', state: 'Karnataka' });
+    expect(() => controller.pincode('600001')).toThrow(NotFoundException);
+    expect(() => controller.pincode('abc')).toThrow(NotFoundException);
   });
 });

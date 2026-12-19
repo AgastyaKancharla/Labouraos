@@ -14,6 +14,12 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
+  'ScreensCallRegistrationController.pincode': {
+    reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
+    test: 'modules/screens-call-registration/screens-call-registration.controller.spec.ts',
+    proof: '// pincode route: a PIN code is not a record',
+  },
   // ---------------------------------------------------------------- Complaints (10 Dec 2026)
   'ComplaintsController.detail': {
     reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",

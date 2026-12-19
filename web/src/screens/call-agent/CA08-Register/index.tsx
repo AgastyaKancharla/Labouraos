@@ -68,7 +68,6 @@ const ERROR_TEXT: Record<FieldError, MessageKey> = {
   heardFrom: 'reg.err.required',
   area: 'reg.err.area',
   pincode: 'form.pincode.invalid',
-  pin: 'reg.err.pin',
   travelKm: 'reg.err.required',
   trade: 'reg.err.trade',
   years: 'reg.err.years',
@@ -91,7 +90,6 @@ const FIELD_NAMES: Record<FieldError, MessageKey> = {
   heardFrom: 'reg.missing.heardFrom',
   area: 'reg.missing.area',
   pincode: 'reg.missing.pincode',
-  pin: 'reg.missing.pin',
   travelKm: 'reg.js.travel',
   trade: 'reg.trade.label',
   years: 'reg.js.years',
@@ -269,7 +267,7 @@ export default function RegisterJobSeeker() {
         <fieldset className="sec">
           <SectionHead n={2} title={t(`reg.js.where.${pronoun}`)} />
           <div className="fg">
-            <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode'), pin: err('pin') }} />
+            <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
             <SelectField label={t('reg.js.travel')} required value={form.travelKm} onChange={(v) => set('travelKm', v)} options={choiceOptions(t, TRAVEL_KM)} error={err('travelKm')} />
           </div>
           <ChipPicker

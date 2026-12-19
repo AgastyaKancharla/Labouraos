@@ -165,7 +165,7 @@ export function formErrors(form: FormState, findTrade: (row: StaffRow) => Trade 
   if (!form.landmark.trim()) e.push('landmark');
   if (!form.area) e.push('area');
   if (!/^\d{6}$/.test(form.pincode)) e.push('pincode');
-  if (!form.pin) e.push('pin');
+  // Owner, 19 Dec 2026 ("remove the set pin completely"): the shop's GPS pin is kept when the visit has one, never required.
   if (!household && !form.noDocuments) {
     if (form.gstin && !GSTIN.test(form.gstin)) e.push('gstin');
     if (form.pan && !PAN.test(form.pan)) e.push('pan');

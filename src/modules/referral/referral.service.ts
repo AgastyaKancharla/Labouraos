@@ -1,4 +1,5 @@
 import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { cityOfPincode } from '../../common/geo/pincode-place';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
 import type { FormProof } from '../../common/number-proof/form-proof';
@@ -308,7 +309,7 @@ export class ReferralService {
         // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
           phoneVerified: !byPin && !(byProof && numberCheckOff()),
         type,
-        city: dto.city ?? 'Bengaluru',
+        city: dto.city ?? cityOfPincode(dto.pincode) ?? 'Bengaluru',
         whatsappPhone,
         // English only (rev 193): the partner's messages are in English.
         language: PRODUCT_LANGUAGE,
