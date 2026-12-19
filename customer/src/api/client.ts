@@ -68,6 +68,15 @@ export function buildUrl(baseUrl: string, path: string, query?: RequestOptions['
  * on an authenticated request ends the session (onUnauthorized) — screens
  * never handle 401 themselves.
  */
+/** fetch failed because the phone could not reach the server (no signal, DNS, timeout), not because of our own code. */
+export function isConnectionFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return true;
+  if (err.name === 'AbortError') return true;
+  // expo/fetch wraps every native connection failure (and a timeout abort) as "fetch failed: ...";
+  // React Native's own fetch says "Network request failed"; browsers say "Failed to fetch".
+  return /^fetch failed|network request failed|failed to fetch|network error|timed? ?out|aborted/i.test(err.message);
+}
+
 export function createApiClient(config: ApiClientConfig): ApiClient {
   const doFetch = config.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
@@ -95,6 +104,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       });
     } catch (err) {
       if (outer?.aborted) throw err;
+      // Only a real connection problem is "no internet". Anything else (the request could not even be
+      // built, e.g. a photo part the phone cannot read) is an app problem: say so and log it, so a
+      // coding mistake never hides behind "check your connection" (19 Dec 2026).
+      if (!isConnectionFailure(err)) {
+        console.warn('API request not sent:', err);
+        throw new ApiError({ status: 0, messages: ['The app could not send this. Please try again, or tell Laboura if it keeps happening.'] });
+      }
       throw networkError();
     } finally {
       clearTimeout(timer);

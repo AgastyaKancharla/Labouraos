@@ -69,6 +69,31 @@ describe('API client', () => {
     expect(error.status).toBe(0);
   });
 
+  it('a request that could not even be built is an app problem, not "no internet"', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const api = createApiClient({
+      baseUrl: '',
+      getToken: () => null,
+      onUnauthorized: jest.fn(),
+      fetchImpl: async () => {
+        throw new Error('Unsupported FormDataPart implementation');
+      },
+    });
+    const error = (await api.get('/x').catch((e: unknown) => e)) as ApiError;
+    expect(error.isNetworkError).toBe(false);
+    expect(error.isRetryable).toBe(false);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('expo/fetch connection failures and timeouts still count as no internet', async () => {
+    for (const message of ['fetch failed: Unable to resolve host', 'fetch failed: The operation was aborted.']) {
+      const api = createApiClient({ baseUrl: '', getToken: () => null, onUnauthorized: jest.fn(), fetchImpl: async () => { throw new Error(message); } });
+      const error = (await api.get('/x').catch((e: unknown) => e)) as ApiError;
+      expect(error.isNetworkError).toBe(true);
+    }
+  });
+
   it('reads Nest validation messages and keeps 4xx non-retryable', async () => {
     const api = createApiClient({
       baseUrl: '',
