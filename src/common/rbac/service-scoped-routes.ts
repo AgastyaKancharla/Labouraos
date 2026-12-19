@@ -880,6 +880,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 19 Dec 2026: start a WhatsApp chat with someone in our records.
+  'WhatsAppInboxController.start body:subjectId': {
+    reason: 'Call agents read every record (AGENTS.md §7); a Team Lead or Manager gets 404 for a record outside their line (WhatsAppInboxService.startChat → recordInScope). A chat already with another agent is refused for a call agent (409 NOT_YOURS).',
+    test: 'modules/whatsapp-inbox/whatsapp-start-chat.e2e.spec.ts',
+    proof: "// Start chat body:subjectId: another team's record is 404 for a Team Lead",
+  },
   // 19 Dec 2026: agent scorecards. staffId only picks among the people the viewer already sees.
   'ScorecardController.get query:staffId': {
     reason: 'ScorecardService.forViewer works out the people from the sign-in (agent: himself; Team Lead: peopleUnder) and refuses a staffId outside them (404), or another agent for an agent (403).',

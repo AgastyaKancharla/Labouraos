@@ -131,6 +131,15 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName'],
     agentPickable: true,
   },
+  // 19 Dec 2026 (owner): an agent starts a WhatsApp chat with someone in our records who has not written to us
+  // (or whose 24 hours are over). Must be approved in WhatsApp Manager under this name before it sends.
+  laboura_reach_out: {
+    name: 'laboura_reach_out',
+    label: 'Start a chat: we tried to reach you',
+    text: 'Hi {{firstName}}, this is Laboura. We tried to reach you. Reply here and we will continue on WhatsApp.',
+    variables: ['firstName'],
+    agentPickable: true,
+  },
   whatsapp_missed_you: {
     name: 'whatsapp_missed_you',
     label: 'We tried to call you (WhatsApp conversation)',

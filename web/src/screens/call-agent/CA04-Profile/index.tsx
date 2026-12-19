@@ -18,6 +18,7 @@ import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
+import { StartWhatsAppButton } from '../_lib/StartWhatsApp';
 import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
@@ -103,6 +104,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
           <Button variant="primary" onClick={placeCall} loading={placing} disabled={Boolean(blocked)}>
             ☎ {t('ca.profile.call', { name: first })}
           </Button>
+          <StartWhatsAppButton kind={profile.type} id={profile.id} />
           {profile.type === 'job_seeker' && (
             <>
               <Link className="btn bs lb-btn" to={to('CA08d-SignedConsent', { id: profile.code })}>{t('ca.profile.viewConsent')}</Link>

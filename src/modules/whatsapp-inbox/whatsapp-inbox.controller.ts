@@ -132,6 +132,14 @@ export class WhatsAppInboxController {
     return this.inbox.sendTemplate(actorOf(req), id, template);
   }
 
+  /** Start a WhatsApp chat with someone in our records who has not written to us (owner, 19 Dec 2026). */
+  @Post('start')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  start(@Req() req: AuthRequest, @Body('subjectType') subjectType: unknown, @Body('subjectId') subjectId: unknown) {
+    return this.inbox.startChat(actorOf(req), subjectType, subjectId);
+  }
+
   @Post('conversations/:id/send-link')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
