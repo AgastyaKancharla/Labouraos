@@ -208,7 +208,7 @@ describe('Attendance start (22 Nov): the day opens at sign-in in Start of day', 
     expect((await attendance.todayForSelf(stranger.id, fresh.id)).status).toBeNull();
   });
 
-  it('Start of day is unproductive, shown on its own; nobody in it gets calls, missed calls or leads', async () => {
+  it('Start of day is unproductive, shown on its own; nobody in it gets calls or missed calls (WhatsApp chats and leads: yes, owner 19 Dec 2026)', async () => {
     const waiting = await agentOf(lead, 'SUW');
     const active = await agentOf(lead, 'SUA');
     await signIn(waiting);
@@ -221,7 +221,9 @@ describe('Attendance start (22 Nov): the day opens at sign-in in Start of day', 
     const now = new Date('2026-11-24T04:05:00.000Z');
     expect(await onShiftCallAgents(prisma, now, [waiting.id, active.id], policy)).toEqual([active.id]);
     const leads = (await loadLeadAgents(prisma, now, policy)).filter((row) => [waiting.id, active.id].includes(row.id));
-    expect(leads.find((row) => row.id === waiting.id)?.onShift).toBe(false);
+    // Owner, 19 Dec 2026 ("after login they go to who logged in"): an agent still in Start of day shares WhatsApp chats
+    // and partner leads; only calls wait for Active.
+    expect(leads.find((row) => row.id === waiting.id)?.onShift).toBe(true);
     expect(leads.find((row) => row.id === active.id)?.onShift).toBe(true);
 
     at('2026-11-24T04:20:00.000Z');
