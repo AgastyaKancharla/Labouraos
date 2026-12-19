@@ -128,6 +128,9 @@ jest.mock('expo-file-system', () => {
     delete() {
       deleted.push(this.uri);
     }
+    async bytes() {
+      return new Uint8Array([0xff, 0xd8, 0xff]);
+    }
   }
   return { File, __deleted: deleted };
 });

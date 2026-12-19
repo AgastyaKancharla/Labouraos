@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { createApiClient, type ApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import type {
@@ -92,8 +93,10 @@ function photoForm(fields: Record<string, string>, photo: PhotoFile): FormData {
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   // The server refuses anything not marked as a live camera capture.
   form.append('captureSource', 'live_camera');
-  // React Native's FormData takes a { uri, name, type } file part.
-  form.append('photo', photo as unknown as Blob);
+  // The app's fetch is expo/fetch (SDK 58), which cannot read React Native's { uri, name, type }
+  // file part: it threw before sending anything and the screen said "No internet" (19 Dec 2026).
+  // It does take an object with bytes(), name and type; the file is read only when the request is sent.
+  form.append('photo', { name: photo.name, type: photo.type, bytes: () => new File(photo.uri).bytes() } as unknown as Blob);
   return form;
 }
 

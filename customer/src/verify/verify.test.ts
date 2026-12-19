@@ -44,11 +44,45 @@ describe('liveStepsApi', () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe(`https://api.test/registration/${TOKEN}/other-id`);
     expect(init!.body).toBeInstanceOf(FormData);
-    // React Native's FormData takes the { uri, name, type } file part as is.
-    expect(Object.fromEntries(append.mock.calls.map(([k, v]) => [k, v]))).toEqual({
-      requestId: 'r-1', idType: 'pan', idNumber: 'ABCDE1234F', captureNonce: 'nonce-1', captureSource: 'live_camera', photo,
-    });
+    const parts = Object.fromEntries(append.mock.calls.map(([k, v]) => [k, v])) as Record<string, unknown>;
+    // The photo part is what expo/fetch (SDK 58) can read: a name, a type and bytes(); never { uri }.
+    const { photo: photoPart, ...fields } = parts as { photo: { name: string; type: string; bytes: unknown; uri?: string } };
+    expect(fields).toEqual({ requestId: 'r-1', idType: 'pan', idNumber: 'ABCDE1234F', captureNonce: 'nonce-1', captureSource: 'live_camera' });
+    expect(photoPart.name).toBe('id-card.jpg');
+    expect(photoPart.type).toBe('image/jpeg');
+    expect(typeof photoPart.bytes).toBe('function');
+    expect(photoPart.uri).toBeUndefined();
     append.mockRestore();
+  });
+
+  // The real packer the phone's fetch uses (expo/src/winter/fetch/convertFormData.ts), fed the parts
+  // our code appends. (Jest's FormData is Node's, not the phone's, so the parts are passed as entries.)
+  const pack = async (parts: [string, unknown][]) => {
+    const { convertFormDataAsync } = require('expo/src/winter/fetch/convertFormData') as typeof import('expo/src/winter/fetch/convertFormData');
+    const { body } = await convertFormDataAsync({ entries: () => parts[Symbol.iterator]() } as unknown as FormData, 'BOUNDARY');
+    return body;
+  };
+
+  it('the old { uri, name, type } photo part is refused by the phone packer: the "No internet" bug', async () => {
+    await expect(pack([['photo', { uri: 'file:///c.jpg', name: 'selfie.jpg', type: 'image/jpeg' }]])).rejects.toThrow('Unsupported FormDataPart');
+  });
+
+  it('the photo part we build is packed with the JPEG bytes, file name and type', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 9, 9]);
+    const { File } = require('expo-file-system') as { File: { prototype: { bytes: () => Promise<Uint8Array> } } };
+    const realBytes = File.prototype.bytes;
+    File.prototype.bytes = async () => jpeg;
+    const append = jest.spyOn(FormData.prototype, 'append').mockImplementation(() => undefined);
+    await liveStepsApi('https://api.test', fakeFetch({})).partnerSelfie(TOKEN, 'r-1', { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+    const parts = append.mock.calls.map(([k, v]) => [k, v] as [string, unknown]);
+    append.mockRestore();
+    const body = await pack(parts);
+    const text = Buffer.from(body).toString('latin1');
+    expect(text).toContain('content-disposition: form-data; name="captureSource"');
+    expect(text).toContain('content-disposition: form-data; name="photo"; filename="selfie.jpg"');
+    expect(text).toContain('content-type: image/jpeg');
+    expect(Buffer.from(body).includes(Buffer.from(jpeg))).toBe(true);
+    File.prototype.bytes = realBytes;
   });
 
   it("the partner's terms tick three purposes; the agreement three including authority", async () => {
