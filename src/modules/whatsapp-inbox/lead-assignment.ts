@@ -2,7 +2,6 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
 import { ShiftPolicy, onShiftAt, shiftFor } from '../attendance/staff-shift';
-import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 
 /**
  * Who gets an inbound WhatsApp conversation or a referral partner's lead
@@ -23,7 +22,8 @@ import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
  *
  * "Logged in" (onShift below): the agent's attendance day is open today (signed
  * in, not logged out) and is not a leave day, whatever the shift hours (owner,
- * 17 Dec 2026). An owner account (no attendance) counts while it is signed in.
+ * 17 Dec 2026) and whatever the status, Start of day included (owner, 19 Dec
+ * 2026). An owner account (no attendance) counts while it is signed in.
  */
 export interface LeadAgent {
   id: string;
@@ -107,7 +107,10 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
   const today = new Date(`${istDateKey(now.getTime())}T00:00:00.000Z`);
   const [days, leaveDays, sessions, conversations, leads, lastConversation, lastLead, owners] = await Promise.all([
     prisma.attendanceDay.findMany({
-      where: { staffId: { in: ids }, date: today, loginAt: { not: null }, logoutAt: null, dayType: { not: 'leave' }, ...NOT_IN_START_OF_DAY },
+      // Owner, 19 Dec 2026 ("before login they go to all, after login they go to who logged in"): an agent still in
+      // Start of day counts as logged in for chats and leads (calls still wait for Active). Leaving Start of day out sent
+      // every chat to the one agent who had picked Active.
+      where: { staffId: { in: ids }, date: today, loginAt: { not: null }, logoutAt: null, dayType: { not: 'leave' } },
       select: { staffId: true },
     }),
     prisma.attendanceDay.findMany({
