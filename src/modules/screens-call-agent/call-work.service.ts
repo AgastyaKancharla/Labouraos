@@ -133,6 +133,14 @@ function withinClock(minute: number, start: string, end: string): boolean {
  * history (Phase 21 Task 7: agents see their own people near a refund as
  * counts, without rupees).
  */
+/** Whole years on that day (UTC dates, as the date of birth is stored). */
+function ageInYears(dob: Date, now: Date): number {
+  let years = now.getUTCFullYear() - dob.getUTCFullYear();
+  const m = now.getUTCMonth() - dob.getUTCMonth();
+  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) years -= 1;
+  return years;
+}
+
 @Injectable()
 export class CallWorkService {
   constructor(
@@ -1200,6 +1208,34 @@ export class CallWorkService {
       travelDistanceKm: s.travelDistanceKm,
       shiftPreference: s.shiftPreference,
       availableFrom: s.availableFrom?.toISOString() ?? null,
+      // Owner, 19 Dec 2026: "show every single thing of a job seeker that we are taking". Everything his profile holds,
+      // except what has its own place (phone, consent, ID check, payment). Salaries are job details, as everywhere.
+      about: {
+        dateOfBirth: s.dateOfBirth?.toISOString() ?? null,
+        age: s.dateOfBirth ? ageInYears(s.dateOfBirth, ctx.now) : null,
+        gender: s.gender,
+        whatsappNumber: s.whatsappPhone && s.whatsappPhone !== s.phone ? shownNumber(s.whatsappPhone) : null,
+        city: s.city,
+        pincode: s.pincode,
+        preferredLocalities: s.preferredLocalities,
+        willingToRelocate: s.willingToRelocate,
+        needsAccommodation: s.needsAccommodation,
+        jobType: s.jobType,
+        lookingSince: s.lookingSince?.toISOString() ?? null,
+        currentlyWorking: s.currentlyWorking,
+        lastEmployer: s.lastEmployer,
+        lastRole: s.lastRole,
+        lastSalaryPaise: s.lastSalaryPaise,
+        currentSalaryPaise: s.currentSalaryPaise,
+        educationLevel: s.educationLevel,
+        qualification: s.qualification,
+        keySkills: s.keySkills,
+        certificates: s.certificates,
+        drivingLicenceType: s.drivingLicenceType,
+        ownVehicle: s.ownVehicle,
+        hasSmartphone: s.hasSmartphone,
+        heardFrom: s.heardFrom,
+      },
       bestTime: { start: s.preferredCallWindowStart, end: s.preferredCallWindowEnd },
       withinBestTimeNow: withinClock(minute, s.preferredCallWindowStart, s.preferredCallWindowEnd),
       registeredBy: s.registeredBy?.name ?? null,

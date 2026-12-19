@@ -469,6 +469,11 @@ describe('21 Nov fixes: call work and leads', () => {
     await expect(calls.place({ id: agentA.id, role: 'call_agent' }, { subjectType: 'job_seeker', subjectId: person.id, purpose: 'general' })).rejects.toThrow(/do not call/);
     const profile = await request(app.getHttpServer()).get(`/call-work/people/${person.code}`).set('Authorization', `Bearer ${token(agentA)}`).expect(200);
     expect(profile.body).toMatchObject({ contactBlocks: ['do_not_call'], canCallNow: false });
+    // Owner, 19 Dec 2026: the profile carries every detail we took, with his age from the date of birth.
+    await prisma.jobSeeker.update({ where: { id: person.id }, data: { dateOfBirth: new Date('1990-01-15T00:00:00Z'), gender: 'female', lastRole: 'Helper', keySkills: ['Cooking'] } });
+    const full = await request(app.getHttpServer()).get(`/call-work/people/${person.code}`).set('Authorization', `Bearer ${token(agentA)}`).expect(200);
+    expect(full.body.about).toMatchObject({ dateOfBirth: '1990-01-15T00:00:00.000Z', gender: 'female', lastRole: 'Helper', keySkills: ['Cooking'] });
+    expect(full.body.about.age).toBeGreaterThanOrEqual(36);
 
     const lift = (who: { id: string; role: string; code: string }, body: Record<string, string>) =>
       request(app.getHttpServer()).post('/contact-blocks/lift').set('Authorization', `Bearer ${token(who)}`).send({ subjectType: 'job_seeker', subjectId: person.id, kind: 'do_not_call', ...body });
