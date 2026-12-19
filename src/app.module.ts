@@ -31,6 +31,7 @@ import { WhatsAppInboxModule } from './modules/whatsapp-inbox/whatsapp-inbox.mod
 import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
+import { MatchesModule } from './modules/matches/matches.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
 import { ReviewFlagModule } from './modules/review-flag/review-flag.module';
 import { LoginCodeModule } from './modules/login-code/login-code.module';
@@ -143,6 +144,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     LoginCodeModule,
     PasswordResetModule,
     TargetModule,
+    MatchesModule,
     ConsentModule,
     LegalModule,
     ConductModule,

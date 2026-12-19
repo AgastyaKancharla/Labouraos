@@ -1,0 +1,152 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+import * as request from 'supertest';
+import { AppModule } from '../../app.module';
+import { PrismaService } from '../../common/prisma/prisma.service';
+
+/** Matches tab (owner, 19 Dec 2026): who sees what, every saved job seeker in the pool, readiness, no phone or fee. */
+describe('Matches tab API', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let jwt: JwtService;
+  const stamp = String(Date.now()).slice(-8);
+  const trade = `Matchtrade ${stamp}`;
+  const staffIds: string[] = [];
+  const seekerIds: string[] = [];
+  const businessIds: string[] = [];
+  let n = 0;
+  const phone = () => `+9177${stamp.slice(-6)}${String((n += 1)).padStart(2, '0')}`;
+  type S = { id: string; role: string; code: string };
+  const people: Record<string, S> = {};
+  const bearer = (s: S) => `Bearer ${jwt.sign({ sub: s.id, role: s.role, code: s.code, email: null })}`;
+  const api = () => request(app.getHttpServer());
+  const ids: Record<string, string> = {};
+
+  async function makeStaff(key: string, role: string, reportsToId?: string): Promise<S> {
+    const i = staffIds.length;
+    const s = await prisma.staff.create({
+      data: {
+        code: `MT-${role.slice(0, 3).toUpperCase()}-${stamp}-${i}`, name: `Match ${key}`, email: `mt-${stamp}-${i}@laboura.local`,
+        passwordHash: await bcrypt.hash('Match-Password-1', 4), role, status: 'active', reportsToId: reportsToId ?? null,
+        teamLeadId: role.endsWith('_agent') ? reportsToId ?? null : null,
+      },
+    });
+    staffIds.push(s.id);
+    people[key] = { id: s.id, role: s.role, code: s.code };
+    return people[key];
+  }
+
+  async function seeker(key: string, status: string, by: string, extra: { paid?: boolean } = {}) {
+    const s = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-MT${stamp}${seekerIds.length}`, name: `${key} Seeker`, phone: phone(), status, city: 'Bengaluru', phoneVerified: true,
+        minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00',
+        registeredByStaffId: by, pincode: '560078', locality: 'JP Nagar', shiftPreference: 'any', dateOfBirth: new Date('1995-03-01'),
+        ...(extra.paid ? { paymentReceivedAt: new Date(), guaranteeStartsAt: new Date() } : {}),
+        trades: { create: [{ trade, yearsExperience: 3, isPrimary: true }] },
+      },
+    });
+    seekerIds.push(s.id);
+    ids[key] = s.id;
+  }
+
+  async function vacancy(key: string, owner: string, ready: boolean) {
+    const b = await prisma.business.create({
+      data: {
+        code: `BZ-MT${stamp}${businessIds.length}`, name: `${key} Shop`, phone: phone(), ownerName: 'Owner', accountAgentId: owner,
+        verificationStatus: ready ? 'verified' : 'pending_visit', pincode: '560078', locality: 'JP Nagar',
+      },
+    });
+    businessIds.push(b.id);
+    const v = await prisma.vacancy.create({
+      data: { code: `VC-MT${stamp}${businessIds.length}`, businessId: b.id, tradeSkill: trade, status: 'open', capturedByStaffId: owner, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, salaryPeriod: 'monthly' },
+    });
+    ids[key] = v.id;
+  }
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+    jwt = app.get(JwtService);
+    const mgr = await makeStaff('mgr', 'manager');
+    const tl1 = await makeStaff('tl1', 'team_lead', mgr.id);
+    const tl2 = await makeStaff('tl2', 'team_lead');
+    const a = await makeStaff('agentA', 'call_agent', tl1.id);
+    const b = await makeStaff('agentB', 'call_agent', tl2.id);
+    await makeStaff('field', 'field_agent', tl1.id);
+    await makeStaff('finance', 'finance');
+    await makeStaff('hr', 'hr');
+    await makeStaff('ceo', 'ceo');
+    await seeker('leadA', 'lead', a.id);
+    await seeker('activeB', 'active', b.id, { paid: true });
+    await seeker('refundedA', 'refunded', a.id);
+    await vacancy('vacA', a.id, true);
+    await vacancy('vacB', b.id, false);
+  }, 120000);
+
+  afterAll(async () => {
+    await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
+    await prisma.jobSeekerTrade.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
+    await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
+    await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { reportsToId: null, teamLeadId: null } });
+    await prisma.staff.deleteMany({ where: { id: { in: staffIds } } }).catch(() => undefined);
+    await app.close();
+  });
+
+  const vacancyRows = async (who: S, query: Record<string, string> = {}) =>
+    (await api().get('/matches/vacancies').query({ trade, ...query }).set('Authorization', bearer(who)).expect(200)).body;
+
+  it('a call agent sees every saved job seeker and vacancy city-wide, with readiness and the next step', async () => {
+    const body = await vacancyRows(people.agentA);
+    const byId = Object.fromEntries(body.rows.map((r: { id: string }) => [r.id, r]));
+    expect(byId[ids.vacA]).toMatchObject({ readiness: { key: 'ready', label: 'Ready' }, fitCount: 2, readyCount: 1, bookableCount: 1, business: { name: 'vacA Shop' } });
+    expect(byId[ids.vacB]).toMatchObject({ readiness: { key: 'business_check_left' }, fitCount: 2, bookableCount: 0 });
+    // Ready + ready first.
+    expect(body.rows[0].id).toBe(ids.vacA);
+    const people_ = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).set('Authorization', bearer(people.agentA)).expect(200);
+    const seekersById = Object.fromEntries(people_.body.people.map((p: { id: string }) => [p.id, p]));
+    expect(seekersById[ids.leadA]).toMatchObject({ readiness: { key: 'consent_left' }, bookable: false, fit: { why: expect.arrayContaining(['Same trade', 'Salary fits']) } });
+    expect(seekersById[ids.activeB]).toMatchObject({ readiness: { key: 'ready' }, bookable: true });
+    // Ended people only with "Show past".
+    expect(seekersById[ids.refundedA]).toBeUndefined();
+    const past = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).query({ showPast: 'true' }).set('Authorization', bearer(people.agentA)).expect(200);
+    expect(past.body.people.map((p: { id: string }) => p.id)).toContain(ids.refundedA);
+    // No phone and no fee in any answer.
+    expect(JSON.stringify(people_.body)).not.toMatch(/phone|fee/i);
+    const jobs = await api().get(`/matches/job-seekers/${ids.leadA}/vacancies`).set('Authorization', bearer(people.agentA)).expect(200);
+    expect(jobs.body.jobs.map((j: { id: string }) => j.id).sort()).toEqual([ids.vacA, ids.vacB].sort());
+    const seekerRows = await api().get('/matches/job-seekers').query({ trade }).set('Authorization', bearer(people.agentA)).expect(200);
+    expect(seekerRows.body.rows.find((r: { id: string }) => r.id === ids.activeB)).toMatchObject({ fitCount: 2, readyCount: 1, bookableCount: 1 });
+  });
+
+  // Matches :id routes: another team's record is 404 for a Team Lead
+  it("a Team Lead sees only his own team's records; another team's vacancy or job seeker is 404", async () => {
+    const body = await vacancyRows(people.tl1);
+    expect(body.rows.map((r: { id: string }) => r.id)).toEqual([ids.vacA]);
+    expect(body.rows[0].fitCount).toBe(1); // only leadA is his team's
+    await api().get(`/matches/vacancies/${ids.vacB}/job-seekers`).set('Authorization', bearer(people.tl1)).expect(404);
+    // Matches job seeker route: another team's job seeker is 404 for a Team Lead
+    await api().get(`/matches/job-seekers/${ids.activeB}/vacancies`).set('Authorization', bearer(people.tl1)).expect(404);
+    await api().get(`/matches/job-seekers/${ids.leadA}/vacancies`).set('Authorization', bearer(people.tl1)).expect(200);
+  });
+
+  it('a Manager sees his tree; the CEO everything; a field agent can narrow to his own businesses', async () => {
+    expect((await vacancyRows(people.mgr)).rows.map((r: { id: string }) => r.id)).toEqual([ids.vacA]);
+    expect((await vacancyRows(people.ceo)).rows.map((r: { id: string }) => r.id).sort()).toEqual([ids.vacA, ids.vacB].sort());
+    expect((await vacancyRows(people.field, { mine: 'true' })).rows).toEqual([]);
+    expect((await vacancyRows(people.field)).total).toBe(2);
+  });
+
+  it('Finance and HR are refused', async () => {
+    for (const who of [people.finance, people.hr]) {
+      await api().get('/matches/vacancies').set('Authorization', bearer(who)).expect(403);
+      await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).set('Authorization', bearer(who)).expect(403);
+    }
+  });
+});

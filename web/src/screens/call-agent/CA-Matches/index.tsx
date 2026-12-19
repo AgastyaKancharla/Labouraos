@@ -1,0 +1,278 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { TopBar } from '../../../components/TopBar';
+import { ErrorState } from '../../../components/ErrorState';
+import { SkeletonCard } from '../../../components/Skeleton';
+import { api } from '../../../lib/api/client';
+import { formatINR } from '../../../lib/format/money';
+import { usePortal, useScreenPath } from '../../../portals/PortalContext';
+import './matches.css';
+
+/**
+ * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
+ * sees which job seeker can connect with which business". One tab, two views. Every saved job seeker and every saved
+ * vacancy is in it; each side has a coloured label saying what is still needed and the next step. Only "Ready + Ready"
+ * can be booked, through the usual booking. The server decides who sees which records (GET /matches/...).
+ */
+type View = 'vacancies' | 'job-seekers';
+type Readiness = { key: string; label: string; next: string };
+interface Fit {
+  why: string[];
+  missing: string[];
+  salaryNearMiss: boolean;
+  distanceKm: number | null;
+}
+interface VacancyCard {
+  id: string;
+  code: string;
+  trade: string;
+  roleTitle: string | null;
+  business: { id: string; code: string; name: string };
+  area: string | null;
+  pincode: string | null;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  shift: string | null;
+  openings: number;
+  readiness: Readiness;
+}
+interface SeekerCard {
+  id: string;
+  code: string;
+  firstName: string;
+  age: number | null;
+  trade: string | null;
+  yearsExperience: number | null;
+  area: string | null;
+  pincode: string | null;
+  minSalaryPaise: number;
+  maxSalaryPaise: number;
+  salaryPeriod: string | null;
+  readiness: Readiness;
+}
+type Counts = { fitCount: number; readyCount: number; bookableCount: number };
+interface Page<T> {
+  page: number;
+  pageSize: number;
+  total: number;
+  rows: Array<T & Counts>;
+}
+
+const TONE: Record<string, string> = {
+  ready: 'mt-good',
+  has_offer: 'mt-info',
+  id_left: 'mt-warn',
+  pay_and_id_left: 'mt-warn',
+  business_499_left: 'mt-warn',
+  owner_not_confirmed: 'mt-grey',
+  consent_left: 'mt-grey',
+  business_check_left: 'mt-warn',
+  team_lead_check: 'mt-grey',
+  business_paused: 'mt-bad',
+  past: 'mt-grey',
+};
+
+function Pill({ r }: { r: Readiness }) {
+  return <span className={`mt-pill ${TONE[r.key] ?? 'mt-grey'}`}>{r.label}</span>;
+}
+
+function money(min: number | null, max: number | null, period: string | null) {
+  if (min === null) return '—';
+  const per = period === 'daily' ? 'a day' : 'a month';
+  return max !== null && max !== min ? `${formatINR(min)}–${formatINR(max)} ${per}` : `${formatINR(min)} ${per}`;
+}
+
+function qs(params: Record<string, string | undefined>) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
+
+export default function Matches() {
+  const portal = usePortal();
+  const [view, setView] = useState<View>('vacancies');
+  const [trade, setTrade] = useState('');
+  const [area, setArea] = useState('');
+  const [readyOnly, setReadyOnly] = useState(false);
+  const [showPast, setShowPast] = useState(false);
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const filters = { trade: trade.trim() || undefined, area: area.trim() || undefined, readiness: readyOnly ? 'ready' : undefined, showPast: showPast ? 'true' : undefined };
+  const list = useQuery({
+    queryKey: ['matches', view, filters, page],
+    queryFn: () => api.get<Page<VacancyCard | SeekerCard>>(`/matches/${view}${qs({ ...filters, page: String(page) })}`),
+  });
+  const switchTo = (next: View) => {
+    setView(next);
+    setPage(1);
+    setOpen(null);
+  };
+  const d = list.data;
+  return (
+    <div className="lb-page lb-ca">
+      <TopBar icon="vacancies" iconTone="royal" title="Matches" subtitle="Which job seeker fits which vacancy. Green = ready to book. The label says what is still needed." />
+      <div className="card mt-bar">
+        <div className="mt-switch" role="tablist" aria-label="View">
+          <button type="button" role="tab" aria-selected={view === 'vacancies'} className={view === 'vacancies' ? 'on' : ''} onClick={() => switchTo('vacancies')}>
+            By vacancy
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'job-seekers'} className={view === 'job-seekers' ? 'on' : ''} onClick={() => switchTo('job-seekers')}>
+            By job seeker
+          </button>
+        </div>
+        <input className="mt-input" aria-label="Trade" placeholder="Trade (e.g. Cook)" value={trade} onChange={(e) => { setTrade(e.target.value); setPage(1); }} />
+        <input className="mt-input" aria-label="Area or PIN code" placeholder="Area or PIN code" value={area} onChange={(e) => { setArea(e.target.value); setPage(1); }} />
+        <label className="mt-check">
+          <input type="checkbox" checked={readyOnly} onChange={(e) => { setReadyOnly(e.target.checked); setPage(1); }} /> Ready only
+        </label>
+        <label className="mt-check">
+          <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); setPage(1); }} /> Show past job seekers
+        </label>
+      </div>
+      {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {!d && !list.error && <SkeletonCard height={240} />}
+      {d && d.rows.length === 0 && (
+        <div className="card">
+          <p className="sub">{trade || area ? 'Nothing matches these filters. Clear the trade or area.' : 'No matches yet. As soon as a job seeker and a vacancy share a trade and the salary fits, they show here.'}</p>
+        </div>
+      )}
+      {d && d.rows.length > 0 && (
+        <>
+          <p className="sub" style={{ margin: '4px 2px 8px' }}>
+            {d.total} {view === 'vacancies' ? 'vacancies' : 'job seekers'} with a match · ready-to-book first
+          </p>
+          <ul className="mt-list" aria-label={view === 'vacancies' ? 'Vacancies' : 'Job seekers'}>
+            {d.rows.map((row) => (
+              <li key={row.id} className="card mt-row">
+                <button type="button" className="mt-head" aria-expanded={open === row.id} onClick={() => setOpen(open === row.id ? null : row.id)}>
+                  {view === 'vacancies' ? <VacancyLine v={row as VacancyCard} /> : <SeekerLine s={row as SeekerCard} />}
+                  <span className="mt-count">
+                    <b>{row.fitCount}</b> fit{row.bookableCount > 0 && <span className="mt-pill mt-good">{row.bookableCount} ready to book</span>}
+                  </span>
+                </button>
+                {open === row.id && (view === 'vacancies' ? <PeopleFor vacancyId={row.id} showPast={showPast} portalKey={portal.key} /> : <JobsFor seekerId={row.id} portalKey={portal.key} />)}
+              </li>
+            ))}
+          </ul>
+          {d.total > d.pageSize && (
+            <div className="mt-pages">
+              <button type="button" className="btn bs" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+              <span className="sub">Page {page} of {Math.ceil(d.total / d.pageSize)}</span>
+              <button type="button" className="btn bs" disabled={page * d.pageSize >= d.total} onClick={() => setPage(page + 1)}>Next</button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function VacancyLine({ v }: { v: VacancyCard }) {
+  return (
+    <span className="mt-main">
+      <b>{v.roleTitle || v.trade}</b> · {v.business.name}
+      <span className="sub"> · {[v.area, v.pincode].filter(Boolean).join(' ') || 'Area not set'} · {money(v.salaryMinPaise, v.salaryMaxPaise, v.salaryPeriod)}{v.shift ? ` · ${v.shift} shift` : ''} · {v.code}</span>
+      <Pill r={v.readiness} />
+    </span>
+  );
+}
+
+function SeekerLine({ s }: { s: SeekerCard }) {
+  return (
+    <span className="mt-main">
+      <b>{s.firstName}</b>{s.age !== null ? `, ${s.age}` : ''} · {s.trade ?? '—'}{s.yearsExperience !== null ? ` (${s.yearsExperience} yrs)` : ''}
+      <span className="sub"> · {[s.area, s.pincode].filter(Boolean).join(' ') || 'Area not set'} · wants {money(s.minSalaryPaise, s.maxSalaryPaise, s.salaryPeriod)} · {s.code}</span>
+      <Pill r={s.readiness} />
+    </span>
+  );
+}
+
+function FitLine({ fit }: { fit: Fit }) {
+  return (
+    <span className="mt-why">
+      {fit.why.join(' · ')}
+      {fit.missing.length > 0 && <span className="mt-missing"> · Missing: {fit.missing.join(', ')}</span>}
+    </span>
+  );
+}
+
+/** Where a job seeker's or vacancy's own page is in this portal. */
+function useRecordLinks(portalKey: string) {
+  const to = useScreenPath();
+  const callAgent = portalKey === 'call-agent';
+  return {
+    seeker: (code: string) => (callAgent ? to('CA04-Profile', { id: code }) : to('C-JobSeeker', { id: code })),
+    vacancy: (code: string, businessCode: string) => (callAgent ? to('CA04-Profile', { id: businessCode }) : to('C-Vacancy', { id: code })),
+    book: callAgent ? (seekerCode: string, vacancyId: string) => `${to('CA06-BookInterview')}?person=${encodeURIComponent(seekerCode)}&vacancy=${encodeURIComponent(vacancyId)}` : null,
+  };
+}
+
+function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; showPast: boolean; portalKey: string }) {
+  const links = useRecordLinks(portalKey);
+  const q = useQuery({
+    queryKey: ['matches', 'vacancy', vacancyId, showPast],
+    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; bookable: boolean }> }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
+  });
+  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (!q.data) return <p className="sub mt-pad">Loading…</p>;
+  const v = q.data.vacancy;
+  return (
+    <div className="mt-pairs">
+      {v.readiness.key !== 'ready' && <p className="mt-note">This vacancy: {v.readiness.label}. Next: {v.readiness.next}.</p>}
+      {q.data.people.length === 0 && <p className="sub">No one fits this job yet.</p>}
+      {q.data.people.map((p) => (
+        <div key={p.id} className="mt-pair">
+          <div>
+            <Link to={links.seeker(p.code)}><b>{p.firstName}</b></Link>
+            {p.age !== null ? `, ${p.age}` : ''} · {p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)} <Pill r={p.readiness} />
+            <br />
+            <FitLine fit={p.fit} />
+          </div>
+          <div className="mt-act">
+            {p.bookable && links.book ? (
+              <Link className="btn bp" to={links.book(p.code, v.id)}>Book interview</Link>
+            ) : (
+              <Link className="btn bs" to={links.seeker(p.code)}>{p.readiness.key === 'ready' ? 'Open' : p.readiness.next}</Link>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string }) {
+  const links = useRecordLinks(portalKey);
+  const q = useQuery({
+    queryKey: ['matches', 'seeker', seekerId],
+    queryFn: () => api.get<{ jobSeeker: SeekerCard; total: number; jobs: Array<VacancyCard & { fit: Fit; bookable: boolean }> }>(`/matches/job-seekers/${encodeURIComponent(seekerId)}/vacancies`),
+  });
+  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (!q.data) return <p className="sub mt-pad">Loading…</p>;
+  const s = q.data.jobSeeker;
+  return (
+    <div className="mt-pairs">
+      {s.readiness.key !== 'ready' && <p className="mt-note">This job seeker: {s.readiness.label}. Next: {s.readiness.next}.</p>}
+      {q.data.jobs.length === 0 && <p className="sub">No vacancy fits him yet.</p>}
+      {q.data.jobs.map((j) => (
+        <div key={j.id} className="mt-pair">
+          <div>
+            <Link to={links.vacancy(j.code, j.business.code)}><b>{j.roleTitle || j.trade}</b></Link> · {j.business.name} · {money(j.salaryMinPaise, j.salaryMaxPaise, j.salaryPeriod)} <Pill r={j.readiness} />
+            <br />
+            <FitLine fit={j.fit} />
+          </div>
+          <div className="mt-act">
+            {j.bookable && links.book ? (
+              <Link className="btn bp" to={links.book(s.code, j.id)}>Book interview</Link>
+            ) : (
+              <Link className="btn bs" to={links.vacancy(j.code, j.business.code)}>{j.readiness.key === 'ready' ? 'Open' : j.readiness.next}</Link>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

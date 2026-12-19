@@ -24,6 +24,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-AppSignups', label: 'nav.appSignups', icon: 'pipeline' },
         { screen: 'C-Vacancies', label: 'nav.vacancies', icon: 'vacancies' },
         { screen: 'CA-Vacancies', label: 'nav.openVacancies', icon: 'vacancies' },
+        { screen: 'CA-Matches', label: 'screen.CA-Matches', icon: 'pipeline' },
         { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews', badge: { tone: 'cyan', source: 'interviews-today' } },
         { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
       ],
@@ -123,6 +124,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'C-Referrals', label: 'nav.referrals', icon: 'referrals' },
         { screen: 'C-Businesses', label: 'nav.businesses', icon: 'businesses' },
         { screen: 'C-Vacancies', label: 'nav.vacancies', icon: 'vacancies' },
+        { screen: 'CA-Matches', label: 'screen.CA-Matches', icon: 'pipeline' },
         { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews' },
         { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
       ],
@@ -198,6 +200,7 @@ export const teamLeadSidebar: SidebarConfig = {
         { screen: 'C-Referrals', label: 'nav.referrals', icon: 'referrals' },
         { screen: 'C-Vacancies', label: 'nav.vacancies', icon: 'vacancies' },
         { screen: 'CA-Vacancies', label: 'nav.openVacancies', icon: 'vacancies' },
+        { screen: 'CA-Matches', label: 'screen.CA-Matches', icon: 'pipeline' },
         { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews' },
         { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
       ],
@@ -237,6 +240,8 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
         // 18 Dec 2026 (owner): every open vacancy with a place left, so an agent can close a job seeker in one call.
         { screen: 'CA-Vacancies', label: 'screen.CA-Vacancies', icon: 'vacancies' },
+        // 19 Dec 2026 (owner): who fits which vacancy, with what is still needed on each side.
+        { screen: 'CA-Matches', label: 'screen.CA-Matches', icon: 'pipeline' },
         // 12 Dec 2026: the matchmaker's lists. Shown only on the matchmaker lane (the server refuses the supply lane, 403).
         { screen: 'CA20-Matchmaker', label: 'screen.CA20-Matchmaker', icon: 'interviews', onlyForLane: 'matchmaker' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },

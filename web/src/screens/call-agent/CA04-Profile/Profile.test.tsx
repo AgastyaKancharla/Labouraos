@@ -76,6 +76,12 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Ramesh Gowda' })).toBeInTheDocument();
     expect(screen.getByText(/day 27 of their 30 days/)).toBeInTheDocument();
     expect(screen.getByText('Electrician (4 yrs)')).toBeInTheDocument();
+    // Owner, 19 Dec 2026: every detail we took, with his age.
+    expect(screen.getByText(/2 Apr 1996 \(30 years\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Age 30 · Male/)).toBeInTheDocument();
+    expect(screen.getByText('Helper at Sri Electricals')).toBeInTheDocument();
+    expect(screen.getByText('10th · ITI Electrician')).toBeInTheDocument();
+    expect(screen.getByText('Needs a place to stay')).toBeInTheDocument();
     expect(screen.getByText('Paid · day 27 of 30')).toBeInTheDocument();
     expect(screen.getByText('1 of 3')).toBeInTheDocument();
     expect(screen.getByText('10 AM – 7 PM')).toBeInTheDocument();

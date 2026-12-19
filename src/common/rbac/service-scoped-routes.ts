@@ -14,6 +14,17 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Matches tab (19 Dec 2026)
+  'MatchesController.seekersForVacancy': {
+    reason: "MatchesService loads only the viewer's records (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7) and looks the vacancy up inside them: another team's vacancy is 404. Read-only.",
+    test: 'modules/matches/matches.e2e.spec.ts',
+    proof: "// Matches :id routes: another team's record is 404 for a Team Lead",
+  },
+  'MatchesController.vacanciesForSeeker': {
+    reason: "MatchesService loads only the viewer's records and looks the job seeker up inside them: another team's job seeker is 404 for a Team Lead. Read-only.",
+    test: 'modules/matches/matches.e2e.spec.ts',
+    proof: "// Matches job seeker route: another team's job seeker is 404 for a Team Lead",
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
