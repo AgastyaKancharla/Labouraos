@@ -1,0 +1,52 @@
+import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
+import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { RbacGuard } from '../../common/rbac/rbac.guard';
+import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { queryText } from '../../common/http/plain-query';
+import { MatchesQuery, MatchesService } from './matches.service';
+
+/**
+ * The Matches tab (owner, 19 Dec 2026): every saved job seeker and every saved vacancy, who fits whom, readiness and the
+ * next step. Read-only. Call agents, field agents, Team Leads, Managers and the CEO; the service scopes the records.
+ */
+@Controller('matches')
+@UseGuards(JwtAuthGuard, RbacGuard)
+@RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+export class MatchesController {
+  constructor(private readonly matches: MatchesService) {}
+
+  @Get('vacancies')
+  vacancies(@Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
+    return this.matches.vacancies(req.user, readQuery(query));
+  }
+
+  @Get('vacancies/:id/job-seekers')
+  seekersForVacancy(@Param('id') id: string, @Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
+    return this.matches.seekersForVacancy(req.user, id, readQuery(query));
+  }
+
+  @Get('job-seekers')
+  seekers(@Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
+    return this.matches.seekers(req.user, readQuery(query));
+  }
+
+  @Get('job-seekers/:id/vacancies')
+  vacanciesForSeeker(@Param('id') id: string, @Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
+    return this.matches.vacanciesForSeeker(req.user, id, readQuery(query));
+  }
+}
+
+function readQuery(query: Record<string, unknown>): MatchesQuery {
+  const pick = (name: keyof MatchesQuery) => queryText(query[name], name) ?? undefined;
+  return {
+    trade: pick('trade'),
+    area: pick('area'),
+    readiness: pick('readiness'),
+    hasMatches: pick('hasMatches'),
+    showPast: pick('showPast'),
+    mine: pick('mine'),
+    page: pick('page'),
+  };
+}
