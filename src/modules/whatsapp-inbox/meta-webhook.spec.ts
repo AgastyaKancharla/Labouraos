@@ -239,6 +239,6 @@ describe('WhatsApp templates as config (English, Meta-approved names)', () => {
   });
 
   it('agents pick only the conversation templates', () => {
-    expect(agentTemplates().map((t) => t.name).sort()).toEqual(['whatsapp_follow_up', 'whatsapp_missed_you']);
+    expect(agentTemplates().map((t) => t.name).sort()).toEqual(['laboura_reach_out', 'whatsapp_follow_up', 'whatsapp_missed_you']);
   });
 });
