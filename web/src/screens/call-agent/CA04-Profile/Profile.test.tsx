@@ -95,6 +95,20 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
   });
 
+  it('Message on WhatsApp starts a chat with him (owner, 19 Dec 2026)', async () => {
+    const api = mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile(),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+      'POST /whatsapp/start': { conversationId: 'conv1', sent: true, windowOpen: false },
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    await userEvent.click(await screen.findByRole('button', { name: '💬 Message on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /whatsapp/start')).toHaveLength(1));
+    expect(api.calls('POST /whatsapp/start')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1' });
+  });
+
   it('29 Nov: paid but waiting for the ID check says paid, not "Not paid yet"', async () => {
     const base = seekerProfile();
     mockApi({

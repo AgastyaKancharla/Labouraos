@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 53.
+Templates: 54.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ Templates: 53.
 | `missed_call_thanks` | Utility | en | 0 |
 | `missed_call_closed` | Utility | en | 0 |
 | `whatsapp_follow_up` | Utility | en | 1 |
+| `laboura_reach_out` | Utility | en | 1 |
 | `whatsapp_missed_you` | Utility | en | 1 |
 | `referral_lead_received` | Utility | en | 2 |
 | `verification_code` | Authentication | en | 1 |
@@ -263,6 +264,23 @@ No variables.
 
 ```text
 Hi {{first_name}}, this is Laboura replying to your WhatsApp message. Reply to this message and we will continue here, or tell us a good time to call you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+
+## laboura_reach_out
+
+- **Name:** `laboura_reach_out`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Start a chat: we tried to reach you
+
+**Body**
+
+```text
+Hi {{first_name}}, this is Laboura. We tried to reach you. Reply here and we will continue on WhatsApp.
 ```
 
 | Variable | Sample value |
