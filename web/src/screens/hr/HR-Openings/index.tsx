@@ -9,7 +9,7 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { HIRING_ROLE_NAME, OPENING_STATUS_NAME, type HrOpeningRow } from '../_kit/hiring';
+import { HIRING_ROLE_NAME, openingStatusName, type HrOpeningRow } from '../_kit/hiring';
 
 /**
  * HR-Openings (HR wave 4) on GET /hr/hiring/openings: HR asks to hire and the CEO approves the opening (pay is
@@ -43,7 +43,7 @@ export default function HrOpenings() {
     { key: 'role', header: 'Role', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
     { key: 'headcount', header: 'People needed', cell: (r) => `${r.joined} of ${r.headcount} joined` },
     { key: 'neededBy', header: 'Needed by', cell: (r) => r.neededBy ?? '—' },
-    { key: 'status', header: 'State', cell: (r) => <StatusPill tone={r.status === 'approved' ? 'good' : r.status === 'requested' ? 'warn' : 'muted'}>{OPENING_STATUS_NAME[r.status]}</StatusPill> },
+    { key: 'status', header: 'State', cell: (r) => <StatusPill tone={r.status === 'approved' && r.joined < r.headcount ? 'good' : r.status === 'requested' ? 'warn' : 'muted'}>{openingStatusName(r)}</StatusPill> },
     { key: 'pay', header: 'Pay range', cell: (r) => (r.salaryRangeSet ? 'Set by the CEO' : 'Not set') },
     { key: 'note', header: 'Note', cell: (r) => r.note ?? '' },
     {
