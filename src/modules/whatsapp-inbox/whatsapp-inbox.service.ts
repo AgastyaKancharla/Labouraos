@@ -104,6 +104,9 @@ function firstName(name: string | null | undefined): string {
   return (name ?? '').trim().split(/\s+/)[0] || 'there';
 }
 
+/** An agent's message that WhatsApp accepted (the Replied / Not replied yet filters). */
+const AGENT_REPLY_WENT_OUT: Prisma.WhatsAppMessageWhereInput = { direction: 'out', sentByStaffId: { not: null }, status: { in: ['sent', 'delivered', 'read'] } };
+
 @Injectable()
 export class WhatsAppInboxService {
   private readonly logger = new Logger(WhatsAppInboxService.name);
@@ -901,12 +904,13 @@ export class WhatsAppInboxService {
       case 'staff':
         and.push({ OR: [{ botAnswers: { path: ['kind'], equals: 'staff' } }, { subjectType: 'business' }] });
         break;
-      // Replied: an agent sent at least one message in it (bot and automatic messages do not count).
+      // Replied: an agent's message in it reached WhatsApp (sent, delivered or read). Bot and automatic messages do not
+      // count, and neither does a reply WhatsApp refused (review on #494): that chat still needs one.
       case 'replied':
-        and.push({ messages: { some: { direction: 'out', sentByStaffId: { not: null } } } });
+        and.push({ messages: { some: AGENT_REPLY_WENT_OUT } });
         break;
       case 'not_replied':
-        and.push({ messages: { none: { direction: 'out', sentByStaffId: { not: null } } } });
+        and.push({ messages: { none: AGENT_REPLY_WENT_OUT } });
         break;
       default:
         break;

@@ -230,6 +230,10 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
       const notReplied = await rows('not_replied');
       expect(notReplied).toContain(ids.second);
       expect(notReplied).not.toContain(ids.first);
+      // A reply WhatsApp refused does not count (review on #494).
+      await prisma.whatsAppMessage.update({ where: { id: staffMsg.id }, data: { status: 'failed' } });
+      expect(await rows('replied')).not.toContain(ids.first);
+      expect(await rows('not_replied')).toContain(ids.first);
     } finally {
       await prisma.whatsAppMessage.delete({ where: { id: staffMsg.id } });
       await prisma.whatsAppConversation.update({ where: { id: ids.first }, data: { botAnswers: first.botAnswers ?? Prisma.DbNull } });
