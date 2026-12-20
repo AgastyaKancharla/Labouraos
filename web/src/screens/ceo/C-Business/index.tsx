@@ -3,10 +3,8 @@ import { businessTypeWords } from '../../call-agent/_registration/businessTypes'
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
-import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
-import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
@@ -23,7 +21,7 @@ import { ActionButton } from '../_kit/actions';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { BUSINESS_STATUS, VACANCY_STATUS, businessStageView, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BypassChargesCard } from './BypassCharges';
-import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
+import { BusinessTracker, ProfileGrid, ProfileSection, ProfileTop, useFeePlanText, type ProfileFact } from '../../../components/profile';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { AGREEMENT_NOT_SIGNED, agreementRows, verificationRows } from '../../shared/RegistrationStatus';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -121,6 +119,7 @@ export default function BusinessDetail() {
   });
   const d = query.data;
   const role = useAuth().session?.staff.role;
+  const feePlan = useFeePlanText(id);
   const back = { to: to('C-Businesses'), label: 'Businesses' };
   if (query.isPending)
     return (
@@ -160,6 +159,31 @@ export default function BusinessDetail() {
     }
   };
 
+  // Owner, 20 Dec 2026: the facts that matter at the top (they were the stat tiles and the first rows of the Business card).
+  const hiring = d.vacancies.filter((v) => ['open', 'awaiting_confirmation', 'pending_tl_check'].includes(v.status)).map((v) => `${v.role} × ${v.headcount}`).join(', ');
+  const phoneText = d.contact.phone.includes('*') ? d.contact.phone : formatMobile(d.contact.phone.replace(/^\+91/, ''));
+  const facts: ProfileFact[] = [
+    { label: 'Contact', value: [d.contact.name, d.contact.role ? humanize(d.contact.role).toLowerCase() : null, phoneText].filter(Boolean).join(' · ') },
+    { label: 'Type', value: [businessTypeWords(d.type), d.employeeCount ? `${d.employeeCount} staff` : d.employeeCountBand].filter((x) => x && x !== '—').join(' · ') },
+    { label: 'Address', value: d.address },
+    { label: 'Fee plan', value: feePlan },
+    { label: 'Account agent', value: d.accountAgent?.name ?? 'Not assigned' },
+    { label: 'Hiring', value: hiring },
+    {
+      label: `Open vacancies · ${liveVacancies.positions} positions`,
+      value: (
+        <>
+          {liveVacancies.count} {vacancyWaitingText(liveVacancies) && <span className="ceo-sub">{vacancyWaitingText(liveVacancies)}</span>}
+        </>
+      ),
+    },
+    { label: `Candidates shown (${d.tiles.noBypassMonths}-month no-bypass)`, value: d.tiles.candidatesShown },
+    { label: 'Interviews', value: d.tiles.interviews },
+    { label: 'Placements', value: d.tiles.placements },
+    ...(ceo ? ([{ label: 'Fees paid + GST', value: formatINR(d.tiles.feesPaidPaise ?? 0) }] as ProfileFact[]) : []),
+    { label: 'Replacements used', value: d.tiles.replacementsUsed },
+  ];
+
   return (
     <div className="lb-page">
       <TopBar
@@ -171,8 +195,26 @@ export default function BusinessDetail() {
             ? `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${placementsText} and ${formatINR(d.tiles.feesPaidPaise ?? 0)} paid since ${formatDateIST(d.createdAt)}.`
             : `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${placementsText} since ${formatDateIST(d.createdAt)}.`
         }
-        actions={
-          <div className="ceo-actions">
+      />
+      <div className="pf-page">
+        <ProfileTop
+          name={d.name}
+          code={d.code}
+          // Photo at the top of the profile, the name and the ID under it (rev 198).
+          lead={<ProfileHero kind="business" id={d.id} name={d.name} code={d.code} visits={d.visits} />}
+          status={<StatusPill tone={businessStageView(d.status, d.stage, d.check?.label).tone}>{statusLabel}</StatusPill>}
+          facts={facts}
+          next={
+            <>
+              {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
+              <StuckBox kind="business" id={d.id} />
+              <SuspensionBanner suspension={d.suspension} />
+            </>
+          }
+          // One link for the whole onboarding (16 Dec 2026): the step the owner is on, and the one "Resend link" (CEO, Manager and Team Lead).
+          tracker={<BusinessTracker businessId={d.id} showMoney={role !== 'manager'} />}
+          actions={
+            <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="business" id={d.id} name={d.name} />
             {!teamLead && <ActionButton
               label="Move to another agent"
@@ -207,23 +249,11 @@ export default function BusinessDetail() {
               success="Calling through the calling system"
             />
           </div>
-        }
-      />
-      {/* Photo at the top of the profile, the name and the ID under it (rev 198). */}
-      <ProfileHero kind="business" id={d.id} name={d.name} code={d.code} visits={d.visits} />
-      {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
-      <StuckBox kind="business" id={d.id} />
-      <SuspensionBanner suspension={d.suspension} />
-      <StatGrid>
-        <StatTile label={`Open vacancies · ${liveVacancies.positions} positions`} value={liveVacancies.count} tone="gold" detail={vacancyWaitingText(liveVacancies)} />
-        <StatTile label={`Candidates shown (${d.tiles.noBypassMonths}-month no-bypass)`} value={d.tiles.candidatesShown} tone="cyan" />
-        <StatTile label="Interviews" value={d.tiles.interviews} tone="royal" />
-        <StatTile label="Placements" value={d.tiles.placements} tone="navy" />
-        {ceo && <StatTile label="Fees paid + GST" value={formatINR(d.tiles.feesPaidPaise ?? 0)} tone="good" />}
-        <StatTile label="Replacements used" value={d.tiles.replacementsUsed} tone="orange" />
-      </StatGrid>
-      <div className="two-col">
-        <Card title="Business">
+          }
+        />
+
+        <ProfileGrid>
+        <ProfileSection title="Business details">
           <Kv
             rows={[
               ['Legal name', `${d.legalName ?? d.name}${d.gstNumber ? ` · GSTIN ${d.gstNumber}${d.gstVerified ? ' (checked)' : ''}` : d.noDocuments ? ' · No documents' : ''}`],
@@ -256,9 +286,9 @@ export default function BusinessDetail() {
               ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · onboarded by ${d.check.onboardedBy.name}` : ' · nobody onboarded it'}`]] as [string, string][]) : []),
             ]}
           />
-        </Card>
-        <LegalAcceptanceCard subjectType="business" subjectId={d.id} />
-        <Card title="Agreement">
+        </ProfileSection>
+          <ProfileSection title="Agreement and checks">
+            <h3 className="lbl">Agreement</h3>
           {d.agreement ? (
             <Kv
               rows={[
@@ -280,22 +310,23 @@ export default function BusinessDetail() {
           ) : (
             <p className="ceo-sub">{AGREEMENT_NOT_SIGNED}</p>
           )}
-        </Card>
-      </div>
-      {/* One link for the whole onboarding (16 Dec 2026): the step the owner is on, and the one "Resend link" (CEO, Manager and Team Lead). */}
-      <BusinessJourneyCard businessId={d.id} />
-      <FirstHireCard businessId={d.id} viewer={role === 'ceo' ? 'ceo' : 'view'} showMoney={role !== 'manager'} />
-      {d.verification && (
-        <Card title="Verification">
+            {d.verification && (
+              <>
+                <h3 className="lbl">Verification</h3>
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) auto' }} data-testid="verification-card">
             <div>
               <Kv rows={verificationRows(d.verification)} />
             </div>
             <OwnerPhotos businessId={d.id} businessName={d.name} />
           </div>
-        </Card>
-      )}
-      <Card title="Vacancies" flush>
+              </>
+            )}
+          </ProfileSection>
+          <LegalAcceptanceCard subjectType="business" subjectId={d.id} />
+          <div className="pf-section--wide">
+            <FirstHireCard businessId={d.id} viewer={role === 'ceo' ? 'ceo' : 'view'} showMoney={role !== 'manager'} />
+          </div>
+      <ProfileSection title="Vacancies" count={d.vacancies.length} wide>
         <div className="scrollx">
           <table>
             <caption className="sr-only">Vacancies</caption>
@@ -340,9 +371,8 @@ export default function BusinessDetail() {
             </tbody>
           </table>
         </div>
-      </Card>
-      <div className="two-col">
-        <Card title="Introductions and results" flush>
+      </ProfileSection>
+        <ProfileSection title="Introductions and results" count={d.introductions.length}>
           <div className="scrollx">
             <table>
               <caption className="sr-only">Introductions and results</caption>
@@ -380,8 +410,8 @@ export default function BusinessDetail() {
               </tbody>
             </table>
           </div>
-        </Card>
-        <Card title="Visits (proof)">
+        </ProfileSection>
+        <ProfileSection title="Visits (proof)" count={d.visits.length}>
           <div className="grid4">
             {/* The shop's name board and the agent's selfie for the latest visits (private links, tap to enlarge). */}
             {d.visits.slice(0, 4).map((v, i) => (
@@ -390,14 +420,15 @@ export default function BusinessDetail() {
           </div>
           <Kv rows={d.visits.map((v) => [dateOrDash(v.at), `${v.by ?? '—'} · ${humanize(v.purpose)}${v.geofenceFlag ? ' · GPS outside the pin' : ' · GPS at the pin'}${v.photoLive === false ? ' · photo not live' : ''}`] as [string, string])} />
           {d.visits.length === 0 && <p className="ceo-sub">No visits recorded.</p>}
-        </Card>
+        </ProfileSection>
+          {ceo && <BypassChargesCard businessId={d.id} />}
+        {d.history.length > 0 && (
+          <ProfileSection title="History" wide>
+            <Timeline events={d.history.map((h) => ({ at: h.at, text: `${BUSINESS_STATUS[h.status]?.label ?? humanize(h.status)}${h.by ? ` · ${h.by}` : ''}`, aside: h.reason ? humanize(h.reason) : null }))} />
+          </ProfileSection>
+        )}
+        </ProfileGrid>
       </div>
-      {ceo && <BypassChargesCard businessId={d.id} />}
-      {d.history.length > 0 && (
-        <Card title="History">
-          <Timeline events={d.history.map((h) => ({ at: h.at, text: `${BUSINESS_STATUS[h.status]?.label ?? humanize(h.status)}${h.by ? ` · ${h.by}` : ''}`, aside: h.reason ? humanize(h.reason) : null }))} />
-        </Card>
-      )}
     </div>
   );
 }

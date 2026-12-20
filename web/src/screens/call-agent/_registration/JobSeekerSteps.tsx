@@ -32,7 +32,7 @@ export function stepOnLink(s: Pick<JobSeekerStatus, 'steps' | 'latestLink'>): St
  * ◐ opened but not finished, ✓ done. The first row is the link itself: sent, opened, on the page now.
  * One list for the call agent's registration page and the profile (CA08c, CA04), so it reads the same.
  */
-export function JobSeekerSteps({ s, footer }: { s: JobSeekerStatus; footer?: ReactNode }) {
+export function JobSeekerSteps({ s, footer, showMoney = true }: { s: JobSeekerStatus; footer?: ReactNode; showMoney?: boolean }) {
   const t = useT();
   const to = useScreenPath();
   // The Manager and Team Lead portals have no signed-consent page: no button there, and no throw (profile layout, 20 Dec 2026).
@@ -123,7 +123,7 @@ export function JobSeekerSteps({ s, footer }: { s: JobSeekerStatus; footer?: Rea
         />
         <StepRow state={dot('selfie')} title={`2 · ${t('reg.status.step.selfie')}`} detail={plainDetail('selfie', s.stage === 'active' ? '' : t('reg.status.selfieDone'))} />
         <StepRow state={dot('idCheck')} title={`3 · ${t('reg.status.step.idCheck')}`} detail={plainDetail('idCheck', t('reg.status.idDone'))} />
-        <StepRow state={dot('payment')} title={`4 · ${t('reg.status.step.payment')}`} detail={paymentDetail} />
+        <StepRow state={dot('payment')} title={`4 · ${showMoney ? t('reg.status.step.payment') : t('profile.step.paymentNoAmount')}`} detail={paymentDetail} />
       </ul>
       <PartlyVerifiedBox info={steps.idCheck.partlyVerified} />
       {footer}

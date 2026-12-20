@@ -3,10 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
-import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
-import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
@@ -27,7 +25,8 @@ import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { SEEKER_STATUS, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
 import { type PartlyVerified } from '../../shared/PartlyVerifiedBox';
-import { SeekerRegistrationSteps } from '../../shared/RegistrationStatus';
+import { SeekerChecks } from '../../shared/RegistrationStatus';
+import { ProfileGrid, ProfileSection, ProfileTop, SeekerTracker, type ProfileFact } from '../../../components/profile';
 
 /** CEO job seeker page — design C-JobSeeker.dc.html. */
 interface Detail {
@@ -257,7 +256,7 @@ export default function JobSeekerDetail() {
               )}
             </>
           }
-          tracker={<SeekerTracker id={d.id} />}
+          tracker={<SeekerTracker id={d.id} showMoney={ceo} />}
           actions={
             <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />

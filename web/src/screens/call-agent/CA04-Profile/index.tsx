@@ -3,12 +3,10 @@ import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
-import { ProfileGrid, ProfileSection, ProfileTop, SeekerTracker, type ProfileFact } from '../../../components/profile';
+import { ProfileGrid, ProfileSection, ProfileTop, BusinessTracker, SeekerTracker, useFeePlanText, type ProfileFact } from '../../../components/profile';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { businessTypeLabel } from '../_registration/businessTypes';
 import '../_registration/registration.css';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../../lib/api/client';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatDayMonthIST } from '../../../lib/format/date';
@@ -20,8 +18,6 @@ import { clock12, followUpKindLabel, salaryRange, whyText } from '../_lib/format
 import { SignupHelpBox } from '../_lib/SignupHelpBox';
 import { StuckBox } from '../../shared/StuckBox';
 import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
-import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
-import type { FirstHireStatus } from '../../shared/FirstHireCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { AgentChecksSection } from '../../shared/RegistrationStatus';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
@@ -74,21 +70,6 @@ function callBlockReason(profile: Profile, t: ReturnType<typeof useT>): string |
 
 const SEEKER_STATUSES = ['lead', 'consented', 'pending_activation', 'paid_waiting_id', 'active', 'paused', 'deactivated', 'placed', 'closed', 'refunded'];
 
-/** The fee plan on a business, from the first-hire route (the same cached answer the First hire section reads). */
-function useFeePlanText(businessId: string, t: ReturnType<typeof useT>): string | null {
-  const q = useQuery({
-    queryKey: ['first-hire', businessId],
-    queryFn: () => api.get<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire`),
-    enabled: Boolean(businessId),
-    retry: false,
-  });
-  const plan = q.data?.plan as string | undefined;
-  if (!q.data || !plan) return null;
-  const key = `profile.feePlan.${plan}` as MessageKey;
-  const known = ['starter', 'guarantee', 'full_at_selection'].includes(plan);
-  return known ? t(key) : plan.replace(/_/g, ' ');
-}
-
 function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView: boolean }) {
   const t = useT();
   const to = useScreenPath();
@@ -97,7 +78,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
   const callee = profile.type === 'business' && profile.contactName ? profile.contactName : profile.name;
   const first = callee.split(/\s+/)[0] ?? callee;
   const blocked = callBlockReason(profile, t);
-  const feePlan = useFeePlanText(profile.type === 'business' ? profile.id : '', t);
+  const feePlan = useFeePlanText(profile.type === 'business' ? profile.id : undefined);
   const purpose =
     profile.onList?.call ??
     (profile.type === 'job_seeker' && profile.liveOffer
@@ -146,7 +127,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
           profile.type === 'job_seeker' ? (
             <SeekerTracker id={profile.id} />
           ) : profile.type === 'business' ? (
-            <BusinessJourneyCard businessId={profile.id} />
+            <BusinessTracker businessId={profile.id} />
           ) : undefined
         }
         actions={

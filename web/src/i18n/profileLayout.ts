@@ -36,6 +36,8 @@ export const profileLayoutEn = {
   'profile.sec.history': 'History',
   'profile.sec.firstHire': 'First hire',
   'profile.sec.legal': 'Legal acceptances',
+  /** A Manager or Team Lead sees no rupee figure on the registration steps. */
+  'profile.step.paymentNoAmount': 'Registration fee payment',
   'profile.feePlan.starter': '₹499, no replacement',
   'profile.feePlan.guarantee': '15% with the guarantee',
   'profile.feePlan.full_at_selection': '15% at selection',

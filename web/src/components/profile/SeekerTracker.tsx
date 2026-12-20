@@ -8,9 +8,9 @@ import { Skeleton } from '../Skeleton';
  * (GET /screens/call-registration/job-seekers/:id: call agent, field agent, Team Lead, Manager, CEO, within their scope).
  * Nothing is shown when he may not see it: the rest of the page stays.
  */
-export function SeekerTracker({ id }: { id: string }) {
+export function SeekerTracker({ id, showMoney = true }: { id: string; showMoney?: boolean }) {
   const status = useJobSeekerStatus(id);
   if (status.isPending) return <Skeleton height={140} />;
   if (!status.data) return null;
-  return <JobSeekerSteps s={status.data} />;
+  return <JobSeekerSteps s={status.data} showMoney={showMoney} />;
 }
