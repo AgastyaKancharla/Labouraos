@@ -7,7 +7,7 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OtpService } from '../../common/otp/otp.service';
-import { withIssuedLinkToken } from '../../test-support/issued-link-token';
+import { ConsentLinkService } from '../consent/consent-link.service';
 import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { completeJobSeekerRegistration } from '../../test-support/job-seeker-registration';
@@ -101,12 +101,9 @@ describe('Phase 20 terms-and-payment step and a second activation payment', () =
       .expect(201);
     seekerIds.push(created.body.id);
     seekerCodes.push(created.body.code);
-    // The token reaches him by SMS; the staff answer never carries it (AC-3).
-    const { token } = await withIssuedLinkToken(app, () => request(server())
-      .post('/consent/links')
-      .set('Authorization', `Bearer ${callAgentToken}`)
-      .send({ jobSeekerId: created.body.id })
-      .expect(201));
+    // A link with the payment inside (a field agent's link; owner, 20 Dec 2026: the call centre's registration link
+    // is free and its payment link goes later, see split-registration-links.e2e.spec.ts). The token reaches him by SMS.
+    const { token } = await app.get(ConsentLinkService).createLink(created.body.id, { sms: false });
     return { id: created.body.id as string, phone, token };
   }
 

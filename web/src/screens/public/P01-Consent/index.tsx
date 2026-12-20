@@ -36,7 +36,7 @@ export default function Consent() {
   if (status.stopped === 'under_18' && !status.steps.payment) {
     return (
       <>
-        <StepsBar current={1} label={t('pub.consent.stepLabel')} />
+        <StepsBar current={1} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.consent.stepLabel')} />
         <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
         <Warn>
           <strong>{t('pub.id.under18Title')}</strong> {t('pub.id.under18Body')}
@@ -70,7 +70,7 @@ export default function Consent() {
 
   return (
     <>
-      <StepsBar current={1} label={t('pub.consent.stepLabel')} />
+      <StepsBar current={1} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
       <Muted>{t('pub.consent.intro')}</Muted>
       <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />

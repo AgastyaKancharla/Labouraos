@@ -461,7 +461,7 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
   });
 
   describe('S2 and the event messages', () => {
-    it('payment stuck: one WhatsApp after 4 hours at the payment step (owner, 10 Dec 2026: the 4-hour follow-up)', async () => {
+    it('payment stuck: no automatic message any more (owner, 20 Dec 2026: the agent sends the payment link by hand)', async () => {
       clock.at = new Date('2027-03-25T08:30:00.000Z');
       const s = await makeSeeker();
       const lead = await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoStoragePath: 'x/selfie.jpg', guaranteeFloorPaise: 1500000 } });
@@ -474,8 +474,8 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
       await prisma.consent.updateMany({ where: { subjectId: lead.id }, data: { updatedAt: new Date('2027-03-25T04:00:00Z') } });
       await prisma.identityVerification.updateMany({ where: { jobSeekerId: lead.id }, data: { updatedAt: new Date('2027-03-25T04:00:00Z') } });
       const result = await events.sweep(clock.now());
-      expect(result.payment).toBeGreaterThanOrEqual(1);
-      expect(await prisma.messageLog.findFirst({ where: { subjectId: lead.id, template: 'payment_stuck' } })).toMatchObject({ channel: 'whatsapp', status: 'sent', relatedId: 'payment' });
+      expect(result.payment).toBe(0);
+      expect(await prisma.messageLog.count({ where: { subjectId: lead.id, template: { in: ['payment_stuck', 'registration_stopped'] } } })).toBe(0);
     });
 
     it('partner and business done: one message each', async () => {

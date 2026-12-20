@@ -63,7 +63,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     // Rev 211: "Send on WhatsApp" under the link's name (SMS as backup), with a small "Send by SMS".
     expect(screen.getByText('Send registration link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp', kind: 'registration' }));
     expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
@@ -71,7 +71,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, editLocked: false } });
     signInAs('call_agent');
     render();
-    expect(await screen.findByText(/One link on WhatsApp, with SMS as backup, valid 48 hours\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Free registration: consent, selfie and ID check, no payment\. On WhatsApp, with SMS as backup, valid 48 hours\./)).toBeInTheDocument();
     expect(screen.queryByText(/One SMS/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit details' })).toHaveAttribute('href', '/call-agent/people/js-uuid');
     expect(screen.queryByTestId('edit-locked')).not.toBeInTheDocument();
@@ -94,8 +94,9 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.queryByRole('link', { name: 'Edit details' })).not.toBeInTheDocument();
   });
 
-  it('shows live ticks, a stuck payment with its reason, and the someone-else-pays link', async () => {
-    mockApi({
+  it('owner, 20 Dec 2026: registered and not paid — no registration link any more, "Send payment link" by hand, and the someone-else-pays link', async () => {
+    const api = mockApi({
+      'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z', sentBy: 'sms' },
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         stage: 'in_progress',
@@ -115,8 +116,11 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     render();
     expect(await screen.findByText(/All 5 required given · offers and news: no · 10:42/i)).toBeInTheDocument();
     expect(screen.getByText('Stuck: UPI failed twice (bank declined)')).toBeInTheDocument();
-    expect(screen.getByText('Resend link — continues from ₹499 payment')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
+    expect(screen.getByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy is registered');
+    expect(screen.queryByText(/Resend link/)).not.toBeInTheDocument();
+    expect(screen.getByText('Send payment link')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send by SMS' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'payment' }));
     expect(screen.getByRole('link', { name: 'Send payment link to another number' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     expect(screen.getByRole('link', { name: 'View signed consent' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/consent');
   });
@@ -200,7 +204,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('rev 211: payment comes before the ID check, and paid with the ID open shows "Paid, waiting for ID"', async () => {
+  it('owner, 20 Dec 2026: the ID check is step 3 and the payment step 4; paid with the ID open shows "Paid, waiting for ID"', async () => {
     mockApi({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
@@ -222,7 +226,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     signInAs('call_agent');
     render();
     expect(await screen.findByTestId('paid-waiting-id')).toHaveTextContent('Paid, waiting for ID · Kavya Reddy has paid. The 30 days start when the ID check passes');
-    expect(screen.getByText('3 · ₹499 payment')).toBeInTheDocument();
-    expect(screen.getByText('4 · ID check')).toBeInTheDocument();
+    expect(screen.getByText('3 · ID check')).toBeInTheDocument();
+    expect(screen.getByText('4 · ₹499 payment')).toBeInTheDocument();
   });
 });

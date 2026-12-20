@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 54.
+Templates: 55.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -57,6 +57,7 @@ Templates: 54.
 | `rp_steps_left_upi` | Utility | en | 4 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
+| `registration_successful` | Utility | en | 2 |
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
@@ -994,6 +995,24 @@ Hi {{first_name}}, payment received for Laboura registration {{code}}. Only your
 | `{{code}}` | LB-00123 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 | `{{days}}` | 30 |
+
+## registration_successful
+
+- **Name:** `registration_successful`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: registration successful (free registration, no payment yet)
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura registration {{code}} is successful. Our team is now finding a job for you and will contact you as soon as we find one. If you have any doubts or want an update, reply to this message on WhatsApp.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
 
 ## guarantee_started
 

@@ -29,8 +29,8 @@ export default function Selfie() {
     try {
       await registrationApi.selfie(token, requestId, photo);
       await queryClient.invalidateQueries({ queryKey: ['registration', token] });
-      // Rev 211: Consent → Selfie → Payment → ID check.
-      navigate(to('P02-Payment', { token }));
+      // Rev 211: Consent → Selfie → Payment → ID check. The free registration link (20 Dec 2026): straight to the ID check.
+      navigate(to(status.paymentOnLink === false ? 'P01d-IDCheck' : 'P02-Payment', { token }));
       return 'done';
     } catch (e) {
       if (isOtpExpired(e)) {
@@ -44,7 +44,7 @@ export default function Selfie() {
 
   return (
     <>
-      <StepsBar current={2} label={t('pub.selfie.stepLabel')} />
+      <StepsBar current={2} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.selfie.stepLabel')} />
       <PageTitle emoji="🤳">{t('pub.selfie.title')}</PageTitle>
       <LiveSelfie active onCapture={upload} tips={t('pub.selfie.tips')} error={<ActionError error={error} />} />
     </>

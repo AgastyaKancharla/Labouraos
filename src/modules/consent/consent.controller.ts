@@ -1,6 +1,7 @@
 import { otpChannel } from '../../common/otp/otp.controller';
 import { LINK_SENDING_ROLES, TERMS_LINK_SENIOR_ROLES, linkChannel } from '../message/link-channel';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -74,13 +75,20 @@ export class ConsentController {
   // a Manager inside their own tree (RbacGuard), the CEO for anyone; audited.
   @RequireRoles(...LINK_SENDING_ROLES, ...TERMS_LINK_SENIOR_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  async createLink(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: AuthenticatedRequest) {
+  async createLink(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: AuthenticatedRequest, @Body('kind') kind?: unknown) {
     const sendChannel = linkChannel(channel);
     if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role)) {
       return withoutLinkToken(await this.consentLinkService.sendTermsLinkAsSenior(jobSeekerId, { id: req.user.sub, role: req.user.role }, sendChannel));
     }
+    // Owner, 20 Dec 2026: two links. "Send payment link" (kind 'payment') goes by hand when a job is found.
+    if (kind === 'payment') {
+      return withoutLinkToken(await this.consentLinkService.createPaymentLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub }));
+    }
+    if (kind !== undefined && kind !== 'registration') throw new BadRequestException("kind must be 'registration' or 'payment'");
     // AC-3: the link goes to the person (WhatsApp first, SMS as backup; or "Send by SMS"); staff never get its token.
-    return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub }));
+    // The registration link is free (consent, selfie, ID check). A field agent's link keeps the ₹499 inside: he is
+    // with the person, who is ready to pay (owner, 20 Dec 2026: "don't touch the field agent application").
+    return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub, registrationOnly: req.user.role !== 'field_agent' }));
   }
 
   /**

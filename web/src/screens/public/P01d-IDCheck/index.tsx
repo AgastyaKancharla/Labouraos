@@ -41,7 +41,7 @@ export default function IdCheck() {
   if (status.stopped === 'under_18' || qrResult?.isAdult === false) {
     return (
       <>
-        <StepsBar current={4} label={t('pub.id.stepLabel')} />
+        <StepsBar current={status.paymentOnLink === false ? 3 : 4} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.id.stepLabel')} />
         <PageTitle emoji="🆔">{t('pub.id.title')}</PageTitle>
         <Warn>
           <strong>{t('pub.id.under18Title')}</strong>{' '}
@@ -102,7 +102,7 @@ export default function IdCheck() {
 
   return (
     <>
-      <StepsBar current={4} label={t('pub.id.stepLabel')} />
+      <StepsBar current={status.paymentOnLink === false ? 3 : 4} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.id.stepLabel')} />
       <PageTitle emoji="🆔">{t('pub.id.title')}</PageTitle>
       {status.steps.payment && <Ok emoji="✅">{t('pub.id.paidBanner')}</Ok>}
       {partlyVerified && (

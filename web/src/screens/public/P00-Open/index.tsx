@@ -68,31 +68,41 @@ export default function RegistrationOpen() {
     }
   };
 
-  const steps: [string, string][] = [
-    [t('pub.open.step1'), t('pub.open.min1')],
-    [t('pub.open.step2'), t('pub.open.sec30')],
-    [t('pub.open.step3'), t('pub.open.min2')],
-    [t('pub.open.step4'), t('pub.open.min1')],
-  ];
+  // Owner, 20 Dec 2026: the free registration link has three steps and no payment (the agent sends the payment link later).
+  const free = data.otpRequired && data.paymentOnLink === false;
+  const steps: [string, string][] = free
+    ? [
+        [t('pub.open.step1'), t('pub.open.min1')],
+        [t('pub.open.step2'), t('pub.open.sec30')],
+        [t('pub.open.step3Id'), t('pub.open.min1')],
+      ]
+    : [
+        [t('pub.open.step1'), t('pub.open.min1')],
+        [t('pub.open.step2'), t('pub.open.sec30')],
+        [t('pub.open.step3'), t('pub.open.min2')],
+        [t('pub.open.step4'), t('pub.open.min1')],
+      ];
 
   // 7 Dec: someone coming back sees which steps are done and which are left before asking for the code.
   const progress = data.otpRequired ? data.progress : undefined;
-  const doneCount = progress ? [progress.consent, progress.selfie, progress.payment, progress.idCheck].filter(Boolean).length : 0;
+  const flags = progress ? (free ? [progress.consent, progress.selfie, progress.idCheck] : [progress.consent, progress.selfie, progress.payment, progress.idCheck]) : [];
+  const doneCount = flags.filter(Boolean).length;
   const returning = doneCount > 0;
+  const complete = data.otpRequired && (data.registrationComplete || (free && data.registered));
   const tag = (isDone: boolean) => (isDone ? <span className="tag tg">{t('pub.resume.done')}</span> : <span className="tag tn">{t('pub.resume.toDo')}</span>);
 
   return (
     <>
       <PageTitle emoji="👋">{returning ? t('pub.open.welcomeBack') : t('pub.open.title')}</PageTitle>
-      <Muted>{returning ? t('pub.open.progressIntro', { done: doneCount }) : t('pub.open.intro')}</Muted>
+      <Muted>{returning ? t(free ? 'pub.open.progressIntroFree' : 'pub.open.progressIntro', { done: doneCount }) : t(free ? 'pub.open.introFree' : 'pub.open.intro')}</Muted>
       {data.otpRequired && data.termsUpdateDue ? (
         <Warn>{t('pub.open.termsUpdated')}</Warn>
       ) : (
-        data.otpRequired && data.registrationComplete && <Warn>{t('pub.open.alreadyComplete')}</Warn>
+        complete && <Warn>{t('pub.open.alreadyComplete')}</Warn>
       )}
       <div className="card lb-pub-steps">
         {steps.map(([label, time], index) => {
-          const isDone = progress ? [progress.consent, progress.selfie, progress.payment, progress.idCheck][index] : false;
+          const isDone = flags[index] ?? false;
           return (
             <Row key={label} label={label}>
               {returning ? tag(Boolean(isDone)) : <span className="sub">{time}</span>}

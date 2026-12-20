@@ -7,17 +7,21 @@ import { WhenSmsCodes } from '../../../lib/api/serverFeatures';
 import type { OtpSent } from './api';
 import './public.css';
 
-/** "Step 2 of 4 · Selfie" with the four-segment bar (P01…P02). */
-export function StepsBar({ current, label }: { current: 1 | 2 | 3 | 4; label: string }) {
+/**
+ * "Step 2 of 4 · Selfie" with the four-segment bar (P01…P02). `total` 3: the free registration link
+ * (owner, 20 Dec 2026: consent, selfie, ID check, no payment).
+ */
+export function StepsBar({ current, label, total = 4 }: { current: 1 | 2 | 3 | 4; label: string; total?: 3 | 4 }) {
   const t = useT();
+  const segments = total === 3 ? [1, 2, 3] : [1, 2, 3, 4];
   return (
     <div className="lb-steps">
       <div className="lb-steps__bar" aria-hidden="true">
-        {[1, 2, 3, 4].map((n) => (
+        {segments.map((n) => (
           <span key={n} className={`lb-steps__seg-${n} ${n < current ? 'done' : n === current ? 'on' : ''}`.trim()} />
         ))}
       </div>
-      <span className="sub">{t('pub.step', { n: current, label })}</span>
+      <span className="sub">{total === 3 ? t('pub.stepOf3', { n: current, label }) : t('pub.step', { n: current, label })}</span>
     </div>
   );
 }
