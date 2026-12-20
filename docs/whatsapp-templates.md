@@ -55,6 +55,7 @@ Templates: 56.
 | `rp_steps_left_selfie` | Utility | en | 3 |
 | `rp_steps_left_id` | Utility | en | 3 |
 | `rp_steps_left_upi` | Utility | en | 4 |
+| `future_follow_up` | Utility | en | 2 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
 | `registration_successful` | Utility | en | 2 |
@@ -63,7 +64,6 @@ Templates: 56.
 | `id_check_reminder` | Utility | en | 3 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
-| `future_follow_up` | Utility | en | 2 |
 
 ## registration_done
 
@@ -956,6 +956,25 @@ Add it here: {{link}} Reply to this message if you need help.
 | `{{amount}}` | Rs 150 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
+## future_follow_up
+
+- **Name:** `future_follow_up`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Future: you asked us to contact you this month
+- **Notes:** NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.
+
+**Body**
+
+```text
+Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{month}}` | February |
+
 ## details_saved_pay_next
 
 - **Name:** `details_saved_pay_next`
@@ -1126,22 +1145,3 @@ No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Re
 | `{{amount}}` | Rs 499 |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## future_follow_up
-
-- **Name:** `future_follow_up`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Future: you asked us to contact you this month
-- **Notes:** NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.
-
-**Body**
-
-```text
-Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{month}}` | February |

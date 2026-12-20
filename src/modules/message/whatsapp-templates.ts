@@ -379,6 +379,15 @@ export const WHATSAPP_TEMPLATES = {
     samples: { amount: 'Rs 150' },
   },
 
+  // ---- Contact outcomes (owner, 21 Dec 2026): the outcome "Future" sends this once, on the 1st of the month the agent picked ----
+  future_follow_up: {
+    name: 'future_follow_up',
+    label: 'Future: you asked us to contact you this month',
+    text: 'Hi {{firstName}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.',
+    variables: ['firstName', 'month'],
+    samples: { month: 'February' },
+    notes: 'NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.',
+  },
   // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
   // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
   // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers
@@ -444,15 +453,6 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Hi {{firstName}}, your details are saved and your consent is done ({{code}}).\n\n2 steps left to start getting job offers:\n1. Pay {{amount}}\n2. Check your ID\n\nNo job offer in {{days}} days? You get a full refund. Continue here: {{link}} Reply to this message if you need help.',
     variables: ['firstName', 'code', 'amount', 'days', 'link'],
     samples: { amount: 'Rs 499', code: 'JS-00123', days: '30' },
-  },
-  // ---- Contact outcomes (owner, 21 Dec 2026): the outcome "Future" sends this once, on the 1st of the month the agent picked ----
-  future_follow_up: {
-    name: 'future_follow_up',
-    label: 'Future: you asked us to contact you this month',
-    text: 'Hi {{firstName}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.',
-    variables: ['firstName', 'month'],
-    samples: { month: 'February' },
-    notes: 'NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.',
   },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
