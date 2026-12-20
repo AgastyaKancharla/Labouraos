@@ -14,6 +14,8 @@ export interface ConversationRow {
   phone: string;
   status: 'open' | 'closed';
   outcome: string | null;
+  /** Contact outcomes (owner, 21 Dec 2026): a label only, the chat is never closed for him. */
+  noReply48h?: boolean;
   /** Inbox v2 (18 Dec 2026): the new fields are optional so the screen also works with an older server. */
   displayName?: string;
   initials?: string;
@@ -101,6 +103,9 @@ export interface Thread {
   urgentAt?: string | null;
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
+  /** Contact outcomes (21 Dec 2026): the one outcome list, the pre-ticked suggestion and the 48-hour label. */
+  suggestedOutcome?: string | null;
+  noReply48h?: boolean;
   messages: ThreadMessage[];
   displayName?: string;
   initials?: string;
@@ -160,7 +165,7 @@ export function useRegistrationPrefill(path: (id: string) => string) {
   });
 }
 
-export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned' | 'job' | 'staff' | 'replied' | 'not_replied';
+export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned' | 'job' | 'staff' | 'replied' | 'not_replied' | 'no_reply_48h';
 
 export const waKeys = {
   list: (status: string, filter: ListFilter = 'all', q = '', label = '') => ['whatsapp', 'conversations', status, filter, q, label] as const,

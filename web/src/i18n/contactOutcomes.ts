@@ -72,5 +72,9 @@ export const contactOutcomesEn = {
   'co.sweep.stay': 'Stay logged in',
   'co.sweep.failed': 'Could not save this outcome',
   'co.sweep.unnamed': 'Chat',
+  'co.noReply48h': 'No reply 48h',
+  'co.chips.label': 'Outcome of this chat',
+  'co.chips.saved': 'Outcome saved. The chat stays open.',
+  'co.chips.set': 'Outcome saved: {label}',
   'screen.CO-LeadsToday': 'Leads today',
 } as const;
