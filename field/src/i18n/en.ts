@@ -19,6 +19,7 @@ import { ivChange4DecEn } from './ivChange4Dec.en';
 import { hitRemoval5DecEn } from './hitRemoval5Dec.en';
 import { noCodeProofEn } from './noCodeProof.en';
 import { ownerLinkEn } from './ownerLink.en';
+import { businessOnboardingEn } from './businessOnboarding.en';
 import { todaysMatchesEn } from './todaysMatches.en';
 /**
  * English — the only language of Laboura Field (Master Guide rev 193). Keys are grouped by the
@@ -50,6 +51,7 @@ export const en = {
   ...hitRemoval5DecEn,
   ...noCodeProofEn,
   ...ownerLinkEn,
+  ...businessOnboardingEn,
   ...todaysMatchesEn,
   'common.appName': 'Laboura Field',
   'common.brand': 'Laboura',

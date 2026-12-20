@@ -30,6 +30,8 @@ export class HealthController {
     numberCheck?: false;
     /** BUSINESS_QUICK_ONBOARDING=on (19 Dec 2026): staff-saved businesses need no documents; their vacancies open at once. */
     quickOnboarding?: true;
+    /** GOOGLE_PLACES_API_KEY is set (20 Dec 2026): the business forms offer "Find on Google"; absent when off. */
+    googlePlaces?: true;
     whatsappNumber?: string;
     safetyList?: string;
     testSite?: TestSiteNotice;
@@ -56,6 +58,7 @@ export class HealthController {
       ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting(), ...(numberCheckOff() ? { numberCheck: false as const } : {}) } : {}),
       // Present only while the setting is on, so with it off the answer is exactly what it was.
       ...(quickOnboardingOn() ? { quickOnboarding: true as const } : {}),
+      ...(process.env.GOOGLE_PLACES_API_KEY?.trim() ? { googlePlaces: true as const } : {}),
       ...(whatsappDisplayNumber() ? { whatsappNumber: whatsappDisplayNumber() as string } : {}),
       ...(safetyList ? { safetyList } : {}),
       ...(testSite ? { testSite } : {}),
