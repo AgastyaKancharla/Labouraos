@@ -107,6 +107,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "testTimeout": 30000,
+    "testSequencer": "<rootDir>/../jest-seed-first-sequencer.js",
     "setupFiles": [
       "<rootDir>/test-support/jest-setup.ts"
     ],
