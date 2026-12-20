@@ -1,21 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { zoneForBusiness } from '../src/modules/trade/minimum-wage';
+import { EXISTING_TRADES, TRADE_CATALOGUE } from '../src/modules/trade/trade-catalogue';
 
 const ALLOWED_ENVIRONMENTS = new Set(['development', 'test']);
 
-// [name, market min, market max, legal minimum wage level] — levels reviewed against the
-// Karnataka notification of 22 May 2026 (docs/minimum-wage.md, "Trade levels").
-const PHASE_20_TRADES = [
-  ['Housekeeping', 1600000, 2300000, 'unskilled'], ['Cook', 1800000, 3000000, 'skilled'],
-  ['Kitchen helper', 1500000, 2000000, 'unskilled'], ['Waiter', 1500000, 2200000, 'semi_skilled'],
-  ['Driver', 2000000, 3000000, 'skilled'], ['Delivery rider', 2200000, 3500000, 'semi_skilled'],
-  ['Security guard', 1700000, 2400000, 'semi_skilled'], ['Electrician', 2100000, 3200000, 'skilled'],
-  ['Plumber', 2000000, 3000000, 'skilled'], ['Carpenter', 2000000, 3200000, 'skilled'],
-  ['Painter', 1800000, 2800000, 'skilled'], ['AC technician', 2000000, 3000000, 'skilled'],
-  ['Helper / loader', 1500000, 2200000, 'unskilled'], ['Warehouse packer', 1900000, 2700000, 'semi_skilled'],
-  ['Retail staff', 1500000, 2200000, 'semi_skilled'], ['Caretaker / nanny', 1500000, 2300000, 'semi_skilled'],
-] as const;
+// The trade list and its pay tips (owner, 20 Dec 2026): src/modules/trade/trade-catalogue.ts, the same figures the
+// migration 20270113000100_trade_pay_tips writes. Levels reviewed against the Karnataka notification of 22 May 2026.
 
 /**
  * Validates that database seeding is permitted in the current environment.
@@ -114,12 +105,27 @@ export async function seed(prismaClient?: PrismaClient) {
 
   try {
     // Phase 20 Task 2: seed the managed trade list without overwriting CEO edits.
-    for (const [index, [name, salaryMinPaise, salaryMaxPaise, minimumWageLevel]] of PHASE_20_TRADES.entries()) {
-      const nameKey = name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
+    // The 16 original trades keep their market range (salaryMin/Max); a new trade's range is fresher min to experienced max.
+    const originalRange: Record<string, [number, number]> = {
+      Housekeeping: [1600000, 2300000], Cook: [1800000, 3000000], 'Kitchen helper': [1500000, 2000000], Waiter: [1500000, 2200000],
+      Driver: [2000000, 3000000], 'Delivery rider': [2200000, 3500000], 'Security guard': [1700000, 2400000], Electrician: [2100000, 3200000],
+      Plumber: [2000000, 3000000], Carpenter: [2000000, 3200000], Painter: [1800000, 2800000], 'AC technician': [2000000, 3000000],
+      'Helper / loader': [1500000, 2200000], 'Warehouse packer': [1900000, 2700000], 'Retail staff': [1500000, 2200000], 'Caretaker / nanny': [1500000, 2300000],
+    };
+    for (const [index, trade] of TRADE_CATALOGUE.entries()) {
+      const nameKey = trade.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
+      const [salaryMinPaise, salaryMaxPaise] = originalRange[trade.name] ?? [trade.fresher[0] * 100, trade.experienced[1] * 100];
       await prisma.trade.upsert({
         where: { nameKey },
         update: {},
-        create: { name, nameKey, salaryMinPaise, salaryMaxPaise, minimumWageLevel, sortOrder: index + 1 },
+        create: {
+          name: trade.name, nameKey, salaryMinPaise, salaryMaxPaise, minimumWageLevel: trade.level,
+          sortOrder: index < EXISTING_TRADES.length ? index + 1 : 100 + index - EXISTING_TRADES.length,
+          category: trade.category, collar: trade.collar,
+          fresherMinPaise: trade.fresher[0] * 100, fresherMaxPaise: trade.fresher[1] * 100,
+          experiencedMinPaise: trade.experienced[0] * 100, experiencedMaxPaise: trade.experienced[1] * 100,
+          experiencedFromYears: trade.experiencedFromYears, alsoCalled: trade.alsoCalled, payTip: trade.tip || null,
+        },
       });
     }
 

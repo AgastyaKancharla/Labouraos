@@ -266,6 +266,16 @@ model Trade {
   minimumWageLevel  String            @default("unskilled")
   active            Boolean           @default(true)
   sortOrder         Int               @default(0)
+  /// Owner, 20 Dec 2026: the full blue/grey-collar list with a pay tip by experience (src/modules/trade/trade-catalogue.ts).
+  category             String?
+  collar               String   @default("blue")
+  fresherMinPaise      Int?
+  fresherMaxPaise      Int?
+  experiencedMinPaise  Int?
+  experiencedMaxPaise  Int?
+  experiencedFromYears Int      @default(2)
+  alsoCalled           String[] @default([])
+  payTip               String?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   mappedSuggestions TradeSuggestion[] @relation("TradeSuggestionMapped")
