@@ -170,14 +170,38 @@ export default function AddVacancy() {
   const errors = vacancyErrors(form, tradeName, belowLegal, Boolean(draftId));
   const err = (k: string) => (showErrors && errors.includes(k) ? t(VACANCY_ERROR_TEXT[k] ?? 'reg.err.required') : undefined);
 
+  // 20 Dec (owner): the shift is the typed Start / End. On Save it is matched to one of the business's shifts or added, so the
+  // vacancy's stored shift times are always the times typed here.
+  const businessId = form.business?.id ?? null;
+  const shifts = useQuery({
+    queryKey: ['businesses', businessId, 'shifts'],
+    queryFn: () => api.get<BusinessShift[]>(`/businesses/${encodeURIComponent(businessId!)}/shifts`),
+    enabled: Boolean(businessId),
+  });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const hiddenErrors = ['interviewDate', 'slot', 'genderReason', 'startDate'];
+  const showMore = moreOpen || (showErrors && errors.some((k) => hiddenErrors.includes(k)));
+
   const save = useMutation({
     mutationFn: async (): Promise<Saved> => {
+      let shiftId: string;
+      const same = (shifts.data ?? []).find((x) => x.startTime === form.startsAt && x.endTime === form.endsAt);
+      if (same) shiftId = same.id;
+      else {
+        try {
+          const added = await api.post<BusinessShift>(`/businesses/${encodeURIComponent(form.business!.id)}/shifts`, { startTime: form.startsAt, endTime: form.endsAt });
+          shiftId = added.id;
+          void shifts.refetch();
+        } catch (e) {
+          throw new Error(t('vac.form.shiftSaveFailed', { reason: isApiError(e) ? e.message : t('error.server') }));
+        }
+      }
+      const timed = { ...form, businessShiftId: shiftId };
       if (draftId) {
-        await api.patch(`/vacancies/${draftId}`, draftPatchBody(form, tradeName));
+        await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName));
         return api.post<Saved>(`/vacancies/${draftId}/submit-for-confirmation`, { ownerToldMinimumWage: form.ownerTold });
       }
-      const body = vacancyBody(form, tradeName);
-      return api.post<Saved>('/vacancies', body);
+      return api.post<Saved>('/vacancies', vacancyBody(timed, tradeName, todayKey));
     },
     onSuccess: (v) => {
       draft.clear();
@@ -190,7 +214,7 @@ export default function AddVacancy() {
         setSaveError(t('reg.vac.legalFromApi'));
         return;
       }
-      setSaveError(isApiError(e) ? e.message : t('error.server'));
+      setSaveError(isApiError(e) || e instanceof Error ? e.message : t('error.server'));
     },
   });
 
@@ -205,8 +229,8 @@ export default function AddVacancy() {
     const details = [
       `${form.headcount || '1'} ${tradeName}`.trim(),
       salaryText ? `${salaryText} a ${form.period === 'daily' ? 'day' : 'month'}` : '',
-      form.shift,
-      form.startDate ? `starting ${formatDateIST(istStartOfDay(form.startDate))}` : '',
+      form.startsAt && form.endsAt ? `${form.startsAt} to ${form.endsAt}` : form.shift,
+      `starting ${formatDateIST(istStartOfDay(form.startDate || todayKey))}`,
     ]
       .filter(Boolean)
       .join(', ');
@@ -238,15 +262,6 @@ export default function AddVacancy() {
           <SectionHead title={t('reg.vac.whatNeeded')} />
           <div className="fg">
             <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId)} />
-            {form.business && form.business.branches.length > 0 && (
-              <SelectField
-                label={t('reg.vac.branch')}
-                value={form.branchId}
-                onChange={(v) => set('branchId', v)}
-                options={form.business.branches.map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''}` }))}
-                placeholder={t('reg.vac.mainOutlet')}
-              />
-            )}
             <SelectField
               label={t('reg.vac.trade')}
               required
@@ -304,79 +319,98 @@ export default function AddVacancy() {
         </fieldset>
 
         <fieldset className="sec">
-          <SectionHead title={t('reg.vac.hours')} />
+          <SectionHead title={t('vac.form.shiftTimes')} />
           <div className="fg">
-            <BusinessShiftField
-              businessId={form.business?.id ?? null}
-              value={form.businessShiftId}
-              oldShift={form.shift}
-              onPick={(shift) => setForm((f) => ({ ...f, businessShiftId: shift.id, startsAt: f.startsAt || shift.startTime, endsAt: f.endsAt || shift.endTime }))}
-              error={err('shift')}
+            <ShiftChips
+              shifts={shifts.data ?? []}
+              startsAt={form.startsAt}
+              endsAt={form.endsAt}
+              hasBusiness={Boolean(form.business)}
+              oldShift={!form.startsAt && !form.endsAt ? form.shift : ''}
+              onPick={(shift) => setForm((f) => ({ ...f, businessShiftId: shift.id, startsAt: shift.startTime, endsAt: shift.endTime }))}
             />
             <TimeField label={t('reg.vac.starts')} value={form.startsAt} onChange={(v) => set('startsAt', v)} required error={err('startsAt')} />
             <TimeField label={t('reg.vac.ends')} value={form.endsAt} onChange={(v) => set('endsAt', v)} required error={err('endsAt')} />
             <SelectField label={t('reg.vac.weeklyOff')} required value={form.weeklyOff} onChange={(v) => set('weeklyOff', v)} options={choiceOptions(t, WEEKLY_OFF)} error={err('weeklyOff')} />
-            <SelectField label={t('reg.vac.experience')} required value={form.experience} onChange={(v) => set('experience', v)} options={choiceOptions(t, EXPERIENCE_NEEDED)} error={err('experience')} />
-            <DateField label={t('reg.vac.startDate')} required value={form.startDate} min={todayKey} onChange={(v) => set('startDate', v)} error={err('startDate')} />
-          </div>
-          <div className="fld">
-            <span className="reg-label">{t('reg.vac.extras')}</span>
-            <div className="chk">
-              {VACANCY_EXTRAS.map((x) => {
-                const on = form.extras.includes(x.value);
-                return (
-                  <label key={x.value} className={on ? 'on' : ''}>
-                    <input type="checkbox" checked={on} onChange={(e) => set('extras', e.target.checked ? [...form.extras, x.value] : form.extras.filter((v) => v !== x.value))} /> {t(x.label)}
-                  </label>
-                );
-              })}
-            </div>
           </div>
         </fieldset>
 
-        {!draftId && (
-          <fieldset className="sec">
-            <SectionHead title={t('reg.vac.interview')} />
-            <div className="fg">
-              <SelectField
-                label={t('reg.vac.interviewType')}
-                required
-                value={form.interviewType}
-                onChange={(v) => set('interviewType', (v || 'walk_in') as VacancyForm['interviewType'])}
-                options={[
-                  { value: 'walk_in', label: t('reg.vac.walkIn') },
-                  { value: 'scheduled', label: t('reg.vac.fixedTime') },
-                ]}
-                placeholder={null}
-              />
-              <DateField label={t('reg.vac.interviewDay')} required value={form.interviewDate} min={todayKey} onChange={(v) => set('interviewDate', v)} error={err('interviewDate')} />
-              {form.interviewType === 'scheduled' && (
-                <>
-                  <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} required error={err('slot')} />
-                  <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} required error={err('slot')} />
-                </>
-              )}
-              <TextField label={t('reg.vac.contact')} value={form.contactName} onChange={(v) => set('contactName', v)} />
-            </div>
-          </fieldset>
-        )}
-
         <fieldset className="sec">
-          <SectionHead title={t('reg.vac.more')} aside={t('reg.js.extrasOptional')} />
-          <div className="fg">
-            <SelectField
-              label={t('reg.vac.gender')}
-              value={form.gender}
-              onChange={(v) => set('gender', v)}
-              options={[
-                { value: 'female', label: t('reg.gender.female') },
-                { value: 'male', label: t('reg.gender.male') },
-              ]}
-              placeholder={t('reg.vac.genderAny')}
-            />
-            {form.gender && <TextField label={t('reg.vac.genderReason')} required value={form.genderReason} onChange={(v) => set('genderReason', v)} error={err('genderReason')} />}
-            <TextField label={t('reg.vac.description')} value={form.description} onChange={(v) => set('description', v)} />
-          </div>
+          <button type="button" className="reg-more" aria-expanded={showMore} onClick={() => setMoreOpen(!showMore)} data-testid="vacancy-more-toggle">
+            {showMore ? t('vac.form.moreClose') : t('vac.form.moreOpen')}
+          </button>
+          {!showMore && <span className="sub">{t('vac.form.moreHint')}</span>}
+          {showMore && (
+            <div data-testid="vacancy-more">
+              <div className="fg">
+                {form.business && form.business.branches.length > 0 && (
+                  <SelectField
+                    label={t('reg.vac.branch')}
+                    value={form.branchId}
+                    onChange={(v) => set('branchId', v)}
+                    options={form.business.branches.map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''}` }))}
+                    placeholder={t('reg.vac.mainOutlet')}
+                  />
+                )}
+                <SelectField label={t('reg.vac.experience')} value={form.experience} onChange={(v) => set('experience', v)} options={choiceOptions(t, EXPERIENCE_NEEDED)} placeholder={t('vac.form.expAny')} />
+                <DateField label={t('reg.vac.startDate')} required={Boolean(draftId)} value={form.startDate || (draftId ? '' : todayKey)} min={todayKey} onChange={(v) => set('startDate', v)} error={err('startDate')} />
+                {!draftId && (
+                  <>
+                    <SelectField
+                      label={t('reg.vac.interviewType')}
+                      value={form.interviewType}
+                      onChange={(v) => set('interviewType', (v || 'walk_in') as VacancyForm['interviewType'])}
+                      options={[
+                        { value: 'walk_in', label: t('reg.vac.walkIn') },
+                        { value: 'scheduled', label: t('reg.vac.fixedTime') },
+                      ]}
+                      placeholder={null}
+                    />
+                    <DateField
+                      label={form.interviewType === 'scheduled' ? t('reg.vac.interviewDay') : t('vac.form.interviewDayLater')}
+                      required={form.interviewType === 'scheduled'}
+                      value={form.interviewDate}
+                      min={todayKey}
+                      onChange={(v) => set('interviewDate', v)}
+                      error={err('interviewDate')}
+                    />
+                    {form.interviewType === 'scheduled' && (
+                      <>
+                        <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} required error={err('slot')} />
+                        <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} required error={err('slot')} />
+                      </>
+                    )}
+                    <TextField label={t('reg.vac.contact')} value={form.contactName} onChange={(v) => set('contactName', v)} />
+                  </>
+                )}
+                <SelectField
+                  label={t('reg.vac.gender')}
+                  value={form.gender}
+                  onChange={(v) => set('gender', v)}
+                  options={[
+                    { value: 'female', label: t('reg.gender.female') },
+                    { value: 'male', label: t('reg.gender.male') },
+                  ]}
+                  placeholder={t('reg.vac.genderAny')}
+                />
+                {form.gender && <TextField label={t('reg.vac.genderReason')} required value={form.genderReason} onChange={(v) => set('genderReason', v)} error={err('genderReason')} />}
+                <TextField label={t('reg.vac.description')} value={form.description} onChange={(v) => set('description', v)} />
+              </div>
+              <div className="fld">
+                <span className="reg-label">{t('reg.vac.extras')}</span>
+                <div className="chk">
+                  {VACANCY_EXTRAS.map((x) => {
+                    const on = form.extras.includes(x.value);
+                    return (
+                      <label key={x.value} className={on ? 'on' : ''}>
+                        <input type="checkbox" checked={on} onChange={(e) => set('extras', e.target.checked ? [...form.extras, x.value] : form.extras.filter((v) => v !== x.value))} /> {t(x.label)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </fieldset>
 
         {form.business && !form.business.canShowCandidates && <div className="warn">{t('reg.vac.unverified')}</div>}
@@ -411,87 +445,38 @@ interface BusinessShift {
   category: 'day' | 'night';
 }
 
-const ADD_SHIFT = '__add__';
-
 /**
- * The vacancy's shift (17 Nov): one of the business's own shifts, or add one
- * here. Picking one fills the working hours when they are empty.
+ * The business's own shifts as quick-pick chips (20 Dec). A chip fills Start and End (replacing what was typed, so
+ * switching shifts always switches the times). Nothing is saved here: Save finds or adds the shift for the typed times.
  */
-function BusinessShiftField({ businessId, value, oldShift, onPick, error }: {
-  businessId: string | null;
-  value: string;
+function ShiftChips({ shifts, startsAt, endsAt, hasBusiness, oldShift, onPick }: {
+  shifts: BusinessShift[];
+  startsAt: string;
+  endsAt: string;
+  hasBusiness: boolean;
   oldShift: string;
   onPick: (shift: BusinessShift) => void;
-  error?: string;
 }) {
   const t = useT();
-  const shifts = useQuery({
-    queryKey: ['businesses', businessId, 'shifts'],
-    queryFn: () => api.get<BusinessShift[]>(`/businesses/${encodeURIComponent(businessId!)}/shifts`),
-    enabled: Boolean(businessId),
-  });
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const add = useMutation({
-    mutationFn: () => api.post<BusinessShift>(`/businesses/${encodeURIComponent(businessId!)}/shifts`, { name: name.trim(), startTime: start, endTime: end }),
-    onSuccess: (shift) => {
-      void shifts.refetch();
-      setAdding(false);
-      setName('');
-      setStart('');
-      setEnd('');
-      setProblem(null);
-      onPick(shift);
-    },
-    onError: (e) => setProblem(isApiError(e) ? e.message : t('error.server')),
-  });
-  if (!businessId) {
-    return <SelectField label={t('reg.vac.shiftPick')} required value="" onChange={() => undefined} options={[]} placeholder={t('reg.vac.shiftPickFirst')} disabled error={error} />;
-  }
-  const list = shifts.data ?? [];
-  const showForm = adding || (shifts.isSuccess && list.length === 0);
   return (
-    <div className="reg-full">
-      {list.length > 0 && (
-        <SelectField
-          label={t('reg.vac.shiftPick')}
-          required
-          value={value}
-          onChange={(v) => {
-            if (v === ADD_SHIFT) return setAdding(true);
-            const picked = list.find((s) => s.id === v);
-            if (picked) onPick(picked);
-          }}
-          options={[...list.map((s) => ({ value: s.id, label: s.label })), { value: ADD_SHIFT, label: t('reg.vac.shiftAddOption') }]}
-          hint={oldShift && !value ? t('reg.vac.shiftOld', { shift: oldShift }) : undefined}
-          error={showForm ? undefined : error}
-          data-testid="vacancy-shift"
-        />
-      )}
-      {shifts.isSuccess && list.length === 0 && <p className="sub" data-testid="vacancy-shift-none">{t('reg.vac.shiftNone')}</p>}
-      {showForm && (
-        <div className="fg" data-testid="vacancy-shift-add">
-          <TextField label={t('reg.vac.shiftName')} value={name} onChange={setName} maxLength={40} required />
-          <TimeField label={t('reg.vac.shiftStarts')} value={start} onChange={setStart} required />
-          <TimeField label={t('reg.vac.shiftEnds')} value={end} onChange={setEnd} required />
-          <div className="fld">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (!name.trim() || !start || !end || start === end) return setProblem(t('reg.vac.shiftInvalid'));
-                add.mutate();
-              }}
-              disabled={add.isPending}
-            >
-              {t('reg.vac.shiftSave')}
-            </Button>
+    <div className="reg-full" data-testid="vacancy-shift-chips">
+      {!hasBusiness && <span className="sub">{t('vac.form.shiftNeedBusiness')}</span>}
+      {shifts.length > 0 && (
+        <>
+          <span className="reg-label">{t('vac.form.shiftChips')}</span>
+          <div className="chk">
+            {shifts.map((s) => {
+              const on = s.startTime === startsAt && s.endTime === endsAt;
+              return (
+                <button key={s.id} type="button" className={on ? 'reg-chip on' : 'reg-chip'} aria-pressed={on} onClick={() => onPick(s)}>
+                  {s.label}
+                </button>
+              );
+            })}
           </div>
-          {(problem || (showForm && error)) && <div className="warn" role="alert">{problem ?? error}</div>}
-        </div>
+        </>
       )}
+      {oldShift && <span className="sub">{t('reg.vac.shiftOld', { shift: oldShift })}</span>}
     </div>
   );
 }

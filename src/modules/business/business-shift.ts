@@ -29,11 +29,11 @@ export function normaliseTime(value: unknown): string | null {
 }
 
 /** Checks a shift from a form; returns the clean values or the list of wrong fields. */
-export function readShiftInput(body: unknown, partial = false): { value: Partial<ShiftInput>; errors: string[] } {
+export function readShiftInput(body: unknown, partial = false, nameOptional = false): { value: Partial<ShiftInput>; errors: string[] } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const value: Partial<ShiftInput> = {};
   const errors: string[] = [];
-  if (!partial || b.name !== undefined) {
+  if ((!partial && !(nameOptional && (b.name === undefined || b.name === null || b.name === ''))) || b.name !== undefined) {
     const name = typeof b.name === 'string' ? b.name.replace(/\s+/g, ' ').trim() : '';
     if (!name || name.length > MAX_SHIFT_NAME) errors.push('name');
     else value.name = name;
@@ -94,7 +94,13 @@ export function clock12(hhmm: string): string {
  * 12-hour clock. The times themselves stay HH:MM in shiftStartTime / shiftEndTime.
  */
 export function shiftLabel(shift: ShiftInput): string {
+  if (shift.name === timeLabel(shift.startTime, shift.endTime)) return `${clock12(shift.startTime)}–${clock12(shift.endTime)}`;
   return `${shift.name} ${clock12(shift.startTime)}–${clock12(shift.endTime)}`;
+}
+
+/** 20 Dec: the name a shift gets when only its times were typed, e.g. "10:00 AM – 7:00 PM". */
+export function timeLabel(startTime: string, endTime: string): string {
+  return `${clock12(startTime)} – ${clock12(endTime)}`;
 }
 
 /**
