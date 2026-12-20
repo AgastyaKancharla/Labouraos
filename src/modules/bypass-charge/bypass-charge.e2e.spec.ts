@@ -282,7 +282,8 @@ describe('No-bypass charge (CEO)', () => {
 
   it('a charge invoice opens from its signed link (HTML or JSON), Finance\'s list carries the link, and no other token opens it', async () => {
     const charge = await prisma.bypassCharge.findFirstOrThrow({ where: { businessId, status: 'raised' }, orderBy: { raisedAt: 'desc' } });
-    const invoices = await request(server()).get(`/finance/invoices?fromDate=${daysAgo(30)}&toDate=${daysAgo(-2)}`).set(as('finance')).expect(200);
+    // The test before moves this charge's payment to the 21st of last month, so the range reaches back far enough to include it on any day of this month.
+    const invoices = await request(server()).get(`/finance/invoices?fromDate=${daysAgo(70)}&toDate=${daysAgo(-2)}`).set(as('finance')).expect(200);
     const row = invoices.body.rows.find((r: { id: string }) => r.id === charge.id);
     expect(row.downloadPath).toMatch(new RegExp(`^/bypass-charges/${charge.id}/invoice/copy\\?token=`));
     const page = await request(server()).get(row.downloadPath).set('Accept', 'text/html').expect(200);
