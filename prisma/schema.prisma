@@ -95,13 +95,13 @@ model PhoneProof {
 /// 13 Dec 2026 (NO_CODE_PROOF): the "page pass" of a link page. The first browsers to open a link page with a number proof on file
 /// each get a random pass (only its hash is kept); at most 2 per link (WhatsApp's browser, then Chrome); a third is refused.
 model PublicLinkPass {
-  id          String   @id @default(uuid())
-  linkId      String
-  passHash    String
-  ipHash      String?
+  id        String   @id @default(uuid())
+  linkId    String
+  passHash  String
+  ipHash    String?
   /// Short device text (the browser's own description, cut to 200 characters).
-  device      String?
-  createdAt   DateTime @default(now())
+  device    String?
+  createdAt DateTime @default(now())
 
   @@unique([linkId, passHash])
   @@index([linkId])
@@ -258,27 +258,27 @@ model JobSeekerTrade {
 }
 
 model Trade {
-  id                String            @id @default(uuid())
-  name              String
-  nameKey           String            @unique
-  salaryMinPaise    Int
-  salaryMaxPaise    Int
-  minimumWageLevel  String            @default("unskilled")
-  active            Boolean           @default(true)
-  sortOrder         Int               @default(0)
+  id                   String            @id @default(uuid())
+  name                 String
+  nameKey              String            @unique
+  salaryMinPaise       Int
+  salaryMaxPaise       Int
+  minimumWageLevel     String            @default("unskilled")
+  active               Boolean           @default(true)
+  sortOrder            Int               @default(0)
   /// Owner, 20 Dec 2026: the full blue/grey-collar list with a pay tip by experience (src/modules/trade/trade-catalogue.ts).
   category             String?
-  collar               String   @default("blue")
+  collar               String            @default("blue")
   fresherMinPaise      Int?
   fresherMaxPaise      Int?
   experiencedMinPaise  Int?
   experiencedMaxPaise  Int?
-  experiencedFromYears Int      @default(2)
-  alsoCalled           String[] @default([])
+  experiencedFromYears Int               @default(2)
+  alsoCalled           String[]          @default([])
   payTip               String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  mappedSuggestions TradeSuggestion[] @relation("TradeSuggestionMapped")
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  mappedSuggestions    TradeSuggestion[] @relation("TradeSuggestionMapped")
 
   @@index([active, sortOrder])
 }
@@ -1185,13 +1185,13 @@ model Staff {
   /// account, marked by the CEO. Its work counts in every list and report under
   /// its name, but it is left out of targets, leaderboards, attendance, salary
   /// and incentives. Only call_agent and field_agent accounts can be one.
-  isOwnerAccount    Boolean          @default(false)
+  isOwnerAccount                Boolean                 @default(false)
   /// Call agent lane (owner decision 12 Dec 2026): 'supply' (job seekers) or 'matchmaker' (interview results and fee chase).
   /// Null = no lane: the agent sees every call list as before. Set only by the CEO (PUT /staff/:id/call-lane); call agents only.
-  callLane          String?
+  callLane                      String?
   /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
   /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
-  poshCommittee     Boolean          @default(false)
+  poshCommittee                 Boolean                 @default(false)
   /// CEO-level accounts only: ceo, founder or co_founder (guide: one top-level role, different titles).
   title                         String?
   /// Joining date, entered when the staff member is added (CEO or Manager);
@@ -1712,29 +1712,29 @@ model FieldCheckIn {
 }
 
 model CallbackTask {
-  id                String     @id @default(uuid())
-  callId            String     @unique
-  phone             String
-  callerName        String?
-  virtualNumber     String     @default("18001234567")
-  jobSeekerId       String?
-  jobSeeker         JobSeeker? @relation(fields: [jobSeekerId], references: [id], onDelete: SetNull)
-  status            String     @default("pending") // pending, assigned, completed
-  assignedToStaffId String?
-  assignedToStaff   Staff?     @relation(fields: [assignedToStaffId], references: [id], onDelete: SetNull)
-  recordingUrl      String?
-  recordingConsent  Boolean    @default(false)
+  id                  String     @id @default(uuid())
+  callId              String     @unique
+  phone               String
+  callerName          String?
+  virtualNumber       String     @default("18001234567")
+  jobSeekerId         String?
+  jobSeeker           JobSeeker? @relation(fields: [jobSeekerId], references: [id], onDelete: SetNull)
+  status              String     @default("pending") // pending, assigned, completed
+  assignedToStaffId   String?
+  assignedToStaff     Staff?     @relation(fields: [assignedToStaffId], references: [id], onDelete: SetNull)
+  recordingUrl        String?
+  recordingConsent    Boolean    @default(false)
   /// 21 Nov fixes: when and why it went to the agent who holds it
   /// (inbound_routed, own_agent, fewest_open, same_caller, taken, manual, handover, no_show).
-  assignedAt        DateTime?
-  assignmentReason  String?
+  assignedAt          DateTime?
+  assignmentReason    String?
   /// The first call back to the caller (target: within 30 minutes of the missed call).
-  firstAttemptAt    DateTime?
-  completedAt       DateTime?
+  firstAttemptAt      DateTime?
+  completedAt         DateTime?
   /// 16 Dec 2026: when the "thank you for calling" WhatsApp message went for this missed call (missed_call_thanks / missed_call_closed); null = none sent. One per number per 12 hours.
   missedCallMessageAt DateTime?
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   @@index([phone])
   @@index([status])
@@ -2153,10 +2153,10 @@ model AttendanceDay {
   closedReason        String? // logout, auto_closed_no_logout, no_login
   /// Last click, key, call or saved work (decided 21 Nov): "Still there?" counts from
   /// this. lastHeartbeatAt is any sign of an open, visible console or Laboura Field.
-  lastActiveAt      DateTime?
+  lastActiveAt        DateTime?
   /// Last sign that a form opened from the call is still unsaved (10 Dec 2026): After-call work
   /// is kept for up to 10 minutes while this keeps coming in.
-  afterCallHoldAt   DateTime?
+  afterCallHoldAt     DateTime?
   /// Times the person pressed "Resume my day" on this day (21 Nov); the second rings the Team Lead.
   resumeCount         Int                 @default(0)
   flagged             Boolean             @default(false)
@@ -3095,40 +3095,40 @@ model CompanyStatutory {
 /// approves it (approved) or sends it back (returned); Finance pays each
 /// person and records the UTR; when everyone is paid the month is paid.
 model PayrollRun {
-  id                String        @id @default(uuid())
-  month             String        @unique // IST yyyy-mm
-  status            String // with_ceo, returned, approved, paid
-  people            Int
-  grossPaise        Int
-  deductionsPaise   Int
-  netPaise          Int
-  preparedByStaffId String
-  preparedAt        DateTime
-  approvedByStaffId String?
-  approvedAt        DateTime?
-  returnedByStaffId String?
-  returnedAt        DateTime?
-  returnedReason    String?
-  paidAt            DateTime?
+  id                     String        @id @default(uuid())
+  month                  String        @unique // IST yyyy-mm
+  status                 String // with_ceo, returned, approved, paid
+  people                 Int
+  grossPaise             Int
+  deductionsPaise        Int
+  netPaise               Int
+  preparedByStaffId      String
+  preparedAt             DateTime
+  approvedByStaffId      String?
+  approvedAt             DateTime?
+  returnedByStaffId      String?
+  returnedAt             DateTime?
+  returnedReason         String?
+  paidAt                 DateTime?
   /// Settings in force when the sheet was prepared: weekly offs (0 = Sunday)
   /// and production minutes in a full day. The correction recompute uses
   /// them. fullDayMinutes null = prepared before they were kept (falls back
   /// to the Settings version in force at preparedAt; weeklyOffDays unused).
-  weeklyOffDays     Int[]         @default([])
-  fullDayMinutes    Int?
+  weeklyOffDays          Int[]         @default([])
+  fullDayMinutes         Int?
   /// The go-live date (IST yyyy-mm-dd) in Settings when the sheet was prepared.
   /// The correction recompute uses it, never today's, so a later go-live change
   /// never rewrites a frozen month. Null = none set then (or prepared before it was kept).
-  goLiveDay         String?
+  goLiveDay              String?
   /// HR wave 1: the statutory deductions that were switched on (with numbers in force) when the
   /// sheet was prepared: any of pf, esi, pt, lwf. Empty = none was deducted.
-  statutoryApplied  String[]      @default([])
+  statutoryApplied       String[]      @default([])
   /// Petrol allowance (11 Dec 2026): whether petrol counted in PF and ESI wages when the sheet was prepared.
   /// Null = prepared before petrol existed (counted as not included).
   petrolInStatutoryWages Boolean?
-  lines             PayrollLine[]
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  lines                  PayrollLine[]
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 }
 
 /// Phase 22 Part B: one person's pay for a month, frozen when the sheet is
@@ -4220,31 +4220,31 @@ model LegalDocumentText {
 /// OTP, with the exact text (textHash). Re-consent adds a new row; nothing is
 /// overwritten.
 model LegalAcceptance {
-  id            String            @id @default(uuid())
-  subjectType   String // job_seeker, business, referral
-  subjectId     String
-  documentKey   String
-  version       String
-  language      String
-  textHash      String
-  text          LegalDocumentText @relation(fields: [textHash], references: [hash])
+  id              String            @id @default(uuid())
+  subjectType     String // job_seeker, business, referral
+  subjectId       String
+  documentKey     String
+  version         String
+  language        String
+  textHash        String
+  text            LegalDocumentText @relation(fields: [textHash], references: [hash])
   /// registration, payment_terms, agreement, partner_terms, reconsent
-  context       String
-  method        String // sms_link, in_app
-  otpRequestId  String?
+  context         String
+  method          String // sms_link, in_app
+  otpRequestId    String?
   /// 13 Dec 2026 (NO_CODE_PROOF): how the number was proved (code, whatsapp_inbound, recorded_call, paper, app_pin), the proof's
   /// reference (WhatsApp message id or call id), the hashed IP and a short device text. All null on older rows.
-  proofMethod   String?
-  proofRef      String?
-  proofIpHash   String?
-  proofDevice   String?
-  proofLinkId   String?
+  proofMethod     String?
+  proofRef        String?
+  proofIpHash     String?
+  proofDevice     String?
+  proofLinkId     String?
   proofPhoneLast4 String?
   /// The consent notice version the ticks were given under (job seekers).
-  noticeVersion String?
-  purposes      String[]          @default([])
-  acceptedAt    DateTime
-  createdAt     DateTime          @default(now())
+  noticeVersion   String?
+  purposes        String[]          @default([])
+  acceptedAt      DateTime
+  createdAt       DateTime          @default(now())
 
   @@index([subjectType, subjectId, documentKey])
 }
@@ -4606,61 +4606,61 @@ model FieldDialpadCall {
 /// the full value is shown only through the audited reveal route. NEVER stored here: an Aadhaar number or
 /// copy, religion, caste, marital status, health, blood group.
 model StaffProfile {
-  id                  String    @id @default(uuid())
-  staffId             String    @unique
-  legalName           String?
-  dateOfBirth         DateTime? @db.Date
-  designation         String?
+  id                       String    @id @default(uuid())
+  staffId                  String    @unique
+  legalName                String?
+  dateOfBirth              DateTime? @db.Date
+  designation              String?
   /// full_time, intern, fixed_term
-  employmentType      String?
-  probationEndsOn     DateTime? @db.Date
-  confirmedOn         DateTime? @db.Date
-  noticeDays          Int?
+  employmentType           String?
+  probationEndsOn          DateTime? @db.Date
+  confirmedOn              DateTime? @db.Date
+  noticeDays               Int?
   /// The PF number. It is not the Aadhaar number (HR must not type that anywhere).
-  uan                 String?
-  uanKycDone          Boolean   @default(false)
+  uan                      String?
+  uanKycDone               Boolean   @default(false)
   /// Call agents only: job_seeker (Supply Hunter) or business (Inbound B2B + Matchmaker). Copied from the candidate when the login is made.
-  callTrack           String?
-  esiNumber           String?
-  esiRegisteredOn     DateTime? @db.Date
+  callTrack                String?
+  esiNumber                String?
+  esiRegisteredOn          DateTime? @db.Date
   /// Two-wheeler licence expiry (field staff): the timer on the HR screens.
-  dlExpiry            DateTime? @db.Date
+  dlExpiry                 DateTime? @db.Date
   /// Menstrual leave (owner decision, 11 Dec 2026): when the person declared it (or HR/CEO recorded it on her request). Null = not declared.
   menstrualLeaveDeclaredAt DateTime?
   /// "self", or the HR/CEO staff id who recorded it on her request.
   menstrualLeaveDeclaredBy String?
-  panEnc              String?
-  panLast4            String?
-  addressEnc          String?
-  emergencyNameEnc    String?
-  emergencyPhoneEnc   String?
-  emergencyPhoneLast4 String?
+  panEnc                   String?
+  panLast4                 String?
+  addressEnc               String?
+  emergencyNameEnc         String?
+  emergencyPhoneEnc        String?
+  emergencyPhoneLast4      String?
   /// Pre-joining details (15 Dec 2026). All optional. Aadhaar, religion, caste, marital status and health are never stored.
   /// male, female, other, prefer_not_to_say. Used on forms only.
-  gender              String?
-  fatherSpouseNameEnc String?
-  personalEmailEnc    String?
+  gender                   String?
+  fatherSpouseNameEnc      String?
+  personalEmailEnc         String?
   /// Shown instead of the email, for example "a***@gmail.com".
-  personalEmailMasked String?
-  permanentAddressEnc String?
+  personalEmailMasked      String?
+  permanentAddressEnc      String?
   /// True when the permanent address was copied from the current address.
-  permanentSameAsCurrent Boolean?
+  permanentSameAsCurrent   Boolean?
   /// below_10th, tenth, twelfth, diploma, graduate, post_graduate, other
-  educationLevel      String?
-  educationYear       Int?
+  educationLevel           String?
+  educationYear            Int?
   /// Encrypted JSON list: company, role, from, to, lastMonthlyPayPaise (the pay is for the CEO only).
-  previousJobsEnc     String?
+  previousJobsEnc          String?
   /// The PF number from an earlier job. `uan` stays the Laboura one.
-  previousUan         String?
+  previousUan              String?
   /// Encrypted JSON lists of nominees (name, relation, dateOfBirth, sharePercent) and of ESI family (name, relation, dateOfBirth).
-  pfNomineesEnc       String?
-  gratuityNomineesEnc String?
-  esiFamilyEnc        String?
+  pfNomineesEnc            String?
+  gratuityNomineesEnc      String?
+  esiFamilyEnc             String?
   /// new or old
-  taxRegime           String?
-  updatedByStaffId    String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  taxRegime                String?
+  updatedByStaffId         String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
 }
 
 /// HR wave 3 (10 Dec 2026): the manual answers on a person's onboarding or exit checklist (the lists
@@ -4724,33 +4724,33 @@ model StaffExit {
 /// HR wave 4: the full and final settlement of one exit. Money: integer paise only, and only Finance (prepares,
 /// marks paid) and the CEO (approves) ever read the lines. HR sees the status and the due date, nothing else.
 model StaffSettlement {
-  id                 String    @id @default(uuid())
-  exitId             String    @unique
-  exit               StaffExit @relation(fields: [exitId], references: [id], onDelete: Cascade)
-  staffId            String
+  id                String    @id @default(uuid())
+  exitId            String    @unique
+  exit              StaffExit @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  staffId           String
   /// The IST month whose pay this settlement carries (the month of the last working day), or null when
   /// that month is already on a salary sheet (then it is left off the settlement and never paid twice).
-  salaryMonth        String?
+  salaryMonth       String?
   /// [{ key, label, kind: earning | deduction | recovery, paise, detail }] in paise.
-  lines              Json
-  earningsPaise      Int
-  deductionsPaise    Int
+  lines             Json
+  earningsPaise     Int
+  deductionsPaise   Int
   /// earnings minus deductions; below zero means the person owes the company that much.
-  netPaise           Int
+  netPaise          Int
   /// Final wages are due this many working days after the last working day (the date, IST).
-  dueOn              DateTime  @db.Date
+  dueOn             DateTime  @db.Date
   /// draft (prepared by Finance), approved (by the CEO), paid.
-  status             String    @default("draft")
-  preparedByStaffId  String
-  preparedAt         DateTime  @default(now())
-  approvedByStaffId  String?
-  approvedAt         DateTime?
-  paidByStaffId      String?
-  paidOn             DateTime? @db.Date
+  status            String    @default("draft")
+  preparedByStaffId String
+  preparedAt        DateTime  @default(now())
+  approvedByStaffId String?
+  approvedAt        DateTime?
+  paidByStaffId     String?
+  paidOn            DateTime? @db.Date
   /// The bank reference (UTR) of the payment; kept in full for Finance and the CEO.
-  paidRef            String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  paidRef           String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([staffId])
   @@index([status])
@@ -4772,27 +4772,27 @@ model SettlementSetting {
 /// src/modules/hr/joining-checklist.ts). No file is stored yet: the upload comes after the backup of
 /// files (audit R9). One row per person and kind; no row means the item is still missing.
 model StaffDocument {
-  id               String    @id @default(uuid())
-  staffId          String
+  id                    String    @id @default(uuid())
+  staffId               String
   /// A key from the joining checklist, never free text.
-  kind             String
+  kind                  String
   /// received, verified, rejected, not_needed
-  status           String
+  status                String
   /// A short note about the job only: no personal data.
-  note             String?
+  note                  String?
   /// Licence and similar: when the paper stops being valid.
-  expiresOn        DateTime? @db.Date
-  checkedByStaffId String
-  checkedAt        DateTime  @default(now())
+  expiresOn             DateTime? @db.Date
+  checkedByStaffId      String
+  checkedAt             DateTime  @default(now())
   /// The scanned paper or photo (10 Dec 2026), in the private document store under staff-docs/<staffId>/. Never public.
-  filePath         String?
-  fileName         String?
-  fileContentType  String?
-  fileSizeBytes    Int?
-  fileUploadedAt   DateTime?
+  filePath              String?
+  fileName              String?
+  fileContentType       String?
+  fileSizeBytes         Int?
+  fileUploadedAt        DateTime?
   fileUploadedByStaffId String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@unique([staffId, kind])
   @@index([staffId])
@@ -4803,26 +4803,26 @@ model StaffDocument {
 /// text it was made from. A draft cannot be used; only the CEO can set status "approved" (after the lawyer has
 /// signed off). The body holds {{placeholders}} the server fills in from the staff records; it never holds an amount.
 model HrLetterTemplate {
-  id               String    @id @default(uuid())
-  key              String
-  version          Int
-  title            String
+  id                String    @id @default(uuid())
+  key               String
+  version           Int
+  title             String
   /// offer, appointment, acceptance, relieving, certificate, termination, confirmation, extension, show_cause, acknowledgement
-  kind             String
+  kind              String
   /// The letter number prefix, e.g. APPT (APPT-2026-000001).
-  refPrefix        String
+  refPrefix         String
   /// Letters that carry the pay annexure. Only the CEO can issue these, and HR never sees their text with amounts in it.
-  needsMoney       Boolean   @default(false)
-  body             String
+  needsMoney        Boolean   @default(false)
+  body              String
   /// Points the lawyer must settle for this wording (flags, open questions). Not part of the letter.
-  reviewNotes      String?
+  reviewNotes       String?
   /// draft, approved
-  status           String    @default("draft")
+  status            String    @default("draft")
   approvedByStaffId String?
-  approvedAt       DateTime?
-  createdByStaffId String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  approvedAt        DateTime?
+  createdByStaffId  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@unique([key, version])
   @@index([key, status])
@@ -4864,20 +4864,20 @@ model HrLetterCounter {
 /// SHA-256) so what was issued can be proven later; the PDF is in the private document store under
 /// staff-letters/. Letters that carry pay (needsMoney) are shown to HR as a row only, never as text or a file.
 model StaffLetter {
-  id               String    @id @default(uuid())
-  staffId          String
-  templateKey      String
-  templateVersion  Int
-  kind             String
-  needsMoney       Boolean   @default(false)
-  refNo            String    @unique
-  renderedText     String
-  sha256           String
-  fileKey          String
-  issuedByStaffId  String
-  issuedAt         DateTime  @default(now())
-  acknowledgedAt   DateTime?
-  createdAt        DateTime  @default(now())
+  id              String    @id @default(uuid())
+  staffId         String
+  templateKey     String
+  templateVersion Int
+  kind            String
+  needsMoney      Boolean   @default(false)
+  refNo           String    @unique
+  renderedText    String
+  sha256          String
+  fileKey         String
+  issuedByStaffId String
+  issuedAt        DateTime  @default(now())
+  acknowledgedAt  DateTime?
+  createdAt       DateTime  @default(now())
 
   @@index([staffId, issuedAt])
   @@index([templateKey])
@@ -4901,11 +4901,12 @@ model StaffPolicyAcceptance {
   @@unique([staffId, policyKey, policyVersion])
   @@index([staffId])
 }
+
 /// HR training and certification (10 Dec 2026): a course is a thing every person in some roles must learn (orientation,
 /// the call script, data protection, POSH awareness). It may need a pass mark and may run out (renewal after N months).
 model HrTrainingCourse {
-  id               String   @id @default(uuid())
-  key              String   @unique
+  id               String             @id @default(uuid())
+  key              String             @unique
   title            String
   summary          String?
   /// orientation, compliance, skill
@@ -4914,10 +4915,10 @@ model HrTrainingCourse {
   roles            String[]
   validForMonths   Int?
   passMarkPercent  Int?
-  active           Boolean  @default(true)
+  active           Boolean            @default(true)
   createdByStaffId String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
   records          HrTrainingRecord[]
 }
 
@@ -4944,85 +4945,87 @@ model HrTrainingRecord {
   @@index([courseId])
   @@index([completedOn])
 }
+
 /// HR wave 5/6: a review of one person (probation, yearly or ad hoc). Ratings are by fixed question key, 1 to 5.
 /// No money here. A probation review carries the decision (confirm, extend or end); HR/CEO write it.
 model StaffReview {
-  id               String    @id @default(uuid())
-  staffId          String
+  id              String    @id @default(uuid())
+  staffId         String
   /// probation, yearly, adhoc
-  kind             String
+  kind            String
   /// Free label such as "2026" or "Probation 1" (short)
-  period           String
-  ratings          Json
-  strengths        String?
-  improve          String?
+  period          String
+  ratings         Json
+  strengths       String?
+  improve         String?
   /// probation only: confirm, extend, end
-  decision         String?
+  decision        String?
   /// extend only: the new probation end date
-  extendedTo       DateTime? @db.Date
-  reviewerStaffId  String
+  extendedTo      DateTime? @db.Date
+  reviewerStaffId String
   /// When the person could first see it (not before HR shares it)
-  sharedAt         DateTime?
-  acknowledgedAt   DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  sharedAt        DateTime?
+  acknowledgedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([staffId, createdAt])
 }
 
 /// HR wave 6: a performance improvement plan of 30 to 60 days with weekly check-ins.
 model StaffPip {
-  id           String    @id @default(uuid())
-  staffId      String
-  startsOn     DateTime  @db.Date
-  endsOn       DateTime  @db.Date
+  id               String    @id @default(uuid())
+  staffId          String
+  startsOn         DateTime  @db.Date
+  endsOn           DateTime  @db.Date
   /// [{ "text": "..." }]
-  goals        Json
+  goals            Json
   /// [{ "on": "yyyy-mm-dd", "onTrack": true, "note": "...", "byStaffId": "..." }]
-  checkIns     Json
-  ownerStaffId String
+  checkIns         Json
+  ownerStaffId     String
   /// null while running; passed, extended, exit
-  outcome      String?
-  closedAt     DateTime?
+  outcome          String?
+  closedAt         DateTime?
   createdByStaffId String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([staffId, startsOn])
 }
+
 /// HR cases (plan PR 25): one disciplinary case about one staff member, a step at a time
 /// (show cause, reply, hearing, decision, appeal). Text is short and about the job only. The time
 /// limits come from src/modules/hr-cases/hr-case-limits.ts (lawyer to confirm), never a literal.
 model StaffDisciplinaryCase {
-  id                 String    @id @default(uuid())
-  staffId            String
+  id                     String    @id @default(uuid())
+  staffId                String
   /// A key from DISCIPLINE_CATEGORIES (fixed list in code).
-  category           String
+  category               String
   /// What is alleged, about the job only (max 300 characters, no personal data).
-  summary            String
-  raisedByStaffId    String
+  summary                String
+  raisedByStaffId        String
   /// show_cause, replied, hearing_set, decided, appealed, closed
-  status             String    @default("show_cause")
-  showCauseIssuedAt  DateTime
-  replyDueAt         DateTime
-  replyAt            DateTime?
+  status                 String    @default("show_cause")
+  showCauseIssuedAt      DateTime
+  replyDueAt             DateTime
+  replyAt                DateTime?
   /// The reply in short (max 300 characters).
-  replySummary       String?
-  hearingAt          DateTime?
-  hearingByStaffId   String?
+  replySummary           String?
+  hearingAt              DateTime?
+  hearingByStaffId       String?
   /// no_action, warning, final_warning, suspension, termination
-  decision           String?
-  decidedByStaffId   String?
-  decidedAt          DateTime?
-  decisionNote       String?
-  appealAt           DateTime?
+  decision               String?
+  decidedByStaffId       String?
+  decidedAt              DateTime?
+  decisionNote           String?
+  appealAt               DateTime?
   /// upheld, reduced, set_aside (the CEO decides the appeal)
-  appealDecision     String?
+  appealDecision         String?
   appealDecidedByStaffId String?
-  appealDecidedAt    DateTime?
-  closedAt           DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  appealDecidedAt        DateTime?
+  closedAt               DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   @@index([staffId])
   @@index([status])
@@ -5031,24 +5034,24 @@ model StaffDisciplinaryCase {
 /// HR cases (plan PR 26): a staff complaint. The owner is chosen on the server and is never the person
 /// complained about nor anyone in their reporting line (HR first, else the CEO).
 model StaffGrievance {
-  id                String    @id @default(uuid())
-  raisedByStaffId   String
-  aboutStaffId      String?
+  id               String    @id @default(uuid())
+  raisedByStaffId  String
+  aboutStaffId     String?
   /// A key from GRIEVANCE_CATEGORIES.
-  category          String
+  category         String
   /// Short, about the job only (max 300 characters).
-  summary           String
-  ownerStaffId      String
-  dueAt             DateTime
+  summary          String
+  ownerStaffId     String
+  dueAt            DateTime
   /// open, in_progress, closed
-  status            String    @default("open")
+  status           String    @default("open")
   /// resolved, upheld, not_upheld, withdrawn
-  outcome           String?
-  outcomeNote       String?
-  closedAt          DateTime?
-  createdByStaffId  String
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  outcome          String?
+  outcomeNote      String?
+  closedAt         DateTime?
+  createdByStaffId String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([ownerStaffId, status])
   @@index([aboutStaffId])
@@ -5058,24 +5061,25 @@ model StaffGrievance {
 /// HR cases (plan PR 26): a POSH case, the minimum only. No text of the complaint is kept here (it stays on
 /// the Internal Committee's own paper file). Only the CEO and committee members open it, and every view is audited.
 model PoshCase {
-  id                String    @id @default(uuid())
+  id                 String    @id @default(uuid())
   complainantStaffId String
-  respondentStaffId String
-  receivedAt        DateTime
-  inquiryDueAt      DateTime
+  respondentStaffId  String
+  receivedAt         DateTime
+  inquiryDueAt       DateTime
   /// received, inquiry, concluded
-  status            String    @default("received")
+  status             String    @default("received")
   /// substantiated, not_substantiated, withdrawn
-  outcome           String?
-  concludedAt       DateTime?
-  createdByStaffId  String
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  outcome            String?
+  concludedAt        DateTime?
+  createdByStaffId   String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   @@index([status])
   @@index([complainantStaffId])
   @@index([respondentStaffId])
 }
+
 /// HR wave 4 (10 Dec 2026): a request to hire for a role. HR asks, the CEO approves and alone sets the pay
 /// range (HR never sees the amounts, only that a range is set).
 model HrOpening {
@@ -5103,30 +5107,30 @@ model HrOpening {
 /// A person who applied for a job at Laboura (not yet staff). Phone encrypted with a last-4 copy; no health,
 /// religion, caste or marital detail has a field. Removed 6 months after a rejection (retention, lawyer to confirm).
 model HrCandidate {
-  id                 String    @id @default(uuid())
-  openingId          String?
-  name               String
-  role               String
+  id                String             @id @default(uuid())
+  openingId         String?
+  name              String
+  role              String
   /// walk_in, job_site, referral, agency, other
-  source             String
-  referredByStaffId  String?
-  phoneEnc           String?
-  phoneLast4         String?
+  source            String
+  referredByStaffId String?
+  phoneEnc          String?
+  phoneLast4        String?
   /// Call agents only: job_seeker or business (picks the interview kit). Null for every other role.
-  track              String?
+  track             String?
   /// applied, screening, interview, selected, offer_sent, offer_accepted, joined, rejected, withdrawn
-  stage              String    @default("applied")
+  stage             String             @default("applied")
   /// A fixed category when rejected or withdrawn.
-  reasonCategory     String?
-  consentAt          DateTime?
-  consentVersion     String?
-  deleteAfter        DateTime? @db.Date
+  reasonCategory    String?
+  consentAt         DateTime?
+  consentVersion    String?
+  deleteAfter       DateTime?          @db.Date
   /// Set when the candidate joined: the staff record created for them.
-  joinedStaffId      String?
-  createdByStaffId   String
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  rounds             HrInterviewRound[]
+  joinedStaffId     String?
+  createdByStaffId  String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  rounds            HrInterviewRound[]
 
   @@index([stage])
   @@index([openingId])
@@ -5159,6 +5163,7 @@ model HrInterviewRound {
   @@index([candidateId])
   @@index([interviewerStaffId])
 }
+
 /// 10 Dec 2026 (owner: nothing after launch): the complaints module (docs/plans/audit-company-gaps-2026-12-09.md,
 /// "Complaints process proposal"). One row per complaint with its owner, status and deadlines; the words people
 /// wrote live in ComplaintEvent. The complainant is held as a code only (no name, no phone), so the audit text and
@@ -5215,6 +5220,7 @@ model ComplaintEvent {
 
   @@index([complaintId, createdAt])
 }
+
 /// TeleCMI calling agents, managed by the CEO on screen (10 Dec 2026). Each row says: calls from this calling phone
 /// go through this TeleCMI agent. A row here wins over the same phone in the TELECMI_AGENTS server setting, which
 /// stays as the fallback. The phone is stored as 10 digits (it is a work number the company issues, not a person's own).
@@ -5232,38 +5238,38 @@ model TeleCmiAgent {
 /// amount), and HR then creates the login once. The probation pay is set as the salary from the joining month; the
 /// confirmed pay is kept for the CEO to set when the probation is confirmed.
 model HrJoinerRequest {
-  id                    String    @id @default(uuid())
-  candidateId           String?
-  name                  String
-  role                  String
-  teamLeadId            String?
-  email                 String?
-  joinedOn              DateTime  @db.Date
+  id                       String    @id @default(uuid())
+  candidateId              String?
+  name                     String
+  role                     String
+  teamLeadId               String?
+  email                    String?
+  joinedOn                 DateTime  @db.Date
   /// requested, approved, rejected, login_created, cancelled
-  status                String    @default("requested")
-  probationPaise        Int?
-  confirmedPaise        Int?
-  requestedByStaffId    String
-  decidedByStaffId      String?
-  decidedAt             DateTime?
-  staffId               String?
-  loginCreatedByStaffId String?
-  loginCreatedAt        DateTime?
+  status                   String    @default("requested")
+  probationPaise           Int?
+  confirmedPaise           Int?
+  requestedByStaffId       String
+  decidedByStaffId         String?
+  decidedAt                DateTime?
+  staffId                  String?
+  loginCreatedByStaffId    String?
+  loginCreatedAt           DateTime?
   /// False if the login was made but the salary could not be set (the CEO sets it on the pay screen).
-  paySet                Boolean   @default(false)
+  paySet                   Boolean   @default(false)
   /// When the CEO applied the confirmed pay after probation confirmation (null = not yet).
-  confirmedPayAppliedAt DateTime?
+  confirmedPayAppliedAt    DateTime?
   /// The pay month (yyyy-mm) the confirmed pay starts from.
   confirmedPayAppliedMonth String?
   /// The boss the joiner reports to, for any role (a Team Lead for agents, a Manager for Team Leads and auditors, the CEO for Manager and Finance). `teamLeadId` stays filled for agents.
-  reportsToId           String?
+  reportsToId              String?
   /// Who last entered the pay (HR or the CEO; the last write wins), and when.
-  paySetByStaffId       String?
-  paySetAt              DateTime?
+  paySetByStaffId          String?
+  paySetAt                 DateTime?
   /// When a CEO marked the "new login" bell as seen.
-  ceoSeenAt             DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  ceoSeenAt                DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
 
   @@index([status])
   @@index([candidateId])
@@ -5272,25 +5278,25 @@ model HrJoinerRequest {
 /// Week-1 certification (11 Dec 2026): a new call or field agent trains for a few days, takes the quiz, and HR passes
 /// them on the evidence (scored calls or checked visits). One open attempt per person (a partial unique index in SQL).
 model HrCertification {
-  id                String    @id @default(uuid())
-  staffId           String
+  id               String    @id @default(uuid())
+  staffId          String
   /// call_agent, field_agent
-  track             String
-  attempt           Int
+  track            String
+  attempt          Int
   /// open, passed, failed
-  status            String    @default("open")
-  trainingStartsOn  DateTime  @db.Date
-  trainingDays      Int
-  quizRecordId      String?
-  trainingRecordId  String?
-  auditIds          String[]  @default([])
-  visitIds          String[]  @default([])
-  decidedByStaffId  String?
-  decidedAt         DateTime?
-  note              String?
-  createdByStaffId  String
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  status           String    @default("open")
+  trainingStartsOn DateTime  @db.Date
+  trainingDays     Int
+  quizRecordId     String?
+  trainingRecordId String?
+  auditIds         String[]  @default([])
+  visitIds         String[]  @default([])
+  decidedByStaffId String?
+  decidedAt        DateTime?
+  note             String?
+  createdByStaffId String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@unique([staffId, attempt])
   @@index([status])
@@ -5299,24 +5305,24 @@ model HrCertification {
 /// Group personal accident insurance (11 Dec 2026): one company policy, the same sum insured for each person. The policy
 /// number is kept encrypted (last 4 for display). HR never sees the sum insured.
 model GroupInsurancePolicy {
-  id                 String   @id @default(uuid())
+  id                String                 @id @default(uuid())
   /// group_personal_accident
-  kind               String   @default("group_personal_accident")
-  insurer            String
-  policyNumberEnc    String
-  policyNumberLast4  String
+  kind              String                 @default("group_personal_accident")
+  insurer           String
+  policyNumberEnc   String
+  policyNumberLast4 String
   /// Per person, in paise.
-  sumInsuredPaise    Int
-  startsOn           DateTime @db.Date
-  renewsOn           DateTime @db.Date
+  sumInsuredPaise   Int
+  startsOn          DateTime               @db.Date
+  renewsOn          DateTime               @db.Date
   /// active, ended
-  status             String   @default("active")
-  note               String?
-  createdByStaffId   String
-  updatedByStaffId   String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  members            StaffInsuranceMember[]
+  status            String                 @default("active")
+  note              String?
+  createdByStaffId  String
+  updatedByStaffId  String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  members           StaffInsuranceMember[]
 
   @@index([status, renewsOn])
 }
@@ -5393,4 +5399,21 @@ model ContactOutcome {
   @@index([phoneHash])
   @@index([subjectType, subjectId])
   @@index([createdAt])
+}
+
+/// Agent scorecard targets (owner, 20-21 Dec 2026): one row per role, period (probation_w1..w4, probation_pass, month) and metric.
+/// min/max: a range ("20-25") or one number (min = max). leadPercent: "or this share of the leads received, whichever is lower".
+/// Seeded in the migration; only the CEO edits them (audited). Read by src/modules/target/scorecard-target.service.ts.
+model ScorecardTarget {
+  id          String   @id
+  role        String
+  period      String
+  metric      String
+  min         Int?
+  max         Int?
+  leadPercent Int?
+  updatedBy   String?
+  updatedAt   DateTime @default(now())
+
+  @@unique([role, period, metric])
 }

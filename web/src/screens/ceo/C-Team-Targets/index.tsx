@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -82,6 +83,9 @@ export default function Targets() {
         </div>
       </div>
       {editing && <SetTargets monthKey={editing} onClose={() => setEditing(null)} />}
+      <p className="sub">
+        <Link to={to('C-ScorecardTargets')}>Call agent scorecard targets (view and change) →</Link>
+      </p>
       <TeamScorecards />
     </div>
   );

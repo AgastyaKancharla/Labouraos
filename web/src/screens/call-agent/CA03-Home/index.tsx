@@ -21,6 +21,7 @@ import { useNow } from '../../../lib/useNow';
 import { PersonRow } from '../_lib/PersonRow';
 import { MyQualityCard } from '../_quality/MyQualityCard';
 import { LeadsHomeCard } from '../../shared/LeadsToday/LeadsHomeCard';
+import { MyWeekCard } from '../../../scorecards/Scorecards';
 import { HomeSections } from './HomeSections';
 import { MatchmakerTiles } from './MatchmakerTiles';
 
@@ -92,6 +93,8 @@ export default function CallAgentHome() {
 
       <LeadsHomeCard />
       <MyQualityCard />
+
+      <MyWeekCard />
 
       {data && <HomeSections data={data} />}
       {data?.matchmaker && <MatchmakerTiles counts={data.matchmaker} />}

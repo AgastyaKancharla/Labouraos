@@ -23,8 +23,14 @@ export async function outcomeCoverage(
     select: { conversationId: true },
   });
   const chatIds = replied.map((m) => m.conversationId);
-  const chatsWith = chatIds.length
-    ? (await prisma.contactOutcome.findMany({ where: { staffId, channel: 'whatsapp', conversationId: { in: chatIds } }, distinct: ['conversationId'], select: { conversationId: true } })).length
-    : 0;
+  // A chat counts as done when it has a history row OR carries an outcome on the conversation itself (older chats, the legacy close).
+  let chatsWith = 0;
+  if (chatIds.length) {
+    const rows = await prisma.contactOutcome.findMany({ where: { staffId, channel: 'whatsapp', conversationId: { in: chatIds } }, select: { conversationId: true } });
+    const done = new Set(rows.map((r) => r.conversationId));
+    const closed = await prisma.whatsAppConversation.findMany({ where: { id: { in: chatIds }, outcome: { not: null } }, select: { id: true } });
+    for (const c of closed) done.add(c.id);
+    chatsWith = done.size;
+  }
   return { answeredCalls: calls.length, chatRounds: chatIds.length, withOutcome: callsWith + chatsWith };
 }

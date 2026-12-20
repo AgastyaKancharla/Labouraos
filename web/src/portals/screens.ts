@@ -60,6 +60,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   // Day timeline of one person (owner decision 29 Nov): every status with its times.
   { id: 'Staff-Timeline', path: 'attendance/:staffId/timeline', title: 'screen.Staff-Timeline' },
   { id: 'C-Team-Targets', path: 'targets', title: 'screen.C-Team-Targets' },
+  // 21 Dec 2026 (owner): the CEO views and edits the call agent scorecard targets.
+  { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
   { id: 'C-Leaderboard', path: 'leaderboard', title: 'screen.C-Leaderboard' },
   { id: 'C-Team', path: 'team', title: 'screen.C-Team' },
   { id: 'C-Teams', path: 'team/teams', title: 'screen.C-Teams' },
