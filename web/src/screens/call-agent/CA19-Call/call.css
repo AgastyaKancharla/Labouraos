@@ -26,3 +26,8 @@
 .ct-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 @media (max-width: 860px) { .ct-grid { grid-template-columns: minmax(0, 1fr); } }
 .ct-rec { padding: 0 0 8px 36px; }
+.ct-count { color: #64748b; font-weight: 600; }
+.ct-calls { list-style: none; margin: 0 0 8px; padding: 4px 0 4px 36px; border-left: 2px solid #e2e8f0; margin-left: 10px; }
+.ct-call-item { padding: 6px 0; border-bottom: 1px dashed #f1f5f9; }
+.ct-call-line { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ct-calls .ct-rec { padding: 4px 0 0 30px; }
