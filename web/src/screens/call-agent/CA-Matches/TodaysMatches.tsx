@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ErrorState } from '../../../components/ErrorState';
+import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { SkeletonCard } from '../../../components/Skeleton';
+import { api } from '../../../lib/api/client';
+import { formatINR } from '../../../lib/format/money';
+import { formatTimeIST } from '../../../lib/format/date';
+import { useScreenPath } from '../../../portals/PortalContext';
+import { useCallActions } from '../_lib/useCallActions';
+
+/**
+ * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
+ * with a clear Paid / Not paid label. Call agents get Call and Book interview (only Ready + Ready can be booked, as
+ * everywhere); a person who has not paid gets "Send payment link" instead. The CEO, a Manager and a Team Lead see the
+ * same list and open the record. Live: worked out when the page opens and every minute (GET /matches/today).
+ */
+type Readiness = { key: string; label: string; next: string };
+interface Fit {
+  why: string[];
+  missing: string[];
+  salaryNearMiss: boolean;
+  distanceKm: number | null;
+}
+export interface TodayPerson {
+  id: string;
+  code: string;
+  firstName: string;
+  age: number | null;
+  trade: string | null;
+  yearsExperience: number | null;
+  area: string | null;
+  pincode: string | null;
+  minSalaryPaise: number;
+  maxSalaryPaise: number;
+  salaryPeriod: string | null;
+  readiness: Readiness;
+  fit: Fit;
+  paid: boolean;
+  bookable: boolean;
+}
+export interface TodayJob {
+  id: string;
+  code: string;
+  trade: string;
+  roleTitle: string | null;
+  business: { id: string; code: string; name: string };
+  area: string | null;
+  pincode: string | null;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  shift: string | null;
+  openings: number;
+  people: TodayPerson[];
+  total: number;
+  bookableCount: number;
+  notPaidCount: number;
+  moreCount: number;
+}
+export interface TodayAnswer {
+  updatedAt: string;
+  perJob: number;
+  summary: { jobs: number; people: number; paid: number; notPaid: number; bookable: number; jobsWithNobody: number };
+  page: number;
+  pageSize: number;
+  total: number;
+  rows: TodayJob[];
+  noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null }>;
+}
+
+function money(min: number | null, max: number | null, period: string | null) {
+  if (min === null) return '—';
+  const per = period === 'daily' ? 'a day' : 'a month';
+  return max !== null && max !== min ? `${formatINR(min)}–${formatINR(max)} ${per}` : `${formatINR(min)} ${per}`;
+}
+
+export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; trade?: string; area?: string }) {
+  const callAgent = portalKey === 'call-agent';
+  const [perJob, setPerJob] = useState(3);
+  const [showNobody, setShowNobody] = useState(false);
+  const params = new URLSearchParams({ perJob: String(perJob) });
+  if (trade) params.set('trade', trade);
+  if (area) params.set('area', area);
+  const q = useQuery({
+    queryKey: ['matches', 'today', perJob, trade ?? '', area ?? ''],
+    queryFn: () => api.get<TodayAnswer>(`/matches/today?${params.toString()}`),
+    refetchInterval: 60_000,
+  });
+  const d = q.data;
+  return (
+    <section className="card mt-today" aria-labelledby="mt-today-h">
+      <div className="mt-today__head">
+        <h2 id="mt-today-h" className="mt-today__title">Today's matches</h2>
+        {d && (
+          <span className="sub" data-testid="today-summary">
+            {d.summary.jobs} {d.summary.jobs === 1 ? 'job' : 'jobs'} · {d.summary.people} people · {d.summary.paid} paid · {d.summary.notPaid} not paid · updated {formatTimeIST(d.updatedAt)}
+          </span>
+        )}
+        <span className="mt-today__tools">
+          <label className="mt-check">
+            Show
+            <select aria-label="People per job" value={perJob} onChange={(e) => setPerJob(Number(e.target.value))}>
+              {[3, 5, 10].map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+            per job
+          </label>
+          <button type="button" className="btn bs" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label="Refresh Today's matches">⟳</button>
+        </span>
+      </div>
+      <p className="sub mt-today__legend">Jobs ready to fill now, with everyone who fits. Green = can be booked now. Not paid = send the payment link first.</p>
+      {q.error && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+      {!d && !q.error && <SkeletonCard height={160} />}
+      {d && d.rows.length === 0 && <p className="sub">No ready job has anyone who fits right now.</p>}
+      {d && d.rows.map((job) => <TodayJobCard key={job.id} job={job} callAgent={callAgent} portalKey={portalKey} onMore={() => setPerJob(Math.min(20, perJob + 3))} />)}
+      {d && d.summary.jobsWithNobody > 0 && (
+        <div className="mt-today__nobody">
+          <button type="button" className="linkbtn" aria-expanded={showNobody} onClick={() => setShowNobody(!showNobody)}>
+            {showNobody ? '▾' : '▸'} {d.summary.jobsWithNobody} ready {d.summary.jobsWithNobody === 1 ? 'job has' : 'jobs have'} nobody who fits yet
+          </button>
+          {showNobody && (
+            <ul className="mt-today__nobody-list">
+              {d.noneFit.map((v) => (
+                <li key={v.id}>{v.roleTitle || v.trade} · {v.business.name}{v.area ? ` · ${v.area}` : ''} · {v.code}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; callAgent: boolean; portalKey: string; onMore: () => void }) {
+  const to = useScreenPath();
+  const jobLink = callAgent ? to('CA04-Profile', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
+  return (
+    <article className="mt-job" aria-label={`${job.roleTitle || job.trade} at ${job.business.name}`}>
+      <header className="mt-job__head">
+        <span>
+          <b>{job.roleTitle || job.trade}{job.openings > 1 ? ` × ${job.openings}` : ''}</b> · {job.business.name}
+          <span className="sub"> · 📍 {[job.area, job.pincode].filter(Boolean).join(' · ') || 'Area not set'} · {money(job.salaryMinPaise, job.salaryMaxPaise, job.salaryPeriod)}{job.shift ? ` · ${job.shift}` : ''} · {job.code}</span>
+        </span>
+        <Link to={jobLink} className="sub">Open job →</Link>
+      </header>
+      <ol className="mt-job__people">
+        {job.people.map((p, i) => (
+          <TodayPersonRow key={p.id} rank={i + 1} p={p} job={job} callAgent={callAgent} portalKey={portalKey} />
+        ))}
+      </ol>
+      {job.moreCount > 0 && (
+        <button type="button" className="linkbtn mt-job__more" onClick={onMore}>
+          Show more ({job.moreCount} more fit)
+        </button>
+      )}
+    </article>
+  );
+}
+
+function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean; portalKey: string }) {
+  const to = useScreenPath();
+  const { call, placing } = useCallActions();
+  const [sending, setSending] = useState(false);
+  const seekerLink = portalKey === 'call-agent' ? to('CA04-Profile', { id: p.code }) : to('C-JobSeeker', { id: p.code });
+  const facts = [
+    p.age !== null ? `${p.firstName}, ${p.age}` : p.firstName,
+    p.code,
+    p.trade ? `${p.trade}${p.yearsExperience !== null ? ` ${p.yearsExperience} yrs` : ''}` : null,
+    p.area,
+    `wants ${money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}`,
+  ].filter(Boolean).join(' · ');
+  // Not paid: the next step is a link, never a booking (owner, 19 and 20 Dec 2026).
+  const linkKind = !p.paid ? (p.readiness.key === 'consent_left' ? 'registration' : 'payment') : null;
+  return (
+    <li className={`mt-person${p.bookable ? ' mt-person--ready' : ''}`} data-testid="today-person">
+      <span className="mt-person__rank">{rank}</span>
+      <span className="mt-person__main">
+        <span>
+          <Link to={seekerLink}><b>{facts}</b></Link>{' '}
+          <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid'}</span>{' '}
+          {!p.bookable && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
+        </span>
+        <span className="mt-why">
+          {p.fit.why.join(' · ')}
+          {p.fit.salaryNearMiss && <span className="mt-missing"> · Salary a little low: ask him</span>}
+          {p.fit.missing.length > 0 && <span className="mt-missing"> · Missing: {p.fit.missing.join(', ')}</span>}
+        </span>
+      </span>
+      <span className="mt-person__act">
+        {callAgent ? (
+          <>
+            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general' })}>
+              ☎ Call
+            </button>
+            {p.bookable ? (
+              <Link className="btn bp" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(p.code)}&vacancy=${encodeURIComponent(job.id)}`}>
+                Book interview
+              </Link>
+            ) : linkKind ? (
+              sending ? (
+                <SendLinkButtons
+                  label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
+                  run={(channel) => api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                />
+              ) : (
+                <button type="button" className="btn bp" onClick={() => setSending(true)}>
+                  {linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
+                </button>
+              )
+            ) : (
+              <Link className="btn bs" to={seekerLink}>{p.readiness.next}</Link>
+            )}
+          </>
+        ) : (
+          <Link className="btn bs" to={seekerLink}>Open</Link>
+        )}
+      </span>
+    </li>
+  );
+}

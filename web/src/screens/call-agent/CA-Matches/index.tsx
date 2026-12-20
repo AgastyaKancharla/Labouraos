@@ -8,6 +8,7 @@ import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import './matches.css';
+import { TodaysMatches } from './TodaysMatches';
 
 /**
  * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
@@ -114,6 +115,10 @@ export default function Matches() {
   return (
     <div className="lb-page lb-ca">
       <TopBar icon="vacancies" iconTone="royal" title="Matches" subtitle="Which job seeker fits which vacancy. Green = ready to book. The label says what is still needed." />
+      {/* Owner, 20 Dec 2026: the automatic list on top; the lookup lists below stay as they were. */}
+      <TodaysMatches portalKey={portal.key} />
+      <h2 className="mt-all-title">All matches</h2>
+      <p className="sub mt-legend">Fits = the rules pass. Ready = paid, ID checked, owner confirmed. Only Ready + Ready can be booked.</p>
       <div className="card mt-bar">
         <div className="mt-switch" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === 'vacancies'} className={view === 'vacancies' ? 'on' : ''} onClick={() => switchTo('vacancies')}>

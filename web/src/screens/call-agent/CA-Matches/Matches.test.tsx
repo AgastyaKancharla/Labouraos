@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import Matches from './index';
@@ -8,6 +8,7 @@ const vacancy = {
   area: 'JP Nagar', pincode: '560078', salaryMinPaise: 1000000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly', shift: 'day', openings: 1,
   readiness: { key: 'ready', label: 'Ready', next: 'Show candidates' }, createdAt: '2026-12-19T08:00:00Z',
 };
+const emptyToday = { updatedAt: '2026-12-20T05:00:00Z', perJob: 3, summary: { jobs: 0, people: 0, paid: 0, notPaid: 0, bookable: 0, jobsWithNobody: 0 }, page: 1, pageSize: 50, total: 0, rows: [], noneFit: [] };
 const seeker = (id: string, code: string, name: string, key: string, label: string, next: string) => ({
   id, code, firstName: name, age: 28, trade: 'Salesman', yearsExperience: 2, area: 'JP Nagar', pincode: '560078',
   minSalaryPaise: 1000000, maxSalaryPaise: 1200000, salaryPeriod: 'monthly', readiness: { key, label, next }, createdAt: '2026-12-19T08:00:00Z',
@@ -16,6 +17,7 @@ const seeker = (id: string, code: string, name: string, key: string, label: stri
 describe('Matches tab (owner, 19 Dec 2026)', () => {
   it('lists vacancies with how many fit; opening one shows who fits, why, what is missing, and books only ready + ready', async () => {
     mockApi({
+      'GET /matches/today': emptyToday,
       'GET /matches/vacancies': { page: 1, pageSize: 50, total: 1, rows: [{ ...vacancy, fitCount: 2, readyCount: 1, bookableCount: 1 }] },
       'GET /matches/vacancies/v1/job-seekers': {
         vacancy,
@@ -39,6 +41,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
 
   it('switches to the job seeker view', async () => {
     mockApi({
+      'GET /matches/today': emptyToday,
       'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] },
       'GET /matches/job-seekers': { page: 1, pageSize: 50, total: 1, rows: [{ ...seeker('s1', 'JS-00010', 'Ravi', 'ready', 'Ready', 'Book interview'), fitCount: 3, readyCount: 1, bookableCount: 1 }] },
     });
@@ -46,5 +49,53 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
     fireEvent.click(await screen.findByRole('tab', { name: 'By job seeker' }));
     expect(await screen.findByText('Ravi')).toBeInTheDocument();
+  });
+
+  describe("Today's matches (owner, 20 Dec 2026)", () => {
+    const fit = { why: ['Same trade', 'Salary fits', '2 km'], missing: [], salaryNearMiss: false, distanceKm: 2 };
+    const today = {
+      ...emptyToday,
+      summary: { jobs: 1, people: 2, paid: 1, notPaid: 1, bookable: 1, jobsWithNobody: 1 },
+      total: 1,
+      rows: [{
+        ...vacancy, people: [
+          { ...seeker('s1', 'JS-00010', 'Ravi', 'ready', 'Ready', 'Book interview'), fit, paid: true, bookable: true },
+          { ...seeker('s2', 'JS-00011', 'Mahesh', 'pay_and_id_left', 'Pay ₹499 + ID check left', 'Send payment link'), fit, paid: false, bookable: false },
+        ], total: 2, bookableCount: 1, notPaidCount: 1, moreCount: 0,
+      }],
+      noneFit: [{ id: 'v9', code: 'VC-00009', trade: 'Cook', roleTitle: null, business: { id: 'b9', code: 'BZ-00009', name: 'Annapoorna' }, area: 'Mysuru' }],
+    };
+
+    it('a call agent sees every ready job with the people who fit, Paid / Not paid, Call, Book for the ready one and Send payment link for the unpaid one', async () => {
+      const api = mockApi({
+        'GET /matches/today': today,
+        'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] },
+        'POST /consent/links': { success: true, expiresAt: '2026-12-22T05:00:00Z', sentBy: 'whatsapp' },
+      });
+      signInAs('call_agent');
+      renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+      expect(await screen.findByTestId('today-summary')).toHaveTextContent('1 job · 2 people · 1 paid · 1 not paid');
+      const people = screen.getAllByTestId('today-person');
+      expect(people).toHaveLength(2);
+      expect(people[0]).toHaveTextContent('Paid');
+      expect(people[1]).toHaveTextContent('Not paid');
+      expect(screen.getAllByRole('button', { name: '☎ Call' })).toHaveLength(2);
+      expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
+      fireEvent.click(screen.getByRole('button', { name: 'Send payment link' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Send by SMS' }));
+      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'payment' }));
+      fireEvent.click(screen.getByRole('button', { name: /1 ready job has nobody who fits yet/ }));
+      expect(screen.getByText(/Annapoorna/)).toBeInTheDocument();
+    });
+
+    it('the CEO sees the same list but opens the record: no Call and no Book (owner: only call agents)', async () => {
+      mockApi({ 'GET /matches/today': today, 'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] } });
+      signInAs('ceo');
+      renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
+      expect(await screen.findAllByTestId('today-person')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Book interview' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2);
+    });
   });
 });

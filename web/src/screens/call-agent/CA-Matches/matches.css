@@ -29,3 +29,28 @@
   .mt-head, .mt-pair { flex-direction: column; align-items: flex-start; }
   .mt-input { min-width: 0; width: 100%; }
 }
+
+/* Today's matches (owner, 20 Dec 2026). */
+.mt-today { margin-bottom: 16px; display: grid; gap: 10px; }
+.mt-today__head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
+.mt-today__title { margin: 0; font-size: 18px; }
+.mt-today__tools { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; }
+.mt-today__tools select { margin: 0 4px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line, #d6dbe6); }
+.mt-today__legend { margin: 0; }
+.mt-job { border: 1px solid var(--line, #e6e9f0); border-radius: 12px; padding: 10px 12px; }
+.mt-job__head { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+.mt-job__people { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.mt-job__more { margin-top: 6px; }
+.mt-person { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: #f7f8fb; }
+.mt-person--ready { background: #effaf3; }
+.mt-person__rank { width: 22px; height: 22px; border-radius: 999px; background: #fff; border: 1px solid var(--line, #d6dbe6); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.mt-person__main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.mt-person__act { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mt-today__nobody-list { margin: 6px 0 0 18px; font-size: 13px; color: #4b5565; }
+.mt-all-title { font-size: 16px; margin: 6px 2px 2px; }
+.mt-legend { margin: 0 2px 8px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--royal, #1f4fd1); cursor: pointer; font: inherit; }
+@media (max-width: 700px) {
+  .mt-person { flex-direction: column; align-items: flex-start; }
+  .mt-today__tools { margin-left: 0; }
+}
