@@ -1,3 +1,4 @@
+import { hiringText } from '../../../components/RecordCards';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -96,5 +97,21 @@ describe('Record cards (owner, 20 Dec 2026)', () => {
     expect(card).toHaveTextContent('Cook × 2');
     expect(card).toHaveTextContent('In trade 14 → Shown 4 → Interviews 2 → Filled 1 of 2');
     expect(card).toHaveTextContent('Open · 17 days (over 15)');
+  });
+});
+
+describe('Hiring line with salaries (21 Dec 2026)', () => {
+  it('shows each trade with what it offers: range, single figure, per day, none; three trades then +N more', () => {
+    expect(hiringText([
+      { trade: 'Head chef', positions: 1, salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' },
+      { trade: 'Kitchen helper', positions: 2, salaryMinPaise: 1200000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly' },
+    ])).toBe('Head chef ₹18,000–22,000 · Kitchen helper × 2 ₹12,000');
+    expect(hiringText([{ trade: 'Dishwasher', positions: 1, salaryMinPaise: 50000, salaryPeriod: 'daily' }])).toBe('Dishwasher ₹500/day');
+    expect(hiringText([{ trade: 'Cook', positions: 2 }, { trade: 'Helper', positions: 1 }])).toBe('Cook × 2 · Helper');
+    const five = ['A', 'B', 'C', 'D', 'E'].map((trade) => ({ trade, positions: 1 }));
+    expect(hiringText(five)).toBe('A · B · C · +2 more');
+    expect(hiringText(five, { all: true })).toBe('A · B · C · D · E');
+    expect(hiringText([])).toBeNull();
+    expect(hiringText(undefined)).toBeNull();
   });
 });

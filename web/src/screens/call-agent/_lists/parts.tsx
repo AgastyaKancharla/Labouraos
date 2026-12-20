@@ -1,5 +1,6 @@
 import { resendSecondsLeft, sentResultKey, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type ReactNode } from 'react';
+import '../../../components/record-cards.css';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
@@ -308,14 +309,17 @@ export function ListScreen<T extends { id: string }>({
       {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {!list.data && !list.error && <SkeletonCard height={260} />}
       {first && (
-        <section className="card lb-cl-list" aria-label={title}>
+        <section className="lb-cl-cards" aria-label={title}>
           {rows.length === 0 ? (
-            <p className="sub">{first.counts.all === 0 ? (q ? t('cl.noMatch', { q }) : t(emptyKey)) : t('cl.noneHere')}</p>
+            <p className="sub card lb-cl-list">{first.counts.all === 0 ? (q ? t('cl.noMatch', { q }) : t(emptyKey)) : t('cl.noneHere')}</p>
           ) : (
             <>
-              {rows.map((row) => (
-                <div key={row.id}>{renderRow(row)}</div>
-              ))}
+              {/* 21 Dec 2026 (owner): cards in a responsive grid; each renderRow gives one <li class="rc-card">. */}
+              <ul className="rc-grid" aria-label={title}>
+                {rows.map((row) => (
+                  <Fragment key={row.id}>{renderRow(row)}</Fragment>
+                ))}
+              </ul>
               <div className="lb-cl-foot">
                 <span className="sub">{t('cl.count', { shown: rows.length, total: first.total })}</span>
                 {list.hasNextPage && (

@@ -162,7 +162,7 @@ export class CeoBusinessesService {
           leadCreatedByStaffId: true,
           createdAt: true,
           // 18 Dec 2026 (owner): every live vacancy, open or still waiting (live-vacancy-count.ts).
-          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true, tradeSkill: true, roleTitle: true } },
+          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true, tradeSkill: true, roleTitle: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
           payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
           visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
@@ -970,14 +970,34 @@ export class CeoBusinessesService {
   }
 }
 
-/** "Cook × 2 · Helper × 1": the trades of a business's live vacancies with their positions, most positions first. */
-export function vacancyTrades(vacancies: Array<{ tradeSkill: string; roleTitle?: string | null; headcount: number }>): Array<{ trade: string; positions: number }> {
-  const by = new Map<string, { trade: string; positions: number }>();
+export interface VacancyTrade {
+  trade: string;
+  positions: number;
+  /** 21 Dec 2026 (owner): what the business offers for this trade, paise; null when no vacancy of the trade says. */
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+}
+
+/**
+ * "Cook × 2 · Helper × 1": the trades of a business's live vacancies with their positions, most positions first.
+ * 21 Dec 2026 (owner): each trade carries its offered salary (lowest minimum, highest maximum). The same trade at a
+ * different salary period (monthly vs daily) is a separate row, so a daily and a monthly figure are never mixed.
+ */
+export function vacancyTrades(
+  vacancies: Array<{ tradeSkill: string; roleTitle?: string | null; headcount: number; salaryMinPaise?: number | null; salaryMaxPaise?: number | null; salaryPeriod?: string | null }>,
+): VacancyTrade[] {
+  const by = new Map<string, VacancyTrade>();
   for (const v of vacancies) {
     const name = (v.roleTitle?.trim() || v.tradeSkill).trim();
-    const key = name.toLowerCase();
-    const row = by.get(key) ?? { trade: name, positions: 0 };
+    const period = v.salaryPeriod?.trim() || null;
+    const key = `${name.toLowerCase()}|${period ?? ''}`;
+    const row = by.get(key) ?? { trade: name, positions: 0, salaryMinPaise: null, salaryMaxPaise: null, salaryPeriod: period };
     row.positions += Math.max(1, v.headcount);
+    const min = v.salaryMinPaise ?? null;
+    const max = v.salaryMaxPaise ?? v.salaryMinPaise ?? null;
+    if (min !== null) row.salaryMinPaise = row.salaryMinPaise === null ? min : Math.min(row.salaryMinPaise, min);
+    if (max !== null) row.salaryMaxPaise = row.salaryMaxPaise === null ? max : Math.max(row.salaryMaxPaise, max);
     by.set(key, row);
   }
   return [...by.values()].sort((a, b) => b.positions - a.positions || a.trade.localeCompare(b.trade));
