@@ -13,7 +13,8 @@ import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { errorDetail, findTrade, useScriptTerms, useTrades } from '../_registration/api';
+import { errorDetail, findTrade, tradePickerOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { BusinessTypeField } from '../_registration/BusinessTypeField';
 import {
   AlreadyRegistered,
@@ -99,7 +100,7 @@ export default function RegisterBusiness() {
   const errors = businessErrors(form, branchMobiles.map((m) => Boolean(m.requestId)), belowLegal);
   const err = (k: string, text = 'reg.err.required' as const) => (showErrors && errors.includes(k) ? t(text) : undefined);
   const household = form.businessType === 'household';
-  const tradeOptions = [...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_TRADE, label: t('reg.trade.other') }];
+  const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
 
   const save = useMutation({
     mutationFn: async () => {
@@ -368,7 +369,9 @@ export default function RegisterBusiness() {
                   <MoneyField label={t('reg.vac.salaryTo')} value={row.salaryMaxPaise} onChange={(v) => setStaff(i, { salaryMaxPaise: v })} />
                   <SelectField label={t('reg.js.shift')} required value={row.shift} onChange={(v) => setStaff(i, { shift: v })} options={choiceOptions(t, VACANCY_SHIFTS)} />
                   <DateField label={t('reg.biz.neededFrom')} required value={row.startDate} min={todayKey} onChange={(v) => setStaff(i, { startDate: v })} />
-                  {trade && (
+                  {hasPayTip(trade) ? (
+                    <PayTip trade={trade} amountPaise={row.salaryMinPaise} period={row.period === 'daily' ? 'daily' : 'monthly'} mode="vacancy" />
+                  ) : trade && (
                     <span className="reg-hint reg-full">
                       ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
                     </span>

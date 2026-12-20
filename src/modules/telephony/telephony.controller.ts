@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -58,8 +59,17 @@ export class TelephonyController {
   @Get('missed-calls')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles('team_lead', 'manager', 'ceo')
-  async missedCalls(@Req() req: Request & { user: JwtPayload }) {
-    return this.telephonyService.missedCallList(req.user);
+  async missedCalls(
+    @Req() req: Request & { user: JwtPayload },
+    @Query('status') status?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const statuses = ['waiting', 'nobody', 'with_agent', 'called_back', 'all'] as const;
+    const day = (v?: string) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+    if (status !== undefined && !(statuses as readonly string[]).includes(status)) throw new BadRequestException('status must be waiting, nobody, with_agent, called_back or all');
+    if ((from !== undefined && !day(from)) || (to !== undefined && !day(to))) throw new BadRequestException('from and to are days, YYYY-MM-DD');
+    return this.telephonyService.missedCallList(req.user, { status: status as (typeof statuses)[number] | undefined, from: day(from), to: day(to) });
   }
 
   @Post('callbacks/:id/assign')

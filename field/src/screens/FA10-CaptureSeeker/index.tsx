@@ -6,6 +6,8 @@ import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import { Banner, Button, Card, Emoji, Screen, Text, TextField } from '@/components';
+import { PayTipBanner } from '@/components/PayTipBanner';
+import { hasPayTip, tradeChoicesOf } from '@/lib/payTip';
 import { addDays, Checkbox, ChipPicker, DateField, MobileField, MoneyField, SelectField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -166,10 +168,7 @@ export default function CaptureSeekerScreen() {
 
   const choice = <V extends string>(values: readonly V[], prefix: string) =>
     values.map((v) => ({ value: v, label: t(`${prefix}.${v}` as MessageKey) }));
-  const tradeChoices = [
-    ...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })),
-    { value: OTHER_TRADE, label: t('fa17.otherTrade') },
-  ];
+  const tradeChoices = [...tradeChoicesOf(trades.data), { value: OTHER_TRADE, label: t('fa17.otherTrade') }];
   const areas = options.data?.areas ?? [];
 
   return (
@@ -302,7 +301,15 @@ export default function CaptureSeekerScreen() {
         </Section>
 
         <Section n={4} title={t('fa10.s4')}>
-          {firstTrade ? (
+          {hasPayTip(firstTrade) ? (
+            <PayTipBanner
+              trade={firstTrade}
+              years={YEARS.find((y) => y.value === form.trades[0]?.years)?.years ?? null}
+              amountPaise={form.minSalaryPaise}
+              period={form.period === 'daily' ? 'daily' : 'monthly'}
+              mode="job_seeker"
+            />
+          ) : firstTrade ? (
             <Banner
               tone="info"
               message={(firstTrade.hintMaxPaise ?? firstTrade.salaryMaxPaise) <= (firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise) ? t('fa17.marketHintLegal', { trade: firstTrade.name, min: formatRupees(firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise) }) : t('fa17.marketHint', { trade: firstTrade.name, min: formatRupees(firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise), max: formatRupees(firstTrade.hintMaxPaise ?? firstTrade.salaryMaxPaise).replace('₹', '') })}

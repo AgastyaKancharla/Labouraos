@@ -6,6 +6,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n, type MessageKey } from '@/i18n';
 import { Banner, Button, Card, CodeInput, Emoji, LoadingState, PinFinder, PlaceLine, Screen, SendBySms, StatusChip, Text, TextField, TileMap } from '@/components';
+import { PayTipBanner } from '@/components/PayTipBanner';
+import { hasPayTip, tradeChoicesOf } from '@/lib/payTip';
 import { useEndpoints } from '@/api/ApiProvider';
 import { readOtpSend, duplicateMessage } from '@/lib/otp-send';
 import { queryKeys } from '@/api/queryClient';
@@ -416,7 +418,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
     );
   }
 
-  const tradeChoices = [...tradeList.map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_TRADE, label: t('fa07.otherTrade') }];
+  const tradeChoices = [...tradeChoicesOf(tradeList), { value: OTHER_TRADE, label: t('fa07.otherTrade') }];
   // "Explain Laboura": the business agreement's "In short" from the server, in English
   // (rev 193), with every number filled from Settings (never a number written in the app).
   const fees = useSellingSettings().data;
@@ -625,7 +627,9 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
                 </View>
                 <SelectField label={t('fa07.shift')} value={row.shift} choices={choice(SHIFTS, 'shift')} onChange={(v) => update({ shift: v })} error={err(`staff${i}`) && !row.shift} testID={`fa07-staff-${i}-shift`} />
                 <DatePicker label={t('fa07.neededFrom')} value={row.startDate || null} onChange={(v) => update({ startDate: v })} now={openedAt} testID={`fa07-staff-${i}-date`} />
-                {trade ? (
+                {hasPayTip(trade) ? (
+                  <PayTipBanner trade={trade} amountPaise={row.salaryMin ? Number(row.salaryMin.replace(/\D/g, '')) * 100 : null} mode="vacancy" testID={`fa07-staff-${i}-pay-tip`} />
+                ) : trade ? (
                   <Text variant="muted">
                     {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'fa07.tradeHintSingle' : 'fa07.tradeHint', { trade: trade.name, from: ((trade.hintMinPaise ?? trade.salaryMinPaise) / 100).toLocaleString('en-IN'), to: ((trade.hintMaxPaise ?? trade.salaryMaxPaise) / 100).toLocaleString('en-IN') })}
                     {/* 21 Nov: a usual pay below the legal minimum never reads as advice to pay less. */}

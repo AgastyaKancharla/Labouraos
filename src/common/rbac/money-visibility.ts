@@ -97,6 +97,11 @@ export const JOB_SALARY_KEYS: ReadonlySet<string> = new Set([
   'legalminimumwagesemiskilledpaise',
   'legalminimumwageskilledpaise',
   'legalminimumwagehighlyskilledpaise',
+  // Owner, 20 Dec 2026: the pay tip on every trade (what Bengaluru pays a fresher / an experienced person).
+  'fresherminpaise',
+  'freshermaxpaise',
+  'experiencedminpaise',
+  'experiencedmaxpaise',
 ]);
 
 /** True for a key holding a job-related salary figure (visible to Managers). */

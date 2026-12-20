@@ -27,6 +27,24 @@ export interface Trade {
   zone?: number;
   /** All three zones' figures for this trade's level. */
   legalMinimumPaiseByZone?: Record<'1' | '2' | '3', number>;
+  /** Owner, 20 Dec 2026: Bengaluru pay for a fresher and an experienced person, a tip, other names. */
+  category?: string | null;
+  collar?: 'blue' | 'grey';
+  fresherMinPaise?: number | null;
+  fresherMaxPaise?: number | null;
+  experiencedMinPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number;
+  alsoCalled?: string[];
+  payTip?: string | null;
+}
+
+/**
+ * The trade picker's options (owner, 20 Dec 2026): typing "cleaner" finds Housekeeping, because each trade carries the
+ * other names people use for it. The label stays the trade's own name.
+ */
+export function tradePickerOptions(trades: readonly Trade[] | undefined): { value: string; label: string; keywords?: string }[] {
+  return (trades ?? []).map((tr) => ({ value: tr.name, label: tr.name, keywords: (tr.alsoCalled ?? []).join(', ') || undefined }));
 }
 
 export type StepState = 'done' | 'in_progress' | 'stuck' | 'not_started' | 'confirming';

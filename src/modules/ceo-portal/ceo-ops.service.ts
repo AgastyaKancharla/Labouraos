@@ -195,6 +195,11 @@ export class CeoOpsService {
   async callCenter(actorId: string, range: DateRange, now: Date) {
     const agents = (await this.people()).filter((p) => p.role === 'call_agent');
     const ids = agents.map((a) => a.id);
+    // Owner, 20 Dec 2026: the real count of numbers waiting for a call back (the list below stops at 100 rings).
+    const [waitingNumbers, returnedNumbers] = await Promise.all([
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: { in: ['pending', 'assigned'] } } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: 'completed', completedAt: { gte: range.from, lte: range.to } } }),
+    ]);
     const [live, calls, registered, interviews, missed, openCalls, recordings, followUps] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
       this.prisma.callRecord.findMany({
@@ -274,8 +279,8 @@ export class CeoOpsService {
         connectPercent: percent(answeredAll.length, calls.length),
         missedToReturn: missed.filter((m) => m.status === 'pending').length,
         // 19 Dec 2026: every missed call not called back yet (nobody has it + an agent has it), and the ones returned.
-        missedNotReturned: missed.filter((m) => m.status !== 'completed').length,
-        missedReturned: missed.filter((m) => m.status === 'completed').length,
+        missedNotReturned: new Set(waitingNumbers.map((g) => tenDigitsOf(g.phone))).size,
+        missedReturned: new Set(returnedNumbers.map((g) => tenDigitsOf(g.phone))).size,
         linesInUse: openCalls,
         lineCapacity: capacity,
         averageTalkSeconds: average(answeredAll.map((c) => c.durationSec ?? 0)),
@@ -631,4 +636,9 @@ export class CeoOpsService {
       },
     };
   }
+}
+
+/** The last 10 digits: +91 98869 34821 and 9886934821 are one number. */
+function tenDigitsOf(phone: string): string {
+  return phone.replace(/\D/g, '').slice(-10);
 }

@@ -427,6 +427,26 @@ describe('SelectField search (owner, 17 Dec 2026: type to find an area)', () => 
     await user.click(screen.getByRole('option', { name: 'Use “Wall painter” (new)' }));
     expect(box).toHaveValue('Wall painter');
   });
+  it('owner, 20 Dec 2026: typing another name finds the trade ("cleaner" → Housekeeping), and no "+ Add" for it', async () => {
+    const user = userEvent.setup();
+    const picked: string[] = [];
+    const others: string[] = [];
+    const trades = [
+      { value: 'Cook', label: 'Cook', keywords: 'chef, commis' },
+      { value: 'Housekeeping', label: 'Housekeeping', keywords: 'cleaner, office cleaner, sweeper' },
+      { value: 'Driver', label: 'Driver' },
+      { value: 'Waiter', label: 'Waiter' },
+      { value: 'Plumber', label: 'Plumber' },
+      { value: 'Painter', label: 'Painter' },
+      { value: 'other', label: 'Other' },
+    ];
+    renderScreen(<SelectField label="Trade" value="" onChange={(v) => picked.push(v)} options={trades} otherValue="other" onOtherText={(text) => others.push(text)} />);
+    await user.type(screen.getByRole('combobox', { name: 'Type to search…' }), 'cleaner');
+    expect(screen.queryByRole('option', { name: /Use “cleaner”/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Housekeeping (cleaner)' }));
+    expect(picked).toEqual(['Housekeeping']);
+    expect(others).toEqual([]);
+  });
   it('a short list has no search box', () => {
     renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={areas.slice(0, 3)} />);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

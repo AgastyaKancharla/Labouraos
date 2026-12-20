@@ -220,10 +220,8 @@ export const PRISMA_WRITE_ALLOWLIST: Record<string, string> = {
     "mergedMetrics: the target metric keys, each taken from the dto one by one and validated",
   "modules/telephony/inbound-call-router.service.ts :: route :: callbackTask.updateMany :: data-spread":
     "assignment fields from caller identification and the agent pick",
-  "modules/trade/trade.service.ts :: createTrade :: trade.create :: data-spread":
-    "validateTradeInput() returns the validated trade fields",
   "modules/trade/trade.service.ts :: updateTrade :: trade.update :: data-spread":
-    "validateTradeInput() returns the validated trade fields",
+    "only the optional { active } flag is spread; every other field is written out from validateTradeInput()",
   "modules/vacancy/candidate-introduction.service.ts :: shareByLink :: candidateIntroduction.createMany :: data-not-literal":
     "rows built from the matching results for the requested job seeker ids",
   "modules/vacancy/candidate-introduction.service.ts :: showInPerson :: candidateIntroduction.createMany :: data-not-literal":

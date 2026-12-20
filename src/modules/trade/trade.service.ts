@@ -35,7 +35,33 @@ export interface CreateTradeInput {
   salaryMaxPaise: number;
   minimumWageLevel?: MinimumWageLevel;
   sortOrder?: number;
+  /** Owner, 20 Dec 2026: the pay tip beside the expected salary (all optional; null clears). */
+  category?: string | null;
+  collar?: 'blue' | 'grey';
+  fresherMinPaise?: number | null;
+  fresherMaxPaise?: number | null;
+  experiencedMinPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number;
+  alsoCalled?: string[];
+  payTip?: string | null;
 }
+
+/** The pay-tip columns as stored. */
+interface PayTipFields {
+  category: string | null;
+  collar: 'blue' | 'grey';
+  fresherMinPaise: number | null;
+  fresherMaxPaise: number | null;
+  experiencedMinPaise: number | null;
+  experiencedMaxPaise: number | null;
+  experiencedFromYears: number;
+  alsoCalled: string[];
+  payTip: string | null;
+}
+
+const MAX_TIP_LENGTH = 300;
+const MAX_ALSO_CALLED = 12;
 
 export function normalizeTradeName(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
@@ -78,6 +104,17 @@ export class TradeService {
         salaryMaxPaise: trade.salaryMaxPaise,
         hintMinPaise: Math.max(trade.salaryMinPaise, legalMinimumPaise),
         hintMaxPaise: Math.max(trade.salaryMaxPaise, legalMinimumPaise),
+        // Owner, 20 Dec 2026: what Bengaluru pays a fresher and an experienced person, and a short tip. These are
+        // the market figures as they are (they can be below the legal minimum, which is shown beside them).
+        category: trade.category,
+        collar: trade.collar,
+        fresherMinPaise: trade.fresherMinPaise,
+        fresherMaxPaise: trade.fresherMaxPaise,
+        experiencedMinPaise: trade.experiencedMinPaise,
+        experiencedMaxPaise: trade.experiencedMaxPaise,
+        experiencedFromYears: trade.experiencedFromYears,
+        alsoCalled: trade.alsoCalled,
+        payTip: trade.payTip,
         minimumWageLevel: trade.minimumWageLevel,
         zone: forZone,
         legalMinimumPaise,
@@ -105,7 +142,25 @@ export class TradeService {
     const result = await this.prisma.$transaction(async (tx) => {
       let created;
       try {
-        created = await tx.trade.create({ data: { ...data, nameKey } });
+        created = await tx.trade.create({
+          data: {
+            name: data.name,
+            salaryMinPaise: data.salaryMinPaise,
+            salaryMaxPaise: data.salaryMaxPaise,
+            minimumWageLevel: data.minimumWageLevel,
+            sortOrder: data.sortOrder,
+            category: data.category,
+            collar: data.collar,
+            fresherMinPaise: data.fresherMinPaise,
+            fresherMaxPaise: data.fresherMaxPaise,
+            experiencedMinPaise: data.experiencedMinPaise,
+            experiencedMaxPaise: data.experiencedMaxPaise,
+            experiencedFromYears: data.experiencedFromYears,
+            alsoCalled: data.alsoCalled,
+            payTip: data.payTip,
+            nameKey,
+          },
+        });
       } catch (error: unknown) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new ConflictException(`Trade '${data.name}' already exists`);
@@ -148,11 +203,37 @@ export class TradeService {
       salaryMaxPaise: updates.salaryMaxPaise ?? before.salaryMaxPaise,
       minimumWageLevel: updates.minimumWageLevel ?? before.minimumWageLevel as MinimumWageLevel,
       sortOrder: updates.sortOrder ?? before.sortOrder,
+      category: updates.category === undefined ? before.category : updates.category,
+      collar: updates.collar ?? (before.collar as 'blue' | 'grey'),
+      fresherMinPaise: updates.fresherMinPaise === undefined ? before.fresherMinPaise : updates.fresherMinPaise,
+      fresherMaxPaise: updates.fresherMaxPaise === undefined ? before.fresherMaxPaise : updates.fresherMaxPaise,
+      experiencedMinPaise: updates.experiencedMinPaise === undefined ? before.experiencedMinPaise : updates.experiencedMinPaise,
+      experiencedMaxPaise: updates.experiencedMaxPaise === undefined ? before.experiencedMaxPaise : updates.experiencedMaxPaise,
+      experiencedFromYears: updates.experiencedFromYears ?? before.experiencedFromYears,
+      alsoCalled: updates.alsoCalled ?? before.alsoCalled,
+      payTip: updates.payTip === undefined ? before.payTip : updates.payTip,
     });
     const result = await this.prisma.$transaction(async (tx) => {
       const next = await tx.trade.update({
         where: { id },
-        data: { ...validated, nameKey: tradeNameKey(validated.name), ...(updates.active === undefined ? {} : { active: updates.active }) },
+        data: {
+          name: validated.name,
+          salaryMinPaise: validated.salaryMinPaise,
+          salaryMaxPaise: validated.salaryMaxPaise,
+          minimumWageLevel: validated.minimumWageLevel,
+          sortOrder: validated.sortOrder,
+          category: validated.category,
+          collar: validated.collar,
+          fresherMinPaise: validated.fresherMinPaise,
+          fresherMaxPaise: validated.fresherMaxPaise,
+          experiencedMinPaise: validated.experiencedMinPaise,
+          experiencedMaxPaise: validated.experiencedMaxPaise,
+          experiencedFromYears: validated.experiencedFromYears,
+          alsoCalled: validated.alsoCalled,
+          payTip: validated.payTip,
+          nameKey: tradeNameKey(validated.name),
+          ...(updates.active === undefined ? {} : { active: updates.active }),
+        },
       });
       if (tradeNameKey(before.name) !== tradeNameKey(next.name)) {
         await tx.jobSeekerTrade.updateMany({
@@ -445,7 +526,7 @@ export class TradeService {
 
   private validateTradeInput(input: CreateTradeInput): {
     name: string; salaryMinPaise: number; salaryMaxPaise: number; minimumWageLevel: MinimumWageLevel; sortOrder: number;
-  } {
+  } & PayTipFields {
     const name = normalizeTradeName(input.name ?? '');
     if (!name) throw new BadRequestException('name is required');
     if (!Number.isSafeInteger(input.salaryMinPaise) || input.salaryMinPaise <= 0) {
@@ -458,6 +539,52 @@ export class TradeService {
     if (!MINIMUM_WAGE_LEVELS.includes(minimumWageLevel)) throw new BadRequestException('minimumWageLevel is invalid');
     const sortOrder = input.sortOrder ?? 0;
     if (!Number.isInteger(sortOrder) || sortOrder < 0) throw new BadRequestException('sortOrder must be a non-negative integer');
-    return { name, salaryMinPaise: input.salaryMinPaise, salaryMaxPaise: input.salaryMaxPaise, minimumWageLevel, sortOrder };
+    return { name, salaryMinPaise: input.salaryMinPaise, salaryMaxPaise: input.salaryMaxPaise, minimumWageLevel, sortOrder, ...validatePayTip(input) };
   }
+}
+
+/** The pay-tip fields (owner, 20 Dec 2026). Each range is both ends or neither; max ≥ min; whole paise. */
+export function validatePayTip(input: CreateTradeInput): PayTipFields {
+  const money = (value: unknown, field: string): number | null => {
+    if (value === undefined || value === null) return null;
+    if (!Number.isSafeInteger(value) || (value as number) <= 0) throw new BadRequestException(`${field} must be a positive integer in paise`);
+    return value as number;
+  };
+  const range = (min: unknown, max: unknown, label: string): [number | null, number | null] => {
+    const lo = money(min, `${label}MinPaise`);
+    const hi = money(max, `${label}MaxPaise`);
+    if ((lo === null) !== (hi === null)) throw new BadRequestException(`${label}MinPaise and ${label}MaxPaise go together`);
+    if (lo !== null && hi !== null && hi < lo) throw new BadRequestException(`${label}MaxPaise must be at least ${label}MinPaise`);
+    return [lo, hi];
+  };
+  const [fresherMinPaise, fresherMaxPaise] = range(input.fresherMinPaise, input.fresherMaxPaise, 'fresher');
+  const [experiencedMinPaise, experiencedMaxPaise] = range(input.experiencedMinPaise, input.experiencedMaxPaise, 'experienced');
+  const collar = input.collar ?? 'blue';
+  if (collar !== 'blue' && collar !== 'grey') throw new BadRequestException('collar must be blue or grey');
+  const experiencedFromYears = input.experiencedFromYears ?? 2;
+  if (!Number.isInteger(experiencedFromYears) || experiencedFromYears < 1 || experiencedFromYears > 10) {
+    throw new BadRequestException('experiencedFromYears must be a whole number from 1 to 10');
+  }
+  const text = (value: unknown, field: string, max: number): string | null => {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'string') throw new BadRequestException(`${field} must be text`);
+    const clean = value.trim().replace(/\s+/g, ' ');
+    if (clean.length > max) throw new BadRequestException(`${field} is too long`);
+    return clean || null;
+  };
+  const alsoCalledRaw = input.alsoCalled ?? [];
+  if (!Array.isArray(alsoCalledRaw) || alsoCalledRaw.some((v) => typeof v !== 'string')) throw new BadRequestException('alsoCalled must be a list of names');
+  const alsoCalled = [...new Set(alsoCalledRaw.map((v) => v.trim().toLocaleLowerCase('en-IN')).filter(Boolean))];
+  if (alsoCalled.length > MAX_ALSO_CALLED || alsoCalled.some((v) => v.length > 40)) throw new BadRequestException('alsoCalled has too many or too long names');
+  return {
+    category: text(input.category, 'category', 40),
+    collar,
+    fresherMinPaise,
+    fresherMaxPaise,
+    experiencedMinPaise,
+    experiencedMaxPaise,
+    experiencedFromYears,
+    alsoCalled,
+    payTip: text(input.payTip, 'payTip', MAX_TIP_LENGTH),
+  };
 }
