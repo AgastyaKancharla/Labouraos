@@ -1,5 +1,5 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { ShiftPolicy, onShiftAt, shiftFor, staffShift } from '../attendance/staff-shift';
+import { ShiftPolicy, beforeShiftEndAt, onShiftAt, shiftFor, staffShift } from '../attendance/staff-shift';
 import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
@@ -83,6 +83,48 @@ export async function onShiftCallAgents(prisma: PrismaService, now: Date, among?
   });
   const open = new Set(days.map((d) => d.staffId));
   return staff.filter((s) => open.has(s.id) && (!policy || onShiftAt(now, shiftFor(s, policy)))).map((s) => s.id);
+}
+
+/**
+ * Call agents working now for missed calls (owner, 20 Dec 2026): active, not locked, not an owner account, today's day
+ * open (signed in, not logged out, not a leave day) and his shift not over yet (logged in early counts; someone who forgot
+ * to log out does not). `ready` also leaves out anyone still in Start of day, as before for the hand-out.
+ */
+export async function workingCallAgents(prisma: PrismaService, now: Date, policy: ShiftPolicy, options: { ready?: boolean; among?: string[] } = {}): Promise<string[]> {
+  const staff = await prisma.staff.findMany({
+    where: {
+      role: 'call_agent',
+      status: 'active',
+      isOwnerAccount: false,
+      lockedByStaffId: null,
+      OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+      ...(options.among ? { id: { in: options.among } } : {}),
+    },
+    select: { id: true, shiftStart: true, shiftEnd: true },
+    orderBy: { code: 'asc' },
+  });
+  if (staff.length === 0) return [];
+  const days = await prisma.attendanceDay.findMany({
+    where: {
+      staffId: { in: staff.map((s) => s.id) },
+      date: istDateValue(now),
+      loginAt: { not: null },
+      logoutAt: null,
+      dayType: { not: 'leave' },
+      ...(options.ready ? NOT_IN_START_OF_DAY : {}),
+    },
+    select: { staffId: true },
+  });
+  const open = new Set(days.map((d) => d.staffId));
+  return staff.filter((s) => open.has(s.id) && beforeShiftEndAt(now, shiftFor(s, policy))).map((s) => s.id);
+}
+
+/** Active call agents (not owner accounts) who are not on a leave day today: the morning share-out divides by these. */
+export async function callAgentsAtWorkToday(prisma: PrismaService, now: Date): Promise<number> {
+  const ids = await activeCallAgents(prisma, now);
+  if (ids.length === 0) return 0;
+  const onLeave = await prisma.attendanceDay.count({ where: { staffId: { in: ids }, date: istDateValue(now), dayType: 'leave' } });
+  return Math.max(0, ids.length - onLeave);
 }
 
 /** The one with the fewest open items; ties go to whoever was given work longest ago, then by the list order. */

@@ -18,7 +18,8 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { openAvailableDay } from '../../test-support/available-day';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
-import { activeCallAgents } from '../telephony/call-agent-load';
+import { activeCallAgents, callAgentsAtWorkToday } from '../telephony/call-agent-load';
+import { morningShare } from '../whatsapp-inbox/lead-assignment';
 import { FollowUpHandoverService } from '../follow-up/follow-up-handover.service';
 import { WorkHandoverService, FIELD_HANDOVER, WHATSAPP_HANDOVER } from '../follow-up/work-handover.service';
 import { CallWorkClock } from './call-work-clock';
@@ -307,24 +308,53 @@ describe('21 Nov fixes: call work and leads', () => {
     expect(await openBells([lead1.id, manager.id])).toEqual([]);
   });
 
-  it('owner, 17 Dec 2026: a missed call at night goes at once to a logged-in agent; with nobody logged in it still goes in turn to an active call agent (never unowned)', async () => {
+  it('owner, 20 Dec 2026: after shift hours a missed call waits in the pile, even with agents still logged in (forgot to log out); one handed out and not called back goes back at shift end; a Take stays', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
-    const night = new Date('2026-11-11T17:00:00.000Z'); // 22:30 IST, agents still logged in
-    const task = await missedCall(`+91${digits(91)}`, 30);
-    expect((await assigner.sweep(night)).assigned).toBe(1);
-    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ status: 'assigned', assignmentReason: 'in_turn' });
-    // Everybody logged out: still handed out in turn, to an active call agent.
+    // 15:00 IST, inside the company shift (09:30–18:30): handed out in turn.
+    const day = new Date('2026-11-11T09:30:00.000Z');
+    const given = await missedCall(`+91${digits(91)}`, 30);
+    const taken = await missedCall(`+91${digits(92)}`, 30);
+    expect((await assigner.sweep(day)).assigned).toBe(2);
+    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: given.id } })).toMatchObject({ status: 'assigned', assignmentReason: 'in_turn' });
+    await prisma.callbackTask.update({ where: { id: taken.id }, data: { assignmentReason: 'taken' } });
+    // 22:30 IST: agents A, B and D never logged out, but their shift is over.
+    const night = new Date('2026-11-11T17:00:00.000Z');
+    const late = await missedCall(`+91${digits(95)}`, 5);
+    await assigner.sweep(night);
+    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: late.id } })).toMatchObject({ status: 'pending', assignedToStaffId: null });
+    // Not called back by the end of the shift: back to the pile. One the agent took himself stays with him.
+    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: given.id } })).toMatchObject({ status: 'pending', assignedToStaffId: null, assignmentReason: null });
+    expect((await prisma.callbackTask.findUniqueOrThrow({ where: { id: taken.id } })).assignedToStaffId).not.toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: 'missed_call.back_to_waiting', actorId: 'system' } })).toBeGreaterThan(0);
+    // Everybody logged out: still nothing handed out.
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });
     try {
-      const later = await missedCall(`+91${digits(95)}`, 5);
-      await assigner.sweep(NOW);
-      const row = await prisma.callbackTask.findUniqueOrThrow({ where: { id: later.id } });
-      expect(row.assignedToStaffId).not.toBeNull();
-      expect(row.assignmentReason).toBe('in_turn_nobody_logged_in');
+      expect((await assigner.sweep(night)).assigned).toBe(0);
     } finally {
       await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: null } });
     }
+  });
+
+  it('owner, 20 Dec 2026: the morning share-out — until shift start + 45 min each working agent gets at most his share of the pile; after that the rest goes in turn', async () => {
+    await onlyOurMissedCalls();
+    const assigner = app.get(MissedCallAssigner);
+    const tasks = [];
+    for (let i = 0; i < 6; i += 1) tasks.push(await missedCall(`+91${digits(70 + i)}`, 700 - i));
+    // 09:45 IST, the company shift started at 09:30.
+    const early = new Date('2026-11-11T04:15:00.000Z');
+    const atWork = Math.max(await callAgentsAtWorkToday(prisma, early), 3);
+    const quota = morningShare(6, 0, atWork);
+    await assigner.assignWaiting(early);
+    const rows = await prisma.callbackTask.findMany({ where: { id: { in: tasks.map((t) => t.id) } } });
+    const per = new Map<string, number>();
+    for (const r of rows) if (r.assignedToStaffId) per.set(r.assignedToStaffId, (per.get(r.assignedToStaffId) ?? 0) + 1);
+    for (const n of per.values()) expect(n).toBeLessThanOrEqual(quota);
+    expect(rows.filter((r) => r.assignedToStaffId).every((r) => r.assignmentReason === 'morning_share')).toBe(true);
+    expect([...per.keys()].every((id) => [agentA.id, agentB.id, agentD.id].includes(id))).toBe(true);
+    // 10:20 IST, past the 45 minutes: whatever is left goes to the agents working.
+    await assigner.assignWaiting(new Date('2026-11-11T04:50:00.000Z'));
+    expect(await prisma.callbackTask.count({ where: { id: { in: tasks.map((t) => t.id) }, assignedToStaffId: null } })).toBe(0);
   });
 
   it('owner, 17 Dec 2026: several missed calls handed out together go strictly in turn (A, B, A, B), not to the same agent twice', async () => {
@@ -782,7 +812,7 @@ describe('21 Nov fixes: call work and leads', () => {
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });
     try {
       const waiting = await missedCall(`+91${digits(84)}`, 5);
-      // Logged in before his shift: the only logged-in agent, so he gets it at once (shift hours no longer matter).
+      // Logged in before his shift: the only one working, so he gets it at once (17 Dec: logged in early counts).
       await app.get(MissedCallAssigner).assignWaiting(new Date('2026-11-11T05:30:00.000Z'));
       expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ assignedToStaffId: late.id, assignmentReason: 'in_turn' });
     } finally {
