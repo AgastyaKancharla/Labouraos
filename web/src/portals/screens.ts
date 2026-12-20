@@ -28,7 +28,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
   // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
-  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
+  { id: 'CA-Vacancies', path: 'vacancies/open', title: 'screen.CA-Vacancies' },
   // 19 Dec 2026 (owner): who fits which vacancy, every saved job seeker and vacancy, one tab with two views.
   { id: 'CA-Matches', path: 'matches', title: 'screen.CA-Matches' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
@@ -119,6 +119,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'C-Business', path: 'businesses/:id', title: 'screen.C-Business' },
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
+  // Owner, 20 Dec 2026: the Manager gets the "Open now" tab too (GET /call-work/vacancies already keeps it to his tree).
+  { id: 'CA-Vacancies', path: 'vacancies/open', title: 'screen.CA-Vacancies' },
   { id: 'CA-Matches', path: 'matches', title: 'screen.CA-Matches' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
@@ -201,7 +203,7 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'C-Vacancies', path: 'vacancies', title: 'screen.C-Vacancies' },
   { id: 'C-Vacancy', path: 'vacancies/:id', title: 'screen.C-Vacancy' },
   // 18 Dec 2026 (owner): the call agents' Vacancies list (open, places left, newest first), scoped by the server.
-  { id: 'CA-Vacancies', path: 'open-vacancies', title: 'screen.CA-Vacancies' },
+  { id: 'CA-Vacancies', path: 'vacancies/open', title: 'screen.CA-Vacancies' },
   // 19 Dec 2026 (owner): who fits which vacancy, every saved job seeker and vacancy, one tab with two views.
   { id: 'CA-Matches', path: 'matches', title: 'screen.CA-Matches' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },

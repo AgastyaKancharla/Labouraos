@@ -211,6 +211,39 @@ describe('routes and guards', () => {
     expect(await screen.findByRole('heading', { name: 'Team & access' })).toBeInTheDocument();
   });
 
+  it('Vacancies is one page with two tabs, Open now and All vacancies; the old Open vacancies address still opens it (owner, 20 Dec 2026)', async () => {
+    signInAs('ceo');
+    const board = { now: '2026-12-20T06:00:00Z', lane: null, total: 0, offset: 0, limit: 50, rows: [], filters: { trades: [], areas: [] }, applied: { trade: null, area: null, q: null, ready: false } };
+    mockApi({
+      'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [],
+      'GET /call-work/vacancies': board,
+      'GET /ceo/vacancies': { page: 1, pageSize: 25, total: 0, rows: [], facets: { trades: [], areas: [] }, summary: null },
+    });
+    renderAt('/ceo/open-vacancies');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    // One sidebar item, lit on both tabs.
+    expect(within(nav).queryByRole('link', { name: /Open vacancies/ })).not.toBeInTheDocument();
+    const item = within(nav).getByRole('link', { name: /^Vacancies/ });
+    expect(item).toHaveAttribute('href', '/ceo/vacancies/open');
+    const tabs = await screen.findByRole('navigation', { name: 'Vacancies' });
+    expect(item).toHaveClass('active');
+    expect(within(tabs).getByRole('link', { name: 'Open now' })).toHaveClass('on');
+    await userEvent.click(within(tabs).getByRole('link', { name: 'All vacancies' }));
+    expect(await screen.findByText(/Every job, how long it has been open/)).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Vacancies' })).getByRole('link', { name: 'All vacancies' })).toHaveClass('on');
+    expect(within(nav).getByRole('link', { name: /^Vacancies/ })).toHaveClass('active');
+  });
+
+  it('the Manager gets the Open now tab too (owner, 20 Dec 2026)', async () => {
+    signInAs('manager');
+    const board = { now: '2026-12-20T06:00:00Z', lane: null, total: 0, offset: 0, limit: 50, rows: [], filters: { trades: [], areas: [] }, applied: { trade: null, area: null, q: null, ready: false } };
+    mockApi({ 'GET /call-work/vacancies': board });
+    renderAt('/manager/vacancies/open');
+    const tabs = await screen.findByRole('navigation', { name: 'Vacancies' });
+    expect(within(tabs).getByRole('link', { name: 'Open now' })).toHaveClass('on');
+    expect(within(tabs).getByRole('link', { name: 'All vacancies' })).toHaveAttribute('href', '/manager/vacancies');
+  });
+
   it('unknown pages show not found', async () => {
     signInAs('ceo');
     mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });

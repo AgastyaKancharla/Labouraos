@@ -96,6 +96,10 @@ export function AppRoutes() {
           )}
           {/* The CEO's staff page is the team page: /ceo/staff (typed or bookmarked) opens it (TL / Manager test, 5 Dec). */}
           {portal.key === 'ceo' && <Route path="staff" element={<Navigate to="/ceo/team" replace />} />}
+          {/* Owner, 20 Dec 2026: "Open vacancies" became the "Open now" tab of Vacancies; old bookmarks still open it. */}
+          {(portal.key === 'ceo' || portal.key === 'team-lead') && (
+            <Route path="open-vacancies" element={<Navigate to={`${portal.root}/vacancies/open`} replace />} />
+          )}
           <Route path="*" element={<NotFound />} />
         </Route>
       ))}
