@@ -17,6 +17,12 @@ import { MatchesQuery, MatchesService } from './matches.service';
 export class MatchesController {
   constructor(private readonly matches: MatchesService) {}
 
+  /** Today's matches (owner, 20 Dec 2026): Ready jobs with the best people for each, paid and not paid. */
+  @Get('today')
+  today(@Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
+    return this.matches.today(req.user, readQuery(query));
+  }
+
   @Get('vacancies')
   vacancies(@Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {
     return this.matches.vacancies(req.user, readQuery(query));
@@ -48,5 +54,6 @@ function readQuery(query: Record<string, unknown>): MatchesQuery {
     showPast: pick('showPast'),
     mine: pick('mine'),
     page: pick('page'),
+    perJob: pick('perJob'),
   };
 }

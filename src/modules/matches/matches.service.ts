@@ -26,7 +26,17 @@ export interface MatchesQuery {
   showPast?: string;
   mine?: string;
   page?: string;
+  /** Today's matches: how many people to show per job (default 3, at most 20). */
+  perJob?: string;
 }
+
+/** Today's matches: people shown under a job. "has_offer" and "past" people cannot be sent today, so they are left out. */
+const TODAY_SEEKER_READINESS: readonly SeekerReadiness[] = ['ready', 'id_left', 'pay_and_id_left', 'consent_left'];
+/** Paid people: the ₹499 is in (only the ID check may be left). Everyone else is "Not paid" (owner, 20 Dec 2026). */
+const PAID_READINESS: readonly SeekerReadiness[] = ['ready', 'id_left'];
+const PER_JOB_DEFAULT = 3;
+const PER_JOB_MAX = 20;
+const NONE_FIT_LIST = 20;
 
 type Seeker = Omit<PreviewSeeker, 'trades'> & { code: string; name: string; maxSalary: number; createdAt: Date; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
 type Vacancy = PreviewVacancy & {
@@ -123,6 +133,72 @@ export class MatchesService {
       .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, bookable: bookable(sr, readiness) }))
       .sort((a, b) => Number(b.bookable) - Number(a.bookable) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
     return { jobSeeker: this.seekerCard(s, sr, now), total: jobs.length, jobs };
+  }
+
+  /**
+   * Today's matches (owner, 20 Dec 2026): every job that is Ready (open, owner confirmed, business allowed to see
+   * candidates) with a place left, and the best people for it, so an agent knows who to call first. Owner: "show them
+   * all, but it should show who paid and who is not so we can take the payment" - so people who fit but have not paid
+   * are listed too, labelled Not paid, with their next step; only Ready + Ready is marked bookable (booking unchanged).
+   * Order of people is the same as the vacancy's own list (bookable, then readiness, then a full salary match before an
+   * "ask him" near miss, then nearest). Jobs with someone bookable come first, then the longest-open. Live: nothing is
+   * stored, and a person drops out by himself once he has an offer. No phone, no fee, no score.
+   */
+  async today(actor: JwtPayload, q: MatchesQuery) {
+    const perJob = q.perJob === undefined ? PER_JOB_DEFAULT : Number(q.perJob);
+    if (!Number.isInteger(perJob) || perJob < 1 || perJob > PER_JOB_MAX) throw new BadRequestException(`perJob must be 1 to ${PER_JOB_MAX}`);
+    const { seekers, vacancies, policy, now } = await this.load(actor, { ...q, showPast: undefined });
+    const bySeekerTrade = this.bucketSeekers(seekers);
+    const jobs: Array<ReturnType<MatchesService['vacancyCard']> & { people: TodayPerson[]; total: number; bookableCount: number; notPaidCount: number; moreCount: number }> = [];
+    const noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null }> = [];
+    for (const v of vacancies) {
+      const vr = vacancyReadiness(v, now);
+      if (vr !== 'ready') continue;
+      const people: TodayPerson[] = this.fitsForVacancy(v, bySeekerTrade, policy, now)
+        .filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness))
+        .map(({ seeker, fit, readiness }) => ({
+          ...this.seekerCard(seeker, readiness, now),
+          fit,
+          paid: PAID_READINESS.includes(readiness),
+          bookable: bookable(readiness, vr),
+        }))
+        .sort((a, b) =>
+          Number(b.bookable) - Number(a.bookable) ||
+          rank(a.readiness.key) - rank(b.readiness.key) ||
+          Number(a.fit.salaryNearMiss) - Number(b.fit.salaryNearMiss) ||
+          (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
+      const card = this.vacancyCard(v, vr);
+      if (people.length === 0) {
+        noneFit.push({ id: card.id, code: card.code, trade: card.trade, roleTitle: card.roleTitle, business: card.business, area: card.area });
+        continue;
+      }
+      jobs.push({
+        ...card,
+        people: people.slice(0, perJob),
+        total: people.length,
+        bookableCount: people.filter((p) => p.bookable).length,
+        notPaidCount: people.filter((p) => !p.paid).length,
+        moreCount: Math.max(0, people.length - perJob),
+      });
+    }
+    jobs.sort((a, b) => Number(b.bookableCount > 0) - Number(a.bookableCount > 0) || a.createdAt.getTime() - b.createdAt.getTime());
+    const listed = new Set(jobs.flatMap((j) => j.people.map((p) => p.id)));
+    const everyone = new Map(jobs.flatMap((j) => j.people.map((p) => [p.id, p] as const)));
+    const summary = {
+      jobs: jobs.length,
+      people: listed.size,
+      paid: [...everyone.values()].filter((p) => p.paid).length,
+      notPaid: [...everyone.values()].filter((p) => !p.paid).length,
+      bookable: [...everyone.values()].filter((p) => p.bookable).length,
+      jobsWithNobody: noneFit.length,
+    };
+    return {
+      updatedAt: now,
+      perJob,
+      summary,
+      ...this.paged(jobs, q),
+      noneFit: noneFit.slice(0, NONE_FIT_LIST),
+    };
   }
 
   // ----- loading -----
@@ -309,6 +385,8 @@ export class MatchesService {
     return { page, pageSize: PAGE_SIZE, total: rows.length, rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
   }
 }
+
+type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; paid: boolean; bookable: boolean };
 
 function rank(key: string): number {
   return ['ready', 'id_left', 'pay_and_id_left', 'consent_left', 'has_offer', 'past'].indexOf(key);
