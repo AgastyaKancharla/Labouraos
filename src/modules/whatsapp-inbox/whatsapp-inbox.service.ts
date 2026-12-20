@@ -101,6 +101,8 @@ export interface InboxActor {
 type Subject = { type: 'job_seeker' | 'business' | 'referral'; id: string; code: string; name: string };
 
 const OFFICE_ROLES = new Set(['team_lead', 'manager', 'ceo']);
+/** Start a WhatsApp chat (owner, 19 Dec 2026): the approved first message. */
+export const START_CHAT_TEMPLATE = 'laboura_reach_out';
 
 function firstName(name: string | null | undefined): string {
   return (name ?? '').trim().split(/\s+/)[0] || 'there';
@@ -1390,6 +1392,76 @@ export class WhatsAppInboxService {
     }
     await this.answered(conversation, actor, now, null);
     return { sent: true };
+  }
+
+  /**
+   * Start a WhatsApp chat (owner, 19 Dec 2026): an agent messages someone in our records (job seeker, business, partner)
+   * who has not written to us. Their one chat is found or made for their WhatsApp number (else their phone) and given to
+   * the agent when nobody has it; inside the 24 hours the agent just writes, otherwise the approved
+   * `laboura_reach_out` template goes. Do-not-contact and wrong-number blocks are refused; a chat that is another
+   * agent's is refused for a call agent (his Team Lead can hand it over).
+   */
+  async startChat(actor: InboxActor, subjectType: unknown, subjectId: unknown) {
+    if (actor.role !== 'call_agent' && !OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
+    if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
+      throw new BadRequestException('subjectType must be job_seeker, business or referral');
+    }
+    if (typeof subjectId !== 'string' || subjectId.length > 64) throw new BadRequestException('subjectId is required');
+    const record = subjectType === 'job_seeker'
+      ? await this.prisma.jobSeeker.findFirst({ where: { id: subjectId, anonymisedAt: null }, select: { id: true, name: true, phone: true, whatsappPhone: true } })
+      : subjectType === 'business'
+        ? await this.prisma.business.findFirst({ where: { id: subjectId, anonymisedAt: null }, select: { id: true, name: true, phone: true, contactWhatsAppPhone: true } })
+          .then((b) => (b ? { id: b.id, name: b.name, phone: b.phone, whatsappPhone: b.contactWhatsAppPhone } : null))
+        : await this.prisma.referral.findFirst({ where: { id: subjectId, anonymisedAt: null }, select: { id: true, name: true, phone: true, whatsappPhone: true } });
+    // Call agents read every record (AGENTS.md §7); a Team Lead or Manager starts chats only inside their own line.
+    if (!record || (actor.role !== 'call_agent' && !(await this.recordInScope(actor, subjectType, record.id)))) throw new NotFoundException('Record not found');
+    const number = normaliseIndianMobile(record.whatsappPhone || record.phone);
+    if (!number) throw codedError(HttpStatus.CONFLICT, 'NO_NUMBER', 'No mobile number on this record.');
+    if ((await this.messaging.messagingBlocked(subjectType, record.id)) || (await this.leadCalls.messagesBlockedOnNumber(number))) {
+      throw codedError(HttpStatus.CONFLICT, 'DO_NOT_CONTACT', 'This person asked not to be contacted (or the number is wrong).');
+    }
+    const now = this.clock.now();
+    let conversation = await this.prisma.whatsAppConversation.findFirst({ where: { phone: { in: mobileLookupValues(number) } } });
+    if (conversation?.assignedStaffId && conversation.assignedStaffId !== actor.id && actor.role === 'call_agent') {
+      const holder = await this.prisma.staff.findUnique({ where: { id: conversation.assignedStaffId }, select: { name: true } });
+      throw codedError(HttpStatus.CONFLICT, 'NOT_YOURS', `This person's WhatsApp chat is with ${holder?.name ?? 'another agent'}. Ask your Team Lead to hand it over.`);
+    }
+    // A call agent who starts it holds it (a senior's start leaves it for the usual hand-out).
+    const holder = actor.role === 'call_agent' ? actor.id : null;
+    if (!conversation) {
+      try {
+        conversation = await this.prisma.whatsAppConversation.create({
+          data: {
+            phone: number, profileName: record.name, status: 'open', openedAt: now, subjectType, subjectId: record.id,
+            assignedStaffId: holder, assignedAt: holder ? now : null, assignmentReason: holder ? 'taken' : null,
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+        conversation = await this.prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone: number } });
+      }
+    } else {
+      const reopen = conversation.status !== 'open';
+      const take = !conversation.assignedStaffId && holder !== null;
+      conversation = await this.prisma.whatsAppConversation.update({
+        where: { id: conversation.id },
+        data: {
+          status: 'open',
+          openedAt: reopen ? now : conversation.openedAt,
+          closedAt: reopen ? null : conversation.closedAt,
+          closedByStaffId: reopen ? null : conversation.closedByStaffId,
+          subjectType: conversation.subjectId ? conversation.subjectType : subjectType,
+          subjectId: conversation.subjectId ?? record.id,
+          assignedStaffId: take ? holder : conversation.assignedStaffId,
+          assignedAt: take ? now : conversation.assignedAt,
+          assignmentReason: take ? 'taken' : conversation.assignmentReason,
+        },
+      });
+    }
+    await this.audit.log({ actorId: actor.id, action: 'whatsapp.chat_started', entityType: 'whatsapp_conversation', entityCode: conversation.id, after: { subjectType, subjectId: record.id }, changedFields: ['status', 'assignedStaffId'] });
+    if (this.windowOf(conversation, now).windowOpen) return { conversationId: conversation.id, sent: false, windowOpen: true };
+    await this.sendTemplate(actor, conversation.id, START_CHAT_TEMPLATE);
+    return { conversationId: conversation.id, sent: true, windowOpen: false };
   }
 
   /** Quick button: send the person's link (registration, agreement, partner terms) on WhatsApp. */
