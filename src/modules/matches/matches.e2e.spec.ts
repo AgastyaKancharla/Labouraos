@@ -143,6 +143,32 @@ describe('Matches tab API', () => {
     expect((await vacancyRows(people.field)).total).toBe(2);
   });
 
+  it("Today's matches (owner, 20 Dec 2026): Ready jobs only, everyone who fits labelled paid or not paid, bookable first, no phone or fee", async () => {
+    const res = await api().get('/matches/today').query({ trade }).set('Authorization', bearer(people.agentA)).expect(200);
+    const body = res.body;
+    // vacB's business is not checked yet, so it is not a Ready job.
+    expect(body.rows.map((j: { id: string }) => j.id)).toEqual([ids.vacA]);
+    const job = body.rows[0];
+    expect(job).toMatchObject({ readiness: { key: 'ready' }, total: 2, bookableCount: 1, notPaidCount: 1, moreCount: 0 });
+    expect(job.people.map((p: { id: string }) => p.id)).toEqual([ids.activeB, ids.leadA]);
+    expect(job.people[0]).toMatchObject({ paid: true, bookable: true, readiness: { key: 'ready' } });
+    expect(job.people[1]).toMatchObject({ paid: false, bookable: false, readiness: { key: 'consent_left' }, fit: { why: expect.arrayContaining(['Same trade']) } });
+    expect(body.summary).toMatchObject({ jobs: 1, people: 2, paid: 1, notPaid: 1, bookable: 1 });
+    expect(body.perJob).toBe(3);
+    expect(JSON.stringify(body)).not.toMatch(/phone|fee/i);
+    // Ended people never; one per job when asked; bad values refused.
+    expect(JSON.stringify(body)).not.toContain(ids.refundedA);
+    const one = await api().get('/matches/today').query({ trade, perJob: '1' }).set('Authorization', bearer(people.agentA)).expect(200);
+    expect(one.body.rows[0]).toMatchObject({ moreCount: 1, total: 2 });
+    expect(one.body.rows[0].people).toHaveLength(1);
+    await api().get('/matches/today').query({ perJob: '0' }).set('Authorization', bearer(people.agentA)).expect(400);
+    await api().get('/matches/today').query({ perJob: '99' }).set('Authorization', bearer(people.agentA)).expect(400);
+    // Scoped like the rest of Matches: a Team Lead sees only his team's people.
+    const tl = await api().get('/matches/today').query({ trade }).set('Authorization', bearer(people.tl1)).expect(200);
+    expect(tl.body.rows[0].people.map((p: { id: string }) => p.id)).toEqual([ids.leadA]);
+    for (const who of [people.finance, people.hr]) await api().get('/matches/today').set('Authorization', bearer(who)).expect(403);
+  });
+
   it('Finance and HR are refused', async () => {
     for (const who of [people.finance, people.hr]) {
       await api().get('/matches/vacancies').set('Authorization', bearer(who)).expect(403);
