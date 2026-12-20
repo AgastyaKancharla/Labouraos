@@ -129,7 +129,7 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
               </Button>
             ) : (
               <span key={action} className="lb-stuck__pair">
-                <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => ACTION[action].run(s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} />
+                <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => ACTION[action].run(s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${s.id}`} />
               </span>
             ),
           )}

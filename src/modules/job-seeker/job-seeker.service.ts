@@ -1802,7 +1802,7 @@ export class JobSeekerService {
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
     const now = this.consentClock?.now() ?? new Date();
-    const [consents, link, paymentOnlyLink, under18Stop, anyVerified] = await Promise.all([
+    const [consents, link, paymentOnlyLink, under18Stop, anyVerified, latestLink] = await Promise.all([
       this.prisma.consent.findMany({
         where: { subjectType: 'job_seeker', subjectId: seeker.id, granted: true, withdrawnAt: null },
         orderBy: { grantedAt: 'desc' },
@@ -1825,6 +1825,12 @@ export class JobSeekerService {
       this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seeker.id, status: 'verified', nameMatches: true, isAdult: true },
         select: { id: true },
+      }),
+      // Owner, 20 Dec 2026: the agent sees whether he opened the latest link he was sent.
+      this.prisma.publicLink.findFirst({
+        where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id, revokedAt: null },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, expiresAt: true, openedAt: true, lastSeenAt: true, usedAt: true, metadata: true },
       }),
     ]);
     const latestVerification = seeker.identityVerifications[0];
@@ -1888,6 +1894,17 @@ export class JobSeekerService {
       guaranteeStartsAt: seeker.guaranteeStartsAt,
       guaranteeEndsAt: seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, policyNow.jobSeekerGuaranteeDays) : null,
       registrationLinkExpiresAt: link?.expiresAt ?? null,
+      /** The latest link he was sent (any state): when it went, when he first opened it, when he was last on it. */
+      latestLink: latestLink
+        ? {
+            kind: latestLinkKind(latestLink.metadata),
+            sentAt: latestLink.createdAt,
+            openedAt: latestLink.openedAt ?? latestLink.lastSeenAt ?? null,
+            lastSeenAt: latestLink.lastSeenAt,
+            expiresAt: latestLink.expiresAt,
+            live: !latestLink.usedAt && latestLink.expiresAt.getTime() > now.getTime(),
+          }
+        : null,
       paymentOnlyLink: {
         live: Boolean(paymentOnlyLink),
         expiresAt: paymentOnlyLink?.expiresAt ?? null,
@@ -2577,4 +2594,10 @@ export class JobSeekerService {
   }
 }
 
-
+/** Which of his links it was (owner, 20 Dec 2026): the free registration link, the payment link, or one with both. */
+export function latestLinkKind(metadata: unknown): 'registration' | 'payment' | 'full' {
+  const m = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>) : {};
+  if (m.registrationOnly === true) return 'registration';
+  if (m.issuedTo === 'payment_link') return 'payment';
+  return 'full';
+}

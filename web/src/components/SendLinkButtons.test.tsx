@@ -26,7 +26,7 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     await waitFor(() => expect(run).toHaveBeenLastCalledWith('sms'));
     expect(await screen.findByText('Sent by SMS.')).toBeInTheDocument();
     // Owner, 17 Dec 2026: then both buttons rest for a minute.
-    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /✓ Sent · resend in/ })).toBeDisabled();
     cleanup();
     renderScreen(<SendLinkButtons label="Resend registration link" run={run} />, { portal: 'call-agent', path: '/call-agent' });
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));

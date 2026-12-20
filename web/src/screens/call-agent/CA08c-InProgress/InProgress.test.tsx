@@ -58,13 +58,31 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByText(/Job seeker details saved · Kavya Reddy · JS-01042/)).toBeInTheDocument();
     expect(screen.getByText('Kavya Reddy · 28 · Female')).toBeInTheDocument();
     expect(screen.getByText(/Laundry \/ ironing 2 yrs \(new trade\)/)).toBeInTheDocument();
-    expect(screen.getAllByText('Not sent yet')).toHaveLength(4);
+    // Owner, 20 Dec 2026: the link row, then consent, selfie and ID check (the payment link goes by hand).
+    expect(screen.getAllByText('Not sent yet')).toHaveLength(3);
+    expect(screen.getByText(/2345 · Not sent yet$/)).toBeInTheDocument();
+    expect(screen.getByText('Payment link goes by hand when a job is found')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Send payment link to another number' })).not.toBeInTheDocument();
     // Rev 211: "Send on WhatsApp" under the link's name (SMS as backup), with a small "Send by SMS".
     expect(screen.getByText('Send registration link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp', kind: 'registration' }));
     expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
+  });
+
+  it('20 Dec: shows the link opened and the step he is on as half done', async () => {
+    mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': {
+        ...base,
+        stage: 'in_progress',
+        registrationLinkExpiresAt: '2026-11-13T05:35:00Z',
+        latestLink: { kind: 'registration', sentAt: '2026-11-11T05:30:00Z', openedAt: '2026-11-11T05:32:00Z', lastSeenAt: '2026-11-11T05:32:00Z', expiresAt: '2026-11-13T05:35:00Z', live: true },
+      },
+    });
+    signInAs('call_agent');
+    render();
+    expect(await screen.findByText(/registration link \(free\) · sent .* · opened /)).toBeInTheDocument();
+    expect(screen.getByText(/^(Opened, not finished|He is on this step now)$/)).toBeInTheDocument();
   });
 
   it('3 Dec: says the link goes on WhatsApp with SMS as backup, and offers "Edit details" while he has not paid', async () => {

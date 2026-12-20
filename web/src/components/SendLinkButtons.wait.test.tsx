@@ -15,8 +15,10 @@ describe('Send on WhatsApp rests for 1 minute', () => {
     renderScreen(<SendLinkButtons run={run} />);
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     expect(run).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeDisabled();
+    // Owner, 20 Dec 2026: the button itself says it went and counts down.
+    expect(screen.getByRole('button', { name: '✓ Sent · resend in 1:00' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeDisabled();
+    expect(screen.getByTestId('send-result')).toHaveTextContent('✓ Link sent.');
     expect(screen.getByTestId('send-wait')).toHaveTextContent('You can send it again in 1:00');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);

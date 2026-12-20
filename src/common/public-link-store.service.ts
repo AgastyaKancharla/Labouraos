@@ -106,6 +106,10 @@ export class PublicLinkStoreService {
     if (!row) throw new NotFoundException('Public link token not found');
     if (row.revokedAt) throw new BadRequestException('Public link has been revoked');
     if (row.expiresAt.getTime() <= now.getTime()) throw new BadRequestException('Public link has expired');
+    if (!row.openedAt) {
+      // Owner, 20 Dec 2026: the agent's step list shows "opened" for business links too.
+      await this.prisma.publicLink.updateMany({ where: { id: row.id, openedAt: null }, data: { openedAt: now } });
+    }
     await this.touch(row, now);
     return { ...row, phone: row.phone ? normaliseIndianMobile(decryptCallRoutingPhone(row.phone)) : null };
   }

@@ -44,12 +44,25 @@ export function waitClock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/**
+ * Owner, 20 Dec 2026: agents could not tell the link went ("it just grays out"). The last send
+ * is remembered per `memoryKey` for the page's life, so the green "Link sent" line and the
+ * countdown stay when the card above re-renders after the send (the step list moves on).
+ */
+const lastSends = new Map<string, { at: number; key: MessageKey; ok: boolean }>();
+
+/** Only for tests: forget remembered sends. */
+export function forgetSentLinks() {
+  lastSends.clear();
+}
+
 export function SendLinkButtons({
   run,
   onSent,
   disabled,
   label,
   testId,
+  memoryKey,
 }: {
   /** Calls the send route with the channel picked. */
   run: (channel: SendChannel) => Promise<unknown>;
@@ -58,12 +71,15 @@ export function SendLinkButtons({
   /** What is being sent ("Registration link"), shown above the buttons. */
   label?: string;
   testId?: string;
+  /** What was sent to whom ("registration:JS-00057"): keeps "Link sent" and the countdown when the card re-renders. */
+  memoryKey?: string;
 }) {
   const t = useT();
+  const remembered = memoryKey ? lastSends.get(memoryKey) : undefined;
   const [busy, setBusy] = useState<SendChannel | null>(null);
-  const [result, setResult] = useState<{ key: MessageKey; ok: boolean } | null>(null);
+  const [result, setResult] = useState<{ key: MessageKey; ok: boolean } | null>(remembered ? { key: remembered.key, ok: remembered.ok } : null);
   const [error, setError] = useState<string | null>(null);
-  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(remembered && remembered.ok ? remembered.at : null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const left = resendSecondsLeft(sentAt, nowMs);
   useEffect(() => {
@@ -89,6 +105,7 @@ export function SendLinkButtons({
         const now = Date.now();
         setSentAt(now);
         setNowMs(now);
+        if (memoryKey) lastSends.set(memoryKey, { at: now, key, ok: true });
       }
       onSent?.(res, channel);
     } catch (e) {
@@ -102,15 +119,16 @@ export function SendLinkButtons({
     <div className="lb-send" data-testid={testId ?? 'send-link-buttons'}>
       {label && <span className="lbl">{label}</span>}
       <div className="lb-send__row">
-        <Button variant="primary" onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null || resting}>
-          {t('send.onWhatsApp')}
+        <Button variant={resting ? 'secondary' : 'primary'} onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null || resting}>
+          {resting ? t('send.sentWait', { time: waitClock(left) }) : busy === 'whatsapp' ? t('send.sending') : t('send.onWhatsApp')}
         </Button>
         <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={disabled || busy !== null || resting} aria-busy={busy === 'sms' || undefined}>
           {t('send.bySms')}
         </button>
       </div>
       {result && (
-        <span className={result.ok ? 'sub lb-send__result' : 'vno lb-send__result'} role="status" data-testid="send-result">
+        <span className={result.ok ? 'lb-send__result lb-send__result--ok' : 'vno lb-send__result'} role="status" data-testid="send-result">
+          {result.ok ? <strong>{t('send.sentTitle')} </strong> : null}
           {t(result.key)}
         </span>
       )}

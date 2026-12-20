@@ -67,6 +67,7 @@ export function BusinessJourneyCard({ businessId }: { businessId: string }) {
         <SendLinkButtons
           label={v.linkState === 'not_sent' ? 'Send link' : 'Resend link'}
           testId="journey-resend"
+          memoryKey={`business-journey:${businessId}`}
           run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/journey/resend`, { channel })}
           onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
         />
