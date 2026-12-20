@@ -88,7 +88,7 @@ describe('Send terms link from the Team Lead / Manager / CEO profile (4 Dec 2026
   it('sends the same link as the agents for someone on older terms, and audits who sent it', async () => {
     const { service, createLink, audit } = build(true);
     await service.sendTermsLinkAsSenior('js1', { id: 'tl-1', role: 'team_lead' }, 'sms');
-    expect(createLink).toHaveBeenCalledWith('js1', { channel: 'sms', sentByStaffId: 'tl-1' });
+    expect(createLink).toHaveBeenCalledWith('js1', { channel: 'sms', sentByStaffId: 'tl-1', registrationOnly: true });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ actorId: 'tl-1', action: 'job_seeker.terms_link_sent', entityCode: 'JS-00014' }));
   });
 

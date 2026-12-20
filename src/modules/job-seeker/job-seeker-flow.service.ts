@@ -22,6 +22,7 @@ import {
   JobSeekerSelfieSavedEvent,
 } from './job-seeker-flow-events';
 import { PAID_WAITING_ID } from './job-seeker.status';
+import { linkTakesPayment } from './registration-journey';
 import { calculateAge } from './job-seeker.validator';
 
 /** The new automatic messages of the job seeker order (rev 211); texts in whatsapp-templates.ts. */
@@ -32,6 +33,8 @@ export const FLOW_TEMPLATES = {
   detailsSaved: 'js_steps_left_pay',
   paymentReceived: 'payment_received_id_left',
   guaranteeStarted: 'guarantee_started',
+  /** Owner, 20 Dec 2026: free registration done (consent, selfie, ID check) on a registration-only link, not paid. */
+  registrationSuccessful: 'registration_successful',
   idFailed: 'id_check_failed_refund',
   reminder: 'id_check_reminder',
 } as const;
@@ -130,7 +133,7 @@ export class JobSeekerFlowService implements OnModuleInit {
   /** A fresh registration link that resumes at his first unfinished step (the earlier one keeps working). */
   private async continueLink(jobSeekerId: string, issuedTo: string): Promise<string | null> {
     if (!this.consentLinks) return null;
-    const issued = await this.consentLinks.createLink(jobSeekerId, { sms: false, revokeOthers: false, issuedTo });
+    const issued = await this.consentLinks.createLink(jobSeekerId, { sms: false, revokeOthers: false, issuedTo, registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(jobSeekerId) });
     return publicPageLink('registration', issued.token);
   }
 
@@ -273,7 +276,10 @@ export class JobSeekerFlowService implements OnModuleInit {
    */
   async afterIdPassed(jobSeekerId: string, actor: { id: string; role: string } | null, now: Date, reason?: string): Promise<boolean> {
     const result = await this.prisma.$transaction((tx) => startGuaranteeIfReady(tx, jobSeekerId, actor?.id ?? null, now));
-    if (!result.started || !result.jobSeeker || !result.guaranteeStartsAt) return false;
+    if (!result.started || !result.jobSeeker || !result.guaranteeStartsAt) {
+      await this.sendRegistrationSuccessful(jobSeekerId);
+      return false;
+    }
     await this.audit?.log({
       actorId: actor?.id ?? 'system',
       action: 'job_seeker.guarantee_started',
@@ -286,6 +292,42 @@ export class JobSeekerFlowService implements OnModuleInit {
     });
     await this.sendGuaranteeStarted(result.jobSeeker, result.guaranteeStartsAt, null);
     return true;
+  }
+
+  /**
+   * Owner, 20 Dec 2026: the free registration is done — consent, selfie and the ID check — and he has not paid.
+   * One message, once: "your registration is successful, our team is finding a job for you". Only when his
+   * latest registration link is the free one (registration only): a field agent's link, which keeps the payment
+   * inside, is left as it was.
+   */
+  private async sendRegistrationSuccessful(jobSeekerId: string): Promise<void> {
+    try {
+      const seeker = await this.prisma.jobSeeker.findUnique({
+        where: { id: jobSeekerId },
+        select: { id: true, name: true, code: true, photoStoragePath: true, paymentReceivedAt: true, anonymisedAt: true },
+      });
+      if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt || !seeker.photoStoragePath) return;
+      const [latestLink, consentDone, passed] = await Promise.all([
+        this.prisma.publicLink.findFirst({
+          where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id },
+          orderBy: { createdAt: 'desc' },
+          select: { metadata: true },
+        }),
+        this.consents ? this.consents.hasAllRequired('job_seeker', seeker.id) : Promise.resolve(false),
+        this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id, status: 'verified', nameMatches: true, isAdult: true }, select: { id: true } }),
+      ]);
+      if (!latestLink || linkTakesPayment(latestLink.metadata) || !consentDone || !passed) return;
+      if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null)) return;
+      await this.messaging.sendPreferWhatsApp({
+        template: FLOW_TEMPLATES.registrationSuccessful,
+        subjectType: 'job_seeker',
+        subjectId: seeker.id,
+        variables: { firstName: firstName(seeker.name), code: seeker.code },
+        contactAttempt: false,
+      });
+    } catch (error) {
+      this.logger.warn(`"Registration successful" message not sent: ${(error as Error).message}`);
+    }
   }
 
   private async sendGuaranteeStarted(seeker: { id: string; name: string }, startsAt: Date, relatedPaymentId: string | null): Promise<void> {
@@ -336,7 +378,7 @@ export class JobSeekerFlowService implements OnModuleInit {
     let reason: string | null = 'no_link_service';
     if (this.consentLinks) {
       try {
-        const sent = await this.consentLinks.createLink(event.subjectId, { issuedTo: 'another_id_requested', channel: 'whatsapp' });
+        const sent = await this.consentLinks.createLink(event.subjectId, { issuedTo: 'another_id_requested', channel: 'whatsapp', registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(event.subjectId) });
         status = sent.sentBy ? 'sent' : 'skipped';
         reason = sent.sentBy ? 'registration_link' : 'not_sent';
       } catch (error) {
@@ -442,8 +484,8 @@ export class JobSeekerFlowService implements OnModuleInit {
    * stage he is at, once each, between 9 AM and 9 PM (quiet hours as every reminder):
    *
    * | Stage                                   | Message                                                     |
-   * | details saved, consent and selfie left  | js_steps_left_details: "3 more steps: consent and selfie, pay, ID" |
-   * | consent and selfie done, not paid       | js_steps_left_pay: "2 steps left: pay, check your ID" (+ refund line) |
+   * | details saved, consent and selfie left  | nothing since 20 Dec 2026 (was js_steps_left_details)       |
+   * | consent and selfie done, not paid       | nothing since 20 Dec 2026 (was js_steps_left_pay)           |
    * | paid, ID check not passed               | payment_received_id_left: "only your ID check is left"      |
    * | ID passed (30 days started)             | guarantee_started, at once (afterIdPassed)                  |
    *
@@ -460,36 +502,9 @@ export class JobSeekerFlowService implements OnModuleInit {
       const last = await jobSeekerLastActivityAt(this.prisma, seeker);
       return Boolean(last && last.getTime() >= since.getTime() && now.getTime() - last.getTime() >= PROGRESS_IDLE_MS);
     };
-    // Unpaid: anyone with a registration moving in the last day (made, selfie, a link, the app).
-    const [created, selfies, links, appUsers] = await Promise.all([
-      this.prisma.jobSeeker.findMany({ where: { paymentReceivedAt: null, anonymisedAt: null, createdAt: { gte: since } }, select: { id: true }, orderBy: { createdAt: 'asc' }, take: 500 }),
-      this.prisma.jobSeeker.findMany({ where: { paymentReceivedAt: null, anonymisedAt: null, photoTakenAt: { gte: since } }, select: { id: true }, orderBy: { photoTakenAt: 'asc' }, take: 500 }),
-      this.prisma.publicLink.findMany({ where: { purpose: 'registration', subjectType: 'job_seeker', createdAt: { gte: since } }, select: { subjectId: true }, take: 1000 }),
-      this.prisma.customerProfile.findMany({ where: { jobSeekerId: { not: null }, status: 'active', account: { lastSeenAt: { gte: since } } }, select: { jobSeekerId: true }, take: 1000 }),
-    ]);
-    const unpaidIds = new Set<string>([
-      ...created.map((r) => r.id),
-      ...selfies.map((r) => r.id),
-      ...links.map((r) => r.subjectId),
-      ...appUsers.map((r) => r.jobSeekerId).filter((id): id is string => Boolean(id)),
-    ]);
-    for (const id of unpaidIds) {
-      try {
-        const seeker = await this.prisma.jobSeeker.findUnique({
-          where: { id },
-          select: { id: true, createdAt: true, photoTakenAt: true, paymentReceivedAt: true, anonymisedAt: true },
-        });
-        if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt) continue;
-        if (!(await idle(seeker))) continue;
-        const consentDone = this.consents ? await this.consents.hasAllRequired('job_seeker', seeker.id) : false;
-        const ok = seeker.photoTakenAt && consentDone
-          ? await this.afterSelfie({ jobSeekerId: seeker.id, now })
-          : await this.afterDetailsSaved({ jobSeekerId: seeker.id, now });
-        if (ok) sent += 1;
-      } catch (error) {
-        this.logger.warn(`Steps-left reminder for ${id} failed: ${(error as Error).message}`);
-      }
-    }
+    // Owner, 20 Dec 2026 ("stop the steps left"): no automatic "steps left" message before payment any more
+    // (js_steps_left_details / js_steps_left_pay asked for the ₹499). Registration is free; the agent sends the
+    // payment link by hand when a job is found. Only the paid-but-ID-left message below still goes.
     const paid = await this.prisma.jobSeeker.findMany({
       where: { status: PAID_WAITING_ID, guaranteeStartsAt: null, anonymisedAt: null, paymentReceivedAt: { gte: since } },
       select: { id: true, createdAt: true, photoTakenAt: true, paymentReceivedAt: true },

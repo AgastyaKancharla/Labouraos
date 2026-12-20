@@ -206,95 +206,31 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
   const sent = (id: string, template: string) =>
     prisma.messageLog.count({ where: { subjectId: id, template, status: { notIn: ['failed', 'blocked'] } } });
 
-  it('owner, 10 Dec 2026: after 7 minutes of nothing, ONE "what is done, what is left" message per stage (consent and selfie are one step)', async () => {
+  it('owner, 20 Dec 2026 ("stop the steps left"): no automatic "steps left" message before payment, at any stage', async () => {
     const daytime = new Date();
     daytime.setUTCHours(6, 0, 0, 0); // 11:30 AM IST, outside the quiet hours
     const idle = new Date(daytime.getTime() + 30 * 60 * 1000);
     const minutesAgo = (n: number) => new Date(idle.getTime() - n * 60 * 1000);
 
-    // Details saved, a registration link sent to him, nothing else yet.
+    // Details saved with a link; consent given; consent and selfie done — all idle for 30 minutes.
     const details = await seeker();
     await app.get(ConsentLinkService).createLink(details.id, { sms: false });
-    await quietSince(details.id, minutesAgo(6));
-    await flow.sendProgressReminders(idle);
-    expect(await sent(details.id, 'js_steps_left_details')).toBe(0); // 6 minutes: still on his way
-    await quietSince(details.id, minutesAgo(8));
-    await flow.sendProgressReminders(idle);
-    await flow.sendProgressReminders(idle);
-    const rows = await prisma.messageLog.findMany({ where: { subjectId: details.id, template: 'js_steps_left_details', status: { not: 'failed' } } });
-    expect(rows).toHaveLength(1); // 8 minutes: once, never twice
-    expect(rows[0]).toMatchObject({ relatedType: 'registration_step', relatedId: 'consent' });
-
-    // Consent given, no selfie yet: still "3 more steps" (the consent step is consent AND selfie).
+    await quietSince(details.id, minutesAgo(30));
     const consented = await seeker();
-    await app.get(ConsentLinkService).createLink(consented.id, { sms: false });
+    await app.get(ConsentLinkService).createLink(consented.id, { sms: false, registrationOnly: true });
     await consentAll(consented.id);
-    await quietSince(consented.id, minutesAgo(8));
-    await flow.sendProgressReminders(idle);
-    expect(await sent(consented.id, 'js_steps_left_details')).toBe(1);
-    expect(await sent(consented.id, 'js_steps_left_pay')).toBe(0);
-
-    // Consent and selfie done, not paid: "2 steps left: pay, check your ID", once.
+    await quietSince(consented.id, minutesAgo(30));
     const ready = await seeker();
     await consentAll(ready.id);
-    await prisma.jobSeeker.update({ where: { id: ready.id }, data: { photoTakenAt: idle } });
-    await quietSince(ready.id, minutesAgo(8));
-    await flow.sendProgressReminders(idle);
-    await flow.sendProgressReminders(idle);
-    expect(await sent(ready.id, 'js_steps_left_pay')).toBe(1);
-    expect(await sent(ready.id, 'js_steps_left_details')).toBe(0);
-    expect(await prisma.publicLink.count({ where: { subjectId: ready.id, purpose: 'registration' } })).toBe(1);
+    await prisma.jobSeeker.update({ where: { id: ready.id }, data: { photoTakenAt: minutesAgo(30) } });
+    await quietSince(ready.id, minutesAgo(30));
 
-    // An agent's lead with no link and no app sign-up is not "registering": nothing.
-    const lead = await seeker();
-    await quietSince(lead.id, minutesAgo(30));
     await flow.sendProgressReminders(idle);
-    expect(await sent(lead.id, 'js_steps_left_details')).toBe(0);
-  });
-
-  it('"is the app open?": a sign of him in the app or on his link page in the last 7 minutes holds the message back', async () => {
-    const daytime = new Date();
-    daytime.setUTCHours(6, 0, 0, 0);
-    const idle = new Date(daytime.getTime() + 60 * 60 * 1000);
-    const minutesAgo = (n: number) => new Date(idle.getTime() - n * 60 * 1000);
-
-    // App sign-up with the contact-me tick: his account was seen 3 minutes ago, so nothing yet.
-    const inApp = await seeker();
-    const account = await prisma.customerAccount.create({
-      data: { phone: `+9195${stamp.slice(-6)}${String(seq).padStart(2, '0')}`, phoneVerifiedAt: minutesAgo(40), createdVia: 'phone', contactMeConsent: true, lastSeenAt: minutesAgo(3) },
-    });
-    await prisma.customerProfile.create({ data: { accountId: account.id, kind: 'job_seeker', jobSeekerId: inApp.id, linkedVia: 'self_registered' } });
-    await quietSince(inApp.id, minutesAgo(40));
     await flow.sendProgressReminders(idle);
-    expect(await sent(inApp.id, 'js_steps_left_details')).toBe(0);
-    // He closes the app: 8 minutes later the message goes.
-    await prisma.customerAccount.update({ where: { id: account.id }, data: { lastSeenAt: minutesAgo(8) } });
-    await flow.sendProgressReminders(idle);
-    expect(await sent(inApp.id, 'js_steps_left_details')).toBe(1);
-
-    // Without the contact-me tick an app sign-up gets no WhatsApp at all.
-    const noTick = await seeker();
-    const quiet = await prisma.customerAccount.create({
-      data: { phone: `+9194${stamp.slice(-6)}${String(seq).padStart(2, '0')}`, phoneVerifiedAt: minutesAgo(40), createdVia: 'phone', contactMeConsent: false, lastSeenAt: minutesAgo(30) },
-    });
-    await prisma.customerProfile.create({ data: { accountId: quiet.id, kind: 'job_seeker', jobSeekerId: noTick.id, linkedVia: 'self_registered' } });
-    await quietSince(noTick.id, minutesAgo(30));
-    await flow.sendProgressReminders(idle);
-    expect(await sent(noTick.id, 'js_steps_left_details')).toBe(0);
-
-    // On his registration page 2 minutes ago (a link request): nothing; 9 minutes ago: the message.
-    const onLink = await seeker();
-    await app.get(ConsentLinkService).createLink(onLink.id, { sms: false });
-    await quietSince(onLink.id, minutesAgo(30));
-    await prisma.publicLink.updateMany({ where: { subjectId: onLink.id }, data: { lastSeenAt: minutesAgo(2) } });
-    await flow.sendProgressReminders(idle);
-    expect(await sent(onLink.id, 'js_steps_left_details')).toBe(0);
-    await prisma.publicLink.updateMany({ where: { subjectId: onLink.id }, data: { lastSeenAt: minutesAgo(9) } });
-    await flow.sendProgressReminders(idle);
-    expect(await sent(onLink.id, 'js_steps_left_details')).toBe(1);
-
-    await prisma.customerProfile.deleteMany({ where: { accountId: { in: [account.id, quiet.id] } } });
-    await prisma.customerAccount.deleteMany({ where: { id: { in: [account.id, quiet.id] } } });
+    for (const s of [details, consented, ready]) {
+      expect(await sent(s.id, 'js_steps_left_details')).toBe(0);
+      expect(await sent(s.id, 'js_steps_left_pay')).toBe(0);
+    }
   });
 
   it('paid, ID not passed: "payment received, only your ID check is left" goes only after 7 idle minutes, once, by day', async () => {

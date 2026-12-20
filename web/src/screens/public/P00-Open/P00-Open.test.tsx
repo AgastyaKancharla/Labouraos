@@ -126,4 +126,13 @@ describe('P00-Open / P02r-Resume', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send code to ******2345' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many codes have been asked for');
   });
+
+  it('owner, 20 Dec 2026: the free registration link shows 3 steps and no payment', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...locked, paymentOnLink: false, progress: { consent: true, selfie: false, payment: false, idCheck: false } } });
+    render();
+    expect(await screen.findByText("1 of 3 steps done. You won't be asked again.")).toBeInTheDocument();
+    expect(screen.getByText('3. Check your ID')).toBeInTheDocument();
+    expect(screen.queryByText('3. Pay ₹499')).not.toBeInTheDocument();
+    expect(screen.queryByText(/₹499/)).not.toBeInTheDocument();
+  });
 });

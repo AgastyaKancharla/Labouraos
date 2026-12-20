@@ -282,6 +282,8 @@ export interface LinkSendExtras {
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
+import { calculateAge } from '../job-seeker/job-seeker.validator';
+import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
   private readonly processingTokens = new Set<string>();
@@ -405,7 +407,12 @@ export class ConsentLinkService {
     }
   }
 
-  async createLink(jobSeekerId: string, options: { sms?: boolean; issuedTo?: string; revokeOthers?: boolean; channel?: LinkSendChannel } & LinkSendExtras = {}) {
+  /**
+   * registrationOnly (owner, 20 Dec 2026): the free registration link from the call centre — consent, selfie and
+   * ID check, no payment. Without it the link keeps the payment inside (field agents, the customer app, and the
+   * payment link an agent sends by hand: createPaymentLink).
+   */
+  async createLink(jobSeekerId: string, options: { sms?: boolean; issuedTo?: string; revokeOthers?: boolean; channel?: LinkSendChannel; registrationOnly?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
     });
@@ -424,7 +431,7 @@ export class ConsentLinkService {
     const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}) },
+      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
@@ -451,6 +458,48 @@ export class ConsentLinkService {
   }
 
   /**
+   * Owner, 20 Dec 2026: a link the software sends by itself (a reminder, a nudge, a fresh link after another ID was
+   * asked for) is of the same kind as the person's latest registration link: a field agent's link keeps the payment
+   * inside, the call centre's stays free. No earlier link: free.
+   */
+  async latestLinkIsRegistrationOnly(jobSeekerId: string): Promise<boolean> {
+    const latest = await this.prisma.publicLink.findFirst({
+      where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: jobSeekerId },
+      orderBy: { createdAt: 'desc' },
+      select: { metadata: true },
+    });
+    return latest ? !linkTakesPayment(latest.metadata) : true;
+  }
+
+  /**
+   * Owner, 20 Dec 2026: "Send payment link" — the agent sends it by hand when a job is found for him. It is the
+   * registration link with the payment inside: it opens straight at the ₹499 (his terms and the UPI page), since
+   * consent and the selfie are already done; an ID check still to do comes after the payment, as before.
+   * Refused until consent and the selfie are done, once he has paid, while his trade has no salary floor, and for
+   * someone under 18.
+   */
+  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel } & LinkSendExtras = {}) {
+    const seeker = await this.prisma.jobSeeker.findUnique({
+      where: { id: jobSeekerId },
+      select: { id: true, photoStoragePath: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
+    });
+    if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+    if (seeker.paymentReceivedAt) throw new ConflictException({ message: 'He has already paid: no payment link is needed.', reason: 'already_paid' });
+    const consented = await this.consentService.hasAllRequired('job_seeker', seeker.id);
+    if (!consented || !seeker.photoStoragePath) {
+      throw new ConflictException({ message: 'Consent and the selfie are not done yet: send the registration link first.', reason: 'registration_not_done' });
+    }
+    if (seeker.guaranteeFloorPaise === null) {
+      throw new ConflictException({ message: 'His trade is new and has no salary floor yet: the payment link can go once the trade is added to the list.', reason: 'waiting_for_trade' });
+    }
+    const policy = await this.pricingService.current();
+    if (seeker.dateOfBirth && calculateAge(seeker.dateOfBirth, this.clock.now()) < policy.adultMinimumAge) {
+      throw new ConflictException({ message: 'He is under 18: registration stops before any payment.', reason: 'under_18' });
+    }
+    return this.createLink(seeker.id, { ...options, issuedTo: 'payment_link' });
+  }
+
+  /**
    * 4 Dec 2026 (live test): a Team Lead (own team), a Manager (own tree) or the CEO may send the
    * terms link to someone on older terms — the same link and route as the agents' "Send terms link"
    * (POST /consent/links), audited. Rev 211 still holds for every other link: only agents send
@@ -464,7 +513,7 @@ export class ConsentLinkService {
     if (!status.needsReconsent) {
       throw new ForbiddenException('Team Leads, Managers and the CEO send only the terms link, to someone who accepted older terms. Other links are sent by the agents.');
     }
-    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id });
+    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id, registrationOnly: true });
     await this.auditService.log({
       actorId: actor.id,
       action: 'job_seeker.terms_link_sent',

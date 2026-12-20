@@ -81,4 +81,25 @@ describe('P02b-Paid', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue to the ID check' }));
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
+
+  it('owner, 20 Dec 2026: the free registration link ends with "registration successful", no payment asked', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: openStatus({ currentStep: 'complete', steps: { ...steps, payment: false }, paymentOnLink: false, registered: true }),
+    });
+    render();
+    expect(await screen.findByText('Your registration is successful')).toBeInTheDocument();
+    expect(screen.getByText(/Our team is now finding a job for you/)).toBeInTheDocument();
+    expect(screen.queryByText('Paid — confirming.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/₹499/)).not.toBeInTheDocument();
+  });
+
+  it('owner, 20 Dec 2026: the same, reopened without the code', async () => {
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: { otpRequired: true, maskedPhone: '******0001', language: 'en', registrationComplete: false, paymentConfirmed: false, paymentOnLink: false, registered: true },
+    });
+    render();
+    expect(await screen.findByText('Your registration is successful')).toBeInTheDocument();
+    expect(screen.queryByText('Paid — confirming.')).not.toBeInTheDocument();
+  });
 });

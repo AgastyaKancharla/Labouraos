@@ -397,6 +397,14 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName', 'code', 'link', 'days'],
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
+  registration_successful: {
+    name: 'registration_successful',
+    label: 'Job seeker: registration successful (free registration, no payment yet)',
+    // Owner, 20 Dec 2026: the one message after the free registration link (consent, selfie, ID check).
+    text: 'Hi {{firstName}}, your Laboura registration {{code}} is successful. Our team is now finding a job for you and will contact you as soon as we find one. If you have any doubts or want an update, reply to this message on WhatsApp.',
+    variables: ['firstName', 'code'],
+    samples: { code: 'JS-00123' },
+  },
   guarantee_started: {
     name: 'guarantee_started',
     label: 'Job seeker: your 30 days have started',

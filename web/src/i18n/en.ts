@@ -23,6 +23,7 @@ import { reg21NovEn } from './reg21nov';
 import { visit22En } from './visit22';
 import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
+import { splitLinksEn } from './splitLinks';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { waReplySearchEn } from './waReplySearch';
@@ -815,6 +816,7 @@ export const en = {
   ...simpleLinksEn,
   ...bizAutoEn,
   ...journeyEn,
+  ...splitLinksEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,

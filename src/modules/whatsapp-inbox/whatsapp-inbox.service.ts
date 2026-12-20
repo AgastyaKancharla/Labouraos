@@ -1515,7 +1515,8 @@ export class WhatsAppInboxService {
       throw codedError(HttpStatus.TOO_MANY_REQUESTS, 'WHATSAPP_LINK_LIMIT', `At most ${WHATSAPP_LINKS_PER_DAY} links on WhatsApp a day for one person. Use Resend (SMS) or call them.`);
     }
     const extras = { channel: 'whatsapp' as const, sentByStaffId: staffId, ...(recipientPhone ? { recipientPhone } : {}) };
-    if (kind === 'registration') return (await this.consentLinks.createLink(subjectId, extras)).sentBy;
+    // Owner, 20 Dec 2026: the call centre's registration link is free (no payment inside); "Send payment link" is separate.
+    if (kind === 'registration') return (await this.consentLinks.createLink(subjectId, { ...extras, registrationOnly: true })).sentBy;
     if (kind === 'agreement') return (await this.consentLinks.createAgreementLink(subjectId, staffId, undefined, extras)).sentBy;
     return (await this.consentLinks.createReferralTermsLink(subjectId, staffId, undefined, extras)).sentBy;
   }
@@ -1547,7 +1548,10 @@ export class WhatsAppInboxService {
       // A fresh link by SMS; the earlier links keep working; not a contact attempt (hit rule).
       const fallback = { revokeOthers: false, contactAttempt: false, channel: 'sms' } as const;
       let sms: 'sms' | 'whatsapp' | null = null;
-      if (kind === 'registration') sms = (await this.consentLinks.createLink(row.subjectId, fallback)).sentBy;
+      if (kind === 'registration') {
+        // The SMS carries the same kind of link as the WhatsApp that failed: registration only, or with the payment.
+        sms = (await this.consentLinks.createLink(row.subjectId, { ...fallback, registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(row.subjectId) })).sentBy;
+      }
       else if (kind === 'agreement') sms = (await this.consentLinks.createAgreementLink(row.subjectId, staffId, undefined, { contactAttempt: false, channel: 'sms' })).sentBy;
       else sms = (await this.consentLinks.createReferralTermsLink(row.subjectId, staffId, undefined, fallback)).sentBy;
       if (!staffId) return;

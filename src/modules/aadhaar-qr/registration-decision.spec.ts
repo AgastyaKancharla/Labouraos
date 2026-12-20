@@ -35,6 +35,7 @@ describe('"Ask for another ID" follow-up (JobSeekerFlowService)', () => {
       staff: { findUnique: jest.fn(async () => ({ id: 'agent-1', role: 'call_agent', status: options.agentActive === false ? 'inactive' : 'active' })) },
     };
     const consentLinks = {
+      latestLinkIsRegistrationOnly: jest.fn(async () => true),
       createLink: jest.fn(async () => {
         if (options.blocked) throw new Error('do not call');
         return { sentBy: 'whatsapp' };
@@ -51,7 +52,7 @@ describe('"Ask for another ID" follow-up (JobSeekerFlowService)', () => {
   it('sends him his registration link again (existing consent_link message, WhatsApp first) and rings the agent', async () => {
     const { hooks, consentLinks, notifications } = flow();
     expect(await hooks.anotherIdRequested(event)).toEqual({ status: 'sent', reason: 'registration_link' });
-    expect(consentLinks.createLink).toHaveBeenCalledWith('js-1', { issuedTo: 'another_id_requested', channel: 'whatsapp' });
+    expect(consentLinks.createLink).toHaveBeenCalledWith('js-1', { issuedTo: 'another_id_requested', channel: 'whatsapp', registrationOnly: true });
     expect(notifications.open).toHaveBeenCalledWith(expect.objectContaining({ recipientStaffId: 'agent-1', kind: 'agent_reminder', subjectType: 'another_id_request', title: 'Ask Kavya for another ID' }), event.now);
   });
 
