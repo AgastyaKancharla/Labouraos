@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 55.
+Templates: 56.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -63,6 +63,7 @@ Templates: 55.
 | `id_check_reminder` | Utility | en | 3 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
+| `future_follow_up` | Utility | en | 2 |
 
 ## registration_done
 
@@ -1125,3 +1126,22 @@ No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Re
 | `{{amount}}` | Rs 499 |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## future_follow_up
+
+- **Name:** `future_follow_up`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Future: you asked us to contact you this month
+- **Notes:** NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.
+
+**Body**
+
+```text
+Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{month}}` | February |

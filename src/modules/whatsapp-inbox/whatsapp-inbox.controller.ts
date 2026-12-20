@@ -150,8 +150,8 @@ export class WhatsAppInboxController {
   @Post('conversations/:id/outcome')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  close(@Req() req: AuthRequest, @Param('id') id: string, @Body() body: { outcome?: unknown; note?: unknown }) {
-    return this.inbox.close(actorOf(req), id, body?.outcome, body?.note);
+  close(@Req() req: AuthRequest, @Param('id') id: string, @Body() body: { outcome?: unknown; note?: unknown; reasons?: unknown; reason?: unknown; followUpAt?: unknown; month?: unknown }) {
+    return this.inbox.close(actorOf(req), id, body?.outcome, body?.note, { reasons: body?.reasons, reason: body?.reason, followUpAt: body?.followUpAt, month: body?.month });
   }
 
   @Post('conversations/:id/link')

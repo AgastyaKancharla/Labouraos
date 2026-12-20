@@ -1,9 +1,12 @@
+import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { mapOldOutcome } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
   ForbiddenException,
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -86,6 +89,8 @@ export class ReferralLeadService {
     private readonly scope: ReportingScopeService,
     private readonly clock: WhatsAppInboxClock,
     private readonly inbox: WhatsAppInboxService,
+    // 21 Dec 2026: the outcome history; optional only for specs built by hand.
+    @Optional() private readonly contactOutcomes?: ContactOutcomeService,
   ) {}
 
   now(): Date {
@@ -380,6 +385,21 @@ export class ReferralLeadService {
       },
     });
     await closeAppLead(this.prisma, lead.customerLeadId, outcome, subject);
+    // Owner, 21 Dec 2026: the same history as every call and chat (old values mapped to the one list, nothing else changes).
+    const mapped = mapOldOutcome(outcome === 'no_answer_3_tries' ? 'busy' : outcome);
+    if (mapped && this.contactOutcomes) {
+      await this.contactOutcomes.write({
+        channel: 'partner_lead',
+        source: 'partner_link',
+        staffId: actor.id,
+        valid: this.contactOutcomes.legacyValid(mapped, { note: null }),
+        phone: lead.phone,
+        subjectType: subject?.type ?? null,
+        subjectId: subject?.id ?? null,
+        openedAt: lead.createdAt,
+        now,
+      });
+    }
     await this.inbox.leadHandled(lead.id, actor.id, 'closed', now);
     await this.audit.log({
       actorId: actor.id,

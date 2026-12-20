@@ -428,6 +428,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/telephony/callback-team-scope.spec.ts',
     proof: 'complete only their own or unassigned missed calls',
   },
+  'ContactOutcomeController.correct': {
+    reason: "ContactOutcomeService.correct: the agent changes only his own outcome on the day he recorded it; later only his Team Lead (own team), his Manager (own tree) or the CEO, with a reason; anyone else is 403.",
+    test: 'modules/contact-outcome/contact-outcome.e2e.spec.ts',
+    proof: "// correct: another team's Team Lead is refused",
+  },
   'InterviewController.recordCallReply': {
     reason: "The reply is recorded on the caller's own answered offer call (CallService.recordOutcome: maker only).",
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',

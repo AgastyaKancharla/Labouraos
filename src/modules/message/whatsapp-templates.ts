@@ -445,6 +445,15 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName', 'code', 'amount', 'days', 'link'],
     samples: { amount: 'Rs 499', code: 'JS-00123', days: '30' },
   },
+  // ---- Contact outcomes (owner, 21 Dec 2026): the outcome "Future" sends this once, on the 1st of the month the agent picked ----
+  future_follow_up: {
+    name: 'future_follow_up',
+    label: 'Future: you asked us to contact you this month',
+    text: 'Hi {{firstName}}, this is Laboura. You asked us to contact you in {{month}}. Reply here and we will help you continue.',
+    variables: ['firstName', 'month'],
+    samples: { month: 'February' },
+    notes: 'NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.',
+  },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;

@@ -34,6 +34,9 @@ import { RECORDING_LINK_TTL_SECONDS, RECORDING_STORAGE, RecordingStorage } from 
 import { testRecordingFor } from './test-recordings';
 import { CALL_ANNOUNCEMENT } from './call-announcement';
 import { CallClock } from './call-clock';
+import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { assertNoPendingOutcome } from '../contact-outcome/pending-outcome';
+import { mapOldOutcome, sameIstDay, toLegacyCallOutcome, validateOutcome, ValidOutcome } from '../contact-outcome/contact-outcomes';
 import { isAgentOutcome, isCallPurpose, NO_ANSWER_OUTCOMES, STOP_OUTCOMES } from './call-outcomes';
 import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-block';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -98,6 +101,8 @@ export class CallService {
     @Optional() private readonly missedCallMessage?: MissedCallMessageService,
     // 17 Dec 2026: a missed call is handed to an agent at once, not at the next sweep.
     @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
+    // 21 Dec 2026: the history of every outcome (ContactOutcome); optional only for specs built by hand.
+    @Optional() private readonly contactOutcomes?: ContactOutcomeService,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -580,6 +585,9 @@ export class CallService {
       throw new BadRequestException('purpose is not one of the allowed call purposes');
     }
 
+    // Owner, 21 Dec 2026: a call agent places no new call until he has picked the outcome of his last answered call.
+    await assertNoPendingOutcome(this.prisma, actor);
+
     const subject = await this.loadSubject(subjectType, subjectId);
     if (!subject) {
       throw new NotFoundException('The person or business to call was not found');
@@ -733,7 +741,61 @@ export class CallService {
     return Boolean(today.status && FIELD_CALLING_STATUSES.includes(today.status) && !today.logoutAt);
   }
 
+  /**
+   * Owner, 21 Dec 2026: the new outcome list (`outcome`, `reasons`, `note`, `followUpAt`, `month`; contact-outcomes.ts) or an
+   * old value (`agentOutcome`, still accepted). Either way the existing call logic runs on the matching old value and the
+   * result is also kept in the outcome history (ContactOutcome), for every answered call, with a record or not.
+   */
   async recordOutcome(
+    actor: CallActor,
+    id: string,
+    input: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string },
+  ) {
+    const now = this.clock.now();
+    let valid: ValidOutcome | null = null;
+    let legacy: { agentOutcome?: string; reason?: string; callbackAt?: string } = input;
+    if (input.outcome !== undefined && input.outcome !== null) {
+      valid = validateOutcome(input, now);
+      const text = [...valid.reasons, valid.note ? `${valid.reasons.length ? 'other: ' : ''}${valid.note}` : ''].filter(Boolean).join(', ');
+      legacy = {
+        agentOutcome: toLegacyCallOutcome(valid.outcome),
+        reason: text || undefined,
+        callbackAt: valid.outcome === 'call_back' && valid.followUpAt ? valid.followUpAt.toISOString() : undefined,
+      };
+    }
+    if (this.contactOutcomes) {
+      // An outcome is changed by its owner on the day he recorded it; after that only his Team Lead, Manager or the CEO (POST /contact-outcomes/:id/correct).
+      const earlier = await this.prisma.contactOutcome.findUnique({ where: { callRecordId: id }, select: { createdAt: true, staffId: true } });
+      if (earlier && earlier.staffId === actor.id && !sameIstDay(earlier.createdAt, now)) {
+        throw new ForbiddenException('You can change your own outcome only on the day you recorded it. Ask your Team Lead.');
+      }
+    }
+    const result = await this.recordOutcomeInner(actor, id, legacy);
+    if (!this.contactOutcomes) return result;
+    if (!valid) {
+      const mapped = mapOldOutcome(input.agentOutcome);
+      if (!mapped) return result; // an offer call's accepted / rejected offer: not in this list
+      const at = input.callbackAt ? new Date(input.callbackAt) : null;
+      valid = this.contactOutcomes.legacyValid(mapped, { followUpAt: at && !Number.isNaN(at.getTime()) ? at : null, note: input.reason ?? null });
+    }
+    const call = await this.prisma.callRecord.findUniqueOrThrow({ where: { id } });
+    const { channel, callbackTaskId } = await this.contactOutcomes.channelOfCall(call);
+    await this.contactOutcomes.write({
+      channel,
+      source: channel === 'missed_call' ? 'missed_call' : 'call',
+      staffId: actor.id,
+      valid,
+      phone: await this.contactOutcomes.phoneOfCall(call),
+      subjectType: call.subjectType,
+      subjectId: call.subjectId,
+      callRecordId: call.id,
+      callbackTaskId,
+      now,
+    });
+    return result;
+  }
+
+  private async recordOutcomeInner(
     actor: CallActor,
     id: string,
     input: { agentOutcome?: string; reason?: string; callbackAt?: string },

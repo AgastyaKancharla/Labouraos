@@ -5341,3 +5341,56 @@ model StaffInsuranceMember {
   @@unique([policyId, staffId])
   @@index([staffId])
 }
+
+/// 21 Dec 2026 (owner, "Contact outcomes"): the result of every contact an agent handled (an answered call, a missed
+/// call called back, a WhatsApp chat round, a partner lead). One row per call, per missed call and per chat round; a chat
+/// that continues next day is a new round. Rows are never overwritten by the next contact; a correction keeps what it
+/// replaced in `previous`. The phone is only a keyed hash (src/common/number-proof), never the number. No free text goes to
+/// the audit log. No relations on purpose (staff, calls and chats are plain ids).
+model ContactOutcome {
+  id                  String    @id @default(uuid())
+  /// phoneProofHash of the other person's number (null when the call has no number we can read).
+  phoneHash           String?
+  subjectType         String?
+  subjectId           String?
+  /// call, missed_call, whatsapp, partner_lead
+  channel             String
+  /// ad, missed_call, partner_link, walk_in_chat, app, call, other (what the chat or call already records)
+  source              String?
+  conversationId      String?
+  callRecordId        String?   @unique
+  callbackTaskId      String?
+  staffId             String
+  /// The closed list in src/modules/contact-outcome/contact-outcomes.ts.
+  outcome             String
+  /// not_interested: one or more of fee_too_high, found_job, no_job_area_trade, does_not_trust, just_enquiring, other
+  reasons             String[]  @default([])
+  /// Typed note (required, 3-200 characters, when the reason is "other"). Never in the audit log.
+  note                String?
+  /// call_back: the date and time to call back.
+  followUpAt          DateTime?
+  /// future: the month (YYYY-MM) the person appears in the agent's call list, on its 1st.
+  followUpMonth       String?
+  /// Chats: 1 for the first round, +1 each time the person wrote again after the chat was closed.
+  round               Int       @default(1)
+  /// Chats: when this round of the conversation started.
+  openedAt            DateTime?
+  /// The first message the person sent in this round (landed), for the funnel.
+  createdAt           DateTime  @default(now())
+  /// future: when the automatic WhatsApp `future_follow_up` went (once only), or when it was skipped (futureMessageStatus says why).
+  futureMessageAt     DateTime?
+  /// sent, skipped_blocked, skipped_under_18, skipped_no_number, skipped_not_configured, failed
+  futureMessageStatus String?
+  correctedAt         DateTime?
+  correctedByStaffId  String?
+  correctionReason    String?
+  /// What it was before the last correction: { outcome, reasons, followUpAt, followUpMonth, at, byStaffId }.
+  previous            Json?
+
+  @@unique([conversationId, round])
+  @@index([staffId, createdAt])
+  @@index([channel, createdAt])
+  @@index([phoneHash])
+  @@index([subjectType, subjectId])
+  @@index([createdAt])
+}
