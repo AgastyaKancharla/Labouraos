@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../test/utils';
 import ScorecardTargets from '../screens/ceo/C-ScorecardTargets';
-import { FullScorecard, MyScorecard, MyWeekCard, TeamScorecards, type AgentScorecard, type ScorecardMetric } from './Scorecards';
+import { FullScorecard, MyScorecard, MyWeekCard, TeamScorecards, type AgentScorecard, type Rag, type ScorecardMetric, type WeekColumn } from './Scorecards';
 
 const cell = (key: string, n: number, label: string, unit: ScorecardMetric['unit'], value: number | null, min: number | null, max: number | null, rag: ScorecardMetric['rag'], standing: ScorecardMetric['standing'] = 'behind'): ScorecardMetric => ({
   key, n, label, unit, better: 'higher', value, per: 'week', gate: false,
@@ -23,9 +23,9 @@ const agent = (extra: Partial<AgentScorecard> = {}): AgentScorecard => ({
   probation: { day: 3, of: 24, joinedOn: '2026-12-21', endsOn: '2027-01-16' }, pointsDetail: { value: 33, target: 80, onboardingCapped: false }, ...extra,
 });
 
-const week = (index: number, value: number | null, rag: ScorecardMetric['rag']) => ({
+const week = (index: number, value: number | null, rag: Rag): WeekColumn => ({
   period: `probation_w${index}`, index, label: `Week ${index}`, startYmd: `2026-12-${20 + index}`, endYmd: `2026-12-${25 + index}`, finished: index < 2, current: index === 2, points: index * 10, pointsTarget: 80, coaching: index === 1,
-  metrics: [{ key: 'chatsIn5', value, target: { min: 70, max: 70 }, standing: 'on_target' as const, rag }, { key: 'jobSeekersOnboarded', value: 5, target: null, standing: 'measure_only' as const, rag: null }, { key: 'quality', value: null, target: null, standing: 'no_data' as const, rag: null }],
+  metrics: [{ key: 'chatsIn5', value, target: { min: 70, max: 70 }, standing: 'on_target', rag }, { key: 'jobSeekersOnboarded', value: 5, target: null, standing: 'measure_only', rag: null }, { key: 'quality', value: null, target: null, standing: 'no_data', rag: null }],
 });
 
 describe('Call agent scorecard screens', () => {
