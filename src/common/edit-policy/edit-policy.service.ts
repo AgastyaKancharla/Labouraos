@@ -470,6 +470,13 @@ export class EditPolicyService {
         };
       }
 
+      // Owner, 20 Dec 2026: a call agent may change any vacancy during a call with the owner (salary, openings, shift),
+      // not only one he added. The owner confirms again by OTP after any change past the draft (M2), and a vacancy
+      // with money involved stays locked (above). Field agents keep the creator rule.
+      if (actor.role === 'call_agent' && entityType === 'vacancy') {
+        return { allowed: true, isMoneyInvolved: false };
+      }
+
       const creatorId = await this.getCreatorStaffId(entityType, record);
       if (!creatorId || creatorId.startsWith('customer:')) {
         // Self-registered in the customer app: no agent created it, so it does

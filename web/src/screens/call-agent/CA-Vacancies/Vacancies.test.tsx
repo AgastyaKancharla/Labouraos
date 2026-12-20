@@ -155,4 +155,35 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveTextContent('5 fit · 2 shown · 1 interview · 0 of 3 filled');
   });
+
+  it('owner, 20 Dec 2026: a call agent changes a vacancy on the call; the owner must confirm again', async () => {
+    signInAs('call_agent');
+    const api = mockApi({
+      'GET /call-work/vacancies': board(),
+      'PATCH /vacancies/v1': { id: 'v1', headcount: 4, ownerMustConfirmAgain: true },
+    });
+    renderScreen(<Vacancies />, path);
+    await userEvent.click((await screen.findAllByTestId('vb-card'))[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Change this vacancy' }));
+    const form = screen.getByTestId('vb-edit');
+    const openings = within(form).getByLabelText('Openings');
+    await userEvent.clear(openings);
+    await userEvent.type(openings, '4');
+    const from = within(form).getByLabelText('Salary from (₹)');
+    await userEvent.clear(from);
+    await userEvent.type(from, '16000');
+    await userEvent.type(within(form).getByLabelText('Why it changed'), 'Owner needs one more cook');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save change' }));
+    await waitFor(() => expect(api.calls('PATCH /vacancies/v1')[0]?.body).toEqual({ headcount: 4, salaryMinPaise: 1600000, reason: 'Owner needs one more cook' }));
+    expect(await screen.findByTestId('vb-edit-saved')).toHaveTextContent('The owner must confirm the new details again by OTP');
+  });
+
+  it('the Team Lead does not get the change form (call agents only)', async () => {
+    signInAs('team_lead');
+    mockApi({ 'GET /call-work/vacancies': board() });
+    renderScreen(<Vacancies />, { portal: 'team-lead' as const, path: '/team-lead/vacancies/open' });
+    await userEvent.click((await screen.findAllByTestId('vb-card'))[0]!);
+    expect(await screen.findByTestId('vb-panel')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change this vacancy' })).not.toBeInTheDocument();
+  });
 });

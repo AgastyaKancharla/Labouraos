@@ -17,6 +17,7 @@ import { VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { useVacancyBoard, type BoardVacancy } from './api';
 import { useAddToCall } from '../../../phone/addToCall';
 import { VacancyTabs } from './VacancyTabs';
+import { EditVacancy } from './EditVacancy';
 import '../_lib/console.css';
 import './vacancies.css';
 
@@ -216,6 +217,12 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
   // Owner, 19 Dec 2026: during a call with a job seeker, add this vacancy's business so all three talk.
   const addToCall = useAddToCall();
   const portal = usePortal();
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState<null | 'confirm_again' | 'saved'>(null);
+  useEffect(() => {
+    setEditing(false);
+    setSaved(null);
+  }, [v?.id]);
   if (!v) return null;
   const rows: Array<[MessageKey, string | null]> = [
     ['vb.panel.salary', salaryText(v, t)],
@@ -285,6 +292,20 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
             </div>
           ))}
         </dl>
+        {callAgent && (
+          <div className="lb-vb-panel__edit">
+            {saved && (
+              <p className="ok" role="status" data-testid="vb-edit-saved">
+                {saved === 'confirm_again' ? 'Saved. The owner must confirm the new details again by OTP: the vacancy waits for him until then.' : 'Saved.'}
+              </p>
+            )}
+            {editing ? (
+              <EditVacancy v={v} onDone={(again) => { setEditing(false); setSaved(again ? 'confirm_again' : 'saved'); }} />
+            ) : (
+              <Button variant="secondary" onClick={() => setEditing(true)}>Change this vacancy</Button>
+            )}
+          </div>
+        )}
         {!callAgent ? null : lane === 'matchmaker' ? (
           <p className="sub">{t('vb.book.matchmaker')}</p>
         ) : (

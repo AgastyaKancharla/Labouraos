@@ -136,3 +136,8 @@
   padding-top: 6px;
   margin-top: 2px;
 }
+
+/* Owner, 20 Dec 2026: a call agent changes a vacancy during the call with the owner. */
+.lb-vb-panel__edit { margin: 12px 0; display: grid; gap: 8px; }
+.lb-vb-edit { display: grid; gap: 10px; border: 1px solid var(--line, #e3e7ef); border-radius: 12px; padding: 12px; }
+.lb-vb-edit__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
