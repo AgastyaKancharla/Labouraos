@@ -20,7 +20,7 @@ import { playMessageSound, readSoundEnabled, unlockAudio, writeSoundEnabled } fr
  *  - a browser notification (permission granted only), one per chat (tag = conversation), whose click
  *    opens that chat; not shown while the agent is looking at that very chat;
  *  - a toast with an Open button while the tab is visible and the agent is on another chat.
- * The browser tab title gets "(N) " in front, N = unread messages from GET /whatsapp/unread (30 s poll,
+ * The browser tab title gets "(N) " in front, N = chats with unread messages (people, not messages) from GET /whatsapp/unread (30 s poll,
  * refreshed on every WhatsApp event); where the server has no such endpoint yet, nothing changes.
  *
  * Mounted once by AppShell for call agents, Team Leads, Managers and the CEO.
@@ -109,7 +109,7 @@ function ActiveAlerts({ children }: { children: ReactNode }) {
     retry: false,
     staleTime: 10_000,
   });
-  const unreadMessages = typeof unread.data?.messages === 'number' && unread.data.messages > 0 ? unread.data.messages : 0;
+  const unreadMessages = typeof unread.data?.conversations === 'number' && unread.data.conversations > 0 ? unread.data.conversations : 0;
   useTabTitlePrefix(unreadMessages);
 
   // Audio stays locked until the first click or key press.

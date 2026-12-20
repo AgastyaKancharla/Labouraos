@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { RegistrationHostProvider } from '../_registration/RegistrationHost';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import RegisterJobSeeker from './index';
 import { createBody, EMPTY_FORM, hasDriverTrade, profileBody, validate, type JobSeekerForm } from './payload';
@@ -159,6 +160,29 @@ describe('Register a job seeker (CA08)', () => {
     expect(api.calls('PATCH /job-seekers/js-uuid/profile')[0].body).not.toHaveProperty('ownVehicle');
     expect(api.calls('PATCH /job-seekers/js-uuid/profile')[0].body).not.toHaveProperty('policeVerified');
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(sessionStorage.getItem('laboura.draft.job-seeker.staff-ca')).toBeNull();
+  });
+
+  it('21 Dec 2026: inside the WhatsApp side panel (a host) a save tells the host and stays; no page change', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const api = mockApi(routes({ 'POST /job-seekers': { id: 'js-uuid', code: 'JS-01042' }, 'PATCH /job-seekers/js-uuid/profile': { id: 'js-uuid' } }));
+    signInAs('call_agent');
+    seedDraft(filled);
+    renderScreen(
+      <RegistrationHostProvider value={{ embedded: true, onSaved }}>
+        <RegisterJobSeeker />
+      </RegistrationHostProvider>,
+      { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW },
+    );
+    expect(await screen.findByText(/Draft restored/)).toBeInTheDocument();
+    expect(document.querySelector('.reg.reg--embedded')).not.toBeNull();
+    expect(document.querySelector('.lb-topbar__back')).toBeNull();
+    await verifyMobile(user);
+    await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ kind: 'job_seeker', id: 'js-uuid', code: 'JS-01042' }));
+    expect(api.calls('POST /job-seekers')).toHaveLength(1);
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('laboura.draft.job-seeker.staff-ca')).toBeNull();
   });
 

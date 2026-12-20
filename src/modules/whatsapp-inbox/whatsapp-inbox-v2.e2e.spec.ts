@@ -329,6 +329,24 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     expect(senior.body.conversations).toBeGreaterThanOrEqual(after.body.conversations);
   });
 
+  it('unread counts people: 3 messages from one number and 1 from another are 2 conversations and 4 messages; a call agent counts only his own chats; a senior counts the scope', async () => {
+    const get = async (s: S) => (await api().get('/whatsapp/unread').set('Authorization', bearer(s)).expect(200)).body as { conversations: number; messages: number };
+    const [aBefore, bBefore, tlBefore] = [await get(agentA), await get(agentB), await get(tl)];
+    const one = newPhone();
+    const two = newPhone();
+    await deliver(one, [text('first'), text('second'), text('third')]).expect(200);
+    await deliver(two, [text('only one')]).expect(200);
+    const aAfter = await get(agentA);
+    expect(aAfter.conversations - aBefore.conversations).toBe(2);
+    expect(aAfter.messages - aBefore.messages).toBe(4);
+    // Agent B has no share of these chats (only agent A is on shift).
+    expect(await get(agentB)).toEqual(bBefore);
+    // The team lead's scope covers agent A's chats.
+    const tlAfter = await get(tl);
+    expect(tlAfter.conversations - tlBefore.conversations).toBe(2);
+    expect(tlAfter.messages - tlBefore.messages).toBe(4);
+  });
+
   it('typing: the assigned agent only, and at most once per 20 seconds per chat', async () => {
     const mark = provider.readMarks.length;
     await api().post(`/whatsapp/conversations/${ids.first}/typing`).set('Authorization', bearer(agentA)).expect(200, { ok: true });
