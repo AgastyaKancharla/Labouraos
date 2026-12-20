@@ -78,7 +78,6 @@ export function BusinessSteps({ businessId, showMoney = true, footer }: { busine
   };
 
   const plan = f?.plan ?? 'starter';
-  const upfrontDue = f ? (f.upfrontDue ?? (f.required && plan !== 'full_at_selection' && !f.paid)) : false;
   const feeText = showMoney ? formatINR(f?.firstHireFeePaise ?? 49900) : 'First-hire payment';
   const percent = f?.laterHireFeePercent ?? 15;
 
@@ -90,13 +89,13 @@ export function BusinessSteps({ businessId, showMoney = true, footer }: { busine
       payment = { state: 'done', detail: showMoney ? `${feeText} paid` : 'First-hire payment received' };
     } else if (opened && j?.current === 'pay') {
       payment = { state: 'opened', detail: onPageNow ? 'He is on this step now' : 'Opened, not finished' };
+    } else if (!f.agreementSigned) {
+      // `required` is set only when agreement 1.3 is signed, so before signing it says nothing yet.
+      payment = { state: 'not_started', detail: 'Not paid · the owner signs first' };
     } else if (!f.required) {
       payment = { state: 'not_started', detail: 'Not asked · earlier agreement' };
     } else {
-      payment = {
-        state: 'not_started',
-        detail: upfrontDue && !f.agreementSigned ? 'Not paid · the owner signs first' : 'Not paid · send the payment link after signing',
-      };
+      payment = { state: 'not_started', detail: 'Not paid · send the payment link after signing' };
     }
   }
 
