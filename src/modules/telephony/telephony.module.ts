@@ -1,3 +1,4 @@
+import { ContactOutcomeModule } from '../contact-outcome/contact-outcome.module';
 import { Module } from '@nestjs/common';
 import { LiveModule } from '../../common/live/live.module';
 import { TelephonyController } from './telephony.controller';
@@ -28,7 +29,7 @@ function gated(real: TelephonyProvider, prisma: PrismaService): TelephonyProvide
 }
 
 @Module({
-  imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule, MessageModule],
+  imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule, MessageModule, ContactOutcomeModule],
   controllers: [TelephonyController, TeleCmiAgentsController],
   providers: [
     {

@@ -1,3 +1,4 @@
+import { withoutPendingOutcome } from '../contact-outcome/pending-outcome';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -159,7 +160,8 @@ export class MissedCallAssigner {
     // Owner, 20 Dec 2026 (replaces 17 Dec "with nobody logged in, still in turn to an active call agent"): only agents
     // working now; nobody working → the missed calls wait in the pile for the morning.
     const policy = await this.pricing.current();
-    const onShift = await workingCallAgents(this.prisma, now, policy, { ready: true });
+    // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
+    const onShift = await withoutPendingOutcome(this.prisma, await workingCallAgents(this.prisma, now, policy, { ready: true }));
     if (onShift.length === 0) return 0;
     // The morning share-out: until the company shift start + 45 minutes, each agent takes at most his share.
     const morning = now.getTime() < shiftStartOn(now, shiftFor(null, policy)).getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;

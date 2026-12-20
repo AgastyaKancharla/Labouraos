@@ -41,7 +41,7 @@ type Tab = 'open' | 'closed' | 'leads';
 /** The chips above the list: the server filters; "closed" is the closed list and "leads" the partner leads tab. */
 type Chip = ListFilter | 'closed' | 'leads';
 
-const LIST_FILTERS: readonly ListFilter[] = ['all', 'unread', 'waiting', 'mine', 'unassigned', 'job', 'staff', 'replied', 'not_replied'];
+const LIST_FILTERS: readonly ListFilter[] = ['all', 'unread', 'waiting', 'mine', 'unassigned', 'job', 'staff', 'replied', 'not_replied', 'no_reply_48h'];
 
 /** The text typed in the search box, settled for 300 ms before it goes to the server. */
 function useDebounced(value: string, ms: number): string {
@@ -103,8 +103,8 @@ export default function WhatsAppTab() {
     else select({ tab: 'open', f: next, c: null });
   };
   const chips: readonly Chip[] = senior
-    ? ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'mine', 'unassigned', 'closed', 'leads']
-    : ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'closed', 'leads'];
+    ? ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'no_reply_48h', 'mine', 'unassigned', 'closed', 'leads']
+    : ['all', 'unread', 'waiting', 'job', 'staff', 'replied', 'not_replied', 'no_reply_48h', 'closed', 'leads'];
 
   const [search, setSearch] = useState('');
   const settled = useDebounced(search.trim(), 300);
@@ -218,6 +218,7 @@ function ChatRow({ row: r, selected, onSelect, now, senior }: { row: Conversatio
           {r.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
           <LabelTags labels={r.labels} />
           <RowStatus row={r} />
+          {r.noReply48h && r.status === 'open' && <span className="tag tg">{t('co.noReply48h')}</span>}
           {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
         </span>
       </span>

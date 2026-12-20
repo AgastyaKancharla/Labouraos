@@ -1031,12 +1031,15 @@ export class CallWorkService {
       );
       return { placed: true, blocked: null, item: next, callRecordId: placed.callRecordId };
     } catch (err) {
+      // Owner, 21 Dec 2026: an answered call without an outcome blocks the next one; the screen opens that call's outcome box.
+      const body = typeof (err as { getResponse?: () => unknown }).getResponse === 'function' ? ((err as { getResponse: () => unknown }).getResponse() as { code?: string; callRecordId?: string }) : null;
       return {
         placed: false,
         blocked: 'call_refused',
         message: (err as Error).message,
         item: next,
         callRecordId: null,
+        ...(body?.code === 'OUTCOME_REQUIRED' && body.callRecordId ? { outcomeRequiredCallId: body.callRecordId } : {}),
       };
     }
   }

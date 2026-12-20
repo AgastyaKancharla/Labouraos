@@ -260,7 +260,7 @@ describe('Call agent scorecard (10 metrics)', () => {
       expect(cell(card, 'missedCallsIn30').value).toBe(50);
     });
 
-    it('9. records complete: answered calls + chat rounds with an outcome (behind one function, S8 swaps it later)', async () => {
+    it('9. records complete: answered calls + chat rounds with an outcome', async () => {
       const { card } = await agentCard('A1');
       const c = cell(card, 'recordsComplete');
       expect(c.basis).toBe(5);

@@ -1,3 +1,4 @@
+import { agentsWithPendingOutcome, withoutPendingOutcome } from '../contact-outcome/pending-outcome';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { onShiftAt } from '../attendance/staff-shift';
@@ -170,6 +171,8 @@ export class InboundCallRouter {
     if (!staff || staff.status !== 'active' || staff.role !== 'call_agent' || staff.isOwnerAccount) return null;
     if (!(await this.attendance.isAvailable(staffId))) return null;
     if (!(await this.inOwnShift(staffId))) return null;
+    // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
+    if (await agentsWithPendingOutcome(this.prisma, [staffId]).then((s) => s.has(staffId))) return null;
     return (await this.onACall(staffId, callerDigits)) ? null : staffId;
   }
 
@@ -187,6 +190,10 @@ export class InboundCallRouter {
     for (const agent of agents) {
       if ((await this.attendance.isAvailable(agent.id)) && (await this.inOwnShift(agent.id)) && !(await this.onACall(agent.id, callerDigits))) free.push(agent.id);
     }
+    // Owner, 21 Dec 2026: agents who still owe an outcome are skipped.
+    const withoutOwing = await withoutPendingOutcome(this.prisma, free);
+    free.length = 0;
+    free.push(...withoutOwing);
     if (free.length <= 1) return free[0] ?? null;
     const counts = await openItemCounts(this.prisma, free, new Date());
     const rung = await this.prisma.callbackTask.groupBy({

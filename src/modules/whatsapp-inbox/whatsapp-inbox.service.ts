@@ -1,3 +1,5 @@
+import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { CONTACT_OUTCOME_CODES, OutcomeInput, outcomeOptions, isContactOutcome, mapOldOutcome, validateOutcome } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
   ForbiddenException,
@@ -80,7 +82,15 @@ const LINK_TEMPLATE_KIND: Record<string, LinkKind> = {
   referral_terms_link: 'referral_terms',
 };
 
-/** How an agent closes a WhatsApp lead. */
+/** A chat the person has not answered for 48 hours (owner, 21 Dec 2026): labelled, never closed by itself. */
+const NO_REPLY_MS = 48 * 60 * 60 * 1000;
+export function isNoReply48h(c: { status: string; lastOutboundAt: Date | null; lastInboundAt: Date | null }, now: Date): boolean {
+  if (c.status !== 'open' || !c.lastOutboundAt) return false;
+  const limit = now.getTime() - NO_REPLY_MS;
+  return c.lastOutboundAt.getTime() <= limit && (!c.lastInboundAt || c.lastInboundAt.getTime() <= limit);
+}
+
+/** How an agent closes a WhatsApp lead (the six old values; the new list is in contact-outcomes.ts, and both work). */
 export const CONVERSATION_OUTCOMES = [
   'registered',
   'call_booked',
@@ -134,6 +144,8 @@ export class WhatsAppInboxService {
     /** Login and confirmation codes on WhatsApp (rev 211): a failed one goes by SMS. */
     @Optional() private readonly live?: LiveEventsService,
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
+    // 21 Dec 2026: the outcome history (ContactOutcome); optional only for specs built by hand.
+    @Optional() private readonly contactOutcomes?: ContactOutcomeService,
   ) {}
 
   /** Every call agent with whether they are on shift now (their own shift, 21 Nov). */
@@ -965,6 +977,10 @@ export class WhatsAppInboxService {
       case 'not_replied':
         and.push({ messages: { none: AGENT_REPLY_WENT_OUT } });
         break;
+      // 21 Dec 2026 (owner): we replied and the person has been silent for 48 hours. The chat stays open with the same agent.
+      case 'no_reply_48h':
+        and.push({ lastOutboundAt: { not: null, lte: new Date(now.getTime() - NO_REPLY_MS) }, lastInboundAt: { lte: new Date(now.getTime() - NO_REPLY_MS) } });
+        break;
       default:
         break;
     }
@@ -1041,6 +1057,7 @@ export class WhatsAppInboxService {
         autoReplied: Boolean(r.autoReplyAt && r.waitingSince && r.autoReplyAt >= r.waitingSince),
         // Details bot v2 (owner, 18 Dec 2026): they asked for a call ("Wants a call"); the order of the list is unchanged.
         urgentAt: r.urgentAt?.toISOString() ?? null,
+        noReply48h: isNoReply48h(r, now),
       };
     });
     return { rows: out, nextCursor };
@@ -1130,6 +1147,10 @@ export class WhatsAppInboxService {
       urgentAt: conversation.urgentAt?.toISOString() ?? null,
       templates: agentTemplates().map((t) => ({ name: t.name, label: t.label, text: renderTemplate(t.name, { firstName: firstName(subject?.name ?? conversation.profileName) }) })),
       outcomes: CONVERSATION_OUTCOMES,
+      // 21 Dec 2026 (owner): the one outcome list, the one the agent ticks (pre-ticked suggestion), and the 48-hour silence label.
+      outcomeOptions: outcomeOptions(),
+      suggestedOutcome: this.contactOutcomes ? await this.contactOutcomes.suggestForChat(conversation) : null,
+      noReply48h: isNoReply48h(conversation, now),
       messages: messages.map((m) => {
         const target = m.replyToProviderId ? replied.find((r) => r.providerMessageId === m.replyToProviderId) : undefined;
         return {
@@ -1699,15 +1720,25 @@ export class WhatsAppInboxService {
   }
 
   /** Close the lead with an outcome (every WhatsApp lead ends with one). */
-  async close(actor: InboxActor, id: string, outcome: unknown, note: unknown) {
+  async close(actor: InboxActor, id: string, outcome: unknown, note: unknown, extra: OutcomeInput = {}) {
     const conversation = await this.load(actor, id);
     await this.assertCanAct(actor, conversation);
-    if (typeof outcome !== 'string' || !(CONVERSATION_OUTCOMES as readonly string[]).includes(outcome)) {
-      throw new BadRequestException(`outcome must be one of ${CONVERSATION_OUTCOMES.join(', ')}`);
+    // Owner, 21 Dec 2026: the one outcome list (contact-outcomes.ts). The six old values still work and are mapped.
+    const isOld = typeof outcome === 'string' && (CONVERSATION_OUTCOMES as readonly string[]).includes(outcome);
+    // "registered" and "not_interested" exist in both lists: sent without any new-style field (reasons, date, month) they are the old call and keep the old rules.
+    const newStyle = extra.reasons !== undefined || extra.reason !== undefined || extra.followUpAt !== undefined || extra.month !== undefined;
+    const isNewCode = isContactOutcome(outcome) && (!isOld || newStyle);
+    if (!isNewCode && !isOld && !isContactOutcome(outcome)) {
+      throw new BadRequestException(`outcome must be one of ${CONTACT_OUTCOME_CODES.join(', ')}`);
     }
+    const now0 = this.clock.now();
+    const valid = isNewCode
+      ? validateOutcome({ ...extra, outcome, note: typeof note === 'string' ? note : extra.note }, now0)
+      : this.contactOutcomes?.legacyValid(mapOldOutcome(outcome as string)!, { note: typeof note === 'string' ? note.trim() : null }) ?? null;
     const text = typeof note === 'string' ? note.trim().slice(0, 500) : '';
     let subjectType = conversation.subjectType;
     let subjectId = conversation.subjectId;
+    // "Registered / link sent" needs the record (a link can only be sent to a person who has one).
     if (outcome === 'registered' && !subjectId) {
       const subject = await this.matchByPhone(conversation.phone);
       if (!subject) {
@@ -1721,7 +1752,7 @@ export class WhatsAppInboxService {
       where: { id: conversation.id },
       data: {
         status: 'closed',
-        outcome,
+        outcome: outcome as string,
         outcomeNote: text || null,
         closedAt: now,
         closedByStaffId: actor.id,
@@ -1750,6 +1781,20 @@ export class WhatsAppInboxService {
       reason: text || null,
     });
     if (updated.subjectType && updated.subjectId) await this.logHistory(updated, `whatsapp_outcome_${outcome}`, 'sent');
+    if (valid && this.contactOutcomes) {
+      await this.contactOutcomes.write({
+        channel: 'whatsapp',
+        source: this.contactOutcomes.sourceOfChat(conversation),
+        staffId: actor.id,
+        valid,
+        phone: conversation.phone,
+        subjectType: updated.subjectType,
+        subjectId: updated.subjectId,
+        conversationId: conversation.id,
+        openedAt: conversation.openedAt,
+        now,
+      });
+    }
     return { closed: true, outcome };
   }
 

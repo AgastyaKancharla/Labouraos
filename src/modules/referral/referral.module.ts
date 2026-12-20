@@ -1,3 +1,4 @@
+import { ContactOutcomeModule } from '../contact-outcome/contact-outcome.module';
 import { LegalModule } from '../legal/legal.module';
 import { ReferralIdApprovedFollowUp } from './referral-id-approved.service';
 import { MessageModule } from '../message/message.module';
@@ -18,7 +19,7 @@ import { ReferralLeadService } from './referral-lead.service';
 import { ReferralLeadCustomerController, ReferralLeadStaffController, ReferralLinkPublicController } from './referral-lead.controller';
 
 @Module({
-  imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule],
+  imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule, ContactOutcomeModule],
   controllers: [ReferralController, ReferralRegistrationController, ReferralTermsController, ReferralLeadStaffController, ReferralLinkPublicController, ReferralLeadCustomerController],
   providers: [ReferralService, ReferralLeadService, ReferralIdApprovedFollowUp],
   exports: [ReferralService, ReferralLeadService],

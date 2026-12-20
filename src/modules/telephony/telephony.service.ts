@@ -1,3 +1,5 @@
+import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { OutcomeInput } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
   ConflictException,
@@ -54,6 +56,8 @@ export class TelephonyService {
     // 16 Dec 2026: the WhatsApp message to a caller whose call was missed. Provided by TelephonyModule (MessageModule); optional only for specs built by hand.
     @Optional() private readonly missedCallMessage?: MissedCallMessageService,
     @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
+    // 21 Dec 2026: the outcome history; optional only for specs built by hand.
+    @Optional() private readonly contactOutcomes?: ContactOutcomeService,
   ) {}
 
   /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
@@ -385,7 +389,7 @@ export class TelephonyService {
    * team. An agent: one that is unassigned or theirs (the queue they see).
    * A Manager: unassigned or held in his tree (rev 182). The CEO: any.
    */
-  async completeCallback(id: string, actor?: JwtPayload) {
+  async completeCallback(id: string, actor?: JwtPayload, outcome?: OutcomeInput) {
     const existing = await this.prisma.callbackTask.findUnique({
       where: { id },
     });
@@ -405,6 +409,8 @@ export class TelephonyService {
     }
 
     const now = new Date();
+    // Owner, 21 Dec 2026: closing a missed call by hand may carry the result (the same list as every contact); a bad answer is 400 before anything changes.
+    const valid = outcome && outcome.outcome !== undefined && this.contactOutcomes ? this.contactOutcomes.validate(outcome, now) : null;
     const done = await this.prisma.callbackTask.update({
       where: { id },
       data: {
@@ -412,6 +418,19 @@ export class TelephonyService {
         completedAt: now,
       },
     });
+    if (valid && actor && this.contactOutcomes) {
+      await this.contactOutcomes.write({
+        channel: 'missed_call',
+        source: 'missed_call',
+        staffId: actor.sub,
+        valid,
+        phone: existing.phone,
+        subjectType: existing.jobSeekerId ? 'job_seeker' : null,
+        subjectId: existing.jobSeekerId,
+        callbackTaskId: existing.id,
+        now,
+      });
+    }
     // Repeat missed calls from the same number are one item: done together.
     const digits = tenDigits(existing.phone);
     if (digits.length === 10) {

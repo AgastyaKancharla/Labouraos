@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { jobs, NOW, seekerProfile } from '../_lib/fixtures';
+import { outcomeOptionsFixture } from '../../shared/ContactOutcome/fixtures';
 import NoAnswer from '../CA05n-NoAnswer/index';
 import OnCall from './index';
 
@@ -29,7 +30,7 @@ const call = (over: Record<string, unknown> = {}) => ({
 });
 
 const opts = { portal: 'call-agent' as const, path: '/call-agent/calls/c1', route: '/call-agent/calls/:id', now: NOW };
-const base = { 'GET /call-work/people/js1': seekerProfile(), 'GET /call-work/people/JS-00198/jobs': jobs };
+const base = { 'GET /call-work/people/js1': seekerProfile(), 'GET /call-work/people/JS-00198/jobs': jobs, 'GET /contact-outcomes/options': outcomeOptionsFixture };
 
 describe('On a call (CA05)', () => {
   it('9 Dec: an outgoing call shows "Say first: This call is recorded…"; an incoming one and an ended call do not', async () => {
@@ -40,12 +41,12 @@ describe('On a call (CA05)', () => {
     first.unmount();
     mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'inbound' }) });
     const second = renderScreen(<OnCall />, opts);
-    await screen.findByLabelText('Call me back');
+    await screen.findByLabelText('Interested – call back');
     expect(screen.queryByText(/Say first/)).not.toBeInTheDocument();
     second.unmount();
     mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'outbound', endedAt: '2026-11-11T05:58:00Z', final: true }) });
     renderScreen(<OnCall />, opts);
-    await screen.findByLabelText('Call me back');
+    await screen.findByLabelText('Interested – call back');
     expect(screen.queryByText(/Say first/)).not.toBeInTheDocument();
   });
 
@@ -88,23 +89,66 @@ describe('On a call (CA05)', () => {
     expect(link.getAttribute('href')).toBe('/call-agent/consent/withdraw?jobSeeker=JS-00198&call=c1');
   });
 
-  it('"Call me back" needs a date and time and sends them with the outcome', async () => {
+  it('"Interested – call back" needs a date and time and sends them with the outcome', async () => {
     const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } } });
     signInAs('call_agent');
     renderScreen(<OnCall />, opts);
     expect(await screen.findByText('Answered — confirmed by the calling system')).toBeInTheDocument();
-    await userEvent.click(await screen.findByLabelText('Call me back'));
+    await userEvent.click(await screen.findByLabelText('Interested – call back'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('needs a date and a time');
     await userEvent.type(screen.getByLabelText('Time'), '15:30');
-    await userEvent.type(screen.getByLabelText('Note (optional)'), 'At work till 3');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1));
-    expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({
-      agentOutcome: 'callback_requested',
-      reason: 'At work till 3',
-      callbackAt: '2026-11-11T10:00:00.000Z',
+    expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({ outcome: 'call_back', followUpAt: '2026-11-11T10:00:00.000Z' });
+  });
+
+  it('21 Dec: the outcome box also appears for a call to a person with no record', async () => {
+    const api = mockApi({
+      'GET /contact-outcomes/options': outcomeOptionsFixture,
+      'GET /call-work/calls/c1': call({ subjectType: null, subjectId: null }),
+      'POST /calls/c1/outcome': { callRecordId: 'c1' },
+      'GET /call-work/home': { work: { items: [] } },
     });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByLabelText('Question answered'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1));
+    expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({ outcome: 'question_answered' });
+    // No record: no "Book interview" or "withdraw consent" for him.
+    expect(screen.queryByRole('link', { name: 'They want to withdraw consent' })).not.toBeInTheDocument();
+  });
+
+  it('"Not interested" needs a reason, and "Other" needs a typed note of 3 to 200 characters', async () => {
+    const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } } });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByLabelText('Not interested'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick at least one reason');
+    await userEvent.click(screen.getByLabelText('Other'));
+    await userEvent.type(screen.getByLabelText('Type the reason (3 to 200 characters)'), 'ab');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('3 to 200');
+    await userEvent.type(screen.getByLabelText('Type the reason (3 to 200 characters)'), 'c wants a friend');
+    await userEvent.click(screen.getByLabelText('Fee too high'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1));
+    expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({ outcome: 'not_interested', reasons: ['other', 'fee_too_high'], note: 'abc wants a friend' });
+  });
+
+  it('"Future" needs a month and sends it', async () => {
+    const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } } });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByLabelText('Future'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Future needs a month');
+    await userEvent.selectOptions(screen.getByLabelText('Contact them in'), '2027-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1));
+    expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({ outcome: 'future', month: '2027-01' });
   });
 
   it('records an offer reply on the interview, with the reason when he turns it down', async () => {

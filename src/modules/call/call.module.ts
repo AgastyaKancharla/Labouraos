@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ContactOutcomeModule } from '../contact-outcome/contact-outcome.module';
 import { LiveModule } from '../../common/live/live.module';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { TelephonyModule } from '../telephony/telephony.module';
@@ -20,7 +21,7 @@ import {
 } from './recording-storage';
 
 @Module({
-  imports: [PrismaModule, TelephonyModule, ConsentModule, AttendanceModule, MessageModule, ReviewFlagModule, LiveModule],
+  imports: [PrismaModule, TelephonyModule, ConsentModule, AttendanceModule, MessageModule, ReviewFlagModule, LiveModule, ContactOutcomeModule],
   controllers: [CallController],
   providers: [
     CallService,

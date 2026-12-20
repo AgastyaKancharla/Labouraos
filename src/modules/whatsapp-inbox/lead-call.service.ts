@@ -1,3 +1,4 @@
+import { assertNoPendingOutcome } from '../contact-outcome/pending-outcome';
 import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -197,6 +198,8 @@ export class LeadCallService {
     customerPhone: string,
     related: { type: 'whatsapp_conversation' | 'referral_lead'; id: string } | null,
   ) {
+    // Owner, 21 Dec 2026: no new call until the outcome of the last answered call is picked (call agents).
+    await assertNoPendingOutcome(this.prisma, actor);
     // Any time of day (owner decision, 5 Dec 2026): no calling window.
     const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
     if (!caller?.callRoutingPhone) {

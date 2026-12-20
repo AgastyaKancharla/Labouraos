@@ -172,7 +172,7 @@ describe('Call tab (dial pad, recent calls, team)', () => {
 
     it('answered incoming calls are "received"; an unanswered incoming record is not listed twice', async () => {
       await prisma.callRecord.create({
-        data: { code: `CT-IN-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in1`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, durationSec: 15, startedAt: new Date(), dialledPhoneLast4: '0878', dialledPhoneEncrypted: null },
+        data: { code: `CT-IN-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in1`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, agentOutcome: 'other', durationSec: 15, startedAt: new Date(), dialledPhoneLast4: '0878', dialledPhoneEncrypted: null },
       });
       await prisma.callRecord.create({
         data: { code: `CT-IN2-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in2`, direction: 'inbound', staffId: agent.id, providerStatus: 'missed', answered: false },
@@ -254,7 +254,7 @@ describe('Call tab (dial pad, recent calls, team)', () => {
       seekerIds.push(seeker.id);
       const task = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-wa`, phone: wa, status: 'assigned', assignedToStaffId: agent.id, assignedAt: new Date() } });
       await prisma.callRecord.create({
-        data: { code: `CT-WA-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-wa-in`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, durationSec: 5, startedAt: new Date(), dialledPhoneEncrypted: encryptDialledNumber(wa), dialledPhoneLast4: wa.slice(-4) },
+        data: { code: `CT-WA-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-wa-in`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, agentOutcome: 'other', durationSec: 5, startedAt: new Date(), dialledPhoneEncrypted: encryptDialledNumber(wa), dialledPhoneLast4: wa.slice(-4) },
       });
       const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
       const missed = log.body.find((r: { id: string }) => r.id === task.id);

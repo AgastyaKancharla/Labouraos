@@ -1,3 +1,4 @@
+import { FutureFollowUpService } from '../modules/contact-outcome/future-follow-up.service';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { JobHandler, LABOURA_JOBS_QUEUE, jobQueue, startScheduledJob } from './job-queue';
@@ -41,6 +42,8 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly jobSeekerFlow?: JobSeekerFlowService,
     @Optional() private readonly bot?: WhatsAppBotService,
+    // Owner, 21 Dec 2026: the outcome "Future" sends one WhatsApp on the 1st of the month (9 AM to 9 PM only).
+    @Optional() private readonly futureFollowUp?: FutureFollowUpService,
   ) {}
 
   getQueue(): Queue {
@@ -87,9 +90,19 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
         botNudges = { failed: true };
       }
     }
+    // Owner, 21 Dec 2026: "Future" outcomes due today get their one WhatsApp. A failure here never stops the rest.
+    let future: { sent: number; skipped: number; quietHours?: true } | { failed: true } | null = null;
+    if (this.futureFollowUp) {
+      try {
+        future = await this.futureFollowUp.sweep(now);
+      } catch (error) {
+        this.logger.warn(`Future follow-up messages failed: ${(error as Error).message}`);
+        future = { failed: true };
+      }
+    }
     // WhatsApp first, SMS as backup (rev 211): WhatsApps not delivered within 1 working hour get their SMS.
     const smsBackups = await this.events.sweepSmsBackups(now);
-    return { inbox, events, stepsLeft, botNudges, smsBackups };
+    return { inbox, events, stepsLeft, botNudges, future, smsBackups };
   }
 
   async onModuleInit(): Promise<void> {
