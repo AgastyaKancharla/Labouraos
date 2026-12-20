@@ -277,7 +277,7 @@ export class MatchesService {
             select: {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
               verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, suspendedAt: true, suspendedUntil: true,
-              firstHireRequired: true, firstHirePaidAt: true,
+              firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
             },
           },
         },

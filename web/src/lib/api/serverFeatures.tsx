@@ -23,6 +23,8 @@ export interface ServerFeatures {
   numberCheck?: boolean;
   /** true (BUSINESS_QUICK_ONBOARDING=on, 19 Dec 2026): a business saved by staff needs no documents and its form's vacancies open at once. */
   quickOnboarding?: boolean;
+  /** false (FEE_PLAN_AT_SELECTION=off, 21 Dec 2026): the third fee plan, "15% at selection (nothing now)", is hidden. Absent = offered. */
+  feePlanAtSelection?: boolean;
   /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
   whatsappNumber?: string;
 }
@@ -80,4 +82,10 @@ export function useNoNumberCheck(): boolean {
 export function useQuickOnboarding(): boolean {
   const features = useServerFeatures();
   return features.isSuccess && features.data?.quickOnboarding === true;
+}
+
+/** False only when the server said the third fee plan is switched off (FEE_PLAN_AT_SELECTION=off); true while loading or on an older server. */
+export function useFeePlanAtSelection(): boolean {
+  const features = useServerFeatures();
+  return features.data?.feePlanAtSelection !== false;
 }

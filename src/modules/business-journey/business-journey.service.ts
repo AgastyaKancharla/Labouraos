@@ -19,7 +19,7 @@ import { FirstHireService } from '../first-hire/first-hire.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PricingService } from '../pricing/pricing.service';
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
-import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
+import { agreementAsksFirstHirePayment, normaliseFirstHirePlan, upfrontFirstHireDue } from '../first-hire/first-hire.rules';
 import { isValidJourneyProof, issueJourneyProof } from './journey-proof';
 import { journeyPlan, journeyStepLabel, JourneyCurrent, JourneyFacts, JourneyPlan, JourneyStep } from './business-journey.rules';
 
@@ -101,7 +101,8 @@ export class BusinessJourneyService {
     const addressDone = owner.addressProof.result === 'pending' || owner.addressProof.result === 'checked';
     const paid = Boolean(business.firstHirePaidAt);
     // Before signing the ₹499 is already known to come with the current agreement.
-    const payRequired = !onboardingOnly && (business.firstHireRequired || (!signed && agreementAsksFirstHirePayment(LEGAL_DOCUMENT_VERSIONS.business_agreement)));
+    // Owner, 20 Dec 2026: on "15% at selection" nothing is paid now, so the owner's page has no pay step.
+    const payRequired = !onboardingOnly && business.firstHirePlan !== 'full_at_selection' && (business.firstHireRequired || (!signed && agreementAsksFirstHirePayment(LEGAL_DOCUMENT_VERSIONS.business_agreement)));
     return {
       business,
       awaiting,
@@ -128,7 +129,7 @@ export class BusinessJourneyService {
       where: { id: businessId },
       select: {
         id: true, code: true, name: true, phone: true, city: true, ownerName: true, additionalContactName: true,
-        firstHireRequired: true, firstHirePaidAt: true, firstHireFeePaise: true, journeyStartedAt: true, journeyDoneAt: true,
+        firstHireRequired: true, firstHirePaidAt: true, firstHireFeePaise: true, firstHirePlan: true, journeyStartedAt: true, journeyDoneAt: true,
         leadChannel: true,
       },
     });
@@ -195,9 +196,12 @@ export class BusinessJourneyService {
        * owner has signed (the first hire ₹499, or the plan the agent picked).
        */
       onboardingOnly,
+      /** Owner, 20 Dec 2026: the plan the agent picked; `payAtSelection` = nothing to pay now (the 15% is asked at selection). */
+      firstHirePlan: normaliseFirstHirePlan(business.firstHirePlan),
+      payAtSelection: business.firstHirePlan === 'full_at_selection',
       paymentLink: {
         separate: onboardingOnly,
-        canSend: onboardingOnly && signed && business.firstHireRequired && !business.firstHirePaidAt,
+        canSend: onboardingOnly && signed && upfrontFirstHireDue(business),
         paid: Boolean(business.firstHirePaidAt),
       },
     };
