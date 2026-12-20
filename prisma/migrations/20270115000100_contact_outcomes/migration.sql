@@ -37,3 +37,4 @@ CREATE INDEX "ContactOutcome_channel_createdAt_idx" ON "ContactOutcome"("channel
 CREATE INDEX "ContactOutcome_phoneHash_idx" ON "ContactOutcome"("phoneHash");
 CREATE INDEX "ContactOutcome_subjectType_subjectId_idx" ON "ContactOutcome"("subjectType", "subjectId");
 CREATE INDEX "ContactOutcome_createdAt_idx" ON "ContactOutcome"("createdAt");
+ALTER TABLE "ContactOutcome" ENABLE ROW LEVEL SECURITY;
