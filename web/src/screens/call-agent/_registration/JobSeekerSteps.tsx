@@ -35,6 +35,14 @@ export function stepOnLink(s: Pick<JobSeekerStatus, 'steps' | 'latestLink'>): St
 export function JobSeekerSteps({ s, footer }: { s: JobSeekerStatus; footer?: ReactNode }) {
   const t = useT();
   const to = useScreenPath();
+  // The Manager and Team Lead portals have no signed-consent page: no button there, and no throw (profile layout, 20 Dec 2026).
+  const consentPath = (() => {
+    try {
+      return to('CA08d-SignedConsent', { id: s.id });
+    } catch {
+      return null;
+    }
+  })();
   const now = useNow(30_000);
   const { steps } = s;
   const link = s.latestLink ?? null;
@@ -111,7 +119,7 @@ export function JobSeekerSteps({ s, footer }: { s: JobSeekerStatus; footer?: Rea
           state={dot('consent')}
           title={`1 · ${t('reg.status.step.consent')}`}
           detail={consentDetail}
-          action={steps.consent.state === 'done' ? <ButtonLink to={to('CA08d-SignedConsent', { id: s.id })}>{t('reg.status.viewConsent')}</ButtonLink> : undefined}
+          action={steps.consent.state === 'done' && consentPath ? <ButtonLink to={consentPath}>{t('reg.status.viewConsent')}</ButtonLink> : undefined}
         />
         <StepRow state={dot('selfie')} title={`2 · ${t('reg.status.step.selfie')}`} detail={plainDetail('selfie', s.stage === 'active' ? '' : t('reg.status.selfieDone'))} />
         <StepRow state={dot('idCheck')} title={`3 · ${t('reg.status.step.idCheck')}`} detail={plainDetail('idCheck', t('reg.status.idDone'))} />
