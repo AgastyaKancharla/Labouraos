@@ -127,7 +127,7 @@ export default function JobSeekersList() {
       csv: (r) => seekerStatusOf(r.status, r.refundBeingPaid).label,
     },
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
-    { key: 'kyc', header: 'KYC', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
+    { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-JobSeeker', { id: r.id })} /> },
   ];
@@ -157,7 +157,7 @@ export default function JobSeekersList() {
       <StatGrid>
         <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
-        <StatTile label="Waiting on KYC" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
+        <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
         {/* Rev 211: paid, the ID check has not passed — not active, the 30 days have not started (view only). */}
         <StatTile label="Paid, waiting for ID" value={s?.paidWaitingForId ?? '—'} tone="orange" loading={loading} onClick={tile('paid_waiting_id')} active={status === 'paid_waiting_id'} />
         <StatTile label="Within 5 days of refund" value={s?.withinFiveDaysOfRefund ?? '—'} tone="orange" loading={loading} to={nearRefund ?? undefined} />
@@ -182,7 +182,7 @@ export default function JobSeekersList() {
             { value: 'active', label: 'Active' },
             { value: 'not_paid', label: 'Registered, not paid' },
             { value: 'paid_waiting_id', label: 'Paid, waiting for ID' },
-            { value: 'waiting_kyc', label: 'Waiting on KYC' },
+            { value: 'waiting_kyc', label: 'Waiting on ID check' },
             { value: 'two_hits', label: 'At 2 of 3 hits' },
             { value: 'placed', label: 'Placed' },
             { value: 'paused', label: 'Paused' },
@@ -194,7 +194,7 @@ export default function JobSeekersList() {
         />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', list.query.data?.trades)} />
         <SelectFilter
-          label="KYC"
+          label="ID check"
           value={kyc}
           onChange={setKyc}
           options={[
