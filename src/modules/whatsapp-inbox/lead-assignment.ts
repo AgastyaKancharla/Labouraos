@@ -1,7 +1,7 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
-import { ShiftPolicy, onShiftAt, shiftFor } from '../attendance/staff-shift';
+import { ShiftPolicy, beforeShiftEndAt, onShiftAt, shiftFor } from '../attendance/staff-shift';
 
 /**
  * Who gets an inbound WhatsApp conversation or a referral partner's lead
@@ -27,9 +27,10 @@ import { ShiftPolicy, onShiftAt, shiftFor } from '../attendance/staff-shift';
  *      logged in, so an absent agent's share is not left waiting.
  *
  * "Logged in" (onShift below): the agent's attendance day is open today (signed
- * in, not logged out), is not a leave day, and now is inside his shift hours
+ * in, not logged out), is not a leave day, and his shift has not ended yet
  * (owner, 19 Dec 2026: after office hours nobody gets new chats, even if he forgot
- * to log out), whatever the status, Start of day included (owner, 19 Dec 2026).
+ * to log out; 17 Dec 2026: logged in early, before his shift, he gets them),
+ * whatever the status, Start of day included (owner, 19 Dec 2026).
  * An owner account (no attendance) counts while it is signed in.
  */
 export interface LeadAgent {
@@ -167,7 +168,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     code: s.code,
     teamLeadId: s.teamLeadId,
     // Logged in today (not logged out) and inside his shift hours (owner, 19 Dec 2026; was "whatever the shift hours").
-    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
+    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id) && beforeShiftEndAt(now, shiftFor(s, policy)),
     openItems: open.get(s.id) ?? 0,
     lastAssignedAt: last.get(s.id) ?? null,
     onLeave: onLeave.has(s.id),

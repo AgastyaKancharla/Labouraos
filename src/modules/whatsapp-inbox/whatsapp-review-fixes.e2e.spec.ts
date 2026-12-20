@@ -294,13 +294,13 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
     expect(await messaging.messagingBlocked('job_seeker', w.id)).toBe(false);
   });
 
-  it('owner, 19 Dec 2026: a logged-in agent counts for WhatsApp items only inside his shift hours (was: whatever the hours, 17 Dec)', async () => {
+  it('owner, 19–20 Dec 2026: a logged-in agent counts for WhatsApp items until his shift ends (early is fine; after the end he gets nothing new)', async () => {
     await prisma.staff.update({ where: { id: agentB.id }, data: { shiftStart: '15:00', shiftEnd: '21:00' } });
     try {
       await onShift(agentB);
       const policy = await app.get(PricingService).current();
       const at11 = (await loadLeadAgents(prisma, clock.now(), policy)).find((a) => a.id === agentB.id);
-      expect(at11?.onShift).toBe(false); // 11:00 IST: logged in, but his shift starts at 15:00
+      expect(at11?.onShift).toBe(true); // 11:00 IST: logged in early for a 15:00 shift (17 Dec: early login gets work)
       const at1530 = (await loadLeadAgents(prisma, new Date(DAY_11.getTime() + 270 * MIN), policy)).find((a) => a.id === agentB.id);
       expect(at1530?.onShift).toBe(true);
       // After his shift (he forgot to log out): no new chats.

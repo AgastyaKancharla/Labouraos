@@ -90,6 +90,15 @@ export function onShiftAt(at: Date, shift: StaffShift): boolean {
 }
 
 /**
+ * True until the person's shift ends today: inside the shift, or logged in early before it starts (owner, 17 Dec 2026:
+ * an agent who logs in early gets work). False once the shift is over, so someone who forgot to log out gets nothing
+ * new (owner, 19 and 20 Dec 2026).
+ */
+export function beforeShiftEndAt(at: Date, shift: StaffShift): boolean {
+  return at.getTime() < shiftEndOn(at, shift).getTime();
+}
+
+/**
  * The same as shiftFor, with the policy first — for other modules (Builder B's
  * `shiftOf(policy, staff)` in screens-call-agent/call-agent-load.ts: the
  * no-show sweep and calling-hours checks). `staff` needs only shiftStart /
