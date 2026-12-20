@@ -106,6 +106,7 @@ export interface JobSeekerRow {
   registeredAt: string;
   registeredBy: string | null;
   locality: string | null;
+  pincode: string | null;
 }
 
 export interface JobSeekerListSummary {
@@ -284,6 +285,8 @@ export class CeoJobSeekersService {
         registeredAt: s.createdAt.toISOString(),
         registeredBy: s.registeredBy?.name ?? null,
         locality: s.locality,
+        // Owner, 20 Dec 2026 (cards): the PIN beside the area.
+        pincode: s.pincode,
       };
     });
     return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
