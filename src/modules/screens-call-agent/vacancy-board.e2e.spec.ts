@@ -124,6 +124,7 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
   });
 
   afterAll(async () => {
+    await prisma.candidateIntroduction.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.placement.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.vacancy.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.businessAgreement.deleteMany({ where: { businessId: { in: businesses } } });
@@ -163,6 +164,24 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     const keys = keysOf(res.body);
     expect(keys.filter((k) => /phone|mobile|whatsapp/i.test(k))).toEqual([]);
     expect(keys.filter((k) => /fee|amount|gst|refund|payment/i.test(k))).toEqual([]);
+  });
+
+  it('owner, 20 Dec 2026: each card carries live counts (fit · shown once each · interviews · filled), numbers only', async () => {
+    const before = await get('ca', '/call-work/vacancies').expect(200);
+    const row = (body: { rows: Array<{ code: string; progress: unknown }> }) => body.rows.find((r) => r.code === `VC-VB-${tail}-NEW`)!;
+    expect(row(before.body).progress).toMatchObject({ shown: 0, interviews: 0, filled: 0 });
+    expect(typeof (row(before.body).progress as { fit: unknown }).fit).toBe('number');
+    // One job seeker shown twice counts once.
+    const placedSeeker = seekers[0]!;
+    for (const rank of [1, 2]) {
+      await prisma.candidateIntroduction.create({
+        data: { businessId: rec.bReady, vacancyId: rec.vNew, jobSeekerId: placedSeeker, shownByStaffId: people.ca.id, rank, score: 0, matchReasons: [], channel: 'in_person' },
+      });
+    }
+    await prisma.placement.updateMany({ where: { vacancyId: rec.vNew }, data: { paidAt: new Date() } });
+    const after = await get('ca', '/call-work/vacancies').expect(200);
+    expect(row(after.body).progress).toMatchObject({ shown: 1, interviews: 0, filled: 1 });
+    await prisma.placement.updateMany({ where: { vacancyId: rec.vNew }, data: { paidAt: null } });
   });
 
   it('filters by area, search text and "ready for profiles", and pages', async () => {

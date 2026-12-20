@@ -6,6 +6,8 @@ import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { businessCandidateAccess } from '../business/business-candidate-access';
 import { MatchingService } from '../vacancy/matching.service';
+import { MatchesService } from '../matches/matches.service';
+import { FILLS_A_SEAT } from '../placement/vacancy-fill';
 import { callLaneOf } from './call-lane-scope';
 import { CallWorkClock, DAY_MS } from './call-work-clock';
 import { quickOnboardingOn } from '../business/quick-onboarding';
@@ -52,6 +54,7 @@ export class VacancyBoardService {
     private readonly prisma: PrismaService,
     private readonly matching: MatchingService,
     private readonly clock: CallWorkClock,
+    private readonly matches: MatchesService,
   ) {}
 
   async list(user: JwtPayload, query: VacancyBoardQuery) {
@@ -203,17 +206,43 @@ export class VacancyBoardService {
       [...new Map(values.filter((x): x is string => !!x && !!x.trim()).map((x) => [x.trim().toLowerCase(), x.trim()])).values()]
         .sort((a, b) => a.localeCompare(b));
 
+    const page = shaped.slice(offset, offset + limit);
+    const progress = await this.progressFor(user, page.map((v) => v.id));
+
     return {
       now: now.toISOString(),
       lane,
       total: shaped.length,
       offset,
       limit,
-      rows: shaped.slice(offset, offset + limit),
+      // Owner, 20 Dec 2026: each card says what has happened on it (fit · shown · interviews · filled), live.
+      rows: page.map((v) => ({ ...v, progress: progress.get(v.id) ?? { fit: null, shown: 0, interviews: 0, filled: 0 } })),
       filters: { trades: distinct(options.map((o) => o.tradeSkill)), areas: distinct(options.map((o) => o.locality ?? o.branch?.locality ?? o.business.locality)) },
       // What was applied, so the screen can tell "no vacancy at all" from "none for this filter".
       applied: { trade: trade ?? null, area: area ?? null, q: q ?? null, ready: query.ready === '1' },
     };
+  }
+
+  /**
+   * Live counts for the cards on one page (owner, 20 Dec 2026): job seekers who fit (the Matches tab's rules, paid or
+   * not), job seekers shown to the owner (once each), interviews (not cancelled) and seats filled (fee paid). Numbers
+   * only: no name, phone or fee. A failed fit count leaves `fit` empty rather than failing the board.
+   */
+  private async progressFor(user: JwtPayload, ids: string[]) {
+    const out = new Map<string, { fit: number | null; shown: number; interviews: number; filled: number }>();
+    if (!ids.length) return out;
+    const [fits, intros, interviews, filled] = await Promise.all([
+      this.matches.fitCounts(user, ids).catch(() => new Map<string, number>()),
+      this.prisma.candidateIntroduction.groupBy({ by: ['vacancyId', 'jobSeekerId'], where: { vacancyId: { in: ids } } }),
+      this.prisma.interview.groupBy({ by: ['vacancyId'], where: { vacancyId: { in: ids }, status: { notIn: ['cancelled', 'rescheduled'] } }, _count: { _all: true } }),
+      this.prisma.placement.groupBy({ by: ['vacancyId'], where: { vacancyId: { in: ids }, ...FILLS_A_SEAT }, _count: { _all: true } }),
+    ]);
+    const shown = new Map<string, number>();
+    for (const row of intros) if (row.vacancyId) shown.set(row.vacancyId, (shown.get(row.vacancyId) ?? 0) + 1);
+    const interviewsBy = new Map(interviews.map((r) => [r.vacancyId, r._count._all]));
+    const filledBy = new Map(filled.map((r) => [r.vacancyId, r._count._all]));
+    for (const id of ids) out.set(id, { fit: fits.get(id) ?? null, shown: shown.get(id) ?? 0, interviews: interviewsBy.get(id) ?? 0, filled: filledBy.get(id) ?? 0 });
+    return out;
   }
 
   /** The vacancy read of the role table (AGENTS.md §7), as VacancyService.findAll applies it. */

@@ -126,3 +126,13 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Owner, 20 Dec 2026: what has happened on the vacancy (fit · shown · interviews · filled), live. */
+.lb-vb-card__progress {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--royal, #2350c8);
+  border-top: 1px dashed var(--line, #e3e7ef);
+  padding-top: 6px;
+  margin-top: 2px;
+}

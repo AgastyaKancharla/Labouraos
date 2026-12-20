@@ -146,4 +146,13 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
       unmount();
     }
   });
+
+  it('owner, 20 Dec 2026: each card shows what has happened on it (fit · shown · interviews · filled)', async () => {
+    signInAs('call_agent');
+    mockApi({ 'GET /call-work/vacancies': board({ rows: [vacancy({ progress: { fit: 5, shown: 2, interviews: 1, filled: 0 } }), vacancy({ id: 'v2', code: 'VC-00012' })] }) });
+    renderScreen(<Vacancies />, path);
+    const lines = await screen.findAllByTestId('vb-progress');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent('5 fit · 2 shown · 1 interview · 0 of 3 filled');
+  });
 });

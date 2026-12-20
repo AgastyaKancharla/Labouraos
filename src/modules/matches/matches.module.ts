@@ -10,5 +10,6 @@ import { MatchesService } from './matches.service';
   imports: [PrismaModule, PricingModule, ReportingScopeModule, ConsentModule],
   controllers: [MatchesController],
   providers: [MatchesService],
+  exports: [MatchesService],
 })
 export class MatchesModule {}

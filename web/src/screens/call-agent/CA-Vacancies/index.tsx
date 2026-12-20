@@ -189,6 +189,16 @@ function VacancyCard({ v, onOpen }: { v: BoardVacancy; onOpen: () => void }) {
       <span className="lb-vb-card__biz">
         <b>{v.business.name}</b> <span className="sub">{[v.business.code, typeText(v)].filter(Boolean).join(' · ')}</span>
       </span>
+      {v.progress && (
+        <span className="lb-vb-card__progress" data-testid="vb-progress">
+          {[
+            v.progress.fit !== null ? t('vb.progress.fit', { n: v.progress.fit }) : null,
+            t('vb.progress.shown', { n: v.progress.shown }),
+            t(v.progress.interviews === 1 ? 'vb.progress.interviewOne' : 'vb.progress.interviews', { n: v.progress.interviews }),
+            t('vb.progress.filled', { n: v.progress.filled, of: v.headcount }),
+          ].filter(Boolean).join(' · ')}
+        </span>
+      )}
       <span className="lb-vb-card__foot">
         {profilesTag(v, t)}
         <span className="sub">{daysOpenText(v, t)}</span>
