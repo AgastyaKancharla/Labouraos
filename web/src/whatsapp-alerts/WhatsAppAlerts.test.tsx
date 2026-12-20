@@ -240,8 +240,9 @@ describe('WhatsApp alerts: permission banner', () => {
 
 describe('WhatsApp alerts: tab title', () => {
   it('puts the unread count in front of the title and restores it at 0', async () => {
-    let messages = 3;
-    baseRoutes({ 'GET /whatsapp/unread': () => ({ conversations: 2, messages }) });
+    // The title counts people (chats with unread messages), not the 9 messages they sent.
+    let conversations = 3;
+    baseRoutes({ 'GET /whatsapp/unread': () => ({ conversations, messages: conversations === 0 ? 0 : 9 }) });
     signInAs('call_agent');
     renderScreen(<Probe />, { portal: 'call-agent', path: '/call-agent', route: '/call-agent/*' });
     await waitFor(() => expect(document.title).toBe('(3) Laboura'));
@@ -250,18 +251,18 @@ describe('WhatsApp alerts: tab title', () => {
       document.title = 'Home · Laboura';
     });
     await waitFor(() => expect(document.title).toBe('(3) Home · Laboura'));
-    messages = 0;
+    conversations = 0;
     emit('whatsapp_update', { conversationId: 'c1' });
     await waitFor(() => expect(document.title).toBe('Home · Laboura'));
   });
 
   it('refetches the count on a new message', async () => {
-    let messages = 0;
-    const api = baseRoutes({ 'GET /whatsapp/unread': () => ({ conversations: 1, messages }) });
+    let conversations = 0;
+    const api = baseRoutes({ 'GET /whatsapp/unread': () => ({ conversations, messages: conversations * 5 }) });
     signInAs('call_agent');
     renderScreen(<Probe />, { portal: 'call-agent', path: '/call-agent', route: '/call-agent/*' });
     await waitFor(() => expect(api.calls('GET /whatsapp/unread').length).toBeGreaterThan(0));
-    messages = 4;
+    conversations = 4;
     emit('whatsapp_message', message);
     await waitFor(() => expect(document.title).toBe('(4) Laboura'));
   });

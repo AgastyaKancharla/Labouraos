@@ -59,8 +59,9 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // is the fallback while the server has no such endpoint (404) or it fails.
   'whatsapp-waiting': async () => {
     try {
-      const unread = await api.get<{ messages: number }>('/whatsapp/unread');
-      if (typeof unread.messages === 'number') return unread.messages;
+      // 21 Dec 2026: count people (open chats with unread messages), not messages; one person sending 3 messages is 1.
+      const unread = await api.get<{ conversations: number }>('/whatsapp/unread');
+      if (typeof unread.conversations === 'number') return unread.conversations;
     } catch {
       // Fall back to the waiting count.
     }
