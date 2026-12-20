@@ -13,6 +13,7 @@ import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '.
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import {
   DateFilter,
+  dateOrDash,
   FilterPanel,
   Hits,
   OpenLink,
@@ -25,6 +26,7 @@ import {
   useDebounced,
   type ListPeriod,
 } from '../_kit/kit';
+import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /**
  * CEO Job Seekers list — design JobSeekers.dc.html. Sorted by guarantee deadline.
@@ -50,6 +52,9 @@ export interface JobSeekerRow {
   guaranteeDaysLeft: number | null;
   registeredAt: string;
   registeredBy: string | null;
+  /** Owner, 20 Dec 2026 (cards): where he lives. Older servers leave the PIN out. */
+  locality?: string | null;
+  pincode?: string | null;
 }
 interface Summary {
   activeInPool: number;
@@ -127,10 +132,55 @@ export default function JobSeekersList() {
       csv: (r) => seekerStatusOf(r.status, r.refundBeingPaid).label,
     },
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
-    { key: 'kyc', header: 'KYC', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
+    { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-JobSeeker', { id: r.id })} /> },
   ];
+
+  const phoneText = (r: JobSeekerRow) => (r.phone.includes('*') ? r.phone : formatMobile(r.phone.replace(/^\+91/, '')));
+  const guaranteeText = (r: JobSeekerRow) =>
+    r.guaranteeDaysLeft === null ? 'Not started' : r.guaranteeDaysLeft < 0 ? `Ran out ${Math.abs(r.guaranteeDaysLeft)} days ago` : r.guaranteeDaysLeft === 1 ? '1 day left' : `${r.guaranteeDaysLeft} days left`;
+  const card = (r: JobSeekerRow): RecordCardSpec => {
+    const st = seekerStatusOf(r.status, r.refundBeingPaid);
+    const location = <LocationLine area={r.locality} pincode={r.pincode} />;
+    return {
+      label: `${r.name}, ${r.code}`,
+      title: r.name,
+      badge: <AppSignupBadge label={appLabels.data?.[r.id]} />,
+      sub: [r.code, phoneText(r)].join(' · '),
+      location,
+      status: { tone: st.tone, label: st.label },
+      tags: (
+        <>
+          <StatusPill tone={KYC[r.kyc].tone}>ID: {KYC[r.kyc].label}</StatusPill>
+          {r.guaranteeDaysLeft !== null && guaranteePill(r.guaranteeDaysLeft)}
+        </>
+      ),
+      lines: [
+        <span key="t">{r.trade ?? 'Trade not set'}</span>,
+        <span key="s">Wants {salary(r)} {r.salaryPeriod === 'daily' ? 'a day' : 'a month'}</span>,
+        <span key="h">Hits <Hits count={r.hits} max={r.maxHits} /></span>,
+      ],
+      foot: `Registered ${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`,
+      action: sections && section === 'unassigned' ? <AssignButton kind="job_seeker" id={r.id} name={r.name} /> : sections && r.ownerLeft ? <AgentLeftCell left={r.ownerLeft} kind="job_seeker" id={r.id} name={r.name} /> : undefined,
+      panelTitle: `${r.name} · ${r.code}`,
+      panel: (
+        <PanelFacts
+          rows={[
+            ['Phone', phoneText(r)],
+            ['Trade', r.trade ?? '—'],
+            ['Wants', `${salary(r)} ${r.salaryPeriod === 'daily' ? 'a day' : 'a month'}`],
+            ['ID check', KYC[r.kyc].label],
+            ['Refund guarantee', guaranteeText(r)],
+            ['Hits', `${r.hits} of ${r.maxHits}`],
+            ['Paid', r.paidAt ? dateOrDash(r.paidAt) : 'Not paid'],
+            ['Registered', `${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`],
+          ]}
+        />
+      ),
+      fullPage: to('C-JobSeeker', { id: r.id }),
+    };
+  };
 
   return (
     <div className="lb-page">
@@ -157,7 +207,7 @@ export default function JobSeekersList() {
       <StatGrid>
         <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
-        <StatTile label="Waiting on KYC" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
+        <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
         {/* Rev 211: paid, the ID check has not passed — not active, the 30 days have not started (view only). */}
         <StatTile label="Paid, waiting for ID" value={s?.paidWaitingForId ?? '—'} tone="orange" loading={loading} onClick={tile('paid_waiting_id')} active={status === 'paid_waiting_id'} />
         <StatTile label="Within 5 days of refund" value={s?.withinFiveDaysOfRefund ?? '—'} tone="orange" loading={loading} to={nearRefund ?? undefined} />
@@ -182,7 +232,7 @@ export default function JobSeekersList() {
             { value: 'active', label: 'Active' },
             { value: 'not_paid', label: 'Registered, not paid' },
             { value: 'paid_waiting_id', label: 'Paid, waiting for ID' },
-            { value: 'waiting_kyc', label: 'Waiting on KYC' },
+            { value: 'waiting_kyc', label: 'Waiting on ID check' },
             { value: 'two_hits', label: 'At 2 of 3 hits' },
             { value: 'placed', label: 'Placed' },
             { value: 'paused', label: 'Paused' },
@@ -194,7 +244,7 @@ export default function JobSeekersList() {
         />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', list.query.data?.trades)} />
         <SelectFilter
-          label="KYC"
+          label="ID check"
           value={kyc}
           onChange={setKyc}
           options={[
@@ -222,6 +272,7 @@ export default function JobSeekersList() {
         caption="Job seekers"
         download="job-seekers"
         onOpen={(r) => navigate(to('C-JobSeeker', { id: r.id }))}
+        card={card}
         note={
           ceo
             ? 'Full phone numbers are shown only to the CEO; every view is logged.'

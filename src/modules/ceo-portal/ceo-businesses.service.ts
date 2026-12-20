@@ -152,6 +152,8 @@ export class CeoBusinessesService {
           phone: true,
           businessType: true,
           locality: true,
+          pincode: true,
+          city: true,
           verificationStatus: true,
           documentsStatus: true,
           pausedAt: true,
@@ -160,7 +162,7 @@ export class CeoBusinessesService {
           leadCreatedByStaffId: true,
           createdAt: true,
           // 18 Dec 2026 (owner): every live vacancy, open or still waiting (live-vacancy-count.ts).
-          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true } },
+          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true, tradeSkill: true, roleTitle: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
           payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
           visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
@@ -186,6 +188,10 @@ export class CeoBusinessesService {
         phone: b.phone,
         type: b.businessType,
         area: b.locality,
+        // Owner, 20 Dec 2026 (cards): where the shop is and what it is hiring for.
+        pincode: b.pincode,
+        city: b.city,
+        vacancyTrades: vacancyTrades(b.vacancies),
         status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
         checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
         stage: businessStage({
@@ -962,4 +968,17 @@ export class CeoBusinessesService {
       awaitingReply: awaiting.map(map),
     };
   }
+}
+
+/** "Cook × 2 · Helper × 1": the trades of a business's live vacancies with their positions, most positions first. */
+export function vacancyTrades(vacancies: Array<{ tradeSkill: string; roleTitle?: string | null; headcount: number }>): Array<{ trade: string; positions: number }> {
+  const by = new Map<string, { trade: string; positions: number }>();
+  for (const v of vacancies) {
+    const name = (v.roleTitle?.trim() || v.tradeSkill).trim();
+    const key = name.toLowerCase();
+    const row = by.get(key) ?? { trade: name, positions: 0 };
+    row.positions += Math.max(1, v.headcount);
+    by.set(key, row);
+  }
+  return [...by.values()].sort((a, b) => b.positions - a.positions || a.trade.localeCompare(b.trade));
 }

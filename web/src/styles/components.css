@@ -1217,6 +1217,20 @@ th[aria-sort='descending'] .lb-sort {
   padding: 14px 20px 18px;
   border-top: 1px solid var(--line);
 }
+/* Owner, 20 Dec 2026: the record cards' details panel, docked right (laptop). */
+@media (min-width: 761px) {
+  .lb-modal--side {
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 0;
+    background: rgba(3, 43, 115, 0.18);
+  }
+  .lb-modal--side .lb-modal__panel {
+    max-height: none;
+    height: 100vh;
+    border-radius: 16px 0 0 16px;
+  }
+}
 @media (max-width: 760px) {
   .lb-modal {
     align-items: flex-end;

@@ -1,3 +1,4 @@
+import { MatchesModule } from '../matches/matches.module';
 import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { CeoPortalModule } from '../ceo-portal/ceo-portal.module';
@@ -21,7 +22,7 @@ import { ScreensFieldModule } from '../screens-field/screens-field.module';
 
 /** Backend reads for the call agent console's daily-work screens, and the global search. */
 @Module({
-  imports: [PrismaModule, PricingModule, AttendanceModule, CallModule, VacancyModule, TelephonyModule, TargetModule, SignupTrackerModule, ScreensFieldModule, LegalModule, AuditModule, CeoPortalModule],
+  imports: [PrismaModule, PricingModule, AttendanceModule, CallModule, VacancyModule, TelephonyModule, TargetModule, SignupTrackerModule, ScreensFieldModule, LegalModule, AuditModule, CeoPortalModule, MatchesModule],
   controllers: [CallWorkController, SearchController],
   providers: [CallWorkService, CallWorkClock, SearchService, CallPeopleService, MatchmakerService, VacancyBoardService],
   exports: [CallWorkService, SearchService, MatchmakerService],

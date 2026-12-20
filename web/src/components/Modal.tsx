@@ -19,12 +19,14 @@ export interface ModalProps {
   /** Prevent closing by Escape/backdrop while something is saving. */
   dismissible?: boolean;
   width?: number;
+  /** Owner, 20 Dec 2026 (record cards): docked on the right on a laptop, the list stays visible; a bottom sheet on a phone. */
+  side?: boolean;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, children, footer, dismissible = true, width = 480 }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, dismissible = true, width = 480, side = false }: ModalProps) {
   const t = useT();
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -71,7 +73,7 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
   return createPortal(
     // A dialog opened from a row menu item: its own buttons are ordinary buttons again.
     <MenuItemContext.Provider value={false}>
-    <div className="lb-modal" onMouseDown={(e) => e.target === e.currentTarget && dismissible && onClose()}>
+    <div className={side ? 'lb-modal lb-modal--side' : 'lb-modal'} onMouseDown={(e) => e.target === e.currentTarget && dismissible && onClose()}>
       <div
         ref={panel}
         className="lb-modal__panel"

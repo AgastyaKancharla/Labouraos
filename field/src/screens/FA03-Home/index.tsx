@@ -23,6 +23,7 @@ import { DayControls } from '../_attendance/DayControls';
 import { needsTarget } from './needsTarget';
 import { groupNeeds, type NeedsGroup } from './groupNeeds';
 import { VerificationJobCard } from '../_visits/VerificationJobCard';
+import { TodaysMatchesCard } from '../FA28-TodaysMatches/TodaysMatchesCard';
 
 export { STATUS_CHOICES } from '../_attendance/DayControls';
 
@@ -133,6 +134,8 @@ export default function TodayScreen() {
           ) : null}
         </HeroCard>
         {today.isError ? <ErrorState error={today.error} onRetry={() => void today.refetch()} compact /> : null}
+
+        <TodaysMatchesCard enabled={session?.staff.role === 'field_agent'} />
 
         <View style={styles.grid}>
           <Button label={t('fa03.visitShop')} icon={<Icon name="camera" color={colors.white} />} style={styles.full} onPress={() => router.push(routes.visitStart)} testID="quick-visit" />

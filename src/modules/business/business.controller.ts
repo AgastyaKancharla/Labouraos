@@ -74,12 +74,13 @@ export class BusinessController {
     // agreement link, message and template as a resend. A send that fails never undoes the saved business; the
     // answer says so and the business page offers "Resend link".
     if (body?.sendAgreementLink === false) return created;
-    return { ...created, agreementLink: await this.sendJourneyLinkOnSave(created.id, req.user.sub, body?.linkChannel) };
+    return { ...created, agreementLink: await this.sendJourneyLinkOnSave(created.id, req.user.sub, body?.linkChannel, req.user.role !== 'field_agent') };
   }
 
-  private async sendJourneyLinkOnSave(businessId: string, staffId: string, channel: unknown) {
+  private async sendJourneyLinkOnSave(businessId: string, staffId: string, channel: unknown, onboardingOnly: boolean) {
     try {
-      const { linkId: _linkId, token: _token, ...issued } = await this.consentLinkService.createAgreementLink(businessId, staffId, undefined, { channel: linkChannel(channel), sentByStaffId: staffId });
+      // Owner, 20 Dec 2026: the call centre's link has no payment; a field agent's keeps the ₹499 inside.
+      const { linkId: _linkId, token: _token, ...issued } = await this.consentLinkService.createAgreementLink(businessId, staffId, undefined, { channel: linkChannel(channel), sentByStaffId: staffId, onboardingOnly });
       void _linkId; void _token;
       return { sent: issued.smsSent !== false, sentBy: issued.sentBy ?? null, expiresAt: issued.expiresAt, error: null as string | null };
     } catch (error: unknown) {
@@ -158,7 +159,7 @@ export class BusinessController {
   ) {
     // AC-3: the link goes to the owner (WhatsApp first, SMS as backup; or "Send by SMS"); staff never get its token.
     // Rev 188: smsSent tells the screen whether the SMS went (false: offer "Resend agreement link").
-    const { linkId: _linkId, ...issued } = await this.consentLinkService.createAgreementLink(businessId, req.user.sub, body?.language, { channel: linkChannel(body?.channel), sentByStaffId: req.user.sub });
+    const { linkId: _linkId, ...issued } = await this.consentLinkService.createAgreementLink(businessId, req.user.sub, body?.language, { channel: linkChannel(body?.channel), sentByStaffId: req.user.sub, onboardingOnly: req.user.role !== 'field_agent' });
     void _linkId;
     return withoutLinkToken(issued);
   }

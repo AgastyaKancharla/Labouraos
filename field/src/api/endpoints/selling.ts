@@ -428,12 +428,48 @@ export interface BookResult {
   agentWillAttend: boolean;
 }
 
+/** Owner, 20 Dec 2026: GET /matches/today?mine=true — the field agent's own businesses' ready jobs and who fits. */
+export interface TodayMatchPerson {
+  id: string;
+  code: string;
+  firstName: string;
+  age: number | null;
+  trade: string | null;
+  yearsExperience: number | null;
+  area: string | null;
+  readiness: { key: string; label: string; next: string };
+  fit: { why: string[]; missing: string[]; salaryNearMiss: boolean; distanceKm: number | null };
+  paid: boolean;
+  bookable: boolean;
+}
+export interface TodayMatchJob {
+  id: string;
+  code: string;
+  trade: string;
+  roleTitle: string | null;
+  business: { id: string; code: string; name: string };
+  area: string | null;
+  openings: number;
+  people: TodayMatchPerson[];
+  total: number;
+  bookableCount: number;
+  notPaidCount: number;
+  moreCount: number;
+}
+export interface TodayMatches {
+  updatedAt: string;
+  summary: { jobs: number; people: number; paid: number; notPaid: number; bookable: number; jobsWithNobody: number };
+  total: number;
+  rows: TodayMatchJob[];
+}
+
 const enc = encodeURIComponent;
 
 export const sellingApi = (api: ApiClient) => ({
   settings: () => api.get<SellingSettings>('/screens/field-selling/settings'),
   businesses: (q?: string) => api.get<{ query: string; results: BusinessHit[] }>('/screens/field-selling/businesses', { query: { q } }),
   business: (id: string) => api.get<BusinessDetail>(`/screens/field-selling/businesses/${enc(id)}`),
+  todayMatches: () => api.get<TodayMatches>('/matches/today', { query: { mine: 'true', perJob: 3 } }),
   matches: (vacancyId: string, page: number) => api.get<MatchesPage>(`/screens/field-selling/vacancies/${enc(vacancyId)}/matches`, { query: { page } }),
   noMore: (vacancyId: string) => api.get<NoMore>(`/screens/field-selling/vacancies/${enc(vacancyId)}/no-more`),
   booking: (vacancyId: string, jobSeekerId: string) =>

@@ -44,6 +44,7 @@ export const queryKeys = {
   sellingBusinesses: (q: string) => ['selling', 'businesses', q] as const,
   sellingBusiness: (id: string) => ['selling', 'business', id] as const,
   sellingMatches: (vacancyId: string, page: number) => ['selling', 'matches', vacancyId, page] as const,
+  todayMatches: () => ['selling', 'today-matches'] as const,
   sellingNoMore: (vacancyId: string) => ['selling', 'no-more', vacancyId] as const,
   sellingCandidate: (id: string, vacancyId: string) => ['selling', 'candidate', id, vacancyId] as const,
   sellingInterview: (id: string) => ['selling', 'interview', id] as const,

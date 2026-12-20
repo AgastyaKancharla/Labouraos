@@ -109,7 +109,10 @@ export class BusinessJourneyStaffController {
       throw codedError(HttpStatus.CONFLICT, 'JOURNEY_ALREADY_DONE', 'The owner has finished every step. Nothing to send.');
     }
     // The same link, message and template as the first send: it opens the page at the step the owner is on.
-    const { linkId: _linkId, ...issued } = await this.consentLinks.createAgreementLink(id, req.user.sub, undefined, { channel: linkChannel(body?.channel), sentByStaffId: req.user.sub });
+    // Owner, 20 Dec 2026: a resend keeps the kind of link the owner has: onboarding only (sent from the office, the
+    // payment link goes separately) or with the ₹499 inside (a field agent's).
+    const onboardingOnly = await this.consentLinks.latestAgreementLinkIsOnboardingOnly(id);
+    const { linkId: _linkId, ...issued } = await this.consentLinks.createAgreementLink(id, req.user.sub, undefined, { channel: linkChannel(body?.channel), sentByStaffId: req.user.sub, onboardingOnly });
     void _linkId;
     const business = await this.prisma.business.findUnique({ where: { id }, select: { code: true, city: true } });
     await this.audit.log({

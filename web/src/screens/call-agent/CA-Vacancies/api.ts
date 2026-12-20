@@ -42,6 +42,8 @@ export interface BoardVacancy {
     agreementSigned: boolean;
     firstHire: 'paid' | 'unpaid' | 'not_needed';
   };
+  /** Owner, 20 Dec 2026: what has happened on it, live (fit is null when the count could not be worked out). Older servers leave it out. */
+  progress?: { fit: number | null; shown: number; interviews: number; filled: number };
 }
 
 export interface VacancyBoard {

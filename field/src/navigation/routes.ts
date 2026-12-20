@@ -31,6 +31,7 @@ export const routes = {
   search: '/search', // Search from Today
   feeCalculator: '/fee-calculator', // FA14
   notifications: '/notifications', // FA25 the bell (21 Nov)
+  todaysMatches: '/matches', // FA28 Today's matches for my businesses (owner, 20 Dec 2026)
   // Visits
   visits: '/visits', // FA05 Visits
   visitsSearch: '/visits/search',

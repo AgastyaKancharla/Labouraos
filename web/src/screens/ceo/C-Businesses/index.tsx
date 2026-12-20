@@ -13,6 +13,7 @@ import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } 
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
+import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
 interface Row {
@@ -37,6 +38,17 @@ interface Row {
   placements: number;
   feesPaidPaise: number;
   lastVisitAt: string | null;
+  /** Owner, 20 Dec 2026 (cards): where the shop is and what it is hiring for. Older servers leave them out. */
+  pincode?: string | null;
+  city?: string | null;
+  vacancyTrades?: Array<{ trade: string; positions: number }>;
+}
+
+/** "Cook × 2 · Helper × 1 · +2 more" (at most 3 trades). */
+export function hiringText(trades: Array<{ trade: string; positions: number }> | undefined): string | null {
+  if (!trades || trades.length === 0) return null;
+  const shown = trades.slice(0, 3).map((t) => (t.positions > 1 ? `${t.trade} × ${t.positions}` : t.trade));
+  return trades.length > 3 ? `${shown.join(' · ')} · +${trades.length - 3} more` : shown.join(' · ');
 }
 
 /** Live vacancies of a row; an older answer without them counts the open ones only. */
@@ -138,6 +150,47 @@ export default function BusinessesList() {
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Business', { id: r.id })} /> },
   ];
 
+  const assignAction = (r: Row) =>
+    sections && section === 'unassigned' ? <AssignButton kind="business" id={r.id} name={r.name} /> : sections && r.ownerLeft ? <AgentLeftCell left={r.ownerLeft} kind="business" id={r.id} name={r.name} /> : undefined;
+  const card = (r: Row): RecordCardSpec => {
+    const stage = businessStageView(r.status, r.stage, r.checkWaitingFor);
+    const v = rowVacancies(r);
+    const waiting = vacancyWaitingText(v);
+    const hiring = hiringText(r.vacancyTrades);
+    const location = <LocationLine area={r.area} city={r.city} pincode={r.pincode} />;
+    return {
+      label: `${r.name}, ${r.code}`,
+      title: r.name,
+      badge: <AppSignupBadge label={appLabels.data?.[r.id]} />,
+      sub: [businessTypeWords(r.type), r.code].filter((x) => x && x !== '—').join(' · '),
+      location,
+      status: { tone: stage.tone, label: stage.label },
+      tags: r.noDocuments ? <StatusPill tone="warn">No documents</StatusPill> : undefined,
+      lines: [
+        <span key="h"><b>Hiring:</b> {hiring ?? 'nothing open'}</span>,
+        v.count > 0 ? <span key="c" className="ceo-cell-sub">{[`${v.count} ${v.count === 1 ? 'vacancy' : 'vacancies'} · ${v.positions} ${v.positions === 1 ? 'position' : 'positions'}`, waiting].filter(Boolean).join(' · ')}</span> : null,
+      ],
+      foot: [`Agent: ${r.accountAgent ?? 'not assigned'}`, r.lastVisitAt ? `Last visit ${dateOrDash(r.lastVisitAt)}` : null, `${r.placements} ${r.placements === 1 ? 'placement' : 'placements'}`, ceo ? `${formatINR(r.feesPaidPaise)} paid` : null].filter(Boolean).join(' · '),
+      action: assignAction(r),
+      panelTitle: `${r.name} · ${r.code}`,
+      panel: (
+        <PanelFacts
+          rows={[
+            ['Type', businessTypeWords(r.type)],
+            ['Hiring', hiring ?? 'Nothing open'],
+            ['Vacancies', v.count > 0 ? [vacancyCountText(v), waiting].filter(Boolean).join(' · ') : '—'],
+            ['Account agent', r.accountAgent ?? 'Not assigned'],
+            ['Last visit', dateOrDash(r.lastVisitAt)],
+            ['Placements', r.placements],
+            ...(ceo ? [['Fees paid', formatINR(r.feesPaidPaise)] as [string, string]] : []),
+            ['Documents', r.noDocuments ? 'No documents' : null],
+          ]}
+        />
+      ),
+      fullPage: to('C-Business', { id: r.id }),
+    };
+  };
+
   return (
     <div className="lb-page">
       <TopBar
@@ -178,7 +231,7 @@ export default function BusinessesList() {
         <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: businessTypeWords(a) }))]} />
         <DateFilter label="Registered" value={period} onChange={setPeriod} />
       </FilterPanel>
-      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('C-Business', { id: r.id }))} />
+      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('C-Business', { id: r.id }))} card={card} />
       <div className="three-col">
         <Card title="By type">
           {(d?.byType ?? []).map((t) => (

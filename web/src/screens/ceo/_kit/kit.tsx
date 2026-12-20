@@ -13,6 +13,9 @@ import { customPeriod, periodFor, periodToUtcRange, type Period } from '../../..
 import { useClock } from '../../../lib/useNow';
 import { useRollingPeriod } from '../../../lib/useRollingPeriod';
 import './ceo.css';
+import { RecordCardGrid, ViewToggle, useListView, type RecordCardSpec } from '../../../components/RecordCards';
+import { SkeletonCard } from '../../../components/Skeleton';
+import { ErrorState } from '../../../components/ErrorState';
 
 /** Shared building blocks for the CEO portal screens (part 1). */
 
@@ -143,6 +146,7 @@ export function PagedTable<Row>({
   onOpen,
   note,
   emptyTitle = 'No rows match these filters. Change a filter to see more.',
+  card,
 }: {
   list: { query: { data?: { rows: Row[]; total: number }; isPending: boolean; error: unknown; refetch: () => unknown }; page: number; setPage: (p: number) => void; pageSize: number; filters: Record<string, QueryValue>; path: string };
   columns: readonly Column<Row>[];
@@ -152,8 +156,12 @@ export function PagedTable<Row>({
   onOpen?: (row: Row) => void;
   note?: ReactNode;
   emptyTitle?: string;
+  /** Owner, 20 Dec 2026: the same rows as cards with a details panel; the table stays behind "Table". */
+  card?: (row: Row) => RecordCardSpec;
 }) {
   const { session } = useAuth();
+  const [view, setView] = useListView();
+  const showCards = Boolean(card) && view === 'cards';
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
   const data = list.query.data;
@@ -181,8 +189,28 @@ export function PagedTable<Row>({
     }
   };
 
+  const downloadButton = canDownload ? (
+    <Button onClick={() => void doDownload()} loading={downloading} disabled={!total}>
+      Download (Excel)
+    </Button>
+  ) : undefined;
   return (
     <div className="panel" style={{ padding: '6px 18px 14px' }}>
+      {card && (
+        <div className="rc-bar">
+          {showCards && downloadButton}
+          <ViewToggle value={view} onChange={setView} />
+        </div>
+      )}
+      {showCards ? (
+        list.query.isPending ? (
+          <SkeletonCard height={180} />
+        ) : list.query.error ? (
+          <ErrorState error={list.query.error} onRetry={() => void list.query.refetch()} />
+        ) : (
+          <RecordCardGrid rows={data?.rows ?? []} rowKey={rowKey} card={card!} empty={<p className="sub" style={{ padding: '12px 0' }}>{emptyTitle}</p>} />
+        )
+      ) : (
       <DataTable
         columns={columns}
         rows={data?.rows}
@@ -194,14 +222,9 @@ export function PagedTable<Row>({
         emptyTitle={emptyTitle}
         pageSize={Math.max(1, data?.rows.length ?? list.pageSize)}
         onRowClick={onOpen}
-        toolbar={
-          canDownload ? (
-            <Button onClick={() => void doDownload()} loading={downloading} disabled={!total}>
-              Download (Excel)
-            </Button>
-          ) : undefined
-        }
+        toolbar={downloadButton}
       />
+      )}
       {!list.query.isPending && !list.query.error && (
         <div className="ceo-pager">
           <span aria-live="polite">{total ? `Showing ${from}–${to} of ${total}` : 'Showing 0'}</span>

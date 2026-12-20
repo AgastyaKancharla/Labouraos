@@ -439,6 +439,15 @@ describe('Phase 19 Task 1: Who can edit what, and why', () => {
       expect(res.body.salaryMinPaise).toBe(2800000);
     });
 
+    it('owner, 20 Dec 2026: any call agent may change a vacancy he did not add (the owner confirms again)', async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/vacancies/${vacancyId}`)
+        .set('Authorization', `Bearer ${otherAgent.token}`)
+        .send({ headcount: 2, reason: 'Owner asked for one more person on the call' });
+      expect(res.status).toBe(200);
+      expect(res.body.headcount).toBe(2);
+    });
+
     it('once placement is confirmed, agent edit is locked for both business and vacancy', async () => {
       const plCode = await idService.generateCode('placement');
       const seekerCode = await idService.generateCode('job_seeker');

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
-import { StatusPill } from '../../../components/Badge';
+import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
@@ -12,6 +12,7 @@ import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, HBar, Kv, OpenLink, PagedTable, SearchField, SelectFilter, facetOptions, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
 import { VacancyTabs } from '../../call-agent/CA-Vacancies/VacancyTabs';
+import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Vacancies list — design C-Vacancies.dc.html. */
 interface Row {
@@ -55,6 +56,14 @@ function salaryRange(min: number | null, max: number | null): string {
   if (min === null && max === null) return '—';
   if (min !== null && max !== null) return `${formatINR(min)}–${formatINR(max).replace('₹', '')}`;
   return formatINR((min ?? max) as number);
+}
+
+/** The status in words for a card's status line (the same rules as the table's pill). */
+function statusView(r: Row): { label: string; tone: StatusTone } {
+  if (r.status === 'open' && r.openDays > 15) return { label: `Open · ${r.openDays} days (over 15)`, tone: 'crit' };
+  if (r.status === 'open' && r.replacement) return { label: 'Open · replacement', tone: 'warn' };
+  const st = VACANCY_STATUS[r.status];
+  return { label: `${st?.label ?? humanize(r.status)}${r.status === 'open' ? ` · ${r.openDays === 1 ? '1 day' : `${r.openDays} days`}` : ''}`, tone: st?.tone ?? 'muted' };
 }
 
 function statusPill(r: Row) {
@@ -126,6 +135,35 @@ export default function VacanciesList() {
     { key: 'go', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.id })} /> },
   ];
 
+  const funnel = (r: Row) => `In trade ${r.matches} → Shown ${r.shown} → Interviews ${r.interviews} → Filled ${r.filled ?? 0} of ${r.headcount}`;
+  const card = (r: Row): RecordCardSpec => {
+    const st = statusView(r);
+    return {
+      label: `${r.role}, ${r.business.name}, ${r.code}`,
+      title: `${r.role}${r.headcount > 1 ? ` × ${r.headcount}` : ''}`,
+      sub: `${r.business.name} · ${r.code}`,
+      location: <LocationLine area={r.area ?? r.business.locality} />,
+      status: { tone: st.tone, label: st.label },
+      tags: r.belowLegalMinimum ? <StatusPill tone="warn">{r.ownerToldMinimumWage ? 'Below legal min · owner told' : 'Below legal min'}</StatusPill> : undefined,
+      lines: [<span key="s">{salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month</span>, <span key="f" className="ceo-cell-sub">{funnel(r)}</span>],
+      panelTitle: `${r.role} · ${r.code}`,
+      panel: (
+        <PanelFacts
+          rows={[
+            ['Business', r.business.name],
+            ['Positions', `${r.filled ?? 0} of ${r.headcount} filled`],
+            ['Salary', `${salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month`],
+            ['Open for', r.openDays === 1 ? '1 day' : `${r.openDays} days`],
+            ['Progress', funnel(r)],
+            ['Wage check', r.belowLegalMinimum ? (r.ownerToldMinimumWage ? 'Below legal minimum · owner told' : 'Below legal minimum') : 'OK'],
+            ['Replacement', r.replacement ? 'Yes' : null],
+          ]}
+        />
+      ),
+      fullPage: to('C-Vacancy', { id: r.id }),
+    };
+  };
+
   return (
     <div className="lb-page">
       <TopBar back={homeBack(link)} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
@@ -175,6 +213,7 @@ export default function VacanciesList() {
         caption="Vacancies"
         download="vacancies"
         onOpen={(r) => navigate(to('C-Vacancy', { id: r.id }))}
+        card={card}
         note="Matches = active job seekers in the same trade; the matching page narrows them by distance, salary and shift."
       />
       <div className="two-col">

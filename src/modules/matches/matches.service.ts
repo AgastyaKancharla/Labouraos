@@ -89,6 +89,21 @@ export class MatchesService {
     return this.paged(filtered, q);
   }
 
+  /**
+   * Owner, 20 Dec 2026 ("the vacancy should update with what we do"): how many job seekers fit each of these vacancies,
+   * by the same rules as the Matches tab (paid or not, same trade, previewFit). Vacancies outside the viewer's Matches
+   * scope, or a role without the Matches tab, get no count (absent from the map).
+   */
+  async fitCounts(actor: JwtPayload, vacancyIds: string[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!vacancyIds.length || !(MATCHES_ROLES as readonly string[]).includes(actor.role)) return out;
+    const { seekers, vacancies, policy, now } = await this.load(actor, {});
+    const wanted = new Set(vacancyIds);
+    const bySeekerTrade = this.bucketSeekers(seekers);
+    for (const v of vacancies) if (wanted.has(v.id)) out.set(v.id, this.fitsForVacancy(v, bySeekerTrade, policy, now).length);
+    return out;
+  }
+
   async seekers(actor: JwtPayload, q: MatchesQuery) {
     const { seekers, vacancies, policy, now } = await this.load(actor, q);
     const byVacancyTrade = this.bucketVacancies(vacancies);
