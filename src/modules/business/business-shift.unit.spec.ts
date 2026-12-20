@@ -1,4 +1,4 @@
-import { MAX_SHIFT_MINUTES, normaliseTime, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, vacancyShiftCategory } from './business-shift';
+import { MAX_SHIFT_MINUTES, normaliseTime, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, timeLabel, vacancyShiftCategory } from './business-shift';
 
 describe('business shifts (17 Nov): times, day / night, label', () => {
   it('reads times as HH:MM (24-hour, IST)', () => {
@@ -17,6 +17,12 @@ describe('business shifts (17 Nov): times, day / night, label', () => {
     expect(readShiftInput({ name: '', startTime: '25:00', endTime: '9' }).errors).toEqual(['name', 'startTime']);
     expect(readShiftInput({ name: 'Same', startTime: '09:00', endTime: '09:00' }).errors).toEqual(['endTime']);
     expect(readShiftInput({ name: 'x'.repeat(41), startTime: '09:00', endTime: '17:00' }).errors).toEqual(['name']);
+    // 20 Dec: the vacancy form sends only the times; the name is then optional.
+    expect(readShiftInput({ startTime: '10:00', endTime: '19:00' }, false, true)).toEqual({ value: { startTime: '10:00', endTime: '19:00' }, errors: [] });
+    expect(readShiftInput({ startTime: '10:00', endTime: '19:00' }).errors).toEqual(['name']);
+    expect(readShiftInput({ name: 'x'.repeat(41), startTime: '10:00', endTime: '19:00' }, false, true).errors).toEqual(['name']);
+    expect(shiftLabel({ name: timeLabel('10:00', '19:00'), startTime: '10:00', endTime: '19:00' })).toBe('10:00 AM–7:00 PM');
+    expect(timeLabel('10:00', '19:00')).toBe('10:00 AM – 7:00 PM');
     expect(readShiftInput({ endTime: '18:00' }, true)).toEqual({ value: { endTime: '18:00' }, errors: [] });
   });
 

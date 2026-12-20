@@ -19,7 +19,7 @@ const form: VacancyForm = {
   salaryMaxPaise: 2200000,
   businessShiftId: 'sh-1',
   startsAt: '07:00',
-  endsAt: '16:00',
+  endsAt: '15:00',
   weeklyOff: 'monday',
   experience: '2',
   startDate: '2026-11-16',
