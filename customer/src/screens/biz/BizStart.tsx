@@ -52,7 +52,8 @@ export function BizStart({ profileId, home, onRefresh, refreshing, notice }: { p
   const f = fh.data;
   const fee = f ? rupees(f.firstHireFeePaise) : null;
   const signed = home.tracker.agreement === 'signed';
-  const needsFirstHire = Boolean(f?.required || (f && !f.agreementSigned));
+  // Owner, 20 Dec 2026: on "15% at selection" (set by the agent) nothing is paid now, so there is no pay step.
+  const needsFirstHire = Boolean((f?.required || (f && !f.agreementSigned)) && f?.plan !== 'full_at_selection');
   const paid = Boolean(f?.paid);
   const approved = home.tracker.approval === 'approved';
   const draft = home.vacancies.find((v) => v.status === 'draft');

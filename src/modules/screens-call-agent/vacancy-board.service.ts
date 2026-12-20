@@ -148,6 +148,7 @@ export class VacancyBoardService {
               suspendedUntil: true,
               firstHireRequired: true,
               firstHirePaidAt: true,
+              firstHirePlan: true,
               agreements: { select: { signedAt: true }, orderBy: { signedAt: 'desc' }, take: 1 },
             },
           },
@@ -196,7 +197,7 @@ export class VacancyBoardService {
             canSend: access.allowed,
             blockedReason: access.allowed ? null : (access.reason as ProfilesBlockedReason),
             agreementSigned: b.agreements.length > 0,
-            firstHire: !b.firstHireRequired ? 'not_needed' : b.firstHirePaidAt ? 'paid' : 'unpaid',
+            firstHire: !b.firstHireRequired ? 'not_needed' : b.firstHirePaidAt ? 'paid' : b.firstHirePlan === 'full_at_selection' ? 'at_selection' : 'unpaid',
           },
         };
       })

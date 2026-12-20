@@ -581,6 +581,7 @@ If something does not open: wait an hour (the Hostinger change may still be spre
 | `COMPANY_LEGAL_NAME`, `COMPANY_CIN`, `COMPANY_GSTIN`, `COMPANY_ADDRESS` | Company details | Printed on GST invoices and receipts, shown in the customer app |
 | `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | Grievance Officer | Shown in the customer app's Privacy and Help screens |
 | `COMPANY_UPI_VPA`, `COMPANY_UPI_PAYEE_NAME` | Bank UPI details | UPI payment links and QR codes |
+| `FEE_PLAN_AT_SELECTION` | `on` (default) or `off` | The third first-hire plan, "15% at selection (nothing now)". `off` hides it: the server refuses choosing it (409) and `GET /health` says `feePlanAtSelection: false`, so the web and Laboura Field hide its button. Not retroactive. The agreement text still says the ₹499 is paid after signing: the lawyer must update it before the plan is used |
 | `CLOUDFLARE_ACCESS_ENFORCED`, `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD` | Step 9 | Identity check in front of the office consoles |
 | `ALERT_WEBHOOK_URL` | Slack-style webhook | Where error alerts are posted |
 | `UIDAI_CERT_FINGERPRINTS` | The go-live check (Step "Before real data") | SHA-256 fingerprints of the UIDAI certificates in the code, confirmed against UIDAI's page; the live service won't start until they match |
