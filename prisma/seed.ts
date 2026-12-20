@@ -51,6 +51,28 @@ export function assertSeedDatabaseIsLocal(databaseUrl: string | undefined = proc
   }
 }
 
+/**
+ * The seed finds its demo business and job seekers by phone but creates them
+ * with fixed codes (BZ-00001, JS-00001, ...). When the tests run in one
+ * database, a test that ran earlier may already hold one of those codes on a
+ * record with another phone, and the create fails with "Unique constraint
+ * failed on the fields: (code)". Move such a leftover record to a free code
+ * first. The seed only ever runs on a local development or test database.
+ */
+async function freeSeedBusinessCode(prisma: PrismaClient, code: string, phone: string) {
+  await prisma.business.updateMany({
+    where: { code, NOT: { phone } },
+    data: { code: `${code}-moved-${Date.now()}` },
+  });
+}
+
+async function freeSeedJobSeekerCode(prisma: PrismaClient, code: string, phone: string) {
+  await prisma.jobSeeker.updateMany({
+    where: { code, NOT: { phone } },
+    data: { code: `${code}-moved-${Date.now()}` },
+  });
+}
+
 async function seedPrimaryTrade(prisma: PrismaClient, jobSeekerId: string, trade: string) {
   await prisma.jobSeekerTrade.updateMany({
     where: { jobSeekerId },
@@ -347,6 +369,7 @@ export async function seed(prismaClient?: PrismaClient) {
     console.log('Seeded staff log in with their staff code.');
 
     // 2. Businesses (different cities and localities)
+    await freeSeedBusinessCode(prisma, 'BZ-00001', '+918011110001');
     const bz1 = await prisma.business.upsert({
       where: { phone: '+918011110001' },
       update: {
@@ -375,6 +398,8 @@ export async function seed(prismaClient?: PrismaClient) {
       },
     });
 
+    await freeSeedBusinessCode(prisma, 'BZ-00002', '+918011110002');
+
     const bz2 = await prisma.business.upsert({
       where: { phone: '+918011110002' },
       update: {
@@ -402,6 +427,8 @@ export async function seed(prismaClient?: PrismaClient) {
         geofenceFlag: false,
       },
     });
+
+    await freeSeedBusinessCode(prisma, 'BZ-00003', '+918211110003');
 
     const bz3 = await prisma.business.upsert({
       where: { phone: '+918211110003' },
@@ -548,6 +575,7 @@ export async function seed(prismaClient?: PrismaClient) {
     });
 
     // 4. Job Seekers (different cities and statuses: active, pending_payment)
+    await freeSeedJobSeekerCode(prisma, 'JS-00001', '+919900000001');
     const js1 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000001' },
       update: {
@@ -577,6 +605,8 @@ export async function seed(prismaClient?: PrismaClient) {
     });
     await seedPrimaryTrade(prisma, js1.id, 'Electrician');
 
+    await freeSeedJobSeekerCode(prisma, 'JS-00002', '+919900000002');
+
     const js2 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000002' },
       update: {
@@ -603,6 +633,8 @@ export async function seed(prismaClient?: PrismaClient) {
       },
     });
     await seedPrimaryTrade(prisma, js2.id, 'Plumber');
+
+    await freeSeedJobSeekerCode(prisma, 'JS-00003', '+919900000003');
 
     const js3 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000003' },
@@ -633,6 +665,7 @@ export async function seed(prismaClient?: PrismaClient) {
     await seedIdentityVerification(prisma, js3.id, 'verified', 'KYC-VENDOR-REF-003');
 
     // 4b. Phase 3 Seed Data: 1 hit, 2 hits, deactivated (3 hits), reactivated
+    await freeSeedJobSeekerCode(prisma, 'JS-00004', '+919900000004');
     const js4 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000004' },
       update: {
@@ -661,6 +694,8 @@ export async function seed(prismaClient?: PrismaClient) {
     });
     await seedPrimaryTrade(prisma, js4.id, 'Tailor');
     await seedIdentityVerification(prisma, js4.id, 'verified', 'KYC-VENDOR-REF-004');
+
+    await freeSeedJobSeekerCode(prisma, 'JS-00005', '+919900000005');
 
     const js5 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000005' },
@@ -691,6 +726,8 @@ export async function seed(prismaClient?: PrismaClient) {
     await seedPrimaryTrade(prisma, js5.id, 'Carpenter');
     await seedIdentityVerification(prisma, js5.id, 'verified', 'KYC-VENDOR-REF-005');
 
+    await freeSeedJobSeekerCode(prisma, 'JS-00006', '+919900000006');
+
     const js6 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000006' },
       update: {
@@ -719,6 +756,8 @@ export async function seed(prismaClient?: PrismaClient) {
     });
     await seedPrimaryTrade(prisma, js6.id, 'Mason');
     await seedIdentityVerification(prisma, js6.id, 'verified', 'KYC-VENDOR-REF-006');
+
+    await freeSeedJobSeekerCode(prisma, 'JS-00007', '+919900000007');
 
     const js7 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000007' },
@@ -879,6 +918,7 @@ export async function seed(prismaClient?: PrismaClient) {
     });
 
     // Seed PL-00002: Confirmed + joined placement
+    await freeSeedJobSeekerCode(prisma, 'JS-00008', '+919900000008');
     const js8 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000008' },
       update: {
@@ -961,6 +1001,7 @@ export async function seed(prismaClient?: PrismaClient) {
     });
 
     // Seed PL-00003: Dropped placement past day 60
+    await freeSeedJobSeekerCode(prisma, 'JS-00009', '+919900000009');
     const js9 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000009' },
       update: {
@@ -1038,6 +1079,7 @@ export async function seed(prismaClient?: PrismaClient) {
     });
 
     // Seed PL-00004: Dropped placement with 3 replacement rejections (clock paused)
+    await freeSeedJobSeekerCode(prisma, 'JS-00010', '+919900000010');
     const js10 = await prisma.jobSeeker.upsert({
       where: { phone: '+919900000010' },
       update: {
