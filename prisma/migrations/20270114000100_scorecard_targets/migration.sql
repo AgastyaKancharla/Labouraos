@@ -71,3 +71,5 @@ INSERT INTO "ScorecardTarget" ("id","role","period","metric","min","max","leadPe
   ('st-call_agent-probation_pass-quality','call_agent','probation_pass','quality',75,75,NULL),
   ('st-call_agent-probation_pass-points','call_agent','probation_pass','points',75,75,NULL)
 ON CONFLICT DO NOTHING;
+
+ALTER TABLE "ScorecardTarget" ENABLE ROW LEVEL SECURITY;
