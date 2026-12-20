@@ -250,7 +250,6 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
-        { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
