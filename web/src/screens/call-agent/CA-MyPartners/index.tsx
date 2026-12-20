@@ -1,7 +1,7 @@
 import { useT } from '../../../i18n/I18nProvider';
 import type { MyPartner } from '../_lists/api';
 import { ListScreen } from '../_lists/parts';
-import { PartnerRow } from '../_lists/rows';
+import { PartnerCard } from '../_lists/cards';
 
 /**
  * My referral partners (rev 210, 23 Nov): the partners this agent registered or was given. Each
@@ -18,7 +18,7 @@ export default function MyPartners() {
       title={t('screen.CA-MyPartners')}
       placeholder={t('cl.search.partners')}
       emptyKey="cl.none.partners"
-      renderRow={(p) => <PartnerRow p={p} />}
+      renderRow={(p) => <PartnerCard p={p} />}
     />
   );
 }

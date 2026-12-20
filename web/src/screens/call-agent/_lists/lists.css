@@ -182,3 +182,12 @@ a.lb-cl-main:hover .lb-cl-name {
     max-width: 100%;
   }
 }
+
+/* 21 Dec 2026 (owner): the agent's lists as cards (record-cards.css grid). The card is one link; the button sits below it. */
+.lb-cl-cards { display: flex; flex-direction: column; min-width: 0; }
+.lb-cl-card__main { text-decoration: none; min-width: 0; }
+.lb-cl-card__main .rc-card__title b { font-family: var(--font-display); overflow-wrap: anywhere; }
+.lb-cl-card__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lb-cl-card__action { display: flex; justify-content: flex-start; }
+.lb-cl-card__action .lb-cl-end { align-items: flex-start; max-width: 100%; }
+.lb-cl-card .rc-card__line { overflow-wrap: anywhere; }

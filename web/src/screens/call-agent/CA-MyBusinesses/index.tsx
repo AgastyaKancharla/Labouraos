@@ -1,7 +1,7 @@
 import { useT } from '../../../i18n/I18nProvider';
 import type { MyBusiness } from '../_lists/api';
 import { ListScreen } from '../_lists/parts';
-import { BusinessRow } from '../_lists/rows';
+import { BusinessCard } from '../_lists/cards';
 
 /**
  * My businesses (rev 210, 23 Nov): the businesses whose account agent this agent is, or whose
@@ -19,7 +19,7 @@ export default function MyBusinesses() {
       title={t('screen.CA-MyBusinesses')}
       placeholder={t('cl.search.businesses')}
       emptyKey="cl.none.businesses"
-      renderRow={(b) => <BusinessRow b={b} />}
+      renderRow={(b) => <BusinessCard b={b} />}
     />
   );
 }

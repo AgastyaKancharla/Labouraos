@@ -4,6 +4,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { callLaneOf, seesJobSeekerLists } from './call-lane-scope';
 import { agentOwnedWheres } from '../profile-stuck/profile-stuck.service';
 import { FieldPeopleService, ListGroup } from '../screens-field/field-people.service';
+import { vacancyTrades } from '../ceo-portal/ceo-businesses.service';
+import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 
 export type ListFilter = 'all' | ListGroup;
 const FILTERS: readonly ListFilter[] = ['all', 'needs_action', 'waiting_tl', 'active', 'done'];
@@ -52,7 +54,17 @@ export class CallPeopleService {
   async businesses(user: JwtPayload, query: ListQuery) {
     const owned = agentOwnedWheres(user.sub);
     const list = await this.people.businesses({ sub: user.sub, role: user.role }, query.q, { viewer: 'call_agent', businesses: owned.business, take: CAP });
-    return page(list, query);
+    // 21 Dec 2026 (owner): each business card says what it is hiring for, with the offered salary (one extra query).
+    const ids = list.results.map((b) => b.id);
+    const vacancies = ids.length
+      ? await this.prisma.vacancy.findMany({
+          where: { businessId: { in: ids }, status: { in: LIVE_VACANCY_STATUSES } },
+          select: { businessId: true, tradeSkill: true, roleTitle: true, headcount: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true },
+        })
+      : [];
+    const byBusiness = new Map<string, typeof vacancies>();
+    for (const v of vacancies) byBusiness.set(v.businessId!, [...(byBusiness.get(v.businessId!) ?? []), v]);
+    return page({ ...list, results: list.results.map((b) => ({ ...b, vacancyTrades: vacancyTrades(byBusiness.get(b.id) ?? []) })) }, query);
   }
 
   async referrals(user: JwtPayload, query: ListQuery) {

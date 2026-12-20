@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { StatusTone } from './Badge';
+import { formatINR } from '../lib/format/money';
 import { Modal } from './Modal';
 import './record-cards.css';
 
@@ -149,4 +150,34 @@ export function PanelFacts({ rows }: { rows: Array<[string, ReactNode]> }) {
       ))}
     </dl>
   );
+}
+
+/** One trade of a business's live vacancies: how many positions and what is offered (paise; null when not known). */
+export interface HiringTrade {
+  trade: string;
+  positions: number;
+  salaryMinPaise?: number | null;
+  salaryMaxPaise?: number | null;
+  salaryPeriod?: string | null;
+}
+
+/** "₹18,000–22,000" (the top only when higher than the bottom), "₹12,000/day" for a daily wage; null when no salary is known. */
+export function salaryText(t: Pick<HiringTrade, 'salaryMinPaise' | 'salaryMaxPaise' | 'salaryPeriod'>): string | null {
+  const min = t.salaryMinPaise ?? null;
+  if (min === null) return null;
+  const max = t.salaryMaxPaise ?? null;
+  const top = max !== null && max > min ? `–${formatINR(max).replace('₹', '')}` : '';
+  return `${formatINR(min)}${top}${t.salaryPeriod === 'daily' ? '/day' : ''}`;
+}
+
+/**
+ * "Head chef ₹18,000–22,000 · Kitchen helper × 2 ₹12,000" (owner, 21 Dec 2026): the trades a business is hiring for
+ * with what each offers. At most 3 trades then "+N more", unless `all`. null when nothing is open. An older answer
+ * without salaries reads "Cook × 2 · Helper".
+ */
+export function hiringText(trades: HiringTrade[] | undefined | null, opts: { all?: boolean } = {}): string | null {
+  if (!trades || trades.length === 0) return null;
+  const list = opts.all ? trades : trades.slice(0, 3);
+  const shown = list.map((t) => [t.positions > 1 ? `${t.trade} × ${t.positions}` : t.trade, salaryText(t)].filter(Boolean).join(' '));
+  return !opts.all && trades.length > 3 ? `${shown.join(' · ')} · +${trades.length - 3} more` : shown.join(' · ');
 }
