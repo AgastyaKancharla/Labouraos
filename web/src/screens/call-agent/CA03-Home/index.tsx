@@ -20,6 +20,7 @@ import { api } from '../../../lib/api/client';
 import { useNow } from '../../../lib/useNow';
 import { PersonRow } from '../_lib/PersonRow';
 import { MyQualityCard } from '../_quality/MyQualityCard';
+import { LeadsHomeCard } from '../../shared/LeadsToday/LeadsHomeCard';
 import { HomeSections } from './HomeSections';
 import { MatchmakerTiles } from './MatchmakerTiles';
 
@@ -89,6 +90,7 @@ export default function CallAgentHome() {
 
       {home.error && <ErrorState error={home.error} onRetry={() => void home.refetch()} />}
 
+      <LeadsHomeCard />
       <MyQualityCard />
 
       {data && <HomeSections data={data} />}

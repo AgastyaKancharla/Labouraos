@@ -26,6 +26,7 @@ import { journeyEn } from './journey';
 import { splitLinksEn } from './splitLinks';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
+import { contactOutcomesEn } from './contactOutcomes';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
@@ -829,6 +830,7 @@ export const en = {
   ...callAgentEn,
   ...whatsappEn,
   ...waFirst25En,
+  ...contactOutcomesEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
   ...fixes17En,
