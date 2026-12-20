@@ -1225,7 +1225,11 @@ export class WhatsAppInboxService {
     }
   }
 
-  /** For the bell on the menu: a call agent's assigned open chats with unread messages; a senior's scope (like the overview). */
+  /**
+   * For the bell on the menu: a call agent's assigned open chats with unread messages; a senior's scope (like the overview).
+   * `conversations` = distinct people (the phone is unique per chat) and is what the sidebar badge and tab title show;
+   * `messages` = the total of their unread messages.
+   */
   async unread(actor: InboxActor): Promise<{ conversations: number; messages: number }> {
     const scope: Prisma.WhatsAppConversationWhereInput = actor.role === 'call_agent' ? { assignedStaffId: actor.id } : await this.visibleWhere(actor);
     const total = await this.prisma.whatsAppConversation.aggregate({
