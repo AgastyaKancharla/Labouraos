@@ -137,6 +137,18 @@ export class TeamLeadQualityService {
       const members = (await this.screens.members(actor)).map((m) => ({ ...m, teamLeadName: null }));
       return { members, ids: new Set(members.map((m) => m.id)) };
     }
+    // 19 Dec 2026 (owner): the CEO scores recordings from his Call center. He audits everyone, Managers too
+    // ("only the CEO audits a Manager's calls"), never himself; owner accounts and Finance/HR are not call staff.
+    if (actor.role === 'ceo') {
+      const rows = await this.prisma.staff.findMany({
+        where: { id: { not: actor.id }, role: { in: [...AUDITABLE_ROLES, 'manager'] }, status: { not: 'deactivated' } },
+        select: { id: true, code: true, name: true, role: true, isOwnerAccount: true, reportsToId: true },
+        orderBy: [{ role: 'desc' }, { name: 'asc' }],
+      });
+      const leadName = new Map(rows.filter((r) => r.role === 'team_lead').map((r) => [r.id, r.name]));
+      const members = rows.map((r) => ({ id: r.id, code: r.code, name: r.name, role: r.role, isOwnerAccount: r.isOwnerAccount, teamLeadName: r.role === 'team_lead' || r.role === 'manager' ? null : (leadName.get(r.reportsToId ?? '') ?? null) }));
+      return { members, ids: new Set(rows.map((r) => r.id)) };
+    }
     if (actor.role !== 'manager' && actor.role !== 'quality_auditor') throw new ForbiddenException('Call audits are for Team Leads, Managers and Quality Auditors');
     const tree = actor.role === 'manager' ? (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id) : await qualityAuditorScopeIds(this.prisma, actor.id);
     const rows = await this.prisma.staff.findMany({
@@ -532,10 +544,10 @@ export class TeamLeadQualityService {
   /** The call's scope check: own call 403, a call outside his team (Team Lead) or tree (Manager) 404. */
   private async requireCall(actor: Actor, callId: string) {
     const call = await this.prisma.callRecord.findUnique({ where: { id: callId } });
-    const notYours = actor.role === 'team_lead' ? 'Not a call by your team' : actor.role === 'manager' ? 'Not a call by someone in your teams' : 'Not a call by someone in your Manager\'s teams';
+    const notYours = actor.role === 'team_lead' ? 'Not a call by your team' : actor.role === 'manager' ? 'Not a call by someone in your teams' : actor.role === 'ceo' ? 'Not a call by a call agent, field agent, Team Lead or Manager' : 'Not a call by someone in your Manager\'s teams';
     if (!call) throw new NotFoundException(notYours);
     if (call.staffId === actor.id) {
-      throw new ForbiddenException(actor.role === 'manager' ? 'You cannot audit your own calls. Only the CEO audits a Manager\'s calls.' : 'You cannot audit your own calls. Your Manager audits them.');
+      throw new ForbiddenException(actor.role === 'manager' ? 'You cannot audit your own calls. Only the CEO audits a Manager\'s calls.' : actor.role === 'ceo' ? 'You cannot audit your own calls.' : 'You cannot audit your own calls. Your Manager audits them.');
     }
     const { ids } = await this.scope(actor);
     if (!call.staffId || !ids.has(call.staffId)) throw new NotFoundException(notYours);

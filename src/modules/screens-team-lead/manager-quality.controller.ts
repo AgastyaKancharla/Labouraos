@@ -71,4 +71,19 @@ export class CeoQualityByTypeController {
   byType(@Req() req: Authed, @Query() query: { from?: string; to?: string; staffId?: string }) {
     return this.quality.byType({ id: req.user.sub, role: req.user.role }, query);
   }
+
+  /** 19 Dec 2026 (owner): the CEO scores a recording from his Call center ("Recordings to review"). Any call by a
+   * call agent, field agent, Team Lead or Manager; never his own. Same form and rules as everyone's audits. */
+  @Get('calls/:callId')
+  @RequireRoles('ceo')
+  call(@Req() req: Authed, @Param('callId') callId: string) {
+    return this.quality.callDetail({ id: req.user.sub, role: req.user.role }, callId);
+  }
+
+  @Post('calls/:callId/audit')
+  @HttpCode(HttpStatus.OK)
+  @RequireRoles('ceo')
+  audit(@Req() req: Authed, @Param('callId') callId: string, @Body() body: Record<string, unknown>) {
+    return this.quality.saveAudit({ id: req.user.sub, role: req.user.role }, callId, body ?? {});
+  }
 }
