@@ -1,14 +1,20 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
+import { StatusPill, type StatusTone } from '../components/Badge';
 import { api } from '../lib/api/client';
+import './scorecards.css';
 
 /**
- * Agent scorecards (owner, 19 Dec 2026: the metrics finalised on 11 Dec). Month 1 is measure only: no target, no pass or
- * fail. The server decides who is shown (an agent: himself and his team's ranking; a Team Lead: his team; a Manager: his
- * tree; the CEO: everyone). `GET /scorecards`.
+ * Agent scorecards. Call agents (owner, 20-21 Dec 2026): ONE card of 10 metrics against targets stored as data, the 4
+ * Monday-Saturday probation weeks from the joining date, then calendar months ("measure only" until the CEO sets month
+ * targets). Field agents: month by month, measure only. The server decides who is shown (an agent: himself and his team's
+ * ranking by points; a Team Lead: his team; a Manager: his tree; the CEO: everyone). `GET /scorecards`. No figure is money.
  */
-export type ScorecardKind = 'call_supply' | 'call_matchmaker' | 'field';
+export type ScorecardKind = 'call_agent' | 'field';
+export type Standing = 'behind' | 'on_target' | 'ahead' | 'measure_only' | 'no_data';
+export type Rag = 'red' | 'amber' | 'green' | null;
 
 export interface ScorecardMetric {
   key: string;
@@ -17,6 +23,43 @@ export interface ScorecardMetric {
   better: 'higher' | 'lower';
   value: number | null;
   basis?: number;
+  n?: number;
+  per?: 'day' | 'week' | 'period';
+  gate?: boolean;
+  target?: { min: number; max: number; storedMin: number | null; storedMax: number | null; leadCap: number | null; workingDays: number | null } | null;
+  standing?: Standing;
+  rag?: Rag;
+}
+
+export interface WeekColumn {
+  period: string;
+  index: number;
+  label: string;
+  startYmd: string;
+  endYmd: string;
+  finished: boolean;
+  current: boolean;
+  metrics: Array<{ key: string; value: number | null; target: { min: number; max: number } | null; standing: Standing; rag: Rag }>;
+  points: number;
+  pointsTarget: number | null;
+  coaching: boolean;
+}
+
+export interface PassItem {
+  key: string;
+  label: string;
+  value: number | null;
+  needed: number | null;
+  cleared: boolean | null;
+}
+
+export interface PassResult {
+  status: 'in_progress' | 'passed' | 'not_passed' | 'measure_only';
+  gates: PassItem[];
+  gatesCleared: boolean | null;
+  points: { value: number; needed: number | null; target: number | null; percentOfTarget: number | null; cleared: boolean | null };
+  coachingWeeks: number[];
+  others: PassItem[];
 }
 
 export interface AgentScorecard {
@@ -27,27 +70,42 @@ export interface AgentScorecard {
   teamLeadId: string | null;
   metrics: ScorecardMetric[];
   rank: { position: number; of: number; metric: string };
+  period?: string;
+  periodLabel?: string;
+  fromYmd?: string;
+  toYmd?: string;
+  probation?: { day: number; of: number; joinedOn: string; endsOn: string } | null;
+  pointsDetail?: { value: number; target: number | null; onboardingCapped: boolean };
+  weeks?: WeekColumn[];
+  pass?: PassResult;
+  today?: { date: string; jobSeekersOnboarded: number; jobSeekerPayments: number; businessPayments: number; interviewsHeld: number; perDayTarget: { min: number; max: number } | null };
 }
 
 export interface ScorecardAnswer {
   month: string;
-  measureOnly: true;
+  calendarWeek: { startYmd: string; endYmd: string };
+  measureOnly: boolean;
   scope: 'self' | 'team' | 'tree' | 'all';
   agents: AgentScorecard[];
   ranking?: Array<{ position: number; name: string; value: number | null; me: boolean }>;
+  rankingLabel?: string;
   totals?: Array<{ kind: ScorecardKind; agents: number; metrics: ScorecardMetric[] }>;
 }
 
 export const KIND_LABEL: Record<ScorecardKind, string> = {
-  call_supply: 'Call agent 1 · job seeker calls',
-  call_matchmaker: 'Call agent 2 · matchmaker',
+  call_agent: 'Call agents',
   field: 'Field agents',
 };
 
-export function useScorecards(month?: string) {
+export function useScorecards(params: { week?: string; month?: string; staffId?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.week) qs.set('week', params.week);
+  if (params.month) qs.set('month', params.month);
+  if (params.staffId) qs.set('staffId', params.staffId);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
   return useQuery({
-    queryKey: ['scorecards', month ?? 'now'],
-    queryFn: () => api.get<ScorecardAnswer>(month ? `/scorecards?month=${encodeURIComponent(month)}` : '/scorecards'),
+    queryKey: ['scorecards', params.week ?? '', params.month ?? '', params.staffId ?? ''],
+    queryFn: () => api.get<ScorecardAnswer>(`/scorecards${suffix}`),
   });
 }
 
@@ -58,56 +116,250 @@ export function shownValue(m: Pick<ScorecardMetric, 'unit' | 'value'>): string {
   return String(m.value);
 }
 
-const NOTE = 'Month 1 is measure only: no targets, nothing here changes pay. Every figure comes from records.';
+/** "20-25" or "70%" for a target (nothing when measure only). */
+export function shownTarget(m: Pick<ScorecardMetric, 'unit' | 'target'>): string {
+  const t = m.target;
+  if (!t) return '';
+  const suffix = m.unit === 'percent' ? '%' : '';
+  return t.max > t.min ? `${t.min}-${t.max}${suffix}` : `${t.min}${suffix}`;
+}
 
-/** An agent's own scorecard and his team's ranking on the main figure. */
-export function MyScorecard() {
-  const q = useScorecards();
-  const d = q.data;
-  if (q.isError) return null; // the targets page still works without it
-  const me = d?.agents[0];
+const RAG_TONE: Record<'red' | 'amber' | 'green', StatusTone> = { red: 'danger', amber: 'warn', green: 'good' };
+const RAG_WORD: Record<'red' | 'amber' | 'green', string> = { red: 'Red', amber: 'Amber', green: 'Green' };
+const STANDING_WORD: Record<Standing, string> = { behind: 'Behind', on_target: 'On target', ahead: 'Ahead', measure_only: 'Measure only', no_data: 'No data yet' };
+
+/** A figure coloured by how it stands against its target (measure only: plain). */
+export function RagValue({ m }: { m: Pick<ScorecardMetric, 'unit' | 'value' | 'rag' | 'standing' | 'target'> }) {
+  const text = shownValue(m);
+  if (!m.rag) return <span>{text}</span>;
   return (
-    <Card icon="reports" tone="navy" title={me ? `My scorecard · ${KIND_LABEL[me.kind]}` : 'My scorecard'}>
-      {!d && <p className="sub">Loading…</p>}
-      {d && !me && <p className="sub">No scorecard yet.</p>}
+    <span data-rag={m.rag} title={`${STANDING_WORD[m.standing ?? 'on_target']}${m.target ? ` (target ${shownTarget(m)})` : ''}`}>
+      <StatusPill tone={RAG_TONE[m.rag]}>
+        {text} <span className="sr-only">{RAG_WORD[m.rag]}</span>
+      </StatusPill>
+    </span>
+  );
+}
+
+const PASS_WORD: Record<PassResult['status'], string> = {
+  in_progress: 'In progress',
+  passed: 'Passed',
+  not_passed: 'Not passed',
+  measure_only: 'Measure only',
+};
+const PASS_TONE: Record<PassResult['status'], StatusTone> = { in_progress: 'info', passed: 'good', not_passed: 'danger', measure_only: 'muted' };
+
+function targetNote(m: ScorecardMetric): string {
+  const t = shownTarget(m);
+  if (!t) return 'measure only';
+  const parts = [`target ${t}`];
+  if (m.per === 'day' && m.target?.workingDays) parts.push(`${m.target.storedMin}-${m.target.storedMax} a day x ${m.target.workingDays} days`);
+  if (m.target?.leadCap !== null && m.target?.leadCap !== undefined) parts.push(`or ${m.target.leadCap} (share of leads)`);
+  return parts.join(', ');
+}
+
+/** "My week" on the call agent's Home: this period's 10 metrics against target and the day of probation. */
+export function MyWeekCard() {
+  const q = useScorecards();
+  const me = q.data?.agents[0];
+  if (q.isError || (q.data && me?.kind !== 'call_agent')) return null; // Home still works without it
+  const metrics = me?.metrics ?? [];
+  return (
+    <Card icon="targets" tone="gold" title="My week" aria-label="My week">
+      {!q.data && <p className="sub">Loading…</p>}
       {me && (
         <>
-          {me.metrics.map((m) => (
+          <p className="sub" style={{ marginTop: 0 }}>
+            {me.probation ? `Day ${me.probation.day} of ${me.probation.of} of probation · ` : ''}
+            {me.periodLabel}
+          </p>
+          {metrics.map((m) => (
             <div className="row" key={m.key}>
               <span>
+                {m.n ? `${m.n}. ` : ''}
                 {m.label}
-                {m.basis !== undefined && m.value !== null && <span className="sub"> · from {m.basis}</span>}
+                {shownTarget(m) && <span className="sub"> · target {shownTarget(m)}</span>}
               </span>
-              <b>{shownValue(m)}</b>
+              <b><RagValue m={m} /></b>
             </div>
           ))}
-          {d.ranking && d.ranking.length > 1 && (
-            <>
-              <h3 className="h3" style={{ marginTop: 14 }}>
-                Team ranking · {me.metrics.find((m) => m.key === me.rank.metric)?.label}
-              </h3>
-              {d.ranking.map((r) => (
-                <div className="row" key={`${r.position}-${r.name}`}>
-                  <span>
-                    {r.position}. {r.name} {r.me && <span className="sub">(you)</span>}
-                  </span>
-                  <b>{r.value ?? '—'}</b>
-                </div>
-              ))}
-            </>
-          )}
-          <p className="sub" style={{ marginTop: 8 }}>{NOTE}</p>
         </>
       )}
     </Card>
   );
 }
 
-/** Team Lead, Manager and CEO: one table per kind of agent, with a team total row. */
-export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string }) {
+/** One agent's full card: probation weeks, pass status, today, and the 10 metrics now. Own card, or a senior opening one agent. */
+export function FullScorecard({ card, title }: { card: AgentScorecard; title?: string }) {
+  if (card.kind === 'field') return <MetricList card={card} title={title} />;
+  const weeks = card.weeks ?? [];
+  const labelOf = (key: string) => card.metrics.find((m) => m.key === key)?.label ?? key;
+  const keys = card.metrics.filter((m) => m.key !== 'points').map((m) => m.key);
+  const unitOf = (key: string) => card.metrics.find((m) => m.key === key)?.unit ?? 'count';
+  return (
+    <>
+      <Card icon="reports" tone="navy" title={title ?? `Scorecard · ${card.name}`}>
+        <p className="sub" style={{ marginTop: 0 }}>
+          {card.probation ? `Day ${card.probation.day} of ${card.probation.of} of probation (ends ${card.probation.endsOn}) · ` : 'After probation · '}
+          {card.periodLabel}
+        </p>
+        {card.today && (
+          <p className="sub" data-testid="today">
+            Today: {card.today.jobSeekersOnboarded} job seekers onboarded
+            {card.today.perDayTarget ? ` (target ${card.today.perDayTarget.min === card.today.perDayTarget.max ? card.today.perDayTarget.min : `${card.today.perDayTarget.min}-${card.today.perDayTarget.max}`} a day)` : ''}, {card.today.jobSeekerPayments} job seeker payments,{' '}
+            {card.today.businessPayments} business payments, {card.today.interviewsHeld} interviews held.
+          </p>
+        )}
+        <MetricRows metrics={card.metrics} />
+      </Card>
+      {weeks.length > 0 && (
+        <Card icon="targets" tone="gold" title="Probation, week by week" flush>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="lb-table" aria-label="Probation weeks">
+              <thead>
+                <tr>
+                  <th scope="col">Metric</th>
+                  {weeks.map((w) => (
+                    <th scope="col" key={w.index} aria-current={w.current ? 'true' : undefined}>
+                      {w.label}
+                      <div className="sub">{w.startYmd.slice(5)} to {w.endYmd.slice(5)}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((key) => (
+                  <tr key={key}>
+                    <th scope="row">{labelOf(key)}</th>
+                    {weeks.map((w) => {
+                      const m = w.metrics.find((x) => x.key === key);
+                      const t = m?.target;
+                      return (
+                        <td key={w.index}>
+                          <RagValue m={{ unit: unitOf(key), value: m?.value ?? null, rag: m?.rag ?? null, standing: m?.standing, target: t ? { ...t, storedMin: null, storedMax: null, leadCap: null, workingDays: null } : null }} />
+                          {t && <div className="sub">target {t.max > t.min ? `${t.min}-${t.max}` : t.min}</div>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">Points</th>
+                  {weeks.map((w) => (
+                    <td key={w.index}>
+                      <b>{w.points}</b>
+                      {w.pointsTarget !== null && <div className="sub">target {w.pointsTarget}{w.coaching ? ' · coaching' : ''}</div>}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {card.pass && (
+        <Card icon="reports" tone="orange" title="Probation total and pass status">
+          <p style={{ marginTop: 0 }} data-testid="pass-status">
+            <StatusPill tone={PASS_TONE[card.pass.status]}>{PASS_WORD[card.pass.status]}</StatusPill>{' '}
+            <span className="sub">All 4 gates cleared across weeks 3-4 and 75% of the points target. Shown for you; nothing here changes by itself.</span>
+          </p>
+          {card.pass.gates.map((g) => (
+            <div className="row" key={g.key}>
+              <span>{g.label} <span className="sub">(gate, average of weeks 3-4{g.needed !== null ? `, to pass ${g.needed}` : ''})</span></span>
+              <b>{g.value ?? '—'}{g.cleared === null ? '' : g.cleared ? ' ✓' : ' ✗'}</b>
+            </div>
+          ))}
+          <div className="row">
+            <span>Points, weeks 3-4 <span className="sub">{card.pass.points.needed !== null ? `(to pass ${card.pass.points.needed} of ${card.pass.points.target})` : ''}</span></span>
+            <b>{card.pass.points.value}{card.pass.points.cleared === null ? '' : card.pass.points.cleared ? ' ✓' : ' ✗'}</b>
+          </div>
+          {card.pass.others.map((g) => (
+            <div className="row" key={g.key}>
+              <span>{g.label} <span className="sub">{g.needed !== null ? `(to pass ${g.needed})` : ''}</span></span>
+              <b>{g.value ?? '—'}</b>
+            </div>
+          ))}
+          {card.pass.coachingWeeks.length > 0 && <p className="sub">Coaching: week {card.pass.coachingWeeks.join(', ')} finished under the points target.</p>}
+        </Card>
+      )}
+    </>
+  );
+}
+
+function MetricRows({ metrics }: { metrics: ScorecardMetric[] }) {
+  return (
+    <>
+      {metrics.map((m) => (
+        <div className="row" key={m.key}>
+          <span>
+            {m.n ? `${m.n}. ` : ''}
+            {m.label}
+            {m.basis !== undefined && m.value !== null && m.unit !== 'count' && <span className="sub"> · from {m.basis}</span>}
+            {m.target !== undefined && <span className="sub"> · {targetNote(m)}</span>}
+          </span>
+          <b><RagValue m={m} /></b>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function MetricList({ card, title }: { card: AgentScorecard; title?: string }) {
+  return (
+    <Card icon="reports" tone="navy" title={title ?? `Scorecard · ${card.name}`}>
+      <MetricRows metrics={card.metrics} />
+    </Card>
+  );
+}
+
+/** An agent's own scorecard and his team's ranking by points (names and points only). */
+export function MyScorecard() {
   const q = useScorecards();
   const d = q.data;
-  const kinds: ScorecardKind[] = ['call_supply', 'call_matchmaker', 'field'];
+  if (q.isError) return null; // the targets page still works without it
+  const me = d?.agents[0];
+  return (
+    <>
+      {!d && (
+        <Card icon="reports" tone="navy" title="My scorecard">
+          <p className="sub">Loading…</p>
+        </Card>
+      )}
+      {d && !me && (
+        <Card icon="reports" tone="navy" title="My scorecard">
+          <p className="sub">No scorecard yet.</p>
+        </Card>
+      )}
+      {me && <FullScorecard card={me} title={`My scorecard · ${me.kind === 'field' ? 'Field agent' : 'Call agent'}`} />}
+      {d?.ranking && d.ranking.length > 1 && (
+        <Card icon="reports" tone="navy" title={`Team ranking · ${d.rankingLabel ?? ''}`}>
+          {d.ranking.map((r) => (
+            <div className="row" key={`${r.position}-${r.name}`}>
+              <span>
+                {r.position}. {r.name} {r.me && <span className="sub">(you)</span>}
+              </span>
+              <b>{r.value ?? '—'}</b>
+            </div>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
+function shiftWeek(ymd: string, weeks: number): string {
+  return new Date(Date.parse(`${ymd}T00:00:00Z`) + weeks * 7 * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Team Lead, Manager and CEO: agents x 10 metrics for the chosen week, then field agents by month; click an agent for his full card. */
+export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string }) {
+  const [week, setWeek] = useState<string | undefined>(undefined);
+  const [open, setOpen] = useState<string | null>(null);
+  const q = useScorecards({ week });
+  const d = q.data;
+  const detail = useScorecards({ week, staffId: open ?? undefined });
+  const kinds: ScorecardKind[] = ['call_agent', 'field'];
+  const current = d?.calendarWeek.startYmd;
   return (
     <>
       {q.isPending && (
@@ -132,17 +384,45 @@ export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string 
           const total = d.totals?.find((t) => t.kind === kind);
           const columns: Column<AgentScorecard>[] = [
             { key: 'rank', header: '#', cell: (r) => r.rank.position, sortValue: (r) => r.rank.position, align: 'right' },
-            { key: 'name', header: 'Agent', cell: (r) => `${r.name} (${r.code})`, sortValue: (r) => r.name },
+            {
+              key: 'name',
+              header: 'Agent',
+              cell: (r) => (
+                <button type="button" className="sc-link" onClick={() => setOpen(r.staffId)} aria-label={`Open scorecard of ${r.name}`}>
+                  {r.name} ({r.code})
+                </button>
+              ),
+              sortValue: (r) => r.name,
+            },
+            ...(kind === 'call_agent' ? [{ key: 'period', header: 'Period', cell: (r: AgentScorecard) => r.periodLabel ?? '', sortValue: (r: AgentScorecard) => r.periodLabel ?? '' } as Column<AgentScorecard>] : []),
             ...rows[0].metrics.map<Column<AgentScorecard>>((m) => ({
               key: m.key,
-              header: m.label,
+              header: m.n ? `${m.n}. ${m.label}` : m.label,
               align: 'right',
-              cell: (r) => shownValue(r.metrics.find((x) => x.key === m.key) ?? { unit: m.unit, value: null }),
+              cell: (r) => {
+                const x = r.metrics.find((y) => y.key === m.key) ?? { unit: m.unit, value: null };
+                return <RagValue m={x} />;
+              },
               sortValue: (r) => r.metrics.find((x) => x.key === m.key)?.value ?? null,
             })),
           ];
+          const heading = kind === 'call_agent' ? `${title} · ${KIND_LABEL[kind]} · week of ${d.calendarWeek.startYmd}` : `${title} · ${KIND_LABEL[kind]} · ${d.month}`;
           return (
-            <Card key={kind} icon="reports" tone="navy" title={`${title} · ${KIND_LABEL[kind]} · ${d.month}`} flush>
+            <Card
+              key={kind}
+              icon="reports"
+              tone="navy"
+              title={heading}
+              flush
+              aside={
+                kind === 'call_agent' && current ? (
+                  <span>
+                    <button type="button" className="sc-link" onClick={() => setWeek(shiftWeek(current, -1))}>← Previous week</button>{' '}
+                    <button type="button" className="sc-link" onClick={() => setWeek(shiftWeek(current, 1))}>Next week →</button>
+                  </span>
+                ) : undefined
+              }
+            >
               <DataTable columns={columns} rows={rows} rowKey={(r) => r.staffId} caption={`${KIND_LABEL[kind]} scorecards`} />
               {total && (
                 <div className="tl-note" style={{ padding: '8px 18px' }}>
@@ -150,11 +430,22 @@ export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string 
                 </div>
               )}
               <div className="tl-note" style={{ padding: '0 18px 14px' }}>
-                {NOTE} Rank is inside each Team Lead's team. Totals add counts and average the rest.
+                {kind === 'call_agent'
+                  ? 'Each agent is shown for his own probation week (or calendar month once probation is over). Green: on target, amber: a little behind, red: far behind; "measure only" has no target. Click a name for the full card.'
+                  : 'Field agents are measured by month, with no target.'}{' '}
+                Rank is inside each Team Lead's team. Totals add counts and average the rest.
               </div>
             </Card>
           );
         })}
+      {open && detail.data?.agents[0] && (
+        <>
+          <p>
+            <button type="button" className="sc-link" onClick={() => setOpen(null)}>Close this scorecard</button>
+          </p>
+          <FullScorecard card={detail.data.agents[0]} />
+        </>
+      )}
     </>
   );
 }
