@@ -6,18 +6,17 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
-import { formatMobile } from '../../../lib/format/phone';
+import { formatTimeIST } from '../../../lib/format/date';
 import { Tabs } from '../../../components/Tabs';
 import { periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { ActionButton } from '../_kit/actions';
 import { hm, initials, liveLabel, ms } from '../_kit/format';
 import { humanize } from '../_kit/kit';
 import { rightNow } from '../C-Att-Live';
 import { ByAuditType } from '../../team-lead/T-Quality/ByAuditType';
 import { CallPanel } from '../../team-lead/T-Quality';
+import { MissedCallsBoard } from '../../../callcenter/MissedCallsBoard';
 
 /** Call center — design C-CallCenter.dc.html. Calls are counted by the calling system, never typed. */
 interface AgentRow {
@@ -81,7 +80,6 @@ export default function CallCenterScreen() {
     { key: 'followups' as const, label: 'Follow-up calls', count: d?.followUps.reduce((t, f) => t + f.overdue, 0) || undefined },
     { key: 'stuck' as const, label: 'Stuck registrations', count: d?.stuck.length },
   ];
-  const agentOptions = (d?.agents ?? []).map((a) => ({ value: a.id, label: a.name }));
 
   return (
     <div className="lb-page">
@@ -89,7 +87,7 @@ export default function CallCenterScreen() {
       <StatGrid>
         <StatTile label={today ? 'Calls today' : 'Calls'} value={s?.calls ?? '—'} tone="navy" loading={cc.isPending} />
         <StatTile label="Connect rate" value={s ? `${s.connectPercent}%` : '—'} tone="cyan" loading={cc.isPending} />
-        <StatTile label="Missed calls not called back" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} />
+        <StatTile label="Numbers not called back" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} />
         <StatTile label="Lines in use" value={s ? `${s.linesInUse} / ${s.lineCapacity}` : '—'} tone="navy" loading={cc.isPending} />
         <StatTile label="Average talk time" value={s ? ms(s.averageTalkSeconds) : '—'} tone="good" loading={cc.isPending} />
         <StatTile label="Agent idle now" value={s?.agentsIdleNow ?? '—'} tone="red" loading={cc.isPending} to={to('C-Att-Live')} />
@@ -101,7 +99,7 @@ export default function CallCenterScreen() {
       <ByAuditType url="/ceo/quality/by-type" from={period.from} to={period.to} />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <Tabs items={tabItems} value={tab} onChange={setTab} label="Call center lists">
-          {tab === 'missed' && <MissedCalls d={d} now={now} agentOptions={agentOptions} />}
+          {tab === 'missed' && <MissedCallsBoard now={now} />}
           {tab === 'recordings' && <Recordings d={d} onScore={setScoring} />}
           {tab === 'followups' && <FollowUps d={d} />}
           {tab === 'stuck' && <Stuck d={d} />}
@@ -113,50 +111,6 @@ export default function CallCenterScreen() {
 }
 
 type Data = CallCenter | undefined;
-
-/** Owner, 19 Dec 2026: "What does missed call to return mean?" Said in plain words on the tab itself. */
-function MissedCalls({ d, now, agentOptions }: { d: Data; now: Date; agentOptions: { value: string; label: string }[] }) {
-  const when = (at: string) => (istDateKey(at) === istDateKey(now) ? formatTimeIST(at) : formatDateTimeIST(at));
-  return (
-    <>
-      <p className="ceo-sub" style={{ margin: '10px 0' }}>
-        Someone rang the Laboura number and nobody picked up. Every missed call must be called back. <b>Not called back</b> = still waiting; give it to an agent if nobody has it.
-      </p>
-      {d && !d.missed.length ? (
-        <p className="ceo-sub">No missed calls in this period.</p>
-      ) : (
-        <div className="scrollx">
-          <table>
-            <thead><tr><th>Rang at</th><th>Number</th><th>Who it is</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {d?.missed.map((m) => (
-                <tr key={m.id}>
-                  <td>{when(m.at)}</td>
-                  <td>{formatMobile(m.phone)}</td>
-                  <td>{m.jobSeeker ? `${m.jobSeeker.name} · ${m.jobSeeker.code}` : (m.callerName ?? 'New number')}</td>
-                  <td>
-                    {m.status === 'completed' ? (
-                      <StatusPill tone="good">{`Called back${m.assignedTo ? ` by ${m.assignedTo.name}` : ''}${m.completedAt ? ` · ${when(m.completedAt)}` : ''}`}</StatusPill>
-                    ) : m.assignedTo ? (
-                      <StatusPill tone="warn">{`Not called back · with ${m.assignedTo.name}${m.firstAttemptAt ? ` · tried ${when(m.firstAttemptAt)}` : ''}`}</StatusPill>
-                    ) : (
-                      <StatusPill tone="danger">Not called back · nobody has it</StatusPill>
-                    )}
-                  </td>
-                  <td>
-                    {m.status !== 'completed' && !m.assignedTo && (
-                      <ActionButton label="Assign" title="Give this missed call to an agent" choice={{ label: 'Agent', options: agentOptions }} run={({ choice }) => api.post(`/telephony/callbacks/${m.id}/assign`, { staffId: choice })} success="Missed call assigned" disabled={!agentOptions.length} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
-}
 
 /** Recordings to review: listen and score right here (owner, 19 Dec 2026). The same form and rules as every audit. */
 function Recordings({ d, onScore }: { d: Data; onScore: (id: string) => void }) {

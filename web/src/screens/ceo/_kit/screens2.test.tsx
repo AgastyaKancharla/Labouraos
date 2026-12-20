@@ -633,6 +633,16 @@ describe('Call center and field ops', () => {
         stuck: [{ id: 'js185', code: 'JS-00185', name: 'Pooja Nair', step: 'payment', reason: null, since: '2026-11-09T06:00:00Z', days: 2 }],
         agents: [{ id: 'ca1', name: 'Deepa Nair' }],
       },
+      // Owner, 20 Dec 2026: the missed-call tab reads the grouped list with its date and status filters.
+      'GET /telephony/missed-calls': {
+        now: '2026-11-11T06:30:00Z',
+        rows: [
+          { id: 'cb1', ids: ['cb1', 'cb0'], count: 2, rangAt: ['2026-11-11T06:10:00Z', '2026-11-11T06:12:00Z'], firstCalledAt: '2026-11-11T06:10:00Z', lastCalledAt: '2026-11-11T06:12:00Z', maskedPhone: '98450 14412', caller: { type: 'job_seeker', id: 'js', code: 'JS-00203', name: 'Ramesh Gowda' }, holder: null, state: 'nobody' },
+        ],
+        counts: { nobody: 1, with_agent: 0, called_back: 3 },
+        rings: { nobody: 2, with_agent: 0, called_back: 3 },
+        agents: [{ id: 'ca1', name: 'Deepa Nair', role: 'call_agent', onShift: true, openItems: 2 }],
+      },
       'POST /telephony/callbacks/cb1/assign': { ok: true },
     });
     render(<CallCenter />, '/ceo/call-center');
@@ -640,10 +650,17 @@ describe('Call center and field ops', () => {
     // Owner, 19 Dec 2026: the whole number, and the status in plain words.
     expect(screen.getByText('+91 98450 14412')).toBeInTheDocument();
     expect(screen.getByText('Not called back · nobody has it')).toBeInTheDocument();
+    // One row per number with how many times it rang; ▾ lists each ring.
+    expect(screen.getAllByTestId('missed-row')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: /2 times/ }));
+    expect(within(screen.getByRole('list', { name: /Each ring from/ })).getAllByRole('listitem')).toHaveLength(2);
+    // Status filter chips carry the real counts.
+    expect(screen.getByRole('button', { name: /^Called back\s*3$/ })).toBeInTheDocument();
+    expect(Object.fromEntries(api.calls('GET /telephony/missed-calls')[0].query)).toEqual({ status: 'waiting', from: '2026-11-11', to: '2026-11-11' });
     expect(screen.getByText('18 / 60')).toBeInTheDocument();
     expect(screen.getByText('4m 10s')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
-    await userEvent.click(within(await dialog()).getByRole('button', { name: 'Give this missed call to an agent' }));
+    await userEvent.click(within(await dialog()).getByRole('button', { name: "Give this number's missed calls to an agent" }));
     await waitFor(() => expect(api.calls('POST /telephony/callbacks/cb1/assign')[0].body).toEqual({ staffId: 'ca1' }));
     await userEvent.click(screen.getByRole('tab', { name: /Stuck registrations/ }));
     expect(screen.getByText(/Pooja Nair/)).toBeInTheDocument();
@@ -665,6 +682,13 @@ describe('Call center and field ops', () => {
         agents: [{ id: 'ca1', name: 'Deepa Nair' }],
       },
       'GET /ceo/quality/calls/call9': { error: 'not needed' },
+      'GET /telephony/missed-calls': {
+        now: '2026-11-11T06:40:00Z',
+        rows: [{ id: 'cb2', ids: ['cb2'], count: 1, firstCalledAt: '2026-11-11T06:12:00Z', lastCalledAt: '2026-11-11T06:12:00Z', maskedPhone: '98450 14412', caller: null, holder: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair' }, state: 'called_back', calledBackAt: '2026-11-11T06:30:00Z' }],
+        counts: { nobody: 0, with_agent: 0, called_back: 1 },
+        rings: { nobody: 0, with_agent: 0, called_back: 1 },
+        agents: [],
+      },
     });
     render(<CallCenter />, '/ceo/call-center');
     expect(await screen.findByText(/Called back by Deepa Nair/)).toBeInTheDocument();
