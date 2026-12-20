@@ -43,7 +43,7 @@ UPDATE "Trade" SET "category" = COALESCE("category", 'Driving & delivery'), "col
 UPDATE "Trade" SET "category" = COALESCE("category", 'Driving & delivery'), "collar" = 'blue',
   "fresherMinPaise" = 1500000, "fresherMaxPaise" = 2000000,
   "experiencedMinPaise" = 1800000, "experiencedMaxPaise" = 2500000,
-  "experiencedFromYears" = 2, "alsoCalled" = ARRAY['delivery boy', 'courier', 'delivery executive', 'biker', 'swiggy', 'zomato', 'zepto', 'blinkit']::TEXT[], "payTip" = COALESCE("payTip", 'Fixed-salary courier jobs pay ₹15,000–20,000. App delivery (Swiggy, Zepto, Blinkit) is paid per order and can reach ₹30,000–45,000 for full days on his own bike.')
+  "experiencedFromYears" = 2, "alsoCalled" = ARRAY['delivery boy', 'courier', 'delivery executive', 'biker', 'swiggy', 'zomato', 'zepto', 'blinkit']::TEXT[], "payTip" = COALESCE("payTip", 'Fixed-salary courier jobs pay ₹15,000–20,000. App delivery (Swiggy, Zepto, Blinkit) is paid per order and can reach ₹30,000–45,000 for full days on their own bike.')
   WHERE "nameKey" = 'delivery rider' AND "fresherMinPaise" IS NULL;
 UPDATE "Trade" SET "category" = COALESCE("category", 'Security'), "collar" = 'blue',
   "fresherMinPaise" = 1500000, "fresherMaxPaise" = 2000000,

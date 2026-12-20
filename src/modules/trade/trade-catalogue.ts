@@ -74,7 +74,7 @@ export const EXISTING_TRADES: CatalogueTrade[] = [
     'Family and company drivers with 2+ years and good route knowledge get ₹25,000–35,000.'),
   t('Delivery rider', 'Driving & delivery', 'semi_skilled', [15000, 20000], [18000, 25000],
     ['delivery boy', 'courier', 'delivery executive', 'biker', 'swiggy', 'zomato', 'zepto', 'blinkit'],
-    'Fixed-salary courier jobs pay ₹15,000–20,000. App delivery (Swiggy, Zepto, Blinkit) is paid per order and can reach ₹30,000–45,000 for full days on his own bike.'),
+    'Fixed-salary courier jobs pay ₹15,000–20,000. App delivery (Swiggy, Zepto, Blinkit) is paid per order and can reach ₹30,000–45,000 for full days on their own bike.'),
   t('Security guard', 'Security', 'semi_skilled', [15000, 20000], [18000, 26000],
     ['watchman', 'guard', 'security', 'gatekeeper'],
     'Large agencies pay ₹24,000–26,000. Security supervisors get ₹30,000–37,000.'),
