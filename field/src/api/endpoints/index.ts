@@ -14,6 +14,7 @@ import { legalApi } from './legal';
 import { redesignApi } from './redesign';
 import { fieldOpsApi } from './fieldOps';
 import { peopleApi } from './people';
+import { placesApi } from './places';
 
 /**
  * Typed endpoint groups bound to the app's API client. Add one file per
@@ -35,6 +36,7 @@ export const endpoints = {
   redesign: redesignApi(api),
   fieldOps: fieldOpsApi(api),
   people: peopleApi(api),
+  places: placesApi(api),
 };
 
 export * from './attendance';
@@ -52,3 +54,4 @@ export * from './staffPhoto';
 export * from './redesign';
 export * from './fieldOps';
 export * from './people';
+export * from './places';

@@ -45,4 +45,23 @@ export class MapsLinkController {
   where(@Req() req: Authed, @Body() body: { latitude?: unknown; longitude?: unknown }) {
     return this.maps.where(req.user.sub, body?.latitude, body?.longitude);
   }
+
+  /**
+   * "Find on Google" (owner, 20 Dec 2026): business-name suggestions (Places API (New) Autocomplete) while an
+   * agent types the shop name. Off (`enabled: false`) while GOOGLE_PLACES_API_KEY is empty; never blocks a registration.
+   */
+  @Post('places/autocomplete')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  placesAutocomplete(@Req() req: Authed, @Body() body: { text?: unknown; sessionToken?: unknown }) {
+    return this.maps.placesAutocomplete(req.user.sub, body?.text, body?.sessionToken);
+  }
+
+  /** The chosen suggestion's address and pin (Place Details, Essentials fields only), in the same search session. */
+  @Post('places/details')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  placeDetails(@Req() req: Authed, @Body() body: { placeId?: unknown; sessionToken?: unknown }) {
+    return this.maps.placeDetails(req.user.sub, body?.placeId, body?.sessionToken);
+  }
 }

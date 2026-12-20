@@ -21,6 +21,12 @@ describe('POST /maps-link/resolve', () => {
     if (url.startsWith('https://maps.app.goo.gl/')) {
       return { status: 302, headers: { get: () => 'https://www.google.com/maps/place/Shop/@12.9,77.6,17z/data=!3d12.9116!4d77.6101' }, json: async () => ({}) };
     }
+    if (url.startsWith('https://places.googleapis.com/v1/places:autocomplete')) {
+      return { status: 200, headers: { get: () => null }, json: async () => ({ suggestions: [{ placePrediction: { placeId: 'ChIJabcdefghij12345', structuredFormat: { mainText: { text: 'Annapoorna Mess' }, secondaryText: { text: 'JP Nagar, Bengaluru' } } } }] }) };
+    }
+    if (url.startsWith('https://places.googleapis.com/v1/places/')) {
+      return { status: 200, headers: { get: () => null }, json: async () => ({ id: 'ChIJabcdefghij12345', formattedAddress: '12, 24th Main Rd, Bengaluru 560078', location: { latitude: 12.9063, longitude: 77.5857 }, addressComponents: [{ longText: '560078', types: ['postal_code'] }] }) };
+    }
     if (url.includes('/search?')) {
       return {
         status: 200,
@@ -95,5 +101,44 @@ describe('POST /maps-link/resolve', () => {
     expect(bad.body.code ?? bad.body.details?.code).toBe('MAPS_LINK_INVALID');
     await locate(await make('finance'), { text: '12.95, 77.6' }).expect(403);
     await request(app.getHttpServer()).post('/maps-link/locate').send({ text: '12.95, 77.6' }).expect(401);
+  });
+
+  it('POST /maps-link/places/autocomplete and /details (20 Dec 2026): staff who set a pin only; Finance and the Quality Auditor refused; 401 without a login; off without a key', async () => {
+    const SESSION = '3f2b8c1e-5d7a-4b9e-9a61-2c4d5e6f7a8b';
+    const call = (path: string, who: { id: string; role: string; code: string } | null, body: unknown) => {
+      const r = request(app.getHttpServer()).post(path);
+      return (who ? r.set('Authorization', `Bearer ${jwt.sign({ sub: who.id, role: who.role, code: who.code, email: null })}`) : r).send(body as object);
+    };
+    const before = process.env.GOOGLE_PLACES_API_KEY;
+    try {
+      delete process.env.GOOGLE_PLACES_API_KEY;
+      const agent = await make('call_agent');
+      const off = await call('/maps-link/places/autocomplete', agent, { text: 'Annapoorna', sessionToken: SESSION }).expect(200);
+      expect(off.body).toEqual({ enabled: false, suggestions: [] });
+      const noKey = await call('/maps-link/places/details', agent, { placeId: 'ChIJabcdefghij12345', sessionToken: SESSION }).expect(503);
+      expect(noKey.body.code ?? noKey.body.details?.code).toBe('PLACES_OFF');
+
+      process.env.GOOGLE_PLACES_API_KEY = 'test-key-not-real';
+      for (const role of ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo']) {
+        const who = await make(role);
+        const found = await call('/maps-link/places/autocomplete', who, { text: 'Annapoorna', sessionToken: SESSION }).expect(200);
+        expect(found.body.suggestions[0]).toEqual({ placeId: 'ChIJabcdefghij12345', name: 'Annapoorna Mess', secondary: 'JP Nagar, Bengaluru' });
+        const chosen = await call('/maps-link/places/details', who, { placeId: 'ChIJabcdefghij12345', sessionToken: SESSION }).expect(200);
+        expect(chosen.body).toMatchObject({ latitude: 12.9063, longitude: 77.5857, address: { pincode: '560078' } });
+        expect(chosen.body.mapsLink).toContain('query_place_id=ChIJabcdefghij12345');
+      }
+      await call('/maps-link/places/autocomplete', agent, { text: 'ab', sessionToken: SESSION }).expect(400);
+      await call('/maps-link/places/details', agent, { placeId: 'x', sessionToken: SESSION }).expect(400);
+      for (const role of ['finance', 'quality_auditor', 'hr']) {
+        const who = await make(role);
+        await call('/maps-link/places/autocomplete', who, { text: 'Annapoorna', sessionToken: SESSION }).expect(403);
+        await call('/maps-link/places/details', who, { placeId: 'ChIJabcdefghij12345', sessionToken: SESSION }).expect(403);
+      }
+      await call('/maps-link/places/autocomplete', null, { text: 'Annapoorna', sessionToken: SESSION }).expect(401);
+      await call('/maps-link/places/details', null, { placeId: 'ChIJabcdefghij12345', sessionToken: SESSION }).expect(401);
+    } finally {
+      if (before === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
+      else process.env.GOOGLE_PLACES_API_KEY = before;
+    }
   });
 });

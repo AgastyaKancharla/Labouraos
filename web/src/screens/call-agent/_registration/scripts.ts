@@ -41,6 +41,9 @@ export function jobSeekerConsentScript(terms: ScriptTerms): string {
  * 3 Dec 2026 (owner, business agreement 1.3–1.4): the ₹499 first hire, or 15% with the guarantee for
  * the first hire; every later hire 15%. A shop is checked from the owner's selfie and shop photo in
  * the link (no visit, rev 211 B5); a household still gets a field agent's visit.
+ *
+ * @deprecated 20 Dec 2026: the "What to tell them" box (`AgentScriptBox`, texts in `i18n/agentScripts.ts`) replaces this on CA13 and
+ * CA13b. Kept only because CA13b's agreement preview reads it.
  */
 export function businessScript(terms: ScriptTerms, options: { household?: boolean } = {}): string {
   const fee = terms.placementFeePercent;
