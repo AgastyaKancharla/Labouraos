@@ -20,6 +20,17 @@ import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constan
 export type RegistrationStep = 'consent' | 'selfie' | 'payment' | 'id_check' | 'complete';
 
 /**
+ * Owner, 20 Dec 2026: two links instead of one. A registration link sent from the call centre
+ * (`registrationOnly` on the link) is free: consent → selfie → ID check, then "registration
+ * successful". The ₹499 is asked only when the agent sends the payment link by hand (a link without
+ * the flag: the same pages, opening at the payment). Links without the flag (field agents, the
+ * customer app, every link sent before this change) keep the old order with the payment inside.
+ */
+export function linkTakesPayment(metadata: unknown): boolean {
+  return !(metadata && typeof metadata === 'object' && (metadata as { registrationOnly?: unknown }).registrationOnly === true);
+}
+
+/**
  * not_started – terms not accepted yet; pending – UPI request made, no money;
  * confirming – he says he paid (UPI reference hint) but the bank has not shown
  * it yet (a screenshot is never proof); failed – the last try failed;
@@ -93,6 +104,8 @@ export interface JourneyInput {
   under18Stop: boolean;
   /** Any verified ID check (not only the latest): a later failed or waiting check doesn't undo it (L-5). */
   anyVerifiedCheck?: boolean;
+  /** false: a registration-only link (owner, 20 Dec 2026): no payment step. Default true. */
+  paymentOnLink?: boolean;
 }
 
 export interface JourneyStatus {
@@ -103,6 +116,10 @@ export interface JourneyStatus {
   jobSeekerCode: string;
   currentStep: RegistrationStep;
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
+  /** false on a registration-only link: the page shows three steps and no payment (owner, 20 Dec 2026). */
+  paymentOnLink: boolean;
+  /** Consent, selfie and ID check are done: registered, paid or not. */
+  registered: boolean;
   /** Consent items already given under the current notice version and not withdrawn: the consent page does not ask them again (17 Nov). An item given under an older notice is asked again. */
   consentGiven: string[];
   idCheck: {
@@ -149,8 +166,17 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
   );
   const paid = Boolean(seeker.paymentReceivedAt) || Boolean(payment && SUCCEEDED.includes(payment.status));
 
-  // Rev 211: Consent → Selfie → Payment → ID check.
-  const currentStep: RegistrationStep = !consent ? 'consent' : !selfie ? 'selfie' : !paid ? 'payment' : !idCheck ? 'id_check' : 'complete';
+  const paymentOnLink = input.paymentOnLink !== false;
+  // Rev 211: Consent → Selfie → Payment → ID check. A registration-only link (20 Dec 2026): Consent → Selfie → ID check.
+  const currentStep: RegistrationStep = !consent
+    ? 'consent'
+    : !selfie
+      ? 'selfie'
+      : paymentOnLink && !paid
+        ? 'payment'
+        : !idCheck
+          ? 'id_check'
+          : 'complete';
 
   // A lifted under-18 stop (isAdult false, no longer standing) needs a new ID check: 'failed'.
   const lastResult: JourneyStatus['idCheck']['lastResult'] = input.under18Stop
@@ -185,6 +211,8 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
     jobSeekerCode: seeker.code,
     currentStep,
     steps: { consent, selfie, idCheck, payment: paid },
+    paymentOnLink,
+    registered: consent && selfie && idCheck,
     consentGiven: [...new Set(input.grantedUnderCurrentNotice ?? input.grantedPurposes)],
     idCheck: {
       waitingForTeamLead: lastResult === 'pending',

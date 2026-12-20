@@ -27,6 +27,10 @@ export interface JourneyLocked {
   termsUpdateDue: boolean;
   /** 7 Dec: which of the four steps are done, shown before the code. Nothing else about him. */
   progress: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
+  /** false: a registration-only link (three steps, no payment; owner, 20 Dec 2026). */
+  paymentOnLink: boolean;
+  /** Consent, selfie and ID check done (on a registration-only link that is the end). */
+  registered: boolean;
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
@@ -42,7 +46,8 @@ export class RegistrationJourneyService {
     @Optional() private readonly legal?: LegalDocumentService,
   ) {}
 
-  async status(jobSeekerId: string, otpVerified: boolean): Promise<JourneyResponse> {
+  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean } = {}): Promise<JourneyResponse> {
+    const paymentOnLink = options.paymentOnLink !== false;
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: {
@@ -52,6 +57,7 @@ export class RegistrationJourneyService {
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
     if (!otpVerified) {
+      const { status: locked } = await this.computeStatus(seeker, paymentOnLink);
       return {
         otpRequired: true,
         maskedPhone: maskPublicPhone(seeker.phone),
@@ -69,10 +75,12 @@ export class RegistrationJourneyService {
         termsUpdateDue: this.legal ? Boolean((await this.legal.status('job_seeker', seeker.id)).needsReconsent) : false,
         // 7 Dec: the four done / to-do flags show before the code (a returning person sees where he stopped).
         // Nothing personal: no name, no ID details, no payment amount; the link itself is the secret.
-        progress: (await this.computeStatus(seeker)).status.steps,
+        progress: locked.steps,
+        paymentOnLink: locked.paymentOnLink,
+        registered: locked.registered,
       };
     }
-    const { status, latestPayment } = await this.computeStatus(seeker);
+    const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink);
     // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
     const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
     // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
@@ -93,7 +101,7 @@ export class RegistrationJourneyService {
     id: string; name: string; code: string; phone: string; messageLanguage: string | null; photoStoragePath: string | null;
     paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null; status: string; termsAcceptedAt: Date | null;
     guaranteeFloorPaise: number | null; dateOfBirth: Date | null;
-  }) {
+  }, paymentOnLink = true) {
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
       this.pricing.current(),
       this.prisma.consent.findMany({
@@ -134,6 +142,7 @@ export class RegistrationJourneyService {
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       under18Stop: Boolean(under18Stop),
       anyVerifiedCheck: Boolean(anyVerified),
+      paymentOnLink,
     });
     return { status, latestPayment };
   }

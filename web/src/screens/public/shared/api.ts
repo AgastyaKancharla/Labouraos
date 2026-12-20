@@ -38,6 +38,10 @@ export interface RegistrationLocked {
   termsUpdateDue?: boolean;
   /** 7 Dec: which steps are done, shown before the code (nothing else about him). Optional for older servers. */
   progress?: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
+  /** false: the free registration link (owner, 20 Dec 2026) — three steps, no payment. Absent from older servers: true. */
+  paymentOnLink?: boolean;
+  /** Consent, selfie and ID check are done (paid or not). */
+  registered?: boolean;
 }
 
 export interface RegistrationOpen {
@@ -49,6 +53,10 @@ export interface RegistrationOpen {
   jobSeekerCode: string;
   currentStep: RegistrationStep;
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
+  /** false: the free registration link (owner, 20 Dec 2026) — consent, selfie, ID check, no payment. */
+  paymentOnLink?: boolean;
+  /** Consent, selfie and ID check are done (paid or not). */
+  registered?: boolean;
   /** Consent items already given and not withdrawn: not asked again (17 Nov). */
   consentGiven?: string[];
   /**

@@ -39,6 +39,20 @@ export default function Paid() {
   if (status.error || !data) return <LinkProblem error={status.error} onRetry={() => void status.refetch()} />;
   if (wrongStep || reconsent) return <Loading />;
 
+  // Owner, 20 Dec 2026: the free registration link ends here without a payment: "your registration is successful".
+  const freeDone = open
+    ? open.paymentOnLink === false && open.currentStep === 'complete' && !open.steps.payment
+    : Boolean(data.otpRequired && data.paymentOnLink === false && data.registered && !data.paymentConfirmed);
+  if (freeDone) {
+    return (
+      <>
+        <Ok emoji="✅">{t('pub.regDone.title')}</Ok>
+        <Muted>{t('pub.regDone.body')}</Muted>
+        <Muted>{t('pub.regDone.help')}</Muted>
+      </>
+    );
+  }
+
   if (confirmed && idLeft && open) {
     return (
       <>

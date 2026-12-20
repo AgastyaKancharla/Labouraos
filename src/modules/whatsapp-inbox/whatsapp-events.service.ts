@@ -238,6 +238,8 @@ export class WhatsAppEventsService {
       });
       if (stage.step === 'id_check' && idv?.status === 'pending') continue;
       const atPayment = stage.step === 'payment' || stage.step === 'payment_failed';
+      // Owner, 20 Dec 2026: no automatic "stuck at payment" message: the agent sends the payment link by hand.
+      if (atPayment) continue;
       const lastProgress = (await jobSeekerLastActivityAt(this.prisma, { id: seekerId, photoTakenAt: seeker.photoTakenAt })) ?? linkAt;
       if (now.getTime() - lastProgress.getTime() < (atPayment ? PAYMENT_STUCK_AFTER_MS : STOPPED_AFTER_MS)) continue;
       const step = atPayment ? 'payment' : stage.step;
@@ -251,7 +253,7 @@ export class WhatsAppEventsService {
       if ((await this.plan('job_seeker', seekerId, template, now, step)) !== 'try') continue;
       const ok = await this.attempt('job_seeker', seekerId, template, now, step, async () => {
         // A fresh link that resumes at the same step; the one sent before keeps working.
-        const issued = await this.consentLinks.createLink(seekerId, { sms: false, revokeOthers: false, issuedTo: 'whatsapp_nudge' });
+        const issued = await this.consentLinks.createLink(seekerId, { sms: false, revokeOthers: false, issuedTo: 'whatsapp_nudge', registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(seekerId) });
         const link = publicPageLink('registration', issued.token);
         return this.messaging.sendPreferWhatsApp({
           template,
@@ -308,7 +310,7 @@ export class WhatsAppEventsService {
     if (row.template === 'registration_stopped' || row.template === 'payment_stuck') {
       const s = await this.prisma.jobSeeker.findUnique({ where: { id: row.subjectId }, select: { name: true, paymentReceivedAt: true } });
       if (!s || s.paymentReceivedAt) return null;
-      const issued = await this.consentLinks.createLink(row.subjectId, { sms: false, revokeOthers: false, issuedTo: 'whatsapp_nudge' });
+      const issued = await this.consentLinks.createLink(row.subjectId, { sms: false, revokeOthers: false, issuedTo: 'whatsapp_nudge', registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(row.subjectId) });
       const link = publicPageLink('registration', issued.token);
       const step = row.relatedId ?? '';
       return row.template === 'payment_stuck'

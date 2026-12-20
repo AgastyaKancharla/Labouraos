@@ -27,7 +27,7 @@ import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { RegistrationJourneyService } from './registration-journey.service';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
-import { publicLanguage, shortNameOf } from './registration-journey';
+import { linkTakesPayment, publicLanguage, shortNameOf } from './registration-journey';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { CheckLinkBeforeUpload } from '../../common/public-link-upload.guard';
 import { AadhaarQrService } from '../aadhaar-qr/aadhaar-qr.service';
@@ -85,7 +85,7 @@ export class RegistrationController {
   async status(@Param('token') token: string, @Query('requestId') requestId?: string, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
     const answer = await this.pageOpen(link, token, requestId, pageContextFrom(req));
-    const status = await this.journey.status(link.subjectId, answer.open);
+    const status = await this.journey.status(link.subjectId, answer.open, { paymentOnLink: linkTakesPayment(link.metadata) });
     // NO_CODE_PROOF: the page also learns the gate's state (open, send_hi, too_many_browsers) and any new pass.
     return answer.used ? Object.assign({}, status, { pageGate: pageGateAnswerBody(answer) }) : status;
   }
@@ -96,7 +96,7 @@ export class RegistrationController {
   async verifyOtp(@Param('token') token: string, @Body() body: { requestId?: string; code?: string }) {
     const link = await this.requireRegistrationLink(token);
     await this.verifyCode(body, link.phone!, token);
-    return this.journey.status(link.subjectId, true);
+    return this.journey.status(link.subjectId, true, { paymentOnLink: linkTakesPayment(link.metadata) });
   }
 
   @Post(':token/selfie')
@@ -172,6 +172,7 @@ export class RegistrationController {
   async getTerms(@Param('token') token: string, @Query('requestId') requestId: string, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, requestId, req);
+    this.refuseRegistrationOnly(link);
     return this.jobSeekers.registrationTerms(link.subjectId);
   }
 
@@ -190,6 +191,7 @@ export class RegistrationController {
     if (!proof && !(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
       throw new BadRequestException('OTP to the registered mobile is required');
     }
+    this.refuseRegistrationOnly(link);
     const issuedTo = (link.metadata as { issuedTo?: unknown } | null)?.issuedTo;
     return this.jobSeekers.acceptTermsAndCreatePayment(link.subjectId, body.acceptTerms, {
       language: body.language,
@@ -208,6 +210,7 @@ export class RegistrationController {
   ) {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, body.requestId, req);
+    this.refuseRegistrationOnly(link);
     if (!body.phone) throw new BadRequestException('A payment contact number is required');
     return this.jobSeekers.createPaymentOnlyLink(link.subjectId, body.phone, 'system');
   }
@@ -305,6 +308,13 @@ export class RegistrationController {
       throw new BadRequestException('A valid job seeker registration link is required');
     }
     return link;
+  }
+
+  /** Owner, 20 Dec 2026: a registration-only link never asks for money; the agent sends the payment link by hand. */
+  private refuseRegistrationOnly(link: { metadata: unknown }): void {
+    if (!linkTakesPayment(link.metadata)) {
+      throw new BadRequestException('This link is for registration only. Your Laboura agent will send you the payment link when a job is found.');
+    }
   }
 
   private async requirePaymentLink(token: string) {

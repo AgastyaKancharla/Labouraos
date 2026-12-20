@@ -272,15 +272,43 @@ describe('Phase 20 gate end-to-end proof', () => {
     // The Team Lead's "Looks right" in T-Verify (that endpoint is covered in aadhaar-qr.e2e.spec.ts).
     await prisma.identityVerification.update({ where: { id: pan.body.verificationId }, data: { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: new Date() } });
 
-    // 5. The brother pays on a payment-only link. A second credit is refunded.
-    const terms = await request(server())
+    // Owner, 20 Dec 2026: the call agent's registration link is free — it never asks for money.
+    const refused = await request(server())
       .post(`/registration/${token}/terms-and-payment`)
       .send({ requestId, acceptTerms: true })
+      .expect(400);
+    expect(refused.body.message).toContain('registration only');
+    const registeredOnly = await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200);
+    expect(registeredOnly.body).toMatchObject({ currentStep: 'complete', paymentOnLink: false, registered: true, steps: { payment: false } });
+
+    // 5. A job is found: the agent sends the payment link by hand. It opens at the payment.
+    const { token: payToken } = await withIssuedLinkToken(app, () => request(server())
+      .post('/consent/links')
+      .set('Authorization', `Bearer ${callAgentToken}`)
+      .send({ jobSeekerId: registered.body.id, kind: 'payment' })
+      .expect(201));
+    // The 30-second wait between codes to one number: in real life the payment link comes when a job is found.
+    const minuteAgo = new Date(Date.now() - 60_000);
+    await prisma.publicOtpSend.updateMany({ where: { sentAt: { gt: minuteAgo } }, data: { sentAt: minuteAgo } });
+    const payOtp = await request(server()).post('/consent/send-otp').send({ token: payToken }).expect(201);
+    const payCode = provider().getCode(payOtp.body.requestId);
+    if (!payCode) throw new Error('Payment link OTP was not stored');
+    const payOpen = await request(server())
+      .post(`/registration/${payToken}/verify-otp`)
+      .send({ requestId: payOtp.body.requestId, code: payCode })
+      .expect(201);
+    expect(payOpen.body).toMatchObject({ currentStep: 'payment', paymentOnLink: true });
+    const payRequestId = payOtp.body.requestId as string;
+
+    // The brother pays on a payment-only link. A second credit is refunded.
+    const terms = await request(server())
+      .post(`/registration/${payToken}/terms-and-payment`)
+      .send({ requestId: payRequestId, acceptTerms: true })
       .expect(201);
     expect(terms.body.payment.amountPaise).toBe(49900);
     const sentLink = await request(server())
-      .post(`/registration/${token}/payment-only-link`)
-      .send({ requestId, phone: brotherPhone })
+      .post(`/registration/${payToken}/payment-only-link`)
+      .send({ requestId: payRequestId, phone: brotherPhone })
       .expect(201);
     // How long it works is the Settings value (C-Pricing, 15 minutes by default).
     const policyMinutes = (await app.get(PricingService).current()).paymentOnlyLinkMinutes;
@@ -321,7 +349,7 @@ describe('Phase 20 gate end-to-end proof', () => {
     expect(paid.body).toMatchObject({ received: true, status: 'succeeded', paymentId: terms.body.payment.paymentId });
     const active = await prisma.jobSeeker.findUnique({ where: { id: registered.body.id } });
     expect(active).toMatchObject({ status: 'active', guaranteeFloorPaise: 2300000 });
-    const done = await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200);
+    const done = await request(server()).get(`/registration/${payToken}/status`).query({ requestId: payRequestId }).expect(200);
     expect(done.body).toMatchObject({ currentStep: 'complete', payment: { state: 'confirmed' } });
     expect(done.body.payment.guaranteeEndsAt).toBeTruthy();
 
