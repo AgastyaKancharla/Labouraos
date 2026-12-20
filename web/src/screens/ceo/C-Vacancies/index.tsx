@@ -11,6 +11,7 @@ import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '.
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, HBar, Kv, OpenLink, PagedTable, SearchField, SelectFilter, facetOptions, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
+import { VacancyTabs } from '../../call-agent/CA-Vacancies/VacancyTabs';
 
 /** CEO Vacancies list — design C-Vacancies.dc.html. */
 interface Row {
@@ -128,6 +129,7 @@ export default function VacanciesList() {
   return (
     <div className="lb-page">
       <TopBar back={homeBack(link)} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
+      <VacancyTabs />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="vacancies" />}
       <StatGrid>
         <StatTile label={`Open · ${s?.openPositions ?? 0} positions`} value={s?.open ?? '—'} tone="gold" loading={loading} onClick={tile('open')} active={tileKey === 'open|'} />

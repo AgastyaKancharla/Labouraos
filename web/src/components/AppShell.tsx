@@ -126,6 +126,7 @@ function Sidebar({
   onNavigate?: () => void;
 }) {
   const t = useT();
+  const { pathname } = useLocation();
   const { session, signOut } = useAuth();
   const counts = useNavBadgeCounts(portal.sidebar);
   const testMode = useTestModeNav(portal, session?.staff.role);
@@ -165,6 +166,10 @@ function Sidebar({
               .filter((item) => !item.onlyForLane || item.onlyForLane === callLane)
               .map((item) => {
                 const to = screenPath(portal, item.screen);
+                const alsoActive = (item.alsoActiveFor ?? []).some((id) => {
+                  const other = screenPath(portal, id);
+                  return pathname === other || pathname.startsWith(`${other}/`);
+                });
                 const count = item.badge
                   ? counts[item.badge.source]
                   : undefined;
@@ -174,7 +179,7 @@ function Sidebar({
                     to={to}
                     end={to === portal.root}
                     className={({ isActive }) =>
-                      isActive ? "nav-item active" : "nav-item"
+                      isActive || alsoActive ? "nav-item active" : "nav-item"
                     }
                     onClick={onNavigate}
                   >

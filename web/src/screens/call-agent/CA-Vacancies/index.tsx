@@ -16,6 +16,7 @@ import { OTHER_BUSINESS_TYPE, businessTypeLabel } from '../_registration/busines
 import { VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { useVacancyBoard, type BoardVacancy } from './api';
 import { useAddToCall } from '../../../phone/addToCall';
+import { VacancyTabs } from './VacancyTabs';
 import '../_lib/console.css';
 import './vacancies.css';
 
@@ -63,7 +64,8 @@ export default function Vacancies() {
 
   return (
     <div className="lb-page lb-ca lb-vb">
-      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.openVacancies')} subtitle={t('vb.subtitle')} />
+      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.vacancies')} subtitle={t('vb.subtitle')} />
+      {!callAgent && <VacancyTabs />}
 
       <section className="card lb-vb-filters">
         <SelectField label={t('vb.filter.trade')} value={trade} onChange={setTrade} options={tradeOptions} placeholder={t('vb.filter.allTrades')} searchable />

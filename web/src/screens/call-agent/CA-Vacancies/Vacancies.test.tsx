@@ -44,6 +44,8 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
     renderScreen(<Vacancies />, path);
     const cards = await screen.findAllByTestId('vb-card');
     expect(cards).toHaveLength(2);
+    // Call agents get the board only: no "All vacancies" register tab (20 Dec 2026).
+    expect(screen.queryByRole('navigation', { name: 'Vacancies' })).toBeNull();
     const first = within(cards[0]!);
     expect(first.getByText('Cook')).toBeInTheDocument();
     expect(first.getByText('Jayanagar · PIN 560041')).toBeInTheDocument();
@@ -128,12 +130,13 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
     expect(within(mmPanel).getByText('Booking is done by the job seeker team.')).toBeInTheDocument();
   });
 
-  it('is "Open vacancies" in the Team Lead and CEO portals: links to their vacancy and business pages, no booking', async () => {
-    for (const [role, portal, root] of [['team_lead', 'team-lead', '/team-lead'], ['ceo', 'ceo', '/ceo']] as const) {
+  it('is the "Open now" tab of Vacancies in the Team Lead, Manager and CEO portals (20 Dec 2026): links to their vacancy and business pages, no booking', async () => {
+    for (const [role, portal, root] of [['team_lead', 'team-lead', '/team-lead'], ['manager', 'manager', '/manager'], ['ceo', 'ceo', '/ceo']] as const) {
       mockApi({ 'GET /call-work/vacancies': board() });
       signInAs(role);
-      const { unmount } = renderScreen(<Vacancies />, { portal, path: `${root}/open-vacancies` });
-      expect(await screen.findByRole('heading', { name: 'Open vacancies', level: 1 })).toBeInTheDocument();
+      const { unmount } = renderScreen(<Vacancies />, { portal, path: `${root}/vacancies/open` });
+      expect(await screen.findByRole('heading', { name: 'Vacancies', level: 1 })).toBeInTheDocument();
+      expect(within(screen.getByRole('navigation', { name: 'Vacancies' })).getByRole('link', { name: 'All vacancies' })).toHaveAttribute('href', `${root}/vacancies`);
       const user = userEvent.setup();
       await user.click((await screen.findAllByTestId('vb-card'))[0]!);
       const panel = await screen.findByTestId('vb-panel');
