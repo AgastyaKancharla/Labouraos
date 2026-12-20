@@ -6,7 +6,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { NotificationService, NotificationDraft } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
-import { activeCallAgents, clockMinutes, istDayStartUtc, istMinute, nextInTurn, onShiftCallAgents, openItemCounts, shiftOf } from './call-agent-load';
+import { callAgentsAtWorkToday, clockMinutes, istDayStartUtc, istMinute, nextInTurn, openItemCounts, shiftOf, workingCallAgents } from './call-agent-load';
+import { MORNING_SHARE_WAIT_MINUTES, morningShare } from '../whatsapp-inbox/lead-assignment';
+import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { LiveEventsService } from '../../common/live/live-events.service';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
@@ -18,6 +20,11 @@ export const MISSED_CALL_MANAGER_BELL = false as boolean;
 /** The target: the first call back within this many minutes of the missed call. */
 export const MISSED_CALL_TARGET_MINUTES = 30;
 const BATCH = 200;
+/**
+ * Missed calls the software gave out (not a Team Lead's Assign or an agent's Take). Not called back by the time the
+ * holder's shift is over, they go back to the pile (owner, 20 Dec 2026).
+ */
+export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller'];
 
 export interface AssignResult {
   assigned: number;
@@ -27,18 +34,25 @@ export interface AssignResult {
 
 /**
  * Hands out missed calls (21 Nov fixes, Master Guide rev 202, "Missed calls
- * and unknown callers"). Runs every few minutes (call-work sweep). There is no
- * calling window (owner decision, 5 Dec 2026): missed calls are given out
- * whenever a call agent is on shift, so every missed call that came in while
- * nobody was free — or at night — is given out when the first shift starts.
+ * and unknown callers"). Runs every few minutes (call-work sweep).
+ *
+ * After hours (owner, 20 Dec 2026, the same rules as WhatsApp chats): a missed
+ * call goes only to a call agent who is working now — day open, not in Start
+ * of day, and his shift not over (logged in early counts). With nobody working
+ * it is HELD in the pile (unassigned), never given to someone who forgot to log
+ * out or to an absent agent. A missed call the software gave out that is still
+ * not called back when its holder's shift ends goes back to the pile.
+ * In the morning, until the company shift start + 45 minutes, each agent takes
+ * at most his share of the pile (pile ÷ call agents not on leave); after that the
+ * rest goes in turn to whoever is working.
  *
  * Who gets it, oldest missed call first:
  * 1. the agent already holding an open missed call from the same number (one
  *    agent per caller: repeat calls are grouped);
  * 2. the person's own agent (assigned or registering agent, the business's
- *    account agent), if on shift;
- * 3. the call agent on shift with the fewest open items (ties: the one given
- *    work longest ago).
+ *    account agent), if working;
+ * 3. the next working call agent in turn (in the morning: one who has not had
+ *    his share yet).
  * Unknown numbers are handed out the same way and stay on the agent's list as
  * a "New caller — register" row until handled.
  *
@@ -92,6 +106,7 @@ export class MissedCallAssigner {
   async sweep(now: Date = new Date()): Promise<AssignResult> {
     // Handed out whenever a call agent is on shift (assignWaiting only picks agents inside
     // their own shift), at any time of day: no calling window (owner, 5 Dec 2026).
+    await this.returnFromOffShift(now);
     const assigned = await this.assignWaiting(now);
     const window = await this.workingDay(now);
     if (!window.open) return { assigned, waiting: 0, bells: 0 };
@@ -99,7 +114,41 @@ export class MissedCallAssigner {
     return { assigned, waiting, bells };
   }
 
-  /** Gives every unassigned missed call to an agent on shift. Returns how many were given out. */
+  /**
+   * A missed call the software gave out, not yet called back, whose holder is no longer working (shift over, logged out,
+   * or on leave) goes back to the pile, so nothing waits with someone who has gone home (owner, 20 Dec 2026).
+   */
+  async returnFromOffShift(now: Date): Promise<number> {
+    const held = await this.prisma.callbackTask.findMany({
+      where: { status: 'assigned', firstAttemptAt: null, assignedToStaffId: { not: null }, assignmentReason: { in: AUTO_MISSED_CALL_REASONS } },
+      select: { id: true, assignedToStaffId: true },
+      take: 500,
+    });
+    if (held.length === 0) return 0;
+    const policy = await this.pricing.current();
+    const holders = [...new Set(held.map((h) => h.assignedToStaffId!))];
+    const working = new Set(await workingCallAgents(this.prisma, now, policy, { among: holders }));
+    const back = held.filter((h) => !working.has(h.assignedToStaffId!));
+    if (back.length === 0) return 0;
+    const moved = await this.prisma.callbackTask.updateMany({
+      where: { id: { in: back.map((b) => b.id) }, status: 'assigned', firstAttemptAt: null, assignmentReason: { in: AUTO_MISSED_CALL_REASONS } },
+      data: { assignedToStaffId: null, status: 'pending', assignedAt: null, assignmentReason: null },
+    });
+    if (moved.count) {
+      for (const staffId of new Set(back.map((b) => b.assignedToStaffId!))) this.live?.publish(staffId, 'work_assigned', { kind: 'missed_call' });
+      await this.audit?.log({
+        actorId: 'system',
+        action: 'missed_call.back_to_waiting',
+        entityType: 'callback_task',
+        entityCode: `sweep-${now.toISOString()}`,
+        after: { count: moved.count, items: back.slice(0, 200).map((b) => ({ callbackTaskId: b.id, from: b.assignedToStaffId })) },
+        reason: 'Not called back by the end of the holder\'s shift: back to the pile for the next agent working (owner, 20 Dec 2026)',
+      });
+    }
+    return moved.count;
+  }
+
+  /** Gives every unassigned missed call to a call agent working now; with nobody working they wait. Returns how many were given out. */
   async assignWaiting(now: Date): Promise<number> {
     const unassigned = await this.prisma.callbackTask.findMany({
       where: { status: 'pending', assignedToStaffId: null },
@@ -107,11 +156,24 @@ export class MissedCallAssigner {
       take: BATCH,
     });
     if (unassigned.length === 0) return 0;
-    // Owner, 17 Dec 2026: handed out at once, in turn, among the call agents logged in now (not only inside their shift
-    // hours). With nobody logged in, still given in turn to an active call agent, so it waits on a list, never unowned.
-    const loggedIn = await onShiftCallAgents(this.prisma, now);
-    const onShift = loggedIn.length > 0 ? loggedIn : await activeCallAgents(this.prisma, now);
+    // Owner, 20 Dec 2026 (replaces 17 Dec "with nobody logged in, still in turn to an active call agent"): only agents
+    // working now; nobody working → the missed calls wait in the pile for the morning.
+    const policy = await this.pricing.current();
+    const onShift = await workingCallAgents(this.prisma, now, policy, { ready: true });
     if (onShift.length === 0) return 0;
+    // The morning share-out: until the company shift start + 45 minutes, each agent takes at most his share.
+    const morning = now.getTime() < shiftStartOn(now, shiftFor(null, policy)).getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
+    const morningGiven = new Map<string, number>();
+    let quota = Infinity;
+    if (morning) {
+      const [waiting, given, dayAgents] = await Promise.all([
+        this.prisma.callbackTask.count({ where: { status: 'pending', assignedToStaffId: null } }),
+        this.prisma.callbackTask.groupBy({ by: ['assignedToStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: istDayStartUtc(now) } }, _count: { _all: true } }),
+        callAgentsAtWorkToday(this.prisma, now),
+      ]);
+      for (const g of given) if (g.assignedToStaffId) morningGiven.set(g.assignedToStaffId, g._count._all);
+      quota = morningShare(waiting, given.reduce((t, g) => t + g._count._all, 0), Math.max(dayAgents, onShift.length));
+    }
     const counts = await openItemCounts(this.prisma, onShift, now);
     const last = await this.prisma.callbackTask.groupBy({
       by: ['assignedToStaffId'],
@@ -137,8 +199,9 @@ export class MissedCallAssigner {
         pick = { staffId: caller.ownerStaffId, reason: 'own_agent' };
       }
       if (!pick) {
-        const staffId = nextInTurn(onShift, lastGiven);
-        if (staffId) pick = { staffId, reason: loggedIn.length > 0 ? 'in_turn' : 'in_turn_nobody_logged_in' };
+        const free = morning ? onShift.filter((id) => (morningGiven.get(id) ?? 0) < quota) : onShift;
+        const staffId = nextInTurn(free, lastGiven);
+        if (staffId) pick = { staffId, reason: morning ? 'morning_share' : 'in_turn' };
       }
       if (!pick) continue;
       // One millisecond apart within a batch, so the turn order holds (A, B, C, A, B), here and at the next hand-out (review).
@@ -160,6 +223,7 @@ export class MissedCallAssigner {
       // The agent's screen updates by itself (owner, 17 Dec 2026: "someone called and it should be updated here").
       this.live?.publish(pick.staffId, 'work_assigned', { kind: 'missed_call' });
       counts.set(pick.staffId, (counts.get(pick.staffId) ?? 0) + 1);
+      if (pick.reason === 'morning_share') morningGiven.set(pick.staffId, (morningGiven.get(pick.staffId) ?? 0) + 1);
       lastGiven.set(pick.staffId, givenAt);
     }
     if (given) {
@@ -171,7 +235,7 @@ export class MissedCallAssigner {
         entityType: 'callback_task',
         entityCode: `sweep-${now.toISOString()}`,
         after: { count: given, items: handed.slice(0, 200) },
-        reason: 'Missed calls handed out by the software (same caller, own agent logged in, else in turn)',
+        reason: 'Missed calls handed out by the software (same caller, own agent working, else in turn; in the morning each up to his share)',
       });
     }
     return given;

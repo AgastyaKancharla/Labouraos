@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
@@ -76,6 +76,14 @@ export class AttendanceController {
   @RequireRoles('ceo', 'manager', 'team_lead')
   reopen(@Req() req: Authed, @Param('dayId') dayId: string, @Body() body: { reason?: string }) {
     return this.days.reopenDay({ id: req.user.sub, role: req.user.role }, dayId, body ?? {});
+  }
+
+  /** Log out a person who forgot (owner, 19 Dec 2026): their Team Lead, a Manager over them or the CEO. */
+  @Post('people/:staffId/log-out')
+  @HttpCode(200)
+  @RequireRoles('ceo', 'manager', 'team_lead')
+  logOutPerson(@Req() req: Authed, @Param('staffId') staffId: string, @Body() body: { reason?: unknown }) {
+    return this.days.logOutPerson({ id: req.user.sub, role: req.user.role }, staffId, body ?? {});
   }
 
   /** Own shifts (decided 21 Nov): the people whose shift the caller sets. */

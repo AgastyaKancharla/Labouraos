@@ -238,12 +238,12 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour alert 
     expect((await conversation(person.phone)).assignedStaffId).toBe(other.id);
   });
 
-  it('nobody on shift and no owner: it still goes to an active call agent; a new person gets the details bot\'s welcome (16 Dec 2026), a known person off shift the off-shift reply', async () => {
+  it('nobody on shift and no owner: it waits for the morning share-out (owner, 19 Dec 2026); a new person gets the details bot\'s welcome (16 Dec 2026)', async () => {
     const phone = newPhone();
     await deliver(phone, 'I need a job');
     const conv = await conversation(phone);
-    expect(conv.assignedStaffId).not.toBeNull();
-    expect(conv.assignmentReason).toBe('fair_share_off_shift');
+    expect(conv.assignedStaffId).toBeNull();
+    expect(conv.assignmentReason).toBeNull();
     // The bot's question covers the new person; the off-shift reply is for people with a record.
     expect(conv.autoReplyAt).toBeNull();
     // Details bot v2 (owner, 18 Dec 2026): "I need a job" says job, so the first question is the kind of job.

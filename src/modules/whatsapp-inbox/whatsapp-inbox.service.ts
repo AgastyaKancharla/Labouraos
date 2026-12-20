@@ -29,7 +29,9 @@ import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
-import { LeadAgent, OWNER_ESCALATION_SECONDS, loadLeadAgents, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
+import { istDateKey } from '../signup-tracker/signup-timing';
 import { PricingService } from '../pricing/pricing.service';
 import { InboundReaction, InboundWhatsAppMessage, ParsedWhatsAppWebhook } from './meta-webhook';
 import { LIVE_PREVIEW_MAX, decodeCursor, displayNameOf, encodeCursor, errorTextOf, initialsOf, istDayStart, median, previewOf } from './whatsapp-inbox-view';
@@ -106,6 +108,9 @@ function firstName(name: string | null | undefined): string {
 
 /** An agent's message that WhatsApp accepted (the Replied / Not replied yet filters). */
 const AGENT_REPLY_WENT_OUT: Prisma.WhatsAppMessageWhereInput = { direction: 'out', sentByStaffId: { not: null }, status: { in: ['sent', 'delivered', 'read'] } };
+
+/** Reasons the software chose (not a Team Lead's hand-out or an agent's own take). */
+const AUTO_REASONS = new Set(['fair_share', 'fair_share_off_shift', 'morning_share']);
 
 @Injectable()
 export class WhatsAppInboxService {
@@ -359,7 +364,7 @@ export class WhatsAppInboxService {
    * When the agent it lands with is not on shift, an inbound message gets the
    * "an agent will call you when our next shift starts" reply.
    */
-  private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[]; /** A new message from the person just arrived. */ inbound?: boolean }) {
+  private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[]; /** A new message from the person just arrived. */ inbound?: boolean; /** The sweep, inside the morning share-out wait. */ morning?: boolean }) {
     const agents = options.agents ?? (await this.leadAgentsAt(now));
     const current = conversation.assignedStaffId ? agents.find((a) => a.id === conversation.assignedStaffId) : undefined;
     if (current?.onShift) {
@@ -370,7 +375,20 @@ export class WhatsAppInboxService {
     // A Team Lead's choice ("manual") or an agent's own "take" stays while that agent is working that day.
     if (current && !current.onLeave && (conversation.assignmentReason === 'manual' || conversation.assignmentReason === 'taken')) return conversation;
     const own = await ownAgentsOf(this.prisma, conversation.subjectType, conversation.subjectId);
-    const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(conversation.escalatedFromStaffId), keepId: conversation.assignedStaffId });
+    // A chat the software gave to someone who has since logged out (or whose shift is over), with no reply from an agent,
+    // goes back to waiting for the next share-out (owner, 19 Dec 2026).
+    const backToWaiting = Boolean(conversation.assignedStaffId) && !current?.onShift && AUTO_REASONS.has(conversation.assignmentReason ?? '')
+      && !(await this.prisma.whatsAppMessage.findFirst({ where: { conversationId: conversation.id, direction: 'out', sentByStaffId: { not: null }, createdAt: { gte: conversation.assignedAt ?? conversation.openedAt } }, select: { id: true } }));
+    const fromPool = !conversation.assignedStaffId || backToWaiting;
+    const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(conversation.escalatedFromStaffId), keepId: conversation.assignedStaffId, fromPool, morning: options.morning });
+    if (!pick && backToWaiting) {
+      const released = await this.prisma.whatsAppConversation.update({
+        where: { id: conversation.id },
+        data: { assignedStaffId: null, assignedAt: null, assignmentReason: null, ownerWaitSeconds: 0, ownerWaitCountedAt: null },
+      });
+      this.publishUpdate(conversation.assignedStaffId, conversation.id);
+      return released;
+    }
     if (pick) {
       const picked = agents.find((a) => a.id === pick.staffId);
       let result = conversation;
@@ -388,6 +406,7 @@ export class WhatsAppInboxService {
         });
         if (picked) {
           picked.openItems += 1;
+          if (pick.reason === 'morning_share') picked.morningGiven = (picked.morningGiven ?? 0) + 1;
           // Later than anyone's last, so several chats handed out together keep the turn order (review).
           const latest = Math.max(now.getTime(), ...agents.map((a) => (a.lastAssignedAt ? a.lastAssignedAt.getTime() + 1 : 0)));
           picked.lastAssignedAt = new Date(latest);
@@ -404,6 +423,36 @@ export class WhatsAppInboxService {
       await this.sendAutoReply(conversation, now);
     }
     return conversation;
+  }
+
+  /**
+   * Morning share-out (owner, 19 Dec 2026). Until the company shift start + MORNING_SHARE_WAIT_MINUTES, each day agent
+   * (active call agent, not on leave, not an owner account) takes at most his share of the waiting chats; after that
+   * whatever still waits goes in turn to whoever is logged in. Marks `poolFull` on the agents; `refresh()` re-marks
+   * them after each hand-out.
+   */
+  private async morningShareState(agents: LeadAgent[], now: Date): Promise<{ morning: boolean; refresh: () => void }> {
+    const policy = await this.pricing.current();
+    const start = shiftStartOn(now, shiftFor(null, policy));
+    const dayStart = new Date(`${istDateKey(now.getTime())}T00:00:00+05:30`);
+    const morning = now.getTime() < start.getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
+    const dayAgents = agents.filter((a) => !a.ownerAccount && !a.onLeave);
+    if (!morning) {
+      for (const a of agents) a.poolFull = false;
+      return { morning, refresh: () => undefined };
+    }
+    const [waiting, given] = await Promise.all([
+      this.prisma.whatsAppConversation.count({ where: { status: 'open', assignedStaffId: null } }),
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart } }, _count: { _all: true } }),
+    ]);
+    for (const a of agents) a.morningGiven = given.find((g) => g.assignedStaffId === a.id)?._count._all ?? 0;
+    const handedOut = given.reduce((t, g) => t + g._count._all, 0);
+    const quota = morningShare(waiting, handedOut, dayAgents.length);
+    const refresh = () => {
+      for (const a of agents) a.poolFull = (a.morningGiven ?? 0) >= quota;
+    };
+    refresh();
+    return { morning, refresh };
   }
 
   /** The off-shift reply ("…an agent will call you when our next shift starts"). Free text inside the window (they just wrote), the template otherwise. */
@@ -447,6 +496,7 @@ export class WhatsAppInboxService {
   async sweep(now: Date = this.clock.now()) {
     const agents = await this.leadAgentsAt(now);
     const anyOnShift = agents.some((a) => a.onShift);
+    const share = await this.morningShareState(agents, now);
     let matched = 0;
     let assigned = 0;
     let leadsAssigned = 0;
@@ -473,7 +523,8 @@ export class WhatsAppInboxService {
       const before = conversation.assignedStaffId;
       const holderOnShift = before ? agents.some((a) => a.id === before && a.onShift) : false;
       if (!holderOnShift && (conversation.waitingSince || !before)) {
-        conversation = await this.assign(conversation, now, { allowAutoReply: false, agents });
+        conversation = await this.assign(conversation, now, { allowAutoReply: false, agents, morning: share.morning });
+        share.refresh();
         if (conversation.assignedStaffId !== before) assigned += 1;
       }
       if (conversation.waitingSince) {

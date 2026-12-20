@@ -259,6 +259,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/attendance/attendance-21nov.spec.ts',
     proof: "set('Authorization', `Bearer ${tokenFor(otherLead)}`).send({ shiftStart: '12:00', shiftEnd: '21:00' }).expect(403)",
   },
+  'AttendanceController.logOutPerson': {
+    reason: "Log out a person (owner, 19 Dec 2026): only their Team Lead, a Manager over them or the CEO (canManage); anyone else 404, oneself 403.",
+    test: 'modules/whatsapp-inbox/whatsapp-morning-share.e2e.spec.ts',
+    proof: "post(`/attendance/people/${agentA.id}/log-out`).set('Authorization', bearer(otherTl)).send({}).expect(404)",
+  },
   'AttendanceController.reopen': {
     reason: "Reopen today (21 Nov): only the person's Team Lead, a Manager over them or the CEO (canManage); never one's own day.",
     test: 'modules/attendance/attendance-21nov.spec.ts',

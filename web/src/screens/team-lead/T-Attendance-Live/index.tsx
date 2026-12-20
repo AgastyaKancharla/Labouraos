@@ -14,6 +14,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { liveText, statusTone, useLive, type LiveRow } from '../_kit/api';
 import { AttendanceTabs } from '../T-Attendance/tabs';
+import { LogOutPersonButton } from '../../../attendance/LogOutPersonButton';
 
 /** Attendance · live board — design T-Attendance-Live.dc.html. */
 const ON_WORK = ['on_call', 'after_call_notes', 'on_visit'];
@@ -36,7 +37,16 @@ export default function TeamLeadLive() {
         </StatusPill>
       ),
     },
-    { key: 'act', header: '', cell: (r) => (r.overBreak || r.idle || r.status === 'start_of_day' ? <Remind row={r} /> : <span className="tl-sub">—</span>) },
+    {
+      key: 'act',
+      header: '',
+      cell: (r) => (
+        <div className="tl-inline">
+          {r.overBreak || r.idle || r.status === 'start_of_day' ? <Remind row={r} /> : null}
+          <LogOutPersonButton staffId={r.staff.id} name={r.staff.name} status={r.status} />
+        </div>
+      ),
+    },
   ];
   return (
     <div className="lb-page">
