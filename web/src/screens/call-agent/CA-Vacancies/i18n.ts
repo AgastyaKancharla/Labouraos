@@ -77,6 +77,7 @@ export const vacancyBoardEn = {
   'vb.panel.firstHire.paid': 'Paid',
   'vb.panel.firstHire.unpaid': 'Not paid',
   'vb.panel.firstHire.not_needed': 'Not needed',
+  'vb.panel.firstHire.at_selection': 'At selection (15%)',
   'vb.panel.openBusiness': 'Open business',
   'vb.panel.hideName': 'Tell the job seeker the business name only after they say yes to the offer.',
   'vb.book.title': 'Book this job for a job seeker',

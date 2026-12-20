@@ -30,4 +30,11 @@ describe('firstHireChoice', () => {
     const choice = await firstHireChoice(prismaWith({ firstHirePlan: 'starter', firstHirePlanChangedAt: null, firstHireFeePaise: null }, { id: 'p1', firstHirePlan: 'guarantee' }), policy, 'b1');
     expect(choice).toMatchObject({ plan: 'guarantee', chosen: true, locked: true });
   });
+
+  it('the third plan is read as itself, never as the ₹499 default', async () => {
+    const choice = await firstHireChoice(prismaWith({ firstHirePlan: 'full_at_selection', firstHirePlanChangedAt: new Date(), firstHireFeePaise: null }), policy, 'b1');
+    expect(choice).toMatchObject({ plan: 'full_at_selection', chosen: true, locked: false });
+    const locked = await firstHireChoice(prismaWith({ firstHirePlan: 'starter', firstHirePlanChangedAt: null, firstHireFeePaise: null }, { id: 'p1', firstHirePlan: 'full_at_selection' }), policy, 'b1');
+    expect(locked).toMatchObject({ plan: 'full_at_selection', locked: true });
+  });
 });

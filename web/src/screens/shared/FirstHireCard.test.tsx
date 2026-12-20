@@ -22,7 +22,7 @@ describe('First hire card', () => {
     signInAs('call_agent');
     renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
     expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('no candidate is shown');
-    await user.click(screen.getByRole('button', { name: /15% · with guarantee/ }));
+    await user.click(screen.getByRole('button', { name: '15% — ₹499 now, rest at selection' }));
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/plan')[0]!.body).toEqual({ plan: 'guarantee' }));
     await user.click(screen.getByRole('button', { name: 'Send ₹499 link' }));
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/payment-request')[0]!.body).toEqual({ channel: 'whatsapp' }));
@@ -118,5 +118,76 @@ describe('First hire card · business on the earlier agreement', () => {
     expect(card).toHaveTextContent('PL-00001 · usual fee, with the guarantee');
     expect(card).not.toHaveTextContent('no replacement');
     expect(card).not.toHaveTextContent('fixed (first person selected)');
+  });
+});
+
+/** Owner, 20 Dec 2026: the third plan, "15% at selection (nothing now)". */
+describe('First hire card · 15% at selection (nothing now)', () => {
+  it('agent: three plan buttons with exactly these words; picking the third sends it', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /businesses/bz-1/first-hire': status(),
+      'POST /businesses/bz-1/first-hire/plan': status({ plan: 'full_at_selection', upfrontDue: false }),
+    });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    await screen.findByTestId('first-hire-card');
+    expect(screen.getByRole('button', { name: '₹499 first hire (no guarantee)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '15% — ₹499 now, rest at selection' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '15% at selection (nothing now)' }));
+    await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/plan')[0]!.body).toEqual({ plan: 'full_at_selection' }));
+  });
+
+  it('plan 3 wording: nothing to pay now, "Pays at selection", and no send button or QR', async () => {
+    mockApi({
+      'GET /businesses/bz-1/first-hire': status({ plan: 'full_at_selection', upfrontDue: false, payment: { code: 'PAY-1', status: 'pending', qrSvg: '<svg></svg>' } }),
+    });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    const card = await screen.findByTestId('first-hire-card');
+    expect(card).toHaveTextContent('15% at selection · with the guarantee');
+    expect(card).toHaveTextContent("Nothing to pay now · 15% of the selected person's first-month salary (+GST when on) is asked automatically at selection");
+    expect(screen.getByText('Pays at selection')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent('no candidate is shown');
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+    expect(screen.queryByTestId('first-hire-qr')).toBeNull();
+  });
+
+  it('the plan buttons show before the agreement is signed, so the agent picks the plan before sending the link', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status({ required: false, agreementSigned: false, agreementVersion: null }) });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    const card = await screen.findByTestId('first-hire-card');
+    expect(card).toHaveTextContent('The owner signs the agreement first, then pays');
+    expect(card).not.toHaveTextContent('Earlier agreement');
+    expect(screen.getByRole('button', { name: '15% at selection (nothing now)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+  });
+
+  it('an earlier-agreement business that was signed before 1.3 still hides the card from agents', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status({ required: false, agreementSigned: true, agreementVersion: '1.2' }) });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    await waitFor(() => expect(screen.queryByTestId('first-hire-card')).toBeNull());
+  });
+
+  it('a Manager sees the three plans worded without rupees', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status({ firstHireFeePaise: undefined, laterHireFeePercent: undefined, gstPercent: undefined }) });
+    signInAs('manager');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="ceo" showMoney={false} />, { portal: 'ceo', path: '/ceo/businesses/bz-1' });
+    await screen.findByTestId('first-hire-card');
+    expect(screen.getByRole('button', { name: 'Starter first hire (no guarantee)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Usual fee — part now, rest at selection' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Usual fee at selection (nothing now)' })).toBeInTheDocument();
+    expect(screen.getByTestId('first-hire-card')).not.toHaveTextContent('₹');
+  });
+
+  it('the server switch off (GET /health feePlanAtSelection:false) hides the third button; the others stay', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status(), 'GET /health': { status: 'ok', feePlanAtSelection: false } });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    await screen.findByTestId('first-hire-card');
+    await waitFor(() => expect(screen.queryByRole('button', { name: '15% at selection (nothing now)' })).toBeNull());
+    expect(screen.getByRole('button', { name: '15% — ₹499 now, rest at selection' })).toBeInTheDocument();
   });
 });

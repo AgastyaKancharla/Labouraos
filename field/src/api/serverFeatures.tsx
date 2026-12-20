@@ -30,6 +30,8 @@ export interface ServerFeatures {
   noCodeGates?: string[];
   /** False when NUMBER_CHECK=off (owner, 17 Dec 2026): no code and no proof anywhere; the typed number is saved. */
   numberCheck?: boolean;
+  /** False (FEE_PLAN_AT_SELECTION=off, 21 Dec 2026): the third fee plan, "15% at selection (nothing now)", is hidden. Absent = offered. */
+  feePlanAtSelection?: boolean;
   whatsappNumber?: string;
   testSite?: TestSiteNotice;
 }
@@ -91,4 +93,10 @@ export function useNoNumberCheck(): boolean {
 export function useTestSiteNotice(): TestSiteNotice | null {
   const features = useServerFeatures();
   return features.data?.testSite ?? null;
+}
+
+/** False only when the server said the third fee plan is switched off (FEE_PLAN_AT_SELECTION=off); true while loading, unread or on an older server. */
+export function useFeePlanAtSelection(): boolean {
+  const features = useServerFeatures();
+  return features.data?.feePlanAtSelection !== false;
 }
