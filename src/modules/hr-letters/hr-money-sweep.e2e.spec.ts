@@ -15,7 +15,9 @@ import { collectControllers, walkRoutes } from '../../test-support/route-walk';
 describe('HR is money-blind on every route except the joiner rows and a person\'s letters', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  const stamp = `${Date.now()}`;
+  // Letters, not the raw clock: a millisecond stamp like 1797776187650 holds the sentinel "18765" and put a false
+  // "money" hit on every route that lists these staff codes (CI, 20 Dec 2026).
+  const stamp = Date.now().toString(36).replace(/[0-9]/g, (d) => 'abcdefghij'[Number(d)]!);
   const ids: string[] = [];
   let hrToken = '';
   let personId = '';
