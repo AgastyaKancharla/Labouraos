@@ -180,37 +180,55 @@ export class TelephonyService {
    * each, how long it has waited for its first call back and the agents the
    * caller may give it to (with their open items and whether they are on shift).
    */
-  async missedCallList(actor: JwtPayload) {
+  async missedCallList(actor: JwtPayload, filter: MissedCallFilter = {}) {
     const now = new Date();
     let people: string[] | null = null;
     if (actor.role === 'team_lead') people = [actor.sub, ...(await this.teamOf(actor.sub))];
     else if (actor.role === 'manager') people = [actor.sub, ...(this.scope ? await this.scope.peopleUnder(actor.sub) : [])];
+    // Owner, 20 Dec 2026: filters by date and status, and the called-back ones too. With no filter the list is as before
+    // (every missed call still waiting, any day).
+    const filtered = Boolean(filter.status || filter.from || filter.to);
+    const status = filter.status ?? 'waiting';
+    const range = missedCallRange(filter.from, filter.to);
     const where: Prisma.CallbackTaskWhereInput = {
-      status: { in: ['pending', 'assigned'] },
+      ...(filtered ? {} : { status: { in: ['pending', 'assigned'] } }),
+      ...(filtered ? { status: { in: ['pending', 'assigned', 'completed'] } } : {}),
+      ...(range ? { createdAt: range } : {}),
       ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
     };
-    const open = await this.prisma.callbackTask.findMany({
+    const all = await this.prisma.callbackTask.findMany({
       where,
       orderBy: { createdAt: 'asc' },
-      take: 500,
+      take: 2000,
       include: { assignedToStaff: { select: CALLBACK_STAFF_SELECT } },
     });
-    const groups = new Map<string, typeof open>();
-    for (const task of open) {
-      const key = `${tenDigits(task.phone)}|${task.assignedToStaffId ?? ''}`;
+    const bucket = (t: (typeof all)[number]): MissedCallBucket => (t.status === 'completed' ? 'called_back' : t.assignedToStaffId ? 'with_agent' : 'nobody');
+    // One row per number, holder and state: "98869 34821 rang 6 times, nobody has it".
+    const groups = new Map<string, typeof all>();
+    for (const task of all) {
+      const key = `${tenDigits(task.phone)}|${task.assignedToStaffId ?? ''}|${bucket(task)}`;
       const list = groups.get(key) ?? [];
       list.push(task);
       groups.set(key, list);
     }
+    const numbers = { nobody: 0, with_agent: 0, called_back: 0 };
+    const rings = { nobody: 0, with_agent: 0, called_back: 0 };
     const rows = [];
     for (const tasks of groups.values()) {
       const first = tasks[0];
       const last = tasks[tasks.length - 1];
+      const state = bucket(first);
+      numbers[state] += 1;
+      rings[state] += tasks.length;
+      const wanted = status === 'all' || status === state || (status === 'waiting' && state !== 'called_back');
+      if (!wanted) continue;
       const caller = this.router ? await this.router.identify(first.phone) : null;
+      const completedAt = tasks.map((t) => t.completedAt?.getTime() ?? 0).reduce((m, v) => Math.max(m, v), 0);
       rows.push({
         id: first.id,
         ids: tasks.map((t) => t.id),
         count: tasks.length,
+        rangAt: tasks.map((t) => t.createdAt.toISOString()),
         firstCalledAt: first.createdAt.toISOString(),
         lastCalledAt: last.createdAt.toISOString(),
         maskedPhone: shownNumber(first.phone),
@@ -218,9 +236,14 @@ export class TelephonyService {
         holder: first.assignedToStaff,
         assignedAt: first.assignedAt?.toISOString() ?? null,
         assignmentReason: first.assignmentReason,
+        state,
+        firstAttemptAt: tasks.find((t) => t.firstAttemptAt)?.firstAttemptAt?.toISOString() ?? null,
+        calledBackAt: completedAt ? new Date(completedAt).toISOString() : null,
         waitingMinutes: Math.max(0, Math.floor((now.getTime() - first.createdAt.getTime()) / 60_000)),
       });
     }
+    // Filtered lists show the newest first; the plain list keeps the longest-waiting first.
+    if (filtered) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
     const agentWhere: Prisma.StaffWhereInput = { status: 'active', role: { in: CALLBACK_AGENT_ROLES } };
     if (people) agentWhere.id = { in: people };
     const agents = await this.prisma.staff.findMany({ where: agentWhere, select: { id: true, code: true, name: true, role: true }, orderBy: { name: 'asc' } });
@@ -230,6 +253,10 @@ export class TelephonyService {
       now: now.toISOString(),
       targetMinutes: 30,
       rows,
+      // Numbers (and rings) in each state for the same dates, whatever the status filter.
+      counts: numbers,
+      rings,
+      truncated: all.length >= 2000,
       agents: agents.map((a) => ({ ...a, openItems: counts.get(a.id) ?? 0, onShift: onShift.includes(a.id) })),
     };
   }
@@ -417,4 +444,21 @@ export class TelephonyService {
   getCapacity(): TelephonyCapacity {
     return this.provider.getCapacity();
   }
+}
+
+export type MissedCallBucket = 'nobody' | 'with_agent' | 'called_back';
+export interface MissedCallFilter {
+  status?: 'waiting' | MissedCallBucket | 'all';
+  /** IST days, YYYY-MM-DD, both inclusive. */
+  from?: string;
+  to?: string;
+}
+
+/** The UTC range for IST days from..to (either may be missing), or null with neither. */
+export function missedCallRange(from?: string, to?: string): { gte?: Date; lt?: Date } | null {
+  const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00+05:30`) : null);
+  const start = day(from);
+  const end = day(to);
+  if (!start && !end) return null;
+  return { ...(start ? { gte: start } : {}), ...(end ? { lt: new Date(end.getTime() + 24 * 3600 * 1000) } : {}) };
 }

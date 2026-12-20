@@ -10,12 +10,12 @@ import { StatusPill } from '../../../components/Badge';
 import { Tabs } from '../../../components/Tabs';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateTimeIST } from '../../../lib/format/date';
 import { periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { hm, liveLabel } from '../../ceo/_kit/format';
 import { teamShort } from '../_kit/kit';
+import { MissedCallsBoard } from '../../../callcenter/MissedCallsBoard';
 
 interface Row {
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean };
@@ -120,31 +120,7 @@ export default function ManagerCallCenter() {
             <div className="mg-note">Per agent: {d?.rows.filter((r) => r.followUpsOverdue).map((r) => `${r.staff.name} ${r.followUpsOverdue}`).join(' · ') || 'nobody has overdue follow-ups'}</div>
           </Card>
           <Card title="Missed incoming calls" aside={<ButtonLink to={to('T-MissedCalls')}>Give to an agent</ButtonLink>}>
-            <div className="scrollx">
-              <table>
-                <thead>
-                  <tr>
-                    <th>When</th>
-                    <th>Caller</th>
-                    <th>With</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d?.missed.map((m) => (
-                    <tr key={m.id}>
-                      <td>{formatDateTimeIST(m.at)}</td>
-                      <td>{m.callerName ?? m.phone}</td>
-                      <td>{m.assignedTo?.name ?? 'Not assigned'}</td>
-                    </tr>
-                  ))}
-                  {d && !d.missed.length && (
-                    <tr>
-                      <td colSpan={3}>No missed calls waiting.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <MissedCallsBoard now={new Date()} />
           </Card>
         </div>
       )}

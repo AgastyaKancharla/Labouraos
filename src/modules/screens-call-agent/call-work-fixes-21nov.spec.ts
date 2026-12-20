@@ -373,6 +373,37 @@ describe('21 Nov fixes: call work and leads', () => {
     for (let i = 1; i < holders.length; i += 1) expect(holders[i]).not.toBe(holders[i - 1]);
   });
 
+  it('owner, 20 Dec 2026: missed-call list filters by IST day and status, counts numbers and rings, and keeps the called-back ones', async () => {
+    await onlyOurMissedCalls();
+    const repeat = `+91${digits(88)}`;
+    // Made here, not with missedCall(): that helper moves the shared counter the other tests' phone numbers come from.
+    const ring = (phone: string, minutesAgo: number, i: number) =>
+      prisma.callbackTask.create({ data: { callId: `mcf-${stamp}-${i}`, phone, status: 'pending', createdAt: new Date(NOW.getTime() - minutesAgo * MIN) } });
+    const a = await ring(repeat, 30, 1);
+    await ring(repeat, 29, 2);
+    await ring(repeat, 28, 3);
+    const done = await ring(`+91${digits(89)}`, 25, 4);
+    await prisma.callbackTask.update({ where: { id: done.id }, data: { status: 'completed', completedAt: NOW, assignedToStaffId: agentA.id } });
+    const day = new Date(NOW.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const get = (q: string) => request(app.getHttpServer()).get(`/telephony/missed-calls?${q}`).set('Authorization', `Bearer ${token(lead1)}`).expect(200);
+    const waiting = await get(`from=${day}&to=${day}&status=waiting`);
+    const row = waiting.body.rows.find((r: { id: string }) => r.id === a.id);
+    expect(row).toMatchObject({ count: 3, state: 'nobody' });
+    expect(row.rangAt).toHaveLength(3);
+    expect(waiting.body.rows.map((r: { state: string }) => r.state)).not.toContain('called_back');
+    expect(waiting.body.counts.nobody).toBeGreaterThanOrEqual(1);
+    expect(waiting.body.rings.nobody).toBeGreaterThanOrEqual(3);
+    const back = await get(`from=${day}&to=${day}&status=called_back`);
+    expect(back.body.rows.map((r: { id: string }) => r.id)).toEqual([done.id]);
+    expect(back.body.rows[0]).toMatchObject({ state: 'called_back', holder: { id: agentA.id } });
+    // Another day: nothing.
+    const other = await get('from=2020-01-01&to=2020-01-02&status=all');
+    expect(other.body.rows).toEqual([]);
+    await request(app.getHttpServer()).get('/telephony/missed-calls?status=everything').set('Authorization', `Bearer ${token(lead1)}`).expect(400);
+    await request(app.getHttpServer()).get('/telephony/missed-calls?from=20-12-2026').set('Authorization', `Bearer ${token(lead1)}`).expect(400);
+    await prisma.callbackTask.deleteMany({ where: { phone: { in: [repeat, `+91${digits(89)}`] } } });
+  });
+
   it("Team Lead's missed-call list: their team's and nobody's, grouped by number, with agents to give them to; agents may take one only for themselves", async () => {
     const shared = `+91${digits(92)}`;
     const free1 = await missedCall(shared, 30);
