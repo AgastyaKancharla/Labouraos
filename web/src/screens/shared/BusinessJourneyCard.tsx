@@ -23,6 +23,9 @@ export interface BusinessJourneyView {
   coveredVacancyIds: string[];
   /** The separate ₹499 "send payment link" is hidden while the owner is on his link. */
   hidesFirstHireLink: boolean;
+  /** Owner, 20 Dec 2026: the office's link is sign-up only; the payment link is sent separately (older servers leave it out). */
+  onboardingOnly?: boolean;
+  paymentLink?: { separate: boolean; canSend: boolean; paid: boolean };
 }
 
 export const businessJourneyKey = (businessId: string) => ['business-journey', businessId];

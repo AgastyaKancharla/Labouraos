@@ -57,6 +57,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   // One link (16 Dec 2026): while the owner is on his link, the ₹499 is paid there, so no separate send button here.
   const journey = useBusinessJourney(businessId);
   const onOwnerLink = journey.data?.hidesFirstHireLink === true;
+  // Owner, 20 Dec 2026: the office's business link has no payment; this is "the payment link", sent by hand.
+  const separatePayment = journey.data?.onboardingOnly === true;
   const [qr, setQr] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // How a ₹499 paid outside the app was paid (owner, 4 Dec 2026): it is recorded as a payment with it.
@@ -175,7 +177,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
       {agent && s.required && s.agreementSigned && !s.paid && !onOwnerLink ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
           <Button size="compact" variant="primary" loading={send.isPending} disabled={busy} onClick={() => send.mutate('whatsapp')}>
-            Send ₹499 link
+            {separatePayment ? `Send payment link (${showMoney ? rupees(s.firstHireFeePaise) : 'first hire'})` : 'Send ₹499 link'}
           </Button>
           <Button size="compact" disabled={busy} onClick={() => send.mutate('sms')}>
             Send by SMS

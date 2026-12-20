@@ -471,6 +471,16 @@ export class ConsentLinkService {
     return latest ? !linkTakesPayment(latest.metadata) : true;
   }
 
+  /** Owner, 20 Dec 2026: the kind of a business's latest agreement link (onboarding only, or with the payment inside). */
+  async latestAgreementLinkIsOnboardingOnly(businessId: string): Promise<boolean> {
+    const latest = await this.prisma.publicLink.findFirst({
+      where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId },
+      orderBy: { createdAt: 'desc' },
+      select: { metadata: true },
+    });
+    return isOnboardingOnlyLink(latest?.metadata);
+  }
+
   /**
    * Owner, 20 Dec 2026: "Send payment link" — the agent sends it by hand when a job is found for him. It is the
    * registration link with the payment inside: it opens straight at the ₹499 (his terms and the UPI page), since
@@ -586,7 +596,12 @@ export class ConsentLinkService {
   }
 
   /** The agreement link, in English (rev 193; a language an older client sends is ignored). */
-  async createAgreementLink(businessId: string, staffId: string | null, _requestedLanguage?: string, options: { sms?: boolean; issuedTo?: string; channel?: LinkSendChannel } & LinkSendExtras = {}) {
+  /**
+   * onboardingOnly (owner, 20 Dec 2026): the call centre's business link is onboarding only — sign, ID and proofs,
+   * confirm vacancies — with no payment; the agent sends the payment link separately. A field agent's link (and the
+   * customer app's) keeps the ₹499 inside, as before.
+   */
+  async createAgreementLink(businessId: string, staffId: string | null, _requestedLanguage?: string, options: { sms?: boolean; issuedTo?: string; channel?: LinkSendChannel; onboardingOnly?: boolean } & LinkSendExtras = {}) {
     const language = productLanguage(_requestedLanguage);
     const business = await this.prisma.business.findUnique({ where: { id: businessId } });
     if (!business) throw new NotFoundException(`Business '${businessId}' not found`);
@@ -617,7 +632,7 @@ export class ConsentLinkService {
     const { token, id: linkId } = await this.publicLinks.create({
       purpose: 'business_agreement', subjectType: 'business', subjectId: business.id,
       phone: dest.phone, language, createdByStaffId: staffId ?? undefined, expiresAt,
-      metadata: { ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), agreement: {
+      metadata: { ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.onboardingOnly ? { onboardingOnly: true } : {}), agreement: {
         ...numbers,
         version: rendered.version,
         language: agreementLanguage,
@@ -1673,4 +1688,9 @@ export class ConsentLinkService {
     });
     return { success: true, version: rendered.version, acceptedAt };
   }
+}
+
+/** Owner, 20 Dec 2026: a business agreement link sent by the call centre carries no payment step. */
+export function isOnboardingOnlyLink(metadata: unknown): boolean {
+  return Boolean(metadata && typeof metadata === 'object' && (metadata as { onboardingOnly?: unknown }).onboardingOnly === true);
 }

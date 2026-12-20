@@ -87,7 +87,8 @@ describe('one-link business journey', () => {
   });
 
   it('sends one link; the page starts at Step 1 of 4 and the agent sees where the owner is', async () => {
-    const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/businesses/${businessId}/agreement-links`).set(auth(callToken)).send({}).expect(201));
+    // A link with the ₹499 inside, as a field agent's (owner, 20 Dec 2026: the office's link is onboarding only, below).
+    const { token } = await app.get(ConsentLinkService).createAgreementLink(businessId, callAgentId, undefined, { sms: false });
     linkToken = token;
     const page = await request(server()).get(`/consent/${linkToken}/journey`).expect(200);
     expect(page.body).toMatchObject({ current: 'sign', index: 1, total: 4 });

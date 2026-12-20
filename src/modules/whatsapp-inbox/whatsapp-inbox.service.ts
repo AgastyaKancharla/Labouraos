@@ -1517,7 +1517,7 @@ export class WhatsAppInboxService {
     const extras = { channel: 'whatsapp' as const, sentByStaffId: staffId, ...(recipientPhone ? { recipientPhone } : {}) };
     // Owner, 20 Dec 2026: the call centre's registration link is free (no payment inside); "Send payment link" is separate.
     if (kind === 'registration') return (await this.consentLinks.createLink(subjectId, { ...extras, registrationOnly: true })).sentBy;
-    if (kind === 'agreement') return (await this.consentLinks.createAgreementLink(subjectId, staffId, undefined, extras)).sentBy;
+    if (kind === 'agreement') return (await this.consentLinks.createAgreementLink(subjectId, staffId, undefined, { ...extras, onboardingOnly: true })).sentBy;
     return (await this.consentLinks.createReferralTermsLink(subjectId, staffId, undefined, extras)).sentBy;
   }
 
@@ -1552,7 +1552,7 @@ export class WhatsAppInboxService {
         // The SMS carries the same kind of link as the WhatsApp that failed: registration only, or with the payment.
         sms = (await this.consentLinks.createLink(row.subjectId, { ...fallback, registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(row.subjectId) })).sentBy;
       }
-      else if (kind === 'agreement') sms = (await this.consentLinks.createAgreementLink(row.subjectId, staffId, undefined, { contactAttempt: false, channel: 'sms' })).sentBy;
+      else if (kind === 'agreement') sms = (await this.consentLinks.createAgreementLink(row.subjectId, staffId, undefined, { contactAttempt: false, channel: 'sms', onboardingOnly: await this.consentLinks.latestAgreementLinkIsOnboardingOnly(row.subjectId) })).sentBy;
       else sms = (await this.consentLinks.createReferralTermsLink(row.subjectId, staffId, undefined, fallback)).sentBy;
       if (!staffId) return;
       await this.tellLinkFailed(row, staffId, sms !== null, true);

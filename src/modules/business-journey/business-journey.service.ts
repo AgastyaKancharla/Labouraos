@@ -1,3 +1,4 @@
+import { isOnboardingOnlyLink } from '../consent/consent-link.service';
 import { quickOnboardingOn, savedByStaff } from '../business/quick-onboarding';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
@@ -80,26 +81,32 @@ export class BusinessJourneyService {
   }
 
   /** The facts the plan is worked out from, and the business row. */
-  async facts(businessId: string): Promise<{ facts: JourneyFacts; business: NonNullable<Awaited<ReturnType<BusinessJourneyService['loadBusiness']>>>; awaiting: Awaited<ReturnType<BusinessJourneyService['awaitingVacancies']>> }> {
+  async facts(businessId: string): Promise<{ facts: JourneyFacts; onboardingOnly: boolean; signed: boolean; business: NonNullable<Awaited<ReturnType<BusinessJourneyService['loadBusiness']>>>; awaiting: Awaited<ReturnType<BusinessJourneyService['awaitingVacancies']>> }> {
     const business = await this.loadBusiness(businessId);
     if (!business) throw new NotFoundException('Business not found');
-    const [agreement, owner, awaiting, confirmedSince] = await Promise.all([
+    const [agreement, owner, awaiting, confirmedSince, latestLink] = await Promise.all([
       this.prisma.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { version: true } }),
       this.ownerChecks.state(businessId),
       this.awaitingVacancies(businessId, business.phone),
       business.journeyStartedAt
         ? this.prisma.vacancy.count({ where: { businessId, confirmedAt: { gte: business.journeyStartedAt }, confirmationMethod: { in: ['sms_link', 'link_proved'] } } })
         : Promise.resolve(0),
+      this.prisma.publicLink.findFirst({ where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId }, orderBy: { createdAt: 'desc' }, select: { metadata: true } }),
     ]);
+    // Owner, 20 Dec 2026: a link sent from the office is onboarding only — no payment step; the agent sends the
+    // payment link separately once the owner has signed. A field agent's link keeps the ₹499 inside.
+    const onboardingOnly = isOnboardingOnlyLink(latestLink?.metadata);
     const signed = agreement?.version === LEGAL_DOCUMENT_VERSIONS.business_agreement;
     const idDone = owner.ownerId.result === 'verified' || owner.ownerId.result === 'pending';
     const addressDone = owner.addressProof.result === 'pending' || owner.addressProof.result === 'checked';
     const paid = Boolean(business.firstHirePaidAt);
     // Before signing the ₹499 is already known to come with the current agreement.
-    const payRequired = business.firstHireRequired || (!signed && agreementAsksFirstHirePayment(LEGAL_DOCUMENT_VERSIONS.business_agreement));
+    const payRequired = !onboardingOnly && (business.firstHireRequired || (!signed && agreementAsksFirstHirePayment(LEGAL_DOCUMENT_VERSIONS.business_agreement)));
     return {
       business,
       awaiting,
+      onboardingOnly,
+      signed,
       facts: {
         signed,
         // Owner, 19 Dec 2026: no minimum documents; a business staff saved (on a call or a visit) is never asked for the
@@ -110,7 +117,7 @@ export class BusinessJourneyService {
         vacanciesConfirmedInJourney: confirmedSince,
         payRequired,
         paid,
-        paidInJourney: Boolean(business.journeyStartedAt && business.firstHirePaidAt && business.firstHirePaidAt >= business.journeyStartedAt),
+        paidInJourney: !onboardingOnly && Boolean(business.journeyStartedAt && business.firstHirePaidAt && business.firstHirePaidAt >= business.journeyStartedAt),
         doneBefore: Boolean(business.journeyDoneAt),
       },
     };
@@ -128,8 +135,8 @@ export class BusinessJourneyService {
   }
 
   /** The plan; remembers the first time every step is done (the journey is then finished for good). */
-  async plan(businessId: string): Promise<{ plan: JourneyPlan; business: Awaited<ReturnType<BusinessJourneyService['facts']>>['business']; awaiting: Awaited<ReturnType<BusinessJourneyService['awaitingVacancies']>> }> {
-    const { facts, business, awaiting } = await this.facts(businessId);
+  async plan(businessId: string): Promise<{ plan: JourneyPlan; business: Awaited<ReturnType<BusinessJourneyService['facts']>>['business']; awaiting: Awaited<ReturnType<BusinessJourneyService['awaitingVacancies']>>; onboardingOnly: boolean; signed: boolean }> {
+    const { facts, business, awaiting, onboardingOnly, signed } = await this.facts(businessId);
     const plan = journeyPlan(facts);
     if (plan.current === 'done' && business.journeyStartedAt && !business.journeyDoneAt) {
       const now = this.clock.now();
@@ -141,7 +148,7 @@ export class BusinessJourneyService {
         });
       }
     }
-    return { plan, business, awaiting };
+    return { plan, business, awaiting, onboardingOnly, signed };
   }
 
   private async feeText(business: { firstHireFeePaise: number | null }): Promise<string> {
@@ -150,7 +157,7 @@ export class BusinessJourneyService {
 
   /** What an agent sees on the business page: the step the owner is on, and the vacancies the link covers. */
   async agentView(businessId: string) {
-    const { plan, business, awaiting } = await this.plan(businessId);
+    const { plan, business, awaiting, onboardingOnly, signed } = await this.plan(businessId);
     const now = this.clock.now();
     const links = await this.prisma.publicLink.findMany({
       where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId, revokedAt: null },
@@ -178,8 +185,18 @@ export class BusinessJourneyService {
       linkSentAt: latest?.createdAt ?? null,
       /** The vacancies the journey covers: no separate confirmation link or ₹499 button for them while it is active. */
       coveredVacancyIds: active ? awaiting.map((v) => v.id) : [],
-      /** The separate ₹499 "send payment link" is hidden while the journey is active. */
-      hidesFirstHireLink: active,
+      /** The separate ₹499 "send payment link" is hidden while a journey with the payment inside is active. */
+      hidesFirstHireLink: active && !onboardingOnly,
+      /**
+       * Owner, 20 Dec 2026: the office's link is onboarding only; the agent sends the payment link by hand once the
+       * owner has signed (the first hire ₹499, or the plan the agent picked).
+       */
+      onboardingOnly,
+      paymentLink: {
+        separate: onboardingOnly,
+        canSend: onboardingOnly && signed && business.firstHireRequired && !business.firstHirePaidAt,
+        paid: Boolean(business.firstHirePaidAt),
+      },
     };
   }
 
@@ -194,7 +211,7 @@ export class BusinessJourneyService {
       throw error;
     }
     if (row.purpose !== 'business_agreement' || !row.phone) throw new BadRequestException('A valid business agreement link is required');
-    return { id: row.id, businessId: row.subjectId, phone: row.phone, createdByStaffId: row.createdByStaffId ?? null };
+    return { id: row.id, businessId: row.subjectId, phone: row.phone, createdByStaffId: row.createdByStaffId ?? null, onboardingOnly: isOnboardingOnlyLink(row.metadata) };
   }
 
   private gateLink(link: { id: string; phone: string; businessId: string }) {
@@ -355,6 +372,8 @@ export class BusinessJourneyService {
     const business = await this.loadBusiness(link.businessId);
     if (!business) throw new NotFoundException('Business not found');
     if (business.firstHirePaidAt) return { paid: true as const };
+    // Owner, 20 Dec 2026: an onboarding-only link never asks for money; the agent sends the payment link separately.
+    if (link.onboardingOnly) throw new ConflictException('This link is for signing up only. Your Laboura agent will send the payment link separately.');
     // Owner, 19 Dec 2026: the agent set the plan (never set = the default ₹499); the page shows it and pays at once.
     const choice = await firstHireChoice(this.prisma, await this.pricing.current(), link.businessId);
     const payment = await this.firstHire.requestPaymentOnJourney(link.businessId, link.id);
