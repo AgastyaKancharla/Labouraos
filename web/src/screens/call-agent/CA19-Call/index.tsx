@@ -17,6 +17,7 @@ import { LiveCallPanel } from '../../../phone/LiveCallPanel';
 import { usePhone } from '../../../phone/PhoneProvider';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { seedRegistrationDraft } from '../CA18-WhatsApp/api';
+import { groupCalls } from './group';
 
 type SubjectType = 'job_seeker' | 'business' | 'referral';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
@@ -67,6 +68,18 @@ const lenText = (sec: number | null): string => {
   const s = Math.max(0, Math.round(sec ?? 0));
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
 };
+
+type T = ReturnType<typeof useT>;
+const dirIcon = (kind: CallKind) => (kind === 'dialled' ? '↗' : '↙');
+const dirLabel = (t: T, kind: CallKind) => (kind === 'missed' ? t('call.recent.missed') : kind === 'received' ? t('call.recent.in') : t('call.recent.out'));
+/** What happened on one call: Missed, Answered · 2 min, No answer, … */
+function stateText(t: T, r: RecentCall): string {
+  if (kindOf(r) === 'missed') return t('call.recent.missed');
+  if (r.answered) return t('call.recent.answered', { len: lenText(r.durationSec) });
+  if (r.status === 'failed') return t('call.recent.failed');
+  if (['initiated', 'ringing', 'in_progress', 'answered'].includes(r.status)) return t('call.recent.ringing');
+  return t('call.recent.noAnswer');
+}
 
 /** Place a call to someone who is on a record: the same request as Call on their profile. */
 function usePlaceKnown() {
@@ -315,6 +328,7 @@ function Recent({
   can: (id: string) => boolean;
 }) {
   const t = useT();
+  const [openKey, setOpenKey] = useState<string | null>(null);
   if (rows.length === 0) return <p className="ct-help">{t('call.recent.empty')}</p>;
   const count = (f: LogFilter) => (f === 'all' ? rows.length : rows.filter((r) => kindOf(r) === f).length);
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter);
@@ -331,41 +345,49 @@ function Recent({
       </div>
       {shown.length === 0 && <p className="ct-help">{t('call.recent.emptyFilter')}</p>}
       <ul className="ct-list">
-        {shown.map((r) => {
+        {groupCalls(shown).map((g) => {
+          const r = g.calls[0];
           const kind = kindOf(r);
-          const day = istDateKey(r.at);
+          const day = g.day;
           const header = day !== lastDay && day !== today ? formatDayMonthIST(r.at) : null;
           const firstOfDay = day !== lastDay;
           lastDay = day;
-          const state =
-            kind === 'missed'
-              ? t('call.recent.missed')
-              : r.answered
-                ? t('call.recent.answered', { len: lenText(r.durationSec) })
-                : r.status === 'failed'
-                  ? t('call.recent.failed')
-                  : ['initiated', 'ringing', 'in_progress', 'answered'].includes(r.status)
-                    ? t('call.recent.ringing')
-                    : t('call.recent.noAnswer');
+          const many = g.calls.length > 1;
+          const open = many && openKey === g.key;
           const profile = r.personCode && r.subjectType === 'job_seeker' && can('CA04-Profile') ? to('CA04-Profile', { id: r.personCode }) : null;
           const who = r.name ?? (r.phone ? t('call.recent.newNumber', { number: r.phone }) : r.last4 ? t('call.recent.unknownLast4', { last4: r.last4 }) : t('call.recent.unknown'));
-          const icon = kind === 'missed' ? '↙' : kind === 'received' ? '↙' : '↗';
-          const iconLabel = kind === 'missed' ? t('call.recent.missed') : kind === 'received' ? t('call.recent.in') : t('call.recent.out');
           const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
           const newNumber = !(r.subjectType && r.subjectId);
+          const missedCount = g.calls.filter((c) => kindOf(c) === 'missed').length;
           return (
             <li key={`${kind}:${r.id}`} className="ct-li">
               {firstOfDay && header && <div className="ct-day">{header}</div>}
               <div data-testid="call-row" className={`ct-row${kind === 'missed' ? ' ct-row--missed' : ''}`}>
-                <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={iconLabel}>
-                  {icon}
+                <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={dirLabel(t, kind)}>
+                  {dirIcon(kind)}
                 </span>
                 <span className="ct-who">
-                  <strong className={kind === 'missed' ? 'ct-missed' : undefined}>{profile ? <Link to={profile}>{r.name}</Link> : who}</strong>
+                  <strong className={kind === 'missed' ? 'ct-missed' : undefined}>
+                    {profile ? <Link to={profile}>{r.name}</Link> : who}
+                    {many && <span className="ct-count"> ({g.calls.length})</span>}
+                  </strong>
                   <span className="ct-sub">
-                    {r.name && r.phone ? `${r.phone} · ` : ''}{state} · {formatTimeIST(r.at)}
+                    {r.name && r.phone ? `${r.phone} · ` : ''}
+                    {many && missedCount > 0 ? `${t('call.group.missed', { count: missedCount })} · ` : ''}
+                    {stateText(t, r)} · {formatTimeIST(r.at)}
                   </span>
                 </span>
+                {many && (
+                  <button
+                    type="button"
+                    className="btn bs lb-btn"
+                    aria-expanded={open}
+                    aria-label={t(open ? 'call.group.hide' : 'call.group.show', { count: g.calls.length })}
+                    onClick={() => setOpenKey(open ? null : g.key)}
+                  >
+                    {open ? '▴' : '▾'} {g.calls.length}
+                  </button>
+                )}
                 {newNumber && canRegister && r.canRegister && (
                   <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onRegister(r)}>
                     {t('call.recent.register')}
@@ -377,10 +399,36 @@ function Recent({
                   </button>
                 )}
               </div>
-              {kind !== 'missed' && r.hasRecording && (
+              {!many && kind !== 'missed' && r.hasRecording && (
                 <div className="ct-rec" data-testid="call-recording">
                   <RecordingPlayer callId={r.id} compact />
                 </div>
+              )}
+              {open && (
+                <ul className="ct-calls" data-testid="call-group-list" aria-label={t('call.group.list', { name: r.name ?? who })}>
+                  {g.calls.map((c) => {
+                    const k = kindOf(c);
+                    return (
+                      <li key={`${k}:${c.id}`} className="ct-call-item">
+                        <div className="ct-call-line">
+                          <span className={`ct-dir ct-dir--${k}`} role="img" aria-label={dirLabel(t, k)}>
+                            {dirIcon(k)}
+                          </span>
+                          <span className={k === 'missed' ? 'ct-missed' : undefined}>{dirLabel(t, k)}</span>
+                          <span className="ct-sub">
+                            {k === 'missed' ? '' : `${stateText(t, c)} · `}
+                            {formatTimeIST(c.at)}
+                          </span>
+                        </div>
+                        {k !== 'missed' && c.hasRecording && (
+                          <div className="ct-rec" data-testid="call-recording">
+                            <RecordingPlayer callId={c.id} compact />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </li>
           );

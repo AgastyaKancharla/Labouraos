@@ -178,4 +178,36 @@ describe('Call tab', () => {
     expect(await screen.findByTestId('live-call')).toBeInTheDocument();
     expect(screen.queryByLabelText('Type a mobile number')).toBeNull();
   });
+
+  it('groups every call with the same person on the same day into one row with a count; pressing it lists each call with ▶ (owner, 20 Dec 2026)', async () => {
+    const same = { subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: null, phone: '98450 14412', canRedial: true, canRegister: true };
+    const rows = [
+      { id: 'g4', kind: 'received', code: 'CALL-4', direction: 'inbound', status: 'completed', answered: true, durationSec: 130, at: '2026-12-08T12:00:00.000Z', hasRecording: true, ...same },
+      { id: 'g3', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T11:00:00.000Z', ...same },
+      { id: 'other', kind: 'dialled', code: 'CALL-9', direction: 'outbound', status: 'completed', answered: true, durationSec: 20, at: '2026-12-08T10:30:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null, last4: null, canRedial: true, canRegister: false },
+      { id: 'g2', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T10:00:00.000Z', ...same },
+      { id: 'g1', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T09:00:00.000Z', ...same },
+      // The same number on another day is its own row.
+      { id: 'g0', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-07T09:00:00.000Z', ...same },
+    ];
+    mockApi({ 'GET /call-tab/recent': rows, 'GET /calls/g4/recording': { url: 'https://example.test/r.mp3' } });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await screen.findByText('Ramesh Gowda');
+    expect(screen.getAllByTestId('call-row')).toHaveLength(3);
+    const row = screen.getAllByText('New number 98450 14412')[0]!.closest('[data-testid="call-row"]') as HTMLElement;
+    expect(within(row).getByText('(4)')).toBeInTheDocument();
+    expect(within(row).getByText(/3 missed/)).toBeInTheDocument();
+    // Closed: no list and no player for the group yet.
+    expect(screen.queryByTestId('call-group-list')).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Show all 4 calls' }));
+    const list = await screen.findByTestId('call-group-list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(list).getAllByText('Missed')).toHaveLength(3);
+    expect(within(list).getByText(/Answered · 2 min 10 s/)).toBeInTheDocument();
+    expect(within(list).getByTestId('call-recording')).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Hide the 4 calls' }));
+    expect(screen.queryByTestId('call-group-list')).toBeNull();
+  });
 });
