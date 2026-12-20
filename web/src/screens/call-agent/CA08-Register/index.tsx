@@ -16,7 +16,8 @@ import { ageOn, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
-import { errorDetail, findTrade, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { errorDetail, findTrade, tradePickerOptions, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { hasPayTip, PayTip } from '../_registration/PayTip';
 import {
   AlreadyRegistered,
   ChipPicker,
@@ -151,10 +152,8 @@ export default function RegisterJobSeeker() {
   const err = (key: FieldError) => (showErrors && errors.includes(key) ? t(ERROR_TEXT[key]) : undefined);
   const primaryTrade = findTrade(trades.data, tradeName(form.trades[0] ?? { trade: '', other: '', years: '' }));
   const aboveMarket = isAboveMarket(primaryTrade, form.minSalaryPaise, form.period);
-  const tradeOptions = [
-    ...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })),
-    { value: OTHER_TRADE, label: t('reg.trade.other') },
-  ];
+  const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
+  const primaryYears = YEARS.find((y) => y.value === form.trades[0]?.years)?.years ?? null;
   const age = form.dateOfBirth ? ageOn(form.dateOfBirth, todayKey) : null;
 
   const save = useMutation({
@@ -367,7 +366,9 @@ export default function RegisterJobSeeker() {
         <fieldset className="sec">
           <SectionHead n={4} title={t('reg.js.salaryTiming')} />
           <div className="fg">
-            {primaryTrade && (
+            {hasPayTip(primaryTrade) ? (
+              <PayTip trade={primaryTrade} years={primaryYears} amountPaise={form.minSalaryPaise} period={form.period} mode="job_seeker" />
+            ) : primaryTrade && (
               <span className="reg-hint reg-full">
                 ⓘ{' '}
                 {t((primaryTrade.hintMaxPaise ?? primaryTrade.salaryMaxPaise) <= (primaryTrade.hintMinPaise ?? primaryTrade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', {

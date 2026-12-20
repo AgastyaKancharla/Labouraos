@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { EXISTING_TRADES } from './trade-catalogue';
 import { join } from 'path';
 import {
   legalMinimumByZone,
@@ -108,6 +109,7 @@ describe('legal minimum wage by zone and skill level (rev 193)', () => {
 
   it('reviews every trade of the managed list against the notification (docs/minimum-wage.md)', () => {
     const seed = readFileSync(join(__dirname, '../../../prisma/seed.ts'), 'utf8');
+    expect(seed).toContain('TRADE_CATALOGUE');
     const expected: Record<string, string> = {
       housekeeping: 'unskilled', 'kitchen helper': 'unskilled', 'helper / loader': 'unskilled',
       waiter: 'semi_skilled', 'warehouse packer': 'semi_skilled', 'retail staff': 'semi_skilled',
@@ -120,7 +122,8 @@ describe('legal minimum wage by zone and skill level (rev 193)', () => {
         const update = migration.slice(migration.indexOf(`SET "minimumWageLevel" = '${level}'`));
         expect(update.slice(0, update.indexOf(';'))).toContain(`'${nameKey}'`);
       }
-      expect(seed.toLowerCase()).toMatch(new RegExp(`\\['${nameKey.replace(/[/]/g, '\\/')}', \\d+, \\d+, '${level}'\\]`));
+      // The seed builds the list from the trade catalogue (owner, 20 Dec 2026), which carries each level.
+      expect(EXISTING_TRADES.find((t) => t.name.toLowerCase() === nameKey)?.level).toBe(level);
     }
     const docs = readFileSync(join(__dirname, '../../../docs/minimum-wage.md'), 'utf8');
     expect(docs).toContain('https://futurexsolutions.com/minimum-wages-notification-dated-22-may-2026/');

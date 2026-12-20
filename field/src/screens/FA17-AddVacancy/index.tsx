@@ -6,6 +6,8 @@ import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { errorCode, type BusinessDetail, type BusinessShift, type CreatedVacancies, type OtpSent } from '@/api/endpoints';
 import { Banner, Button, Card, Emoji, HeroCard, Screen, SendLinkButtons, Text, TextField, type SendChannel } from '@/components';
+import { PayTipBanner } from '@/components/PayTipBanner';
+import { hasPayTip, tradeChoicesOf } from '@/lib/payTip';
 import { Checkbox, DateField, formatClock, MoneyField, SelectField, TimeField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useFormDraft } from '@/lib/formDraft';
@@ -141,7 +143,7 @@ function Form({ business }: { business: BusinessDetail }) {
     if (firstBad === -1) save.mutate();
   };
   const tradeChoices = [
-    ...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })),
+    ...tradeChoicesOf(trades.data),
     { value: OTHER_TRADE, label: t('fa17.otherTrade') },
   ];
   const errorCodeNow = save.error ? errorCode(save.error) : null;
@@ -259,7 +261,15 @@ function VacancyCard({ index, count, form, onChange, onRemove, tradeChoices, tra
           error={err('experience')}
           testID={id('experience')}
         />
-        {trade ? (
+        {hasPayTip(trade) ? (
+          <PayTipBanner
+            trade={trade}
+            years={form.experience === '' ? null : Number(form.experience)}
+            amountPaise={form.salaryMinPaise}
+            mode="vacancy"
+            testID={id('pay-tip')}
+          />
+        ) : trade ? (
           <Banner
             tone="info"
             message={(trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? t('fa17.marketHintLegal', { trade: trade.name, min: formatRupees(trade.hintMinPaise ?? trade.salaryMinPaise) }) : t('fa17.marketHint', { trade: trade.name, min: formatRupees(trade.hintMinPaise ?? trade.salaryMinPaise), max: formatRupees(trade.hintMaxPaise ?? trade.salaryMaxPaise).replace('₹', '') })}

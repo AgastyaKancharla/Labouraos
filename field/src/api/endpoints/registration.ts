@@ -25,6 +25,16 @@ export interface Trade {
   minimumWageLevel: string;
   legalMinimumPaise: number;
   legalMinimumPaiseByZone?: Record<'1' | '2' | '3', number>;
+  zone?: number;
+  /** Owner, 20 Dec 2026: Bengaluru pay for a fresher and an experienced person, a tip, other names. */
+  category?: string | null;
+  fresherMinPaise?: number | null;
+  fresherMaxPaise?: number | null;
+  experiencedMinPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number;
+  alsoCalled?: string[];
+  payTip?: string | null;
 }
 
 export interface OtpSendResult {

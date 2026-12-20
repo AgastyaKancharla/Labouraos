@@ -382,3 +382,24 @@
 .reg-plan__card.on { border-color: var(--royal, #0055c0); box-shadow: 0 0 0 1px var(--royal, #0055c0); }
 .reg-plan__card input { position: absolute; opacity: 0; pointer-events: none; }
 .reg-plan__title { font-weight: 700; }
+
+/* Pay tip beside the expected salary (owner, 20 Dec 2026). */
+.lb-paytip {
+  border: 1px solid var(--line, #e3e6ec);
+  border-left: 4px solid var(--gold, #c9a227);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2, #fbfaf5);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.lb-paytip__head { font-weight: 700; margin-bottom: 4px; }
+.lb-paytip__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lb-paytip__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; color: var(--muted, #5b6270); }
+.lb-paytip__row strong { color: var(--ink, #1d2230); font-weight: 600; }
+.lb-paytip__row.is-his { color: var(--ink, #1d2230); }
+.lb-paytip__row.is-his strong { font-weight: 800; }
+.lb-paytip__his { font-size: 12px; font-weight: 700; color: var(--royal, #3a4fd8); }
+.lb-paytip__legal { margin-top: 4px; font-size: 13px; color: var(--muted, #5b6270); }
+.lb-paytip__tip { margin-top: 4px; font-size: 13px; }
+.lb-paytip__warn { margin-top: 6px; font-weight: 600; color: var(--orange, #b54708); }

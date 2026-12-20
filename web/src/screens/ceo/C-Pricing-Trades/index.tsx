@@ -25,6 +25,16 @@ interface Trade {
   minimumWageLevel: string;
   active: boolean;
   sortOrder: number;
+  /** Owner, 20 Dec 2026: the pay tip shown beside the expected salary on every form. */
+  category?: string | null;
+  collar?: 'blue' | 'grey';
+  fresherMinPaise?: number | null;
+  fresherMaxPaise?: number | null;
+  experiencedMinPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number;
+  alsoCalled?: string[];
+  payTip?: string | null;
 }
 interface Suggestion {
   id: string;
@@ -61,6 +71,26 @@ export default function Trades() {
   const columns: Column<Row>[] = [
     { key: 'name', header: 'Trade', cell: (r) => <strong>{r.name}</strong>, filter: 'text', filterValue: (r) => r.name, sortValue: (r) => r.name, csv: (r) => r.name },
     { key: 'range', header: 'Typical salary / month', cell: (r) => `${formatINR(r.salaryMinPaise)} – ${formatINR(r.salaryMaxPaise)}`, sortValue: (r) => r.salaryMinPaise, csv: (r) => `${r.salaryMinPaise / 100}-${r.salaryMaxPaise / 100}` },
+    {
+      key: 'fresher',
+      header: 'Fresher / experienced',
+      cell: (r) =>
+        r.fresherMinPaise && r.experiencedMaxPaise ? (
+          <span>
+            {formatINR(r.fresherMinPaise)}–{formatINR(r.fresherMaxPaise ?? 0)}
+            <br />
+            <span className="ceo-sub">
+              {r.experiencedFromYears ?? 2}+ yrs: {formatINR(r.experiencedMinPaise ?? 0)}–{formatINR(r.experiencedMaxPaise)}
+            </span>
+          </span>
+        ) : (
+          <span className="ceo-sub">No pay tip</span>
+        ),
+      sortValue: (r) => r.fresherMinPaise ?? 0,
+      csv: (r) => (r.fresherMinPaise ? `${(r.fresherMinPaise ?? 0) / 100}-${(r.fresherMaxPaise ?? 0) / 100} / ${(r.experiencedMinPaise ?? 0) / 100}-${(r.experiencedMaxPaise ?? 0) / 100}` : ''),
+      hideOnPhone: true,
+    },
+    { key: 'category', header: 'Group', cell: (r) => r.category ?? '—', filter: 'select', filterValue: (r) => r.category ?? '—', csv: (r) => r.category ?? '', hideOnPhone: true },
     { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, csv: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, hideOnPhone: true },
     { key: 'pool', header: 'Candidates in pool', cell: (r) => r.candidates, sortValue: (r) => r.candidates, csv: (r) => r.candidates, align: 'right' },
     { key: 'open', header: 'Open positions', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
@@ -123,11 +153,31 @@ function TradeForm({ editing, onClose }: { editing: Trade | 'new' | { suggestion
   const [min, setMin] = useState<number | null>(trade?.salaryMinPaise ?? null);
   const [max, setMax] = useState<number | null>(trade?.salaryMaxPaise ?? null);
   const [level, setLevel] = useState(trade?.minimumWageLevel ?? 'unskilled');
+  const [fresherMin, setFresherMin] = useState<number | null>(trade?.fresherMinPaise ?? null);
+  const [fresherMax, setFresherMax] = useState<number | null>(trade?.fresherMaxPaise ?? null);
+  const [expMin, setExpMin] = useState<number | null>(trade?.experiencedMinPaise ?? null);
+  const [expMax, setExpMax] = useState<number | null>(trade?.experiencedMaxPaise ?? null);
+  const [fromYears, setFromYears] = useState(String(trade?.experiencedFromYears ?? 2));
+  const [alsoCalled, setAlsoCalled] = useState((trade?.alsoCalled ?? []).join(', '));
+  const [tip, setTip] = useState(trade?.payTip ?? '');
+  const [category, setCategory] = useState(trade?.category ?? '');
   const toast = useToast();
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: () => {
-      const body = { salaryMinPaise: min, salaryMaxPaise: max, minimumWageLevel: level };
+      const body = {
+        salaryMinPaise: min,
+        salaryMaxPaise: max,
+        minimumWageLevel: level,
+        fresherMinPaise: fresherMin,
+        fresherMaxPaise: fresherMax,
+        experiencedMinPaise: expMin,
+        experiencedMaxPaise: expMax,
+        experiencedFromYears: Number(fromYears) || 2,
+        alsoCalled: alsoCalled.split(',').map((x) => x.trim()).filter(Boolean),
+        payTip: tip.trim() || null,
+        category: category.trim() || null,
+      };
       if (suggestion) return api.post(`/trades/suggestions/${suggestion.id}/add`, body);
       if (trade) return api.patch(`/trades/${trade.id}`, { name: name.trim(), ...body });
       return api.post('/trades', { name: name.trim(), ...body });
@@ -140,7 +190,8 @@ function TradeForm({ editing, onClose }: { editing: Trade | 'new' | { suggestion
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save. Try again.'),
   });
-  const bad = !name.trim() || min === null || max === null || min > max;
+  const half = (a: number | null, b: number | null) => (a === null) !== (b === null) || (a !== null && b !== null && a > b);
+  const bad = !name.trim() || min === null || max === null || min > max || half(fresherMin, fresherMax) || half(expMin, expMax);
   return (
     <Modal
       open
@@ -158,6 +209,22 @@ function TradeForm({ editing, onClose }: { editing: Trade | 'new' | { suggestion
       <MoneyField label="Typical salary from (a month)" value={min} onChange={setMin} required />
       <MoneyField label="Typical salary to (a month)" value={max} onChange={setMax} required error={min !== null && max !== null && min > max ? 'The top of the range is below the bottom' : undefined} />
       <SelectField label="Legal minimum wage level" value={level} onChange={(v) => setLevel(v || 'unskilled')} options={LEVELS} placeholder={null} />
+      <h3 className="h3" style={{ marginTop: 12 }}>Pay tip on the forms</h3>
+      <p className="ceo-sub">Shown beside the expected salary when an agent picks this trade. Leave both boxes of a row empty for no tip.</p>
+      <MoneyField label="Fresher: from (a month)" value={fresherMin} onChange={setFresherMin} />
+      <MoneyField label="Fresher: to (a month)" value={fresherMax} onChange={setFresherMax} error={half(fresherMin, fresherMax) ? 'Fill both, from below to' : undefined} />
+      <SelectField
+        label="Experienced from"
+        value={fromYears}
+        onChange={(v) => setFromYears(v || '2')}
+        options={['1', '2', '3', '4', '5'].map((y) => ({ value: y, label: `${y} ${y === '1' ? 'year' : 'years'}` }))}
+        placeholder={null}
+      />
+      <MoneyField label="Experienced: from (a month)" value={expMin} onChange={setExpMin} />
+      <MoneyField label="Experienced: to (a month)" value={expMax} onChange={setExpMax} error={half(expMin, expMax) ? 'Fill both, from below to' : undefined} />
+      <TextField label="Tip (one or two short sentences)" value={tip} onChange={setTip} hint="For example: “ITI certificate adds ₹2,000–5,000.”" />
+      <TextField label="Also called (comma-separated)" value={alsoCalled} onChange={setAlsoCalled} hint="Typing any of these on a form finds this trade, e.g. cleaner, sweeper." />
+      <TextField label="Group" value={category} onChange={setCategory} hint="For example: Construction & repair." />
     </Modal>
   );
 }

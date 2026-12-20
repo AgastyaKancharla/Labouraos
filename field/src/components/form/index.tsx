@@ -15,6 +15,23 @@ import { dobTextProblem, dobTextToKey, keyToDobText, maskDobDigits } from './dob
 export interface Choice<V extends string = string> {
   value: V;
   label: string;
+  /** Other names that find this choice when typed, comma-separated (owner, 20 Dec 2026: "cleaner" finds Housekeeping). */
+  keywords?: string;
+}
+
+/** A choice's other names, lower case. */
+export function otherNames(choice: { keywords?: string }): string[] {
+  return (choice.keywords ?? '').toLowerCase().split(',').map((k) => k.trim()).filter(Boolean);
+}
+
+/** "Housekeeping (cleaner)" when the typed word found it only by another name. */
+export function choiceShownLabel(choice: Choice, typed: string): string {
+  const q = typed.trim().toLowerCase();
+  const first = q.split(/\s+/)[0] ?? '';
+  if (!q || !choice.keywords || choice.label.toLowerCase().includes(first)) return choice.label;
+  const names = otherNames(choice);
+  const hit = names.find((k) => k.includes(q)) ?? names.find((k) => k.split(/\s+/).some((w) => w.startsWith(first)));
+  return hit ? `${choice.label} (${hit})` : choice.label;
 }
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
@@ -60,7 +77,8 @@ export function SelectField<V extends string>({
   const current = choices.find((c) => c.value === value);
   const shown = matchChoices(choices, query);
   const typed = query.trim();
-  const canAdd = Boolean(onAddNew) && typed.length > 0 && !choices.some((c) => c.label.toLowerCase() === typed.toLowerCase());
+  // One of a choice's other names typed in full is the same as its name: no "+ Add" for it (owner, 20 Dec 2026).
+  const canAdd = Boolean(onAddNew) && typed.length > 0 && !choices.some((c) => c.label.toLowerCase() === typed.toLowerCase() || otherNames(c).includes(typed.toLowerCase()));
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -108,7 +126,7 @@ export function SelectField<V extends string>({
             style={[styles.option, choice.value === value && styles.optionOn]}
             testID={testID ? `${testID}-option-${choice.value}` : undefined}
           >
-            <Text style={choice.value === value ? styles.optionTextOn : undefined}>{choice.label}</Text>
+            <Text style={choice.value === value ? styles.optionTextOn : undefined}>{choiceShownLabel(choice, typed)}</Text>
           </Pressable>
         ))}
       </Sheet>
@@ -126,14 +144,16 @@ export const SEARCH_FROM = 5;
 export function matchChoices<C extends Choice>(choices: readonly C[], query: string): C[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...choices];
-  const found = choices.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
-  const rank = (label: string) => {
-    const l = label.toLowerCase();
+  const text = (c: C) => `${c.label} ${c.keywords ?? ''}`.toLowerCase();
+  const found = choices.filter((c) => words.every((w) => text(c).includes(w)));
+  const rank = (c: C) => {
+    const l = c.label.toLowerCase();
     if (l.startsWith(words[0]!)) return 0;
     if (l.split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 1;
-    return 2;
+    if (c.keywords && c.keywords.toLowerCase().split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 2;
+    return 3;
   };
-  return found.map((c, i) => ({ c, i, r: rank(c.label) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.c);
+  return found.map((c, i) => ({ c, i, r: rank(c) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.c);
 }
 
 function Sheet({ open, onClose, title, children, search }: {

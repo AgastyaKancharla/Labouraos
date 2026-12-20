@@ -35,6 +35,8 @@ export interface SelectOption<V extends string = string> {
   value: V;
   label: string;
   disabled?: boolean;
+  /** Other words that find this option when typed (owner, 20 Dec 2026: "cleaner" finds Housekeeping). Not shown. */
+  keywords?: string;
 }
 
 export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id' | 'onChange' | 'value'> {
@@ -70,16 +72,19 @@ export const SEARCHABLE_FROM = 5;
 export function filterOptions<V extends string>(options: readonly SelectOption<V>[], query: string, keep: string): SelectOption<V>[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...options];
-  const found = options.filter((o) => o.value === keep || words.every((w) => o.label.toLowerCase().includes(w)));
+  const text = (o: SelectOption<V>) => `${o.label} ${o.keywords ?? ''}`.toLowerCase();
+  const found = options.filter((o) => o.value === keep || words.every((w) => text(o).includes(w)));
   // Owner, 17 Dec 2026: "type JA → Jayanagar first": names that start with the typed letters (or have a word that does)
   // come first, the rest after, each in list order.
-  const rank = (label: string) => {
-    const l = label.toLowerCase();
+  const rank = (o: SelectOption<V>) => {
+    const l = o.label.toLowerCase();
     if (l.startsWith(words[0]!)) return 0;
     if (l.split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 1;
-    return 2;
+    // Found only by one of its other names: after the names that match.
+    if (o.keywords && o.keywords.toLowerCase().split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 2;
+    return 3;
   };
-  return found.map((o, i) => ({ o, i, r: rank(o.label) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
+  return found.map((o, i) => ({ o, i, r: rank(o) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
 }
 
 /** A dropdown. Use it for every fixed list (trades, areas, reasons) — no free text. */
@@ -185,9 +190,22 @@ export function SearchPopup<V extends string>({
   const text = query.trim();
   const usable = options.filter((o) => !o.disabled);
   const matches = (text ? filterOptions(usable, text, '\u0000') : usable).slice(0, POPUP_MAX);
-  const exact = matches.some((m) => m.label.toLowerCase() === text.toLowerCase());
+  const typed = text.toLowerCase();
+  // An option's other names, comma-separated ("cleaner, office cleaner, sweeper").
+  const otherNames = (m: SelectOption<V>) => (m.keywords ?? '').toLowerCase().split(',').map((k) => k.trim()).filter(Boolean);
+  // One of an option's other names typed in full counts as exact (owner, 20 Dec 2026: typing "cleaner" must not offer
+  // "+ Add trade cleaner" when Housekeeping is the same work).
+  const exact = matches.some((m) => m.label.toLowerCase() === typed || otherNames(m).includes(typed));
+  // Found only by another name: say which, "Housekeeping (cleaner)".
+  const firstWord = typed.split(/\s+/)[0] ?? '';
+  const shown = (m: SelectOption<V>) => {
+    if (!typed || !m.keywords || m.label.toLowerCase().includes(firstWord)) return m.label;
+    const names = otherNames(m);
+    const hit = names.find((k) => k.includes(typed)) ?? names.find((k) => k.split(/\s+/).some((w) => w.startsWith(firstWord)));
+    return hit ? `${m.label} (${hit})` : m.label;
+  };
   const items: { key: string; label: string; pick: () => void; add?: boolean }[] = [
-    ...matches.map((m) => ({ key: m.value, label: m.label, pick: () => onPick(m.value) })),
+    ...matches.map((m) => ({ key: m.value, label: shown(m), pick: () => onPick(m.value) })),
     ...(onOther && text && !exact ? [{ key: '__other__', label: otherLabel ? otherLabel(text) : t('form.select.useTyped', { text }), pick: () => onOther(text), add: true }] : []),
   ];
   const close = () => {

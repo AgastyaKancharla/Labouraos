@@ -251,6 +251,38 @@ describe('Pricing & Policy Module (Phase 9 Task 2)', () => {
     expect(savedTrade).toMatchObject({ salaryMinPaise: 1500000, salaryMaxPaise: 2000000 });
   });
 
+  it('owner, 20 Dec 2026: the CEO sets a trade\'s pay tip; every form reads it from GET /trades; half a range is refused', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/trades')
+      .set('Authorization', `Bearer ${ceoToken}`)
+      .send({ name: `Tip Trade ${timestamp}`, salaryMinPaise: 1500000, salaryMaxPaise: 2500000, minimumWageLevel: 'skilled' })
+      .expect(201);
+    createdTradeIds.push(created.body.id as string);
+    expect(created.body).toMatchObject({ fresherMinPaise: null, experiencedFromYears: 2, alsoCalled: [] });
+    await request(app.getHttpServer())
+      .patch(`/trades/${created.body.id}`)
+      .set('Authorization', `Bearer ${ceoToken}`)
+      .send({ fresherMinPaise: 1500000 })
+      .expect(400);
+    const patched = await request(app.getHttpServer())
+      .patch(`/trades/${created.body.id}`)
+      .set('Authorization', `Bearer ${ceoToken}`)
+      .send({
+        fresherMinPaise: 1500000, fresherMaxPaise: 2000000, experiencedMinPaise: 2200000, experiencedMaxPaise: 3200000,
+        experiencedFromYears: 2, alsoCalled: ['Wireman', 'wireman'], payTip: 'ITI adds a little.', category: 'Construction & repair',
+      })
+      .expect(200);
+    expect(patched.body).toMatchObject({ fresherMaxPaise: 2000000, alsoCalled: ['wireman'], payTip: 'ITI adds a little.' });
+    // The market range (guarantee floor) is untouched by a tip edit.
+    expect(patched.body).toMatchObject({ salaryMinPaise: 1500000, salaryMaxPaise: 2500000 });
+    const list = await request(app.getHttpServer()).get('/trades').set('Authorization', `Bearer ${managerToken}`).expect(200);
+    const row = (list.body as { name: string }[]).find((t) => t.name === `Tip Trade ${timestamp}`);
+    expect(row).toMatchObject({
+      fresherMinPaise: 1500000, fresherMaxPaise: 2000000, experiencedMinPaise: 2200000, experiencedMaxPaise: 3200000,
+      experiencedFromYears: 2, alsoCalled: ['wireman'], payTip: 'ITI adds a little.', category: 'Construction & repair',
+    });
+  });
+
   it('allows CEO to update pricing & policy via PUT /pricing, inserting a new version without editing old row', async () => {
     const countBefore = await prisma.pricingPolicy.count();
 

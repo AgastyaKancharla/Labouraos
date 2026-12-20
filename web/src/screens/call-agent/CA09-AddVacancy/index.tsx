@@ -18,7 +18,8 @@ import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { errorDetail, findTrade, useTrades, type BusinessHit } from '../_registration/api';
+import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
+import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
@@ -251,7 +252,7 @@ export default function AddVacancy() {
               required
               value={form.trade}
               onChange={(v) => set('trade', v)}
-              options={[...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_TRADE, label: t('reg.trade.other') }]}
+              options={[...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }]}
               placeholder={t('reg.trade.choose')}
               error={err('trade')}
               // Owner, 18 Dec 2026: type and the trades pop up; one not on the list is added with "+ Add trade".
@@ -265,7 +266,15 @@ export default function AddVacancy() {
               <TextField label={t('reg.trade.typeIt')} value={form.otherTrade} onChange={(v) => set('otherTrade', v)} hint={t('reg.trade.newTrade')} />
             )}
             <TextField label={t('reg.vac.jobTitle')} value={form.roleTitle} onChange={(v) => set('roleTitle', v)} />
-            {trade && (
+            {hasPayTip(trade) ? (
+              <PayTip
+                trade={trade}
+                years={EXPERIENCE_NEEDED.find((e) => e.value === form.experience)?.years ?? null}
+                amountPaise={form.salaryMinPaise}
+                period={form.period}
+                mode="vacancy"
+              />
+            ) : trade && (
               <span className="reg-hint reg-full">
                 ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
               </span>
