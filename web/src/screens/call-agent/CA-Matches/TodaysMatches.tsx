@@ -38,6 +38,7 @@ export interface TodayPerson {
   readiness: Readiness;
   fit: Fit;
   paid: boolean;
+  idVerified?: boolean;
   bookable: boolean;
 }
 export interface TodayJob {
@@ -181,6 +182,7 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
         <span>
           <Link to={seekerLink}><b>{facts}</b></Link>{' '}
           <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid'}</span>{' '}
+          <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>{' '}
           {!p.bookable && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
         <span className="mt-why">

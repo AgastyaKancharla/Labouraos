@@ -7,6 +7,7 @@ import { seekerScope, vacancyScope } from '../ceo-portal/record-scope';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
+import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
 import { tradeKey } from '../vacancy/matching.service';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
@@ -38,7 +39,7 @@ const PER_JOB_DEFAULT = 3;
 const PER_JOB_MAX = 20;
 const NONE_FIT_LIST = 20;
 
-type Seeker = Omit<PreviewSeeker, 'trades'> & { code: string; name: string; maxSalary: number; createdAt: Date; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
+type Seeker = Omit<PreviewSeeker, 'trades'> & { code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
 type Vacancy = PreviewVacancy & {
   code: string;
   roleTitle: string | null;
@@ -264,6 +265,8 @@ export class MatchesService {
           languages: { select: { language: true, speaks: true } },
           interviews: { where: { OR: [{ status: { in: ['offered', 'confirmed'] } }, { result: 'not_selected' }] }, select: { status: true, businessId: true, result: true } },
           placements: { where: { status: 'rejected' }, select: { businessId: true } },
+          // Same ID rule as guarantee-start.ts: a passed ID check (Aadhaar QR, or another ID approved by a Team Lead or above).
+          identityVerifications: { where: PASSED_ID_WHERE, take: 1, select: { id: true } },
         },
       }),
       this.prisma.vacancy.findMany({
@@ -294,8 +297,9 @@ export class MatchesService {
     );
     const seekers: Seeker[] = seekerRows
       .filter((s) => !blocked.has(s.id))
-      .map(({ interviews, placements, ...s }) => ({
+      .map(({ interviews, placements, identityVerifications, ...s }) => ({
         ...s,
+        idVerified: identityVerifications.length > 0,
         liveOffers: interviews.filter((i) => i.status === 'offered' || i.status === 'confirmed').length,
         rejectedByBusinessIds: [...interviews.filter((i) => i.result === 'not_selected').map((i) => i.businessId), ...placements.map((p) => p.businessId)],
       }));
@@ -365,6 +369,8 @@ export class MatchesService {
       salaryPeriod: v.salaryPeriod,
       shift: vacancyShiftCategory(v),
       openings: Math.max(1, v.headcount),
+      shiftStartTime: v.shiftStartTime ?? null,
+      shiftEndTime: v.shiftEndTime ?? null,
       readiness: readinessOf(readiness, VACANCY_LABEL),
       createdAt: v.createdAt,
     };
@@ -385,6 +391,9 @@ export class MatchesService {
       minSalaryPaise: s.minSalary,
       maxSalaryPaise: s.maxSalary,
       salaryPeriod: s.salaryPeriod,
+      /** The ₹499 is in (bank-confirmed): active or paid-waiting-for-ID, as in guarantee-start.ts. */
+      paid: s.status === 'active' || s.status === 'paid_waiting_id',
+      idVerified: s.idVerified,
       readiness: readinessOf(readiness, SEEKER_LABEL),
       createdAt: s.createdAt,
     };
