@@ -461,6 +461,14 @@ describe('Home, app v3 (6 Dec 2026)', () => {
     expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
   });
 
+  it('21 Dec 2026: after 3 hits the server shows his ₹499 as not paid (pay again) — still the stopped card, never the sign-up steps', async () => {
+    await renderHome(runningJsHome({ payment: { status: 'not_paid', amountPaise: 49_900 }, steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'done', payment: 'in_progress' }, guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-deactivated')).toHaveTextContent(/Your registration stopped after 3 hits/);
+    expect(screen.queryByTestId('js-home-steps')).toBeNull();
+    await fireEvent.press(screen.getByTestId('js-home-pay-again'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+  });
+
   it('after 3 hits: "stopped after 3 hits", Pay again and See hits', async () => {
     await renderHome(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
     expect(await screen.findByTestId('js-home-deactivated')).toHaveTextContent(/Your registration stopped after 3 hits/);

@@ -125,7 +125,9 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
   const g = home.guarantee;
   const amount = rupees(home.payment.amountPaise);
   const waitingId = g.status === 'waiting_id';
-  const registrationDone = home.payment.status !== 'not_paid' && !waitingId;
+  // After 3 hits his earlier ₹499 is spent and the server shows the payment as not done (pay again, 21 Dec 2026):
+  // he is still registered, so Home keeps the "stopped after 3 hits" card, not the sign-up steps.
+  const registrationDone = (home.payment.status !== 'not_paid' || g.status === 'deactivated') && !waitingId;
   const idWhileConfirming = home.payment.status === 'confirming' && home.steps.idCheck !== 'done';
   const showSteps = !registrationDone || idWhileConfirming;
   const started = ['running', 'placed', 'deactivated', 'ended'].includes(g.status);
