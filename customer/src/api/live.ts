@@ -491,6 +491,7 @@ export function toJourney(w: WireJourney): Journey {
       result: e.result ?? null,
       resultReason: e.resultReason ?? null,
       selectedSalaryPaise: e.selectedSalaryPaise ?? null,
+      offeredSalaryPaise: e.offeredSalaryPaise ?? null,
       joiningDate: e.joiningDate ?? null,
       hit: e.hit === true,
       interviewId: e.interviewId ?? null,

@@ -10,7 +10,7 @@ import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { interviewApi, type OwnerResult } from '../shared/api';
-import { dayLabel } from '../shared/format';
+import { dayLabel, rupeeRange } from '../shared/format';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Warn } from '../shared/ui';
 
 /**
@@ -45,6 +45,8 @@ export default function InterviewResult() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [recorded, setRecorded] = useState<OwnerResult | null>(null);
+  // 21 Dec 2026: a selected salary below the legal minimum needs the owner's tick, as on the vacancy page (P07).
+  const [acceptBelow, setAcceptBelow] = useState(false);
 
   if (details.isLoading) return <Loading />;
   if (details.error || !details.data) return <LinkProblem error={details.error} onRetry={() => void details.refetch()} />;
@@ -74,8 +76,13 @@ export default function InterviewResult() {
     );
   }
 
+  const belowMinimum = result === 'selected' && Boolean(salary && d.legalMinimumPaise && salary < d.legalMinimumPaise);
   const formOk =
-    result === 'selected' ? Boolean(salary && salary > 0 && joining) : result === 'not_selected' ? Boolean(reason) : result === 'candidate_no_show';
+    result === 'selected'
+      ? Boolean(salary && salary > 0 && joining) && (!belowMinimum || acceptBelow)
+      : result === 'not_selected'
+        ? Boolean(reason)
+        : result === 'candidate_no_show';
   const canSubmit = formOk && Boolean(requestId) && code.length === 6;
 
   const submit = async () => {
@@ -89,6 +96,7 @@ export default function InterviewResult() {
         result,
         ...(result === 'not_selected' ? { resultReason: reason } : {}),
         ...(result === 'selected' ? { selectedSalaryPaise: salary!, selectedJoiningDate: joining } : {}),
+        ...(belowMinimum ? { ownerToldMinimumWage: true } : {}),
       });
       const reference = response.placement?.payment?.payPageToken;
       if (result === 'selected' && reference) navigate(to('P05b-PayFee', { token: reference }));
@@ -112,6 +120,12 @@ export default function InterviewResult() {
         <div className="card lb-pub-card">
           <MoneyField label={t('pub.result.salary')} value={salary} onChange={setSalary} required hint={t('pub.result.salaryHint')} />
           <DateField label={t('pub.result.joining')} value={joining} onChange={setJoining} min={today} required />
+          {belowMinimum && d.legalMinimumPaise ? (
+            <>
+              <Warn emoji="⚠️">{t('pub.vac.belowMinimum', { amount: rupeeRange(d.legalMinimumPaise, null) })}</Warn>
+              <Choice checked={acceptBelow} onChange={setAcceptBelow} title={t('pub.vac.acceptBelow')} />
+            </>
+          ) : null}
         </div>
       )}
       <Choice type="radio" name="result" checked={result === 'not_selected'} onChange={() => setResult('not_selected')} title={t('pub.result.notSelected')} />

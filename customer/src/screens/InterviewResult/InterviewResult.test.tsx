@@ -15,9 +15,9 @@ const IV = 'iv-p-biz-1';
 const results: [string, string, string | null][] = [];
 let slot = { startsAt: '2026-11-01T06:30:00Z', endsAt: '2026-11-01T07:30:00Z' };
 
-function spiedSteps(): jest.Mocked<StepsApi> {
+function spiedSteps(legalMinimumPaise: number | null = null): jest.Mocked<StepsApi> {
   onMockInterview(
-    (id) => (id === IV ? { id, candidateFirstName: 'Ravi', businessName: 'Hotel Annapoorna', job: 'Cook', ...slot, salaryMinPaise: 1_500_000 } : null),
+    (id) => (id === IV ? { id, candidateFirstName: 'Ravi', businessName: 'Hotel Annapoorna', job: 'Cook', ...slot, salaryMinPaise: 1_500_000, legalMinimumPaise } : null),
     (id, result, reason) => void results.push([id, result, reason]),
   );
   const steps = mockStepsApi(0);
@@ -79,6 +79,38 @@ describe('Interview result in the app (26 Nov)', () => {
     expect(results).toEqual([[IV, 'selected', null]]);
     await fireEvent.press(screen.getByTestId('iv-result-home'));
     expect(router.replace).toHaveBeenCalledWith('/home');
+  });
+
+  it('21 Dec 2026: Selected below the legal minimum shows the warning and needs the tick; below the job post it says our team checks it', async () => {
+    const steps = spiedSteps(1_200_000);
+    await renderResult(steps);
+    await fireEvent.press(await screen.findByTestId('iv-result-happened-yes'));
+    await fireEvent.press(screen.getByTestId('iv-result-decision-selected'));
+    // At the vacancy's own salary (₹15,000, above the ₹12,000 minimum): no warning, no note.
+    expect(screen.queryByTestId('iv-result-min-wage')).toBeNull();
+    expect(screen.queryByTestId('iv-result-below-offer')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('iv-result-salary'), '13000');
+    expect(screen.queryByTestId('iv-result-min-wage')).toBeNull();
+    expect(screen.getByTestId('iv-result-below-offer')).toHaveTextContent('Lower than the ₹15,000 a month in your job post. Our team will check it with you and Ravi.');
+    await fireEvent.changeText(screen.getByTestId('iv-result-salary'), '8000');
+    expect(screen.getByTestId('iv-result-min-wage')).toHaveTextContent(/Below the legal minimum wage/);
+    expect(screen.getByTestId('iv-result-min-wage')).toHaveTextContent(/₹12,000/);
+    await fireEvent.changeText(screen.getByTestId('iv-result-joining-type'), '15/01/2030');
+    // Without the tick the code is not sent.
+    await fireEvent.press(screen.getByTestId('iv-result-otp-send'));
+    expect(await screen.findByText('Answer the questions above first.')).toBeTruthy();
+    expect(steps.sendInterviewResultOtp).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('iv-result-min-wage-tick'));
+    await confirmWithCode();
+    await waitFor(() =>
+      expect(steps.submitInterviewResult).toHaveBeenCalledWith(mockInterviewToken(IV), expect.stringMatching(/^otp-/), '123456', {
+        result: 'selected',
+        selectedSalaryPaise: 800_000,
+        selectedJoiningDate: '2030-01-15T00:00:00.000Z',
+        ownerToldMinimumWage: true,
+      }),
+    );
+    expect(await screen.findByTestId('iv-result-done')).toHaveTextContent(/Ravi is selected/);
   });
 
   it('Not selected needs a reason; then "we will send more profiles"', async () => {

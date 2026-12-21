@@ -1546,7 +1546,7 @@ A business's own first hire. Anyone on the business may look; only its owner (no
 | `POST /me/profiles/:profileId/first-hire/pay` | — | the status with `payment.upiUri` and `payment.qrSvg`; a request still waiting for the bank is shown again, never a second one |
 | `POST /me/profiles/:profileId/first-hire/add-guarantee` | — | the status with `firstPlacement.upgradePayment` (15% + GST less the ₹499) while the worker is still in the job |
 
-Status: `businessCode`, `required` (agreement 1.3+ signed), `agreementSigned`, `agreementVersion`, `plan`, `planLocked`, `firstHireFeePaise`, `laterHireFeePercent`, `gstPercent`, `paid`, `paidAt`, `paidOutside`, `payment` (`code`, `status`, `amountPaise`, and `upiUri`/`qrSvg` while pending), `refund` (`days`, `turnDowns`, `after`), `guarantee` (`windowDays`, `freeReplacements`, `searchDays`, from Settings), `firstPlacement` (`code`, `status`, `plan`, `upgradedAt`, `canUpgrade`, `cannotUpgradeReason`, `upgradeDuePaise`, `upgradePayment`). No internal business id.
+Status: `businessCode`, `required` (agreement 1.3+ signed), `agreementSigned`, `agreementVersion`, `plan`, `planLocked`, `firstHireFeePaise`, `laterHireFeePercent`, `gstPercent`, `paid`, `paidAt`, `paidOutside`, `payment` (`code`, `status`, `amountPaise`, and `upiUri`/`qrSvg` while pending), `refund` (`days`, `turnDowns`, `after`), `guarantee` (`windowDays`, `freeReplacements`, `searchDays`, from Settings), `firstPlacement` (`code`, `status`, `plan`, `upgradedAt`, `canUpgrade`, `cannotUpgradeReason`, `upgradeDuePaise`, `upgradePayment`). No internal business id. `heldForReview` (21 Dec 2026): another business registered earlier is at the same address, so the ₹499 plan waits for a Team Lead (choosing `starter` or paying the ₹499 answers `409 FIRST_HIRE_HELD_FOR_REVIEW`); the 15% plan can be chosen and paid meanwhile.
 
 App: Business Home shows "As per company policy, your first hire is ₹499" until paid; the screen `/first-hire` has the two choices (₹499: one suitable person, no replacement, no refund once given, refunded if no one is selected in time; 15%: ID-verified person, 2 free replacements in 60 days, refund if no replacement in 15 days, the ₹499 counts toward the fee), the UPI QR and "Add the guarantee". After signing the agreement the app goes to it. No police check is offered for now.
 
@@ -1814,7 +1814,14 @@ the last 100 of each source. **No-bypass:** `businessName`, `address` and the pi
 was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
 `interviewType` (interview entries): `'in_person' | 'phone' | null` (§7.1, 7 Dec 2026).
 `hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
-the slot ended (his agent gives a new time).
+the slot ended (his agent gives a new time). `offeredSalaryPaise` (21 Dec 2026, `interview_done` selected): the
+job's lowest offered monthly salary when the business recorded less than it at "Selected" (else null); our team
+checks it (flag `selected_salary_below_offer`).
+
+**Interview result page (`GET /interviews/result/:token`, 21 Dec 2026):** also `legalMinimumPaise` (the legal
+minimum a month for the vacancy's trade and the business's zone) and `offeredSalaryFromPaise` (the vacancy's lowest
+offer as a month). `POST /interviews/result/:token` with `result: 'selected'` and a salary below `legalMinimumPaise`
+needs `ownerToldMinimumWage: true`, else 400 `MINIMUM_WAGE_TICK_REQUIRED` (before the code is used up).
 
 ### `POST /me/profiles/:profileId/interviews/:interviewId/reply` (job seeker)
 Body `{ answer: 'yes'|'no', reason?, confirmHit? }`. The same service and rules as the offer link (P03):

@@ -6,9 +6,10 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
 import { AppHeader, Banner, Button, Card, ErrorState, HeroCard, LoadingState, Screen, Text } from '@/components';
-import { DateField, MoneyField, RadioGroup, todayKeyIst } from '@/components/form';
+import { Checkbox, DateField, MoneyField, RadioGroup, todayKeyIst } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { stepErrorText } from '@/verify/errors';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -64,6 +65,8 @@ export default function InterviewResultScreen() {
   const [reason, setReason] = useState<string | null>(null);
   const [typedSalary, setSalary] = useState<number | null | undefined>(undefined);
   const [joining, setJoining] = useState('');
+  // 21 Dec 2026: below the legal minimum wage the owner ticks that he knows it, as on the vacancy form.
+  const [ownerTold, setOwnerTold] = useState(false);
   const [sent, setSent] = useState<InterviewResultValue | null>(null);
   // When the screen opened (the server refuses an early "did not come" anyway).
   const [openedAt] = useState(() => Date.now());
@@ -71,6 +74,10 @@ export default function InterviewResultScreen() {
   const d = details.data;
   // Starts at the vacancy's salary until the owner changes it.
   const salary = typedSalary === undefined ? (d?.vacancySalaryMinPaise ?? null) : typedSalary;
+  const legalMinimum = d?.legalMinimumPaise ?? null;
+  const belowMinimum = decision === 'selected' && Boolean(salary && legalMinimum && salary < legalMinimum);
+  const offeredFrom = d?.offeredSalaryFromPaise ?? null;
+  const belowOffer = decision === 'selected' && Boolean(salary && offeredFrom && salary < offeredFrom);
 
   // Home shows the new card state when the owner comes back, by any way.
   useEffect(
@@ -85,8 +92,8 @@ export default function InterviewResultScreen() {
       ? { result: 'candidate_no_show' }
       : happened === 'yes' && decision === 'not_selected' && reason
         ? { result: 'not_selected', resultReason: reason }
-        : happened === 'yes' && decision === 'selected' && salary && joining
-          ? { result: 'selected', selectedSalaryPaise: salary, selectedJoiningDate: `${joining}T00:00:00.000Z` }
+        : happened === 'yes' && decision === 'selected' && salary && joining && (!belowMinimum || ownerTold)
+          ? { result: 'selected', selectedSalaryPaise: salary, selectedJoiningDate: `${joining}T00:00:00.000Z`, ...(belowMinimum ? { ownerToldMinimumWage: true } : {}) }
           : null;
 
   const header = <AppHeader title={t('ivResult.title')} onBack={() => router.back()} />;
@@ -167,6 +174,17 @@ export default function InterviewResultScreen() {
               {decision === 'selected' ? (
                 <>
                   <MoneyField label={t('ivResult.salary')} valuePaise={salary} onChange={setSalary} required testID="iv-result-salary" />
+                  {belowMinimum && legalMinimum ? (
+                    <View style={styles.gap} testID="iv-result-min-wage">
+                      <Banner tone="warn" title={t('vacancy.belowMinimumTitle')} message={t('vacancy.belowMinimum', { amount: rupees(legalMinimum) })} />
+                      <Checkbox label={t('vacancy.legalMinimumTick')} checked={ownerTold} onChange={setOwnerTold} testID="iv-result-min-wage-tick" />
+                    </View>
+                  ) : null}
+                  {belowOffer && offeredFrom ? (
+                    <Text variant="muted" testID="iv-result-below-offer">
+                      {t('ivResult.belowOffer', { amount: rupees(offeredFrom), name })}
+                    </Text>
+                  ) : null}
                   <DateField label={t('ivResult.joining')} value={joining} onChange={setJoining} min={todayKeyIst()} required testID="iv-result-joining" />
                 </>
               ) : null}

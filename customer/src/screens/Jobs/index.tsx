@@ -131,6 +131,8 @@ function EarlierRow({ e, running, last }: { e: JourneyEntry; running: boolean; l
   const extra: string[] = [];
   if (e.kind === 'interview_done' && e.result === 'selected') {
     if (e.selectedSalaryPaise) extra.push(t('jobs.salary', { amount: rupees(e.selectedSalaryPaise) }));
+    // 21 Dec 2026: the business recorded less than the job offered; our team checks it with the business.
+    if (e.offeredSalaryPaise) extra.push(t('jobs.offeredMore', { amount: rupees(e.offeredSalaryPaise) }));
     if (e.joiningDate) extra.push(t('jobs.joining', { day: formatDayIst(e.joiningDate) }));
   }
   if (e.kind === 'interview_done' && e.result === 'not_selected') {

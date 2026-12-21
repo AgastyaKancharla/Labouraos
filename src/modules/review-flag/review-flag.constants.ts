@@ -80,6 +80,11 @@ export const REVIEW_FLAG_KINDS = [
   'vacancy_tl_check',
   /** B6: after the first interview the candidate said the shop was not real, not at the address or the job not as described: business paused. */
   'candidate_shop_report',
+  /**
+   * 21 Dec 2026 (business scenario test): the salary given at "Selected" is below the lowest salary the vacancy
+   * offered. Recorded as given; the business's agent and his Team Lead check it with the owner and the candidate.
+   */
+  'selected_salary_below_offer',
 ] as const;
 
 export type ReviewFlagKind = (typeof REVIEW_FLAG_KINDS)[number];

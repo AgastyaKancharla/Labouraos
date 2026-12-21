@@ -17,6 +17,7 @@ import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
 import { contactusHi } from './contactus.hi';
+import { dec21bizHi } from './dec21biz.hi';
 import { appchatHi } from './appchat.hi';
 import { jsfixHi } from './jsfix.hi';
 
@@ -40,6 +41,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec7jsHi,
   ...bpHi,
   ...contactusHi,
+  ...dec21bizHi,
   ...appchatHi,
   ...jsfixHi,
   // fixes17

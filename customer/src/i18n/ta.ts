@@ -17,6 +17,7 @@ import { wizbizTa } from './wizbiz.ta';
 import { dec7jsTa } from './dec7js.ta';
 import { bpTa } from './bp.ta';
 import { contactusTa } from './contactus.ta';
+import { dec21bizTa } from './dec21biz.ta';
 import { appchatTa } from './appchat.ta';
 import { jsfixTa } from './jsfix.ta';
 
@@ -40,6 +41,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec7jsTa,
   ...bpTa,
   ...contactusTa,
+  ...dec21bizTa,
   ...appchatTa,
   ...jsfixTa,
   // fixes17

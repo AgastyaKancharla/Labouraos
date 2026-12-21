@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { codedError } from '../../common/http/coded-error';
+import { formatINR } from '../../common/money/money';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -86,6 +87,19 @@ export class FirstHireService {
     throw new ForbiddenException('Only the account agent sends this request from Laboura Field');
   }
 
+  /**
+   * 21 Dec 2026 (business scenario test): another business at the same address (an open duplicate flag marked
+   * `holdsFirstHire`, BusinessAutoCheckService) holds the ₹499 first hire until a Team Lead resolves or dismisses
+   * the flag. Only the ₹499 price waits: the 15% plans stay open, since there the ₹499 is only part of the 15%.
+   */
+  private async firstHireHeld(businessId: string): Promise<boolean> {
+    const flags = await this.prisma.reviewFlag.findMany({
+      where: { kind: 'duplicate_business', subjectType: 'business', subjectId: businessId, status: 'open' },
+      select: { details: true },
+    });
+    return flags.some((f) => Boolean(f.details && typeof f.details === 'object' && (f.details as Record<string, unknown>).holdsFirstHire === true));
+  }
+
   /** The business's first hire: the first placement that was not cancelled. */
   private firstPlacement(businessId: string) {
     return this.prisma.placement.findFirst({
@@ -122,6 +136,7 @@ export class FirstHireService {
       this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { version: true, signedAt: true, feePercent: true, gstPercent: true } }),
     ]);
     const paid = Boolean(business.firstHirePaidAt);
+    const held = !paid && !first && await this.firstHireHeld(business.id);
     const upgradePayment = first
       ? await this.prisma.payment.findFirst({
         where: { placementId: first.id, type: GUARANTEE_UPGRADE_PAYMENT_TYPE, status: { notIn: ['failed', 'rejected'] } },
@@ -151,6 +166,8 @@ export class FirstHireService {
       /** Owner, 20 Dec 2026: false on the "15% at selection" plan: no ₹499 is asked before candidates (see upfrontFirstHireDue). */
       upfrontDue: upfrontFirstHireDue(business),
       planLocked: Boolean(first),
+      /** 21 Dec 2026: another business at the same address: the ₹499 plan waits for a Team Lead's check (15% stays open). */
+      heldForReview: held,
       // Owner, 18 Dec 2026: ₹499 is an option, never a silent default: true only once a plan was picked on purpose.
       planChosen: Boolean(first) || Boolean(business.firstHirePlanChangedAt),
       firstHireFeePaise: business.firstHireFeePaise ?? policy.firstHireFeePaise,
@@ -221,6 +238,7 @@ export class FirstHireService {
       if (!feePlanAtSelectionOn()) throw new ConflictException(FEE_PLAN_AT_SELECTION_OFF_MESSAGE);
     }
     const business = await this.business(ref);
+    if (plan === 'starter' && !business.firstHirePaidAt && await this.firstHireHeld(business.id)) throw this.heldError(business.firstHireFeePaise);
     const first = await this.firstPlacement(business.id);
     if (first) {
       throw new ConflictException('The first person is already selected: a ₹499 first hire can move to 15% with "Add the guarantee"');
@@ -245,6 +263,7 @@ export class FirstHireService {
     }
     const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true, gstPercent: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
+    if (normaliseFirstHirePlan(business.firstHirePlan) === 'starter' && await this.firstHireHeld(business.id)) throw this.heldError(business.firstHireFeePaise);
     // Only a business that accepted the ₹499 (agreement 1.3 or later) is asked for it.
     if (!business.firstHireRequired || !agreementAsksFirstHirePayment(agreement.version)) {
       throw new ConflictException('This business signed an earlier agreement: the ₹499 first hire is not asked. It applies once the owner signs the current agreement.');
@@ -252,6 +271,15 @@ export class FirstHireService {
     const policy = await this.pricing.current();
     // The ₹499 plus GST at the agreement's rate: 0 until Laboura is GST-registered (owner, 4 Dec 2026).
     return firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement.gstPercent ?? policy.gstPercent).amountPaise;
+  }
+
+  private heldError(firstHireFeePaise: number | null) {
+    const amount = firstHireFeePaise ? formatINR(firstHireFeePaise) : 'the first-hire';
+    return codedError(
+      HttpStatus.CONFLICT,
+      'FIRST_HIRE_HELD_FOR_REVIEW',
+      `Another business is registered at this address, so a Laboura Team Lead checks it before the ${amount} first hire. The 15% plan with the guarantee can be chosen now.`,
+    );
   }
 
   /** The ₹499 request, sent to the owner (WhatsApp first, SMS as backup), once the agreement is signed. */

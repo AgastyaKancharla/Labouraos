@@ -411,6 +411,8 @@ export interface DecisionBody {
   salaryPaise?: number;
   joiningDate?: string;
   reason?: string;
+  /** 21 Dec 2026: selected below the legal minimum wage is refused without this (the owner was told). */
+  ownerToldMinimumWage?: boolean;
 }
 
 export interface BookBody {

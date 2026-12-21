@@ -211,7 +211,9 @@ export default function FirstHire() {
           </Card>
         ) : !s.required ? (
           <Banner tone="info" message={t('firstHire.notAsked')} testID="first-hire-not-asked" />
-        ) : s.plan === 'full_at_selection' ? null : payment?.status === 'pending' && payment.qrSvg ? (
+        ) : s.plan === 'full_at_selection' ? null : s.heldForReview && s.plan === 'starter' && payment?.status !== 'pending' ? (
+          <Banner tone="info" message={t('firstHire.heldSameAddress', { amount, fee })} testID="first-hire-held" />
+        ) : payment?.status === 'pending' && payment.qrSvg ? (
           <Card accent="gold" testID="first-hire-qr">
             <View style={styles.gap}>
               <Text variant="bodyStrong" align="center">

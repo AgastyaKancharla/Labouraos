@@ -103,6 +103,17 @@ describe('My jobs (app v3)', () => {
     expect(await screen.findByTestId('jobs-entry-interview_done-e-ns')).toHaveTextContent(/This is not a hit — your 30 days continue/);
   });
 
+  it('21 Dec 2026: selected at less than the job offered shows what the job offered and that our team checks it', async () => {
+    await renderJobs(fakeApi({ journey: async () => journey({ entries: [
+      entry({ id: 'e-low', kind: 'interview_done', result: 'selected', businessName: 'Annapoorna Hotel', selectedSalaryPaise: 1_000_000, offeredSalaryPaise: 3_000_000 }),
+      entry({ id: 'e-ok', kind: 'interview_done', result: 'selected', businessName: 'Reddy Mess', selectedSalaryPaise: 3_000_000 }),
+    ] }) }));
+    const low = await screen.findByTestId('jobs-entry-interview_done-e-low');
+    expect(low).toHaveTextContent(/Salary ₹10,000/);
+    expect(low).toHaveTextContent(/The job offered ₹30,000 a month\. Our team is checking the lower salary with the business\./);
+    expect(screen.getByTestId('jobs-entry-interview_done-e-ok')).not.toHaveTextContent(/The job offered/);
+  });
+
   it('a booked interview has Directions to its pin', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await renderJobs();

@@ -943,6 +943,9 @@ model Interview {
   selectedJoiningDate            DateTime?
   candidateCheckAnswer           String?
   candidateCheckAt               DateTime?
+  /// 21 Dec 2026: when "Were you offered the job?" went to the candidate. Set with the owner's result request at the
+  /// end of the slot, or on its own when the owner gave the result before the sweep sent that request.
+  candidateCheckSentAt           DateTime?
   /// 25 Nov (rev 211, B6): "Was the shop real, at this address, and was the job as described?"
   /// asked with "Did they offer you?" until a candidate has said yes for this business.
   shopCheckAsked                 Boolean                @default(false)

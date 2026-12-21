@@ -17,6 +17,7 @@ import { wizbizMl } from './wizbiz.ml';
 import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
 import { contactusMl } from './contactus.ml';
+import { dec21bizMl } from './dec21biz.ml';
 import { appchatMl } from './appchat.ml';
 import { jsfixMl } from './jsfix.ml';
 
@@ -40,6 +41,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec7jsMl,
   ...bpMl,
   ...contactusMl,
+  ...dec21bizMl,
   ...appchatMl,
   ...jsfixMl,
   // fixes17
