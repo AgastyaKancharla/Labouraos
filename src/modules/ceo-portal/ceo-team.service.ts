@@ -170,6 +170,7 @@ export class CeoTeamService {
           joinedOn: true,
           isOwnerAccount: true,
           callLane: true,
+          workQueue: true,
         },
         orderBy: [{ createdAt: 'asc' }],
       }),
@@ -208,6 +209,8 @@ export class CeoTeamService {
         ownerAccount: s.isOwnerAccount,
         /** Call agent lane ('supply' | 'matchmaker'), null = all lists (owner decision 12 Dec 2026). */
         callLane: s.callLane,
+        /** Work queue ('chats' | 'calls' | 'calls_and_chats' | 'outbound'), call agents only (owner decision 21 Dec 2026). */
+        workQueue: s.role === 'call_agent' ? s.workQueue : null,
       };
     });
     const leads = live.filter((s) => s.role === 'team_lead');

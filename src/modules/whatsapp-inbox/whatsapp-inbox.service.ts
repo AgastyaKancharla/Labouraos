@@ -32,7 +32,8 @@ import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
-import { LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { takesChats } from '../staff/work-queue';
+import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { PricingService } from '../pricing/pricing.service';
@@ -123,7 +124,7 @@ function firstName(name: string | null | undefined): string {
 const AGENT_REPLY_WENT_OUT: Prisma.WhatsAppMessageWhereInput = { direction: 'out', sentByStaffId: { not: null }, status: { in: ['sent', 'delivered', 'read'] } };
 
 /** Reasons the software chose (not a Team Lead's hand-out or an agent's own take). */
-const AUTO_REASONS = new Set(['fair_share', 'fair_share_off_shift', 'morning_share']);
+const AUTO_REASONS = new Set(AUTO_CHAT_REASONS);
 
 @Injectable()
 export class WhatsAppInboxService {
@@ -458,7 +459,7 @@ export class WhatsAppInboxService {
     const start = shiftStartOn(now, shiftFor(null, policy));
     const dayStart = new Date(`${istDateKey(now.getTime())}T00:00:00+05:30`);
     const morning = now.getTime() < start.getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
-    const dayAgents = agents.filter((a) => !a.ownerAccount && !a.onLeave);
+    const dayAgents = agents.filter((a) => !a.ownerAccount && !a.onLeave && takesChats(a.workQueue));
     if (!morning) {
       for (const a of agents) a.poolFull = false;
       return { morning, refresh: () => undefined };
@@ -581,7 +582,7 @@ export class WhatsAppInboxService {
     });
     for (const lead of leads) {
       const own = await ownAgentsOf(this.prisma, 'referral', lead.referralId);
-      const pick = pickLeadAgent(agents, own);
+      const pick = pickLeadAgent(agents, own, { queue: 'calls' });
       if (!pick) continue;
       const done = await this.prisma.referralLead.updateMany({
         where: { id: lead.id, assignedStaffId: null, status: 'open' },
@@ -738,7 +739,7 @@ export class WhatsAppInboxService {
       const holderStays = Boolean(holder) && !holder!.onLeave && (holder!.onShift || lead.assignmentReason === 'manual' || lead.assignmentReason === 'taken');
       if (lead.assignedStaffId && !holderStays && !lead.firstCalledAt) {
         const own = await ownAgentsOf(this.prisma, 'referral', lead.referralId);
-        const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(lead.escalatedFromStaffId), keepId: lead.assignedStaffId });
+        const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(lead.escalatedFromStaffId), keepId: lead.assignedStaffId, queue: 'calls' });
         if (pick && pick.staffId !== lead.assignedStaffId) {
           lead = await this.prisma.referralLead.update({
             where: { id: lead.id },

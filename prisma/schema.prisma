@@ -1189,6 +1189,10 @@ model Staff {
   /// Call agent lane (owner decision 12 Dec 2026): 'supply' (job seekers) or 'matchmaker' (interview results and fee chase).
   /// Null = no lane: the agent sees every call list as before. Set only by the CEO (PUT /staff/:id/call-lane); call agents only.
   callLane                      String?
+  /// Work queue (owner decision 21 Dec 2026): 'chats', 'calls' (live + missed), 'calls_and_chats' (default) or 'outbound'.
+  /// Decides which INCOMING work the software gives this call agent; separate from callLane (which lists he sees).
+  workQueue                     String                  @default("calls_and_chats")
+  workQueueChangedAt            DateTime?
   /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
   /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
   poshCommittee                 Boolean                 @default(false)

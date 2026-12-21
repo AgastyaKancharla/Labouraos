@@ -629,6 +629,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
             'joinedOn',
             'status',
             'teamLeadId',
+            'workQueue',
+            'workQueueChangedAt',
           ].sort(),
         );
       }
