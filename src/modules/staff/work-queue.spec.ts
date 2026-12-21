@@ -230,6 +230,27 @@ describe('Work queues: PUT/GET, routing, return to pile', () => {
     expect((await get('/staff/work-queues', hr)).status).toBe(403);
   });
 
+  it('the queue shows on every place the owner asked for: Team & Access rows, Manager staff list, Team Lead and Manager agent profiles, live board, the agent\'s own Home', async () => {
+    await put(`/staff/${agentA.id}/work-queue`, ceo, { workQueue: 'outbound' });
+    const team = await get('/ceo/team', ceo);
+    expect((team.body.rows as Array<{ id: string; workQueue: string | null }>).find((r) => r.id === agentA.id)?.workQueue).toBe('outbound');
+    expect((team.body.rows as Array<{ id: string; workQueue: string | null }>).find((r) => r.id === lead.id)?.workQueue).toBeNull();
+    const staff = await get('/manager/staff', manager);
+    expect((staff.body.rows as Array<{ id: string; workQueue: string | null }>).find((r) => r.id === agentA.id)?.workQueue).toBe('outbound');
+    const mgAgent = await get(`/manager/agents/${agentA.id}`, manager);
+    expect(mgAgent.status).toBe(200);
+    expect(mgAgent.body.workQueue).toBe('outbound');
+    const tlAgent = await get(`/team-lead/agents/${agentA.id}`, lead);
+    expect(tlAgent.status).toBe(200);
+    expect(tlAgent.body.workQueue).toBe('outbound');
+    await openAvailableDay(app, agentA.id);
+    const live = await get('/attendance/live', ceo);
+    expect((live.body.people as Array<{ staff: { id: string; workQueue?: string | null } }>).find((p) => p.staff.id === agentA.id)?.staff.workQueue).toBe('outbound');
+    const home = await get('/call-work/home', agentA);
+    expect(home.status).toBe(200);
+    expect(home.body.workQueue).toBe('outbound');
+  });
+
   it('missed calls: Chats and Outbound people are never picked; with only them working the call waits and Team Leads get the small bell', async () => {
     await openAvailableDay(app, agentA.id);
     await openAvailableDay(app, agentB.id);

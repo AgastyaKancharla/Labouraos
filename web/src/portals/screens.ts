@@ -76,6 +76,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
   // 10 Dec 2026: the CEO adds, replaces and removes TeleCMI calling agents (no secret edit, no restart).
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
+  // 21 Dec 2026 (owner): who takes chats, calls or outbound work. Also in the Manager's menu (own team only).
+  { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
@@ -105,6 +107,7 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-Teams', path: 'teams', title: 'screen.MG-Teams' },
   { id: 'MG-TL', path: 'teams/:id', title: 'screen.MG-TL' },
   { id: 'MG-Agents', path: 'agents', title: 'screen.MG-Agents' },
+  { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
   { id: 'MG-Agent', path: 'agents/:id', title: 'screen.MG-Agent' },
   { id: 'MG-Attendance', path: 'attendance', title: 'screen.MG-Attendance' },
   { id: 'MG-Attendance-Live', path: 'attendance/live', title: 'screen.MG-Attendance-Live' },

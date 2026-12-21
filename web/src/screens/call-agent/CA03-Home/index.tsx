@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QUEUE_HELP, QueueChip, type WorkQueue } from '../../shared/QueueChip';
 import { CallRoutingPhoneCard } from '../_lib/CallRoutingPhoneCard';
 import { ToneTile } from '../../../components/ToneTile';
 import { Link } from 'react-router-dom';
@@ -79,6 +80,12 @@ export default function CallAgentHome() {
         <div className="warn" role="status">
           {blockedHint}{' '}
           <Link to={to('CA14b-AttendanceActive')}>{t('ca.goAttendance')}</Link>
+        </div>
+      )}
+
+      {data?.workQueue && (
+        <div className="lb-ca-small" data-testid="home-queue">
+          Your queue: <QueueChip queue={data.workQueue} label={false} /> {QUEUE_HELP[data.workQueue as WorkQueue] ?? ''}
         </div>
       )}
 

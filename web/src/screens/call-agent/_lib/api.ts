@@ -112,6 +112,8 @@ export interface HomeData {
   canCall: boolean;
   /** The phone the calling system rings is set (Home → "Your calling phone"). Older answers leave it out. */
   callRoutingPhoneSet?: boolean;
+  /** Work queue (21 Dec 2026): 'chats' | 'calls' | 'calls_and_chats' | 'outbound'. */
+  workQueue?: string;
   callNext: { key: string; name: string; subjectType: SubjectType; subjectId: string } | null;
   today: {
     callsAnswered: number;

@@ -1,3 +1,4 @@
+import { QueueChip, queueText } from '../../shared/QueueChip';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
@@ -27,6 +28,7 @@ export default function TeamLeadLive() {
   const columns: Column<LiveRow>[] = [
     { key: 'agent', header: 'Agent', cell: (r) => <Link to={to('T-Agent', { id: r.staff.id })}>{r.staff.name}</Link>, sortValue: (r) => r.staff.name },
     { key: 'role', header: 'Role', cell: (r) => (r.staff.role === 'field_agent' ? 'Field' : 'Call') },
+    { key: 'queue', header: 'Queue', cell: (r) => <QueueChip queue={r.staff.workQueue} label={false} />, sortValue: (r) => queueText(r.staff.workQueue) },
     {
       key: 'now',
       header: 'Right now',

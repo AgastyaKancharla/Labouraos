@@ -1,3 +1,4 @@
+import { QueueChip } from '../../shared/QueueChip';
 import { useState } from 'react';
 import { StaffAvatar } from '../../../components/StaffAvatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,8 @@ import { formatLateMinutes } from '../../../lib/format/late';
 
 /** One agent — design T-Agent.dc.html. Phone numbers stay hidden. */
 interface AgentDetail {
+  /** Work queue (21 Dec 2026), call agents only. */
+  workQueue?: string | null;
   staff: Brief & { photoUrl?: string | null };
   main: { label: string; target: number | null; done: number; projection: number; verdict: string | null };
   lateLogins: { count: number; minutes: number };
@@ -65,6 +68,7 @@ export default function TeamLeadAgent() {
   return (
     <div className="lb-page">
       <TopBar showSearch={false} back={{ to: to('T-Agents'), label: 'Agents' }} title={`${a.staff.name} · ${roleLabel(a.staff.role).toLowerCase()}`} titleBadge={<StaffAvatar name={a.staff.name} photoUrl={a.staff.photoUrl} size="md" />} subtitle="One agent: targets, attendance, call quality and coaching. Phone numbers stay hidden." actions={<SetCallingPhoneButton id={a.staff.id} name={a.staff.name} />} />
+      {a.workQueue && <div className="ceo-note"><QueueChip queue={a.workQueue} /> Only the CEO or your Manager can change it.</div>}
       <StatGrid>
         <StatTile label={a.main.label} value={a.main.target === null ? a.main.done : `${a.main.done} of ${a.main.target}`} tone="royal" />
         {a.staff.role === 'call_agent' ? (

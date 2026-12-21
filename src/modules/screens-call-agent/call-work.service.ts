@@ -1,3 +1,4 @@
+import { queueOf } from '../staff/work-queue';
 import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
@@ -791,7 +792,7 @@ export class CallWorkService {
       this.attendance.today(staffId),
       this.monthTargets(user),
       this.doneToday(staffId, ctx),
-      this.prisma.staff.findUnique({ where: { id: staffId }, select: { callRoutingPhone: true } }),
+      this.prisma.staff.findUnique({ where: { id: staffId }, select: { callRoutingPhone: true, workQueue: true } }),
       // 9 Dec 2026: WhatsApp and partner leads waiting for this agent, and those given to him while he was off shift.
       loadAgentWaiting(this.prisma, staffId, ctx.now),
     ]);
@@ -805,6 +806,8 @@ export class CallWorkService {
       canCall: available,
       // Whether the phone the calling system rings is set (never the number itself): Home shows "Your calling phone".
       callRoutingPhoneSet: Boolean(me?.callRoutingPhone),
+      // Work queue (21 Dec 2026): "Your queue: Chats" on Home.
+      workQueue: queueOf(me?.workQueue),
       callNext: next ? { key: next.key, name: next.name, subjectType: next.subjectType, subjectId: next.subjectId } : null,
       today: {
         callsAnswered: mine.callsAnswered,

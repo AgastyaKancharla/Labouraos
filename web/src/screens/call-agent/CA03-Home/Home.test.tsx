@@ -30,6 +30,14 @@ const scorecard = {
 };
 
 describe('Call agent Home (CA03)', () => {
+  it('says which queue the agent is in (21 Dec 2026), and shows nothing for an older server', async () => {
+    mockApi({ 'GET /call-work/home': { ...homeData(), workQueue: 'chats' }, ...stuckList(), ...scorecard });
+    signInAs('call_agent');
+    renderScreen(<Home />, path);
+    expect(await screen.findByTestId('home-queue')).toHaveTextContent('Your queue: Chats');
+    expect(screen.getByTestId('home-queue')).toHaveTextContent('New WhatsApp chats only');
+  });
+
   it('shows today’s numbers, the work list with the near-refund person first, targets, stuck registrations and counts without rupees', async () => {
     mockApi({ 'GET /call-work/home': homeData(), ...stuckList(), ...scorecard });
     signInAs('call_agent');

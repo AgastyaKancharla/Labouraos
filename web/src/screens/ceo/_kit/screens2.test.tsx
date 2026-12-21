@@ -476,6 +476,16 @@ describe('Attendance', () => {
     expect(screen.getAllByText('Not logged in').length).toBeGreaterThan(0);
   });
 
+  it('live board shows each call agent\'s work queue chip, and none for a field agent (21 Dec 2026)', async () => {
+    const field = { ...liveRow('f', 'Kiran Kumar', 'on_visit'), staff: { id: 'f', code: 'FA-7', name: 'Kiran Kumar', role: 'field_agent' } };
+    const queued = { ...liveRow('a', 'Deepa Nair', 'available'), staff: { id: 'a', code: 'a', name: 'Deepa Nair', role: 'call_agent', workQueue: 'outbound' } };
+    mockApi({ ...common, 'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [queued, field] } });
+    render(<AttendanceLive />, '/ceo/attendance/live');
+    await screen.findByText('Deepa Nair');
+    expect(screen.getAllByText('Outbound').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Queue: Outbound')).toBeNull();
+  });
+
   it('live board says at which shop a field agent on a visit is (owner, 18 Dec 2026)', async () => {
     const field = { ...liveRow('f', 'Kiran Kumar', 'on_visit'), staff: { id: 'f', code: 'FA-7', name: 'Kiran Kumar', role: 'field_agent' }, atBusiness: { id: 'b1', code: 'BZ-0012', name: 'Tumble Dry' } };
     mockApi({ ...common, 'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [field] } });

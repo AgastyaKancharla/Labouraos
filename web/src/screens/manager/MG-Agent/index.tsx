@@ -1,3 +1,4 @@
+import { QueueChip } from '../../shared/QueueChip';
 import { useQuery } from '@tanstack/react-query';
 import { StaffAvatar } from '../../../components/StaffAvatar';
 import { useParams } from 'react-router-dom';
@@ -20,6 +21,8 @@ import { AgentCalls } from './AgentCalls';
 import { CallAgentScorecardCard } from '../../../scorecards/Scorecards';
 
 interface AgentResponse {
+  /** Work queue (21 Dec 2026), call agents only. */
+  workQueue?: string | null;
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean; photoUrl?: string | null };
   team: string | null;
   teamLeadId: string | null;
@@ -74,6 +77,7 @@ export default function Agent() {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <>
+          {d?.workQueue && <div className="ceo-note"><QueueChip queue={d.workQueue} /></div>}
           <StatGrid>
             <StatTile
               label={mainLabel}
