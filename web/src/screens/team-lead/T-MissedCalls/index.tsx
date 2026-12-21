@@ -123,7 +123,7 @@ export default function TeamLeadMissedCalls() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'My team' }}
+        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'Today' }}
         title="Missed calls"
         subtitle={`Calls nobody answered. The software gives each one out; aim for the first call back within ${target} minutes.`}
       />
