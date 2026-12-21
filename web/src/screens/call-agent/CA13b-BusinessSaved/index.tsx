@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { businessJourneyKey, useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import { BusinessSteps } from '../../shared/BusinessSteps';
+import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
 import { useFeePlanAtSelection } from '../../../lib/api/serverFeatures';
@@ -180,6 +181,10 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
                 onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
               />
             ) : null}
+            {/* Owner, 21 Dec 2026: "they want the link sent to a different number" — once, the business's numbers unchanged. */}
+            {j?.canResend ? (
+              <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="agreement" label="Send agreement link to another number" onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })} />
+            ) : null}
             {f && plan !== 'full_at_selection' && (paymentDue || !signed) && !f.paid ? (
               <>
                 <SendLinkButtons
@@ -191,6 +196,9 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
                   onSent={() => void queryClient.invalidateQueries({ queryKey: firstHireKey })}
                 />
                 {!signed ? <span className="sub">after the owner signs</span> : null}
+                {signed && paymentDue ? (
+                  <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="payment" label="Send payment link to another number" onSent={() => void queryClient.invalidateQueries({ queryKey: firstHireKey })} />
+                ) : null}
               </>
             ) : null}
             {f && !household ? (

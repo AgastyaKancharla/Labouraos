@@ -299,13 +299,16 @@ export class CallService {
     if (!staffId) return null;
     const reportedAt = report.event.startedAt ?? this.clock.now();
     const at = reportedAt.getTime();
-    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true } as const;
-    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null }[]) => {
+    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true, extraNumberId: true } as const;
+    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null; extraNumberId: string | null }[]) => {
       const out: { provider: string; providerCallId: string }[] = [];
       for (const row of rows) {
         if (!row.subjectType || !row.subjectId) continue;
-        const subject = await this.loadSubject(row.subjectType, row.subjectId);
-        if (subject?.phone && tenDigits(subject.phone) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
+        // Owner, 21 Dec 2026: a call to one of the record's extra numbers was dialled to that number, not the main phone.
+        const dialled = row.extraNumberId
+          ? (await this.prisma.extraContactNumber.findUnique({ where: { id: row.extraNumberId }, select: { phone: true } }))?.phone
+          : (await this.loadSubject(row.subjectType, row.subjectId))?.phone;
+        if (dialled && tenDigits(dialled) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
       }
       return out;
     };
@@ -570,6 +573,8 @@ export class CallService {
       purpose?: string;
       relatedType?: string;
       relatedId?: string;
+      /** Owner, 21 Dec 2026: call one of this record's saved extra numbers instead of its main phone (never a typed number). */
+      extraNumberId?: string;
     },
   ) {
     const subjectType = input.subjectType ?? '';
@@ -638,6 +643,23 @@ export class CallService {
 
     await this.assertCanCall(actor, subjectType, subject);
 
+    // Owner, 21 Dec 2026: only a number saved on THIS record as an extra number (business or job seeker) can be dialled
+    // instead of the main phone; anything else is refused before the calling system is asked.
+    let dialledPhone = subject.phone;
+    let extraNumberId: string | null = null;
+    if (input.extraNumberId !== undefined && input.extraNumberId !== null && input.extraNumberId !== '') {
+      if (typeof input.extraNumberId !== 'string' || (subjectType !== 'business' && subjectType !== 'job_seeker')) {
+        throw new BadRequestException('extraNumberId is a saved extra number of this business or job seeker');
+      }
+      const extra = await this.prisma.extraContactNumber.findFirst({
+        where: { id: input.extraNumberId, subjectType, subjectId: subject.id },
+        select: { id: true, phone: true },
+      });
+      if (!extra) throw new NotFoundException('That extra number is not saved on this record');
+      dialledPhone = extra.phone;
+      extraNumberId = extra.id;
+    }
+
     // Owner decision (5 Dec 2026): calls are placed at any time of day. There
     // is no company calling window and the person's own best time to call is
     // only shown to the agent — neither refuses a call.
@@ -688,14 +710,16 @@ export class CallService {
         // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).
         announcementPlayed: false,
         // NO_CODE_PROOF: the number dialled, as a keyed hash, so this agent's answered call can prove it (null while the setting is off).
-        customerPhoneHash: noCodeProofOn() ? phoneProofHash(subject.phone) : null,
+        customerPhoneHash: noCodeProofOn() ? phoneProofHash(dialledPhone) : null,
+        extraNumberId,
+        dialledPhoneLast4: extraNumberId ? phoneLast4(dialledPhone) : null,
       },
     });
 
     const result = await this.telephony.initiateOutboundCall({
       agentPhone,
       // Both legs dialled in the one stored format (+91 and 10 digits).
-      customerPhone: normaliseIndianMobile(subject.phone),
+      customerPhone: normaliseIndianMobile(dialledPhone),
       recordCall: true,
       ringAgentFirst: true,
       // Office staff take the call in the browser; only field agents have their mobile rung first.

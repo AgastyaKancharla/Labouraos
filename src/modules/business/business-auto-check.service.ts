@@ -1,4 +1,5 @@
 import { quickOnboardingOn, savedByStaff } from './quick-onboarding';
+import { extraNumberSubjectIds } from '../../common/phone/extra-contact-numbers';
 import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -164,6 +165,11 @@ export class BusinessAutoCheckService {
       select: { code: true },
     });
     for (const row of samePhone) add(row.code, 'phone');
+    // Owner, 21 Dec 2026: another business that saved this business's phone as one of its extra numbers.
+    const extraOf = await extraNumberSubjectIds(this.prisma, business.phone, 'business');
+    if (extraOf.length) {
+      for (const row of await this.prisma.business.findMany({ where: { AND: [others, { id: { in: extraOf } }] }, select: { code: true } })) add(row.code, 'phone');
+    }
     return [...found.entries()].map(([businessCode, on]) => ({ businessCode, on: [...on] }));
   }
 

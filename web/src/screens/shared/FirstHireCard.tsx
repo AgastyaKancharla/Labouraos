@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SendToOtherNumberButton } from './ExtraNumbers';
 import { useState } from 'react';
 import { StatusPill } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -209,6 +210,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           <Button size="compact" disabled={busy} onClick={() => send.mutate('sms')}>
             Send by SMS
           </Button>
+          {/* Owner, 21 Dec 2026: once, to another number (a manager or partner); the business's own numbers stay. */}
+          <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="payment" label="Send to another number" disabled={busy} onSent={() => void queryClient.invalidateQueries({ queryKey: key })} />
         </div>
       ) : null}
       {agent && pendingQr && !s.paid && upfrontDue && !onOwnerLink ? (

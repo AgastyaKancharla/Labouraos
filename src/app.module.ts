@@ -22,6 +22,7 @@ import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
 import { FirstHireModule } from './modules/first-hire/first-hire.module';
 import { BusinessJourneyModule } from './modules/business-journey/business-journey.module';
+import { ExtraNumberModule } from './modules/extra-number/extra-number.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { ConsoleModule } from './modules/console/console.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
@@ -130,6 +131,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     PlacementModule,
     FirstHireModule,
     BusinessJourneyModule,
+    ExtraNumberModule,
     RefundModule,
     PricingModule,
     ConsoleModule,

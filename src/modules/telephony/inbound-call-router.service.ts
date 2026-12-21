@@ -9,6 +9,7 @@ import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isIndianMobile, nationalMobileDigits } from '../../common/phone/indian-mobile';
 import { fewestOpen, openItemCounts } from './call-agent-load';
 import { shownNumber } from '../../common/phone/shown-number';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 
 export type CallerType = 'job_seeker' | 'business' | 'referral';
 
@@ -98,6 +99,23 @@ export class InboundCallRouter {
     });
     if (referral) {
       return { type: 'referral', id: referral.id, code: referral.code, name: referral.name, ownerStaffId: referral.assignedStaffId ?? referral.registeredByStaffId };
+    }
+    // Owner, 21 Dec 2026: a business's or job seeker's saved extra number (manager, partner, family) is that record too.
+    // Main phones win: an extra number is looked at only when no record has it as its own phone.
+    for (const owner of await extraNumberOwners(this.prisma, callerPhone)) {
+      if (owner.subjectType === 'job_seeker') {
+        const row = await this.prisma.jobSeeker.findFirst({
+          where: { id: owner.subjectId, anonymisedAt: null },
+          select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
+        });
+        if (row) return { type: 'job_seeker', id: row.id, code: row.code, name: row.name, ownerStaffId: row.assignedStaffId ?? row.registeredByStaffId };
+      } else {
+        const row = await this.prisma.business.findFirst({
+          where: { id: owner.subjectId, anonymisedAt: null },
+          select: { id: true, code: true, name: true, accountAgentId: true, leadCreatedByStaffId: true },
+        });
+        if (row) return { type: 'business', id: row.id, code: row.code, name: row.name, ownerStaffId: row.accountAgentId ?? row.leadCreatedByStaffId };
+      }
     }
     return null;
   }

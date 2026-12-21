@@ -489,7 +489,7 @@ export class ConsentLinkService {
    * with both done it opens straight at the ₹499. An ID check still to do comes after the payment, as before.
    * Refused once he has paid, while his trade has no salary floor, and for someone under 18.
    */
-  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel } & LinkSendExtras = {}) {
+  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel; revokeOthers?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: { id: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
