@@ -241,6 +241,7 @@ model JobSeeker {
   @@index([status, guaranteeStartsAt])
   @@index([registeredByStaffId])
   @@index([assignedStaffId])
+  @@index([whatsappPhone])
 }
 
 model JobSeekerTrade {
@@ -493,6 +494,7 @@ model Referral {
   @@index([city])
   @@index([registeredByStaffId])
   @@index([assignedStaffId])
+  @@index([whatsappPhone])
 }
 
 model Business {
@@ -653,6 +655,8 @@ model Business {
   @@index([city])
   @@index([accountAgentId])
   @@index([verificationStatus])
+  @@index([contactWhatsAppPhone])
+  @@index([additionalContactPhone])
 }
 
 /// 25 Nov (rev 211, B1): the owner's live photos before he signs the agreement — a selfie and
@@ -2458,6 +2462,7 @@ model CallRecord {
   @@index([staffId, createdAt])
   @@index([subjectType, subjectId])
   @@index([staffId, customerPhoneHash, answeredAt])
+  @@index([dialledPhoneLast4, createdAt])
 }
 
 model MessageLog {
