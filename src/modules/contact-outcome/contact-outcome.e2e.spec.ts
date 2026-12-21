@@ -110,6 +110,7 @@ describe('Contact outcomes', () => {
     await staff('B2', 'call_agent', ids.TLB);
     await staff('D1', 'call_agent', ids.TLB);
     await staff('D2', 'call_agent', ids.TLB);
+    await staff('G1', 'call_agent', ids.TLB);
     await staff('FIN', 'finance', ids.CEO);
     await staff('HR', 'hr', ids.CEO);
     await staff('QA', 'quality_auditor', ids.MGR);
@@ -228,6 +229,44 @@ describe('Contact outcomes', () => {
       const next = await post('/calls', 'A2', { subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'general' });
       expect(next.body.code).not.toBe('OUTCOME_REQUIRED');
       expect((await get('/contact-outcomes/pending', 'A2')).body.pending).toBeNull();
+    });
+
+    it('outcome gate: /pending says gate:true and names the person, with the code, type, channel and end time', async () => {
+      const seeker = await prisma.jobSeeker.create({ data: { code: `JS-CO${tag}G`, name: 'Gate Person', phone: phone(), minSalary: 1, maxSalary: 2, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' } });
+      seekerIds.push(seeker.id);
+      const pending = await answeredCall('G1', { subjectType: 'job_seeker', subjectId: seeker.id });
+      const res = await get('/contact-outcomes/pending', 'G1');
+      expect(res.status).toBe(200);
+      expect(res.body.gate).toBe(true);
+      expect(res.body.pending).toMatchObject({ callRecordId: pending.id, hasRecord: true, name: 'Gate Person', subjectType: 'job_seeker', subjectCode: `JS-CO${tag}G`, channel: 'call' });
+      expect(typeof res.body.pending.endedAt).toBe('string');
+      expect(JSON.stringify(res.body)).not.toMatch(/\+?91\d{10}/);
+      expect((await post(`/calls/${pending.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+      expect((await get('/contact-outcomes/pending', 'G1')).body).toEqual({ pending: null, gate: true });
+    });
+
+    it('outcome gate: a call with no record has no name (the screen says "Unknown number"); Team Lead, Manager and CEO get pending null and gate false', async () => {
+      const call = await answeredCall('G1');
+      const res = await get('/contact-outcomes/pending', 'G1');
+      expect(res.body.pending).toMatchObject({ callRecordId: call.id, hasRecord: false, name: null, subjectType: null, subjectCode: null });
+      for (const key of ['TLA', 'MGR', 'CEO']) {
+        expect((await get('/contact-outcomes/pending', key)).body).toEqual({ pending: null, gate: false });
+      }
+      expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+    });
+
+    it('outcome gate: with the switch off (environment kill) /pending says gate:false but the hard block still stands', async () => {
+      const call = await answeredCall('G1');
+      process.env.RUNTIME_SWITCH_OUTCOME_GATE = 'off';
+      try {
+        const res = await get('/contact-outcomes/pending', 'G1');
+        expect(res.body.gate).toBe(false);
+        expect(res.body.pending).toMatchObject({ callRecordId: call.id });
+      } finally {
+        delete process.env.RUNTIME_SWITCH_OUTCOME_GATE;
+      }
+      expect((await get('/contact-outcomes/pending', 'G1')).body.gate).toBe(true);
+      expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
     });
 
     it('routing and the missed-call hand-out skip him; Team Lead, Manager and CEO are never blocked', async () => {

@@ -18,6 +18,8 @@ export interface PendingOutcomeCall {
   staffId: string;
   endedAt: Date | null;
   hasRecord: boolean;
+  subjectType: string | null;
+  subjectId: string | null;
 }
 
 function pendingWhere(staffIds: string[]): Prisma.CallRecordWhereInput {
@@ -41,7 +43,7 @@ export async function pendingOutcomeCalls(prisma: PrismaService, staffIds: strin
   const rows = await prisma.callRecord.findMany({
     where: pendingWhere(staffIds),
     orderBy: { createdAt: 'asc' },
-    select: { id: true, code: true, staffId: true, endedAt: true, subjectId: true, dialledPhoneEncrypted: true },
+    select: { id: true, code: true, staffId: true, endedAt: true, subjectType: true, subjectId: true, dialledPhoneEncrypted: true },
     take: 500,
   });
   if (rows.length === 0) return [];
@@ -49,7 +51,7 @@ export async function pendingOutcomeCalls(prisma: PrismaService, staffIds: strin
   const doneIds = new Set(done.map((d) => d.callRecordId));
   return rows
     .filter((r) => !doneIds.has(r.id))
-    .map((r) => ({ callRecordId: r.id, code: r.code, staffId: r.staffId!, endedAt: r.endedAt, hasRecord: Boolean(r.subjectId) }));
+    .map((r) => ({ callRecordId: r.id, code: r.code, staffId: r.staffId!, endedAt: r.endedAt, hasRecord: Boolean(r.subjectId), subjectType: r.subjectType, subjectId: r.subjectId }));
 }
 
 /** The ids among `staffIds` who have an answered call without an outcome. */

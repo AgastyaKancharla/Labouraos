@@ -6,6 +6,7 @@ import type { MessageKey } from '../i18n/en';
 import { screenPath } from '../portals';
 import { PortalContext } from '../portals/PortalContext';
 import { afterCallSecondsLeft, clockText, savedOutcomeLink, quickActions, type EndedCall, type QuickAction, type QuickActionKey } from './phone';
+import { useOutcomeOwed } from './outcomeOwed';
 import { usePhone } from './PhoneProvider';
 
 const LABELS: Record<QuickActionKey, MessageKey> = {
@@ -122,6 +123,8 @@ function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: s
   const t = useT();
   const now = useNow(1000);
   const left = afterCallSecondsLeft(ended.endedAt, now.getTime());
+  // Owner, 21 Dec 2026: no Dismiss while an outcome is owed (the outcome gate is on and the agent has not saved it).
+  const owed = useOutcomeOwed();
   return (
     <span className="lb-phone__ended" data-testid="call-ended">
       <span>{t('phone.ended', { time })}</span>
@@ -136,9 +139,11 @@ function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: s
           {link.label}
         </Link>
       )}
-      <button type="button" className="btn bs lb-btn" onClick={onDismiss}>
-        {t('phone.ended.dismiss')}
-      </button>
+      {!owed && (
+        <button type="button" className="btn bs lb-btn" onClick={onDismiss}>
+          {t('phone.ended.dismiss')}
+        </button>
+      )}
     </span>
   );
 }
