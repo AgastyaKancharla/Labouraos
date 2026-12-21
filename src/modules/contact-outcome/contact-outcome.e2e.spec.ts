@@ -255,6 +255,20 @@ describe('Contact outcomes', () => {
       expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
     });
 
+    it('outcome gate: with the switch off (environment kill) /pending says gate:false but the hard block still stands', async () => {
+      const call = await answeredCall('G1');
+      process.env.RUNTIME_SWITCH_OUTCOME_GATE = 'off';
+      try {
+        const res = await get('/contact-outcomes/pending', 'G1');
+        expect(res.body.gate).toBe(false);
+        expect(res.body.pending).toMatchObject({ callRecordId: call.id });
+      } finally {
+        delete process.env.RUNTIME_SWITCH_OUTCOME_GATE;
+      }
+      expect((await get('/contact-outcomes/pending', 'G1')).body.gate).toBe(true);
+      expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+    });
+
     it('routing and the missed-call hand-out skip him; Team Lead, Manager and CEO are never blocked', async () => {
       const call = await answeredCall('D1');
       expect(await withoutPendingOutcome(prisma, [ids.D1, ids.D2])).toEqual([ids.D2]);
