@@ -1,4 +1,4 @@
-import { BehindPaceBellsService, BEHIND_PACE_CHECK_EVERY_MS } from './behind-pace-bells.service';
+import { BehindPaceBellsService, BEHIND_PACE_CHECK_EVERY_MS, scorecardBehindLine } from './behind-pace-bells.service';
 import { evaluateMetricPace } from './target.constants';
 
 /** Guide, Monthly targets: agents who fall behind pace are flagged to their Team Lead and Manager. */
@@ -85,5 +85,52 @@ describe('behind-pace bells for the Team Lead, Manager and CEO', () => {
     // Settings: from day 5, behind below 60% of 6 = 3.6.
     expect(evaluateMetricPace({ ...base, startDay: 5, thresholdPercent: 60 }).isBehindPace).toBe(true);
     expect(evaluateMetricPace({ ...base, startDay: 5, thresholdPercent: 50 }).isBehindPace).toBe(false);
+  });
+});
+
+/**
+ * Team Lead redesign (owner, 21 Dec 2026; audit point 13): call agents have no monthly Target row any more, so the
+ * old check never rang for them. Their bell now follows the scorecard: red points, once more than half the period is over.
+ */
+describe('behind-pace bells for call agents follow the scorecard', () => {
+  const week = { staffId: 'ca-1', period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', fromYmd: '2026-12-21', toYmd: '2026-12-26', points: 12, pointsTarget: 80, rag: 'red' };
+  const at = (ymd: string) => new Date(`${ymd}T06:00:00Z`);
+
+  it('says nothing early in the week (everyone is red on Monday), then rings from Thursday', () => {
+    expect(scorecardBehindLine(week as never, at('2026-12-21'))).toBeNull();
+    expect(scorecardBehindLine(week as never, at('2026-12-23'))).toBeNull(); // 3 of 6 days: not yet more than half
+    expect(scorecardBehindLine(week as never, at('2026-12-24'))).toBe('Scorecard points: 12 of 80 · Week 1');
+    expect(scorecardBehindLine(week as never, at('2026-12-26'))).toBe('Scorecard points: 12 of 80 · Week 1');
+  });
+
+  it('never rings for amber, green, measure only or no scorecard; the line has no money', () => {
+    expect(scorecardBehindLine({ ...week, rag: 'amber' } as never, at('2026-12-25'))).toBeNull();
+    expect(scorecardBehindLine({ ...week, rag: 'green' } as never, at('2026-12-25'))).toBeNull();
+    expect(scorecardBehindLine({ ...week, rag: null, pointsTarget: null } as never, at('2026-12-25'))).toBeNull();
+    expect(scorecardBehindLine(null, at('2026-12-25'))).toBeNull();
+    expect(scorecardBehindLine(week as never, at('2026-12-25'))).not.toMatch(/₹|Rs/);
+  });
+
+  it('the sweep reads the scorecard for call agents and the month check only for field agents', async () => {
+    const call = { id: 'ca-1', code: 'CA-0042', name: 'Deepa Nair', role: 'call_agent', city: 'Bengaluru', email: null, teamLeadId: 'tl-1', status: 'active' };
+    const field = { id: 'fa-1', code: 'FA-0007', name: 'Kiran', role: 'field_agent', city: 'Bengaluru', email: null, teamLeadId: 'tl-1', status: 'active' };
+    const prisma = { staff: { findMany: jest.fn().mockResolvedValue([call, field]) } };
+    const overview = { buildSingleAgentOverview: jest.fn().mockResolvedValue({ isBehindPace: false, metrics: {} }) };
+    const notifications = { reconcileKind: jest.fn().mockResolvedValue({ opened: 1, cleared: 0 }) };
+    const sources = {
+      registerRequestSource: jest.fn(),
+      directory: jest.fn().mockResolvedValue({ chainOf: () => ({ teamLead: { id: 'tl-1' }, manager: { id: 'mg-1' }, ceo: null }), ceos: () => [] }),
+      drafts: jest.fn().mockImplementation((people: Array<{ id: string }>, base: Record<string, unknown>) => people.map((p) => ({ ...base, recipientStaffId: p.id }))),
+    };
+    const scorecards = { callSummaries: jest.fn().mockResolvedValue(new Map([['ca-1', week]])) };
+    const service = new BehindPaceBellsService(prisma as never, overview as never, notifications as never, sources as never, scorecards as never);
+    expect(await service.sweep(at('2026-12-24'))).toMatchObject({ behind: 1 });
+    expect(scorecards.callSummaries).toHaveBeenCalledWith(['ca-1'], { now: at('2026-12-24') });
+    // The old monthly Target check runs for the field agent only.
+    expect(overview.buildSingleAgentOverview).toHaveBeenCalledTimes(1);
+    expect(overview.buildSingleAgentOverview.mock.calls[0][0]).toMatchObject({ id: 'fa-1' });
+    const [, drafts] = notifications.reconcileKind.mock.calls[0];
+    expect(drafts.map((d: { recipientStaffId: string }) => d.recipientStaffId)).toEqual(['tl-1', 'mg-1']);
+    expect(drafts[0]).toMatchObject({ kind: 'behind_pace', subjectId: 'ca-1', title: 'Deepa Nair (CA-0042) is behind on the scorecard', body: 'Scorecard points: 12 of 80 · Week 1' });
   });
 });

@@ -362,7 +362,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       // 5 Dec: seniors see Partner leads too (the "partner lead waiting" bell opens it).
       expect(screen.getByRole('tab', { name: 'Partner leads' })).toBeInTheDocument();
       // The sidebar shows how many chats are waiting.
-      const navItem = await screen.findByRole('link', { name: /WhatsApp/ });
+      // 21 Dec 2026: the Team Lead portal also has a phone bottom bar with a WhatsApp link; this is the menu's item.
+      const navItem = await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /WhatsApp/ });
       await waitFor(() => expect(navItem).toHaveTextContent('3'));
 
       await userEvent.click(screen.getByRole('button', { name: /Ravi Kumar/ }));

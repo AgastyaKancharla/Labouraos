@@ -10,6 +10,7 @@ import { TeamLeadScreensService } from './team-lead-screens.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
 import { TeamLeadTodayService } from './team-lead-today.service';
+import { TeamLeadDayReportService } from './team-lead-day-report.service';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -25,6 +26,7 @@ export class TeamLeadController {
     private readonly teamTargets: TeamLeadTargetsService,
     private readonly qualityAudits: TeamLeadQualityService,
     private readonly todayBoard: TeamLeadTodayService,
+    private readonly dayReport: TeamLeadDayReportService,
   ) {}
 
   private actor(req: Authed) {
@@ -51,6 +53,21 @@ export class TeamLeadController {
   @RequireRoles('team_lead')
   todayBoardAnswer(@Req() req: Authed, @Query('fresh') fresh?: string) {
     return this.todayBoard.board(this.actor(req), { fresh: fresh === '1' });
+  }
+
+  /** Day report (21 Dec 2026): today per agent in scorecard words, what is still open, tomorrow, and today's note. */
+  @Get('day-report')
+  @RequireRoles('team_lead')
+  dayReportView(@Req() req: Authed) {
+    return this.dayReport.get(this.actor(req));
+  }
+
+  /** Save today's note to the Manager, `{ wentWell, stuck, needFromManager, send? }`; once sent it is fixed. */
+  @Post('day-report')
+  @HttpCode(HttpStatus.OK)
+  @RequireRoles('team_lead')
+  saveDayReport(@Req() req: Authed, @Body() body: Record<string, unknown>) {
+    return this.dayReport.save(this.actor(req), body && typeof body === 'object' ? body : {});
   }
 
   @Get('targets')
@@ -192,10 +209,12 @@ export class TeamLeadController {
     return this.checks.checkVisit(this.actor(req), id, body ?? {});
   }
 
+  /** The Team Lead's board also carries `coaching` (21 Dec 2026): audits not coached yet and each agent's last coaching. */
   @Get('quality')
   @RequireRoles('team_lead')
-  quality(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
-    return this.qualityAudits.board(this.actor(req), query);
+  async quality(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
+    const [board, coaching] = await Promise.all([this.qualityAudits.board(this.actor(req), query), this.todayBoard.coaching(this.actor(req))]);
+    return { ...board, coaching };
   }
 
   @Get('quality/agents/:staffId/calls')

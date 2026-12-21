@@ -310,6 +310,62 @@ export class TeamLeadTodayService {
     };
   }
 
+  /**
+   * Coaching (the Coaching page's two additions, 21 Dec 2026): shared audits of the last 30 days with no coaching
+   * note linked to them yet ("Not coached yet"; critical fails first, then the lowest score), and for each agent
+   * when he was last coached. Uses what is already stored: a coaching note's `callQualityScoreId`. No comments, no
+   * phone numbers: names, scores and dates.
+   */
+  async coaching(actor: Actor) {
+    const team = (await this.screens.members(actor)).filter((m) => !m.isOwnerAccount);
+    const ids = team.map((m) => m.id);
+    const now = this.clock.now();
+    const since = new Date(now.getTime() - 30 * DAY_MS);
+    const [audits, notes] = await Promise.all([
+      this.prisma.callQualityScore.findMany({
+        where: { staffId: { in: ids }, sharedAt: { not: null }, createdAt: { gte: since } },
+        select: { id: true, staffId: true, callRecordId: true, score: true, criticalFails: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      }),
+      this.prisma.staffCoachingNote.findMany({
+        where: { staffId: { in: ids }, kind: { in: ['note', 'one_to_one', 'quality_coaching'] } },
+        select: { staffId: true, callQualityScoreId: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 2000,
+      }),
+    ]);
+    const coached = new Set(notes.map((n) => n.callQualityScoreId).filter((id): id is string => Boolean(id)));
+    const open = audits.filter((a) => !coached.has(a.id));
+    const calls = open.length ? await this.prisma.callRecord.findMany({ where: { id: { in: open.map((a) => a.callRecordId) } }, select: { id: true, code: true } }) : [];
+    const nameOf = (id: string) => team.find((m) => m.id === id) ?? null;
+    const rank = (a: (typeof open)[number]) => (a.criticalFails.length > 0 ? -1 : a.score);
+    return {
+      notCoachedYet: open
+        .sort((a, b) => rank(a) - rank(b) || b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, 30)
+        .map((a) => ({
+          auditId: a.id,
+          callId: a.callRecordId,
+          callCode: calls.find((c) => c.id === a.callRecordId)?.code ?? null,
+          agent: nameOf(a.staffId) ? { id: a.staffId, name: nameOf(a.staffId)!.name } : null,
+          score: a.criticalFails.length > 0 ? 0 : a.score,
+          criticalFail: a.criticalFails.length > 0,
+          at: a.createdAt.toISOString(),
+        })),
+      notCoachedCount: open.length,
+      agents: team.map((m) => {
+        const last = notes.find((n) => n.staffId === m.id) ?? null;
+        return {
+          staff: { id: m.id, code: m.code, name: m.name, role: m.role },
+          lastCoachedAt: last?.createdAt.toISOString() ?? null,
+          lastCoachedDaysAgo: last ? Math.floor((now.getTime() - last.createdAt.getTime()) / DAY_MS) : null,
+          auditsNotCoached: open.filter((a) => a.staffId === m.id).length,
+        };
+      }),
+    };
+  }
+
   /** Scorecards, ID checks, requests, the work list and visits: kept for a short while per Team Lead (the page polls). */
   private async slowPart(actor: Actor, team: Member[], now: Date, fresh: boolean): Promise<SlowPart> {
     const ttl = this.cacheMs();

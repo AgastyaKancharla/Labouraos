@@ -29,6 +29,7 @@ import { TeamLeadRecordsController } from './team-lead-records.controller';
 import { TeamLeadRecordsService } from './team-lead-records.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
 import { TeamLeadTodayService } from './team-lead-today.service';
+import { TeamLeadDayReportService } from './team-lead-day-report.service';
 import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { TelephonyModule } from '../telephony/telephony.module';
 import { RequestsModule } from '../requests/requests.module';
@@ -47,6 +48,7 @@ import { PasswordResetModule } from '../password-reset/password-reset.module';
     TeamLeadTargetsService,
     // Team Lead redesign (owner, 21 Dec 2026): the Today page in one answer.
     TeamLeadTodayService,
+    TeamLeadDayReportService,
     {
       // Visit photos live with the business photos (private bucket); read here through signed links only.
       provide: BUSINESS_PHOTO_STORAGE,

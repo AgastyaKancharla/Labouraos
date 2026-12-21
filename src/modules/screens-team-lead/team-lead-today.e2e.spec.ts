@@ -164,6 +164,8 @@ describe('Team Lead today board', () => {
       await prisma.callQualityScore.create({ data: { callRecordId: await call(), staffId: ids.A2, scoredByStaffId: ids.TL, checks: {}, score: 100, sharedAt: null, createdAt: at } });
     });
     afterAll(async () => {
+      await prisma.notification.deleteMany({ where: { recipientStaffId: { in: staffIds } } });
+      await prisma.staffCoachingNote.deleteMany({ where: { staffId: { in: staffIds } } });
       await prisma.callQualityScore.deleteMany({ where: { callRecordId: { in: calls } } });
       await prisma.callRecord.deleteMany({ where: { id: { in: calls } } });
     });
@@ -185,6 +187,26 @@ describe('Team Lead today board', () => {
       expect(one.body.targets).toEqual([]);
       expect(one.body.scorecard.metrics.length).toBeGreaterThanOrEqual(10);
       expect(list.body.rows.map((r: { staff: { id: string } }) => r.staff.id)).not.toContain(ids.B1);
+    });
+
+    it('Coaching: shared audits with no coaching note yet (critical fail first), and when each agent was last coached', async () => {
+      const before = await get('/team-lead/quality', 'TL');
+      expect(before.status).toBe(200);
+      const open = before.body.coaching.notCoachedYet as Array<{ auditId: string; agent: { id: string }; score: number; criticalFail: boolean }>;
+      // The two shared audits; the one not shared yet is not on the list.
+      expect(open.map((a) => [a.score, a.criticalFail])).toEqual([[0, true], [90, false]]);
+      expect(open.every((a) => a.agent.id === ids.A2)).toBe(true);
+      expect(before.body.coaching.agents.find((a: { staff: { id: string } }) => a.staff.id === ids.A2)).toMatchObject({ lastCoachedAt: null, lastCoachedDaysAgo: null, auditsNotCoached: 2 });
+      // A coaching note linked to the failed audit takes it off the list.
+      const note = await request(app.getHttpServer()).post(`/team-lead/agents/${ids.A2}/notes`).set('Authorization', `Bearer ${tokens.TL}`).send({ text: 'We listened together and agreed the opening line', callQualityScoreId: open[0].auditId });
+      expect(note.status).toBe(201);
+      const after = await get('/team-lead/quality', 'TL');
+      expect(after.body.coaching.notCoachedYet.map((a: { score: number }) => a.score)).toEqual([90]);
+      expect(after.body.coaching.agents.find((a: { staff: { id: string } }) => a.staff.id === ids.A2)).toMatchObject({ lastCoachedDaysAgo: 0, auditsNotCoached: 1 });
+      // No comment text and no phone number in the coaching block.
+      expect(JSON.stringify(after.body.coaching)).not.toMatch(/We listened|\+91/);
+      // The other Team Lead's board has none of this.
+      expect((await get('/team-lead/quality', 'TL2')).body.coaching.notCoachedYet).toEqual([]);
     });
 
     it('the agent page says what the agent holds (counts only); another team’s agent is 404', async () => {
@@ -238,7 +260,8 @@ describe('Team Lead today board', () => {
       // Red first, the latest first.
       const tones = rows.map((r) => r.tone);
       expect(tones.indexOf('amber') === -1 || tones.lastIndexOf('red') < tones.indexOf('amber')).toBe(true);
-      expect(res.body.counts).toMatchObject({ missedCallsOver30: 1 });
+      // The count also takes in missed calls nobody holds yet (any Team Lead may give those out), so it is at least his team's one.
+      expect(res.body.counts.missedCallsOver30).toBeGreaterThanOrEqual(1);
       expect(res.body.counts.chatsOver5).toBeGreaterThanOrEqual(2);
     });
 
