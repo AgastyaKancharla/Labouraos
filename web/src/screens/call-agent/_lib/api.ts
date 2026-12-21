@@ -456,6 +456,8 @@ export interface PlaceCallInput {
   purpose: string;
   relatedType?: string | null;
   relatedId?: string | null;
+  /** Owner, 21 Dec 2026: call one of the record's saved extra numbers instead of its main phone. */
+  extraNumberId?: string | null;
 }
 
 /** Click-to-call through the calling system (POST /calls): rings the agent's phone first. */
@@ -468,6 +470,7 @@ export function usePlaceCall() {
         purpose: input.purpose,
         relatedType: input.relatedType ?? undefined,
         relatedId: input.relatedId ?? undefined,
+        extraNumberId: input.extraNumberId ?? undefined,
       }),
   });
 }

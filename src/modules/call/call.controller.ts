@@ -101,6 +101,7 @@ export class CallController {
       purpose?: string;
       relatedType?: string;
       relatedId?: string;
+      extraNumberId?: string;
     },
     @Req() req: AuthenticatedRequest,
   ) {

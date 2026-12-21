@@ -268,6 +268,11 @@ export class ContactOutcomeService {
 
   /** The other person's number on a call (record phone, or the sealed dialled number). Null when unknown. */
   async phoneOfCall(call: CallRecord): Promise<string | null> {
+    // Owner, 21 Dec 2026: a call to one of the record's extra numbers went to that number.
+    if (call.extraNumberId) {
+      const extra = await this.prisma.extraContactNumber.findUnique({ where: { id: call.extraNumberId }, select: { phone: true } });
+      if (extra?.phone) return extra.phone;
+    }
     if (call.subjectType && call.subjectId) {
       const table = call.subjectType === 'job_seeker' ? this.prisma.jobSeeker : call.subjectType === 'business' ? this.prisma.business : call.subjectType === 'referral' ? this.prisma.referral : null;
       if (table) {

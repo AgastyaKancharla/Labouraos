@@ -2433,6 +2433,8 @@ model CallRecord {
   dialledPhoneEncrypted       String?
   /// The last 4 digits of that number, for the call log ("New number ••••0878").
   dialledPhoneLast4           String?
+  /// Owner, 21 Dec 2026: the call went to one of the record's saved extra numbers (ExtraContactNumber), not its main phone.
+  extraNumberId               String?
   agentOutcome                String?
   agentOutcomeReason          String?
   agentOutcomeAt              DateTime?
@@ -5416,4 +5418,54 @@ model ScorecardTarget {
   updatedAt   DateTime @default(now())
 
   @@unique([role, period, metric])
+}
+
+/// Extra numbers (owner, 21 Dec 2026: "businesses give other people's numbers too"): up to 3 more numbers for a business
+/// (manager, partner, staff, other) or a job seeker (family, friend, other), each with a name. The record's main phone and
+/// WhatsApp number are unchanged. A call or chat from one of these numbers is recognised as that record. Rows are deleted
+/// when the record is anonymised. Max 3 per record is enforced by the server (src/modules/extra-number).
+model ExtraContactNumber {
+  id               String   @id @default(uuid())
+  /// business or job_seeker
+  subjectType      String
+  subjectId        String
+  /// +91 and 10 digits (normaliseIndianMobile).
+  phone            String
+  name             String
+  /// business: manager, partner, staff, other; job seeker: family, friend, other.
+  relation         String
+  createdByStaffId String?
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([subjectType, subjectId, phone])
+  @@index([phone])
+  @@index([subjectType, subjectId])
+}
+
+/// "Send to another number" (owner, 21 Dec 2026): the log of a link sent ONCE to a number other than the record's usual one.
+/// The record's own numbers are never changed by it.
+model OtherNumberSend {
+  id            String   @id @default(uuid())
+  /// business or job_seeker
+  subjectType   String
+  subjectId     String
+  /// registration, payment (job seeker); agreement, payment (business)
+  purpose       String
+  /// The number it went to, sealed with AES-256-GCM like PublicLink.phone (readPublicLinkPhone); cleared on anonymisation.
+  phone         String?
+  phoneLast4    String
+  /// The saved extra number it went to, if one was picked.
+  extraNumberId String?
+  /// whatsapp or sms: what the agent pressed; sentBy: what carried it (null: nothing went).
+  channel       String
+  sentBy        String?
+  /// The PublicLink row of a registration or agreement link; the Payment row of a business payment link.
+  linkId        String?
+  paymentId     String?
+  staffId       String
+  createdAt     DateTime @default(now())
+
+  @@index([subjectType, subjectId, createdAt])
 }

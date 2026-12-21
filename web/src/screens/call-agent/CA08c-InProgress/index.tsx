@@ -16,6 +16,7 @@ import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
 import { AgentScriptBox } from '../_registration/AgentScriptBox';
+import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
 import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
@@ -86,6 +87,7 @@ export default function RegistrationProgress() {
   const s = status.data;
   const { steps } = s;
   const pronoun = s.gender === 'male' ? 'he' : s.gender === 'female' ? 'she' : 'they';
+  const possessive = s.gender === 'male' ? 'his' : s.gender === 'female' ? 'her' : 'their';
   const genderLabel = GENDERS.find((g) => g.value === s.gender);
   const shiftLabel = SHIFT_PREFERENCES.find((g) => g.value === s.shiftPreference);
   const tradeText = s.trades
@@ -192,11 +194,15 @@ export default function RegistrationProgress() {
                         onSent={afterSend}
                         memoryKey={`registration:${s.id}`}
                       />
+                      {/* Owner, 21 Dec 2026: "his WhatsApp is not on that number" — this one link, once, to another number of his. */}
+                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                     </div>
                   )}
                   {!paid && (
                     <div className="reg-links__one">
                       <SendLinkButtons testId="send-payment-link" label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
+                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="payment" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
+                      {/* Not the same thing: someone ELSE pays (CA08e), with his own code on his own number. */}
                       <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
                     </div>
                   )}

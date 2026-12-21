@@ -1,4 +1,5 @@
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { CONTACT_OUTCOME_CODES, OutcomeInput, outcomeOptions, isContactOutcome, mapOldOutcome, validateOutcome } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
@@ -364,6 +365,13 @@ export class WhatsAppInboxService {
       select: { id: true, code: true, name: true },
     });
     if (partner) return { type: 'referral', ...partner };
+    // Owner, 21 Dec 2026: a saved extra number (a business's manager or partner, a job seeker's family) is that record.
+    for (const owner of await extraNumberOwners(this.prisma, phone)) {
+      const where = { id: owner.subjectId, anonymisedAt: null };
+      const select = { id: true, code: true, name: true };
+      const row = owner.subjectType === 'job_seeker' ? await this.prisma.jobSeeker.findFirst({ where, select }) : await this.prisma.business.findFirst({ where, select });
+      if (row) return { type: owner.subjectType, ...row };
+    }
     return null;
   }
 
