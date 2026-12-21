@@ -18,6 +18,7 @@ import { usePhone } from '../../../phone/PhoneProvider';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { seedRegistrationDraft } from '../CA18-WhatsApp/api';
 import { groupCalls } from './group';
+import { outcomeOwedBy } from '../_lib/useCallActions';
 
 type SubjectType = 'job_seeker' | 'business' | 'referral';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
@@ -60,6 +61,8 @@ interface RecentCall {
   canRegister?: boolean;
   /** A recording of this call is kept: the agent can play it (owner, 16 Dec 2026). */
   hasRecording?: boolean;
+  /** Answered, but no outcome saved yet: show "Add outcome" so it can be done later (owner, 21 Dec 2026). */
+  needsOutcome?: boolean;
 }
 
 const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'inbound' ? 'received' : 'dialled');
@@ -116,7 +119,12 @@ export default function CallTab() {
     refetchInterval: 15_000,
   });
 
-  const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('call.dial.failed'));
+  const fail = (e: unknown) => {
+    toast.error(isApiError(e) ? e.message : t('call.dial.failed'));
+    // 21 Dec 2026: blocked because the last answered call has no outcome: open that call's outcome box.
+    const owed = outcomeOwedBy(e);
+    if (owed && can('CA05-OnCall')) navigate(to('CA05-OnCall', { id: owed }));
+  };
   const notReady = phone?.state.kind !== 'ready';
   const refreshSoon = () => void qc.invalidateQueries({ queryKey: ['call-tab', 'recent'] });
 
@@ -359,6 +367,8 @@ function Recent({
           const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
           const newNumber = !(r.subjectType && r.subjectId);
           const missedCount = g.calls.filter((c) => kindOf(c) === 'missed').length;
+          // The oldest answered call in this group that still owes an outcome (the one the next-call block points at).
+          const owedCall = [...g.calls].reverse().find((c) => c.needsOutcome && kindOf(c) !== 'missed') ?? null;
           return (
             <li key={`${kind}:${r.id}`} className="ct-li">
               {firstOfDay && header && <div className="ct-day">{header}</div>}
@@ -387,6 +397,16 @@ function Recent({
                   >
                     {open ? '▴' : '▾'} {g.calls.length}
                   </button>
+                )}
+                {owedCall && can('CA05-OnCall') && (
+                  <Link
+                    className="btn bg lb-btn"
+                    data-testid="add-outcome"
+                    title={t('call.recent.addOutcomeHint')}
+                    to={to('CA05-OnCall', { id: owedCall.id })}
+                  >
+                    {t('call.recent.addOutcome')}
+                  </Link>
                 )}
                 {newNumber && canRegister && r.canRegister && (
                   <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onRegister(r)}>
@@ -420,6 +440,11 @@ function Recent({
                             {formatTimeIST(c.at)}
                           </span>
                         </div>
+                        {k !== 'missed' && c.needsOutcome && can('CA05-OnCall') && (
+                          <Link className="btn bg lb-btn" data-testid="add-outcome-item" to={to('CA05-OnCall', { id: c.id })}>
+                            {t('call.recent.addOutcome')}
+                          </Link>
+                        )}
                         {k !== 'missed' && c.hasRecording && (
                           <div className="ct-rec" data-testid="call-recording">
                             <RecordingPlayer callId={c.id} compact />

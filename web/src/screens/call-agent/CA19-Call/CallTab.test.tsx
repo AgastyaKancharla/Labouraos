@@ -85,6 +85,17 @@ describe('Call tab', () => {
     expect(screen.getAllByRole('button', { name: 'Register' }).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('an answered call with no outcome yet has Add outcome beside Call again, opening that call (owner, 21 Dec 2026)', async () => {
+    const rows = RECENT.map((r) => (r.id === 'c3' ? { ...r, needsOutcome: true } : r));
+    mockApi({ 'GET /call-tab/recent': rows });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await screen.findByRole('link', { name: 'Ramesh Gowda' });
+    const links = screen.getAllByRole('link', { name: 'Add outcome' });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', '/call-agent/calls/c3');
+  });
+
   it('a recorded call has ▶ Play my call; pressing it asks the server for the recording (owner, 16 Dec 2026)', async () => {
     const api = mockApi({ 'GET /call-tab/recent': RECENT, 'GET /calls/c1/recording': { url: 'https://files.example/rec.mp3', expiresInSeconds: 300 } });
     signInAs('call_agent');
