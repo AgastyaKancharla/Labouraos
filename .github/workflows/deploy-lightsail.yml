@@ -168,12 +168,23 @@ jobs:
       - name: Copy the deploy files and the secret to the server
         env:
           LIGHTSAIL_SECRETS_ENV: ${{ secrets.LIGHTSAIL_SECRETS_ENV }}
+          # Optional: its own GitHub secret, so the key can be added without re-pasting the whole
+          # LIGHTSAIL_SECRETS_ENV text (owner, 21 Dec 2026). When set it wins over a line of the same name.
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
         run: |
           set -euo pipefail
           lssh 'sudo mkdir -p /opt/laboura && sudo chown "$(id -un):$(id -gn)" /opt/laboura'
           tar -C deploy/lightsail -cf - . | lssh 'tar -C /opt/laboura -xf - --no-same-owner'
           # The secret goes over SSH standard input. It is never echoed and never in a file here.
-          printf '%s\n' "$LIGHTSAIL_SECRETS_ENV" | tr -d '\r' \
+          {
+            if [ -n "${GOOGLE_PLACES_API_KEY:-}" ]; then
+              printf '%s\n' "$LIGHTSAIL_SECRETS_ENV" | tr -d '\r' | sed '/^GOOGLE_PLACES_API_KEY=/d'
+              printf 'GOOGLE_PLACES_API_KEY=%s\n' "$(printf '%s' "$GOOGLE_PLACES_API_KEY" | tr -d '\r\n ')"
+              echo "Google Places key: taken from its own secret (not shown)." >&2
+            else
+              printf '%s\n' "$LIGHTSAIL_SECRETS_ENV" | tr -d '\r'
+            fi
+          } \
             | lssh 'umask 077; cat > /opt/laboura/secrets.env.new && mv /opt/laboura/secrets.env.new /opt/laboura/secrets.env'
           echo "Files copied. Secret file written (not shown)."
 
