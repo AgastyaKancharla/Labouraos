@@ -58,6 +58,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-HrJoiners', label: 'nav.cHrJoiners', icon: 'teamAndAccess' },
         { screen: 'C-HrInsurance', label: 'nav.cHrInsurance', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
+        { screen: 'C-Queues', label: 'nav.queues', icon: 'callCenter' },
         { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
@@ -113,6 +114,7 @@ export const managerSidebar: SidebarConfig = {
       items: [
         { screen: 'MG-Teams', label: 'nav.teams', icon: 'teamAndAccess' },
         { screen: 'MG-Agents', label: 'nav.agents', icon: 'jobSeekers' },
+        { screen: 'C-Queues', label: 'nav.queues', icon: 'callCenter' },
         { screen: 'MG-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'MG-Targets', label: 'nav.targets', icon: 'targets' },
       ],

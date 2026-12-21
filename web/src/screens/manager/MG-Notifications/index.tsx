@@ -49,6 +49,7 @@ const TYPE_OF: Record<string, string> = {
   whatsapp_escalated: 'WhatsApp and calls',
   referral_lead_escalated: 'WhatsApp and calls',
   missed_call_waiting: 'WhatsApp and calls',
+  work_queue_empty: 'WhatsApp and calls',
   login_code_request: 'Sign-ins',
   signed_in_without_code: 'Sign-ins',
   password_reset: 'Sign-ins',

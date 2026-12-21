@@ -1,3 +1,4 @@
+import { QueueChip } from '../../shared/QueueChip';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -54,7 +55,7 @@ interface Balance {
   emergency: { left: number };
 }
 interface TeamLite {
-  rows: { id: string; name: string; role: string; state: string }[];
+  rows: { id: string; name: string; role: string; state: string; workQueue?: string | null }[];
 }
 
 const FULL_DAY_SECONDS = 8 * 3600;
@@ -148,7 +149,8 @@ export default function AttendancePerson() {
       <div className="panel ceo-filters">
         <span className="ceo-grow" style={{ alignSelf: 'center' }}>
           Showing <strong>{r?.staff.name ?? '…'}</strong>
-          {r ? ` · ${roleLabel(r.staff.role).toLowerCase()}` : ''}
+          {r ? ` · ${roleLabel(r.staff.role).toLowerCase()}` : ''}{' '}
+          <QueueChip queue={team.data?.rows.find((p) => p.id === staffId)?.workQueue} />
         </span>
         <label className="field">
           From
