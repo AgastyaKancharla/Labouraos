@@ -15,6 +15,7 @@ import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
+import { AgentScriptBox } from '../_registration/AgentScriptBox';
 import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
 import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
@@ -148,6 +149,13 @@ export default function RegistrationProgress() {
           <ButtonLink to={to('CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
         )}
       </Card>
+
+      {/* Owner, 20 Dec 2026: what to tell him on the call, with his ID. */}
+      {s.stage !== 'active' && (
+        <Card as="section" aria-label={t('script.box.title')}>
+          <AgentScriptBox kind="job_seeker" code={s.code} />
+        </Card>
+      )}
 
       <Card as="section" aria-label={t('reg.status.panel', { name: s.name, code: s.code })}>
         <div className="reg-panel-head">
