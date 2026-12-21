@@ -8,6 +8,7 @@ import { api } from '../../../lib/api/client';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
+import { SwitchesCard } from './Switches';
 import { humanize } from '../_kit/kit';
 
 /** System health — design C-System.dc.html. CEO only. */
@@ -157,6 +158,7 @@ export default function SystemScreen() {
           </div>
         </Card>
       </div>
+      <SwitchesCard />
     </div>
   );
 }

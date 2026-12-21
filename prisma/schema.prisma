@@ -5382,6 +5382,14 @@ model StaffInsuranceMember {
   @@index([staffId])
 }
 
+model RuntimeSwitch {
+  key              String   @id
+  value            String
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
 /// 21 Dec 2026 (owner, "Contact outcomes"): the result of every contact an agent handled (an answered call, a missed
 /// call called back, a WhatsApp chat round, a partner lead). One row per call, per missed call and per chat round; a chat
 /// that continues next day is a new round. Rows are never overwritten by the next contact; a correction keeps what it
