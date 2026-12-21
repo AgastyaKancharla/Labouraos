@@ -112,6 +112,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
+| `CHAT_BUTTON_STALE` | 409 | In-app chat (§24): the tapped button is not on the latest bot message of an open bot chat (tapped twice, an old message, or the chat is with a person or closed). Reload the chat (`GET /me/chat`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
@@ -1824,3 +1825,71 @@ code to his number and a change is used only after the 48-hour wait (`changePend
 joining day (from 10 AM IST, placements confirmed or active). Each once (dedupe key per interview /
 placement and kind); quiet hours, switches and the daily cap apply. Push data carries `interviewId` /
 `placementId`.
+
+## 24. In-app chat: a button bot first, then a person (owner, 21 Dec 2026)
+
+Plan and contract: `docs/plans/app-chat-2026-12-21.md` (button ids, message keys, params, hand-off rules).
+Server: `src/modules/app-chat/`. Every route needs a customer token; `profileId` is one of the caller's own
+profiles (`CustomerProfile.id`, as everywhere else; another account's: `404 PROFILE_NOT_FOUND`). One open
+(not closed) chat per account and profile.
+
+| Route | Body / query | Answer |
+| --- | --- | --- |
+| `GET /me/chat?profileId=` | | `{ conversation, messages, hours }`: the open chat, else the latest closed one, else `null`; its last 100 messages, oldest first; `hours: { from: "10:00", to: "18:00", openNow }` (IST, `APP_CHAT_HOURS`) |
+| `POST /me/chat/start` | `{ profileId, language }` | `200 { conversation, messages }`: the open chat with its last 100 messages, or a new one with `appchat.bot.greeting` and `appchat.bot.menuPrompt` + the main menu. `language`: `en`, `kn`, `hi`, `te`, `ta`, `ml` (anything else: `en`) |
+| `POST /me/chat/tap` | `{ profileId, buttonId }` | `200 { conversation, messages }` (only the new ones: the tap, then the bot's answer). `409 CHAT_BUTTON_STALE` when the button is not on the latest bot message, or the chat is not with the bot |
+| `POST /me/chat/message` | `{ profileId, text, language? }` | `200 { conversation, messages }` (new ones). 1 to 1000 characters (`400 VALIDATION_FAILED`, field `text`). With the bot: after `appchat.bot.askName` / `nameInvalid` it is the new name (`confirmName` with Confirm / Cancel, or `nameInvalid`); otherwise `appchat.bot.notUnderstood` with the main menu. Waiting or with an agent: saved for the agent, no bot answer. No open chat: a new one starts first (its greeting and menu come back too) |
+| `GET /me/chat/updates?profileId=&after=<messageId>` | | `{ conversation, messages }`: the messages after that one (oldest first, at most 100). An unknown id, or one not of this chat: the latest page, as `GET /me/chat`. Poll every 5 s while the chat is open, 30 s otherwise |
+| `POST /me/chat/close` | `{ profileId }` | `200 { conversation, messages }` with `appchat.sys.closedByYou`; nothing open: `{ conversation: null, messages: [] }` |
+
+Shapes:
+```
+Conversation { id, status: 'bot'|'waiting'|'with_agent'|'closed', agentFirstName: string|null, language }
+Message { id, sender: 'customer'|'bot'|'agent'|'system', body: string|null, textKey: string|null,
+          params: Record<string, string|number>|null, buttons: Button[]|null, tappedButtonId: string|null, createdAt }
+Button { id, labelKey: 'appchat.btn.<id>', kind: 'action'|'route'|'confirm'|'cancel', route?: string }
+```
+`agentFirstName` is the assigned agent's first name once the chat was handed to a person. A customer's tap has
+`body: null` and `tappedButtonId` (show `appchat.btn.<id>`). Only the latest bot message's buttons are live.
+A `route` button (id `open_screen`) is opened by the app itself: no `tap` is needed (a tap on it only shows the
+menu again). Routes the server sends: `/verify/registration?profileId=…`, `/verify/business_agreement?profileId=…`,
+`/edit-details?profileId=…`, `/jobs`, `/payments`, `/hiring`, `/first-hire`, `/biz/payments`, `/earnings`, `/referrals`.
+
+**Bot (no AI):** the main menu per kind (job seeker `js_*`, business `biz_*`, partner `ref_*`, then `call_me_back`,
+`report_fraud`, `talk_to_person`); every answer ends with `menu` and `talk_to_person` (and `open_screen` when there
+is a screen to open). Answers read the same data Home and My jobs show. **Change my name** (`js_change_name`,
+`ref_change_name`): asks the name, shows it back with Confirm / Cancel, and Confirm goes through Edit my details
+(§21): `nameChanged` (applied: it matches the ID check, or there is none), `nameSentForCheck` (a pending change for
+a Team Lead), `nameLocked` (then Talk to a person hands off as `locked_detail`). `call_me_back` books the existing
+call-back request (topic `other`) and says `appchat.sys.callbackBooked`. The bot never changes a mobile, UPI or bank
+details (it only opens the screen), never pays, refunds or deletes.
+
+**Hand-off** (`talk_to_person`; after a refund answer it is topic `refund`, after `nameLocked` `locked_detail`;
+`report_fraud` says `appchat.bot.fraud` then hands off as `fraud`): status `waiting`, then `appchat.sys.handoffNow`
+inside the agents' hours (10 AM to 6 PM IST, `APP_CHAT_HOURS`; given at once to a call agent logged in, preferring
+one who speaks the chat's language), else `appchat.sys.handoffLater` (`params: { from, to }`; it is given to an agent
+in the morning). When an agent answers: `appchat.sys.agentJoined { name }` before the agent's first message, status
+`with_agent`, and an inbox item + push `app_chat_reply` ("Laboura replied to your chat", deep link `/chat`) once per
+answered turn. An agent closing it: `appchat.sys.closedByAgent`.
+
+Params: `at` is an ISO time (the app adds `day` and `time` in IST); names ending `Paise` are paise (the app adds
+rupees); `step` is `phone | profile | consent | selfie | payment | idCheck`; `refund` is `none | due | approved | paid |
+rejected` (Home's `with_finance` is `approved`, `not_owed` is `rejected`). A missing value (no area, no business name)
+is an empty string.
+
+**Console (staff, `/app-chat`; call agent, Team Lead, Manager, CEO):** `GET /app-chat/conversations?status=waiting|mine|all`
+→ `{ status, items: [{ id, profileKind, profileCode, displayName, language, status, handoffTopic, handoffAt,
+waitingSince, assignedStaffId, assignedAgentName, lastMessage: { sender, preview, at } | null }] }`;
+`GET /app-chat/unread` → `{ count, unassigned }`; `GET /app-chat/conversations/:id` → `{ conversation: { …the item,
+assignedAt, closedAt, closedByName, createdAt, canReply, canTake }, messages: [{ id, sender, text, body, textKey,
+englishText, tappedButtonId, staffName, createdAt }] }` (`text` is what an agent reads: the typed text, `[Button label]`
+for a tap, or the bot's English); `POST …/:id/take` (call agent; `409 ALREADY_TAKEN`, `409 NOT_WAITING`) → `{ taken }`;
+`POST …/:id/assign { staffId }` (Team Lead own team, Manager own tree, CEO) → `{ assigned, staffCode }`;
+`POST …/:id/reply { text }` (1 to 1000; a call agent only in a chat assigned to him: `403 NOT_YOURS`; `409 CHAT_CLOSED`)
+→ `{ id, createdAt, status }`; `POST …/:id/close` → `{ closed }`. Only chats handed to a person show there. Scoping as
+the WhatsApp inbox: a call agent his own and the waiting ones nobody has; a Team Lead his team's and unassigned ones;
+a Manager his tree's; the CEO all. Another agent's or team's chat is 404. Every write is audited (`app_chat.handoff`,
+`.taken`, `.assigned`, `.replied`, `.closed`; never the text).
+
+**Keeping data:** the chats of a record go when it is anonymised; the nightly retention run deletes the chats of a
+deleted app account and clears typed text and repeated values 12 months after a chat closed.

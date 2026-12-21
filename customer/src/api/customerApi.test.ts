@@ -3,7 +3,7 @@ import { createMemoryStore } from '@/lib/storage';
 import { createApiClient } from './client';
 import { errorText } from './errorText';
 import { ApiError } from './errors';
-import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
+import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
 import { waitFor } from '@testing-library/react-native';
 import { mockLinkToken, mockStepsApi } from '@/verify/mockSteps';
 import { MOCK_OTP, mockCustomerApi } from './mock';
@@ -384,5 +384,68 @@ describe('7 Dec 2026 redesign fields', () => {
     expect(home.idCheckResult).toBe('failed');
     expect(toJourney({ entries: [{ id: 'e', kind: 'offer', at: 'x', interviewType: 'walk' as never }] }).entries[0].interviewType).toBeNull();
     expect(toDetails({ kind: 'job_seeker', values: {}, pending: { name: { requestedAt: '2026-12-07T05:00:00Z' } } }, 'p').pending).toEqual({ name: { requestedAt: '2026-12-07T05:00:00Z' } });
+  });
+});
+
+describe('In-app chat (21 Dec 2026, docs/plans/app-chat-2026-12-21.md)', () => {
+  it('the chat readers are tolerant of missing and odd fields', () => {
+    expect(toChatView(undefined)).toEqual({ conversation: null, messages: [], hours: null });
+    expect(toChatStep(null)).toEqual({ conversation: null, messages: [] });
+    const view = toChatView({
+      conversation: { id: 'c1', status: 'something_new' },
+      messages: [
+        {
+          id: 'm1',
+          sender: 'bot',
+          textKey: 'appchat.bot.menuPrompt',
+          params: { count: 2, name: 'Ravi', nested: { x: 1 }, gone: null },
+          buttons: [
+            { id: 'menu', labelKey: 'appchat.btn.menu', kind: 'action' },
+            { id: 'open_screen', kind: 'route', route: 'https://evil.example' },
+            { id: 'open_screen', kind: 'route', route: '//evil.example/x' },
+            { id: 'open_screen', labelKey: 'appchat.btn.open_screen', kind: 'route', route: '/edit-details' },
+            { kind: 'action' },
+            { id: 'odd', labelKey: 'appchat.btn.odd', kind: 'dance' },
+          ],
+          createdAt: '2026-12-21T05:00:00.000Z',
+        },
+        { id: 'm2', sender: 'robot', body: 'x' },
+        { sender: 'agent', body: 'no id' },
+        { id: 'm3', sender: 'customer', tappedButtonId: 'menu' },
+      ],
+      hours: { from: '10:00', to: '18:00', openNow: true },
+    });
+    expect(view.conversation).toEqual({ id: 'c1', status: 'bot', agentFirstName: null, language: 'en' });
+    expect(view.messages.map((m) => m.id)).toEqual(['m1', 'm3']);
+    expect(view.messages[0].params).toEqual({ count: 2, name: 'Ravi' });
+    expect(view.messages[0].buttons).toEqual([
+      { id: 'menu', labelKey: 'appchat.btn.menu', kind: 'action' },
+      { id: 'open_screen', labelKey: 'appchat.btn.open_screen', kind: 'route', route: '/edit-details' },
+      { id: 'odd', labelKey: 'appchat.btn.odd', kind: 'action' },
+    ]);
+    expect(view.messages[1]).toMatchObject({ sender: 'customer', body: null, textKey: null, params: null, buttons: null, tappedButtonId: 'menu' });
+    expect(view.hours).toEqual({ from: '10:00', to: '18:00', openNow: true });
+    expect(toChatHours({ from: 'ten', to: '18:00' })).toBeNull();
+    expect(toChatStep([{ id: 'm9', sender: 'agent', body: 'Hi' }])).toMatchObject({ conversation: null, messages: [{ id: 'm9', sender: 'agent', body: 'Hi' }] });
+    expect(toChatStep({ conversation: { id: 'c2', status: 'with_agent', agentFirstName: ' Asha ', language: 'kn' }, messages: 'nope' })).toEqual({
+      conversation: { id: 'c2', status: 'with_agent', agentFirstName: 'Asha', language: 'kn' },
+      messages: [],
+    });
+  });
+
+  it('start sends the profile and the app language; updates ask after the last message', async () => {
+    const { api, calls } = live({
+      'POST /me/chat/start': { body: { conversation: { id: 'c1', status: 'bot', agentFirstName: null, language: 'kn' }, messages: [] } },
+      'GET /me/chat/updates': { body: { conversation: null, messages: [{ id: 'm2', sender: 'agent', body: 'Hi', createdAt: '2026-12-21T05:00:00.000Z' }] } },
+      'POST /me/chat/tap': { body: { conversation: null, messages: [] } },
+    });
+    const started = await api.chatStart('p-1', 'kn');
+    expect(started.conversation?.language).toBe('kn');
+    expect(calls[0].body).toEqual({ profileId: 'p-1', language: 'kn' });
+    const step = await api.chatUpdates('p-1', 'm1');
+    expect(new URL(calls[1].url).search).toBe('?profileId=p-1&after=m1');
+    expect(step.messages[0].body).toBe('Hi');
+    await api.chatTap('p-1', 'talk_to_person');
+    expect(calls[2].body).toEqual({ profileId: 'p-1', buttonId: 'talk_to_person' });
   });
 });

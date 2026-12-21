@@ -11,6 +11,7 @@ describe('supportContact', () => {
     expect(supportContact({ SUPPORT_PHONE: ' +91 80 4567-8900 ', SUPPORT_EMAIL: 'help@laboura.com' })).toEqual({
       phone: '+91 80 4567-8900',
       email: 'help@laboura.com',
+      whatsapp: null,
     });
     expect(supportContact({ SUPPORT_PHONE: '18001234567' }).phone).toBe('18001234567');
   });

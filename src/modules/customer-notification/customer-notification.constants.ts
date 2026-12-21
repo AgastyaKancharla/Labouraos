@@ -36,7 +36,7 @@ export interface CustomerEventDefinition {
   /** Who it is for (documentation and tests; recipients come from the caller). */
   audience: readonly CustomerAudience[];
   /** Screen the app opens on tap (customer/src/push/deepLinks.ts maps it). */
-  deepLink: '/home' | '/inbox' | '/settings';
+  deepLink: '/home' | '/inbox' | '/settings' | '/chat';
   /** Placeholders the wording uses; the caller must pass every one. */
   vars: readonly string[];
 }
@@ -93,6 +93,9 @@ export const CUSTOMER_EVENTS = {
   referral_joined: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: ['firstName'] },
   payout_approved: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
   payout_paid: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
+
+  // --- In-app chat (owner, 21 Dec 2026): an agent answered the person's chat (src/modules/app-chat/) ---
+  app_chat_reply: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business', 'referral'], deepLink: '/chat', vars: [] },
 
   // --- Offers and promotions: only with the promotions consent (Q22) ---
   promotion: { category: 'promotions', priority: 'normal', audience: ['job_seeker', 'business', 'referral'], deepLink: '/inbox', vars: [] },

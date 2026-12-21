@@ -53,6 +53,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallCenter', path: 'call-center', title: 'screen.C-CallCenter' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
+  // App chats (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): chats customers start in the Laboura app, after the bot.
+  { id: 'CA21-AppChat', path: 'app-chats', title: 'screen.CA21-AppChat' },
   { id: 'C-FieldOps', path: 'field-ops', title: 'screen.C-FieldOps' },
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },
@@ -138,6 +140,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'T-MissedCalls', path: 'call-center/missed-calls', title: 'screen.T-MissedCalls' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
+  // App chats (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): chats customers start in the Laboura app, after the bot.
+  { id: 'CA21-AppChat', path: 'app-chats', title: 'screen.CA21-AppChat' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
@@ -201,6 +205,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-MissedCalls', path: 'missed-calls', title: 'screen.T-MissedCalls' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
+  // App chats (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): chats customers start in the Laboura app, after the bot.
+  { id: 'CA21-AppChat', path: 'app-chats', title: 'screen.CA21-AppChat' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal; rev 194): the API keeps
   // them to "My team" or "Not assigned" (unowned in his city), masks phone numbers and leaves out every rupee.
@@ -327,6 +333,8 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
   // No design file: the WhatsApp tab (Master Guide rev 202, 21 Nov).
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
+  // App chats (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): chats customers start in the Laboura app, after the bot.
+  { id: 'CA21-AppChat', path: 'app-chats', title: 'screen.CA21-AppChat' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   // No design file: the console lists (Master Guide rev 210, "Call agent console lists, decided 23 Nov").
   // Tapping a row opens CA04-Profile (people/:id), which serves job seekers, businesses and partners.

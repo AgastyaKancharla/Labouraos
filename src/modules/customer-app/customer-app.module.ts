@@ -49,5 +49,7 @@ import { CustomerPartnerService } from './customer-partner.service';
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
     CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService],
+  // In-app chat (owner, 21 Dec 2026): the bot reads Home and My jobs and acts through Edit my details, Call me back and the first hire.
+  exports: [CustomerHomeService, CustomerJourneyService, CustomerProfileDetailsService, CustomerRequestsService, CustomerFirstHireService],
 })
 export class CustomerAppModule {}

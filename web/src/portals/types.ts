@@ -24,6 +24,7 @@ export type BadgeSource =
   | 'payouts-due'
   | 'expenses-to-approve'
   | 'whatsapp-waiting'
+  | 'app-chat-unread'
   | 'my-quality-new';
 
 export interface NavItemDef {

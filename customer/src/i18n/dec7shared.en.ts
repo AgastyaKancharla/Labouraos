@@ -1,7 +1,7 @@
 /** 7 Dec 2026 (app redesign): words shared by every role — "Talk to Laboura" and the Contact sheet. */
 export const dec7sharedEn = {
   'talk.title': 'Talk to Laboura',
-  'talk.sub': 'Our own team picks up — no bots',
+  'talk.sub': 'Our own team is here to help',
   'talk.call': 'Call us',
   'talk.email': 'Email us',
   'talk.emailSub': 'Reply on email',

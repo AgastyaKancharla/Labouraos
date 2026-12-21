@@ -7,6 +7,7 @@ import {
 import { draftExpiryCutoff } from '../registration-draft/registration-draft.rules';
 import { callbackLeadExpiredOr } from '../callback-lead/callback-lead.rules';
 import { WhatsAppRetentionResult, cleanupWhatsAppData, openDisputeSubjects } from '../whatsapp-inbox/whatsapp-retention';
+import { AppChatRetentionResult, cleanupAppChatData } from '../app-chat/app-chat-retention';
 import { BUSINESS_PHOTO_STORAGE, BusinessPhotoStorage } from '../business/storefront-photo.storage';
 import { deleteExpiredOwnerCheckPhotos } from '../business/business-owner-check.service';
 import { IdCheckPhotoService } from '../aadhaar-qr/id-check-photo.service';
@@ -101,6 +102,8 @@ export interface RetentionSummary {
   callbackLeadsDeleted?: number;
   /** WhatsApp message text past its time, anonymised conversations and partner leads (21 Nov). */
   whatsapp?: WhatsAppRetentionResult;
+  /** In-app chat (21 Dec 2026): chats of deleted accounts or anonymised records deleted, old text cleared. */
+  appChat?: AppChatRetentionResult;
 }
 
 export interface RetentionRunOptions {
@@ -169,6 +172,7 @@ export class RetentionService {
       registrationDraftsDeleted: 0,
       callbackLeadsDeleted: 0,
       whatsapp: { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0, appLeadsAnonymised: 0 },
+      appChat: { conversationsDeleted: 0, messagesCleared: 0 },
     };
 
     try {
@@ -206,6 +210,9 @@ export class RetentionService {
       // 9. WhatsApp message text (call-recording rule) and the numbers and names of anonymised or stale leads
       // (18 Dec 2026: with the files agents sent, kept in the agreements store under whatsapp-media/.)
       summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma), (path) => this.agreementStorage.delete(path));
+      // 9b. In-app chat (owner, 21 Dec 2026): chats of deleted app accounts and anonymised records, and old text.
+      // (Older test doubles of the client have no such delegate.)
+      if ((this.prisma as Partial<PrismaService>).appChatConversation) summary.appChat = await cleanupAppChatData(this.prisma, now, dryRun);
     } catch (err: unknown) {
       // A run that fails part-way is recorded too (start, finish, error), like every scheduled job.
       try {
@@ -269,6 +276,10 @@ export class RetentionService {
               referralLeadsAnonymised: summary.whatsapp?.referralLeadsAnonymised ?? 0,
               appLeadsAnonymised: summary.whatsapp?.appLeadsAnonymised ?? 0,
             },
+            appChat: {
+              conversationsDeleted: summary.appChat?.conversationsDeleted ?? 0,
+              messagesCleared: summary.appChat?.messagesCleared ?? 0,
+            },
           },
         },
       });
@@ -318,6 +329,7 @@ export class RetentionService {
       registrationDraftsDeleted: Number(details.registrationDraftsDeleted ?? 0),
       callbackLeadsDeleted: Number(details.callbackLeadsDeleted ?? 0),
       whatsapp: (details.whatsapp as WhatsAppRetentionResult | undefined) ?? { messagesCleared: 0, conversationsAnonymised: 0, referralLeadsAnonymised: 0 },
+      appChat: (details.appChat as AppChatRetentionResult | undefined) ?? { conversationsDeleted: 0, messagesCleared: 0 },
     };
   }
 

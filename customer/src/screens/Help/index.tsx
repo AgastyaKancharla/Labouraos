@@ -62,6 +62,9 @@ const FAQ_BY_KIND: Record<ProfileKind | 'none', Faq[]> = {
   ],
 };
 /**
+ * In-app chat (owner, 21 Dec 2026): "Chat with us" is the first row of the contact card (the bot first, then our
+ * team), shown when there is a profile to chat about.
+ *
  * Contact us (owner, 21 Dec 2026): Help is now called Contact us (same address, /help), with Call us (the
  * toll-free number in SUPPORT_PHONE), Chat on WhatsApp (WHATSAPP_DISPLAY_NUMBER, his ID typed in the first
  * message, the chat lands in the office WhatsApp inbox), Email us and more common questions per role.
@@ -91,6 +94,24 @@ export default function Help() {
       <Screen>
         <Text variant="muted">{t('contactus.intro')}</Text>
         <View style={styles.card} testID="help-contact">
+          {activeProfile ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('appchat.ui.title')}, ${t('appchat.ui.rowSub')}`}
+              onPress={() => router.push(routes.chat)}
+              style={styles.contact}
+              testID="help-chat"
+            >
+              <View style={[styles.contactIcon, styles.chatIcon]}>
+                <Icon name="chat" size={20} color={colors.white} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="bodyStrong">{t('appchat.ui.title')}</Text>
+                <Text variant="muted">{t('appchat.ui.rowSub')}</Text>
+              </View>
+              <Text style={styles.link}>{t('contactus.whatsappWord')}</Text>
+            </Pressable>
+          ) : null}
           {support.phone ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('talk.call')}, ${support.phone}`} onPress={() => openUrl(callUrl(support.phone!))} style={styles.contact} testID="help-call">
               <View style={styles.contactIcon}>
@@ -133,7 +154,7 @@ export default function Help() {
               <Text style={styles.link}>{t('help.writeWord')}</Text>
             </Pressable>
           ) : null}
-          {!support.phone && !support.email && !support.whatsapp ? <Text variant="muted" style={styles.pad}>{t('help.noContact')}</Text> : null}
+          {!activeProfile && !support.phone && !support.email && !support.whatsapp ? <Text variant="muted" style={styles.pad}>{t('help.noContact')}</Text> : null}
         </View>
 
         <View style={styles.card} testID="help-requests-card">
@@ -191,6 +212,7 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: 16, paddingVertical: 10 },
   contact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 64 },
   contactIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.blue100, alignItems: 'center', justifyContent: 'center' },
+  chatIcon: { backgroundColor: colors.blue },
   link: { color: colors.blue, fontFamily: fonts.body700 },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 56 },
   seeAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },

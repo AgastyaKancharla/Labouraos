@@ -86,6 +86,10 @@ describe('push: where a tap goes', () => {
     expect(targetFor({ kind: 'interview_booked' }, 'business').route).toBe(routes.hiring);
     expect(targetFor({ kind: 'payment_confirmed' }, 'job_seeker').route).toBe(routes.payments);
     expect(targetFor({ kind: 'payout_paid' }, 'referral_partner').route).toBe(routes.referrals);
+    // In-app chat (21 Dec 2026): "Laboura replied to your chat" opens the chat.
+    expect(targetFor({ kind: 'app_chat_reply', deepLink: '/chat', profileId: 'p-js' }, 'job_seeker')).toEqual({ route: routes.chat, profileId: 'p-js' });
+    expect(targetFor({ kind: 'app_chat_reply', deepLink: '/home' }).route).toBe(routes.chat);
+    expect(targetFor({ deepLink: '/chat' }).route).toBe(routes.chat);
     expect(targetFor({ kind: 'vacancy_confirmed', vacancyId: 'v-1' }, 'business').route).toBe(routes.vacancyView('v-1'));
     expect(targetFor({ kind: 'promotion' }, 'job_seeker').route).toBe(routes.inbox);
   });

@@ -23,7 +23,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
+  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult, ChatStep, ChatView,
 } from './types';
 import type { BusinessPartnerApi } from './v3b';
 
@@ -145,6 +145,21 @@ export interface CustomerApi extends BusinessPartnerApi {
   payments(profileId: string): Promise<PaymentsView>;
   /** My call-back requests, newest first (Help → My requests). */
   callbackRequests(): Promise<CallbackRequestItem[]>;
+
+  // In-app chat (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): a button bot first, then our team.
+  // `profileId` only picks among my own profiles; the server works out the rest from the sign-in.
+  /** GET /me/chat: the open chat (or none), its last 100 messages and the team's hours. */
+  chat(profileId: string): Promise<ChatView>;
+  /** POST /me/chat/start: the open chat, or a new one with the bot's greeting and menu, in the app's language. */
+  chatStart(profileId: string, language: string): Promise<ChatStep>;
+  /** POST /me/chat/tap: a bot button was tapped (409 CHAT_BUTTON_STALE when it is not on the latest bot message). */
+  chatTap(profileId: string, buttonId: string): Promise<ChatStep>;
+  /** POST /me/chat/message: typed text, 1–1000 characters. */
+  chatMessage(profileId: string, text: string): Promise<ChatStep>;
+  /** GET /me/chat/updates: messages after `after` (a message id; null = all). */
+  chatUpdates(profileId: string, after: string | null): Promise<ChatStep>;
+  /** POST /me/chat/close: I end the chat. */
+  chatClose(profileId: string): Promise<ChatStep>;
 
   // Help and privacy
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;

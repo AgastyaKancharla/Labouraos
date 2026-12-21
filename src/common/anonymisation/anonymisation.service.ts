@@ -295,6 +295,13 @@ export class AnonymisationService {
       changedFields.push('identityVerificationLast4', 'identityVerificationReference');
     }
 
+    // In-app chat (owner, 21 Dec 2026): the person's chats with Laboura (typed text, names the bot repeated)
+    // go with the record; their messages are deleted with them. (Older test doubles of the client have no such delegate.)
+    if ((this.prisma as Partial<PrismaService>).appChatConversation) {
+      const chats = await this.prisma.appChatConversation.deleteMany({ where: { profileKind: subjectType, profileId: id } });
+      if (chats?.count) changedFields.push('appChats');
+    }
+
     // Wipe payout accounts
     await this.prisma.payoutAccount.updateMany({
       where: { ownerType: subjectType, ownerId: id },

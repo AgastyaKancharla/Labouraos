@@ -1,5 +1,6 @@
 import { Linking } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
@@ -55,6 +56,15 @@ describe('Help (app v3)', () => {
     await fireEvent.press(await screen.findByTestId('help-faq-q-faq.js.startQ'));
     expect(screen.getByTestId('help-faq-job_seeker')).toHaveTextContent(/whichever happens last/);
     expect(screen.queryByTestId('help-whatsapp')).toBeNull();
+  });
+
+  it('In-app chat (21 Dec 2026): "Chat with us" is the first way to contact us and opens the chat', async () => {
+    await renderWithApp(<Help />, { api: fakeApi({ callbackRequests: async () => [] }), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    const row = await screen.findByTestId('help-chat');
+    expect(row).toHaveTextContent(/Chat with us/);
+    expect(screen.getByTestId('help-contact')).toHaveTextContent(/^Chat with us/);
+    await fireEvent.press(row);
+    expect(router.push).toHaveBeenCalledWith('/chat');
   });
 
   it('"Problem with this?" opens Help with the Contact sheet on its topic', async () => {

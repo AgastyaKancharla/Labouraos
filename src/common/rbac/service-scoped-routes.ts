@@ -88,6 +88,32 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
     proof: "// callback lead drop: another agent's lead is 404",
   },
+  // ---------------------------------------------------------------- In-app chat, the console's "App chats" (owner, 21 Dec 2026)
+  'AppChatConsoleController.thread': {
+    reason: "A call agent reads only the app chats assigned to him and the waiting ones nobody has; a Team Lead or Manager their team's and the unassigned ones; the CEO all (AppChatConsoleService.visibleWhere); anything else is 404.",
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat thread: another agent's chat is 404",
+  },
+  'AppChatConsoleController.take': {
+    reason: 'Same visibility as the thread (AppChatConsoleService.load), and only a waiting chat nobody has: another agent\'s chat is 404, one taken meanwhile 409 ALREADY_TAKEN.',
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat take: another agent's chat is 404",
+  },
+  'AppChatConsoleController.assign': {
+    reason: "Team Lead, Manager or CEO only, and only a chat in their view (AppChatConsoleService.load): another team's chat is 404.",
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat assign: another team's chat is 404 for a Team Lead",
+  },
+  'AppChatConsoleController.reply': {
+    reason: 'Same visibility as the thread, and a call agent writes only in a chat assigned to him (AppChatConsoleService.assertCanAct): another agent\'s chat is 404, a waiting one he has not taken 403 NOT_YOURS.',
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat reply: another agent's chat is 404",
+  },
+  'AppChatConsoleController.close': {
+    reason: 'Same visibility and write rule as the reply (AppChatConsoleService.load + assertCanAct).',
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat close: another agent's chat is 404",
+  },
   // ---------------------------------------------------------------- WhatsApp conversations and partner leads (rev 202, 21 Nov)
   'WhatsAppInboxController.thread': {
     reason: "A call agent reads only conversations assigned to him; a Team Lead or Manager their team's and the unassigned ones (WhatsAppInboxService.visibleWhere); anything else is 404.",
@@ -912,6 +938,12 @@ export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
     reason: 'ScorecardService.forViewer works out the people from the sign-in (agent: himself; Team Lead: peopleUnder) and refuses a staffId outside them (404), or another agent for an agent (403).',
     test: 'modules/target/scorecard.spec.ts',
     proof: '// Scorecard query:staffId: another team and another agent are refused',
+  },
+  // In-app chat (owner, 21 Dec 2026): a Team Lead or Manager gives an app chat only to an active call agent under them.
+  'AppChatConsoleController.assign body:staffId': {
+    reason: 'AppChatConsoleService.assign accepts only an active call agent, and for a Team Lead or Manager only one under them (peopleUnder); anyone else is 403 before anything changes.',
+    test: 'modules/app-chat/app-chat-console.spec.ts',
+    proof: "// App chat assign body:staffId: a Team Lead cannot hand it to another team's agent (403)",
   },
   // WhatsApp conversations and partner leads (rev 202): a Team Lead hands over only to their own team's call agents.
   'WhatsAppInboxController.assign body:staffId': {
