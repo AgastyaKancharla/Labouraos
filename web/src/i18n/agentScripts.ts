@@ -24,6 +24,14 @@ export const agentScriptsEn = {
   'google.unavailable': 'Google search is not answering. Type the details below.',
   'google.filled': 'Filled from Google — check and correct',
   'google.suggestions': 'Google suggestions',
+  'google.area.label': 'Find the place on Google',
+  'google.area.placeholder': 'Type the area (e.g. Banashankari)',
+  'google.area.help': 'Optional. Pick the place to fill the area, PIN code and map pin. You can still pick the area from the list.',
+  'google.area.noMatch': 'That place is not in our area list yet. Pick the nearest area from the list below.',
+  'google.pref.label': 'Find a work area on Google',
+  'google.pref.help': 'Optional. Pick a place to add it as a preferred work area (up to 3).',
+  'google.pref.added': 'Added to the preferred work areas',
+  'google.pref.full': 'He already has 3 preferred work areas. Remove one first.',
 
   // Job seeker
   'script.js.saved': 'Your details are saved with Laboura. Your ID is {code}.',

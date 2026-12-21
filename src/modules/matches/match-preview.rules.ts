@@ -1,4 +1,5 @@
 import { tradeKey } from '../vacancy/matching.service';
+import { distanceLabel, nearestTravelOrigin, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
 
@@ -50,6 +51,8 @@ export interface PreviewSeeker {
   latitude: number | null;
   longitude: number | null;
   travelDistanceKm: number | null;
+  /** Owner, 21 Dec 2026: centres of his preferred work areas (an area without a centre is left out). */
+  preferredAreas?: PreferredAreaCentre[];
   pincode: string | null;
   locality: string | null;
   dateOfBirth: Date | null;
@@ -95,6 +98,8 @@ export interface Fit {
   /** Salary a little below his ask (within 10%): "ask him". */
   salaryNearMiss: boolean;
   distanceKm: number | null;
+  /** Set when a preferred work area is the nearest place (home otherwise). */
+  distanceFromArea?: string | null;
 }
 
 export function seekerReadiness(s: Pick<PreviewSeeker, 'status' | 'liveOffers'>): SeekerReadiness {
@@ -117,14 +122,6 @@ export function vacancyReadiness(v: Pick<PreviewVacancy, 'status' | 'business'>,
 
 function monthly(amount: number, period: string | null, daysPerMonth: number): number {
   return period === 'daily' ? amount * daysPerMonth : amount;
-}
-
-function km(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const r = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return 2 * r * Math.asin(Math.sqrt(a));
 }
 
 function age(dob: Date, now: Date): number {
@@ -160,12 +157,16 @@ export function previewFit(
 
   // Distance: within his travel distance when both places are known; else the same PIN or area; else "Missing".
   let distanceKm: number | null = null;
-  if (s.latitude !== null && s.longitude !== null && v.latitude !== null && v.longitude !== null) {
-    distanceKm = Math.round(km(s.latitude, s.longitude, v.latitude, v.longitude) * 10) / 10;
+  let distanceFromArea: string | null = null;
+  const origins = travelOrigins(s, s.preferredAreas);
+  const nearest = v.latitude !== null && v.longitude !== null ? nearestTravelOrigin(origins, v.latitude, v.longitude) : null;
+  if (nearest) {
+    distanceKm = Math.round(nearest.distanceKm * 10) / 10;
     if (s.travelDistanceKm !== null) {
       if (distanceKm > s.travelDistanceKm) return null;
     } else missing.push('travel distance');
-    why.push(`${distanceKm} km`);
+    distanceFromArea = nearest.origin.kind === 'preferred' ? nearest.origin.area : null;
+    why.push(distanceLabel(distanceKm, nearest.origin));
   } else if (s.pincode && v.business.pincode && s.pincode === v.business.pincode) {
     why.push('Same PIN code');
   } else if (s.locality && (v.locality ?? v.business.locality) && s.locality.trim().toLowerCase() === (v.locality ?? v.business.locality)!.trim().toLowerCase()) {
@@ -202,7 +203,7 @@ export function previewFit(
     const held = [s.drivingLicenceType, ...s.certificates].filter((x): x is string => !!x).map((x) => x.toLowerCase());
     if (v.licencesRequired.some((l) => !held.includes(l.toLowerCase()))) return null;
   }
-  return { why, missing, salaryNearMiss, distanceKm };
+  return { why, missing, salaryNearMiss, distanceKm, distanceFromArea };
 }
 
 /** Both sides ready: the only pair an agent can book from the tab (through the existing booking). */

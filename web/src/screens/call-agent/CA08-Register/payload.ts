@@ -13,6 +13,9 @@ export interface TradeRow {
   years: string;
 }
 
+/** Owner, 21 Dec 2026: up to 3 preferred work areas (the server refuses a 4th). */
+export const MAX_PREFERRED_AREAS = 3;
+
 export interface JobSeekerForm {
   name: string;
   mobile: string;
@@ -161,7 +164,7 @@ export function profileBody(form: JobSeekerForm): Record<string, unknown> | null
   const body: Record<string, unknown> = {};
   if (!form.whatsappSame && form.whatsapp) body.whatsappPhone = form.whatsapp;
   else if (form.whatsappSame) body.whatsappPhone = form.mobile;
-  if (form.preferredAreas.length) body.preferredLocalities = form.preferredAreas;
+  if (form.preferredAreas.length) body.preferredLocalities = form.preferredAreas.slice(0, MAX_PREFERRED_AREAS);
   if (form.relocate) body.willingToRelocate = true;
   if (form.accommodation) body.needsAccommodation = true;
   if (form.workingNow) body.currentlyWorking = form.workingNow === 'yes';

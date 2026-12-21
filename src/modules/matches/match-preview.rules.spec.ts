@@ -34,6 +34,22 @@ describe('match preview rules', () => {
     expect(previewFit(seeker({ dateOfBirth: new Date('2010-01-01') }), vacancy(), policy, NOW)).toBeNull();
   });
 
+  it('owner, 21 Dec 2026: a vacancy near a preferred work area fits and says which place; far from every place does not', () => {
+    const banashankari = { name: 'Banashankari', latitude: 12.9255, longitude: 77.5468 };
+    // Home is ~7 km from the vacancy; his travel distance is 3 km.
+    const far = { latitude: 12.97, longitude: 77.62, travelDistanceKm: 3 };
+    const near = { latitude: 12.93, longitude: 77.55 };
+    expect(previewFit(seeker(far), vacancy(near), policy, NOW)).toBeNull();
+    const fit = previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy(near), policy, NOW)!;
+    expect(fit.distanceFromArea).toBe('Banashankari');
+    expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(preferred\)$/);
+    expect(fit.distanceKm).toBeLessThan(1);
+    expect(previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy({ latitude: 13.3, longitude: 77.2 }), policy, NOW)).toBeNull();
+    // An area with no centre never counts; no preferred areas is the old result (home, no area named).
+    expect(previewFit(seeker({ ...far, preferredAreas: [{ name: 'Unplaced', latitude: null, longitude: null }] }), vacancy(near), policy, NOW)).toBeNull();
+    expect(previewFit(seeker(), vacancy(), policy, NOW)!.distanceFromArea).toBeNull();
+  });
+
   it('a salary within 10% is a near miss; missing details are listed instead of hiding him', () => {
     expect(previewFit(seeker(), vacancy({ salaryMaxPaise: 14_000_00 }), policy, NOW)!.salaryNearMiss).toBe(true);
     const fit = previewFit(seeker({ latitude: null, longitude: null, pincode: null, locality: null, shiftPreference: null, dateOfBirth: null }), vacancy({ latitude: null }), policy, NOW)!;

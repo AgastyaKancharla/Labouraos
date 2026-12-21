@@ -69,6 +69,8 @@ export const GOOGLE_PLACES_NEARBY_URL = 'https://places.googleapis.com/v1/places
 const GOOGLE_FIELDS = 'id,displayName,formattedAddress,location,addressComponents';
 /** "Find on Google" (20 Dec 2026, owner approved): Places API (New) Autocomplete, then Place Details at the Essentials level only. */
 export const GOOGLE_PLACES_AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
+/** Autocomplete (New) `includedPrimaryTypes` for an area search: at most 5 types from Table B (Google's docs). */
+export const AREA_PRIMARY_TYPES = ['sublocality', 'neighborhood', 'locality'];
 const PLACE_DETAILS_FIELDS = 'id,formattedAddress,location,addressComponents';
 /** Per staff member: autocomplete 40 a minute and 600 a day; place details 10 a minute and 60 a day. */
 export const AUTOCOMPLETE_PER_MINUTE = 40;
@@ -371,7 +373,8 @@ export class MapsLinkService {
    * Autocomplete. Never blocks a registration: no key → `enabled: false`; a Google failure → no suggestions.
    * The typed text is never logged.
    */
-  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown): Promise<PlaceSuggestions> {
+  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown, kind?: unknown): Promise<PlaceSuggestions> {
+    if (kind !== undefined && kind !== null && kind !== 'business' && kind !== 'area') throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_KIND_INVALID', 'kind is business or area');
     const input = typeof text === 'string' ? text.trim() : '';
     if (input.length < 3 || input.length > 120) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_TEXT_INVALID', 'Type 3 to 120 characters');
     if (typeof sessionToken !== 'string' || !UUID.test(sessionToken)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_SESSION_INVALID', 'Send a session token (a UUID)');
@@ -383,6 +386,8 @@ export class MapsLinkService {
       sessionToken,
       includedRegionCodes: ['in'],
       languageCode: 'en',
+      // Owner, 21 Dec 2026: the job seeker's area boxes ask for localities and neighbourhoods, not shops.
+      ...(kind === 'area' ? { includedPrimaryTypes: AREA_PRIMARY_TYPES } : {}),
       locationBias: { rectangle: { low: { latitude: 12.7, longitude: 77.3 }, high: { latitude: 13.25, longitude: 77.95 } } },
     }));
     if (body === undefined) return { enabled: true, suggestions: [], unavailable: true };

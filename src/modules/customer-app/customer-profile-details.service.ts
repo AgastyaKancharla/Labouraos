@@ -15,6 +15,7 @@ import { isHouseholdBusiness } from '../business/business-paths';
 import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { INDIVIDUAL_ROLES } from '../referral/referral.service';
 import { CustomerDetailChangeService, IdentityField, matchesIdCheck } from './customer-detail-change.service';
+import { normalisePreferredAreas } from '../job-seeker/preferred-areas';
 
 /**
  * Why a field cannot be changed in the app (owner, 6 Dec 2026; 7 Dec 2026 for the job seeker and partner):
@@ -45,7 +46,7 @@ type Trade = { trade: string; yearsExperience: number };
 
 export const JOB_SEEKER_DETAIL_FIELDS = [
   'name', 'dateOfBirth', 'gender', 'messageLanguage', 'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm',
-  'trades', 'availableFrom', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages',
+  'preferredLocalities', 'trades', 'availableFrom', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages',
 ] as const;
 const JOB_SEEKER_IDENTITY_FIELDS: IdentityField[] = ['name', 'dateOfBirth', 'gender'];
 const REFERRAL_IDENTITY_FIELDS: IdentityField[] = ['name'];
@@ -241,7 +242,7 @@ export class CustomerProfileDetailsService {
       where: { id },
       select: {
         code: true, name: true, dateOfBirth: true, gender: true, messageLanguage: true, locality: true, pincode: true,
-        latitude: true, longitude: true, travelDistanceKm: true, availableFrom: true, minSalary: true, maxSalary: true,
+        latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, availableFrom: true, minSalary: true, maxSalary: true,
         salaryPeriod: true, shiftPreference: true, jobType: true, paymentReceivedAt: true,
         trades: { select: { trade: true, yearsExperience: true, isPrimary: true, createdAt: true } },
         languages: { where: { speaks: true }, select: { language: true, createdAt: true } },
@@ -268,6 +269,7 @@ export class CustomerProfileDetailsService {
         latitude: row.latitude,
         longitude: row.longitude,
         travelDistanceKm: row.travelDistanceKm,
+        preferredLocalities: row.preferredLocalities,
         trades: sortedTrades.map((t) => ({ trade: t.trade, yearsExperience: t.yearsExperience })),
         availableFrom: dateKey(row.availableFrom),
         minSalary: row.minSalary,
@@ -481,6 +483,8 @@ export class CustomerProfileDetailsService {
       if (typeof km !== 'number' || !Number.isSafeInteger(km) || km <= 0 || km > 500) throw invalid('travelDistanceKm', 'travelDistanceKm must be 1 to 500');
       v.travelDistanceKm = km;
     }
+    // Owner, 21 Dec 2026: up to 3 preferred work areas, editable after paying like the area and PIN code.
+    if (has('preferredLocalities')) v.preferredLocalities = await normalisePreferredAreas(this.prisma, body.preferredLocalities);
     if (has('trades')) v.trades = trades(body.trades);
     if (has('availableFrom')) v.availableFrom = ymd('availableFrom', body.availableFrom);
     const minSalary = has('minSalary') ? paise('minSalary', body.minSalary) : (current.values.minSalary as number);
@@ -521,6 +525,7 @@ export class CustomerProfileDetailsService {
           latitude: pick('latitude', cur.latitude as number | null),
           longitude: pick('longitude', cur.longitude as number | null),
           travelDistanceKm: pick('travelDistanceKm', cur.travelDistanceKm as number | null),
+          preferredLocalities: real.includes('preferredLocalities') ? (v.preferredLocalities as string[]) : undefined,
           availableFrom: real.includes('availableFrom') ? new Date(`${v.availableFrom as string}T00:00:00.000Z`) : undefined,
           minSalary,
           maxSalary,

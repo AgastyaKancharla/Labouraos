@@ -17,7 +17,9 @@ import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, findTrade, tradePickerOptions, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { GoogleBusinessSearch, type GooglePick } from '../_registration/GoogleBusinessSearch';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
+import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, nearestArea } from '../_registration/nearestArea';
 import {
   AlreadyRegistered,
   ChipPicker,
@@ -52,7 +54,7 @@ import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../
 import { useAuth } from '../../../auth/AuthProvider';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
 import { useResumedCallbackLead } from '../_callback/api';
-import { createBody, EMPTY_FORM, hasDriverTrade, profileBody, tradeName, validate, type FieldError, type JobSeekerForm, type TradeRow } from './payload';
+import { createBody, EMPTY_FORM, MAX_PREFERRED_AREAS, hasDriverTrade, profileBody, tradeName, validate, type FieldError, type JobSeekerForm, type TradeRow } from './payload';
 
 /**
  * Register a job seeker — designs CA08-Register, CA08v-Verified,
@@ -147,6 +149,32 @@ export default function RegisterJobSeeker() {
   const noCheck = useUncheckedMobile(form.whatsappSame || !form.whatsapp ? mobile.mobile : form.whatsapp, mobile, (next) => setMobile(next));
 
   const set = <K extends keyof JobSeekerForm>(key: K, value: JobSeekerForm[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [homePickNote, setHomePickNote] = useState(false);
+  const [preferredNote, setPreferredNote] = useState<string | null>(null);
+  /** The area in our list that a Google place stands for: the same name, else the nearest one whose centre is close enough. */
+  const areaOfPick = (pick: GooglePick) => {
+    const areas = options.data?.areas ?? [];
+    return areas.find((a) => a.name.trim().toLowerCase() === pick.name.trim().toLowerCase())
+      ?? nearestArea(areas, pick, options.data?.areaAutoFillMaxMeters ?? DEFAULT_AREA_AUTO_FILL_MAX_METERS);
+  };
+  /** Home area: fills the area (nearest known one), PIN code and map pin; the agent checks them. */
+  const onHomeGooglePick = (pick: GooglePick) => {
+    const area = areaOfPick(pick);
+    setHomePickNote(!area);
+    setForm((f) => ({
+      ...f,
+      place: { area: area?.name ?? '', pincode: pick.address.pincode || area?.pincode || '', latitude: pick.latitude, longitude: pick.longitude },
+    }));
+  };
+  /** A preferred work area: added by its name in our list (at most 3); a place we have no area for asks him to pick one. */
+  const onPreferredGooglePick = (pick: GooglePick) => {
+    const area = areaOfPick(pick);
+    if (!area) return setPreferredNote(t('google.area.noMatch'));
+    if (form.preferredAreas.some((a) => a.toLowerCase() === area.name.toLowerCase())) return setPreferredNote(null);
+    if (form.preferredAreas.length >= MAX_PREFERRED_AREAS) return setPreferredNote(t('google.pref.full'));
+    setPreferredNote(t('google.pref.added'));
+    setForm((f) => ({ ...f, preferredAreas: [...f.preferredAreas, area.name].slice(0, MAX_PREFERRED_AREAS) }));
+  };
   const setTrade = (i: number, patch: Partial<TradeRow>) =>
     setForm((f) => ({ ...f, trades: f.trades.map((row, j) => (j === i ? { ...row, ...patch } : row)) }));
 
@@ -272,19 +300,26 @@ export default function RegisterJobSeeker() {
 
         <fieldset className="sec">
           <SectionHead n={2} title={t(`reg.js.where.${pronoun}`)} />
+          {/* Owner, 21 Dec 2026: the home area has the same Google search as the business form. */}
+          <GoogleBusinessSearch kind="area" onPick={onHomeGooglePick} />
+          {homePickNote && <span className="sub" role="status">{t('google.area.noMatch')}</span>}
           <div className="fg">
             <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
             <SelectField label={t('reg.js.travel')} required value={form.travelKm} onChange={(v) => set('travelKm', v)} options={choiceOptions(t, TRAVEL_KM)} error={err('travelKm')} />
           </div>
+          {/* Owner, 21 Dec 2026: up to 3 preferred work areas; the one "Will travel up to" applies to all. */}
           <ChipPicker
             label={t('reg.js.preferredAreas')}
             values={form.preferredAreas}
             options={(options.data?.areas ?? []).map((a) => ({ value: a.name, label: a.name }))}
-            onChange={(v) => set('preferredAreas', v)}
+            onChange={(v) => set('preferredAreas', v.slice(0, MAX_PREFERRED_AREAS))}
+            max={MAX_PREFERRED_AREAS}
             addLabel={t('reg.js.addArea')}
             onAddNew={async (text) => (await addArea(text)).name}
             addNewLabel={(text) => t('form.select.addArea', { text })}
           />
+          <GoogleBusinessSearch kind="area" labelKey="google.pref" testId="google-preferred-search" onPick={onPreferredGooglePick} />
+          {preferredNote && <span className="sub" role="status">{preferredNote}</span>}
           <div className="fld">
             <span className="reg-label">{t('reg.js.willingTo')}</span>
             <div className="chk">

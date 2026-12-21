@@ -35,10 +35,23 @@ export const SEARCH_DEBOUNCE_MS = 350;
  * and the name, address, PIN code and map pin fill in. Shown only while the server has a Google key (`/health`
  * `googlePlaces`). It never blocks a registration: nothing found or any error shows a small note and the agent types.
  */
-export function GoogleBusinessSearch({ onPick }: { onPick: (pick: GooglePick) => void }) {
+export function GoogleBusinessSearch({
+  onPick,
+  kind = 'business',
+  labelKey,
+  testId,
+}: {
+  onPick: (pick: GooglePick) => void;
+  /** `area` (owner, 21 Dec 2026): the job seeker's area boxes ask Google for localities and neighbourhoods, not shops. */
+  kind?: 'business' | 'area';
+  /** Prefix of the label, placeholder and help texts (`google.area` / `google.pref`); the business form uses `google`. */
+  labelKey?: 'google.area' | 'google.pref';
+  testId?: string;
+}) {
   const t = useT();
   const on = useGooglePlaces();
   const [text, setText] = useState('');
+  const inputId = `google-${kind}-text-${labelKey ?? 'main'}`;
   const [list, setList] = useState<Suggestions['suggestions']>([]);
   const [state, setState] = useState<'idle' | 'searching' | 'none' | 'error' | 'filled'>('idle');
   // One search session: one token for the typing and the pick, a new one after a pick (Google bills a session once).
@@ -53,7 +66,7 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (pick: GooglePick) =>
     const timer = setTimeout(() => {
       setState('searching');
       api
-        .post<Suggestions>('/maps-link/places/autocomplete', { text: typed, sessionToken: token.current })
+        .post<Suggestions>('/maps-link/places/autocomplete', { text: typed, sessionToken: token.current, ...(kind === 'area' ? { kind } : {}) })
         .then((r) => {
           if (run !== latest.current) return;
           setList(r.suggestions);
@@ -66,7 +79,7 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (pick: GooglePick) =>
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, on]);
+  }, [text, on, kind]);
 
   if (!on) return null;
   // Under 3 letters nothing is searched: no suggestions and no note (except the green "filled" one).
@@ -95,12 +108,12 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (pick: GooglePick) =>
   };
 
   return (
-    <div className="fld reg-full" data-testid="google-business-search">
-      <label className="reg-label" htmlFor="google-business-text">
-        {t('google.label')}
+    <div className="fld reg-full" data-testid={testId ?? 'google-business-search'}>
+      <label className="reg-label" htmlFor={inputId}>
+        {t(labelKey === 'google.pref' ? 'google.pref.label' : kind === 'area' ? 'google.area.label' : 'google.label')}
       </label>
-      <input id="google-business-text" type="search" autoComplete="off" value={text} placeholder={t('google.placeholder')} onChange={(e) => setText(e.target.value)} />
-      <span className="sub">{t('google.help')}</span>
+      <input id={inputId} type="search" autoComplete="off" value={text} placeholder={t(kind === 'area' ? 'google.area.placeholder' : 'google.placeholder')} onChange={(e) => setText(e.target.value)} />
+      <span className="sub">{t(labelKey === 'google.pref' ? 'google.pref.help' : kind === 'area' ? 'google.area.help' : 'google.help')}</span>
       {shown.length > 0 && (
         <ul className="reg-suggest" role="listbox" aria-label={t('google.suggestions')}>
           {shown.map((s) => (

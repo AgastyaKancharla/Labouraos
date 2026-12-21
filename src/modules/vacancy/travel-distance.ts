@@ -1,0 +1,97 @@
+/**
+ * Travel distance, in ONE place (owner, 21 Dec 2026, "Preferred work areas"): a job counts as within a job seeker's
+ * travel distance when the vacancy is within `travelDistanceKm` of his HOME pin OR of ANY of his preferred work areas
+ * (each area's centre, `Area.latitude/longitude`; an area without a centre is skipped). The distance shown and sorted
+ * is the smallest of those. With no preferred areas (and for every job seeker saved before this rule) it is exactly the
+ * old home-only rule. Matching, the Matches tab preview and the Laboura Field candidate card all call this.
+ */
+
+import type { PrismaService } from '../../common/prisma/prisma.service';
+import { areaNameKey } from '../area/area.service';
+
+export type TravelOrigin = {
+  kind: 'home' | 'preferred';
+  /** The area's name for a preferred origin; `null` for home. */
+  area: string | null;
+  latitude: number;
+  longitude: number;
+};
+
+export type PreferredAreaCentre = { name: string; latitude: number | null; longitude: number | null };
+
+/** Great-circle distance in km (haversine). */
+export function distanceInKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = radians(lat2 - lat1);
+  const dLon = radians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Home first, then each preferred area that has a centre. */
+export function travelOrigins(
+  home: { latitude: number | null; longitude: number | null },
+  preferredAreas: readonly PreferredAreaCentre[] | null | undefined,
+): TravelOrigin[] {
+  const out: TravelOrigin[] = [];
+  if (home.latitude !== null && home.longitude !== null) {
+    out.push({ kind: 'home', area: null, latitude: home.latitude, longitude: home.longitude });
+  }
+  for (const area of preferredAreas ?? []) {
+    if (area.latitude === null || area.longitude === null) continue;
+    out.push({ kind: 'preferred', area: area.name, latitude: area.latitude, longitude: area.longitude });
+  }
+  return out;
+}
+
+/** The origin closest to the vacancy and its distance (home wins a tie), or null when there is no origin. */
+export function nearestTravelOrigin(
+  origins: readonly TravelOrigin[],
+  vacancyLat: number,
+  vacancyLon: number,
+): { distanceKm: number; origin: TravelOrigin } | null {
+  let best: { distanceKm: number; origin: TravelOrigin } | null = null;
+  for (const origin of origins) {
+    const distanceKm = distanceInKm(origin.latitude, origin.longitude, vacancyLat, vacancyLon);
+    if (best === null || distanceKm < best.distanceKm) best = { distanceKm, origin };
+  }
+  return best;
+}
+
+/** Wording on a card: "3.2 km from Banashankari (preferred)"; home reads "3.2 km". */
+export function distanceLabel(distanceKm: number, origin: TravelOrigin | null): string {
+  return origin?.kind === 'preferred' && origin.area ? `${distanceKm} km from ${origin.area} (preferred)` : `${distanceKm} km`;
+}
+
+/**
+ * The centres of the areas named in `preferredLocalities`, keyed by the area's `nameKey` (one query for everyone passed).
+ * A name that is not in our Area list, or an area without a centre, is simply absent: it is skipped, never an error.
+ */
+export async function loadPreferredAreaCentres(
+  prisma: Pick<PrismaService, 'area'>,
+  seekers: ReadonlyArray<{ preferredLocalities?: readonly string[] | null }>,
+): Promise<Map<string, PreferredAreaCentre>> {
+  const keys = new Set<string>();
+  for (const seeker of seekers) for (const name of seeker.preferredLocalities ?? []) if (name.trim()) keys.add(areaNameKey(name));
+  const out = new Map<string, PreferredAreaCentre>();
+  if (keys.size === 0) return out;
+  const rows = await prisma.area.findMany({
+    where: { nameKey: { in: [...keys] }, latitude: { not: null }, longitude: { not: null } },
+    select: { name: true, nameKey: true, latitude: true, longitude: true },
+  });
+  for (const row of rows) out.set(row.nameKey, { name: row.name, latitude: row.latitude, longitude: row.longitude });
+  return out;
+}
+
+/** The centres of one person's preferred areas, in the order he gave them. */
+export function preferredCentresOf(
+  preferredLocalities: readonly string[] | null | undefined,
+  centres: ReadonlyMap<string, PreferredAreaCentre>,
+): PreferredAreaCentre[] {
+  const out: PreferredAreaCentre[] = [];
+  for (const name of preferredLocalities ?? []) {
+    const centre = centres.get(areaNameKey(name));
+    if (centre) out.push(centre);
+  }
+  return out;
+}

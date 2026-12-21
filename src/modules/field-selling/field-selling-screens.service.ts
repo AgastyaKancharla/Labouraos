@@ -364,8 +364,11 @@ export class FieldSellingScreensService {
       ?? seeker.trades.find((t) => t.isPrimary) ?? seeker.trades[0] ?? null;
     const lat = vacancy.latitude ?? vacancy.business.latitude;
     const lon = vacancy.longitude ?? vacancy.business.longitude;
-    const distanceKm = seeker.latitude !== null && seeker.longitude !== null && lat !== null && lon !== null
-      ? Math.round(kmBetween(seeker.latitude, seeker.longitude, lat, lon)) : null;
+    // Owner, 21 Dec 2026: the matching engine's distance is the smallest from his home or a preferred work area.
+    const distanceKm = job
+      ? Math.round(job.distanceKm)
+      : seeker.latitude !== null && seeker.longitude !== null && lat !== null && lon !== null
+        ? Math.round(kmBetween(seeker.latitude, seeker.longitude, lat, lon)) : null;
     const days = policy.jobSeekerGuaranteeDays;
     // Rev 211: the guarantee day counts from guaranteeStartsAt (paid and ID passed).
     const deadline = seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, days) : null;

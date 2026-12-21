@@ -16,7 +16,14 @@ export const SEARCH_DEBOUNCE_MS = 350;
  * It never blocks a registration: nothing found, no signal or any error shows a small note and the agent types.
  * One session token covers the typing and the pick; a new one starts after a pick.
  */
-export function GoogleBusinessSearch({ onPick }: { onPick: (name: string, chosen: PlaceChosen) => void }) {
+export function GoogleBusinessSearch({ onPick, variant = 'business' }: {
+  onPick: (name: string, chosen: PlaceChosen) => void;
+  /**
+   * `home` and `preferred` (owner, 21 Dec 2026): the job seeker form's area boxes (FA10) search localities and
+   * neighbourhoods, not shops; same routes, limits and session token.
+   */
+  variant?: 'business' | 'home' | 'preferred';
+}) {
   const { t } = useI18n();
   const { places } = useEndpoints();
   const on = useGooglePlaces();
@@ -34,7 +41,7 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (name: string, chosen
     const timer = setTimeout(() => {
       setState('searching');
       places
-        .autocomplete(typed, token.current)
+        .autocomplete(typed, token.current, variant === 'business' ? 'business' : 'area')
         .then((r) => {
           if (run !== latest.current) return;
           setList(r.suggestions);
@@ -47,9 +54,10 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (name: string, chosen
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, on, places]);
+  }, [text, on, places, variant]);
 
   if (!on) return null;
+  const id = variant === 'business' ? 'fa07-google' : `fa10-google-${variant}`;
   // Under 3 letters nothing is searched: no suggestions and no note (except the green "filled" one).
   const short = text.trim().length < 3;
   const shown = short ? [] : list;
@@ -70,26 +78,26 @@ export function GoogleBusinessSearch({ onPick }: { onPick: (name: string, chosen
   };
 
   return (
-    <View style={styles.box} testID="fa07-google">
+    <View style={styles.box} testID={id}>
       <TextField
-        label={t('fa07.google.label')}
+        label={t(variant === 'business' ? 'fa07.google.label' : variant === 'home' ? 'fa10.google.label' : 'fa10.google.prefLabel')}
         value={text}
         onChangeText={setText}
-        placeholder={t('fa07.google.placeholder')}
-        hint={t('fa07.google.help')}
+        placeholder={t(variant === 'business' ? 'fa07.google.placeholder' : 'fa10.google.placeholder')}
+        hint={t(variant === 'business' ? 'fa07.google.help' : variant === 'home' ? 'fa10.google.help' : 'fa10.google.prefHelp')}
         autoCorrect={false}
-        testID="fa07-google-input"
+        testID={`${id}-input`}
       />
       {shown.map((s) => (
-        <Pressable key={s.placeId} accessibilityRole="button" onPress={() => pick(s)} style={styles.option} testID={`fa07-google-option-${s.placeId}`}>
+        <Pressable key={s.placeId} accessibilityRole="button" onPress={() => pick(s)} style={styles.option} testID={`${id}-option-${s.placeId}`}>
           <Text variant="body">{s.name}</Text>
           {s.secondary ? <Text variant="muted">{s.secondary}</Text> : null}
         </Pressable>
       ))}
       {note === 'searching' ? <Text variant="muted">{t('fa07.google.searching')}</Text> : null}
-      {note === 'none' ? <Text variant="muted" testID="fa07-google-note">{t('fa07.google.none')}</Text> : null}
-      {note === 'error' ? <Text variant="muted" testID="fa07-google-note">{t('fa07.google.unavailable')}</Text> : null}
-      {note === 'filled' ? <Text variant="small" color={colors.greenText} testID="fa07-google-note">{t('fa07.google.filled')}</Text> : null}
+      {note === 'none' ? <Text variant="muted" testID={`${id}-note`}>{t('fa07.google.none')}</Text> : null}
+      {note === 'error' ? <Text variant="muted" testID={`${id}-note`}>{t('fa07.google.unavailable')}</Text> : null}
+      {note === 'filled' ? <Text variant="small" color={colors.greenText} testID={`${id}-note`}>{t('fa07.google.filled')}</Text> : null}
     </View>
   );
 }
