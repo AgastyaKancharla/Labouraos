@@ -42,6 +42,8 @@ import { BehindPaceBellsService } from './behind-pace-bells.service';
     LeaderboardService,
     // Scorecard targets everywhere (owner, 21 Dec 2026): other screens read the call agent scorecard from here.
     ScorecardService,
+    // Agent day (21 Dec 2026) counts one agent's chats for one day with the scorecard's own rules.
+    CallScorecardMetricsService,
   ],
 })
 export class TargetModule {}

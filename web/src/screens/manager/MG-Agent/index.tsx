@@ -122,7 +122,7 @@ export default function Agent() {
             </Card>
             )}
             {d && <AgentCalls staffId={d.staff.id} />}
-            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
+            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Agent-Day-One', { staffId: d.staff.id })}>Agent day</ButtonLink>}{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
               <div className="scrollx" style={{ maxHeight: 360, overflowY: 'auto' }}>
                 <table>
                   <thead>

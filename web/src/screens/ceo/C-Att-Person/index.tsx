@@ -143,7 +143,7 @@ export default function AttendancePerson() {
         back={{ to: to(isManager ? 'MG-Attendance' : 'C-Team-Attendance'), label: 'Attendance' }}
         title={`Attendance · ${r?.staff.name ?? '…'}`}
         subtitle="Every late login, production day by day and hours lost, for any person and dates."
-        actions={<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink>}
+        actions={<span style={{ display: 'flex', gap: 8 }}>{(r?.staff.role === 'call_agent' || r?.staff.role === 'field_agent') && <ButtonLink to={to('Agent-Day-One', { staffId })}>Agent day</ButtonLink>}<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink></span>}
       />
       {isManager ? <ManagerAttendanceTabs /> : <AttendanceTabs personId={staffId} />}
       <div className="panel ceo-filters">
