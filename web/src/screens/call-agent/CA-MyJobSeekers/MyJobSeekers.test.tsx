@@ -147,4 +147,18 @@ describe('My job seekers at phone width', () => {
     await userEvent.selectOptions(screen.getByLabelText('Sort'), 'Name A–Z');
     await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('sort')).toBe('name'));
   });
+
+  it('Area filter (21 Dec): the areas of my people with counts; ticking one asks the server for just that area', async () => {
+    const api = mockApi({
+      'GET /call-work/my/job-seekers': listPage(rows()),
+      'GET /call-work/my/job-seekers/areas': { areas: [{ name: 'Bommanahalli', count: 5 }, { name: 'JP Nagar', count: 2 }] },
+    });
+    signInAs('call_agent');
+    renderScreen(<MyJobSeekers />, path);
+    await screen.findByTestId('seeker-row-JS-00101');
+    await userEvent.click(screen.getByRole('button', { name: /Area.*All areas/ }));
+    expect(await screen.findByText('(5)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /JP Nagar/ }));
+    await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('areas')).toBe('JP Nagar'));
+  });
 });
