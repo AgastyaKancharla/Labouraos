@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -78,7 +78,8 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByText('Electrician (4 yrs)')).toBeInTheDocument();
     // Owner, 19 Dec 2026: every detail we took, with his age.
     expect(screen.getByText(/2 Apr 1996 \(30 years\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Age 30 · Male/)).toBeInTheDocument();
+    // Owner, 20 Dec 2026: his age and the other facts that matter are in the facts grid at the top.
+    expect(within(screen.getByTestId('profile-facts')).getByText('30 · Male')).toBeInTheDocument();
     expect(screen.getByText('Helper at Sri Electricals')).toBeInTheDocument();
     expect(screen.getByText('10th · ITI Electrician')).toBeInTheDocument();
     expect(screen.getByText('Needs a place to stay')).toBeInTheDocument();
