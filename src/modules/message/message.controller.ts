@@ -6,6 +6,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { MessagingService } from './messaging.service';
+import { MessageHealthService } from './message-health.service';
 import { Public } from '../../common/rbac/public.decorator';
 import { queryText } from '../../common/http/plain-query';
 
@@ -14,6 +15,7 @@ export class MessageController {
   constructor(
     private readonly messaging: MessagingService,
     private readonly noWhatsApp: NoWhatsAppService,
+    private readonly health: MessageHealthService,
   ) {}
 
   /** "No WhatsApp" on a person's profile (rev 211): call agent console only (call agents read every record). */
@@ -29,6 +31,14 @@ export class MessageController {
   @RequireRoles('call_agent')
   setNoWhatsApp(@Req() req: Request & { user: JwtPayload }, @Body() body: { kind?: unknown; id?: unknown; noWhatsApp?: unknown }) {
     return this.noWhatsApp.set({ id: req.user.sub }, body?.kind, body?.id, body?.noWhatsApp);
+  }
+
+  /** "WhatsApp message health" tile (21 Dec 2026): today's counts of sent and failed WhatsApp messages and the top Meta failure code. Counts only. */
+  @Get('messages/health')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('team_lead', 'manager', 'ceo')
+  messageHealth() {
+    return this.health.today();
   }
 
   @Post('messages/webhook/whatsapp')

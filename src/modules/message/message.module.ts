@@ -6,6 +6,7 @@ import { PrismaModule } from '../../common/prisma/prisma.module';
 import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
+import { MessageHealthService } from './message-health.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
 import { MessageClock } from './message-clock';
 import { MissedCallMessageService } from './missed-call-message.service';
@@ -21,6 +22,7 @@ import { SafeListSmsProvider } from '../../common/safe-recipients/safe-recipient
   controllers: [MessageController, TestOutboxController],
   providers: [
     MessagingService,
+    MessageHealthService,
     NoWhatsAppService,
     MessageClock,
     MissedCallMessageService,
