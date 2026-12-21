@@ -31,11 +31,11 @@ describe('Registration link endpoints for the public pages', () => {
 
   it('shows the locked status until the OTP to his own number is verified', async () => {
     await controller.status('tok');
-    expect(journey.status).toHaveBeenCalledWith('seeker-1', false, { paymentOnLink: true });
+    expect(journey.status).toHaveBeenCalledWith('seeker-1', false, { paymentOnLink: true, selfieIdRequired: true });
     otp.isVerified.mockResolvedValue(true);
     await controller.status('tok', 'req-1');
     expect(otp.isVerified).toHaveBeenCalledWith('req-1', '+919876512345', publicPageOtpPurpose('tok'));
-    expect(journey.status).toHaveBeenLastCalledWith('seeker-1', true, { paymentOnLink: true });
+    expect(journey.status).toHaveBeenLastCalledWith('seeker-1', true, { paymentOnLink: true, selfieIdRequired: true });
   });
 
   it('refuses a wrong code and opens the journey for the right one', async () => {
@@ -44,7 +44,7 @@ describe('Registration link endpoints for the public pages', () => {
     otp.verifyOtp.mockResolvedValue(true);
     otp.isVerified.mockResolvedValue(true);
     await controller.verifyOtp('tok', { requestId: 'req-1', code: '123456' });
-    expect(journey.status).toHaveBeenCalledWith('seeker-1', true, { paymentOnLink: true });
+    expect(journey.status).toHaveBeenCalledWith('seeker-1', true, { paymentOnLink: true, selfieIdRequired: true });
   });
 
   it('a code sent to another number does not open his link', async () => {
