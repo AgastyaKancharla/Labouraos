@@ -6,6 +6,13 @@ import { isCallCentreLink } from '../job-seeker/registration-journey';
 
 export const REGISTRATION_SELFIE_ID_SWITCH = 'registration_selfie_id';
 
+/**
+ * Links the software makes by itself (reminders, nudges, a fresh link after "ask for another ID") copy the kind of the
+ * person's latest link, and make a FREE link when there is none (consent-link.service.ts latestLinkIsRegistrationOnly).
+ * They say nothing about what the person was first sent, so they never decide whether he skips the selfie and ID check.
+ */
+const SOFTWARE_ISSUED_TO = new Set(['whatsapp_nudge', 'another_id_requested', 'steps_left_message', 'details_saved_message', 'payment_received_message', 'id_check_reminder']);
+
 /** A business agreement link sent by the call centre (same rule as isOnboardingOnlyLink in consent-link.service.ts, kept here to avoid an import cycle). */
 function isOnboardingOnlyMetadata(metadata: unknown): boolean {
   return Boolean(metadata && typeof metadata === 'object' && (metadata as { onboardingOnly?: unknown }).onboardingOnly === true);
@@ -113,7 +120,7 @@ export class RegistrationStepsPolicy {
     });
   }
 
-  /** The metadata of each person's latest registration link (revoked ones do not count). */
+  /** The metadata of each person's latest registration link sent by a person (revoked and software-made ones do not count). */
   private async latestLinkMetadata(jobSeekerIds: string[]): Promise<Map<string, unknown>> {
     const links = await this.prisma.publicLink.findMany({
       where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: { in: jobSeekerIds }, revokedAt: null },
@@ -121,7 +128,11 @@ export class RegistrationStepsPolicy {
       select: { subjectId: true, metadata: true },
     });
     const latest = new Map<string, unknown>();
-    for (const link of links) if (!latest.has(link.subjectId)) latest.set(link.subjectId, link.metadata);
+    for (const link of links) {
+      const issuedTo = (link.metadata as { issuedTo?: unknown } | null)?.issuedTo;
+      if (typeof issuedTo === 'string' && SOFTWARE_ISSUED_TO.has(issuedTo)) continue;
+      if (!latest.has(link.subjectId)) latest.set(link.subjectId, link.metadata);
+    }
     return latest;
   }
 }
