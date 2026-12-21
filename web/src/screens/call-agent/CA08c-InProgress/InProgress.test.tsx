@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -246,5 +246,22 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByTestId('paid-waiting-id')).toHaveTextContent('Paid, waiting for ID · Kavya Reddy has paid. The 30 days start when the ID check passes');
     expect(screen.getByText('3 · ID check')).toBeInTheDocument();
     expect(screen.getByText('4 · ₹499 payment')).toBeInTheDocument();
+  });
+
+  it('20 Dec: "What to tell them" shows his ID and the fee and days from Settings, above the steps', async () => {
+    mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': base,
+      'GET /screens/call-registration/options': {
+        city: 'Bengaluru', areas: [],
+        scriptTerms: { activationFeePaise: 61100, placementFeePercent: 15, gstPercent: 0, jobSeekerGuaranteeDays: 41, replacementWindowDays: 60, maxFreeReplacements: 2, noBypassMonths: 12, noBypassPenaltyPercent: 50 },
+      },
+    });
+    signInAs('call_agent');
+    render();
+    const box = await screen.findByTestId('agent-script-box');
+    expect(await within(box).findByText('Your details are saved with Laboura. Your ID is JS-01042.')).toBeInTheDocument();
+    expect(box).toHaveTextContent('You pay ₹611 only when we have found a suitable job for you.');
+    expect(box).toHaveTextContent('within 41 days, or your ₹611 back.');
+    expect(box.compareDocumentPosition(screen.getByTestId('job-seeker-steps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

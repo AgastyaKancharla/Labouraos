@@ -29,6 +29,7 @@ import {
   type ReferralLeadRow,
 } from './api';
 import { ThreadPanel } from './ChatPane';
+import { RegisterPanel, useRegisterPanel } from './RegisterPanel';
 import { Avatar, Ticks } from './Parts';
 import { CHAT_LABELS, LabelFilterChips, LabelTags, type ChatLabel } from './QuickReplies';
 import { isSeniorRole, last4, listTime, recordToCall, waitedText } from './helpers';
@@ -84,6 +85,8 @@ export default function WhatsAppTab() {
   const label: ChatLabel | null = rawLabel && (CHAT_LABELS as readonly string[]).includes(rawLabel) ? (rawLabel as ChatLabel) : null;
   const select = (next: { tab?: Tab; f?: ListFilter; c?: string | null; l?: ChatLabel | null }) => {
     const p = new URLSearchParams(params);
+    // The registration side panel belongs to one open chat: any move to another list or chat closes it.
+    p.delete('reg');
     if (next.l === null) p.delete('l');
     else if (next.l) p.set('l', next.l);
     if (next.tab) p.set('tab', next.tab);
@@ -112,10 +115,12 @@ export default function WhatsAppTab() {
   useLiveEvent('whatsapp_update', () => void client.invalidateQueries({ queryKey: ['whatsapp'] }));
 
   const leads = tab === 'leads';
+  const registerPanel = useRegisterPanel();
+  const registering = Boolean(registerPanel.reg && selected && !leads);
   return (
     <div className="lb-page lb-ca">
       <TopBar icon="callCenter" iconTone="good" title={t('wa.title')} subtitle={t(senior ? 'wa.subSenior' : 'wa.sub')} />
-      <div className={`wa-app${selected && !leads ? ' has-thread' : ''}${leads ? ' leads' : ''}`}>
+      <div className={`wa-app${selected && !leads ? ' has-thread' : ''}${leads ? ' leads' : ''}${registering ? ' has-reg' : ''}`}>
         <div className="card wa-list">
           <div className="wa-list-head">
             {!leads && (
@@ -142,6 +147,7 @@ export default function WhatsAppTab() {
         {!leads && (
           <div className="wa-right">
             {selected ? <ThreadPanel id={selected} onBack={() => select({ c: null })} senior={senior} /> : <div className="card wa-pick"><span className="wa-pick-icon" aria-hidden="true">💬</span><p className="sub">{t('wa.pick')}</p></div>}
+            {registering && selected && registerPanel.reg && <RegisterPanel key={`${selected}:${registerPanel.reg}`} conversationId={selected} kind={registerPanel.reg} onClose={registerPanel.close} />}
           </div>
         )}
       </div>

@@ -39,6 +39,7 @@ import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
 import { simpleLinksEn } from './simpleLinks';
+import { agentScriptsEn } from './agentScripts';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -815,6 +816,7 @@ export const en = {
   ...hitRemovalEn,
   ...noCodeProofOfficeEn,
   ...simpleLinksEn,
+  ...agentScriptsEn,
   ...bizAutoEn,
   ...journeyEn,
   ...profileLayoutEn,

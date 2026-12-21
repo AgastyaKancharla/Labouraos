@@ -425,10 +425,10 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
   // ------------------------------------------------- field-verified access
 
   it('a business a field agent verified at the shop is verified straight away (18 Dec 2026: no Team Lead check); without that proof it waits for a visit', async () => {
-    expect(businessCandidateAccess({ verificationStatus: 'pending_tl_check', fieldVerifiedAt: START })).toEqual({ allowed: true, basis: 'field_verified' });
-    expect(businessCandidateAccess({ verificationStatus: 'pending_visit', fieldVerifiedAt: START }).allowed).toBe(false);
-    expect(businessCandidateAccess({ verificationStatus: 'pending_tl_check', fieldVerifiedAt: START, pausedAt: START }).allowed).toBe(false);
-    expect(businessCandidateAccess({ verificationStatus: 'pending_tl_check' }).allowed).toBe(false);
+    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START })).toEqual({ allowed: true, basis: 'field_verified' });
+    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_visit', fieldVerifiedAt: START }).allowed).toBe(false);
+    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START, pausedAt: START }).allowed).toBe(false);
+    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check' }).allowed).toBe(false);
 
     clock.at = START;
     // Proof at the shop: GPS inside the geofence, live photos, a stored selfie, a map pin.

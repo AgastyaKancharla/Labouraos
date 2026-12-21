@@ -98,11 +98,11 @@ describe('call scripts read their figures from Settings', () => {
     };
 
     await render(GUIDE);
-    expect(await screen.findByText(/50% of their first month’s salary plus 18% GST/)).toBeInTheDocument();
+    expect(await screen.findByText(/Every later hire is 50% of the first month's salary plus 18% GST/)).toBeInTheDocument();
     cleanup();
 
     await render(CHANGED);
-    expect(await screen.findByText(/40% of their first month’s salary plus 12% GST/)).toBeInTheDocument();
-    expect(screen.queryByText(/50% of their first month’s salary plus/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Every later hire is 40% of the first month's salary plus 12% GST/)).toBeInTheDocument();
+    expect(screen.queryByText(/Every later hire is 50% of the first month's salary plus/)).not.toBeInTheDocument();
   });
 });

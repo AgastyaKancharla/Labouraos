@@ -11,7 +11,7 @@ const vacancy = {
 const emptyToday = { updatedAt: '2026-12-20T05:00:00Z', perJob: 3, summary: { jobs: 0, people: 0, paid: 0, notPaid: 0, bookable: 0, jobsWithNobody: 0 }, page: 1, pageSize: 50, total: 0, rows: [], noneFit: [] };
 const seeker = (id: string, code: string, name: string, key: string, label: string, next: string) => ({
   id, code, firstName: name, age: 28, trade: 'Salesman', yearsExperience: 2, area: 'JP Nagar', pincode: '560078',
-  minSalaryPaise: 1000000, maxSalaryPaise: 1200000, salaryPeriod: 'monthly', readiness: { key, label, next }, createdAt: '2026-12-19T08:00:00Z',
+  minSalaryPaise: 1000000, maxSalaryPaise: 1200000, salaryPeriod: 'monthly', paid: key === 'ready', idVerified: key === 'ready', readiness: { key, label, next }, createdAt: '2026-12-19T08:00:00Z',
 });
 
 describe('Matches tab (owner, 19 Dec 2026)', () => {
@@ -31,8 +31,21 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     signInAs('call_agent');
     renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
     expect(await screen.findByText('1 ready to book')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Art of brass/ }));
+    // The vacancy is a card: title, business, area + PIN, salary, shift, readiness, fit counts.
+    const card = screen.getByTestId('match-card');
+    expect(card).toHaveTextContent('Salesman');
+    expect(card).toHaveTextContent('Art of brass');
+    expect(card).toHaveTextContent('JP Nagar 560078');
+    expect(card).toHaveTextContent('₹10,000');
+    expect(card).toHaveTextContent('day shift');
+    expect(card).toHaveTextContent('2 fit');
+    fireEvent.click(screen.getByRole('button', { name: 'See people (2)' }));
     expect(await screen.findByText('Ravi')).toBeInTheDocument();
+    const [ravi, mahesh] = screen.getAllByTestId('match-person');
+    expect(ravi).toHaveTextContent('Paid');
+    expect(ravi).toHaveTextContent('ID ✓');
+    expect(mahesh).toHaveTextContent('Not paid');
+    expect(mahesh).toHaveTextContent('ID left');
     expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
     expect(screen.getByRole('link', { name: 'Send payment link' })).toHaveAttribute('href', '/call-agent/people/JS-00011');
     expect(screen.getByText(/Missing: location/)).toBeInTheDocument();
@@ -48,7 +61,8 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     signInAs('ceo');
     renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
     fireEvent.click(await screen.findByRole('tab', { name: 'By job seeker' }));
-    expect(await screen.findByText('Ravi')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ravi, 28' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See jobs (3)' })).toBeInTheDocument();
   });
 
   describe("Today's matches (owner, 20 Dec 2026)", () => {

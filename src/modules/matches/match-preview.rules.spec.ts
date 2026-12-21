@@ -13,7 +13,7 @@ describe('match preview rules', () => {
   const vacancy = (over: Partial<PreviewVacancy> = {}): PreviewVacancy => ({
     id: 'v', status: 'open', businessId: 'b', tradeSkill: ' cook ', salaryMinPaise: 14_000_00, salaryMaxPaise: 18_000_00, salaryPeriod: 'monthly',
     latitude: 12.91, longitude: 77.59, locality: null, ageMin: null, ageMax: null, genderRequirement: null, languagesRequired: [], licencesRequired: [],
-    shift: 'day', business: { verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, pincode: '560078', locality: 'JP Nagar' }, ...over,
+    shift: 'day', business: { verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, firstHirePlan: 'starter', pincode: '560078', locality: 'JP Nagar' }, ...over,
   });
 
   it('fits on trade, salary, distance and shift, and says why', () => {

@@ -115,6 +115,10 @@ type BusinessForStep = {
   suspendedUntil: Date | null;
   inPersonOnboardedAt: Date | null;
   fieldVerifiedAt?: Date | null;
+  firstHireRequired?: boolean | null;
+  firstHirePaidAt?: Date | null;
+  /** 20 Dec 2026: on "full_at_selection" the ₹499 is not asked before candidates (upfrontFirstHireDue). */
+  firstHirePlan: string | null | undefined;
   vacancies: Array<{ id: string; status: string }>;
 };
 
@@ -318,7 +322,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true,
         suspendedAt: true, suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, accountAgentId: true, leadCreatedByStaffId: true,
-        firstHireRequired: true, firstHirePaidAt: true,
+        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
         createdAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
@@ -802,7 +806,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true, suspendedAt: true,
         suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, leadChannel: true, accountAgentId: true,
-        firstHireRequired: true, firstHirePaidAt: true, journeyStartedAt: true, journeyDoneAt: true,
+        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, journeyStartedAt: true, journeyDoneAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
           orderBy: { createdAt: 'asc' },

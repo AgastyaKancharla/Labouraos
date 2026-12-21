@@ -13,6 +13,7 @@ import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionsDrawer } from './ActionsDrawer';
 import { fetchOlderMessages, sendTyping, useConversationAction, useMarkRead, useRetryMessage, useThread, type BotDetails, type Thread, type ThreadMessage } from './api';
+import { useRegisterPanel } from './RegisterPanel';
 import { MediaPreview } from './MediaPreview';
 import { AttachPreview } from './AttachPreview';
 import { VoiceRecorder, canRecordVoice } from './VoiceRecorder';
@@ -176,6 +177,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const [text, setText] = useState('');
   const [template, setTemplate] = useState('');
   const [drawer, setDrawer] = useState(false);
+  const registerPanel = useRegisterPanel();
   const [older, setOlder] = useState<ThreadMessage[]>([]);
   const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -454,6 +456,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
           <Button variant="primary" className="lb-ca-small" loading={take.isPending} onClick={() => take.mutate({}, { onSuccess: () => toast.success(t('wa.taken')), onError: fail })}>
             {t('wa.take')}
           </Button>
+        )}
+        {!c.person && c.canAct && !senior && c.status === 'open' && (
+          <>
+            <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'job' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'job'} onClick={() => registerPanel.open('job')}>
+              {t('wa.registerAsJob')}
+            </button>
+            <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'business' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'business'} onClick={() => registerPanel.open('business')}>
+              {t('wa.registerAsBusiness')}
+            </button>
+          </>
         )}
         <button type="button" className={`wa-actions-btn wa-search-btn${searchOpen ? ' on' : ''}`} aria-label={t('wa.search.open')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
           <span aria-hidden="true">🔍</span>
