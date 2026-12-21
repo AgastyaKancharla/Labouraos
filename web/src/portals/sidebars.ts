@@ -188,7 +188,6 @@ export const teamLeadSidebar: SidebarConfig = {
       items: [
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
-        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
       ],
     },
     {
