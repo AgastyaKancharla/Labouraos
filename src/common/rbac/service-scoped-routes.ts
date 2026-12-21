@@ -695,6 +695,13 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)',
   },
 
+  // ---------------------------------------------------------------- Agent day (21 Dec 2026)
+  'StaffDayController.day': {
+    reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
+    test: 'modules/staff-day/staff-day.e2e.spec.ts',
+    proof: "// agent day: another team's agent is 404 for a Team Lead",
+  },
+
   // ---------------------------------------------------------------- Team Lead portal
   'TeamLeadController.agent': {
     reason: "Only an agent in the Team Lead's own team; others are 404.",
