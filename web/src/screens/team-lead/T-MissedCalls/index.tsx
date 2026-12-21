@@ -54,6 +54,10 @@ const REASON: Record<string, string> = {
   manual: 'given by hand',
   handover: 'leave handover',
   no_show: 'not logged in',
+  // 17-20 Dec 2026: the hand-out reasons the software gives now (they showed as blank).
+  in_turn: 'in turn',
+  morning_share: 'morning share',
+  in_turn_nobody_logged_in: 'in turn (nobody was logged in)',
 };
 
 const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business: 'Business', referral: 'Partner' };
@@ -119,7 +123,7 @@ export default function TeamLeadMissedCalls() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'My team' }}
+        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'Today' }}
         title="Missed calls"
         subtitle={`Calls nobody answered. The software gives each one out; aim for the first call back within ${target} minutes.`}
       />

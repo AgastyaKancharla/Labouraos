@@ -58,6 +58,11 @@ export function outboxSubjectOf(conversation: Pick<WhatsAppConversation, 'id' | 
 }
 /** Team Lead bell after 15 working minutes unanswered; the Manager after 2 hours (rev 202). */
 export const TEAM_LEAD_ALERT_SECONDS = 15 * 60;
+/**
+ * Team Lead redesign (owner, 21 Dec 2026): a chat shows RED on the Team Lead's screen once it has waited 5 working
+ * minutes (the scorecard's metric 7). The Team Lead's bell stays at 15 minutes (`TEAM_LEAD_ALERT_SECONDS`).
+ */
+export const SCREEN_RED_SECONDS = 5 * 60;
 export const MANAGER_ALERT_SECONDS = 2 * 60 * 60;
 /** The off-shift reply goes at most once in this time per conversation. */
 export const AUTO_REPLY_GAP_MS = 12 * 60 * 60 * 1000;
@@ -817,6 +822,47 @@ export class WhatsAppInboxService {
    * CEO and so sit in no Manager's tree: he sees and hands over their chats like the CEO
    * (owner decision 1 Dec, WhatsApp inbox only).
    */
+  /**
+   * Team Lead redesign (owner, 21 Dec 2026): what this morning's share-out did, for the "Overnight" line: how many
+   * waiting chats and missed calls each agent in scope was given today (`assignmentReason = 'morning_share'`).
+   * Counts and names only.
+   */
+  async morningShareToday(team: string[] | null, now: Date): Promise<{ chats: number; missedCalls: number; byAgent: Array<{ id: string; name: string; chats: number; missedCalls: number }> }> {
+    const dayStart = istDayStart(now);
+    const scope = team ? { in: team } : { not: null };
+    const [chats, calls] = await Promise.all([
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart }, assignedStaffId: scope }, _count: { _all: true } }),
+      this.prisma.callbackTask.groupBy({ by: ['assignedToStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart }, assignedToStaffId: scope }, _count: { _all: true } }),
+    ]);
+    const ids = [...new Set([...chats.map((c) => c.assignedStaffId), ...calls.map((c) => c.assignedToStaffId)].filter((id): id is string => Boolean(id)))];
+    const names = ids.length ? await this.prisma.staff.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : [];
+    const byAgent = names.map((n) => ({
+      id: n.id,
+      name: n.name,
+      chats: chats.find((c) => c.assignedStaffId === n.id)?._count._all ?? 0,
+      missedCalls: calls.find((c) => c.assignedToStaffId === n.id)?._count._all ?? 0,
+    }));
+    return { chats: byAgent.reduce((t, a) => t + a.chats, 0), missedCalls: byAgent.reduce((t, a) => t + a.missedCalls, 0), byAgent };
+  }
+
+  /**
+   * Team Lead redesign (owner, 21 Dec 2026): the open chats waiting for an answer in a senior's scope (own team +
+   * nobody's), oldest first, for the Today page. A lean read (one query + names), safe to poll; the caller works
+   * out the 5 working minutes with the scorecard's office-time rule.
+   */
+  async waitingChats(actor: InboxActor): Promise<Array<{ id: string; name: string; waitingSince: Date; assignedStaffId: string | null; assignedAt: Date | null }>> {
+    if (!OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
+    const where = await this.visibleWhere(actor);
+    const rows = await this.prisma.whatsAppConversation.findMany({
+      where: { AND: [{ status: 'open', waitingSince: { not: null } }, where] },
+      orderBy: { waitingSince: 'asc' },
+      take: 200,
+    });
+    const out = [];
+    for (const r of rows) out.push({ id: r.id, name: await this.displayName(r), waitingSince: r.waitingSince!, assignedStaffId: r.assignedStaffId, assignedAt: r.assignedAt });
+    return out;
+  }
+
   private async teamIds(actor: InboxActor): Promise<string[] | null> {
     if (actor.role === 'ceo') return null;
     const team = [actor.id, ...(await this.scope.peopleUnder(actor.id))];
@@ -2003,6 +2049,7 @@ export class WhatsAppInboxService {
         id: r.id,
         name: await this.displayName(r),
         waitingWorkMinutes: Math.floor(r.waitingWorkSeconds / 60),
+        over5: r.waitingWorkSeconds >= SCREEN_RED_SECONDS,
         waitingSince: r.waitingSince!.toISOString(),
         assignedTo: staff.find((s) => s.id === r.assignedStaffId) ?? (r.assignedStaffId ? { id: r.assignedStaffId, code: '', name: '' } : null),
       });
@@ -2010,7 +2057,10 @@ export class WhatsAppInboxService {
     return {
       open: rows.length,
       waiting: waiting.length,
+      /** Red on the Team Lead's screen: waited 5 working minutes or more (the bell still rings at 15). */
+      waitingOver5: waiting.filter((r) => r.waitingWorkSeconds >= SCREEN_RED_SECONDS).length,
       waitingOver15: waiting.filter((r) => r.waitingWorkSeconds >= TEAM_LEAD_ALERT_SECONDS).length,
+      morningShare: await this.morningShareToday(team, now),
       unassigned: rows.filter((r) => !r.assignedStaffId).length,
       closedLast24h: closedToday,
       referralLeadsOpen: leadsOpen,

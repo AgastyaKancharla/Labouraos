@@ -1314,6 +1314,7 @@ model Staff {
   teamPlans                     TeamPlan[]              @relation("TeamPlanTeam")
   teamPlansSet                  TeamPlan[]              @relation("TeamPlanSetBy")
   weeklyReports                 WeeklyReport[]          @relation("WeeklyReportOwner")
+  teamLeadDayReports            TeamLeadDayReport[]     @relation("DayReportTeamLead")
   /// Languages this person speaks with customers (kn, hi, en, ta, te, ml, mr, bn, or, ur…),
   /// used to give app sign-up help tasks to someone who speaks the person's language
   /// (customer app proposal 4.3, C5). Empty until set on the staff record.
@@ -3007,6 +3008,33 @@ model PasswordResetRequest {
 /// Coaching notes and written warnings about a staff member (Manager portal,
 /// MG-Agent and MG-TL). Seen by the person's Team Lead, Managers above them
 /// and the CEO. Only a Manager or the CEO gives a written warning.
+/// Team Lead redesign (owner, 21 Dec 2026): the Team Lead's end-of-day note to the Manager, three short boxes
+/// (went well / stuck / need from you), one per Team Lead per IST day, editable until it is sent (before 6:30 PM).
+/// The three texts are free text: they are never copied into the audit log (ids, the date and field names only).
+/// `counts` is a snapshot of the day's numbers when it was sent: counts and points only, never money.
+model TeamLeadDayReport {
+  id              String    @id @default(uuid())
+  /// The Team Lead who wrote it.
+  staffId         String
+  teamLead        Staff     @relation("DayReportTeamLead", fields: [staffId], references: [id], onDelete: Cascade)
+  /// IST calendar date. Stored as a date, not a timestamp.
+  date            DateTime  @db.Date
+  wentWell        String    @default("")
+  stuck           String    @default("")
+  needFromManager String    @default("")
+  counts          Json?
+  /// The Manager it went to (the Team Lead's Manager when it was sent).
+  sentToStaffId   String?
+  sentAt          DateTime?
+  /// Sent after 6:30 PM IST.
+  sentLate        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([staffId, date])
+  @@index([sentToStaffId, date])
+}
+
 model StaffCoachingNote {
   id                 String   @id @default(uuid())
   staffId            String

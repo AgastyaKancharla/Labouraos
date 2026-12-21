@@ -35,7 +35,7 @@ import type { Comparison } from '../aadhaar-qr/partly-verified';
 const DAY_MS = 24 * 3600 * 1000;
 const HOUR_MS = 3600 * 1000;
 const VISIT_FLAG_KINDS = ['visit_far_from_pin', 'visit_short', 'visits_too_far_apart', 'visit_photo_reused', 'visit_gps_suspect', 'visits_no_onboarding', 'visit_flagged'];
-const STUCK_STATUSES: Record<string, string> = {
+export const STUCK_STATUSES: Record<string, string> = {
   lead: "Didn't finish the consent step",
   consented: 'Stopped before the ID check or payment',
   pending_activation: 'Stopped at payment',

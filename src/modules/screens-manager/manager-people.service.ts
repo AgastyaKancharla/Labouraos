@@ -274,7 +274,24 @@ export class ManagerPeopleService {
         })),
       },
       notes,
+      // Team Lead redesign (owner, 21 Dec 2026): the Team Lead's end-of-day notes, sent ones only, newest first.
+      dayNotes: await this.dayNotes(lead.id),
     };
+  }
+
+  /** The last 14 end-of-day notes this Team Lead sent (the caller has already checked the Team Lead is in the Manager's tree). */
+  private async dayNotes(leadId: string) {
+    const rows = await this.prisma.teamLeadDayReport.findMany({ where: { staffId: leadId, sentAt: { not: null } }, orderBy: { date: 'desc' }, take: 14 });
+    return rows.map((r) => ({
+      id: r.id,
+      date: r.date.toISOString().slice(0, 10),
+      wentWell: r.wentWell,
+      stuck: r.stuck,
+      needFromManager: r.needFromManager,
+      sentAt: r.sentAt!.toISOString(),
+      sentLate: r.sentLate,
+      counts: r.counts,
+    }));
   }
 
   /** MG-Agents: every call and field agent in the tree, with their main target, attendance, leave and flags. */

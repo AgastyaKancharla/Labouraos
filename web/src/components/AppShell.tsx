@@ -169,7 +169,11 @@ function Sidebar({
               .map((item) => {
                 const to = screenPath(portal, item.screen);
                 const alsoActive = (item.alsoActiveFor ?? []).some((id) => {
-                  const other = screenPath(portal, id);
+                  // A screen with a parameter (agents/:id) lights the item for every address under its fixed part.
+                  const def = portal.screens.find((s) => s.id === id);
+                  if (!def) return false;
+                  const fixed = def.path.split('/:')[0];
+                  const other = fixed ? `${portal.root}/${fixed}` : portal.root;
                   return pathname === other || pathname.startsWith(`${other}/`);
                 });
                 const count = item.badge
@@ -206,6 +210,15 @@ function Sidebar({
           </div>
         ))}
       </nav>
+      {portal.sidebar.personal && (
+        <nav aria-label={t("common.myPages")} className="lb-sidebar__personal">
+          {portal.sidebar.personal.map((item) => (
+            <NavLink key={item.screen} to={screenPath(portal, item.screen)} onClick={onNavigate} className={({ isActive }) => (isActive ? "lb-sidebar__plink active" : "lb-sidebar__plink")}>
+              {t(item.label)}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {staff && (
         <div className="lb-sidebar__me">
           <div className="lb-avatar" aria-hidden="true">
@@ -267,6 +280,40 @@ function MobileBellInner({ portal }: { portal: PortalDef }) {
   );
 }
 
+/**
+ * Team Lead redesign (owner, 21 Dec 2026; the owner works from a phone): the bottom bar of a portal that has one.
+ * Shown only at phone width (CSS); the last button opens the full menu.
+ */
+function BottomBar({ portal, onMore, moreOpen }: { portal: PortalDef; onMore: () => void; moreOpen: boolean }) {
+  const t = useT();
+  const items = portal.sidebar?.bottomBar;
+  const counts = useNavBadgeCounts(portal.sidebar);
+  if (!items) return null;
+  return (
+    <nav className="lb-bottombar" aria-label={t("common.quickNav")} data-testid="bottom-bar">
+      {items.map((item) => {
+        const to = screenPath(portal, item.screen);
+        const count = item.badge ? counts[item.badge] : undefined;
+        return (
+          <NavLink key={item.screen} to={to} end={to === portal.root} className={({ isActive }) => (isActive ? "lb-bottombar__item active" : "lb-bottombar__item")}>
+            <span className="lb-bottombar__icon">
+              <NavIcon name={item.icon} />
+              {count !== undefined && count > 0 && <span className="lb-bottombar__count">{count > 99 ? "99+" : count}</span>}
+            </span>
+            <span>{t(item.label)}</span>
+          </NavLink>
+        );
+      })}
+      <button type="button" className="lb-bottombar__item" aria-expanded={moreOpen} aria-controls="lb-sidebar" onClick={onMore}>
+        <span className="lb-bottombar__icon">
+          <UiIcon name="menu" size={18} />
+        </span>
+        <span>{t("nav.more")}</span>
+      </button>
+    </nav>
+  );
+}
+
 function PortalShell({
   portal,
   children,
@@ -293,7 +340,7 @@ function PortalShell({
   }, [open]);
 
   return (
-    <div className="portal lb-shell">
+    <div className={portal.sidebar?.bottomBar ? "portal lb-shell lb-shell--bottombar" : "portal lb-shell"}>
       <SkipLink />
       <div className="lb-mobilebar">
         <button
@@ -340,6 +387,7 @@ function PortalShell({
           {children}
         </div>
       </main>
+      <BottomBar portal={portal} onMore={() => setOpen((o) => !o)} moreOpen={open} />
     </div>
   );
 }
