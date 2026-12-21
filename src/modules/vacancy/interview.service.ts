@@ -38,7 +38,8 @@ import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePho
 import { BusinessVerificationService } from '../business/business-verification.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { PlacementService } from '../placement/placement.service';
-import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, NOT_FIELD_CHECKED_WARNING, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { resolveFollowUpAgent } from './interview-follow-up-agent';
 import { sameIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
@@ -88,6 +89,13 @@ interface BookInterviewDto {
    * phone or laboura_office. Absent means at the workplace (as before).
    */
   interviewType?: string;
+  /**
+   * 21 Dec 2026 (owner, decision 7): a Team Lead, Manager or the CEO books for one of their agents. That agent is the one who
+   * follows up (proposedByStaffId: credit, follow-up calls, reminders); the audit row names the senior who typed it.
+   */
+  onBehalfOfStaffId?: string;
+  /** 21 Dec 2026 (owner, decision 8): the person booking ticked "I know this shop is not field-checked yet". */
+  acknowledgeNotFieldChecked?: boolean;
 }
 
 /** Interview types that do not take the candidate to the workplace. */
@@ -269,12 +277,23 @@ export class InterviewService {
       throw new BadRequestException('An interview can only be booked once the contact person confirms the vacancy');
     }
     if (isVacancyWaitingForTeamLead(vacancy.status)) throw new BadRequestException(VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE);
-    const businessAccess = businessCandidateAccess(vacancy.business);
+    // Owner, 21 Dec 2026 (decision 8): a shop that paid but is not field-checked can be booked, with a warning and a tick.
+    const businessAccess = businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked: true });
     if (!businessAccess.allowed) {
       throw new BadRequestException(businessAccessMessage(businessAccess, 'The business must be verified before an interview can be booked'));
     }
+    const notFieldChecked = businessAccess.basis === 'paid_not_field_checked';
+    if (notFieldChecked && dto.acknowledgeNotFieldChecked !== true) {
+      throw codedError(HttpStatus.BAD_REQUEST, 'NOT_FIELD_CHECKED_CONFIRM_REQUIRED', NOT_FIELD_CHECKED_WARNING);
+    }
+    // The agent who follows up: the one a senior picked (in scope, checked here), else the person booking.
+    const followUp = await resolveFollowUpAgent(this.prisma, actor, dto.onBehalfOfStaffId);
+    const proposer = followUp ?? actor;
     if (actor.role === 'field_agent' && vacancy.business.accountAgentId !== actor.id) {
       throw new ForbiddenException('Field agents may only book interviews for their account businesses');
+    }
+    if (followUp?.role === 'field_agent' && vacancy.business.accountAgentId !== followUp.id) {
+      throw new BadRequestException('A field agent can follow up only the businesses he is the account agent of');
     }
     if (vacancy.business.runsFromHome) {
       const earlier = await this.prisma.interview.count({
@@ -366,7 +385,7 @@ export class InterviewService {
           vacancyInterviewSlotId: currentSlot.id,
           slotStartsAt: currentSlot.startsAt,
           slotEndsAt: currentSlot.endsAt,
-          proposedByStaffId: actor.id,
+          proposedByStaffId: proposer.id,
           proposedAt: now,
           suitabilitySnapshot: {
             trade: { vacancy: vacancy.tradeSkill, matched: match.card.trade },
@@ -462,7 +481,7 @@ export class InterviewService {
           businessId: vacancy.businessId,
           vacancyId: vacancy.id,
           jobSeekerId: seeker.id,
-          shownByStaffId: actor.id,
+          shownByStaffId: proposer.id,
           shownAt: now,
           rank: match.rank,
           score: match.score,
@@ -489,6 +508,30 @@ export class InterviewService {
       changedFields: ['status', 'vacancyId', 'businessId', 'jobSeekerId', 'vacancyInterviewSlotId'],
       reason: 'Suitable candidate offered an interview slot',
     });
+    if (followUp) {
+      await this.auditService.log({
+        action: 'interview.booked_for_agent',
+        entityType: 'Interview',
+        entityCode: created.interview.code,
+        actorId: actor.id,
+        city: vacancy.city,
+        after: { bookedBy: actor.id, bookedByRole: actor.role, followUpAgentId: followUp.id },
+        changedFields: ['proposedByStaffId'],
+        reason: `Booked by ${actor.role} for ${followUp.name} (${followUp.code}), who follows up`,
+      });
+    }
+    if (notFieldChecked) {
+      await this.auditService.log({
+        action: 'interview.booked_not_field_checked',
+        entityType: 'Interview',
+        entityCode: created.interview.code,
+        actorId: actor.id,
+        city: vacancy.city,
+        after: { businessId: vacancy.businessId, verificationStatus: vacancy.business.verificationStatus ?? null, acknowledged: true },
+        changedFields: ['businessId'],
+        reason: 'Booked at a shop that paid the ₹499 but is not field-checked yet; the warning was confirmed',
+      });
+    }
     // Customer app notification (Agent C): an urgent push on top of the offer's call, SMS and
     // WhatsApp. The offer, its 48-hour clock and every hit rule are unchanged; never a contact attempt.
     await this.customerNotifications?.interviewOffered(created.interview.id);
@@ -1807,10 +1850,10 @@ export class InterviewService {
   }
 
   private async findMatchingCandidate(vacancyId: string, jobSeekerId: string) {
-    const firstPage = await this.matchingService.match(vacancyId, { page: 1 });
+    const firstPage = await this.matchingService.match(vacancyId, { page: 1, allowPaidNotFieldChecked: true });
     const pageCount = Math.ceil(firstPage.total / firstPage.pageSize);
     for (let page = 1; page <= pageCount; page += 1) {
-      const result = page === 1 ? firstPage : await this.matchingService.match(vacancyId, { page });
+      const result = page === 1 ? firstPage : await this.matchingService.match(vacancyId, { page, allowPaidNotFieldChecked: true });
       const index = result.matches.findIndex((row) => row.jobSeekerId === jobSeekerId);
       if (index >= 0) {
         const match = result.matches[index] as MatchForBooking;

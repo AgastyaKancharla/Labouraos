@@ -9,6 +9,8 @@ import { formatINR } from '../../../lib/format/money';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import './matches.css';
 import { TodaysMatches } from './TodaysMatches';
+import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { NeedsAction, useNeedsActionCount } from './NeedsAction';
 
 /**
  * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
@@ -16,7 +18,7 @@ import { TodaysMatches } from './TodaysMatches';
  * vacancy is in it; each side has a coloured label saying what is still needed and the next step. Only "Ready + Ready"
  * can be booked, through the usual booking. The server decides who sees which records (GET /matches/...).
  */
-type View = 'vacancies' | 'job-seekers';
+type View = 'vacancies' | 'job-seekers' | 'needs-action';
 type Readiness = { key: string; label: string; next: string };
 interface Fit {
   why: string[];
@@ -40,6 +42,8 @@ interface VacancyCard {
   shiftEndTime?: string | null;
   openings: number;
   readiness: Readiness;
+  /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
+  notFieldChecked?: boolean;
 }
 interface SeekerCard {
   id: string;
@@ -106,9 +110,12 @@ export default function Matches() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const filters = { trade: trade.trim() || undefined, area: area.trim() || undefined, readiness: readyOnly ? 'ready' : undefined, showPast: showPast ? 'true' : undefined };
+  const needsCount = useNeedsActionCount();
+  const listView = view === 'needs-action' ? 'vacancies' : view;
   const list = useQuery({
-    queryKey: ['matches', view, filters, page],
-    queryFn: () => api.get<Page<VacancyCard | SeekerCard>>(`/matches/${view}${qs({ ...filters, page: String(page) })}`),
+    queryKey: ['matches', listView, filters, page],
+    queryFn: () => api.get<Page<VacancyCard | SeekerCard>>(`/matches/${listView}${qs({ ...filters, page: String(page) })}`),
+    enabled: view !== 'needs-action',
   });
   const switchTo = (next: View) => {
     setView(next);
@@ -131,6 +138,9 @@ export default function Matches() {
           <button type="button" role="tab" aria-selected={view === 'job-seekers'} className={view === 'job-seekers' ? 'on' : ''} onClick={() => switchTo('job-seekers')}>
             By job seeker
           </button>
+          <button type="button" role="tab" aria-selected={view === 'needs-action'} className={view === 'needs-action' ? 'on' : ''} onClick={() => switchTo('needs-action')}>
+            Paid, needs action{needsCount > 0 ? ` (${needsCount})` : ''}
+          </button>
         </div>
         <input className="mt-input" aria-label="Trade" placeholder="Trade (e.g. Cook)" value={trade} onChange={(e) => { setTrade(e.target.value); setPage(1); }} />
         <input className="mt-input" aria-label="Area or PIN code" placeholder="Area or PIN code" value={area} onChange={(e) => { setArea(e.target.value); setPage(1); }} />
@@ -141,14 +151,15 @@ export default function Matches() {
           <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); setPage(1); }} /> Show past job seekers
         </label>
       </div>
-      {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
-      {!d && !list.error && <SkeletonCard height={240} />}
-      {d && d.rows.length === 0 && (
+      {view === 'needs-action' && <NeedsAction portalKey={portal.key} />}
+      {view !== 'needs-action' && list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {view !== 'needs-action' && !d && !list.error && <SkeletonCard height={240} />}
+      {view !== 'needs-action' && d && d.rows.length === 0 && (
         <div className="card">
           <p className="sub">{trade || area ? 'Nothing matches these filters. Clear the trade or area.' : 'No matches yet. As soon as a job seeker and a vacancy share a trade and the salary fits, they show here.'}</p>
         </div>
       )}
-      {d && d.rows.length > 0 && (
+      {view !== 'needs-action' && d && d.rows.length > 0 && (
         <>
           <p className="sub" style={{ margin: '4px 2px 8px' }}>
             {d.total} {view === 'vacancies' ? 'vacancies' : 'job seekers'} with a match · ready-to-book first
@@ -198,6 +209,7 @@ function VacancyFace({ v }: { v: VacancyCard }) {
       <p className="mt-card__line">₹ {money(v.salaryMinPaise, v.salaryMaxPaise, v.salaryPeriod)}</p>
       {shift && <p className="mt-card__line">🕒 {shift}</p>}
       <Pill r={v.readiness} />
+      {v.notFieldChecked && <span className="mt-pill mt-warn" data-testid="not-field-checked">Not field-checked yet</span>}
     </div>
   );
 }
@@ -242,12 +254,16 @@ function useRecordLinks(portalKey: string) {
   return {
     seeker: (code: string) => (callAgent ? to('CA04-Profile', { id: code }) : to('C-JobSeeker', { id: code })),
     vacancy: (code: string, businessCode: string) => (callAgent ? to('CA04-Profile', { id: businessCode }) : to('C-Vacancy', { id: code })),
+    // A call agent keeps the full booking screen. A senior, and any booking at a shop that is not field-checked yet (it needs
+    // the warning and the tick), uses the Book interview box.
     book: callAgent ? (seekerCode: string, vacancyId: string) => `${to('CA06-BookInterview')}?person=${encodeURIComponent(seekerCode)}&vacancy=${encodeURIComponent(vacancyId)}` : null,
+    boxOnly: (notFieldChecked: boolean) => !callAgent || notFieldChecked,
   };
 }
 
 function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; showPast: boolean; portalKey: string }) {
   const links = useRecordLinks(portalKey);
+  const [booking, setBooking] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['matches', 'vacancy', vacancyId, showPast],
     queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; bookable: boolean }> }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
@@ -269,12 +285,15 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
             <FitLine fit={p.fit} />
           </div>
           <div className="mt-act">
-            {p.bookable && links.book ? (
+            {p.bookable && links.boxOnly(Boolean(v.notFieldChecked)) ? (
+              <button type="button" className="btn bp" aria-expanded={booking === p.id} onClick={() => setBooking(booking === p.id ? null : p.id)}>Book interview</button>
+            ) : p.bookable && links.book ? (
               <Link className="btn bp" to={links.book(p.code, v.id)}>Book interview</Link>
             ) : (
               <Link className="btn bs" to={links.seeker(p.code)}>{p.readiness.key === 'ready' ? 'Open' : p.readiness.next}</Link>
             )}
           </div>
+          {booking === p.id && <BookInterviewBox vacancyId={v.id} jobSeekerId={p.code} onClose={() => setBooking(null)} />}
         </div>
       ))}
     </div>
@@ -283,6 +302,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
 
 function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string }) {
   const links = useRecordLinks(portalKey);
+  const [booking, setBooking] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['matches', 'seeker', seekerId],
     queryFn: () => api.get<{ jobSeeker: SeekerCard; total: number; jobs: Array<VacancyCard & { fit: Fit; bookable: boolean }> }>(`/matches/job-seekers/${encodeURIComponent(seekerId)}/vacancies`),
@@ -302,12 +322,15 @@ function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string 
             <FitLine fit={j.fit} />
           </div>
           <div className="mt-act">
-            {j.bookable && links.book ? (
+            {j.bookable && links.boxOnly(Boolean(j.notFieldChecked)) ? (
+              <button type="button" className="btn bp" aria-expanded={booking === j.id} onClick={() => setBooking(booking === j.id ? null : j.id)}>Book interview</button>
+            ) : j.bookable && links.book ? (
               <Link className="btn bp" to={links.book(s.code, j.id)}>Book interview</Link>
             ) : (
               <Link className="btn bs" to={links.vacancy(j.code, j.business.code)}>{j.readiness.key === 'ready' ? 'Open' : j.readiness.next}</Link>
             )}
           </div>
+          {booking === j.id && <BookInterviewBox vacancyId={j.id} jobSeekerId={s.code} onClose={() => setBooking(null)} />}
         </div>
       ))}
     </div>

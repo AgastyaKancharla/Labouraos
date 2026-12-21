@@ -6,6 +6,8 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { queryText } from '../../common/http/plain-query';
 import { MatchesQuery, MatchesService } from './matches.service';
+import { MatchesBookingService } from './matches-booking.service';
+import { MatchesNeedsActionService } from './matches-needs-action.service';
 
 /**
  * The Matches tab (owner, 19 Dec 2026): every saved job seeker and every saved vacancy, who fits whom, readiness and the
@@ -15,7 +17,29 @@ import { MatchesQuery, MatchesService } from './matches.service';
 @UseGuards(JwtAuthGuard, RbacGuard)
 @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
 export class MatchesController {
-  constructor(private readonly matches: MatchesService) {}
+  constructor(
+    private readonly matches: MatchesService,
+    private readonly booking: MatchesBookingService,
+    private readonly needsAction: MatchesNeedsActionService,
+  ) {}
+
+  /** "Paid, needs action" (owner, 21 Dec 2026): paid businesses and job seekers with missing details. */
+  @Get('needs-action')
+  needsActionList(@Req() req: Request & { user: JwtPayload }) {
+    return this.needsAction.list(req.user);
+  }
+
+  /** The agents a Team Lead, Manager or the CEO can pick as "Agent who follows up" (empty for an agent). */
+  @Get('follow-up-agents')
+  followUpAgents(@Req() req: Request & { user: JwtPayload }) {
+    return this.booking.followUpAgents(req.user);
+  }
+
+  /** What the Book interview box needs for one vacancy and one job seeker: slots, walk-in hours, warning. */
+  @Get('book-options/:vacancyId/:jobSeekerId')
+  bookOptions(@Param('vacancyId') vacancyId: string, @Param('jobSeekerId') jobSeekerId: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.booking.bookOptions(req.user, vacancyId, jobSeekerId);
+  }
 
   /** Today's matches (owner, 20 Dec 2026): Ready jobs with the best people for each, paid and not paid. */
   @Get('today')

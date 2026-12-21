@@ -158,7 +158,7 @@ export class MatchingService {
    * registered (owner decision, 14 Nov; OwnTeam). Everyone else, and the
    * internal callers that pass no viewer, see the city-wide pool.
    */
-  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string } }) {
+  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean }) {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -172,7 +172,7 @@ export class MatchingService {
       throw new BadRequestException('Candidates are shown only after the contact person confirms this vacancy by OTP');
     }
     if (isVacancyWaitingForTeamLead(vacancy.status)) throw new BadRequestException(VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE);
-    const access = businessCandidateAccess(vacancy.business);
+    const access = businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked: options.allowPaidNotFieldChecked });
     if (!access.allowed) {
       throw new ForbiddenException(access.reason === 'paused'
         ? BUSINESS_PAUSED_MESSAGE
@@ -206,7 +206,7 @@ export class MatchingService {
       poolWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
     }
     const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active');
-    const { matches, nearMisses, leftOut } = this.evaluate(vacancy, pool, policy, weights, now);
+    const { matches, nearMisses, leftOut } = this.evaluate(vacancy, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
     const byId = new Map(pool.map((seeker) => [seeker.id, seeker]));
@@ -529,6 +529,7 @@ export class MatchingService {
     policy: PricingPolicy,
     weights: Record<FactorName, number>,
     now: Date,
+    allowPaidNotFieldChecked = false,
   ): { matches: CandidateMatch[]; nearMisses: CandidateMatch[]; leftOut: { no_location: number; no_travel_distance: number; consent_missing: number } } {
     const leftOut = { no_location: 0, no_travel_distance: 0, consent_missing: 0 };
     const matches: CandidateMatch[] = [];
@@ -559,7 +560,7 @@ export class MatchingService {
       }
       const distanceKm = nearest.distanceKm;
       if (distanceKm > seeker.travelDistanceKm) continue;
-      if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) continue;
+      if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
         seeker,
         vacancy,
@@ -607,6 +608,7 @@ export class MatchingService {
     vacancy: VacancyForMatching,
     adultMinimumAge: number,
     now: Date,
+    allowPaidNotFieldChecked = false,
   ): boolean {
     if (this.businessRejected(vacancy.businessId, seeker.id, seeker)) return false;
 
@@ -626,7 +628,7 @@ export class MatchingService {
     if (seeker.shiftPreference !== 'any' && (
       !seeker.shiftPreference || seeker.shiftPreference.toLowerCase() !== vacancyShiftCategory(vacancy)
     )) return false;
-    if (!businessCandidateAccess(vacancy.business).allowed) return false;
+    if (!businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked }).allowed) return false;
     return true;
   }
 
