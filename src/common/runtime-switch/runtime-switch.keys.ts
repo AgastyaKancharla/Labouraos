@@ -75,6 +75,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'registration_selfie_id',
+    label: 'Selfie and ID check on call-centre links',
+    description: 'Off: links sent from the call centre ask only for consent (terms). The payment link is sent separately. On: the selfie and ID check come back. Field agent links are not affected.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

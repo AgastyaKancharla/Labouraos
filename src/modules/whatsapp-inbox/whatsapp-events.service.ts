@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { publicPageLink } from '../../common/public-pages';
 import { inQuietHours } from '../message/quiet-hours';
@@ -86,6 +87,8 @@ export class WhatsAppEventsService {
     private readonly messaging: MessagingService,
     private readonly consentLinks: ConsentLinkService,
     private readonly clock: WhatsAppInboxClock,
+    /** Owner, 21 Dec 2026: no "finish your selfie / ID check" nudge for people on a consent-only link. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.facts = new SignupFactsService(prisma);
   }
@@ -230,6 +233,7 @@ export class WhatsAppEventsService {
       if (appSignup) continue;
       const stage = await this.facts.stageOf('job_seeker', { subjectType: 'job_seeker', subjectId: seekerId });
       if (stage.step === 'complete') continue;
+      if ((stage.step === 'selfie' || stage.step === 'id_check') && this.registrationSteps && !(await this.registrationSteps.requiredForSeeker(seekerId))) continue;
       // The Team Lead still has to look at the ID: nothing for the person to do.
       const idv = await this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seekerId },

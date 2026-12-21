@@ -60,12 +60,14 @@ export async function cancelUpgradeInTx(
     await tx.vacancy.updateMany({ where: { id: placement.vacancyId, status: 'filled' }, data: { status: 'open' } });
     if (placement.business && isBusinessSuspended(placement.business, now)) await pauseClaimClocks(tx, placement.businessId, now);
   }
-  const seeker = await tx.jobSeeker.findUnique({ where: { id: placement.jobSeekerId }, select: { status: true } });
+  const seeker = await tx.jobSeeker.findUnique({ where: { id: placement.jobSeekerId }, select: { status: true, paymentReceivedAt: true } });
   if (seeker?.status === 'placed') {
     const elsewhere = await tx.placement.count({ where: { jobSeekerId: placement.jobSeekerId, id: { not: placement.id }, status: { in: ['confirmed', 'active'] } } });
     if (elsewhere === 0) {
-      await tx.jobSeeker.update({ where: { id: placement.jobSeekerId }, data: { status: 'active' } });
-      await recordStatusChange(tx, { subjectType: 'job_seeker', subjectId: placement.jobSeekerId, fromStatus: 'placed', toStatus: 'active', changedByStaffId: actorId, reason: 'replacement_upgrade_cancelled', changedAt: now });
+      // Owner, 21 Dec 2026: a consent-only person selected before he paid goes back to 'consented', never to 'active' (no guarantee clock, not shown as paid).
+      const backTo = seeker.paymentReceivedAt ? 'active' : 'consented';
+      await tx.jobSeeker.update({ where: { id: placement.jobSeekerId }, data: { status: backTo } });
+      await recordStatusChange(tx, { subjectType: 'job_seeker', subjectId: placement.jobSeekerId, fromStatus: 'placed', toStatus: backTo, changedByStaffId: actorId, reason: 'replacement_upgrade_cancelled', changedAt: now });
     }
   }
   return true;

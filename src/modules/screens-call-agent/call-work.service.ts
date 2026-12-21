@@ -1,4 +1,5 @@
 import { queueOf } from '../staff/work-queue';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
@@ -152,6 +153,8 @@ export class CallWorkService {
     private readonly seekerRecords: CeoJobSeekersService,
     private readonly businessRecords: CeoBusinessesService,
     @Optional() private readonly audit?: AuditService,
+    /** Owner, 21 Dec 2026: no selfie / ID step for people on a consent-only call-centre link. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
   // ---------------------------------------------------------------- context
@@ -750,7 +753,9 @@ export class CallWorkService {
         select: { jobSeekerId: true, status: true },
       }),
     ]);
+    const selfieIdRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeekers(sentIds) : new Map<string, boolean>();
     return sent.map((s) => {
+      const required = selfieIdRequired.get(s.id) !== false;
       const given = consents.get(s.id) ?? new Set<string>();
       const consentDone = REQUIRED_CONSENTS.every((p) => given.has(p));
       const idv = verifications.find((v) => v.jobSeekerId === s.id);
@@ -758,7 +763,7 @@ export class CallWorkService {
       // Rev 211: Consent → Selfie → Payment → ID check.
       let step: string;
       if (!consentDone) step = 'consent';
-      else if (!s.photoStoragePath) step = 'selfie';
+      else if (required && !s.photoStoragePath) step = 'selfie';
       else if (s.status !== PAID_WAITING_ID) step = s.guaranteeFloorPaise === null ? 'trade_pending' : failures > 0 ? 'payment_failed' : 'payment';
       // Paid: another government ID waits for the Team Lead's check by eye (guide, 14 Nov), or no ID check yet.
       else step = idv?.status === 'pending' ? 'id_team_lead_check' : 'id_check';

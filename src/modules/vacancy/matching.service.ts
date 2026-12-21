@@ -1,4 +1,5 @@
 import { OwnTeam } from '../../common/rbac/own-team';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -150,7 +151,21 @@ export class MatchingService {
     private readonly pricingService: PricingService,
     private readonly clock: ConsentClock,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly photoStorage?: CandidatePhotoStorage,
+    /** Owner, 21 Dec 2026: a consent-only job seeker is in the pool before he pays (see consentOnlyMatchableIds). */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
+
+  /** Who is eligible besides `active`: consent-only people (no payment yet). The rule itself lives in RegistrationStepsPolicy. */
+  private async consentOnlyIds(onlyIds?: string[]): Promise<string[]> {
+    return this.registrationSteps ? this.registrationSteps.consentOnlyMatchableIds(onlyIds) : [];
+  }
+
+  /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
+  private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}): Promise<Prisma.JobSeekerWhereInput> {
+    const ids = await this.consentOnlyIds();
+    if (ids.length === 0) return { status: 'active', ...extra };
+    return { AND: [{ OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
+  }
 
   /**
    * The ranked candidates for a vacancy. `viewer` narrows the pool for the
@@ -201,11 +216,13 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const weights = this.readWeights(policy.matchingWeights);
     const now = this.clock.now();
-    const poolWhere: Prisma.JobSeekerWhereInput = { status: 'active' };
+    const teamWhere: Prisma.JobSeekerWhereInput = {};
     if (options.viewer?.role === 'team_lead') {
-      poolWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
+      teamWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
     }
-    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active');
+    const consentOnly = new Set(await this.consentOnlyIds());
+    const poolWhere = await this.matchablePoolWhere(teamWhere);
+    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id)));
     const { matches, nearMisses, leftOut } = this.evaluate(vacancy, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
@@ -272,7 +289,7 @@ export class MatchingService {
    */
   async suitableSeekerIds(
     vacancyIds: string[],
-    seekerWhere: Prisma.JobSeekerWhereInput = { status: 'active' },
+    seekerWhere?: Prisma.JobSeekerWhereInput,
   ): Promise<Map<string, string[] | null>> {
     const result = new Map<string, string[] | null>();
     if (vacancyIds.length === 0) return result;
@@ -286,7 +303,7 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const weights = this.readWeights(policy.matchingWeights);
     const now = this.clock.now();
-    const pool = await this.loadCandidatePool(seekerWhere);
+    const pool = await this.loadCandidatePool(seekerWhere ?? (await this.matchablePoolWhere()));
     const full = await this.fullVacancyIds(vacancies);
     for (const vacancy of vacancies) {
       if (
@@ -328,7 +345,7 @@ export class MatchingService {
     })) as VacancyForMatching | null;
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
     const policy = await this.pricingService.current();
-    const pool = await this.loadCandidatePool({ status: 'active' });
+    const pool = await this.loadCandidatePool(await this.matchablePoolWhere());
     let withinDistance = 0;
     let salaryAbove = 0;
     let shiftOnly = 0;
@@ -401,7 +418,7 @@ export class MatchingService {
     const empty = (reason: string) => ({ jobSeekerId: seeker.id, page: options.page, pageSize, total: 0, blockedReason: reason, jobs: [] });
     // 30 Nov: a placed worker is working; say so instead of "registration not complete".
     if (seeker.status === 'placed') return empty('placed');
-    if (seeker.status !== 'active') return empty('not_active');
+    if (seeker.status !== 'active' && !(seeker.status === 'consented' && (await this.consentOnlyIds([seeker.id])).includes(seeker.id))) return empty('not_active');
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
     if (this.hasLiveOffer(seeker.id, seeker)) return empty('live_offer');

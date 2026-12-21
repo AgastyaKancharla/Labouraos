@@ -338,9 +338,11 @@ export class CeoOpsService {
       let since = s.createdAt;
       try {
         const status = (await this.seekers.getRegistrationStatus(s.id)) as unknown as {
-          steps: Record<string, { state: string; time: Date | string | null; reason: string | null }>;
+          steps: Record<string, { state: string; time: Date | string | null; reason: string | null; required?: boolean }>;
         };
-        const stuck = order.find((k) => status.steps[k]?.state === 'stuck') ?? order.find((k) => status.steps[k] && status.steps[k].state !== 'done');
+        // Owner, 21 Dec 2026: a step the link does not ask for (selfie, ID check on a consent-only link) is never where he is stuck.
+        const asked = (k: (typeof order)[number]) => status.steps[k]?.required !== false;
+        const stuck = order.find((k) => asked(k) && status.steps[k]?.state === 'stuck') ?? order.find((k) => asked(k) && status.steps[k] && status.steps[k].state !== 'done');
         if (stuck) {
           step = stuck;
           reason = status.steps[stuck]?.reason ?? null;
