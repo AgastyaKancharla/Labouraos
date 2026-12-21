@@ -17,6 +17,7 @@ import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
 import { MiniTile } from '../_kit/MiniTile';
 import { CeoToday, useCeoToday } from './CeoToday';
+import { Scoreboard } from './Scoreboard';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
@@ -202,6 +203,9 @@ export default function CommandCenter() {
           </Button>
         }
       />
+
+      {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
+      <Scoreboard />
 
       {/* Today (C-1): four small tiles for today; "Needs you" is in the bell (18 Dec 2026) ---- */}
       <CeoToday verticals={verticals} pipeline={pipeline} today={today} filledWhen={inPeriod} />
