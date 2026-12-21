@@ -53,7 +53,9 @@ describe('Phase 13 Task 2 — business profile and documents', () => {
 
   async function createBusiness(input: Record<string, unknown>) {
     const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
-    const phone = `+9197${suffix.replace(/\D/g, '').slice(0, 8).padEnd(8, '0')}`;
+    // Eight random digits from the uuid's own bytes (keeping only the digits of a hex string and padding with zeros made
+    // two numbers in one run, or one left by another spec, the same: a rare 409 "Already registered", CI run 50717855817).
+    const phone = `+9197${String(Number.parseInt(suffix.slice(0, 7), 16) % 100_000_000).padStart(8, '0')}`;
     const otpRequest = await otp.sendOtp(phone);
     const code = (otp.getProvider() as MockOtpProvider).getCode(otpRequest.requestId)!;
     await otp.verifyOtp(otpRequest.requestId, code);
