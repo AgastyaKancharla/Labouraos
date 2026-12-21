@@ -224,6 +224,12 @@ describe('Senior books an interview for an agent', () => {
     await api().get('/matches/follow-up-agents').set('Authorization', bearer('hr')).expect(403);
   });
 
+  it("book options stay inside the viewer's team", async () => {
+    // book options: another team's vacancy or job seeker is 404 for a Team Lead
+    await api().get(`/matches/book-options/${ids.verified}/${ids.paid1}`).set('Authorization', bearer('tlOther')).expect(404);
+    await api().get(`/matches/book-options/${ids.verified}/${ids.paid1}`).set('Authorization', bearer('tl')).expect(200);
+  });
+
   it('Matches treats the paid, unchecked shop as Ready with a warning flag; unpaid stays "check left"', async () => {
     const rows = (await api().get('/matches/vacancies').query({ trade }).set('Authorization', bearer('ceo')).expect(200)).body.rows as Array<{ id: string; readiness: { key: string }; notFieldChecked: boolean }>;
     const byId = Object.fromEntries(rows.map((r) => [r.id, r]));

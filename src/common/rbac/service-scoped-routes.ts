@@ -25,6 +25,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/matches/matches.e2e.spec.ts',
     proof: "// Matches job seeker route: another team's job seeker is 404 for a Team Lead",
   },
+  'MatchesController.bookOptions': {
+    reason: "MatchesBookingService looks the vacancy and the job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7): another team's record is 404. Read-only; the booking itself is POST /interviews, guarded as before.",
+    test: 'modules/matches/matches-booking.e2e.spec.ts',
+    proof: "// book options: another team's vacancy or job seeker is 404 for a Team Lead",
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',

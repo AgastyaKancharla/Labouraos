@@ -1,4 +1,4 @@
-import { bookable, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyReadiness } from './match-preview.rules';
+import { bookable, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyNotFieldChecked, vacancyReadiness } from './match-preview.rules';
 
 /** Matches tab (owner, 19 Dec 2026): preview fit and readiness labels. */
 describe('match preview rules', () => {
@@ -67,7 +67,13 @@ describe('match preview rules', () => {
     expect(vacancyReadiness(vacancy(), NOW)).toBe('ready');
     expect(vacancyReadiness(vacancy({ status: 'awaiting_confirmation' }), NOW)).toBe('owner_not_confirmed');
     expect(vacancyReadiness(vacancy({ business: { ...vacancy().business, firstHirePaidAt: null } }), NOW)).toBe('business_499_left');
-    expect(vacancyReadiness(vacancy({ business: { ...vacancy().business, verificationStatus: 'pending_visit' } }), NOW)).toBe('business_check_left');
+    // Owner, 21 Dec 2026 (decision 8): paid but not field-checked is Ready, with a warning; unpaid or rejected is not.
+    const unchecked = { ...vacancy().business, verificationStatus: 'pending_visit' };
+    expect(vacancyReadiness(vacancy({ business: unchecked }), NOW)).toBe('ready');
+    expect(vacancyNotFieldChecked(vacancy({ business: unchecked }), NOW)).toBe(true);
+    expect(vacancyNotFieldChecked(vacancy(), NOW)).toBe(false);
+    expect(vacancyReadiness(vacancy({ business: { ...unchecked, firstHireRequired: false, firstHirePaidAt: null } }), NOW)).toBe('business_check_left');
+    expect(vacancyReadiness(vacancy({ business: { ...unchecked, verificationStatus: 'rejected' } }), NOW)).toBe('business_check_left');
     expect(bookable('ready', 'ready')).toBe(true);
     expect(bookable('pay_and_id_left', 'ready')).toBe(false);
     expect(bookable('ready', 'business_499_left')).toBe(false);
