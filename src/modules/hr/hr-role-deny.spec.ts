@@ -116,6 +116,7 @@ const ADMITTED = [
   'GET /posh/cases/',
   'POST /posh/cases/',
   'GET /posh/cases/:id',
+  'GET /runtime-switches/mine',
   'POST /posh/cases/:id/inquiry',
   'POST /posh/cases/:id/conclude',
   'GET /hr/hiring/openings',
