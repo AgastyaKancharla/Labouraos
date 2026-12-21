@@ -120,7 +120,7 @@ export class RegistrationJourneyService {
       this.prisma.payment.findFirst({
         where: { jobSeekerId: seeker.id, type: 'activation' },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, confirmedAt: true, reactivation: true, createdAt: true },
+        select: { id: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, payerSaidPaidAt: true, confirmedAt: true, reactivation: true, createdAt: true },
       }),
       this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seeker.id, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null },
@@ -148,6 +148,7 @@ export class RegistrationJourneyService {
       under18Stop: Boolean(under18Stop),
       anyVerifiedCheck: Boolean(anyVerified),
       paymentOnLink,
+      now,
     });
     return { status, latestPayment };
   }

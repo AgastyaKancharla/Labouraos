@@ -200,7 +200,7 @@ Every number below lives in the `PricingPolicy` table, never as a literal in cod
 ### Money
 - All amounts in integer paise.
 - **Collected by UPI straight into the company current account**, with a separate QR code or link per payment carrying the exact amount and a reference. A payment gateway is used only when the payer chooses a card.
-- **A screenshot is never proof of payment.** A payment counts only when the bank confirms it.
+- **A screenshot is never proof of payment.** A payment counts only when the bank confirms it. **The payer's word (21 Dec 2026):** a job seeker's "I have paid" tap (app or chat bot; `Payment.payerSaidPaidAt`, `payer-says-paid.ts`) or typed UPI reference only makes the app (and the call agent's registration screen) say "Checking your payment" (24 hours for the tap) instead of asking him to pay again; nothing about the money changes. A job seeker's ₹499 bank line without Laboura's note is matched automatically only when its UTR equals the reference he typed, the amount is exactly the amount asked and no other pending request carries that reference (`PaymentService.matchByPayerUtr`, audit `bank_credit.matched_by_payer_utr`); anything else stays with Finance. Test: `payer-says-paid.e2e.spec.ts`.
 - Everything going out — refunds, payouts, rewards — is released by the CEO or Finance.
 - **Expenses (owner, 4 Dec 2026):** Finance approves a bill **below** its limit (`PricingPolicy.financeExpenseLimitPaise`, ₹10,000); **₹10,000 and above needs the CEO** (`expenseNeedsCeo`: amount ≥ limit).
 

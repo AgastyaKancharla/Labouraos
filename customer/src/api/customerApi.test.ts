@@ -3,7 +3,7 @@ import { createMemoryStore } from '@/lib/storage';
 import { createApiClient } from './client';
 import { errorText } from './errorText';
 import { ApiError } from './errors';
-import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
+import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toPayments, toReferralHome, toSupport } from './live';
 import { waitFor } from '@testing-library/react-native';
 import { mockLinkToken, mockStepsApi } from '@/verify/mockSteps';
 import { MOCK_OTP, mockCustomerApi } from './mock';
@@ -451,5 +451,12 @@ describe('In-app chat (21 Dec 2026, docs/plans/app-chat-2026-12-21.md)', () => {
     expect(step.messages[0].body).toBe('Hi');
     await api.chatTap('p-1', 'talk_to_person');
     expect(calls[2].body).toEqual({ profileId: 'p-1', buttonId: 'talk_to_person' });
+  });
+});
+
+describe('21 Dec 2026: Payments "checking"', () => {
+  it('reads checking (missing = false)', () => {
+    const v = toPayments({ due: [{ id: 'd', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-1', payPageToken: null, checking: true }, { id: 'e', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-2', payPageToken: null }] });
+    expect(v.due.map((d) => d.checking)).toEqual([true, false]);
   });
 });

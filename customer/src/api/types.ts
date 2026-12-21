@@ -829,7 +829,8 @@ export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'g
 
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {
-  due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null }[];
+  /** checking (21 Dec 2026): he says he paid (UPI reference typed, or "I have paid" in the last 24 hours); not proof. */
+  due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null; checking?: boolean }[];
   paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */

@@ -713,6 +713,19 @@ The answer depends on the profile kind (`kind`).
   link's status (`/registration/:token/status`).
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
+- **"I have paid" (21 Dec 2026):** `confirming` also when he tapped "I have paid" (or "Pay with UPI") in the
+  app's payment step in the last 24 hours (`POST /payments/request/:payPageToken/said-paid`, a public page route
+  like `utr-hint`; saves `Payment.payerSaidPaidAt`, answers `{ saved: true, status: 'pending' }`, 404 when the
+  request is not pending). A typed UPI reference keeps it `confirming` at any time. Never proof of payment: the
+  money, status and 30 days change only when the bank confirms. While `confirming`, Home says "Checking your
+  payment" (`nextAction` `wait_for_payment_confirmation`, also for a deactivated job seeker paying again), the
+  Payments answer marks that due row `checking: true` (the app shows no Pay button), the registration steps open
+  on "confirming" (not the same QR; "Back to pay" still opens it), and the chat bot says so. At the ₹499 step the
+  bot first asks "Did you already pay?" (§24). After 24 hours with no bank line it asks him to pay again.
+- **A bank line without Laboura's note (21 Dec 2026):** a job seeker's ₹499 whose UPI app dropped the note is
+  matched when the bank's UTR equals the 12-digit reference he typed (`utr-hint`), the amount is exactly the
+  amount asked, and only his pending request carries that reference (`PaymentService.matchByPayerUtr`, audit
+  `bank_credit.matched_by_payer_utr`). Otherwise it stays with Finance as before.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**
   `currentStep` goes `consent` → `selfie` → `payment` → `id_check` → `complete`; payment no
   longer waits for the ID check (an ID check done before payment still counts).

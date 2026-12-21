@@ -62,14 +62,15 @@ describe('Job seeker Home', () => {
     expect(screen.queryByTestId('js-step-consent-tick')).toBeNull();
   });
 
-  it('paid but not matched with the bank yet: "Paid — confirming"', async () => {
+  it('he says he paid, not matched with the bank yet: "Checking your payment" (21 Dec 2026), never "Pay ₹499"', async () => {
     await renderHome(
       jsHome({
         steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'done', payment: 'in_progress' },
         payment: { status: 'confirming', amountPaise: 49_900 },
       }),
     );
-    expect(await screen.findByTestId('js-home-confirming')).toHaveTextContent(/Paid — confirming/);
+    expect(await screen.findByTestId('js-home-confirming')).toHaveTextContent(/Checking your payment.*up to 1 working day.*Please do not pay again/);
+    expect(allText()).not.toMatch(/Pay ₹499|few minutes/);
     expect(screen.queryByTestId('js-home-running')).toBeNull();
     expect(screen.queryByTestId('js-home-steps')).toBeNull();
   });
@@ -466,6 +467,14 @@ describe('Home, app v3 (6 Dec 2026)', () => {
     expect(await screen.findByTestId('js-home-deactivated')).toHaveTextContent(/Your registration stopped after 3 hits/);
     expect(screen.queryByTestId('js-home-steps')).toBeNull();
     await fireEvent.press(screen.getByTestId('js-home-pay-again'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+  });
+
+  it('21 Dec 2026: after 3 hits he says he paid again: "Checking your payment", no Pay again button', async () => {
+    await renderHome(runningJsHome({ payment: { status: 'confirming', amountPaise: 49_900 }, guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-pay-again-checking')).toHaveTextContent(/Checking your payment/);
+    expect(screen.queryByTestId('js-home-pay-again')).toBeNull();
+    await fireEvent.press(screen.getByTestId('js-home-see-payment'));
     expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
   });
 

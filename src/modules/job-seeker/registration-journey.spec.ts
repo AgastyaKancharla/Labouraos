@@ -234,3 +234,23 @@ describe('Paying ₹499 again after 3 hits (21 Dec 2026)', () => {
     expect(status.currentStep).toBe('complete');
   });
 });
+
+describe('"I have paid" reads as confirming for 24 hours (21 Dec 2026)', () => {
+  const now = new Date('2026-12-21T06:00:00.000Z');
+  const pending = (over: Record<string, unknown> = {}) => ({ id: 'pay-3', status: 'pending', upiReference: 'PAY-3-ef', expectedAmountPaise: 49900, payerUtrHint: null, confirmedAt: null, payerSaidPaidAt: null, ...over });
+  const at = (payment: ReturnType<typeof pending>, withNow = true) =>
+    buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestPayment: payment, ...(withNow ? { now } : {}) }, { photoStoragePath: 'p', termsAcceptedAt: now }));
+
+  it('a tap 1 hour ago: confirming (still the payment step, never paid); 25 hours ago: pending again', () => {
+    const tapped = at(pending({ payerSaidPaidAt: new Date(now.getTime() - 60 * 60 * 1000) }));
+    expect(tapped).toMatchObject({ currentStep: 'payment', steps: { payment: false }, payment: { state: 'confirming', confirmedAt: null } });
+    expect(at(pending({ payerSaidPaidAt: new Date(now.getTime() - 25 * 60 * 60 * 1000) })).payment.state).toBe('pending');
+  });
+
+  it('a typed UPI reference stays confirming at any time; no tap and no reference: pending', () => {
+    expect(at(pending({ payerUtrHint: '123456789012' })).payment.state).toBe('confirming');
+    expect(at(pending()).payment.state).toBe('pending');
+    // Without a clock only the reference counts (as before).
+    expect(at(pending({ payerSaidPaidAt: now }), false).payment.state).toBe('pending');
+  });
+});

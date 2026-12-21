@@ -169,6 +169,26 @@ describe('ScreensCallRegistrationService', () => {
       expect(result.nextStep).toBe('payment');
     });
 
+    it('21 Dec 2026: his "I have paid" tap reads "confirming" for 24 hours, then the payment step again', async () => {
+      const atPayment = {
+        steps: {
+          phone: { state: 'done', time: NOW, reason: null },
+          consent: { state: 'done', time: NOW, reason: null },
+          selfie: { state: 'done', time: NOW, reason: null },
+          idCheck: { state: 'not_started', time: null, reason: null },
+          payment: { state: 'in_progress', time: NOW, reason: null },
+        },
+        registrationLinkExpiresAt: new Date('2026-11-13T05:30:00.000Z'),
+        paymentOnlyLink: { live: false, expiresAt: null },
+      };
+      const HOUR = 60 * 60 * 1000;
+      const prisma = seekerPrisma();
+      prisma.payment.findFirst.mockResolvedValue({ status: 'pending', payerUtrHint: null, payerSaidPaidAt: new Date(NOW.getTime() - HOUR), confirmedAt: null });
+      expect((await makeService(prisma, atPayment).jobSeeker(seekerRow.id)).steps.payment.state).toBe('confirming');
+      prisma.payment.findFirst.mockResolvedValue({ status: 'pending', payerUtrHint: null, payerSaidPaidAt: new Date(NOW.getTime() - 25 * HOUR), confirmedAt: null });
+      expect((await makeService(prisma, atPayment).jobSeeker(seekerRow.id)).steps.payment.state).toBe('in_progress');
+    });
+
     it('reports who else was sent the payment link, with the relation', async () => {
       // PublicLink.phone holds AES-GCM ciphertext: the answer is the decrypted number
       // in the one stored format, which the interceptor then masks to its last 4 digits.

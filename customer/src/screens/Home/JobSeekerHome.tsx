@@ -195,7 +195,8 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
     );
     if (waitingId) return block(t('jsh.oneStepLeft'), t('jsHome.waitingId'), 'js-home-waiting-id');
     if (!registrationDone) return block(t('jsHome.finishTitle'), null, 'js-home-hero-next');
-    if (home.payment.status === 'confirming') return block(t('jsHome.confirmingTitle'), t('jsHome.confirming'), 'js-home-confirming');
+    // 21 Dec 2026: he says he paid (a UPI reference, or "I have paid"): "Checking your payment", never "pay ₹499".
+    if (home.payment.status === 'confirming') return block(t('jsfix.checkingTitle'), t('jsfix.checkingBody'), 'js-home-confirming');
     if (g.status === 'placed') return block(t('jsHome.placedTitle'), t('jsHome.placed'), 'js-home-placed');
     if (g.status === 'deactivated') return block(t('jsHome.deactivatedTitle'), null, 'js-home-deactivated-hero');
     if (g.status === 'ended') return block(t('jsHome.ended'), null, 'js-home-ended');
@@ -310,6 +311,15 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
           <Text variant="h2">{t('ivChange.timePassedTitle')}</Text>
           <Text>{t('ivChange.timePassed')}</Text>
           <Text variant="muted">{t('jsh.noHitForThis')}</Text>
+        </NowCard>
+      );
+    }
+    if (g.status === 'deactivated' && home.payment.status === 'confirming') {
+      return (
+        <NowCard testID="js-home-pay-again-checking">
+          <Text variant="h2">{t('jsfix.checkingTitle')}</Text>
+          <Text>{t('jsfix.checkingBody')}</Text>
+          <Button label={t('jsfix.seePayment')} variant="secondary" onPress={() => router.push(routes.verify('registration', profileId))} testID="js-home-see-payment" />
         </NowCard>
       );
     }

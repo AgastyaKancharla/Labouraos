@@ -160,6 +160,23 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(paused.guarantee).toEqual(expect.objectContaining({ active: false, refundApplies: false, day: null }));
     expect(paused.nextAction).toBe('pay_again');
   });
+
+  it('21 Dec 2026: paused after 3 hits and he says he paid again: wait for the bank, never "pay again"', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'deactivated', hitCount: 3, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') });
+    journey.status.mockResolvedValueOnce({
+      otpRequired: false,
+      currentStep: 'payment',
+      steps: { consent: true, selfie: true, idCheck: true, payment: false },
+      idCheck: { waitingForTeamLead: false, lastResult: 'verified' },
+      stopped: null,
+      termsAcceptedAt: new Date('2026-11-20T05:00:00.000Z'),
+      payment: { state: 'confirming', amountPaise: 49900, confirmedAt: null },
+    });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.payment.state).toBe('confirming');
+    expect(home.nextAction).toBe('wait_for_payment_confirmation');
+  });
 });
 
 /**

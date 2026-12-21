@@ -30,6 +30,10 @@ const step = (over: Partial<NextStep> & Pick<NextStep, 'id' | 'title'>): NextSte
 
 function jobSeeker(home: JobSeekerHome, profileId: string, t: T): NextStep {
   const g = home.guarantee;
+  // 21 Dec 2026: he says he paid the ₹499 again — check it, never ask him to pay a second time.
+  if (g.status === 'deactivated' && home.payment.status === 'confirming') {
+    return step({ id: 'js-confirming', title: t('jsfix.checkingTitle'), body: t('jsfix.checkingBody'), button: { label: t('jsfix.seePayment'), route: routes.verify('registration', profileId) }, calm: true });
+  }
   if (g.status === 'deactivated') {
     return step({ id: 'js-pay-again', title: t('next.jsPayAgain', { amount: rupees(home.payment.amountPaise) }), body: t('next.jsPayAgainBody'), button: { label: t('jsHome.payAgain', { amount: rupees(home.payment.amountPaise) }), route: routes.verify('registration', profileId) } });
   }
@@ -74,7 +78,7 @@ function jobSeeker(home: JobSeekerHome, profileId: string, t: T): NextStep {
     return step({ id: 'js-id', title: t('next.jsId'), body: t('jsHome.waitingId'), button: { label: t('jsHome.continue'), route: routes.verify('registration', profileId) } });
   }
   if (home.payment.status === 'confirming') {
-    return step({ id: 'js-confirming', title: t('jsHome.confirmingTitle'), body: t('jsHome.confirming'), calm: true });
+    return step({ id: 'js-confirming', title: t('jsfix.checkingTitle'), body: t('jsfix.checkingBody'), calm: true });
   }
   if (home.refund && home.refund.status === 'due') {
     return step({ id: 'js-refund', title: t('next.jsRefund', { amount: rupees(home.refund.amountPaise) }), body: t('next.jsRefundBody'), button: { label: t('payout.open'), route: routes.payout } });

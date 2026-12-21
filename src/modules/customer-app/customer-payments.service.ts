@@ -5,6 +5,7 @@ import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/
 import { receiptLink } from '../payment/receipt-link';
 import { invoiceLink } from '../placement/invoice-link';
 import { payPageTokenFor, payPageTokenHash } from '../payment/pay-page-token';
+import { payerSaysPaid } from '../payment/payer-says-paid';
 
 /** Received money (bank-confirmed or card). */
 const PAID_STATUSES = ['succeeded', 'completed'];
@@ -64,6 +65,9 @@ export class CustomerPaymentsService {
         label: p.code,
         // The pay page opens only by its own token (INF-1), and only for a request that has one.
         payPageToken: p.pageTokenHash && p.pageTokenHash === payPageTokenHash(payPageTokenFor(p.id)) ? payPageTokenFor(p.id) : null,
+        // 21 Dec 2026: he says he paid (typed reference, or "I have paid" in the last 24 hours): the app shows
+        // "Checking your payment" instead of a Pay button. Never proof: it stays due until the bank confirms.
+        checking: payerSaysPaid(p, now),
       }));
     const paid = rows
       .filter((p) => PAID_STATUSES.includes(p.status) && p.type !== 'refund')
@@ -93,7 +97,7 @@ export class CustomerPaymentsService {
     const select = {
       id: true, code: true, type: true, status: true, amount: true, expectedAmountPaise: true, method: true,
       paidAt: true, confirmedAt: true, updatedAt: true, bankUtr: true, gatewayReference: true, placementId: true,
-      pageTokenHash: true, createdAt: true,
+      pageTokenHash: true, createdAt: true, payerUtrHint: true, payerSaidPaidAt: true,
     } as const;
     if (profile.kind === 'job_seeker') {
       return this.prisma.payment.findMany({

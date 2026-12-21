@@ -168,7 +168,8 @@ export class CustomerHomeService {
     const hits = { count: seeker.hitCount, max: 3 };
     let nextAction = 'none';
     if (status.stopped) nextAction = 'none';
-    else if (seeker.status === 'deactivated') nextAction = 'pay_again';
+    // He says he paid the ₹499 again (typed reference, or "I have paid" in the last 24 hours): wait, never "pay again".
+    else if (seeker.status === 'deactivated') nextAction = status.payment.state === 'confirming' ? 'wait_for_payment_confirmation' : 'pay_again';
     else if (status.currentStep === 'id_check' && status.steps.selfie && status.idCheck.lastResult === 'none') nextAction = 'open_registration_link';
     // Another ID (PAN, DL, voter ID) waits for a Team Lead's check by eye (PR #135, rev 169): nothing to do but wait.
     else if (status.currentStep === 'id_check' && status.idCheck.waitingForTeamLead) nextAction = 'wait_for_id_check';

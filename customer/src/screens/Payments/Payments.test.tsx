@@ -38,6 +38,18 @@ describe('Payments (app v3)', () => {
     expect(screen.getByTestId('payments-hero')).not.toHaveTextContent(/or full refund/);
   });
 
+  it('21 Dec 2026: a ₹499 he says he paid shows "Checking your payment", never "Pay now"', async () => {
+    await renderWithApp(<Payments />, {
+      api: fakeApi({ payments: async () => view({ paid: [], refunds: [], due: [{ id: 'd-js', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-1', payPageToken: 'ppt', checking: true }] }) }),
+      account: account({ profiles: [jsProfile] }),
+      activeProfileId: jsProfile.id,
+    });
+    expect(await screen.findByTestId('payments-checking-d-js')).toHaveTextContent(/Checking your payment/);
+    expect(screen.queryByTestId('payments-pay-d-js')).toBeNull();
+    await fireEvent.press(screen.getByTestId('payments-see-d-js'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+  });
+
   it('business owner: the first hire due opens First hire', async () => {
     await renderWithApp(<Payments />, {
       api: fakeApi({ payments: async () => view({ due: [{ id: 'd-1', kind: 'first_hire', amountPaise: 49_900, label: 'First hire', payPageToken: null }], paid: [], refunds: [] }) }),

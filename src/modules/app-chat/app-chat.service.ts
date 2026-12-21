@@ -28,7 +28,11 @@ import {
   confirmButton,
   FRAUD_BUTTON,
   mainMenu,
+  actionButton,
+  PAID_NO_BUTTON,
+  PAID_YES_BUTTON,
 } from './app-chat.constants';
+import { recordPayerSaysPaid } from '../payment/payer-says-paid';
 
 type Body = Record<string, unknown>;
 
@@ -334,6 +338,10 @@ export class AppChatService {
         if (home.currentStep === 'payment' && home.payment.state === 'confirming') {
           return [{ sender: 'bot', textKey: 'appchat.bot.js.paidConfirming', buttons: afterAnswer() }];
         }
+        // 21 Dec 2026: never straight to "pay ₹499" — he may have paid without typing the reference.
+        if (home.currentStep === 'payment') {
+          return [{ sender: 'bot', textKey: 'appchat.bot.js.askPaid', buttons: [actionButton(PAID_YES_BUTTON), actionButton(PAID_NO_BUTTON), actionButton('talk_to_person')] }];
+        }
         return [{
           sender: 'bot',
           textKey: 'appchat.bot.js.signupNext',
@@ -373,6 +381,20 @@ export class AppChatService {
         // Only the last line carries the buttons (the latest bot message holds the active ones).
         lines[lines.length - 1] = { ...lines[lines.length - 1], buttons: afterAnswer() };
         return lines;
+      }
+      case PAID_NO_BUTTON:
+        return [{ sender: 'bot', textKey: 'appchat.bot.js.signupNext', params: { step: 'payment' }, buttons: afterAnswer(verifyRoute('registration', profileId)) }];
+      case PAID_YES_BUTTON: {
+        // His word, saved on his open ₹499 request exactly like the app's "I have paid" tap (never proof).
+        const request = await this.prisma.payment.findFirst({
+          where: { jobSeekerId: subject.recordId, type: 'activation', status: 'pending', method: 'upi_direct' },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
+        });
+        if (!request || !(await recordPayerSaysPaid(this.prisma, request.id, this.clock.now()))) {
+          return [{ sender: 'bot', textKey: 'appchat.bot.js.paidNoRequest', buttons: afterAnswer() }];
+        }
+        return [{ sender: 'bot', textKey: 'appchat.bot.js.paidNoted', buttons: afterAnswer() }];
       }
       case 'js_hits':
         return [{ sender: 'bot', textKey: 'appchat.bot.js.hits', params: { count: home.hits.count }, buttons: afterAnswer('/jobs') }];

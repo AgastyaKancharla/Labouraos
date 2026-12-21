@@ -2,6 +2,7 @@ import { ProductLanguage, productLanguage } from '../../common/language/english-
 import { ID_PHOTO_EXPIRED_REASON } from '../aadhaar-qr/id-check-photo.service';
 import { refundGuaranteeDeadline } from '../../common/money/money';
 import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
+import { payerSaysPaid } from '../payment/payer-says-paid';
 
 /**
  * What the registration link (web pages P00 → P02b) shows a job seeker: which
@@ -103,6 +104,8 @@ export interface JourneyInput {
     upiReference: string | null;
     expectedAmountPaise: number | null;
     payerUtrHint: string | null;
+    /** His "I have paid" tap (21 Dec 2026): "confirming" for 24 hours (payer-says-paid.ts). Never proof. */
+    payerSaidPaidAt?: Date | null;
     confirmedAt: Date | null;
     /** A "pay ₹499 again" request (the staff reactivate route, or his own link after 3 hits). */
     reactivation?: boolean;
@@ -116,6 +119,8 @@ export interface JourneyInput {
   anyVerifiedCheck?: boolean;
   /** false: a registration-only link (owner, 20 Dec 2026): no payment step. Default true. */
   paymentOnLink?: boolean;
+  /** Now, for the 24 hours of an "I have paid" tap (21 Dec 2026). Without it only a typed UPI reference counts. */
+  now?: Date;
 }
 
 export interface JourneyStatus {
@@ -222,7 +227,8 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
   let paymentState: RegistrationPaymentState = 'not_started';
   if (paid) paymentState = 'confirmed';
   else if (payment?.status === 'failed') paymentState = 'failed';
-  else if (payment?.status === 'pending') paymentState = payment.payerUtrHint ? 'confirming' : 'pending';
+  // A typed UPI reference, or his "I have paid" tap in the last 24 hours (21 Dec 2026): "confirming", never "paid".
+  else if (payment?.status === 'pending') paymentState = (input.now ? payerSaysPaid(payment, input.now) : Boolean(payment.payerUtrHint)) ? 'confirming' : 'pending';
 
   const confirmedAt = (payAgain ? null : seeker.paymentReceivedAt) ?? payment?.confirmedAt ?? null;
   // The 30 days run from guaranteeStartsAt only (paid AND ID passed), never from the payment alone.

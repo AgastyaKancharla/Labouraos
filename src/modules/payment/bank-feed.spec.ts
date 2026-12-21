@@ -66,7 +66,8 @@ describe('Phase 16 Task 3: Bank Feed & Finance Confirmation', () => {
       payment: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        // No request carries the bank's UTR as the payer's typed reference unless a test says so (21 Dec 2026).
+        findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn(),
       },
       identityVerification: idPassedMock(),

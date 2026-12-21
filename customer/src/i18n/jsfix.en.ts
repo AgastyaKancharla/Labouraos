@@ -7,4 +7,8 @@ export const jsfixEn = {
   'jsfix.stillFindingTitle': "We're still finding you a job",
   'jsfix.refundEnded': 'Your 30 days run until {date}. Your {amount} refund no longer applies.',
   'jsfix.refundEndedShort': 'Your {amount} refund no longer applies.',
+  // Problem 5: he says he paid — "Checking your payment", never "Pay ₹499" again.
+  'jsfix.checkingTitle': 'Checking your payment',
+  'jsfix.checkingBody': 'You told us you paid. We are matching it with the bank. This can take up to 1 working day. We will message you when it is confirmed. Please do not pay again.',
+  'jsfix.seePayment': 'See my payment',
 };
