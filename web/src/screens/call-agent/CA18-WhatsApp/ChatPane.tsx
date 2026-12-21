@@ -520,7 +520,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
         <p className="wa-closed">{t('wa.closedAs', { outcome: c.outcome ? t(`wa.outcome.${c.outcome}` as MessageKey) : '' })}{c.outcomeNote ? ` · ${c.outcomeNote}` : ''}</p>
       )}
 
-      {c.canAct && c.status === 'open' && <OutcomeChips conversationId={c.id} suggested={c.suggestedOutcome ?? null} noReply48h={Boolean(c.noReply48h)} />}
+      {c.canAct && c.status === 'open' && <OutcomeChips conversationId={c.id} suggested={c.suggestedOutcome ?? null} noReply48h={Boolean(c.noReply48h)} done={c.outcomeDone ?? null} />}
 
       {c.canAct && (
         c.windowOpen ? (

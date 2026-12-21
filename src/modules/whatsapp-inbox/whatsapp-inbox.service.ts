@@ -1151,6 +1151,8 @@ export class WhatsAppInboxService {
       outcomeOptions: outcomeOptions(),
       suggestedOutcome: this.contactOutcomes ? await this.contactOutcomes.suggestForChat(conversation) : null,
       noReply48h: isNoReply48h(conversation, now),
+      // Outcome asked once (owner, 21 Dec 2026): the outcome already saved for this person since he last wrote (null = still owed).
+      outcomeDone: this.contactOutcomes ? ((await this.contactOutcomes.outcomeDoneForChats([conversation], actor.id, now)).get(conversation.id) ?? null) : null,
       messages: messages.map((m) => {
         const target = m.replyToProviderId ? replied.find((r) => r.providerMessageId === m.replyToProviderId) : undefined;
         return {
