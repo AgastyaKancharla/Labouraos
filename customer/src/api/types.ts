@@ -671,6 +671,8 @@ export interface FirstHireStatus {
   upfrontDue?: boolean;
   /** The first person is selected: the plan can no longer be switched (only "Add the guarantee"). */
   planLocked: boolean;
+  /** 21 Dec 2026: another business at the same address: the ₹499 plan waits for our team's check (15% stays open). Absent on an older server. */
+  heldForReview?: boolean;
   firstHireFeePaise: number;
   laterHireFeePercent: number;
   gstPercent: number;

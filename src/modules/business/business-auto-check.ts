@@ -15,6 +15,84 @@ export const SHOP_PHOTO_MAX_METERS_FROM_PIN = 200;
 /** Two Maps pins this close are the same place (B3: "within ~30 m"). */
 export const SAME_PLACE_METERS = 30;
 
+/**
+ * 21 Dec 2026 (business scenario test): a second "business" at the same address on a relative's phone got the ₹499
+ * first hire again. Same address = the same 6-digit PIN code and either the same shop number and street (or the same
+ * typed address), or the business's own map pins within SAME_PLACE_METERS. A match is a duplicate reason, never a
+ * rejection: a Team Lead looks (a market or a mall can hold two real shops).
+ */
+export const SAME_ADDRESS_LABEL = 'address';
+export const SAME_ADDRESS_PIN_LABEL = 'map pin at the same PIN code';
+/** Address keys shorter than this (after normalising) are too vague to compare. */
+const MIN_ADDRESS_KEY_LENGTH = 6;
+
+/** The 6-digit PIN code, or null. */
+export function pinCodeOf(value: string | null | undefined): string | null {
+  const digits = (value ?? '').replace(/\D/g, '');
+  return /^[1-9]\d{5}$/.test(digits) ? digits : null;
+}
+
+/** Lower case letters and digits only ("No. 12, 9th Cross" → "no129thcross"). */
+function compact(value: string | null | undefined): string {
+  return (value ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** A shop number without the words people put before it ("No. 12", "Shop no 12", "#12", "Door 12" → "12"). */
+function compactShopNumber(value: string | null | undefined): string {
+  return compact(value).replace(/^(shopno|shopnumber|shop|doorno|doornumber|door|flatno|flat|number|no)(?=\p{N})/u, '');
+}
+
+/** The comparable forms of a business's address line: shop number + street, and the typed address. */
+export function addressKeys(b: { shopNumber?: string | null; street?: string | null; address?: string | null }): string[] {
+  const keys = new Set<string>();
+  const structured = `${compactShopNumber(b.shopNumber)}${compact(b.street)}`;
+  if (compact(b.street).length > 0 && structured.length >= MIN_ADDRESS_KEY_LENGTH) keys.add(structured);
+  const typed = compact(b.address);
+  if (typed.length >= MIN_ADDRESS_KEY_LENGTH) keys.add(typed);
+  return [...keys];
+}
+
+export interface AddressFacts {
+  pincode: string | null;
+  shopNumber?: string | null;
+  street?: string | null;
+  address?: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/**
+ * A pin this close to an area's centre is not the shop's own: the business app sends the area's centre when the
+ * owner did not use "Locate me", so two shops of one area would otherwise share a pin.
+ */
+export const AREA_CENTRE_METERS = 10;
+
+/** True when the pin is an area's centre (the app's stand-in for "no pin"), so it says nothing about the shop. */
+export function isAreaCentrePin(latitude: number | null, longitude: number | null, centres: Array<{ latitude: number | null; longitude: number | null }>): boolean {
+  if (latitude === null || longitude === null) return false;
+  return centres.some((c) => c.latitude !== null && c.longitude !== null && metresBetween(latitude, longitude, c.latitude, c.longitude) <= AREA_CENTRE_METERS);
+}
+
+/** Why `other` looks like the same address as `business` (empty when it does not). Pass area-centre pins as null. */
+export function sameAddressReasons(business: AddressFacts, other: AddressFacts): string[] {
+  const pin = pinCodeOf(business.pincode);
+  if (!pin || pinCodeOf(other.pincode) !== pin) return [];
+  const reasons: string[] = [];
+  const mine = addressKeys(business);
+  const theirs = new Set(addressKeys(other));
+  if (mine.some((key) => theirs.has(key))) reasons.push(SAME_ADDRESS_LABEL);
+  if (business.latitude !== null && business.longitude !== null && other.latitude !== null && other.longitude !== null
+    && metresBetween(business.latitude, business.longitude, other.latitude, other.longitude) <= SAME_PLACE_METERS) {
+    reasons.push(SAME_ADDRESS_PIN_LABEL);
+  }
+  return reasons;
+}
+
+/** Duplicates found on the address (either reason) — the ones that hold the ₹499 first hire for a Team Lead. */
+export function sameAddressDuplicates(duplicates: Array<{ businessCode: string; on: string[] }>): string[] {
+  return duplicates.filter((d) => d.on.some((on) => on === SAME_ADDRESS_LABEL || on === SAME_ADDRESS_PIN_LABEL)).map((d) => d.businessCode);
+}
+
 export type AutoCheckCode =
   | 'owner_phone_verified'
   | 'agreement_signed_by_otp'
@@ -127,7 +205,7 @@ export function decideAutoCheck(f: AutoCheckFacts): AutoCheckResult {
 
   const dupOk = f.duplicates.length === 0;
   add('no_duplicate', dupOk, dupOk
-    ? 'No other business has the same GST, licence, Maps place or phone'
+    ? 'No other business has the same GST, licence, Maps place, phone or address'
     : f.duplicates.map((d) => `Same ${d.on.join(', ')} as ${d.businessCode}`).join('; '));
 
   const blocked = [f.banned ? 'matches a permanent ban' : null, f.suspended ? 'suspended by the CEO' : null, f.paused ? 'paused' : null].filter(Boolean);
@@ -149,7 +227,7 @@ function decideStaffSaved(f: AutoCheckFacts, reasons: AutoCheckReason[], add: (c
   add('shop_location', true, notNeeded);
   const dupOk = f.duplicates.length === 0;
   add('no_duplicate', dupOk, dupOk
-    ? 'No other business has the same GST, licence, Maps place or phone'
+    ? 'No other business has the same GST, licence, Maps place, phone or address'
     : f.duplicates.map((d) => `Same ${d.on.join(', ')} as ${d.businessCode}`).join('; '));
   const blocked = [f.banned ? 'matches a permanent ban' : null, f.suspended ? 'suspended by the CEO' : null, f.paused ? 'paused' : null].filter(Boolean);
   add('not_blocked', blocked.length === 0, blocked.length ? `Business is ${blocked.join(', ')}` : 'Not blocked');

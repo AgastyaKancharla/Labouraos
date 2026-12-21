@@ -47,6 +47,22 @@ describe('First hire', () => {
     expect(screen.queryByText(/police/i)).toBeNull();
   });
 
+  it('21 Dec 2026: another business at the same address: the ₹499 waits for our team, 15% can still be chosen and paid', async () => {
+    const api = fakeApi({
+      firstHire: jest.fn(async () => status({ heldForReview: true })),
+      chooseFirstHirePlan: jest.fn(async () => status({ plan: 'guarantee', heldForReview: true })),
+    });
+    await renderWithApp(<FirstHire />, { api, ...signedIn });
+    expect(await screen.findByTestId('first-hire-held')).toHaveTextContent(
+      'Another business is registered at this address, so our team checks it before the ₹499 first hire. You can choose 15% with the guarantee now, or wait for our call.',
+    );
+    expect(screen.queryByTestId('first-hire-pay')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByTestId('first-hire-plan-guarantee')));
+    expect(api.chooseFirstHirePlan).toHaveBeenCalledWith('p-biz', 'guarantee');
+    expect(await screen.findByTestId('first-hire-pay')).toBeTruthy();
+    expect(screen.queryByTestId('first-hire-held')).toBeNull();
+  });
+
   it('choosing 15% asks the server; paying shows the UPI QR', async () => {
     const api = fakeApi({
       firstHire: jest.fn(async () => status()),

@@ -5,7 +5,7 @@ import { homeWorkplaceInterviewAllowed } from '../vacancy/interview.service';
 import { smallBusinessMissing } from './business-owner-check.service';
 import { allowedShopKinds, verificationPathOf } from './business-paths';
 import { businessStage } from '../signup-tracker/signup-stage';
-import { AutoCheckFacts, decideAutoCheck, failedReasonText, metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from './business-auto-check';
+import { addressKeys, AutoCheckFacts, decideAutoCheck, failedReasonText, isAreaCentrePin, metresBetween, pinCodeOf, sameAddressDuplicates, sameAddressReasons, SHOP_PHOTO_MAX_METERS_FROM_PIN } from './business-auto-check';
 import { evaluateProofs, gstinCheckCharacter, isValidFssai, isValidGstin, isValidTradeLicence, isValidUdyam, proofFormatError, validProofCount } from './business-proofs';
 
 /** 25 Nov (rev 211): B2 proofs and the B3 automatic decision, as pure functions. */
@@ -232,5 +232,53 @@ describe('B5 signup stages: agreement → automatic check → Team Lead only whe
     expect(businessStage({ ...f, agreementSigned: true, verified: true })).toMatchObject({ stage: 'done', step: 'complete' });
     // Households keep the visit stages.
     expect(businessStage({ ...f, household: true, agreementSigned: true }).missing).toContain('visit_booked');
+  });
+});
+
+/** 21 Dec 2026 (business scenario test): a second business at the same address on a relative's phone. */
+describe('same address (a duplicate reason that holds the ₹499 first hire for a Team Lead)', () => {
+  const shop = { pincode: '560041', shopNumber: '12', street: '9th Cross, Jayanagar', address: null, latitude: 12.93, longitude: 77.58 };
+
+  it('reads a 6-digit PIN code, with spaces or not', () => {
+    expect(pinCodeOf('560 041')).toBe('560041');
+    expect(pinCodeOf('56004')).toBeNull();
+    expect(pinCodeOf(null)).toBeNull();
+  });
+
+  it('the same shop number and street at the same PIN code is the same address, however it is typed', () => {
+    expect(sameAddressReasons(shop, { ...shop, shopNumber: 'No. 12', street: '9th cross jayanagar', latitude: null, longitude: null })).toEqual(['address']);
+    expect(sameAddressReasons(shop, { ...shop, shopNumber: '#12', latitude: null, longitude: null })).toEqual(['address']);
+    // The same line typed as one address.
+    expect(sameAddressReasons(shop, { pincode: '560041', address: '12, 9th Cross Jayanagar', latitude: null, longitude: null })).toEqual(['address']);
+  });
+
+  it('the map pin within ~30 m at the same PIN code counts too; both reasons can show', () => {
+    expect(sameAddressReasons(shop, { ...shop, shopNumber: '14', latitude: 12.93005, longitude: 77.58 })).toEqual(['map pin at the same PIN code']);
+    expect(sameAddressReasons(shop, { ...shop, latitude: 12.93005, longitude: 77.58 })).toEqual(['address', 'map pin at the same PIN code']);
+  });
+
+  it('another PIN code, another shop number or street, a vague line, or no PIN code at all: not the same address', () => {
+    expect(sameAddressReasons(shop, { ...shop, pincode: '560078' })).toEqual([]);
+    expect(sameAddressReasons(shop, { ...shop, shopNumber: '40', latitude: 12.94, longitude: 77.58 })).toEqual([]);
+    expect(sameAddressReasons(shop, { ...shop, street: '11th Main', latitude: null, longitude: null })).toEqual([]);
+    expect(sameAddressReasons({ ...shop, pincode: null }, shop)).toEqual([]);
+    expect(addressKeys({ shopNumber: '1', street: 'MG', address: 'Shop' })).toEqual([]);
+  });
+
+  it('a pin at an area\'s centre (the app\'s stand-in when the owner did not use "Locate me") is not the shop\'s pin', () => {
+    const centres = [{ latitude: 12.93, longitude: 77.58 }, { latitude: null, longitude: null }];
+    expect(isAreaCentrePin(12.93, 77.58, centres)).toBe(true);
+    expect(isAreaCentrePin(12.93005, 77.58, centres)).toBe(true); // ~6 m
+    expect(isAreaCentrePin(12.9302, 77.58, centres)).toBe(false); // ~22 m
+    expect(isAreaCentrePin(null, null, centres)).toBe(false);
+  });
+
+  it('fails the duplicate condition with plain words, and only address matches hold the first hire', () => {
+    const dup = [{ businessCode: 'BZ-00011', on: ['address'] }, { businessCode: 'BZ-00012', on: ['phone'] }];
+    const r = decideAutoCheck({ ...pass(), duplicates: dup });
+    expect(r.passed).toBe(false);
+    expect(failedReasonText(r.reasons)).toContain('Same address as BZ-00011');
+    expect(sameAddressDuplicates(dup)).toEqual(['BZ-00011']);
+    expect(sameAddressDuplicates([{ businessCode: 'BZ-00013', on: ['map pin at the same PIN code'] }])).toEqual(['BZ-00013']);
   });
 });
