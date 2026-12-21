@@ -67,6 +67,7 @@ export const referralTracks = (): ReferralTrack[] => [
 export const earningsAnswer = (over: Partial<EarningsAnswer> = {}): EarningsAnswer => ({
   duePaise: 15_000,
   approvedPaise: 0,
+  failedPaise: 0,
   paidThisYearPaise: 30_000,
   lines: [
     { firstName: 'Suma', joinedOn: '2026-11-20', amountPaise: 15_000, status: 'paid', paidAt: '2026-12-02T05:00:00Z', referenceLast4: '4821' },

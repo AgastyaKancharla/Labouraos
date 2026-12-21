@@ -90,7 +90,21 @@ export class CustomerPaymentsService {
         paidAt: PAID_STATUSES.includes(p.status) ? p.paidAt : null,
         referenceLast4: PAID_STATUSES.includes(p.status) ? last4(p.bankUtr ?? p.gatewayReference) : null,
       }));
-    return { due, paid, refunds, payoutDetails: await this.payoutDetails(profile) };
+    const details = await this.payoutDetails(profile);
+    return {
+      due,
+      paid,
+      refunds,
+      payoutDetails: details
+        ? {
+          type: details.type,
+          masked: details.masked,
+          activeFrom: details.activeFrom,
+          /** 21 Dec 2026: a change still in its 48-hour wait can be cancelled (POST .../payout-details/cancel-change). */
+          changeCancellable: details.isChange && details.activeFrom.getTime() > now.getTime(),
+        }
+        : null,
+    };
   }
 
   private async rowsFor(profile: ScopedProfile) {
@@ -127,7 +141,7 @@ export class CustomerPaymentsService {
   }
 
   /** Where Laboura sends this profile's money (masked), and until when a change waits (48-hour rule). */
-  async payoutDetails(profile: ScopedProfile): Promise<{ type: 'upi' | 'bank'; masked: string; activeFrom: Date } | null> {
+  async payoutDetails(profile: ScopedProfile): Promise<{ type: 'upi' | 'bank'; masked: string; activeFrom: Date; isChange: boolean } | null> {
     const owner = profile.kind === 'job_seeker'
       ? { ownerType: 'job_seeker', ownerId: profile.jobSeekerId! }
       : profile.kind === 'business'
@@ -136,9 +150,10 @@ export class CustomerPaymentsService {
     const account = await this.prisma.payoutAccount.findFirst({
       where: { ownerType: owner.ownerType, ownerId: owner.ownerId, status: { not: 'superseded' } },
       orderBy: { createdAt: 'desc' },
-      select: { method: true, maskedValue: true, activeFrom: true },
+      select: { method: true, maskedValue: true, activeFrom: true, replacedAccountId: true },
     });
     if (!account) return null;
-    return { type: account.method === 'bank' ? 'bank' : 'upi', masked: account.maskedValue, activeFrom: account.activeFrom };
+    // isChange: these details replaced earlier ones (21 Dec 2026), so during the wait the change can be cancelled.
+    return { type: account.method === 'bank' ? 'bank' : 'upi', masked: account.maskedValue, activeFrom: account.activeFrom, isChange: Boolean(account.replacedAccountId) };
   }
 }

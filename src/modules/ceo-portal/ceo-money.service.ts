@@ -782,7 +782,7 @@ export class CeoMoneyService {
     const allPayouts = partners.flatMap((p) => p.payments);
     const due = allPayouts.filter((x) => PAYOUT_DUE_STATUSES.includes(x.status));
     const [fraud, totalPartners] = await Promise.all([
-      this.prisma.reviewFlag.groupBy({ by: ['kind'], where: { kind: { in: ['payout_matches_staff', 'payout_shared_account', 'payout_name_mismatch'] }, status: 'open' }, _count: { _all: true } }),
+      this.prisma.reviewFlag.groupBy({ by: ['kind'], where: { kind: { in: ['payout_matches_staff', 'payout_shared_account', 'payout_name_mismatch', 'payout_self_referral'] }, status: 'open' }, _count: { _all: true } }),
       this.prisma.referral.groupBy({ by: ['type'], where: filters.scope ? { anonymisedAt: null, AND: [filters.scope] } : { anonymisedAt: null }, _count: { _all: true } }),
     ]);
     const fraudCount = (kind: string) => fraud.find((f) => f.kind === kind)?._count._all ?? 0;
@@ -808,6 +808,7 @@ export class CeoMoneyService {
       fraud: {
         matchesStaff: fraudCount('payout_matches_staff'),
         sharedAccount: fraudCount('payout_shared_account'),
+        selfReferral: fraudCount('payout_self_referral'),
         nameMismatch: nameMismatchCount,
       },
     };

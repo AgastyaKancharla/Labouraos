@@ -188,6 +188,9 @@ describe('chat words (the plan\'s param conventions)', () => {
       'Your interview is at Test Bakery on Tue 22 Dec at 11:00 AM.',
     );
     expect(messageText(t, msg({ id: 'b', sender: 'bot', textKey: 'appchat.bot.ref.earnings', params: { duePaise: 15_000, approvedPaise: 0, paidPaise: 30_000 } }))).toBe('Due: ₹150. Approved: ₹0. Paid: ₹300.');
+    expect(messageText(t, msg({ id: 'b2', sender: 'bot', textKey: 'appchat.bot.ref.payoutFailed', params: { amountPaise: 15_000 } }))).toBe(
+      'Payment failed: ₹150 could not be paid to your UPI. Check your UPI details in Earnings. We pay it again once they are right.',
+    );
     expect(messageText(t, msg({ id: 'c', sender: 'bot', textKey: 'appchat.bot.js.refundStatus', params: { refund: 'paid' } }))).toBe('Your refund: Paid.');
     expect(messageText(t, msg({ id: 'd', sender: 'bot', textKey: 'appchat.bot.somethingNew' }))).toBe(t('appchat.ui.unknown'));
     expect(messageText(t, msg({ id: 'e', sender: 'bot', textKey: 'appchat.bot.greeting', params: { name: '' } }))).toBe('Hello! I am the Laboura assistant.');

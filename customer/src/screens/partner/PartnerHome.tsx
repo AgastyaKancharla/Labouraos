@@ -83,6 +83,17 @@ export function PartnerHome({ profileId, home, onRefresh, refreshing, notice }: 
           <View style={kitStyles.gap}>
             {notice}
             {home.paused ? <PartnerPausedCard reason={home.pausedReason} /> : null}
+            {(m.failedPaise ?? 0) > 0 ? (
+              <Card testID="partner-home-failed">
+                <View style={kitStyles.gap}>
+                  <Text variant="label" color={colors.crit}>
+                    {t('bp.phome.failedTitle')}
+                  </Text>
+                  <Text variant="muted">{t('bp.phome.failedBody', { amount: rupees(m.failedPaise ?? 0) })}</Text>
+                  <Button label={t('bp.phome.failedOpen')} variant="secondary" onPress={() => router.replace(routes.earnings)} testID="partner-home-failed-open" />
+                </View>
+              </Card>
+            ) : null}
             {nudge && !home.paused ? (
               <Card testID="partner-home-nudge">
                 <View style={kitStyles.gap}>

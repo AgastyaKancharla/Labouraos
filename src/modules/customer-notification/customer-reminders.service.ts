@@ -40,7 +40,12 @@ export interface ReminderSweepResult {
   tomorrow: number;
   soon: number;
   checkins: number;
+  /** Changed UPI IDs / bank accounts that came into use (partner test, 21 Dec 2026). */
+  payoutDetails: number;
 }
+
+/** A changed payout detail is announced when it comes into use, if the sweep sees it within this long. */
+export const PAYOUT_ACTIVE_NOTICE_WINDOW_MS = 2 * DAY_MS;
 
 /**
  * Customer app v3 (owner, 6 Dec 2026): reminders in the Laboura app (inbox + push only — no new
@@ -66,7 +71,36 @@ export class CustomerRemindersService {
       tomorrow: await this.eveningBefore(now),
       soon: await this.soon(now),
       checkins: await this.jobCheckins(now),
+      payoutDetails: await this.payoutDetailsActive(now),
     };
+  }
+
+  /**
+   * Partner test (21 Dec 2026): "your new UPI ID or bank account is now used" when a change's 48-hour
+   * wait ends (a change knows the details it replaced; a cancelled one is superseded and skipped, a
+   * flagged one is held for a check).
+   * Once per change (dedupe key per payout account); the owner of a business only.
+   */
+  async payoutDetailsActive(now: Date): Promise<number> {
+    const rows = await this.prisma.payoutAccount.findMany({
+      where: {
+        replacedAccountId: { not: null },
+        // A flagged change is held for a check, not used: no "now in use" for it.
+        status: { notIn: ['superseded', 'flagged'] },
+        activeFrom: { lte: now, gt: new Date(now.getTime() - PAYOUT_ACTIVE_NOTICE_WINDOW_MS) },
+      },
+      select: { id: true, ownerType: true, ownerId: true },
+      take: 500,
+    });
+    let sent = 0;
+    for (const row of rows) {
+      const target =
+        row.ownerType === 'referral' ? { referralId: row.ownerId } : row.ownerType === 'job_seeker' ? { jobSeekerId: row.ownerId } : row.ownerType === 'business' ? { businessId: row.ownerId } : null;
+      if (!target) continue;
+      const result = await this.notifications.notifySafely(target, 'payout_details_active', {}, { dedupeKey: `payout_details_active:${row.id}` });
+      if (result && result.inbox > 0) sent += 1;
+    }
+    return sent;
   }
 
   /** Interviews tomorrow (IST), from 7 PM IST today. */

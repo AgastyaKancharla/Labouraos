@@ -9,6 +9,7 @@ import { rupees } from '@/lib/money';
 import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
 import { colors, fonts, radius } from '@/theme';
+import { PayoutChangeCancel } from '../shared/PayoutChangeCancel';
 
 const KIND_LABEL: Record<string, MessageKey> = {
   job_seeker_fee: 'pay.kind.job_seeker_fee',
@@ -46,7 +47,7 @@ export function PaidHero({ data, js }: { data: PaymentsView; js: JobSeekerHome |
 }
 
 /** History rows (each opens its Receipt), the refund status and where a refund goes. */
-export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeekerHome | undefined }) {
+export function JobSeekerMoney({ data, js, profileId, onChanged }: { data: PaymentsView; js: JobSeekerHome | undefined; profileId: string; onChanged: () => void }) {
   const { t } = useI18n();
   const amount = rupees(js?.payment.amountPaise || data.paid.find((p) => p.kind === 'job_seeker_fee')?.amountPaise || 0);
   const g = js?.guarantee;
@@ -145,6 +146,8 @@ export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeeker
         </View>
         <Text style={styles.link} testID="payments-payout-change">{data.payoutDetails ? t('jsPay.change') : t('jsPay.add')}</Text>
       </Pressable>
+      {/* 21 Dec 2026: a change still in its 48-hour wait can be cancelled (PIN or code). */}
+      <PayoutChangeCancel profileId={profileId} cancellable={Boolean(data.payoutDetails?.changeCancellable)} onCancelled={onChanged} testID="payments-cancel-change" />
     </View>
   );
 }

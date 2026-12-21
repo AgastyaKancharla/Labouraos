@@ -86,6 +86,13 @@ describe('push: where a tap goes', () => {
     expect(targetFor({ kind: 'interview_booked' }, 'business').route).toBe(routes.hiring);
     expect(targetFor({ kind: 'payment_confirmed' }, 'job_seeker').route).toBe(routes.payments);
     expect(targetFor({ kind: 'payout_paid' }, 'referral_partner').route).toBe(routes.referrals);
+    // 21 Dec 2026: a failed payout opens Earnings (the server's deepLink), where the amount and the fix are.
+    expect(targetFor({ kind: 'payout_failed', deepLink: '/earnings' }, 'referral_partner').route).toBe(routes.earnings);
+    expect(targetFor({ kind: 'payout_failed' }).route).toBe(routes.earnings);
+    // 21 Dec 2026: "payout details changed" opens where the change can be cancelled.
+    expect(targetFor({ kind: 'payout_details_changed', deepLink: '/home' }, 'referral_partner').route).toBe(routes.earnings);
+    expect(targetFor({ kind: 'payout_details_changed', deepLink: '/home' }, 'job_seeker').route).toBe(routes.payments);
+    expect(targetFor({ kind: 'payout_details_active', deepLink: '/home' }, 'business').route).toBe(routes.payments);
     // In-app chat (21 Dec 2026): "Laboura replied to your chat" opens the chat.
     expect(targetFor({ kind: 'app_chat_reply', deepLink: '/chat', profileId: 'p-js' }, 'job_seeker')).toEqual({ route: routes.chat, profileId: 'p-js' });
     expect(targetFor({ kind: 'app_chat_reply', deepLink: '/home' }).route).toBe(routes.chat);

@@ -249,4 +249,64 @@ describe('Customer PIN sign-in', () => {
     const referral = await prisma.referral.findUniqueOrThrow({ where: { code: refRes.body.code } });
     expect(referral.phoneVerified).toBe(false);
   });
+
+  it('21 Dec 2026 (partner test): the payout details page and cancelling a waiting change need the PIN; the old details come back', async () => {
+    const phone = newPhone();
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '3851', device: device() }).expect(200);
+    const token = set.body.accessToken as string;
+    const reg = await auth(http().post(`${API}/me/register/job-seeker`), token).send({
+      name: 'Pin Payout', messageLanguage: 'kn', gender: 'male', locality: 'Jayanagar', pincode: '560041', latitude: 12.93, longitude: 77.58,
+      travelDistanceKm: 10, trades: [{ trade: 'Housekeeping', yearsExperience: 2 }], availableFrom: '2026-12-20', lookingSince: '2026-11-01',
+      minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', shiftPreference: 'any', jobType: 'full_time',
+      spokenLanguages: ['Kannada'], dateOfBirth: '1994-03-11', bestTimeToCall: '09-21',
+    }).expect(201);
+    const profileId = reg.body.profileId as string;
+    const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { code: reg.body.code }, select: { id: true } });
+    const links = `${API}/me/profiles/${profileId}/links`;
+
+    // Whoever holds the unlocked phone gets no payout page without the PIN.
+    const refused = await auth(http().post(links), token).send({ purpose: 'payout_details' }).expect(403);
+    expect(refused.body.code).toBe('STEP_UP_REQUIRED');
+    await auth(http().post(`${API}/auth/step-up/pin`), token).send({ purpose: 'payout_details', pin: '1111' }).expect(400);
+    await auth(http().post(`${API}/auth/step-up/pin`), token).send({ purpose: 'payout_details', pin: '3851' }).expect(200);
+    const link = await auth(http().post(links), token).send({ purpose: 'payout_details' }).expect(201);
+    expect(link.body.url).toMatch(/\/p\/payout\//);
+    // The PIN is used up by that link.
+    await auth(http().post(links), token).send({ purpose: 'payout_details' }).expect(403);
+
+    // A change waiting out its 48 hours, replacing his checked UPI ID.
+    const stamp4 = String(stamp).slice(-6);
+    const old = await prisma.payoutAccount.create({
+      data: {
+        code: `PA-PO${stamp4}`, ownerType: 'job_seeker', ownerId: seeker.id, ownerNameAtEntry: 'Pin Payout', method: 'upi', maskedValue: 'pi••@okaxis',
+        valueHash: `hash-old-${stamp4}`, status: 'superseded', activeFrom: new Date(Date.now() - 30 * 86_400_000),
+      },
+    });
+    const fresh = await prisma.payoutAccount.create({
+      data: {
+        code: `PA-PN${stamp4}`, ownerType: 'job_seeker', ownerId: seeker.id, ownerNameAtEntry: 'Pin Payout', method: 'upi', maskedValue: 'th••@ybl',
+        valueHash: `hash-new-${stamp4}`, status: 'pending_validation', activeFrom: new Date(Date.now() + 47 * 3_600_000),
+        replacedAccountId: old.id, replacedAccountStatus: 'verified',
+      },
+    });
+    try {
+      const before = await auth(http().get(`${API}/me/profiles/${profileId}/payments`), token).expect(200);
+      expect(before.body.payoutDetails).toMatchObject({ masked: 'th••@ybl', changeCancellable: true });
+      const cancel = `${API}/me/profiles/${profileId}/payout-details/cancel-change`;
+      const noPin = await auth(http().post(cancel), token).expect(403);
+      expect(noPin.body.code).toBe('STEP_UP_REQUIRED');
+      await auth(http().post(`${API}/auth/step-up/pin`), token).send({ purpose: 'payout_details', pin: '3851' }).expect(200);
+      const done = await auth(http().post(cancel), token).expect(200);
+      expect(done.body).toMatchObject({ cancelled: true, payoutDetails: { type: 'upi', masked: 'pi••@okaxis' } });
+      expect(await prisma.payoutAccount.findUniqueOrThrow({ where: { id: old.id } })).toMatchObject({ status: 'verified' });
+      expect(await prisma.payoutAccount.findUniqueOrThrow({ where: { id: fresh.id } })).toMatchObject({ status: 'superseded', changeCancelledAt: expect.any(Date) });
+      const after = await auth(http().get(`${API}/me/profiles/${profileId}/payments`), token).expect(200);
+      expect(after.body.payoutDetails).toMatchObject({ masked: 'pi••@okaxis', changeCancellable: false });
+      // Nothing waits any more: 409, and no PIN is asked for or used.
+      const again = await auth(http().post(cancel), token).expect(409);
+      expect(again.body.code).toBe('NOT_ALLOWED');
+    } finally {
+      await prisma.payoutAccount.deleteMany({ where: { ownerType: 'job_seeker', ownerId: seeker.id } });
+    }
+  });
 });

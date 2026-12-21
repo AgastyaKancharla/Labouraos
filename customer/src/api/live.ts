@@ -420,6 +420,8 @@ export function toReferralHome(w: any): ReferralHome {
       rewardPaise: typeof m.rewardPaise === 'number' ? m.rewardPaise : REFERRAL_REWARD_PAISE,
       duePaise: m.duePaise ?? 0,
       approvedPaise: m.approvedPaise ?? 0,
+      // A payout the bank refused: still owed, shown as "Payment failed" (21 Dec 2026).
+      failedPaise: m.failedPaise ?? 0,
       paidPaise: m.paidPaise ?? 0,
       yearTotalPaise: m.yearTotalPaise ?? 0,
       payouts: (m.statement ?? []).map((l: any, i: number) => ({
@@ -520,7 +522,7 @@ export function toPayments(w: Partial<PaymentsView>): PaymentsView {
     due: (w.due ?? []).map((d) => ({ ...d, payPageToken: d.payPageToken ?? null, checking: d.checking === true })),
     paid: (w.paid ?? []).map((p) => ({ ...p, code: p.code ?? null, method: p.method ?? null, referenceLast4: p.referenceLast4 ?? null, receiptUrl: p.receiptUrl ?? null, invoiceUrl: p.invoiceUrl ?? null })),
     refunds: (w.refunds ?? []).map((r) => ({ ...r, dueBy: r.dueBy ?? null, paidAt: r.paidAt ?? null, referenceLast4: r.referenceLast4 ?? null })),
-    payoutDetails: w.payoutDetails ?? null,
+    payoutDetails: w.payoutDetails ? { ...w.payoutDetails, changeCancellable: w.payoutDetails.changeCancellable === true } : null,
   };
 }
 
@@ -907,7 +909,16 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     interviewResultLink: (profileId, interviewId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'interview_result', interviewId }),
     askInterviewTimeChange: (profileId, interviewId, text) =>
       api.post<TimeChangeRequestResult>(`${profilePath(profileId)}/interviews/${enc(interviewId)}/time-change-request`, text?.trim() ? { text: text.trim() } : {}),
-    payoutLink: (profileId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'payout_details' }),
+    payoutLink: async (profileId, otp) => {
+      // Partner test (21 Dec 2026): the PIN or a fresh code first, then the link (the server uses the step-up up).
+      await verifyStepUp('payout_details', otp.requestId, otp.code);
+      return api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'payout_details' });
+    },
+    cancelPayoutChange: async (profileId, otp) => {
+      await verifyStepUp('payout_details', otp.requestId, otp.code);
+      const w = await api.post<{ payoutDetails?: { type?: string; masked?: string } }>(`${profilePath(profileId)}/payout-details/cancel-change`, {});
+      return { type: w.payoutDetails?.type === 'bank' ? 'bank' : 'upi', masked: w.payoutDetails?.masked ?? '' };
+    },
     signedCopies: async (profileId) => {
       const r = await api.get<{ documents?: { kind: string; title: string; signedAt: string | null; copyUrl?: string | null }[] }>(`${profilePath(profileId)}/documents`);
       return (r.documents ?? []).map((d) => ({ kind: d.kind, title: d.title, signedAt: d.signedAt, copyUrl: d.copyUrl ?? null }));

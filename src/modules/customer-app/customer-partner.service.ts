@@ -6,20 +6,15 @@ import { firstName } from '../customer-account/customer-account.service';
 import { financialYear } from '../finance/finance-rules';
 import { PricingService } from '../pricing/pricing.service';
 import { CustomerPaymentsService } from './customer-payments.service';
+import { DROPPED_PAYOUT_STATUSES, earningStatus, type EarningStatus } from './partner-earning-status';
 
 const PAID_STATUSES = ['succeeded', 'completed'];
-const DROPPED_PAYOUT = ['rejected', 'cancelled', 'reversed', 'failed'];
+const DROPPED_PAYOUT = DROPPED_PAYOUT_STATUSES;
 /** Job seekers who left the service without joining a job. */
 const ENDED_STATUSES = ['deactivated', 'closed', 'refunded', 'banned'];
 
 export type ReferralStage = 'lead_sent' | 'registered' | 'paid' | 'interview' | 'joined' | 'not_joined';
-export type EarningStatus = 'due' | 'approved' | 'paid';
-
-function earningStatus(status: string): EarningStatus {
-  if (PAID_STATUSES.includes(status)) return 'paid';
-  if (['approved', 'processing'].includes(status)) return 'approved';
-  return 'due';
-}
+export type { EarningStatus };
 
 function last4(value: string | null | undefined): string | null {
   const clean = value?.replace(/\s/g, '') ?? '';
@@ -164,11 +159,15 @@ export class CustomerPartnerService {
       rewardPaise: policy.referralPayoutPaise,
       duePaise: sum('due'),
       approvedPaise: sum('approved'),
+      /** Refused by the bank (Finance marked it failed): not lost, paid again once his details are right. */
+      failedPaise: sum('failed'),
       paidThisYearPaise: lines.filter((l) => l.status === 'paid' && l.paidAt && l.paidAt >= yearStart).reduce((t, l) => t + l.amountPaise, 0),
       lines,
       payoutDetails: details ? { type: details.type, masked: details.masked } : null,
       /** A changed UPI ID or bank account is used only after the 48-hour wait (payout rule). */
       changePendingUntil: details && details.activeFrom.getTime() > now.getTime() ? details.activeFrom : null,
+      /** The waiting change can be cancelled (POST /me/profiles/:id/payout-details/cancel-change, step-up payout_details). */
+      changeCancellable: Boolean(details && details.isChange && details.activeFrom.getTime() > now.getTime()),
     };
   }
 }

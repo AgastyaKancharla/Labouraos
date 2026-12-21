@@ -13,6 +13,8 @@ import { businessRefundNeedsCeo } from '../../common/money/approval-limits';
 import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
 import { refundWhy } from './finance-refunds.service';
+import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
+import { SELF_REFERRAL_FLAG } from '../payment/self-referral';
 
 export const PAYOUT_LIST_TYPES = ['referral_payout', 'refund', 'duplicate_refund'];
 const OPEN_STATUSES = ['pending', 'approved', 'processing', 'failed'];
@@ -59,6 +61,7 @@ export class FinancePayoutsService {
     private readonly pricing: PricingService,
     private readonly payments: PaymentService,
     @Optional() private readonly locks?: MonthLockService,
+    @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
   ) {}
 
   async list(filters: { status?: string; who?: string; search?: string }, now = new Date()) {
@@ -113,6 +116,29 @@ export class FinancePayoutsService {
         })
       : [];
     const paidBy = new Map(paidThisYear.map((g) => [g.referralId, g._sum.amount ?? 0]));
+    // Partner test (21 Dec 2026): a referral payout held as a possible self-referral (open flag, or one
+    // closed as fraud) shows as flagged with the reason, on the payout itself.
+    const referralPayoutIds = payments.filter((p) => p.type === 'referral_payout').map((p) => p.id);
+    const selfFlags = referralPayoutIds.length
+      ? await this.prisma.reviewFlag.findMany({
+          where: { kind: SELF_REFERRAL_FLAG, subjectType: 'payment', subjectId: { in: referralPayoutIds } },
+          orderBy: { raisedAt: 'desc' },
+          select: { id: true, code: true, subjectId: true, status: true, details: true },
+        })
+      : [];
+    const selfReferralOf = (paymentId: string) => {
+      const flags = selfFlags.filter((f) => f.subjectId === paymentId);
+      const holding = flags.find((f) => f.status === 'open' || (f.details as { outcome?: unknown } | null)?.outcome === 'fraud' || (f.status === 'resolved' && (f.details as { outcome?: unknown } | null)?.outcome !== 'genuine'));
+      if (!holding) return null;
+      const details = (holding.details ?? {}) as { reasons?: unknown; reason?: unknown };
+      return {
+        flagId: holding.id,
+        flagCode: holding.code,
+        open: holding.status === 'open',
+        reasons: Array.isArray(details.reasons) ? details.reasons.filter((r): r is string => typeof r === 'string') : [],
+        reason: typeof details.reason === 'string' ? details.reason : null,
+      };
+    };
     const rows = payments.map((p) => {
       const owner = receiver(p);
       const account = accountFor(owner, p);
@@ -125,7 +151,9 @@ export class FinancePayoutsService {
           ? (p.ceoApprovalReason ??
             (isBusinessRefund ? businessRefundNeedsCeo({ actorRole: 'finance', amountPaise: p.amount, limitPaise: policy.financeBusinessRefundLimitPaise, outsideRules: p.outsideRules }) : p.outsideRules ? 'goodwill' : null))
           : null;
-      const state = payoutState({ status: p.status, withCeo: Boolean(ceoReason), account: account ? { status: account.status, activeFrom: account.activeFrom } : null, now });
+      const stateOfAccount = payoutState({ status: p.status, withCeo: Boolean(ceoReason), account: account ? { status: account.status, activeFrom: account.activeFrom } : null, now });
+      const selfReferral = p.type === 'referral_payout' ? selfReferralOf(p.id) : null;
+      const state = selfReferral && ['ready', 'waiting_48h', 'no_details'].includes(stateOfAccount.state) ? { state: 'flagged' as const, payableAt: null } : stateOfAccount;
       const tds = p.type === 'referral_payout' ? tdsWarning(paidBy.get(p.referralId || p.subjectId) ?? 0, p.amount, policy.referralTdsYearlyLimitPaise) : null;
       const to =
         p.type === 'referral_payout'
@@ -149,6 +177,8 @@ export class FinancePayoutsService {
         // Why a refund is owed, as FN-Refunds says it (a ₹499 refund before the ID check or a first hire
         // nobody was selected for must not read as the 30-day guarantee or a replacement search).
         why: p.type === 'refund' || p.type === 'duplicate_refund' ? refundWhy(p, owner.ownerType === 'business', policy) : null,
+        /** A possible self-referral holding this payout (partner terms 3.4); resolve the flag first. */
+        selfReferral,
         failureReason: p.payoutFailureReason,
         failedAt: p.payoutFailedAt?.toISOString() ?? null,
         tds,
@@ -277,6 +307,9 @@ export class FinancePayoutsService {
       changedFields: ['status', 'payoutFailureReason', 'payoutFailedAt'],
       reason: why,
     });
+    // Partner test (21 Dec 2026): the partner is told in the app (inbox + push) and Earnings keeps the
+    // amount as "Payment failed". Once per failure (dedupe key carries payoutFailedAt); never throws.
+    if (payment.type === 'referral_payout') await this.customerNotifications?.payoutFailed(payment.id);
     return this.prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
   }
 

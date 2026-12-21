@@ -754,6 +754,12 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.payoutSaved[profileId] = true;
         return { url: `https://app.laboura.com/p/payout/mockpayout${profileId.replace(/[^A-Za-z0-9]/g, '').padEnd(12, '0')}` };
       }),
+    // 21 Dec 2026: the mock keeps no waiting change; cancelling answers with the details in use.
+    cancelPayoutChange: (profileId) =>
+      wait(() => {
+        if (!state.homes[profileId]) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+        return { type: 'upi' as const, masked: 'ra••••@okaxis' };
+      }),
     interviewResultLink: (profileId, interviewId) =>
       wait(() => {
         const home = state.homes[profileId];

@@ -20,6 +20,8 @@ import { contactusKn } from './contactus.kn';
 import { dec21bizKn } from './dec21biz.kn';
 import { appchatKn } from './appchat.kn';
 import { jsfixKn } from './jsfix.kn';
+import { payfailKn } from './payfail.kn';
+import { payoutchangeKn } from './payoutchange.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
@@ -44,6 +46,8 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...dec21bizKn,
   ...appchatKn,
   ...jsfixKn,
+  ...payfailKn,
+  ...payoutchangeKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',
   'shifts.none': 'ಇನ್ನೂ ಶಿಫ್ಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ.',

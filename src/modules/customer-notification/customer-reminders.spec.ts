@@ -4,8 +4,9 @@ import { CustomerRemindersService, istDayKey, istDayStart, istHour } from './cus
 describe('CustomerRemindersService', () => {
   const HOUR = 60 * 60 * 1000;
 
-  function setup(opts: { interviews?: Array<{ id: string; jobSeekerId: string }>; placements?: Array<{ id: string; jobSeekerId: string; joinedDate: Date }> } = {}) {
+  function setup(opts: { interviews?: Array<{ id: string; jobSeekerId: string }>; placements?: Array<{ id: string; jobSeekerId: string; joinedDate: Date }>; payoutAccounts?: Array<{ id: string; ownerType: string; ownerId: string }> } = {}) {
     const prisma = {
+      payoutAccount: { findMany: jest.fn(async () => opts.payoutAccounts ?? []) },
       interview: { findMany: jest.fn(async () => opts.interviews ?? []) },
       placement: { findMany: jest.fn(async () => opts.placements ?? []) },
     };
@@ -87,8 +88,32 @@ describe('CustomerRemindersService', () => {
     });
   });
 
-  it('sweep runs all three and counts what went out', async () => {
+  it('sweep runs all four and counts what went out', async () => {
     const { service } = setup();
-    expect(await service.sweep(new Date('2026-12-06T05:00:00.000Z'))).toEqual({ tomorrow: 0, soon: 0, checkins: 0 });
+    expect(await service.sweep(new Date('2026-12-06T05:00:00.000Z'))).toEqual({ tomorrow: 0, soon: 0, checkins: 0, payoutDetails: 0 });
+  });
+
+  it('21 Dec 2026: a changed UPI ID or bank account whose 48 hours ended is announced once to its owner', async () => {
+    const { service, prisma, notifications } = setup({
+      payoutAccounts: [
+        { id: 'pa-1', ownerType: 'referral', ownerId: 'rf-1' },
+        { id: 'pa-2', ownerType: 'job_seeker', ownerId: 'js-1' },
+        { id: 'pa-3', ownerType: 'business', ownerId: 'b-1' },
+        { id: 'pa-4', ownerType: 'staff', ownerId: 's-1' },
+      ],
+    });
+    const now = new Date('2026-12-23T10:05:00.000Z');
+    expect(await service.payoutDetailsActive(now)).toBe(3);
+    expect(prisma.payoutAccount.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        replacedAccountId: { not: null },
+        status: { notIn: ['superseded', 'flagged'] },
+        activeFrom: { lte: now, gt: new Date(now.getTime() - 48 * HOUR) },
+      },
+    }));
+    expect(notifications.notifySafely).toHaveBeenCalledWith({ referralId: 'rf-1' }, 'payout_details_active', {}, { dedupeKey: 'payout_details_active:pa-1' });
+    expect(notifications.notifySafely).toHaveBeenCalledWith({ jobSeekerId: 'js-1' }, 'payout_details_active', {}, { dedupeKey: 'payout_details_active:pa-2' });
+    expect(notifications.notifySafely).toHaveBeenCalledWith({ businessId: 'b-1' }, 'payout_details_active', {}, { dedupeKey: 'payout_details_active:pa-3' });
+    expect(notifications.notifySafely).toHaveBeenCalledTimes(3);
   });
 });

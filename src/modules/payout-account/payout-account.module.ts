@@ -7,6 +7,7 @@ import { AuditModule } from '../../common/audit/audit.module';
 import { MessageModule } from '../message/message.module';
 import { OtpModule } from '../../common/otp/otp.module';
 import { ReviewFlagModule } from '../review-flag/review-flag.module';
+import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 import { PayoutAccountService } from './payout-account.service';
 import { PayoutAccountController } from './payout-account.controller';
 import { NAME_CHECK_PROVIDER } from './name-check-provider.interface';
@@ -22,6 +23,7 @@ import { ManualNameCheckProvider } from './manual-name-check.provider';
     MessageModule,
     OtpModule,
     ReviewFlagModule,
+    CustomerNotificationModule,
   ],
   controllers: [PayoutAccountController],
   providers: [

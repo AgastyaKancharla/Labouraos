@@ -194,7 +194,15 @@ export class CustomerAppController {
   @Post('me/profiles/:profileId/links')
   @CustomerRoute()
   issueLink(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {
-    return this.requests.issueLink(me.accountId, profileId, body ?? {});
+    return this.requests.issueLink(me.accountId, profileId, body ?? {}, me.sessionId);
+  }
+
+  /** Partner test (21 Dec 2026): cancel a waiting change of UPI ID / bank account (step-up payout_details). */
+  @Post('me/profiles/:profileId/payout-details/cancel-change')
+  @CustomerRoute()
+  @HttpCode(200)
+  cancelPayoutChange(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.requests.cancelPayoutChange(me.accountId, me.sessionId, profileId);
   }
 
   /** 4 Dec 2026: "Ask to change the time" on an upcoming interview: a follow-up task for the agent. */

@@ -30,6 +30,8 @@ import { contactusEn } from './contactus.en';
 import { dec21bizEn } from './dec21biz.en';
 import { appchatEn } from './appchat.en';
 import { jsfixEn } from './jsfix.en';
+import { payfailEn } from './payfail.en';
+import { payoutchangeEn } from './payoutchange.en';
 
 export const en = {
   ...fixes17En,
@@ -56,6 +58,8 @@ export const en = {
   ...dec21bizEn,
   ...appchatEn,
   ...jsfixEn,
+  ...payfailEn,
+  ...payoutchangeEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',

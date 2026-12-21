@@ -158,7 +158,7 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'payout_details';
 
 export interface OtpSent {
   requestId: string;
@@ -529,7 +529,8 @@ export interface PayoutLine {
   id: string;
   firstName?: string | null;
   amountPaise: number;
-  status: 'due' | 'approved' | 'paid';
+  /** `failed`: the bank refused it; still owed and paid again once the details are right (21 Dec 2026). */
+  status: 'due' | 'approved' | 'paid' | 'failed';
   paidOn: string | null;
   upiRef: string | null;
 }
@@ -561,7 +562,7 @@ export interface ReferralHome {
   /** Ready WhatsApp text from the server, in the person's language (else the app's own). */
   shareText?: string | null;
   referrals: ReferralPerson[];
-  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[] };
+  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[]; failedPaise?: number };
   documents: SignedDocument[];
 }
 
@@ -838,7 +839,20 @@ export interface PaymentsView {
   paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */
-  payoutDetails: { type: 'upi' | 'bank'; masked: string; /** After the 48-hour wait the new details are used from here. */ activeFrom?: string | null } | null;
+  payoutDetails: {
+    type: 'upi' | 'bank';
+    masked: string;
+    /** After the 48-hour wait the new details are used from here. */
+    activeFrom?: string | null;
+    /** 21 Dec 2026: this change is still waiting and can be cancelled (the earlier details come back). */
+    changeCancellable?: boolean;
+  } | null;
+}
+
+/** POST …/payout-details/cancel-change (21 Dec 2026): the earlier details, in use again (masked). */
+export interface PayoutChangeCancelled {
+  type: 'upi' | 'bank';
+  masked: string;
 }
 
 /** A call-back request I made (GET /me/callback-requests), for Help → My requests. */

@@ -666,7 +666,7 @@ itself in a secure browser sheet (proposal 10, question 4).
 | `registration` | job seeker | `/p/register/<token>` | consent → selfie → ID check → terms and ₹499. Does **not** switch off a link an agent sent by SMS: both resume the same steps |
 | `referral_registration` | referral | `/p/partner/<token>` | terms and recording consent → selfie → ID check → UPI |
 | `business_agreement` | business, role `owner` | `/p/agreement/<token>` | agreement signed by OTP. A non-owner: `403 NOT_ALLOWED` |
-| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
+| `payout_details` | job seeker; business, role `owner`; partner whose ID check passed | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). Needs a fresh step-up `payout_details` first (21 Dec 2026). A partner before his ID check: `400` (his first details come in his own steps) |
 
 → `201 { "url": "https://app.laboura.com/p/register/…", "purpose": "registration", "expiresAt": "…" }`.
 No SMS is sent for a link issued to the app (the existing link services are
@@ -821,7 +821,7 @@ when it is above 0 (§8.2).
   "referred": [ { "firstName": "Ravi", "stage": "joined", "since": "…" } ],
   "money": {
     "rewardPaise": 15000,
-    "duePaise": 15000, "approvedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
+    "duePaise": 15000, "approvedPaise": 0, "failedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
     "statement": [ { "amountPaise": 15000, "status": "paid", "date": "…", "upiReference": "…" } ]
   },
   "nextAction": "share_link"
@@ -1198,6 +1198,7 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `claim_decided`, `replacement_found` | business | | |
 | `referral_registered`, `referral_paid`, `referral_joined` | partner | `firstName` | first name in the inbox only; the push says "Someone you referred" |
 | `payout_approved`, `payout_paid` | partner | | |
+| `payout_failed` | partner | | Finance marked the payout failed at the bank (21 Dec 2026); once per failure (dedupe key carries `payoutFailedAt`); opens `/earnings` |
 | `promotion` | all | | `promotions` |
 
 ---
@@ -1845,7 +1846,7 @@ money out is on Earnings.
 ### `GET /me/profiles/:profileId/referrals` (partner)
 `[{ id, firstName, kind: 'job_seeker'|'lead', leadFor?: 'job'|'staff', referredAt, stage:
 'lead_sent'|'registered'|'paid'|'interview'|'joined'|'not_joined', next?, earning?: { amountPaise, status:
-'due'|'approved'|'paid', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
+'due'|'approved'|'paid'|'failed', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
 A lead that became a registration shows once, as the person. `next`: `team_will_call`,
 `waiting_for_payment`, `finding_interview`, `waiting_for_job`.
 
@@ -1853,9 +1854,23 @@ A lead that became a registration shows once, as the person. `next`: `team_will_
 `{ rewardPaise, duePaise, approvedPaise, paidThisYearPaise, lines: [{ firstName, joinedOn, amountPaise,
 status, paidAt?, referenceLast4? }], payoutDetails: { type, masked } | null, changePendingUntil? }`.
 `rewardPaise` = `PricingPolicy.referralPayoutPaise` (₹150); the year is the Indian financial year.
+**A payout the bank refused (21 Dec 2026):** status `failed` (Finance's "failed at the bank") is no longer
+hidden: the line keeps its amount with status `failed`, `failedPaise` sums them (not in `duePaise` /
+`approvedPaise`), Home's `money.failedPaise` and statement carry it, the chat bot's "My earnings" adds
+`appchat.bot.ref.payoutFailed` `{ amountPaise }`, and the partner gets `payout_failed` once. A retry puts the
+same payment back to `approved` (one row, never counted twice).
 **Changing payout details:** `POST /me/profiles/:id/links` with purpose `payout_details` now works for a
 partner whose ID check passed (before that: 400, his first details come in his own steps); the page asks a
 code to his number and a change is used only after the 48-hour wait (`changePendingUntil`).
+**Partner test (21 Dec 2026), every owner:** the link needs a fresh step-up `payout_details` first
+(`POST /auth/step-up/pin` with the PIN in PIN sign-in, `/auth/step-up/send` + `/verify` otherwise; used up by
+the link; without it `403 STEP_UP_REQUIRED { purpose: 'payout_details' }`). While a change waits, Earnings
+carries `changeCancellable: true` and Payments' `payoutDetails.changeCancellable: true`;
+`POST /me/profiles/:id/payout-details/cancel-change` (same step-up, checked after "is anything waiting", so a
+`409 NOT_ALLOWED` never uses it up) answers `{ cancelled: true, payoutDetails: { type, masked }, activeFrom }`
+with the earlier details, in use again with their own status and date. In-app messages (no WhatsApp/SMS
+template): `payout_details_changed` `{ when }` at once (urgent, the owner's own action) and
+`payout_details_active` when the wait ends (5-minute sweep, once per change, not for a flagged one).
 
 ### Reminders (in-app inbox + push only; no new WhatsApp or SMS template)
 `CustomerRemindersService`, run by the 5-minute notification sweep: `interview_reminder_tomorrow` from

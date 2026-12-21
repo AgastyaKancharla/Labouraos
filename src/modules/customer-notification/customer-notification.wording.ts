@@ -131,6 +131,15 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   payout_paid: {
     en: { title: 'Payout paid', body: 'Your referral payout has been paid. The UPI reference is in Laboura.' },
   },
+  payout_details_changed: {
+    en: { title: 'Payout details changed', body: 'Your UPI ID or bank account was changed. We use it from {when}. Not you? Open Laboura to cancel it, or call us.' },
+  },
+  payout_details_active: {
+    en: { title: 'New payout details in use', body: 'Your new UPI ID or bank account is now used for your payments. Not you? Call Laboura now.' },
+  },
+  payout_failed: {
+    en: { title: 'Payment failed', body: 'We could not pay your referral reward. Check your UPI details in Laboura. We pay it again once they are right.' },
+  },
   app_chat_reply: {
     en: { title: 'Laboura replied to your chat', body: 'Open Laboura to read the reply.' },
   },

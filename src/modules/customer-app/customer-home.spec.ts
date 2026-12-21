@@ -194,7 +194,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
     else process.env.PUBLIC_APP_URL = originalUrl;
   });
 
-  const homeAt = async (now: Date) => {
+  const homeAt = async (now: Date, payments?: unknown[]) => {
     const prisma = {
       referral: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'RF-00001', name: 'Test Partner', pausedAt: null, photoStoragePath: null }),
@@ -205,7 +205,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
       consent: { findFirst: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue([]) },
       payment: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: jest.fn().mockResolvedValue(payments ?? [
           // paid at 10:00 IST on 15 March 2027: last financial year
           { amount: 15000, status: 'succeeded', createdAt: new Date('2027-03-15T04:30:00Z'), paidAt: new Date('2027-03-15T04:30:00Z'), bankUtr: 'U1', gatewayReference: null },
         ]),
@@ -231,5 +231,15 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
   it('at 23:55 IST on 31 March they still count', async () => {
     const home = await homeAt(new Date('2027-03-31T18:25:00Z'));
     expect(home.money.yearTotalPaise).toBe(15000);
+  });
+
+  it('a payout the bank refused stays on Home as failed with its amount, never as ₹0 (21 Dec 2026)', async () => {
+    const at = new Date('2027-01-10T06:00:00Z');
+    const home = await homeAt(at, [
+      { amount: 15000, status: 'failed', createdAt: at, paidAt: null, bankUtr: null, gatewayReference: null },
+      { amount: 15000, status: 'cancelled', createdAt: at, paidAt: null, bankUtr: null, gatewayReference: null },
+    ]);
+    expect(home.money).toMatchObject({ duePaise: 0, approvedPaise: 0, paidPaise: 0, failedPaise: 15000 });
+    expect(home.money.statement).toEqual([{ amountPaise: 15000, status: 'failed', date: at, upiReference: null }]);
   });
 });

@@ -52,12 +52,12 @@ export function changeSummary(before: unknown, after: unknown, changed: readonly
 
 /** Severity on the Flags list: bypass and payout fraud first. */
 export function flagSeverity(kind: string): 'high' | 'medium' | 'low' {
-  if (['bypass_suspected', 'payout_matches_staff', 'payout_shared_account', 'business_stopped_after_interviews', 'screenshot_taken'].includes(kind)) return 'high';
+  if (['bypass_suspected', 'payout_matches_staff', 'payout_shared_account', 'payout_self_referral', 'business_stopped_after_interviews', 'screenshot_taken'].includes(kind)) return 'high';
   if (['gps_mismatch', 'payment_mismatch', 'payment_overdue', 'duplicate_business', 'interview_result_mismatch', 'selected_salary_below_offer', 'agent_rejection_pattern', 'business_many_rejections', 'break_overrun', 'claim_decision_overdue', 'hit_reversal_needs_manager'].includes(kind)) return 'medium';
   return 'low';
 }
 
-const FINANCE_KINDS = ['payment_overdue', 'payment_mismatch', 'payout_name_mismatch', 'payout_shared_account', 'payout_matches_staff'];
+const FINANCE_KINDS = ['payment_overdue', 'payment_mismatch', 'payout_name_mismatch', 'payout_shared_account', 'payout_matches_staff', 'payout_self_referral'];
 
 /** The policy fields that differ between two versions. */
 export function policyChanges(before: PricingPolicy | null, after: PricingPolicy): { field: string; before: unknown; after: unknown }[] {
