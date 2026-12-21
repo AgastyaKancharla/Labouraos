@@ -740,7 +740,7 @@ export class BusinessService {
           salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly',
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
           experienceRequiredYears: typeof row.experienceRequiredYears === 'number' ? row.experienceRequiredYears : null,
-          extras: [...new Set(row.extras ?? [])],
+          extras: Array.from(new Set(row.extras ?? [])),
           locality: namedBranch?.locality?.trim() || locality,
           latitude: (branchPlace ?? vacancyPlace)?.latitude ?? null,
           longitude: (branchPlace ?? vacancyPlace)?.longitude ?? null,
