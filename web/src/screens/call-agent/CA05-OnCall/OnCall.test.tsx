@@ -138,6 +138,19 @@ describe('On a call (CA05)', () => {
     expect(api.calls('POST /calls/c1/outcome')[0]!.body).toEqual({ outcome: 'not_interested', reasons: ['other', 'fee_too_high'], note: 'abc wants a friend' });
   });
 
+  it('21 Dec: the main Save button (and Enter) only saves and never dials the next call; "Save & call next" is a separate button', async () => {
+    const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } }, 'POST /call-work/call-next': { placed: false } });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByLabelText('Question answered'));
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: 'Save & call next →' })).toHaveAttribute('type', 'button');
+    await userEvent.click(save);
+    await waitFor(() => expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1));
+    expect(api.calls('POST /call-work/call-next')).toHaveLength(0);
+  });
+
   it('"Future" needs a month and sends it', async () => {
     const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } } });
     signInAs('call_agent');

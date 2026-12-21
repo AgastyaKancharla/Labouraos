@@ -130,8 +130,10 @@ function ContactOutcomeForm({ callId, profileCode, relatedType, relatedId }: { c
     save.mutate(payload, {
       onSuccess: () => {
         toast.success(t('co.saved'));
-        if (primary) callNext();
-        else navigate(to('CA03-Home'));
+        // Owner, 21 Dec 2026: saving must never dial by itself. The main button (and Enter) only saves; the next call
+        // starts only from the separate "Save & call next" button.
+        if (primary) navigate(to('CA03-Home'));
+        else callNext();
       },
       onError: (err) => setError(err instanceof ApiError ? err.message : String(err)),
     });
@@ -143,8 +145,8 @@ function ContactOutcomeForm({ callId, profileCode, relatedType, relatedId }: { c
         busy={save.isPending}
         error={error}
         onSubmit={submit}
-        submitLabel={t('ca.call.saveNext')}
-        secondaryLabel={t('ca.call.save')}
+        submitLabel={t('ca.call.save')}
+        secondaryLabel={t('ca.call.saveNext')}
         extra={
           profileCode ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -222,7 +224,7 @@ function OutcomeForm({
   };
 
   return (
-    <form onSubmit={submit(true)} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
+    <form onSubmit={submit(false)} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="h2" style={{ marginBottom: 8 }}>{t('ca.call.what')}</legend>
         <div className="lb-ca-options">
@@ -250,8 +252,9 @@ function OutcomeForm({
       <p className="sub">{t('ca.call.explain')}</p>
       {error && <p className="vno" role="alert">{error}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Button type="submit" variant="primary" loading={save.isPending}>{t('ca.call.saveNext')}</Button>
-        <Button type="button" variant="secondary" onClick={submit(false)} disabled={save.isPending}>{t('ca.call.save')}</Button>
+        {/* Owner, 21 Dec 2026: the main button only saves; dialling the next person is a separate, deliberate tap. */}
+        <Button type="submit" variant="primary" loading={save.isPending}>{t('ca.call.save')}</Button>
+        <Button type="button" variant="secondary" onClick={submit(true)} disabled={save.isPending}>{t('ca.call.saveNext')}</Button>
         <Link className="btn bs lb-btn" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}${relatedType === 'vacancy' && relatedId ? `&vacancy=${encodeURIComponent(relatedId)}` : ''}`}>{t('ca.call.book')}</Link>
         <Link className="btn bd lb-btn" to={`${to('CA12-Withdraw')}?jobSeeker=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}`}>{t('ca.call.withdraw')}</Link>
       </div>
