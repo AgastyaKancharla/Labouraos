@@ -9,9 +9,11 @@ import { calculateAge } from './job-seeker.validator';
 import { buildJourneyStatus, JourneyStatus, maskPublicPhone, publicLanguage, PublicLanguage } from './registration-journey';
 import { LegalDocumentService, LegalStatus } from '../legal/legal-document.service';
 import { DEFAULT_NOTICE_VERSION } from '../consent/consent.constants';
+import { PAY_AGAIN_STATUS } from './job-seeker.status';
 
 /** Statuses in which a recorded ₹499 is no longer held for him (refunded, or banned: requests closed). */
 const PAYMENT_NOT_HELD_STATUSES = ['refunded', 'banned'];
+
 
 export interface JourneyLocked {
   otpRequired: true;
@@ -58,16 +60,18 @@ export class RegistrationJourneyService {
     if (!seeker) throw new NotFoundException('Job seeker not found');
     if (!otpVerified) {
       const { status: locked } = await this.computeStatus(seeker, paymentOnLink);
+      // Deactivated after 3 hits: he is to pay ₹499 again, so nothing reads as complete or paid (21 Dec 2026).
+      const payAgain = seeker.status === PAY_AGAIN_STATUS;
       return {
         otpRequired: true,
         maskedPhone: maskPublicPhone(seeker.phone),
         language: publicLanguage(seeker.messageLanguage),
         // Complete means the 30 days have started: paid and ID verified (rev 211 order puts
         // the ID check after payment, so a payment alone is not complete).
-        registrationComplete: Boolean(seeker.guaranteeStartsAt),
+        registrationComplete: Boolean(seeker.guaranteeStartsAt) && !payAgain,
         // A refund (e.g. "ID not verified") or a ban leaves paymentReceivedAt set but the money is
         // not his payment any more (#202 review): never say "Payment received" then.
-        paymentConfirmed: Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
+        paymentConfirmed: payAgain ? locked.steps.payment : Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
         // #204 review: without this a refunded or banned person's Paid page polled "confirming" forever.
         registrationClosed: PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
         // 4 Dec 2026 (live test): also before payment (consent given, the selfie still to do) — the
@@ -116,7 +120,7 @@ export class RegistrationJourneyService {
       this.prisma.payment.findFirst({
         where: { jobSeekerId: seeker.id, type: 'activation' },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, confirmedAt: true },
+        select: { id: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, confirmedAt: true, reactivation: true, createdAt: true },
       }),
       this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seeker.id, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null },
@@ -133,6 +137,7 @@ export class RegistrationJourneyService {
       seeker: {
         ...seeker,
         isUnder18ByDateOfBirth: seeker.dateOfBirth ? calculateAge(seeker.dateOfBirth, now) < policy.adultMinimumAge : false,
+        payAgain: seeker.status === PAY_AGAIN_STATUS,
       },
       grantedPurposes: consents.map((row) => row.purpose),
       grantedUnderCurrentNotice: consents.filter((row) => row.noticeVersion === DEFAULT_NOTICE_VERSION).map((row) => row.purpose),

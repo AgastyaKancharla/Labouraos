@@ -742,6 +742,14 @@ The answer depends on the profile kind (`kind`).
   (`paidAt`, `reference` = UPI reference). Status only; refunds are released by a person.
 - `nextAction`: `open_registration_link`, `wait_for_id_check`, `pay`, `wait_for_payment_confirmation`,
   `wait_for_offer`, `reply_to_offer`, `go_to_interview`, `pay_again` (after 3 hits), `none`.
+- **Paying ₹499 again after 3 hits (21 Dec 2026):** `pay_again` opens his registration steps as usual
+  (`POST /me/profiles/:id/links`, purpose `registration`). For a `deactivated` job seeker the link's status
+  (`/registration/:token/status`) treats his earlier ₹499 as spent: `currentStep` is `payment`,
+  `steps.payment` false, `payment.state` `not_started` (then `pending` / `confirming` for the new request), and
+  before the code `registrationComplete` and `paymentConfirmed` are false. `POST /registration/:token/terms-and-payment`
+  makes the SAME reactivation request staff make (`POST /job-seekers/:id/reactivate`: `reactivation: true`, an open
+  request is reused, audit `job_seeker.reactivation_initiated` with `via: 'own_link'`); when the bank confirms it,
+  the hits are cleared and a new 30 days start (§6). Closed and refunded profiles still come back through staff only.
 
 ### 7.2 Business
 

@@ -26,6 +26,13 @@ export const JOB_SEEKER_STATUSES = [
 /** Statuses a job seeker comes back from by paying ₹499 again (reactivation). */
 export const REACTIVATABLE_STATUSES: readonly string[] = ['deactivated', 'closed', 'refunded'];
 
+/**
+ * 3 hits → deactivated; paying ₹499 again resets the hits and the 30 days (§6). His own registration link
+ * (and the app's "Pay ₹499 to start again") opens the payment step again for this status only (21 Dec 2026);
+ * closed and refunded still come back through staff (POST /job-seekers/:id/reactivate).
+ */
+export const PAY_AGAIN_STATUS = 'deactivated';
+
 /** Statuses that leave the matching pool when his ₹499 is refunded (and "paid, waiting for ID", refunded before any ID passed). */
 export const REFUND_LEAVES_POOL_FROM: readonly string[] = ['active', 'paused', 'paid_waiting_id'];
 

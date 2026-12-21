@@ -78,6 +78,11 @@ export interface JourneyInput {
     termsAcceptedAt: Date | null;
     guaranteeFloorPaise: number | null;
     isUnder18ByDateOfBirth: boolean;
+    /**
+     * Deactivated after 3 hits (21 Dec 2026): his earlier ₹499 is spent, so the payment step opens
+     * again ("pay ₹499 again", §6) and only a new reactivation payment counts as paid.
+     */
+    payAgain?: boolean;
   };
   grantedPurposes: string[];
   /** Items given (not withdrawn) under the CURRENT consent notice version: only these count as "already given". */
@@ -99,6 +104,9 @@ export interface JourneyInput {
     expectedAmountPaise: number | null;
     payerUtrHint: string | null;
     confirmedAt: Date | null;
+    /** A "pay ₹499 again" request (the staff reactivate route, or his own link after 3 hits). */
+    reactivation?: boolean;
+    createdAt?: Date;
   } | null;
   activationFeePaise: number;
   guaranteeDays: number;
@@ -158,15 +166,29 @@ export interface JourneyStatus {
 
 const SUCCEEDED = ['succeeded', 'completed'];
 
+/**
+ * After 3 hits only a reactivation request of this round counts: one still open, or one made after his
+ * last ₹499 was received (a reactivation paid in an earlier round, before a later deactivation, is spent).
+ */
+function payAgainRequest(payment: JourneyInput['latestPayment'], lastReceivedAt: Date | null): JourneyInput['latestPayment'] {
+  if (!payment || payment.reactivation !== true) return null;
+  if (payment.status === 'pending') return payment;
+  if (!lastReceivedAt || !payment.createdAt) return payment;
+  return payment.createdAt.getTime() > lastReceivedAt.getTime() ? payment : null;
+}
+
 export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
-  const { seeker, latestVerification: verification, latestPayment: payment } = input;
+  const { seeker, latestVerification: verification } = input;
+  // Paying again after 3 hits (§6): the first ₹499 no longer counts; only a reactivation request does.
+  const payAgain = seeker.payAgain === true;
+  const payment = payAgain ? payAgainRequest(input.latestPayment, seeker.paymentReceivedAt) : input.latestPayment;
   const consent = JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.every((purpose) => input.grantedPurposes.includes(purpose));
   const selfie = Boolean(seeker.photoStoragePath);
   const idCheck = Boolean(
     !input.under18Stop &&
       (input.anyVerifiedCheck || (verification && verification.status === 'verified' && verification.nameMatches === true && verification.isAdult === true)),
   );
-  const paid = Boolean(seeker.paymentReceivedAt) || Boolean(payment && SUCCEEDED.includes(payment.status));
+  const paid = (!payAgain && Boolean(seeker.paymentReceivedAt)) || Boolean(payment && SUCCEEDED.includes(payment.status));
 
   const paymentOnLink = input.paymentOnLink !== false;
   // Rev 211: Consent → Selfie → Payment → ID check. A registration-only link (20 Dec 2026): Consent → Selfie → ID check.
@@ -202,7 +224,7 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
   else if (payment?.status === 'failed') paymentState = 'failed';
   else if (payment?.status === 'pending') paymentState = payment.payerUtrHint ? 'confirming' : 'pending';
 
-  const confirmedAt = seeker.paymentReceivedAt ?? payment?.confirmedAt ?? null;
+  const confirmedAt = (payAgain ? null : seeker.paymentReceivedAt) ?? payment?.confirmedAt ?? null;
   // The 30 days run from guaranteeStartsAt only (paid AND ID passed), never from the payment alone.
   const guaranteeStartsAt = paid && idCheck ? seeker.guaranteeStartsAt ?? null : null;
   return {
