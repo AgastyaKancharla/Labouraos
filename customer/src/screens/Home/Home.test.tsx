@@ -62,14 +62,15 @@ describe('Job seeker Home', () => {
     expect(screen.queryByTestId('js-step-consent-tick')).toBeNull();
   });
 
-  it('paid but not matched with the bank yet: "Paid — confirming"', async () => {
+  it('he says he paid, not matched with the bank yet: "Checking your payment" (21 Dec 2026), never "Pay ₹499"', async () => {
     await renderHome(
       jsHome({
         steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'done', payment: 'in_progress' },
         payment: { status: 'confirming', amountPaise: 49_900 },
       }),
     );
-    expect(await screen.findByTestId('js-home-confirming')).toHaveTextContent(/Paid — confirming/);
+    expect(await screen.findByTestId('js-home-confirming')).toHaveTextContent(/Checking your payment.*up to 1 working day.*Please do not pay again/);
+    expect(allText()).not.toMatch(/Pay ₹499|few minutes/);
     expect(screen.queryByTestId('js-home-running')).toBeNull();
     expect(screen.queryByTestId('js-home-steps')).toBeNull();
   });
@@ -124,6 +125,18 @@ describe('Job seeker Home', () => {
     expect(screen.getByTestId('hit-slot-1-used')).toBeTruthy();
     expect(screen.getByTestId('hit-slot-3-free')).toBeTruthy();
     expect(screen.getByTestId('talk-to-laboura')).toBeTruthy();
+  });
+
+  it('21 Dec 2026: one hit ends the refund, not the 30 days — "Day 4 of 30", still finding, and a refund line; never "30 days are over"', async () => {
+    await renderHome(runningJsHome({ guarantee: { status: 'running', refundApplies: false, day: 4, totalDays: 30, endsOn: '2026-12-24', hits: 1, maxHits: 3 }, refund: { status: 'not_eligible', dueOn: null, amountPaise: 49_900, upiRef: null } }));
+    const running = await screen.findByTestId('js-home-running');
+    expect(screen.getByTestId('js-home-ring').props.accessibilityLabel).toBe('Day 4 of 30');
+    expect(running).toHaveTextContent(/We're still finding you a job/);
+    expect(screen.getByTestId('js-home-refund-ended')).toHaveTextContent('Your 30 days run until Thu 24 Dec 2026. Your ₹499 refund no longer applies.');
+    expect(screen.getByTestId('js-home-stat-left')).toHaveTextContent(/26.*Days left/);
+    expect(screen.getByTestId('js-home-finding')).toBeTruthy();
+    expect(screen.queryByTestId('js-home-refund-not_eligible')).toBeNull();
+    expect(allText()).not.toMatch(/30 days are over|or full refund/);
   });
 
   it('no interview booked: no business name anywhere (no-bypass)', async () => {
@@ -447,6 +460,22 @@ describe('Home, app v3 (6 Dec 2026)', () => {
     expect(await screen.findByTestId('js-home-looking-for')).toHaveTextContent(/Housekeeping · ₹16,000–18,000\/month · within 5 km · Day shift/);
     await fireEvent.press(screen.getByTestId('js-home-looking-change'));
     expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
+  });
+
+  it('21 Dec 2026: after 3 hits the server shows his ₹499 as not paid (pay again) — still the stopped card, never the sign-up steps', async () => {
+    await renderHome(runningJsHome({ payment: { status: 'not_paid', amountPaise: 49_900 }, steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'done', payment: 'in_progress' }, guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-deactivated')).toHaveTextContent(/Your registration stopped after 3 hits/);
+    expect(screen.queryByTestId('js-home-steps')).toBeNull();
+    await fireEvent.press(screen.getByTestId('js-home-pay-again'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+  });
+
+  it('21 Dec 2026: after 3 hits he says he paid again: "Checking your payment", no Pay again button', async () => {
+    await renderHome(runningJsHome({ payment: { status: 'confirming', amountPaise: 49_900 }, guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-pay-again-checking')).toHaveTextContent(/Checking your payment/);
+    expect(screen.queryByTestId('js-home-pay-again')).toBeNull();
+    await fireEvent.press(screen.getByTestId('js-home-see-payment'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
   });
 
   it('after 3 hits: "stopped after 3 hits", Pay again and See hits', async () => {

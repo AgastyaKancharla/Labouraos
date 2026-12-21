@@ -233,6 +233,11 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
         if (reg.payment.state === 'pending') reg.payment = { ...reg.payment, state: 'confirming' };
         return { saved: true };
       }),
+    saidPaid: () =>
+      wait(() => {
+        if (reg.payment.state === 'pending') reg.payment = { ...reg.payment, state: 'confirming' };
+        return { saved: true };
+      }),
 
     partnerStatus: (token, requestId) => wait(() => (requestId && verified.has(requestId) ? { ...partner } : locked(token))),
     verifyPartnerOtp: (_t, requestId, code) =>

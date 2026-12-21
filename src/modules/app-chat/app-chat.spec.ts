@@ -148,13 +148,79 @@ describe('App chat: start and the main menu per profile kind', () => {
 describe('App chat: bot answers from the person\'s own Home data', () => {
   it('job seeker: the sign-up step with the app screen to open', async () => {
     const t = setup();
-    t.homes.jobSeekerHome.mockResolvedValue(jobSeekerHome({ currentStep: 'payment', payment: { state: 'none' } }));
+    t.homes.jobSeekerHome.mockResolvedValue(jobSeekerHome({ currentStep: 'selfie', payment: { state: 'not_started' } }));
     await t.service.start('acc-1', { profileId: 'prof-js' });
     const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
     expect(res.messages[0]).toMatchObject({ sender: 'customer', tappedButtonId: 'js_signup_status', body: null });
-    expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.signupNext', params: { step: 'payment' } });
+    expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.signupNext', params: { step: 'selfie' } });
     expect(res.messages[1].buttons?.[0]).toEqual({ id: 'open_screen', labelKey: 'appchat.btn.open_screen', kind: 'route', route: '/verify/registration?profileId=prof-js' });
     expect(ids(res.messages[1].buttons)).toEqual(['open_screen', 'menu', 'talk_to_person']);
+  });
+
+  describe('21 Dec 2026: "Did you already pay?" before sending him to pay', () => {
+    const atPayment = () => {
+      const t = setup();
+      t.homes.jobSeekerHome.mockResolvedValue(jobSeekerHome({ currentStep: 'payment', payment: { state: 'pending' } }));
+      return t;
+    };
+
+    it('the ₹499 step asks first, with Yes / No and Talk to a person', async () => {
+      const t = atPayment();
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
+      expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.askPaid' });
+      expect(ids(res.messages[1].buttons)).toEqual(['js_paid_yes', 'js_paid_no', 'talk_to_person']);
+    });
+
+    it('"No, pay now" opens the payment step', async () => {
+      const t = atPayment();
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
+      const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_paid_no' });
+      expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.signupNext', params: { step: 'payment' } });
+      expect(res.messages[1].buttons?.[0]).toMatchObject({ kind: 'route', route: '/verify/registration?profileId=prof-js' });
+    });
+
+    it('"Yes, I paid" saves his word on his own open ₹499 request (never proof), and says checking, up to 1 working day', async () => {
+      const t = atPayment();
+      t.prisma.tables.payment.push(
+        { id: 'pay-other', jobSeekerId: 'js-2', type: 'activation', status: 'pending', method: 'upi_direct', createdAt: ist('09:00'), payerSaidPaidAt: null },
+        { id: 'pay-1', jobSeekerId: 'js-1', type: 'activation', status: 'pending', method: 'upi_direct', createdAt: ist('09:30'), payerSaidPaidAt: null },
+      );
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
+      const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_paid_yes' });
+      expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.paidNoted' });
+      expect(englishText('appchat.bot.js.paidNoted', null)).toMatch(/up to 1 working day.*do not pay again/);
+      expect(t.prisma.tables.payment.find((p) => p.id === 'pay-1')?.payerSaidPaidAt).toEqual(t.clock.now());
+      // Nobody else's request is touched, and nothing about the money changes.
+      expect(t.prisma.tables.payment.find((p) => p.id === 'pay-other')?.payerSaidPaidAt).toBeNull();
+      expect(t.prisma.tables.payment.find((p) => p.id === 'pay-1')?.status).toBe('pending');
+    });
+
+    it('"Yes, I paid" with no open request: we cannot find one, talk to a person', async () => {
+      const t = atPayment();
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
+      const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_paid_yes' });
+      expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.paidNoRequest' });
+      expect(ids(res.messages[1].buttons)).toContain('talk_to_person');
+    });
+
+    it('already said he paid: "checking", with honest timing (no "a few minutes")', async () => {
+      const t = setup();
+      t.homes.jobSeekerHome.mockResolvedValue(jobSeekerHome({ currentStep: 'payment', payment: { state: 'confirming' } }));
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      const res = await t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_signup_status' });
+      expect(res.messages[1]).toMatchObject({ sender: 'bot', textKey: 'appchat.bot.js.paidConfirming' });
+      expect(englishText('appchat.bot.js.paidConfirming', null)).not.toMatch(/few minutes|got your payment/);
+    });
+
+    it('the Yes / No buttons are only for that question (409 elsewhere)', async () => {
+      const t = atPayment();
+      await t.service.start('acc-1', { profileId: 'prof-js' });
+      await expectCode(t.service.tap('acc-1', { profileId: 'prof-js', buttonId: 'js_paid_yes' }), CUSTOMER_ERROR_CODES.CHAT_BUTTON_STALE, 409);
+    });
   });
 
   it('job seeker: an offer names the job and area as My jobs does, never the business', async () => {

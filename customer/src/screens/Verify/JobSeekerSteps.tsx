@@ -44,6 +44,8 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
   const [codeRanOut, setCodeRanOut] = useState(false);
   const [resumeSeen, setResumeSeen] = useState(false);
   const [paidTapped, setPaidTapped] = useState(false);
+  // "Back to pay" from the confirming screen (the server may say "confirming" after his "I have paid" tap).
+  const [showPay, setShowPay] = useState(false);
   const [idNow, setIdNow] = useState(false);
   const key = ['verify', 'registration', token, requestId] as const;
   const status = useQuery({
@@ -108,13 +110,33 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
   const common = { token, requestId, status: data, onCodeExpired: codeExpired, refresh };
   // Rev 211: paid while the bank confirms → he can do the ID check straight away.
   if (idNow && !data.steps.idCheck && step !== 'complete') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
-  if (step === 'complete' || (paidTapped && step === 'payment')) {
-    return <Paid status={data} onBackToPay={() => setPaidTapped(false)} onIdCheck={() => setIdNow(true)} onFinished={onFinished} />;
+  // 21 Dec 2026: he said he paid (here, or on an earlier visit, or in the chat): the confirming screen, not the same QR again.
+  const saysPaid = step === 'payment' && !showPay && (paidTapped || data.payment.state === 'confirming');
+  if (step === 'complete' || saysPaid) {
+    return (
+      <Paid
+        status={data}
+        onBackToPay={() => {
+          setPaidTapped(false);
+          setShowPay(true);
+        }}
+        onIdCheck={() => setIdNow(true)}
+        onFinished={onFinished}
+      />
+    );
   }
   if (step === 'consent') return <ConsentStep {...common} />;
   if (step === 'selfie') return <SelfieStep {...common} />;
   if (step === 'id_check') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
-  return <PaymentStep {...common} onPaid={() => setPaidTapped(true)} />;
+  return (
+    <PaymentStep
+      {...common}
+      onPaid={() => {
+        setPaidTapped(true);
+        setShowPay(false);
+      }}
+    />
+  );
 }
 
 interface StepProps {
@@ -353,12 +375,19 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
   const pay = summary.data?.pay ?? null;
   const minutes = summary.data?.paymentOnlyLinkMinutes ?? 15;
 
+  // 21 Dec 2026: his "I have paid" is saved on the server (never proof), so Home, Payments and the chat say
+  // "Checking your payment" instead of asking him to pay again if he closes the app now.
+  const paid = () => {
+    if (payPageToken) void api.saidPaid(payPageToken).then(() => refresh()).catch(() => undefined);
+    onPaid();
+  };
+
   const payWithUpi = async () => {
     if (!pay) return;
     setNoUpiApp(false);
     try {
       await Linking.openURL(pay.upiUri);
-      onPaid();
+      paid();
     } catch {
       setNoUpiApp(true);
     }
@@ -405,7 +434,7 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
           </Card>
           <Button label={t('pay.payUpi')} onPress={() => void payWithUpi()} testID="reg-pay-upi" />
           {noUpiApp ? <Banner tone="warn" message={t('pay.noUpiApp')} testID="reg-pay-no-upi" /> : null}
-          <Button label={t('pay.paidButton')} variant="secondary" onPress={onPaid} testID="reg-pay-paid" />
+          <Button label={t('pay.paidButton')} variant="secondary" onPress={paid} testID="reg-pay-paid" />
           <Button label={t('pay.someoneElse')} variant="secondary" onPress={() => setOtherOpen((o) => !o)} accessibilityState={{ expanded: otherOpen }} testID="reg-pay-other" />
           {otherOpen ? (
             <Card testID="reg-pay-other-form">

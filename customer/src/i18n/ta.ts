@@ -18,6 +18,7 @@ import { dec7jsTa } from './dec7js.ta';
 import { bpTa } from './bp.ta';
 import { contactusTa } from './contactus.ta';
 import { appchatTa } from './appchat.ta';
+import { jsfixTa } from './jsfix.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
@@ -40,6 +41,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...bpTa,
   ...contactusTa,
   ...appchatTa,
+  ...jsfixTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
@@ -217,7 +219,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'pay.underReview': 'உங்கள் பதிவை எங்கள் குழு சரிபார்க்கிறது. உங்களை அழைப்போம் — இப்போது பணம் செலுத்த வேண்டாம்.',
   'pay.paidButton': 'நான் செலுத்திவிட்டேன்',
   'paid.confirmingTitle': 'செலுத்தப்பட்டது — உறுதி செய்கிறோம்.',
-  'paid.confirmingBody': 'Laboura வின் வங்கிக்குப் பணம் வந்தவுடன் இங்கே காட்டுவோம். இதற்குச் சில நிமிடங்கள் ஆகலாம்.',
+  'paid.confirmingBody': 'Laboura வின் வங்கிக்குப் பணம் வந்தவுடன் இங்கே காட்டுவோம். இதற்கு 1 வேலை நாள் வரை ஆகலாம். உறுதியானதும் உங்களுக்குச் செய்தி அனுப்புவோம்.',
   'paid.noScreenshot': 'ஸ்கிரீன்ஷாட் ஒருபோதும் ஆதாரம் ஆகாது — எங்கள் வங்கிக்குப் பணம் வந்தால் மட்டுமே கணக்கு.',
   'paid.utrLabel': 'ஏற்கனவே செலுத்திவிட்டீர்களா? விரைவாகக் கண்டுபிடிக்க 12 இலக்க UPI ரெஃபரன்ஸ் நம்பரை டைப் செய்யுங்கள் (விருப்பம்)',
   'paid.utrSend': 'ரெஃபரன்ஸ் நம்பரை அனுப்பு',

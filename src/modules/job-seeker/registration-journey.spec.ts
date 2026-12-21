@@ -199,3 +199,58 @@ describe('Registration link journey (P00 → P02b)', () => {
     expect(shortNameOf('Kavya')).toBe('Kavya');
   });
 });
+
+describe('Paying ₹499 again after 3 hits (21 Dec 2026)', () => {
+  const verified = { status: 'verified', nameMatches: true, isAdult: true, failureReason: null };
+  const deactivated = { photoStoragePath: 'p', paymentReceivedAt: PAID_AT, guaranteeStartsAt: PAID_AT, termsAcceptedAt: PAID_AT, payAgain: true };
+  const later = new Date(PAID_AT.getTime() + 20 * 24 * 60 * 60 * 1000);
+
+  it('the first ₹499 no longer counts: the payment step opens again, nothing reads as paid', () => {
+    const status = buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: SUCCEEDED }, deactivated));
+    expect(status.currentStep).toBe('payment');
+    expect(status.steps).toEqual({ consent: true, selfie: true, idCheck: true, payment: false });
+    expect(status.payment).toMatchObject({ state: 'not_started', confirmedAt: null, guaranteeStartsAt: null, paymentId: null, upiReference: null });
+    expect(status.paidWaitingForId).toBe(false);
+  });
+
+  it('his open reactivation request shows as waiting, and as confirming once he gave the UPI reference', () => {
+    const pending = { id: 'pay-2', status: 'pending', upiReference: 'PAY-2-cd', expectedAmountPaise: 49900, payerUtrHint: null, confirmedAt: null, reactivation: true, createdAt: later };
+    expect(buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: pending }, deactivated)).payment).toMatchObject({ state: 'pending', upiReference: 'PAY-2-cd' });
+    const hinted = buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: { ...pending, payerUtrHint: '123456789012' } }, deactivated));
+    expect(hinted.payment.state).toBe('confirming');
+  });
+
+  it('a reactivation from an earlier round (made before his last ₹499) is spent; one made since counts', () => {
+    const spent = { ...SUCCEEDED, id: 'pay-old', reactivation: true, createdAt: new Date(PAID_AT.getTime() - 60_000) };
+    expect(buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: spent }, deactivated)).steps.payment).toBe(false);
+    const fresh = { ...SUCCEEDED, id: 'pay-new', reactivation: true, createdAt: later, confirmedAt: later };
+    const status = buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: fresh }, deactivated));
+    expect(status.steps.payment).toBe(true);
+    expect(status.payment).toMatchObject({ state: 'confirmed', confirmedAt: later, paymentId: 'pay-new' });
+  });
+
+  it('without payAgain nothing changes: a paid, ID-verified person is complete', () => {
+    const status = buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestVerification: verified, latestPayment: SUCCEEDED }, { ...deactivated, payAgain: false }));
+    expect(status.currentStep).toBe('complete');
+  });
+});
+
+describe('"I have paid" reads as confirming for 24 hours (21 Dec 2026)', () => {
+  const now = new Date('2026-12-21T06:00:00.000Z');
+  const pending = (over: Record<string, unknown> = {}) => ({ id: 'pay-3', status: 'pending', upiReference: 'PAY-3-ef', expectedAmountPaise: 49900, payerUtrHint: null, confirmedAt: null, payerSaidPaidAt: null, ...over });
+  const at = (payment: ReturnType<typeof pending>, withNow = true) =>
+    buildJourneyStatus(input({ grantedPurposes: REQUIRED, latestPayment: payment, ...(withNow ? { now } : {}) }, { photoStoragePath: 'p', termsAcceptedAt: now }));
+
+  it('a tap 1 hour ago: confirming (still the payment step, never paid); 25 hours ago: pending again', () => {
+    const tapped = at(pending({ payerSaidPaidAt: new Date(now.getTime() - 60 * 60 * 1000) }));
+    expect(tapped).toMatchObject({ currentStep: 'payment', steps: { payment: false }, payment: { state: 'confirming', confirmedAt: null } });
+    expect(at(pending({ payerSaidPaidAt: new Date(now.getTime() - 25 * 60 * 60 * 1000) })).payment.state).toBe('pending');
+  });
+
+  it('a typed UPI reference stays confirming at any time; no tap and no reference: pending', () => {
+    expect(at(pending({ payerUtrHint: '123456789012' })).payment.state).toBe('confirming');
+    expect(at(pending()).payment.state).toBe('pending');
+    // Without a clock only the reference counts (as before).
+    expect(at(pending({ payerSaidPaidAt: now }), false).payment.state).toBe('pending');
+  });
+});

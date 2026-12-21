@@ -18,6 +18,7 @@ import { dec7jsKn } from './dec7js.kn';
 import { bpKn } from './bp.kn';
 import { contactusKn } from './contactus.kn';
 import { appchatKn } from './appchat.kn';
+import { jsfixKn } from './jsfix.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
@@ -40,6 +41,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...bpKn,
   ...contactusKn,
   ...appchatKn,
+  ...jsfixKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',
   'shifts.none': 'ಇನ್ನೂ ಶಿಫ್ಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ.',
@@ -214,7 +216,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'pay.underReview': 'ನಿಮ್ಮ ನೋಂದಣಿಯನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತಿದೆ. ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ. ಈಗ ಪೇಮೆಂಟ್ ಬೇಡ.',
   'pay.paidButton': 'ನಾನು ಪಾವತಿಸಿದ್ದೇನೆ',
   'paid.confirmingTitle': 'ಪಾವತಿಸಿದ್ದೀರಿ, ಖಚಿತಪಡಿಸುತ್ತಿದ್ದೇವೆ.',
-  'paid.confirmingBody': 'ಹಣ Laboura ಬ್ಯಾಂಕ್‌ಗೆ ತಲುಪಿದ ತಕ್ಷಣ ಇಲ್ಲಿ ತೋರಿಸುತ್ತೇವೆ. ಇದಕ್ಕೆ ಕೆಲವು ನಿಮಿಷ ಆಗಬಹುದು.',
+  'paid.confirmingBody': 'ಹಣ Laboura ಬ್ಯಾಂಕ್‌ಗೆ ತಲುಪಿದ ತಕ್ಷಣ ಇಲ್ಲಿ ತೋರಿಸುತ್ತೇವೆ. ಇದಕ್ಕೆ 1 ಕೆಲಸದ ದಿನದವರೆಗೆ ಆಗಬಹುದು. ಖಚಿತವಾದಾಗ ನಿಮಗೆ ಮೆಸೇಜ್ ಮಾಡುತ್ತೇವೆ.',
   'paid.noScreenshot': 'ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಎಂದಿಗೂ ಪೇಮೆಂಟ್‌ಗೆ ಪುರಾವೆ ಅಲ್ಲ. ನಮ್ಮ ಬ್ಯಾಂಕ್‌ಗೆ ಹಣ ಬಂದರೆ ಮಾತ್ರ ಲೆಕ್ಕ.',
   'paid.utrLabel': 'ಈಗಾಗಲೇ ಪಾವತಿಸಿದ್ದೀರಾ? ನಾವು ಬೇಗ ಹುಡುಕಲು 12 ಅಂಕಿಯ UPI ರೆಫರೆನ್ಸ್ ನಂಬರ್ ಟೈಪ್ ಮಾಡಿ (ಬೇಕಿದ್ದರೆ ಮಾತ್ರ)',
   'paid.utrSend': 'ರೆಫರೆನ್ಸ್ ನಂಬರ್ ಕಳುಹಿಸಿ',

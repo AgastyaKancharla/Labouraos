@@ -1351,6 +1351,9 @@ model Payment {
   payoutAccountId     String?
   payoutAccount       PayoutAccount? @relation(fields: [payoutAccountId], references: [id], onDelete: SetNull)
   payerUtrHint        String?
+  /// The payer tapped "I have paid" (app or chat bot; 21 Dec 2026). Never proof of payment: for 24 hours the
+  /// app says "Checking your payment" instead of asking him to pay again (payer-says-paid.ts).
+  payerSaidPaidAt     DateTime?
   subjectType         String // job_seeker, business, referral, placement
   subjectId           String
   jobSeekerId         String?

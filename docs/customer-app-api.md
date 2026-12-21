@@ -697,7 +697,7 @@ The answer depends on the profile kind (`kind`).
   "stopped": null,
   "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
-  "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
+  "guarantee": { "active": true, "refundApplies": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
   "interview": null,
   "refund": { "state": "none", "dueOn": null, "paidAt": null, "reference": null },
@@ -718,6 +718,19 @@ The answer depends on the profile kind (`kind`).
   link's status (`/registration/:token/status`).
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
+- **"I have paid" (21 Dec 2026):** `confirming` also when he tapped "I have paid" (or "Pay with UPI") in the
+  app's payment step in the last 24 hours (`POST /payments/request/:payPageToken/said-paid`, a public page route
+  like `utr-hint`; saves `Payment.payerSaidPaidAt`, answers `{ saved: true, status: 'pending' }`, 404 when the
+  request is not pending). A typed UPI reference keeps it `confirming` at any time. Never proof of payment: the
+  money, status and 30 days change only when the bank confirms. While `confirming`, Home says "Checking your
+  payment" (`nextAction` `wait_for_payment_confirmation`, also for a deactivated job seeker paying again), the
+  Payments answer marks that due row `checking: true` (the app shows no Pay button), the registration steps open
+  on "confirming" (not the same QR; "Back to pay" still opens it), and the chat bot says so. At the ₹499 step the
+  bot first asks "Did you already pay?" (§24). After 24 hours with no bank line it asks him to pay again.
+- **A bank line without Laboura's note (21 Dec 2026):** a job seeker's ₹499 whose UPI app dropped the note is
+  matched when the bank's UTR equals the 12-digit reference he typed (`utr-hint`), the amount is exactly the
+  amount asked, and only his pending request carries that reference (`PaymentService.matchByPayerUtr`, audit
+  `bank_credit.matched_by_payer_utr`). Otherwise it stays with Finance as before.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**
   `currentStep` goes `consent` → `selfie` → `payment` → `id_check` → `complete`; payment no
   longer waits for the ID check (an ID check done before payment still counts).
@@ -730,6 +743,12 @@ The answer depends on the profile kind (`kind`).
   `wait_for_id_check` while another ID waits for a Team Lead).
 - `guarantee.startedAt` is that start (`JobSeeker.guaranteeStartsAt`, no longer the payment);
   `guarantee.day` counts from it, 1 to 30 (null before it). `endsAt` = start + 30 days.
+- **Two facts, not one (21 Dec 2026):** `guarantee.active` = his 30 days are running (paid, ID passed, inside
+  the 30 days, not placed / closed / deactivated / refunded, no standing consent withdrawal), so `day` is set and
+  `nextAction` is `wait_for_offer` when nothing else is due. `guarantee.refundApplies` = the ₹499 refund still
+  applies (the old meaning of `active`). A hit for no reply, saying No or not turning up ends the refund only:
+  `active` stays true with `day` 4 and `refundApplies` false, and the app shows "Day 4 of 30" with "Your ₹499
+  refund no longer applies" (never "Your 30 days are over"). An app that finds no `refundApplies` reads `active` as before.
 - The payment notification (`payment_confirmed`) now reads "Your receipt is in Laboura. Your
   {days}-day guarantee runs from when your ID is verified."
 - Account deletion: `guaranteeRunning` is also true while he is `paid_waiting_id` (his ₹499 can
@@ -747,6 +766,14 @@ The answer depends on the profile kind (`kind`).
   (`paidAt`, `reference` = UPI reference). Status only; refunds are released by a person.
 - `nextAction`: `open_registration_link`, `wait_for_id_check`, `pay`, `wait_for_payment_confirmation`,
   `wait_for_offer`, `reply_to_offer`, `go_to_interview`, `pay_again` (after 3 hits), `none`.
+- **Paying ₹499 again after 3 hits (21 Dec 2026):** `pay_again` opens his registration steps as usual
+  (`POST /me/profiles/:id/links`, purpose `registration`). For a `deactivated` job seeker the link's status
+  (`/registration/:token/status`) treats his earlier ₹499 as spent: `currentStep` is `payment`,
+  `steps.payment` false, `payment.state` `not_started` (then `pending` / `confirming` for the new request), and
+  before the code `registrationComplete` and `paymentConfirmed` are false. `POST /registration/:token/terms-and-payment`
+  makes the SAME reactivation request staff make (`POST /job-seekers/:id/reactivate`: `reactivation: true`, an open
+  request is reused, audit `job_seeker.reactivation_initiated` with `via: 'own_link'`); when the bank confirms it,
+  the hits are cleared and a new 30 days start (§6). Closed and refunded profiles still come back through staff only.
 
 ### 7.2 Business
 

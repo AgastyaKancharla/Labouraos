@@ -119,6 +119,11 @@ export class CustomerHomeService {
 
     const forfeited = ['placed', 'closed', 'deactivated', 'refunded'].includes(seeker.status) || Boolean(refundEndingHit) || Boolean(withdrawn);
     const guaranteeActive = Boolean(paidAt && deadline && now <= deadline && !forfeited);
+    // 21 Dec 2026 (scenario test, problem 2): a refund-ending hit (no reply, No, no-show) ends the REFUND, not
+    // his 30 days — he is still active and still gets offers. The day counter runs on; the refund is a separate fact.
+    const clockRunning = Boolean(
+      paidAt && deadline && now <= deadline && !['placed', 'closed', 'deactivated', 'refunded'].includes(seeker.status) && !withdrawn,
+    );
     let refund: { state: string; dueOn: string | null; paidAt: Date | null; reference: string | null } = { state: 'none', dueOn: null, paidAt: null, reference: null };
     if (refundPayment && !DONE_REFUND_STATUSES.includes(refundPayment.status)) {
       refund = PAID_STATUSES.includes(refundPayment.status)
@@ -163,7 +168,8 @@ export class CustomerHomeService {
     const hits = { count: seeker.hitCount, max: 3 };
     let nextAction = 'none';
     if (status.stopped) nextAction = 'none';
-    else if (seeker.status === 'deactivated') nextAction = 'pay_again';
+    // He says he paid the ₹499 again (typed reference, or "I have paid" in the last 24 hours): wait, never "pay again".
+    else if (seeker.status === 'deactivated') nextAction = status.payment.state === 'confirming' ? 'wait_for_payment_confirmation' : 'pay_again';
     else if (status.currentStep === 'id_check' && status.steps.selfie && status.idCheck.lastResult === 'none') nextAction = 'open_registration_link';
     // Another ID (PAN, DL, voter ID) waits for a Team Lead's check by eye (PR #135, rev 169): nothing to do but wait.
     else if (status.currentStep === 'id_check' && status.idCheck.waitingForTeamLead) nextAction = 'wait_for_id_check';
@@ -175,7 +181,7 @@ export class CustomerHomeService {
     else if (interviewOut?.state === 'offered') nextAction = 'reply_to_offer';
     else if (interviewOut?.state === 'booked') nextAction = 'go_to_interview';
     else if (interviewOut?.state === 'accepted') nextAction = 'wait_for_interview_details';
-    else if (guaranteeActive) nextAction = 'wait_for_offer';
+    else if (clockRunning) nextAction = 'wait_for_offer';
 
     return {
       kind: 'job_seeker',
@@ -201,8 +207,11 @@ export class CustomerHomeService {
         confirmedAt: status.payment.confirmedAt,
       },
       guarantee: {
-        active: guaranteeActive,
-        day: startsAt && guaranteeActive ? Math.min(policy.jobSeekerGuaranteeDays, Math.floor((now.getTime() - startsAt.getTime()) / DAY_MS) + 1) : null,
+        /** His 30 days are running (offers keep coming), even after a hit that ended the refund (21 Dec 2026). */
+        active: clockRunning,
+        /** The ₹499 refund still applies if no offer comes in the 30 days; false after a refund-ending hit. */
+        refundApplies: guaranteeActive,
+        day: startsAt && clockRunning ? Math.min(policy.jobSeekerGuaranteeDays, Math.floor((now.getTime() - startsAt.getTime()) / DAY_MS) + 1) : null,
         days: policy.jobSeekerGuaranteeDays,
         startedAt: startsAt,
         endsAt: deadline,

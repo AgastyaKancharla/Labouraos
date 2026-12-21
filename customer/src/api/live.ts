@@ -282,6 +282,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
     guarantee: {
       status,
+      // An older server sent only `active` (which then meant "the refund still applies").
+      refundApplies: typeof w.guarantee?.refundApplies === 'boolean' ? w.guarantee.refundApplies : w.guarantee?.active === true,
       day: w.guarantee?.day ?? null,
       totalDays: w.guarantee?.days ?? 30,
       endsOn: typeof w.guarantee?.endsAt === 'string' ? w.guarantee.endsAt.slice(0, 10) : null,
@@ -514,7 +516,7 @@ export function toJourney(w: WireJourney): Journey {
 /** GET …/payments → PaymentsView (missing lists are empty). */
 export function toPayments(w: Partial<PaymentsView>): PaymentsView {
   return {
-    due: (w.due ?? []).map((d) => ({ ...d, payPageToken: d.payPageToken ?? null })),
+    due: (w.due ?? []).map((d) => ({ ...d, payPageToken: d.payPageToken ?? null, checking: d.checking === true })),
     paid: (w.paid ?? []).map((p) => ({ ...p, code: p.code ?? null, method: p.method ?? null, referenceLast4: p.referenceLast4 ?? null, receiptUrl: p.receiptUrl ?? null, invoiceUrl: p.invoiceUrl ?? null })),
     refunds: (w.refunds ?? []).map((r) => ({ ...r, dueBy: r.dueBy ?? null, paidAt: r.paidAt ?? null, referenceLast4: r.referenceLast4 ?? null })),
     payoutDetails: w.payoutDetails ?? null,

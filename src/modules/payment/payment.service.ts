@@ -800,6 +800,8 @@ export class PaymentService {
     const credit = { id: creditId };
     const { bankUtr, amountPaise, receivedAt, remark } = event;
     if (!remark || !remark.trim()) {
+      const byUtr = await this.matchByPayerUtr(credit.id, event, booking, confirmedBy, enteredByStaffId);
+      if (byUtr) return byUtr;
       await this.reviewFlagService.raise({
         kind: 'payment_mismatch',
         subjectType: 'bank_credit',
@@ -820,6 +822,8 @@ export class PaymentService {
     );
 
     if (!matchedPayment) {
+      const byUtr = await this.matchByPayerUtr(credit.id, event, booking, confirmedBy, enteredByStaffId);
+      if (byUtr) return byUtr;
       await this.reviewFlagService.raise({
         kind: 'payment_mismatch',
         subjectType: 'bank_credit',
@@ -969,6 +973,85 @@ export class PaymentService {
       paymentId: matchedPayment.id,
       bankCreditId: credit.id,
     };
+  }
+
+  /**
+   * 21 Dec 2026 (job seeker scenario test, problem 6): a real UPI ₹499 (job seeker activation, a first payment
+   * or a pay-again) whose app dropped Laboura's note (no reference, or a note that names no request) is matched
+   * when the bank's own reference (UTR) is the 12-digit UPI reference the payer typed on his request (`payerUtrHint`), AND the amount is exactly the
+   * amount asked, AND exactly one pending request (of any kind) carries that reference. Anything else is left to
+   * Finance as before (null: the caller raises its usual flag). The bank's line is the proof (§6: a
+   * screenshot never is); his typed reference only says which request it belongs to. It goes through the
+   * same claim-then-confirm path as a note match, so a repeat of the same bank line is the usual idempotent
+   * skip (the bank UTR is unique) and a payment confirmed meanwhile is never confirmed twice.
+   */
+  private async matchByPayerUtr(
+    creditId: string,
+    event: { bankUtr: string; amountPaise: number; receivedAt: Date; eventAt?: Date },
+    booking: { at: Date; note: string | null },
+    confirmedBy: 'bank_feed' | 'finance_manual',
+    enteredByStaffId?: string,
+  ): Promise<BankFeedWebhookResult | null> {
+    const utr = normaliseUtr(event.bankUtr);
+    if (!/^\d{12}$/.test(utr)) return null;
+    // Exactly one pending request of any kind carries that reference (two: Finance decides).
+    const requests = await this.prisma.payment.findMany({
+      where: { payerUtrHint: utr, status: 'pending' },
+      select: { id: true, code: true, type: true, method: true, upiReference: true, expectedAmountPaise: true, amount: true },
+      take: 2,
+    });
+    if (requests.length !== 1) return null;
+    const request = requests[0]!;
+    // Job seekers' ₹499 by UPI only (the case the scenario test found); business fees stay with Finance as before.
+    if (request.type !== 'activation' || request.method !== 'upi_direct' || !request.upiReference || request.expectedAmountPaise === null) return null;
+    const expected = request.expectedAmountPaise ?? request.amount;
+    if (expected !== event.amountPaise) return null;
+    // Nothing else is already matched to this request (a credit kept for it, or a voided one waiting for its line).
+    const already = await this.prisma.bankCredit.count({ where: { matchedPaymentId: request.id, id: { not: creditId } } });
+    if (already > 0) return null;
+
+    const claimed = await this.prisma.bankCredit.updateMany({
+      where: { id: creditId, status: 'unmatched' },
+      data: { status: 'matched', matchedPaymentId: request.id },
+    });
+    if (claimed.count !== 1) return null;
+    const release = () =>
+      this.prisma.bankCredit.updateMany({
+        where: { id: creditId, status: 'matched', matchedPaymentId: request.id },
+        data: { status: 'unmatched', matchedPaymentId: null },
+      });
+    let confirmed: Awaited<ReturnType<PaymentService['onPaymentSucceeded']>>;
+    try {
+      confirmed = await this.onPaymentSucceeded(request.id, {
+        confirmedAt: event.eventAt ?? event.receivedAt,
+        confirmedBy,
+        ...(enteredByStaffId ? { confirmedByStaffId: enteredByStaffId } : {}),
+        bankUtr: utr,
+        bookedAt: booking.at,
+        bookingNote: booking.note,
+        bankCreditId: creditId,
+        expectedAmountPaise: expected,
+      });
+    } catch (error) {
+      await release();
+      throw error;
+    }
+    if (!confirmed || !('received' in confirmed) || ('amountMismatch' in confirmed && confirmed.amountMismatch)
+      || ('alreadyProcessed' in confirmed && confirmed.alreadyProcessed) || ('alreadyFailed' in confirmed && confirmed.alreadyFailed)) {
+      // Not confirmed by this line: the credit goes back to Finance with its usual flag.
+      await release();
+      return null;
+    }
+    await this.auditService.log({
+      actorId: await this.fallbackActorId(enteredByStaffId),
+      action: 'bank_credit.matched_by_payer_utr',
+      entityType: 'BankCredit',
+      entityCode: utr,
+      after: { paymentCode: request.code, paymentType: request.type, amountPaise: event.amountPaise, by: 'payer_utr_hint' },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason: "The bank's UTR equals the UPI reference the payer typed, and the amount is exactly the amount asked",
+    });
+    return { received: true, status: 'succeeded', reason: 'matched_by_payer_utr', paymentId: request.id, bankCreditId: creditId };
   }
 
   /**

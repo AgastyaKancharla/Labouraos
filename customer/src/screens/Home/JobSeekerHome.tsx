@@ -125,13 +125,17 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
   const g = home.guarantee;
   const amount = rupees(home.payment.amountPaise);
   const waitingId = g.status === 'waiting_id';
-  const registrationDone = home.payment.status !== 'not_paid' && !waitingId;
+  // After 3 hits his earlier ₹499 is spent and the server shows the payment as not done (pay again, 21 Dec 2026):
+  // he is still registered, so Home keeps the "stopped after 3 hits" card, not the sign-up steps.
+  const registrationDone = (home.payment.status !== 'not_paid' || g.status === 'deactivated') && !waitingId;
   const idWhileConfirming = home.payment.status === 'confirming' && home.steps.idCheck !== 'done';
   const showSteps = !registrationDone || idWhileConfirming;
   const started = ['running', 'placed', 'deactivated', 'ended'].includes(g.status);
   const journey = useQuery({ queryKey: queryKeys.journey(profileId), queryFn: () => api.journey(profileId), enabled: started });
   const j: Journey | undefined = journey.data;
-  const finding = g.status === 'running' && !home.interview && !home.offer && !home.interviewAccepted && !home.interviewTimePassed && !home.refund;
+  // 21 Dec 2026: a hit that ended the refund leaves his 30 days running — he is still being found a job.
+  const refundEnded = g.status === 'running' && g.refundApplies === false;
+  const finding = g.status === 'running' && !home.interview && !home.offer && !home.interviewAccepted && !home.interviewTimePassed && (!home.refund || refundEnded);
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: finding });
 
   const offerEntry: JourneyEntry | null = j?.entries.find((e) => e.kind === 'offer' && e.canReply && (!home.offer || e.startsAt === home.offer.startsAt)) ?? j?.entries.find((e) => e.kind === 'offer' && e.canReply) ?? null;
@@ -156,8 +160,14 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
           <View style={styles.heroRow}>
             <Ring day={g.day} total={g.totalDays} />
             <View style={styles.flex}>
-              <Text style={styles.heroTitle}>{t('jsh.guaranteeOn')}</Text>
-              {g.endsOn ? <Text style={styles.heroSub}>{t('jsh.offerBy', { date: formatDateKey(g.endsOn) })}</Text> : null}
+              <Text style={styles.heroTitle}>{refundEnded ? t('jsfix.stillFindingTitle') : t('jsh.guaranteeOn')}</Text>
+              {refundEnded ? (
+                <Text style={styles.heroSub} testID="js-home-refund-ended">
+                  {g.endsOn ? t('jsfix.refundEnded', { date: formatDateKey(g.endsOn), amount }) : t('jsfix.refundEndedShort', { amount })}
+                </Text>
+              ) : g.endsOn ? (
+                <Text style={styles.heroSub}>{t('jsh.offerBy', { date: formatDateKey(g.endsOn) })}</Text>
+              ) : null}
             </View>
           </View>
           <View style={styles.stats}>
@@ -185,7 +195,8 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
     );
     if (waitingId) return block(t('jsh.oneStepLeft'), t('jsHome.waitingId'), 'js-home-waiting-id');
     if (!registrationDone) return block(t('jsHome.finishTitle'), null, 'js-home-hero-next');
-    if (home.payment.status === 'confirming') return block(t('jsHome.confirmingTitle'), t('jsHome.confirming'), 'js-home-confirming');
+    // 21 Dec 2026: he says he paid (a UPI reference, or "I have paid"): "Checking your payment", never "pay ₹499".
+    if (home.payment.status === 'confirming') return block(t('jsfix.checkingTitle'), t('jsfix.checkingBody'), 'js-home-confirming');
     if (g.status === 'placed') return block(t('jsHome.placedTitle'), t('jsHome.placed'), 'js-home-placed');
     if (g.status === 'deactivated') return block(t('jsHome.deactivatedTitle'), null, 'js-home-deactivated-hero');
     if (g.status === 'ended') return block(t('jsHome.ended'), null, 'js-home-ended');
@@ -303,6 +314,15 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
         </NowCard>
       );
     }
+    if (g.status === 'deactivated' && home.payment.status === 'confirming') {
+      return (
+        <NowCard testID="js-home-pay-again-checking">
+          <Text variant="h2">{t('jsfix.checkingTitle')}</Text>
+          <Text>{t('jsfix.checkingBody')}</Text>
+          <Button label={t('jsfix.seePayment')} variant="secondary" onPress={() => router.push(routes.verify('registration', profileId))} testID="js-home-see-payment" />
+        </NowCard>
+      );
+    }
     if (g.status === 'deactivated') {
       return (
         <NowCard tone="warn" testID="js-home-deactivated">
@@ -315,7 +335,7 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
         </NowCard>
       );
     }
-    if (home.refund) {
+    if (home.refund && !refundEnded) {
       const r = home.refund;
       if (r.status === 'not_eligible') {
         return (

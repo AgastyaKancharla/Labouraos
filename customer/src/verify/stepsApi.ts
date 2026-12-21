@@ -51,6 +51,8 @@ export interface StepsApi {
   sendPaymentOnlyLink(token: string, requestId: string, phone: string): Promise<{ expiresAt: string }>;
   paymentSummary(payPageToken: string): Promise<PaymentSummary>;
   utrHint(payPageToken: string, utr: string): Promise<{ saved: boolean }>;
+  /** 21 Dec 2026: "I have paid" — saved on his pending request so Home, Payments and the chat say "Checking your payment" for 24 hours. Never proof. */
+  saidPaid(payPageToken: string): Promise<{ saved: boolean }>;
 
   // Referral partner (/referral-registration/:token/…)
   partnerStatus(token: string, requestId?: string | null): Promise<PartnerStatus>;
@@ -121,6 +123,7 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     sendPaymentOnlyLink: (token, requestId, phone) => api.post(`/registration/${enc(token)}/payment-only-link`, { requestId, phone }, PUBLIC),
     paymentSummary: (payPageToken) => api.get(`/payments/request/${enc(payPageToken)}/summary`, PUBLIC),
     utrHint: (payPageToken, utr) => api.post(`/payments/request/${enc(payPageToken)}/utr-hint`, { utr }, PUBLIC),
+    saidPaid: (payPageToken) => api.post(`/payments/request/${enc(payPageToken)}/said-paid`, {}, PUBLIC),
 
     partnerStatus: (token, requestId) => api.get(`/referral-registration/${enc(token)}/status`, { ...PUBLIC, query: { requestId: requestId ?? undefined } }),
     verifyPartnerOtp: (token, requestId, code) => api.post(`/referral-registration/${enc(token)}/verify-otp`, { requestId, code }, PUBLIC),

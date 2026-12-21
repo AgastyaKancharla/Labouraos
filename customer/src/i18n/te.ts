@@ -18,6 +18,7 @@ import { dec7jsTe } from './dec7js.te';
 import { bpTe } from './bp.te';
 import { contactusTe } from './contactus.te';
 import { appchatTe } from './appchat.te';
+import { jsfixTe } from './jsfix.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
@@ -40,6 +41,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...bpTe,
   ...contactusTe,
   ...appchatTe,
+  ...jsfixTe,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',
@@ -217,7 +219,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'pay.underReview': 'మీ రిజిస్ట్రేషన్‌ను మా టీమ్ చూస్తోంది. మేము మీకు కాల్ చేస్తాం. ఇప్పుడు ఏ పేమెంట్ అవసరం లేదు.',
   'pay.paidButton': 'నేను చెల్లించాను',
   'paid.confirmingTitle': 'చెల్లించారు — నిర్ధారణ అవుతోంది.',
-  'paid.confirmingBody': 'డబ్బు Laboura బ్యాంక్‌కు చేరగానే ఇక్కడ చూపిస్తాం. దీనికి కొన్ని నిమిషాలు పట్టవచ్చు.',
+  'paid.confirmingBody': 'డబ్బు Laboura బ్యాంక్‌కు చేరగానే ఇక్కడ చూపిస్తాం. దీనికి 1 పని దినం వరకు పట్టవచ్చు. నిర్ధారణ అయినప్పుడు మీకు మెసేజ్ చేస్తాం.',
   'paid.noScreenshot': 'స్క్రీన్‌షాట్ ఎప్పుడూ పేమెంట్‌కు రుజువు కాదు. మా బ్యాంక్‌లో డబ్బు చేరడం మాత్రమే లెక్కలోకి వస్తుంది.',
   'paid.utrLabel': 'ఇప్పటికే చెల్లించారా? మేము త్వరగా కనుక్కోవడానికి 12 అంకెల UPI రెఫరెన్స్ నంబర్ టైప్ చేయండి (ఇష్టమైతే)',
   'paid.utrSend': 'రెఫరెన్స్ నంబర్ పంపండి',

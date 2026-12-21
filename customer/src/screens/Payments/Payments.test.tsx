@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { PaymentsView } from '@/api/types';
-import { account, bizProfile, jsProfile } from '@/test/fixtures';
+import { account, bizProfile, jsProfile, runningJsHome } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Payments from '.';
 
@@ -29,6 +29,25 @@ describe('Payments (app v3)', () => {
     expect(screen.getByTestId('tab-bar-payments')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('payments-payout-change'));
     expect(router.push).toHaveBeenCalledWith('/payout');
+  });
+
+  it('21 Dec 2026: after a hit that ended the refund, the top says so (no "or full refund")', async () => {
+    const home = runningJsHome({ guarantee: { status: 'running', refundApplies: false, day: 4, totalDays: 30, endsOn: '2026-12-24', hits: 1, maxHits: 3 }, refund: { status: 'not_eligible', dueOn: null, amountPaise: 49_900, upiRef: null } });
+    await renderWithApp(<Payments />, { api: fakeApi({ payments: async () => view({ refunds: [] }), home: async () => home }), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByTestId('payments-hero-refund-ended')).toHaveTextContent('Your 30 days run until Thu 24 Dec 2026. Your ₹499 refund no longer applies.');
+    expect(screen.getByTestId('payments-hero')).not.toHaveTextContent(/or full refund/);
+  });
+
+  it('21 Dec 2026: a ₹499 he says he paid shows "Checking your payment", never "Pay now"', async () => {
+    await renderWithApp(<Payments />, {
+      api: fakeApi({ payments: async () => view({ paid: [], refunds: [], due: [{ id: 'd-js', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-1', payPageToken: 'ppt', checking: true }] }) }),
+      account: account({ profiles: [jsProfile] }),
+      activeProfileId: jsProfile.id,
+    });
+    expect(await screen.findByTestId('payments-checking-d-js')).toHaveTextContent(/Checking your payment/);
+    expect(screen.queryByTestId('payments-pay-d-js')).toBeNull();
+    await fireEvent.press(screen.getByTestId('payments-see-d-js'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
   });
 
   it('business owner: the first hire due opens First hire', async () => {

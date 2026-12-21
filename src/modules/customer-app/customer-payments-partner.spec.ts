@@ -69,8 +69,8 @@ describe('CustomerPaymentsService and CustomerPartnerService', () => {
       });
       const out = await payments.payments('acc-1', 'p-1');
       expect(out.due).toEqual([
-        { id: 'pay-a', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: payPageTokenFor('pay-a') },
-        { id: 'pay-b', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: null },
+        { id: 'pay-a', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: payPageTokenFor('pay-a'), checking: false },
+        { id: 'pay-b', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: null, checking: false },
       ]);
     });
 

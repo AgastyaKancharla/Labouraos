@@ -44,6 +44,9 @@ export const JOB_SEEKER_BUTTONS = ['js_signup_status', 'js_interview', 'js_guara
 export const BUSINESS_BUTTONS = ['biz_status', 'biz_interviews', 'biz_vacancies', 'biz_change_details', 'biz_pay_fee'] as const;
 export const PARTNER_BUTTONS = ['ref_earnings', 'ref_people', 'ref_change_upi', 'ref_change_name'] as const;
 export const FRAUD_BUTTON = 'report_fraud';
+/** 21 Dec 2026: under "Did you already pay?" before the bot sends him to pay. */
+export const PAID_YES_BUTTON = 'js_paid_yes';
+export const PAID_NO_BUTTON = 'js_paid_no';
 export const CONFIRM_BUTTON = 'confirm';
 export const CANCEL_BUTTON = 'cancel';
 export const OPEN_SCREEN_BUTTON = 'open_screen';
@@ -70,6 +73,8 @@ export const BUTTON_LABELS_EN: Record<string, string> = {
   ref_change_upi: 'Change my UPI or bank',
   ref_change_name: 'Change my name',
   report_fraud: 'Report fraud',
+  js_paid_yes: 'Yes, I paid',
+  js_paid_no: 'No, pay now',
   confirm: 'Confirm',
   cancel: 'Cancel',
   open_screen: 'Open',
@@ -136,6 +141,9 @@ export const BOT_KEYS = [
   'appchat.bot.js.signupNext',
   'appchat.bot.js.signupDone',
   'appchat.bot.js.paidConfirming',
+  'appchat.bot.js.askPaid',
+  'appchat.bot.js.paidNoted',
+  'appchat.bot.js.paidNoRequest',
   'appchat.bot.js.interview',
   'appchat.bot.js.offer',
   'appchat.bot.js.noInterview',
@@ -217,7 +225,13 @@ export function englishText(key: ChatKey, params: ChatParams | null | undefined)
     case 'appchat.bot.js.signupDone':
       return 'Your sign-up is complete.';
     case 'appchat.bot.js.paidConfirming':
-      return 'We got your payment. We are waiting for the bank to confirm it.';
+      return 'You told us you paid. We are checking it with the bank. This can take up to 1 working day. We will message you when it is confirmed.';
+    case 'appchat.bot.js.askPaid':
+      return 'Your next step is the ₹499 payment. Did you already pay?';
+    case 'appchat.bot.js.paidNoted':
+      return 'Thank you. We are checking your payment with the bank. This can take up to 1 working day. We will message you when it is confirmed. Please do not pay again.';
+    case 'appchat.bot.js.paidNoRequest':
+      return 'We cannot find a payment request for you yet. Tap Talk to a person and our team will check it.';
     case 'appchat.bot.js.interview': {
       const { day, time } = dayAndTime(p.at);
       return `Your interview at ${text(p.business)} is on ${day} at ${time}.`;
