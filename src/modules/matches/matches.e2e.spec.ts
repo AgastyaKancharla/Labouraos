@@ -117,8 +117,9 @@ describe('Matches tab API', () => {
     expect(seekersById[ids.refundedA]).toBeUndefined();
     const past = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).query({ showPast: 'true' }).set('Authorization', bearer(people.agentA)).expect(200);
     expect(past.body.people.map((p: { id: string }) => p.id)).toContain(ids.refundedA);
-    // No phone and no fee in any answer.
-    expect(JSON.stringify(people_.body)).not.toMatch(/phone|fee/i);
+    // No phone and no fee in any answer: no key that names one and no +91 number. (Matching the whole text
+    // failed whenever a random id happened to contain "fee", e.g. 5f74e5d4-...-0fee8582321f.)
+    expect(JSON.stringify(people_.body)).not.toMatch(/"[A-Za-z]*(phone|fee)[A-Za-z]*"\s*:|\+91/i);
     const jobs = await api().get(`/matches/job-seekers/${ids.leadA}/vacancies`).set('Authorization', bearer(people.agentA)).expect(200);
     expect(jobs.body.jobs.map((j: { id: string }) => j.id).sort()).toEqual([ids.vacA, ids.vacB].sort());
     const seekerRows = await api().get('/matches/job-seekers').query({ trade }).set('Authorization', bearer(people.agentA)).expect(200);
@@ -155,7 +156,7 @@ describe('Matches tab API', () => {
     expect(job.people[1]).toMatchObject({ paid: false, bookable: false, readiness: { key: 'consent_left' }, fit: { why: expect.arrayContaining(['Same trade']) } });
     expect(body.summary).toMatchObject({ jobs: 1, people: 2, paid: 1, notPaid: 1, bookable: 1 });
     expect(body.perJob).toBe(3);
-    expect(JSON.stringify(body)).not.toMatch(/phone|fee/i);
+    expect(JSON.stringify(body)).not.toMatch(/"[A-Za-z]*(phone|fee)[A-Za-z]*"\s*:|\+91/i);
     // Ended people never; one per job when asked; bad values refused.
     expect(JSON.stringify(body)).not.toContain(ids.refundedA);
     const one = await api().get('/matches/today').query({ trade, perJob: '1' }).set('Authorization', bearer(people.agentA)).expect(200);
