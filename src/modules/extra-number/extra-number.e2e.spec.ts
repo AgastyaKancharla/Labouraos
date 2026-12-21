@@ -368,8 +368,8 @@ describe('Extra numbers and send to another number (owner, 21 Dec 2026)', () => 
 
       expect((await send({ purpose: 'registration', phone: ten(seeker.phone) }).expect(409)).body.code).toBe('NUMBER_ALREADY_ON_RECORD');
       await send({ purpose: 'agreement', extraNumberId: extra.id }).expect(400);
-      // Seniors keep the stuck view: they do not send a job seeker's links (rev 211).
-      await request(server()).post(`/job-seekers/${seeker.id}/send-to-other-number`).set(auth('ceo')).send({ purpose: 'registration', extraNumberId: extra.id }).expect(403);
+      // Owner, 21 Dec 2026 (decision 3): seniors may send links now (LINK_SENDING_ROLES); Finance still may not.
+      await request(server()).post(`/job-seekers/${seeker.id}/send-to-other-number`).set(auth('finance')).send({ purpose: 'registration', extraNumberId: extra.id }).expect(403);
       // A typed number with save, on a full list, fails before anything is sent.
       for (const n of ['A', 'B']) await request(server()).post(`/job-seekers/${seeker.id}/extra-numbers`).set(auth('call_agent')).send({ phone: mobile(), name: `Friend ${n}`, relation: 'friend' }).expect(201);
       await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { paymentReceivedAt: null } });

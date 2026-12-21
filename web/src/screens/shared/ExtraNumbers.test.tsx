@@ -45,7 +45,7 @@ describe('Extra numbers on a profile (owner, 21 Dec 2026)', () => {
     await user.type(within(form).getByLabelText(/Whose number/), 'Suresh');
     await user.click(within(form).getByRole('button', { name: 'Partner' }));
     await user.click(save);
-    await waitFor(() => expect(api.calls('POST /businesses/biz-1/extra-numbers')[0]?.body).toEqual({ phone: '9123456789', name: 'Suresh', relation: 'partner' }));
+    await waitFor(() => expect(api.calls('POST /businesses/biz-1/extra-numbers')[0]?.body).toEqual({ phone: '9123456789', name: 'Suresh', relation: 'partner', useFor: null }));
 
     await user.click(within(row).getByRole('button', { name: 'Remove' }));
     const confirm = await screen.findByRole('dialog', { name: 'Remove this number?' });
@@ -151,5 +151,25 @@ describe('Send to another number (owner, 21 Dec 2026: only this one send)', () =
     const dialog = await screen.findByTestId('send-other-dialog');
     await user.click(await within(dialog).findByLabelText('Type a new number'));
     expect(within(dialog).getByLabelText(/Also save as an extra number \(3 saved already\)/)).toBeDisabled();
+  });
+
+  it('"Use for": the mark is chosen when adding and shown on the row', async () => {
+    const user = userEvent.setup();
+    signInAs('call_agent');
+    const api = mockApi({
+      'GET /businesses/biz-1/extra-numbers': { ...bizNumbers(1), numbers: [{ ...bizNumbers(1).numbers[0], useFor: 'whatsapp' }] },
+      'POST /businesses/biz-1/extra-numbers': { id: 'x2', name: 'Suresh', relation: 'partner', useFor: 'both', phone: '91234 56789', phoneLast4: '6789' },
+    });
+    renderScreen(<ExtraNumbersSection subjectType="business" subjectId="biz-1" />);
+    const section = await screen.findByTestId('extra-numbers');
+    expect(within(section).getByTestId('extra-number-row')).toHaveTextContent('Ravi · Manager · 98765 43210 · WhatsApp');
+    await user.click(within(section).getByRole('button', { name: '+ Add a number' }));
+    const form = await screen.findByTestId('extra-number-form');
+    await user.type(within(form).getByLabelText(/Mobile number/), '9123456789');
+    await user.type(within(form).getByLabelText(/Whose number/), 'Suresh');
+    await user.click(within(form).getByRole('button', { name: 'Partner' }));
+    await user.selectOptions(within(form).getByLabelText('Use for'), 'both');
+    await user.click(within(form).getByRole('button', { name: 'Save number' }));
+    await waitFor(() => expect(api.calls('POST /businesses/biz-1/extra-numbers')[0]?.body).toEqual({ phone: '9123456789', name: 'Suresh', relation: 'partner', useFor: 'both' }));
   });
 });

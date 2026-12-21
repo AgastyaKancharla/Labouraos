@@ -919,6 +919,12 @@ export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-start-chat.e2e.spec.ts',
     proof: "// Start chat body:subjectId: another team's record is 404 for a Team Lead",
   },
+  // 21 Dec 2026: "Start WhatsApp" with a picked saved extra number of the record.
+  'WhatsAppInboxController.start body:extraNumberId': {
+    reason: "startChat looks the extra number up only among the extra numbers of the record it already scoped (subjectType + subjectId, after the recordInScope check): a number of another record is 404 and is never messaged.",
+    test: 'modules/extra-number/number-picker.e2e.spec.ts',
+    proof: "// Start chat body:extraNumberId: a number of another record is 404",
+  },
   // 19 Dec 2026: agent scorecards. staffId only picks among the people the viewer already sees.
   'ScorecardController.get query:staffId': {
     reason: 'ScorecardService.forViewer works out the people from the sign-in (agent: himself; Team Lead: peopleUnder) and refuses a staffId outside them (404), or another agent for an agent (403).',

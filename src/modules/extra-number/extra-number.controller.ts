@@ -9,7 +9,7 @@ import { LINK_SENDING_ROLES } from '../message/link-channel';
 import { ExtraNumberService } from './extra-number.service';
 
 type Authed = Request & { user: JwtPayload };
-type NumberBody = { phone?: unknown; name?: unknown; relation?: unknown };
+type NumberBody = { phone?: unknown; name?: unknown; relation?: unknown; useFor?: unknown };
 type SendBody = { purpose?: unknown; extraNumberId?: unknown; phone?: unknown; save?: unknown; channel?: unknown };
 
 /** Who sees a record's extra numbers (whole numbers, like its main phone). */

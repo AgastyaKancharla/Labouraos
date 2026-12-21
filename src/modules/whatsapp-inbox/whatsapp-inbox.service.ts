@@ -17,6 +17,7 @@ import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
+import { pickNumber } from '../extra-number/extra-number.rules';
 import { FREE_TEXT_TEMPLATE, WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { mobileLookupValues, normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { MessagingService } from '../message/messaging.service';
@@ -1483,7 +1484,7 @@ export class WhatsAppInboxService {
    * `laboura_reach_out` template goes. Do-not-contact and wrong-number blocks are refused; a chat that is another
    * agent's is refused for a call agent (his Team Lead can hand it over).
    */
-  async startChat(actor: InboxActor, subjectType: unknown, subjectId: unknown) {
+  async startChat(actor: InboxActor, subjectType: unknown, subjectId: unknown, extraNumberId?: unknown) {
     if (actor.role !== 'call_agent' && !OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
     if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
       throw new BadRequestException('subjectType must be job_seeker, business or referral');
@@ -1497,7 +1498,20 @@ export class WhatsAppInboxService {
         : await this.prisma.referral.findFirst({ where: { id: subjectId, anonymisedAt: null }, select: { id: true, name: true, phone: true, whatsappPhone: true } });
     // Call agents read every record (AGENTS.md §7); a Team Lead or Manager starts chats only inside their own line.
     if (!record || (actor.role !== 'call_agent' && !(await this.recordInScope(actor, subjectType, record.id)))) throw new NotFoundException('Record not found');
-    const number = normaliseIndianMobile(record.whatsappPhone || record.phone);
+    // Owner, 21 Dec 2026: an extra number marked WhatsApp (or both) is used by itself; the agent may pick another saved number of
+    // THIS record (extraNumberId). With none marked and none picked, it is today's number: WhatsApp number, else the main phone.
+    let chosenPhone = record.whatsappPhone || record.phone;
+    if (subjectType !== 'referral') {
+      const extras = await this.prisma.extraContactNumber.findMany({ where: { subjectType, subjectId: record.id }, orderBy: { createdAt: 'asc' } });
+      if (extraNumberId !== undefined && extraNumberId !== null && extraNumberId !== '') {
+        const picked = typeof extraNumberId === 'string' ? extras.find((e) => e.id === extraNumberId) : undefined;
+        if (!picked) throw new NotFoundException('That extra number is not saved on this record');
+        chosenPhone = picked.phone;
+      } else {
+        chosenPhone = pickNumber({ mainPhone: record.phone, whatsappPhone: record.whatsappPhone, extras }, 'whatsapp').auto.phone;
+      }
+    }
+    const number = normaliseIndianMobile(chosenPhone);
     if (!number) throw codedError(HttpStatus.CONFLICT, 'NO_NUMBER', 'No mobile number on this record.');
     if ((await this.messaging.messagingBlocked(subjectType, record.id)) || (await this.leadCalls.messagesBlockedOnNumber(number))) {
       throw codedError(HttpStatus.CONFLICT, 'DO_NOT_CONTACT', 'This person asked not to be contacted (or the number is wrong).');

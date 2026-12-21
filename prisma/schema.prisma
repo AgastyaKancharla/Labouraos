@@ -5466,6 +5466,7 @@ model ExtraContactNumber {
   name             String
   /// business: manager, partner, staff, other; job seeker: family, friend, other.
   relation         String
+  useFor           String? // calls, whatsapp, both (owner, 21 Dec 2026)
   createdByStaffId String?
   updatedByStaffId String?
   createdAt        DateTime @default(now())

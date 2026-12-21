@@ -15,6 +15,7 @@ import { linkChannel, LINK_SENDING_ROLES } from '../message/link-channel';
 import {
   EXTRA_NUMBER_RELATIONS,
   MAX_EXTRA_NUMBERS,
+  optionalUseFor,
   requireExtraNumberName,
   requireExtraNumberRelation,
   requireOtherNumberPurpose,
@@ -40,6 +41,7 @@ export interface ExtraNumberView {
   id: string;
   name: string;
   relation: string;
+  useFor: string | null;
   phone: string;
   phoneLast4: string;
   createdAt: Date;
@@ -97,8 +99,8 @@ export class ExtraNumberService {
     };
   }
 
-  private view(row: { id: string; name: string; relation: string; phone: string; createdAt: Date }): ExtraNumberView {
-    return { id: row.id, name: row.name, relation: row.relation, phone: shownNumber(row.phone), phoneLast4: phoneLast4(row.phone), createdAt: row.createdAt };
+  private view(row: { id: string; name: string; relation: string; useFor?: string | null; phone: string; createdAt: Date }): ExtraNumberView {
+    return { id: row.id, name: row.name, relation: row.relation, useFor: row.useFor ?? null, phone: shownNumber(row.phone), phoneLast4: phoneLast4(row.phone), createdAt: row.createdAt };
   }
 
   async list(subjectType: ExtraNumberSubjectType, ref: string) {
@@ -125,16 +127,17 @@ export class ExtraNumberService {
     return `extra-numbers:${rec.subjectType}:${rec.id}`;
   }
 
-  async add(actor: ExtraNumberActor, subjectType: ExtraNumberSubjectType, ref: string, body: { phone?: unknown; name?: unknown; relation?: unknown }) {
+  async add(actor: ExtraNumberActor, subjectType: ExtraNumberSubjectType, ref: string, body: { phone?: unknown; name?: unknown; relation?: unknown; useFor?: unknown }) {
     const rec = await this.record(subjectType, ref);
     const created = await this.addToRecord(actor, rec, body);
     return this.view(created);
   }
 
-  private async addToRecord(actor: ExtraNumberActor, rec: RecordRef, body: { phone?: unknown; name?: unknown; relation?: unknown }) {
+  private async addToRecord(actor: ExtraNumberActor, rec: RecordRef, body: { phone?: unknown; name?: unknown; relation?: unknown; useFor?: unknown }) {
     const phone = requireIndianMobile(body?.phone, 'phone');
     const name = requireExtraNumberName(body?.name);
     const relation = requireExtraNumberRelation(rec.subjectType, body?.relation);
+    const useFor = optionalUseFor(body?.useFor) ?? null;
     const prepared = await this.audit.prepare();
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -146,7 +149,7 @@ export class ExtraNumberService {
           throw codedError(HttpStatus.CONFLICT, 'EXTRA_NUMBERS_FULL', `A ${LABEL[rec.subjectType]} keeps at most ${MAX_EXTRA_NUMBERS} extra numbers. Remove one first.`);
         }
         const row = await tx.extraContactNumber.create({
-          data: { subjectType: rec.subjectType, subjectId: rec.id, phone, name, relation, createdByStaffId: actor.id, updatedByStaffId: actor.id },
+          data: { subjectType: rec.subjectType, subjectId: rec.id, phone, name, relation, useFor, createdByStaffId: actor.id, updatedByStaffId: actor.id },
         });
         await this.audit.log({
           actorId: actor.id,
@@ -154,7 +157,7 @@ export class ExtraNumberService {
           entityType: rec.subjectType,
           entityCode: rec.code,
           city: rec.city,
-          after: { extraNumberId: row.id, relation, phoneLast4: phoneLast4(phone), count: count + 1 },
+          after: { extraNumberId: row.id, relation, useFor, phoneLast4: phoneLast4(phone), count: count + 1 },
           changedFields: ['extraNumbers'],
           reason: `Extra number added (${relation})`,
         }, tx, prepared);
@@ -168,17 +171,20 @@ export class ExtraNumberService {
     }
   }
 
-  async update(actor: ExtraNumberActor, subjectType: ExtraNumberSubjectType, ref: string, numberId: string, body: { phone?: unknown; name?: unknown; relation?: unknown }) {
+  async update(actor: ExtraNumberActor, subjectType: ExtraNumberSubjectType, ref: string, numberId: string, body: { phone?: unknown; name?: unknown; relation?: unknown; useFor?: unknown }) {
     const rec = await this.record(subjectType, ref);
     const existing = await this.prisma.extraContactNumber.findFirst({ where: { id: numberId, subjectType, subjectId: rec.id } });
     if (!existing) throw new NotFoundException('That extra number is not saved on this record');
     const phone = body?.phone !== undefined ? requireIndianMobile(body.phone, 'phone') : existing.phone;
     const name = body?.name !== undefined ? requireExtraNumberName(body.name) : existing.name;
     const relation = body?.relation !== undefined ? requireExtraNumberRelation(subjectType, body.relation) : existing.relation;
+    const useForIn = optionalUseFor(body?.useFor);
+    const useFor = useForIn === undefined ? existing.useFor : useForIn;
     const changed = [
       ...(phone !== existing.phone ? ['phone'] : []),
       ...(name !== existing.name ? ['name'] : []),
       ...(relation !== existing.relation ? ['relation'] : []),
+      ...(useFor !== existing.useFor ? ['useFor'] : []),
     ];
     if (changed.length === 0) return this.view(existing);
     const prepared = await this.audit.prepare();
@@ -186,7 +192,7 @@ export class ExtraNumberService {
       const row = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${this.lockKey(rec)}))`;
         if (phone !== existing.phone) await this.assertNewNumber(rec, phone, existing.id, tx);
-        const saved = await tx.extraContactNumber.update({ where: { id: existing.id }, data: { phone, name, relation, updatedByStaffId: actor.id } });
+        const saved = await tx.extraContactNumber.update({ where: { id: existing.id }, data: { phone, name, relation, useFor, updatedByStaffId: actor.id } });
         await this.audit.log({
           actorId: actor.id,
           action: `${subjectType}.extra_number_changed`,
@@ -194,7 +200,7 @@ export class ExtraNumberService {
           entityCode: rec.code,
           city: rec.city,
           before: { extraNumberId: existing.id, relation: existing.relation, phoneLast4: phoneLast4(existing.phone) },
-          after: { extraNumberId: existing.id, relation, phoneLast4: phoneLast4(phone) },
+          after: { extraNumberId: existing.id, relation, useFor, phoneLast4: phoneLast4(phone) },
           changedFields: changed.map((f) => `extraNumber.${f}`),
           reason: `Extra number changed (${changed.join(', ')})`,
         }, tx, prepared);
