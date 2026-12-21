@@ -29,6 +29,12 @@ describe('one-link business journey: which step', () => {
     expect(journeyPlan({ ...base, signed: true, paid: true }).steps.map((s) => s.key)).toEqual(['sign']);
   });
 
+  it('has no pay step on the "15% at selection" plan: nothing is paid now (payRequired is false for it)', () => {
+    const plan = journeyPlan({ ...base, signed: false, payRequired: false });
+    expect(plan.steps.map((s) => s.key)).toEqual(['sign']);
+    expect(journeyPlan({ ...base, signed: true, payRequired: false })).toMatchObject({ current: 'done', total: 1 });
+  });
+
   it('keeps the pay step counted after it is paid in the journey, and is done when everything is', () => {
     const plan = journeyPlan({ ...base, signed: true, paid: true, paidInJourney: true });
     expect(plan.steps.map((s) => s.key)).toEqual(['sign', 'pay']);

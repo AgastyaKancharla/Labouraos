@@ -1,9 +1,12 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ToneTile } from '../../../components/ToneTile';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
+import { ProfileGrid, ProfileSection, ProfileTop, BusinessTracker, SeekerTracker, useFeePlanText, type ProfileFact } from '../../../components/profile';
+import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
+import { businessTypeLabel } from '../_registration/businessTypes';
+import '../_registration/registration.css';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatDayMonthIST } from '../../../lib/format/date';
@@ -11,19 +14,18 @@ import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, useProfile, type BusinessProfile, type Profile, type ReferralProfile, type SeekerProfile, type WorkItem } from '../_lib/api';
-import { clock12, followUpKindLabel, whyText } from '../_lib/format';
+import { clock12, followUpKindLabel, salaryRange, whyText } from '../_lib/format';
 import { SignupHelpBox } from '../_lib/SignupHelpBox';
 import { StuckBox } from '../../shared/StuckBox';
 import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
-import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
-import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
+import { AgentChecksSection } from '../../shared/RegistrationStatus';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
 import { StartWhatsAppButton } from '../_lib/StartWhatsApp';
-import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
+import { BestJobs, feeLabel, Glance, History } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
-import { WorkListAside } from '../_lib/WorkListAside';
+import { MyWorkTodayButton } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 
@@ -42,14 +44,12 @@ export default function PersonProfile() {
   const data = profile.data;
   return (
     <div className="lb-page lb-ca">
-      <TopBar title={data?.name ?? t('screen.CA04-Profile')} titleHidden />
-      <div className="lb-ca-split">
-        <WorkListAside currentId={data?.id} />
-        <div className="lb-ca-main">
-          {profile.error && <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
-          {!data && !profile.error && <SkeletonCard height={320} />}
-          {data && <ProfileBody profile={data} followUpView={Boolean(params.get('followUp')) || isFollowUp(data.onList)} />}
-        </div>
+      {/* Owner, 20 Dec 2026: the profile uses the full width; "My work today" opens from the top bar. */}
+      <TopBar title={data?.name ?? t('screen.CA04-Profile')} titleHidden actions={<MyWorkTodayButton currentId={data?.id} />} />
+      <div className="lb-ca-main pf-page">
+        {profile.error && <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
+        {!data && !profile.error && <SkeletonCard height={320} />}
+        {data && <ProfileBody profile={data} followUpView={Boolean(params.get('followUp')) || isFollowUp(data.onList)} />}
       </div>
     </div>
   );
@@ -68,6 +68,8 @@ function callBlockReason(profile: Profile, t: ReturnType<typeof useT>): string |
   return null;
 }
 
+const SEEKER_STATUSES = ['lead', 'consented', 'pending_activation', 'paid_waiting_id', 'active', 'paused', 'deactivated', 'placed', 'closed', 'refunded'];
+
 function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView: boolean }) {
   const t = useT();
   const to = useScreenPath();
@@ -76,6 +78,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
   const callee = profile.type === 'business' && profile.contactName ? profile.contactName : profile.name;
   const first = callee.split(/\s+/)[0] ?? callee;
   const blocked = callBlockReason(profile, t);
+  const feePlan = useFeePlanText(profile.type === 'business' ? profile.id : undefined);
   const purpose =
     profile.onList?.call ??
     (profile.type === 'job_seeker' && profile.liveOffer
@@ -84,66 +87,140 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
   const placeCall = () =>
     call({ subjectType: profile.type, subjectId: profile.id, purpose: purpose.purpose, relatedType: purpose.relatedType, relatedId: purpose.relatedId });
 
+  const facts = factsOf(profile, t, feePlan);
+  const statusText =
+    profile.type === 'job_seeker'
+      ? SEEKER_STATUSES.includes(profile.status)
+        ? t(`ca.seekerStatus.${profile.status}` as MessageKey)
+        : profile.status
+      : profile.type === 'business'
+        ? (profile.verificationStatus ?? '')
+        : t('ca.ref.referred', { referred: profile.referred, joined: profile.joined });
+
   return (
     <>
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <ProfileHeader profile={profile} />
-        {profile.onList && (
-          <div className={profile.onList.priority ? 'warn' : 'lb-ca-why'}>
-            <strong>{t('ca.profile.why')}</strong> {whyText(profile.onList, t)}
+      <ProfileTop
+        name={profile.name}
+        code={profile.code}
+        badge={<AppSignupBadgeFor type={profile.type} id={profile.id} />}
+        status={statusText ? <span className={`tag ${profile.type === 'job_seeker' && profile.status === 'active' ? 'tg' : 'tn'}`}>{statusText}</span> : undefined}
+        facts={facts}
+        next={
+          <>
+            {profile.onList && (
+              <div className={profile.onList.priority ? 'warn' : 'lb-ca-why'}>
+                <strong>{t('ca.profile.why')}</strong> {whyText(profile.onList, t)}
+              </div>
+            )}
+            {profile.contactBlocks?.map((kind) => (
+              <div key={kind} className="warn" role="status">{t(`ca.block.${kind}`)}</div>
+            ))}
+            <SignupHelpBox item={profile.onList} />
+            <StuckBox kind={profile.type} id={profile.id} />
+            {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
+            {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
+            <NoWhatsAppToggle kind={profile.type} id={profile.id} />
+          </>
+        }
+        tracker={
+          // Owner, 20 Dec 2026: one step tracker per person, the same as the registration page.
+          profile.type === 'job_seeker' ? (
+            <SeekerTracker id={profile.id} />
+          ) : profile.type === 'business' ? (
+            <BusinessTracker businessId={profile.id} />
+          ) : undefined
+        }
+        actions={
+          <>
+            <Button variant="primary" onClick={placeCall} loading={placing} disabled={Boolean(blocked)}>
+              ☎ {t('ca.profile.call', { name: first })}
+            </Button>
+            <StartWhatsAppButton kind={profile.type} id={profile.id} />
+            {profile.type === 'job_seeker' && (
+              <>
+                <Link className="btn bs lb-btn" to={to('CA08d-SignedConsent', { id: profile.code })}>{t('ca.profile.viewConsent')}</Link>
+                <Link to={to('CA08c-InProgress', { id: profile.code })} className={`tag ${profile.registration.done === profile.registration.total ? 'tg' : 'ta'}`}>
+                  {profile.registration.done === profile.registration.total
+                    ? t('ca.profile.registrationDone')
+                    : t('ca.profile.registration', { done: profile.registration.done, total: profile.registration.total })}
+                </Link>
+              </>
+            )}
+            {profile.type === 'business' && (
+              <Link className="btn bs lb-btn" to={`${to('CA09-AddVacancy')}?business=${encodeURIComponent(profile.code)}`}>{t('ca.addVacancy')}</Link>
+            )}
+            {profile.type === 'job_seeker' && profile.onList?.detail.likedVacancyId && (
+              <Link
+                className="btn bs lb-btn"
+                data-testid="book-liked"
+                to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profile.code)}&vacancy=${encodeURIComponent(String(profile.onList.detail.likedVacancyId))}`}
+              >
+                {t('ca.profile.bookLiked', { trade: String(profile.onList.detail.likedTrade ?? ''), business: String(profile.onList.detail.likedBusiness ?? '') })}
+              </Link>
+            )}
+            {blocked && <p className="sub" role="status" style={{ flexBasis: '100%', margin: 0 }}>{blocked}</p>}
+            <p className="sub" style={{ flexBasis: '100%', margin: 0 }}>{t('ca.profile.callingNote')}</p>
+          </>
+        }
+      />
+
+      <ProfileGrid>
+        {profile.type === 'job_seeker' && !followUpView && <LiveInterviews profile={profile} />}
+        {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
+        {profile.type === 'business' && <BusinessDetails profile={profile} />}
+        {profile.type === 'business' && (
+          <div className="pf-section--wide">
+            <FirstHireCard businessId={profile.id} viewer="agent" canChoosePlan={(profile.verificationStatus ?? 'lead') === 'lead'} />
           </div>
         )}
-        {profile.contactBlocks?.map((kind) => (
-          <div key={kind} className="warn" role="status">{t(`ca.block.${kind}`)}</div>
-        ))}
-        <SignupHelpBox item={profile.onList} />
-        <StuckBox kind={profile.type} id={profile.id} />
-        {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
-        {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
-        <NoWhatsAppToggle kind={profile.type} id={profile.id} />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button variant="primary" onClick={placeCall} loading={placing} disabled={Boolean(blocked)}>
-            ☎ {t('ca.profile.call', { name: first })}
-          </Button>
-          <StartWhatsAppButton kind={profile.type} id={profile.id} />
-          {profile.type === 'job_seeker' && (
-            <>
-              <Link className="btn bs lb-btn" to={to('CA08d-SignedConsent', { id: profile.code })}>{t('ca.profile.viewConsent')}</Link>
-              <Link to={to('CA08c-InProgress', { id: profile.code })} className={`tag ${profile.registration.done === profile.registration.total ? 'tg' : 'ta'}`}>
-                {profile.registration.done === profile.registration.total
-                  ? t('ca.profile.registrationDone')
-                  : t('ca.profile.registration', { done: profile.registration.done, total: profile.registration.total })}
-              </Link>
-            </>
-          )}
-          {profile.type === 'business' && (
-            <Link className="btn bs lb-btn" to={`${to('CA09-AddVacancy')}?business=${encodeURIComponent(profile.code)}`}>{t('ca.addVacancy')}</Link>
-          )}
-          {profile.type === 'job_seeker' && profile.onList?.detail.likedVacancyId && (
-            <Link
-              className="btn bs lb-btn"
-              data-testid="book-liked"
-              to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profile.code)}&vacancy=${encodeURIComponent(String(profile.onList.detail.likedVacancyId))}`}
-            >
-              {t('ca.profile.bookLiked', { trade: String(profile.onList.detail.likedTrade ?? ''), business: String(profile.onList.detail.likedBusiness ?? '') })}
-            </Link>
-          )}
-        </div>
-        {blocked && <p className="sub" role="status">{blocked}</p>}
-        <p className="sub">{t('ca.profile.callingNote')}</p>
-      </div>
-
-      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
-      {profile.type !== 'referral' && <AgentRegistrationStatusCard refId={profile.id} />}
-      {profile.type === 'job_seeker' && !followUpView && <LiveInterviews profile={profile} />}
-      {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
-      {profile.type === 'business' && <BusinessDetails profile={profile} />}
-      {profile.type === 'business' && <BusinessJourneyCard businessId={profile.id} />}
-      {profile.type === 'business' && <FirstHireCard businessId={profile.id} viewer="agent" canChoosePlan={(profile.verificationStatus ?? 'lead') === 'lead'} />}
-      {profile.type === 'referral' && <ReferralDetails profile={profile} />}
-      <History rows={profile.history} />
+        {profile.type === 'referral' && <ReferralDetails profile={profile} />}
+        {/* Owner, 18 Dec 2026: what the CEO's profile shows about registration, now as compact checks (the steps are in the tracker above). */}
+        {profile.type !== 'referral' && <AgentChecksSection refId={profile.id} title={profile.type === 'business' ? t('profile.sec.checks') : t('profile.sec.consentId')} />}
+        <History rows={profile.history} />
+      </ProfileGrid>
     </>
   );
+}
+
+/** The few facts that matter, at the top (owner, 20 Dec 2026). Empty ones are left out. */
+function factsOf(profile: Profile, t: ReturnType<typeof useT>, feePlan: string | null): ProfileFact[] {
+  if (profile.type === 'job_seeker') {
+    const g = profile.glance;
+    const period = profile.salary.period === 'daily' ? ' a day' : ' a month';
+    return [
+      { label: t('profile.fact.phone'), value: profile.maskedPhone },
+      { label: t('profile.fact.age'), value: profile.about?.age != null ? `${profile.about.age}${profile.about.gender ? ` · ${profile.about.gender}` : ''}` : null },
+      { label: t('profile.fact.trade'), value: profile.trades.map((tr) => `${tr.trade} · ${t('ca.years', { count: tr.years })}`).join(', ') },
+      { label: t('profile.fact.area'), value: [profile.locality, profile.about?.pincode].filter(Boolean).join(' · ') },
+      { label: t('profile.fact.salary'), value: `${salaryRange(profile.salary.minPaise, profile.salary.maxPaise)}${period}` },
+      { label: t('profile.fact.languages'), value: profile.languages.join(', ') },
+      { label: t('profile.fact.guarantee'), value: <span className={`tag ${g.paid ? (g.priority ? 'tr' : 'tg') : 'tn'}`}>{feeLabel(profile, t)}</span> },
+      { label: t('profile.fact.hits'), value: <span className={`tag ${g.hits >= g.maxHits - 1 && g.hits > 0 ? 'tr' : 'tn'}`}>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</span> },
+      { label: t('ca.glance.bestTime'), value: `${clock12(profile.bestTime.start)} – ${clock12(profile.bestTime.end)}` },
+      { label: t('profile.fact.registeredBy'), value: profile.registeredBy ? `${profile.registeredBy} · ${formatDateIST(profile.registeredAt)}` : null },
+      { label: t('profile.fact.heardFrom'), value: profile.about?.heardFrom },
+    ];
+  }
+  if (profile.type === 'business') {
+    const hiring = profile.openVacancies.map((v) => `${v.roleTitle ?? v.tradeSkill} × ${v.headcount}`).join(', ');
+    return [
+      { label: t('profile.fact.contact'), value: [profile.contactName, profile.contactRole].filter(Boolean).join(' · ') },
+      { label: t('profile.fact.phone'), value: profile.maskedPhone },
+      { label: t('profile.fact.type'), value: profile.businessType ? businessTypeLabel(profile.businessType, profile.businessTypeOther) : null },
+      { label: t('profile.fact.area'), value: profile.locality },
+      { label: t('profile.fact.feePlan'), value: feePlan },
+      { label: t('profile.fact.status'), value: profile.verificationStatus },
+      { label: t('profile.fact.agent'), value: profile.accountAgent },
+      { label: t('profile.fact.hiring'), value: hiring },
+    ];
+  }
+  return [
+    { label: t('profile.fact.phone'), value: profile.maskedPhone },
+    { label: t('profile.fact.partnerType'), value: t(`ca.ref.kind.${profile.partnerType === 'business' ? 'business' : 'individual'}` as MessageKey) },
+    { label: t('profile.fact.occupation'), value: profile.occupation },
+    { label: t('profile.fact.area'), value: profile.locality },
+    { label: t('profile.fact.referred'), value: t('ca.ref.referred', { referred: profile.referred, joined: profile.joined }) },
+  ];
 }
 
 /** Owner, 19 Dec 2026: every detail we take from a job seeker, on his profile. Empty ones show "—". */
@@ -198,33 +275,27 @@ function SeekerDetails({ profile }: { profile: SeekerProfile }) {
   const t = useT();
   return (
     <>
-      <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-        <div className="card">
-          <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-            <ToneTile icon="jobSeekers" tone="royal" size="sm" />
-            {t('ca.profile.details')}
-          </h2>
-          <div className="row">
-            <span>{t('ca.profile.trades')}</span>
-            <b>{profile.trades.map((tr) => `${tr.trade} (${t('ca.years', { count: tr.years })})`).join(' · ') || '—'}</b>
-          </div>
-          <div className="row">
-            <span>{t('ca.profile.travels')}</span>
-            <b>{profile.travelDistanceKm !== null ? t('ca.profile.travelsValue', { km: profile.travelDistanceKm, place: profile.locality ?? '—' }) : '—'}</b>
-          </div>
-          <div className="row">
-            <span>{t('ca.profile.shift')}</span>
-            <b>{profile.shiftPreference ?? '—'}</b>
-          </div>
-          <div className="row">
-            <span>{t('ca.profile.availableFrom')}</span>
-            <b>{profile.availableFrom ? formatDateIST(profile.availableFrom) : '—'}</b>
-          </div>
-          <AboutRows profile={profile} />
-          {profile.editLocked && <p className="sub" style={{ marginTop: 8 }}>{t('ca.profile.editLocked')}</p>}
+      <ProfileSection title={t('profile.sec.details')}>
+        <div className="row">
+          <span>{t('ca.profile.trades')}</span>
+          <b>{profile.trades.map((tr) => `${tr.trade} (${t('ca.years', { count: tr.years })})`).join(' · ') || '—'}</b>
         </div>
-        <Glance profile={profile} />
-      </div>
+        <div className="row">
+          <span>{t('ca.profile.travels')}</span>
+          <b>{profile.travelDistanceKm !== null ? t('ca.profile.travelsValue', { km: profile.travelDistanceKm, place: profile.locality ?? '—' }) : '—'}</b>
+        </div>
+        <div className="row">
+          <span>{t('ca.profile.shift')}</span>
+          <b>{profile.shiftPreference ?? '—'}</b>
+        </div>
+        <div className="row">
+          <span>{t('ca.profile.availableFrom')}</span>
+          <b>{profile.availableFrom ? formatDateIST(profile.availableFrom) : '—'}</b>
+        </div>
+        <AboutRows profile={profile} />
+        {profile.editLocked && <p className="sub" style={{ marginTop: 8 }}>{t('ca.profile.editLocked')}</p>}
+      </ProfileSection>
+      <Glance profile={profile} />
       <BestJobs profile={profile} />
     </>
   );
@@ -263,11 +334,7 @@ function LiveInterviews({ profile }: { profile: SeekerProfile }) {
   const live = profile.introductions.filter((i) => i.canChange);
   if (live.length === 0) return null;
   return (
-    <div className="card" data-testid="live-interviews">
-      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-        <ToneTile icon="interviews" tone="orange" size="sm" />
-        {t('ca.intro.title')}
-      </h2>
+    <ProfileSection title={t('ca.intro.title')} count={live.length} wide testId="live-interviews">
       {live.map((i) => {
         const label = introLabel(i, t);
         return (
@@ -280,7 +347,7 @@ function LiveInterviews({ profile }: { profile: SeekerProfile }) {
           </div>
         );
       })}
-    </div>
+    </ProfileSection>
   );
 }
 
@@ -291,12 +358,8 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
   const next = jobs.data?.jobs[0];
   const g = profile.glance;
   return (
-    <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-      <div className="card">
-        <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-          <ToneTile icon="interviews" tone="orange" size="sm" />
-          {t('ca.intro.title')}
-        </h2>
+    <>
+      <ProfileSection title={t('ca.intro.title')} count={profile.introductions.length}>
         {profile.introductions.length === 0 && <p className="sub">{t('ca.intro.none')}</p>}
         {profile.introductions.map((i) => {
           const label = introLabel(i, t);
@@ -318,29 +381,15 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
             <span className="tag tn">{t('ca.intro.notOffered')}</span>
           </div>
         )}
-      </div>
-      <div className="card">
-        <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-          <ToneTile icon="checkRegistrations" tone="good" size="sm" />
-          {t('ca.status.title')}
-        </h2>
+      </ProfileSection>
+      <ProfileSection title={t('ca.status.title')}>
         <div className="row">
           <span>{t('ca.status.registration')}</span>
           <b>{profile.registration.done === profile.registration.total ? t('ca.status.allDone') : `${profile.registration.done} / ${profile.registration.total}`}</b>
         </div>
-        <div className="row">
-          <span>{t('ca.status.guarantee')}</span>
-          <b>
-            {feeLabel(profile, t)}
-          </b>
-        </div>
-        <div className="row">
-          <span>{t('ca.glance.hits')}</span>
-          <b>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</b>
-        </div>
         {g.hits > 0 && (
           <div className="row">
-            <span />
+            <span>{t('ca.glance.hits')}</span>
             <AskToRemoveHit jobSeekerId={profile.id} hitCount={g.hits} />
           </div>
         )}
@@ -352,27 +401,21 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
             </b>
           </div>
         )}
-        <div className="row">
-          <span>{t('ca.glance.bestTime')}</span>
-          <b>{clock12(profile.bestTime.start)} – {clock12(profile.bestTime.end)}</b>
-        </div>
-      </div>
-    </div>
+      </ProfileSection>
+    </>
   );
 }
 
 function BusinessDetails({ profile }: { profile: BusinessProfile }) {
   const t = useT();
   return (
-    <div className="card">
-      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-        <ToneTile icon="businesses" tone="royal" size="sm" />
-        {t('ca.profile.details')}
-      </h2>
+    <>
+      <ProfileSection title={t('profile.sec.details')}>
       <div className="row"><span>{t('ca.biz.contact')}</span><b>{[profile.contactName, profile.contactRole].filter(Boolean).join(' · ') || '—'}</b></div>
       <div className="row"><span>{t('ca.biz.status')}</span><b>{profile.verificationStatus ?? '—'}</b></div>
       <div className="row"><span>{t('ca.biz.agent')}</span><b>{profile.accountAgent ?? t('ca.biz.agentNone')}</b></div>
-      <h3 className="lbl" style={{ marginTop: 12 }}>{t('ca.biz.vacancies')}</h3>
+      </ProfileSection>
+      <ProfileSection title={t('ca.biz.vacancies')} count={profile.openVacancies.length}>
       {profile.openVacancies.length === 0 && <p className="sub">{t('ca.biz.noVacancies')}</p>}
       {profile.openVacancies.map((v) => (
         <div className="row" key={v.id}>
@@ -386,20 +429,17 @@ function BusinessDetails({ profile }: { profile: BusinessProfile }) {
           </span>
         </div>
       ))}
-    </div>
+      </ProfileSection>
+    </>
   );
 }
 
 function ReferralDetails({ profile }: { profile: ReferralProfile }) {
   const t = useT();
   return (
-    <div className="card">
-      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-        <ToneTile icon="referrals" tone="orange" size="sm" />
-        {t('ca.profile.details')}
-      </h2>
+    <ProfileSection title={t('profile.sec.details')}>
       <div className="row"><span>{t('ca.ref.type')}</span><b>{t(`ca.ref.kind.${profile.partnerType === 'business' ? 'business' : 'individual'}` as MessageKey)}</b></div>
       <div className="row"><span>{t('ca.ref.results')}</span><b>{t('ca.ref.referred', { referred: profile.referred, joined: profile.joined })}</b></div>
-    </div>
+    </ProfileSection>
   );
 }

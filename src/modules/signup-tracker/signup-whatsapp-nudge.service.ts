@@ -6,6 +6,7 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { MessagingService } from '../message/messaging.service';
 import { STEP_WORDS } from '../message/whatsapp-templates';
 import { PricingService } from '../pricing/pricing.service';
+import { upfrontFirstHireDue } from '../first-hire/first-hire.rules';
 import { SignupReminder } from './signup-reminder.port';
 
 export type NudgeOutcome = 'sent' | 'skipped' | 'failed';
@@ -144,7 +145,7 @@ export class SignupWhatsAppNudgeService {
     if (choice.template === 'biz_steps_left_agreement' || choice.template === 'biz_steps_left_pay') {
       const business = await this.prisma.business.findUnique({
         where: { id: subjectId },
-        select: { name: true, code: true, ownerName: true, anonymisedAt: true, firstHireRequired: true, firstHirePaidAt: true, firstHireFeePaise: true },
+        select: { name: true, code: true, ownerName: true, anonymisedAt: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, firstHireFeePaise: true },
       });
       if (!business || business.anonymisedAt) return 'skipped';
       const amount = await this.amountText('first_hire', business.firstHireFeePaise);
@@ -152,7 +153,8 @@ export class SignupWhatsAppNudgeService {
       const who = { firstName: firstName(business.ownerName), businessName: business.name, code: business.code, amount };
       if (choice.template === 'biz_steps_left_pay') {
         // Only while the ₹499 first hire is asked and not paid (agreement 1.3 or later: firstHireRequired).
-        if (!business.firstHireRequired || business.firstHirePaidAt) return 'skipped';
+        // Owner, 20 Dec 2026: nothing is asked on the "15% at selection" plan (upfrontFirstHireDue).
+        if (!upfrontFirstHireDue(business)) return 'skipped';
         return outcome(await this.messaging.sendPreferWhatsApp({ ...base, template: 'biz_steps_left_pay', variables: who }));
       }
       // Stage B (from the tracker's records) already says the agreement is not signed.

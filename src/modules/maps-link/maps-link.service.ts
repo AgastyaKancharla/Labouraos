@@ -67,6 +67,19 @@ export const GOOGLE_PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places
 export const GOOGLE_PLACES_DETAILS_URL = 'https://places.googleapis.com/v1/places/';
 export const GOOGLE_PLACES_NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
 const GOOGLE_FIELDS = 'id,displayName,formattedAddress,location,addressComponents';
+/** "Find on Google" (20 Dec 2026, owner approved): Places API (New) Autocomplete, then Place Details at the Essentials level only. */
+export const GOOGLE_PLACES_AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
+const PLACE_DETAILS_FIELDS = 'id,formattedAddress,location,addressComponents';
+/** Per staff member: autocomplete 40 a minute and 600 a day; place details 10 a minute and 60 a day. */
+export const AUTOCOMPLETE_PER_MINUTE = 40;
+export const AUTOCOMPLETE_PER_DAY = 600;
+export const DETAILS_PER_MINUTE = 10;
+export const DETAILS_PER_DAY = 60;
+/** Every Google call of this kind in a day, all staff together (GOOGLE_PLACES_DAILY_CAP, default 3000). */
+export const DEFAULT_PLACES_DAILY_CAP = 3000;
+const DETAILS_CACHE_MS = 60 * 60 * 1000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
 
 /** A link that opens a search or a place page without coordinates: the page is never read, so ask for a pin. */
 export const NO_PIN_MESSAGE = 'This link has no map pin. In Google Maps, long-press to drop a pin, then share that.';
@@ -108,6 +121,24 @@ export interface WhereAmI {
   address: ReverseAddress | null;
 }
 
+/** POST /maps-link/places/autocomplete: up to 5 suggestions; `enabled: false` while no key is set; `unavailable` when Google failed. */
+export interface PlaceSuggestions {
+  enabled: boolean;
+  suggestions: { placeId: string; name: string; secondary: string }[];
+  unavailable?: true;
+}
+
+/** POST /maps-link/places/details: the chosen place's address and pin for the business form. */
+export interface PlaceChosen {
+  placeId: string;
+  formattedAddress: string | null;
+  latitude: number;
+  longitude: number;
+  address: ReverseAddress;
+  /** A link the business auto-check reads a pin from (Maps proof). */
+  mapsLink: string;
+}
+
 export interface ResolvedMapsLink {
   latitude: number;
   longitude: number;
@@ -133,6 +164,10 @@ export class MapsLinkService {
   private readonly searchCache = new Map<string, { at: number; value: { latitude: number; longitude: number; address: ReverseAddress | null } | null }>();
   private readonly perAgent = new Map<string, number[]>();
   private readonly perAgentWhere = new Map<string, number[]>();
+  private readonly perStaffAutocomplete = new Map<string, number[]>();
+  private readonly perStaffDetails = new Map<string, number[]>();
+  private readonly detailsCache = new Map<string, { at: number; value: PlaceChosen }>();
+  private placesToday: { day: string; count: number } = { day: '', count: 0 };
   private nominatimQueue: Promise<unknown> = Promise.resolve();
   private lastNominatimAt = 0;
 
@@ -319,6 +354,77 @@ export class MapsLinkService {
     return { latitude: lat, longitude: lng, area: address?.locality ?? address?.area ?? null, address };
   }
 
+  /** The whole server's daily count of Google Places calls for "Find on Google"; 429 at the cap. */
+  private placesCap(): void {
+    const day = new Date(this.now()).toISOString().slice(0, 10);
+    if (this.placesToday.day !== day) this.placesToday = { day, count: 0 };
+    const cap = Number(process.env.GOOGLE_PLACES_DAILY_CAP);
+    const limit = Number.isInteger(cap) && cap > 0 ? cap : DEFAULT_PLACES_DAILY_CAP;
+    if (this.placesToday.count >= limit) {
+      throw codedError(HttpStatus.TOO_MANY_REQUESTS, 'PLACES_DAILY_CAP', 'The Google search is used up for today. Type the address instead.');
+    }
+    this.placesToday.count += 1;
+  }
+
+  /**
+   * "Find on Google" (owner, 20 Dec 2026): business-name suggestions while an agent types, Places API (New)
+   * Autocomplete. Never blocks a registration: no key → `enabled: false`; a Google failure → no suggestions.
+   * The typed text is never logged.
+   */
+  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown): Promise<PlaceSuggestions> {
+    const input = typeof text === 'string' ? text.trim() : '';
+    if (input.length < 3 || input.length > 120) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_TEXT_INVALID', 'Type 3 to 120 characters');
+    if (typeof sessionToken !== 'string' || !UUID.test(sessionToken)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_SESSION_INVALID', 'Send a session token (a UUID)');
+    if (!this.googleKey()) return { enabled: false, suggestions: [] };
+    this.claim(staffId, this.perStaffAutocomplete, AUTOCOMPLETE_PER_MINUTE, AUTOCOMPLETE_PER_DAY);
+    this.placesCap();
+    const body = await this.google(GOOGLE_PLACES_AUTOCOMPLETE_URL, 'POST', null, JSON.stringify({
+      input,
+      sessionToken,
+      includedRegionCodes: ['in'],
+      languageCode: 'en',
+      locationBias: { rectangle: { low: { latitude: 12.7, longitude: 77.3 }, high: { latitude: 13.25, longitude: 77.95 } } },
+    }));
+    if (body === undefined) return { enabled: true, suggestions: [], unavailable: true };
+    const raw = (body as { suggestions?: unknown[] })?.suggestions;
+    const suggestions: PlaceSuggestions['suggestions'] = [];
+    for (const item of Array.isArray(raw) ? raw : []) {
+      const p = (item as { placePrediction?: { placeId?: unknown; text?: { text?: unknown }; structuredFormat?: { mainText?: { text?: unknown }; secondaryText?: { text?: unknown } } } })?.placePrediction;
+      if (!p || typeof p.placeId !== 'string' || !PLACE_ID.test(p.placeId)) continue;
+      const main = p.structuredFormat?.mainText?.text ?? p.text?.text;
+      if (typeof main !== 'string' || !main.trim()) continue;
+      const secondary = p.structuredFormat?.secondaryText?.text;
+      suggestions.push({ placeId: p.placeId, name: main.trim().slice(0, 120), secondary: typeof secondary === 'string' ? secondary.trim().slice(0, 200) : '' });
+      if (suggestions.length === 5) break;
+    }
+    return { enabled: true, suggestions };
+  }
+
+  /** The chosen suggestion's address and pin (Essentials fields only; the name comes from the suggestion). */
+  async placeDetails(staffId: string, placeId: unknown, sessionToken: unknown): Promise<PlaceChosen> {
+    if (typeof placeId !== 'string' || !PLACE_ID.test(placeId)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_ID_INVALID', 'Send a place id');
+    if (typeof sessionToken !== 'string' || !UUID.test(sessionToken)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_SESSION_INVALID', 'Send a session token (a UUID)');
+    if (!this.googleKey()) throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'PLACES_OFF', 'The Google search is switched off. Type the address instead.');
+    const cached = this.detailsCache.get(placeId);
+    if (cached && this.now() - cached.at < DETAILS_CACHE_MS) return cached.value;
+    this.claim(staffId, this.perStaffDetails, DETAILS_PER_MINUTE, DETAILS_PER_DAY);
+    this.placesCap();
+    const url = `${GOOGLE_PLACES_DETAILS_URL}${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}&languageCode=en&regionCode=IN`;
+    const body = await this.google(url, 'GET', PLACE_DETAILS_FIELDS);
+    const found = body === undefined ? null : placeFromGoogle(body);
+    if (!found) throw codedError(HttpStatus.BAD_GATEWAY, 'PLACES_UNAVAILABLE', 'Google did not answer. Type the address instead.');
+    const value: PlaceChosen = {
+      placeId,
+      formattedAddress: found.address.displayName,
+      latitude: found.latitude,
+      longitude: found.longitude,
+      address: found.address,
+      mapsLink: `https://www.google.com/maps/search/?api=1&query=${found.latitude},${found.longitude}&query_place_id=${encodeURIComponent(placeId)}`,
+    };
+    this.remember(this.detailsCache, placeId, value);
+    return value;
+  }
+
   /** Photon reverse lookup (free, no key); null when it does not answer in time. Cached like Nominatim. */
   private async photon(latitude: number, longitude: number): Promise<ReverseAddress | null> {
     const key = `${latitude.toFixed(5)},${longitude.toFixed(5)}@photon`;
@@ -493,7 +599,7 @@ export class MapsLinkService {
   }
 
   /** One Google Places request with the key in a header (never in the URL or a log); undefined on any failure. */
-  private async google(url: string, method: 'GET' | 'POST', fieldMask: string, body?: string): Promise<unknown> {
+  private async google(url: string, method: 'GET' | 'POST', fieldMask: string | null, body?: string): Promise<unknown> {
     const key = this.googleKey();
     if (!key) return undefined;
     const controller = new AbortController();
@@ -503,7 +609,7 @@ export class MapsLinkService {
         method,
         redirect: 'manual',
         signal: controller.signal,
-        headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': fieldMask, 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'X-Goog-Api-Key': key, ...(fieldMask ? { 'X-Goog-FieldMask': fieldMask } : {}), 'Content-Type': 'application/json', Accept: 'application/json' },
         ...(body ? { body } : {}),
       });
       if (res.status !== 200) {

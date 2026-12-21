@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
 import { seedRegistrationDraft, useCallById, useConversationAction, useRegistrationPrefill, useWhatsAppOverview, type LinkKind, type Thread } from './api';
 import { recordToCall } from './helpers';
+import { useRegisterPanel } from './RegisterPanel';
 
 /**
  * The right-hand drawer of a chat (a full-screen sheet on a phone): today's quick actions, unchanged
@@ -31,20 +32,17 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
   const link = useConversationAction<{ code: string }>(c.id, 'link');
   const callNew = useCallById((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/call`);
   const prefill = useRegistrationPrefill((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/registration-prefill`);
+  const registerPanel = useRegisterPanel();
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
 
-  const register = (screen: 'CA08-Register' | 'CA13-BusinessLead' | 'CA15-RegisterReferral') => {
-    const form = screen === 'CA08-Register' ? 'job-seeker' : screen === 'CA13-BusinessLead' ? 'business' : 'referral';
+  // Job seeker and business open beside the chat (21 Dec 2026); the referral partner keeps its own page.
+  const registerPartner = () => {
     prefill.mutate(c.id, {
       onSuccess: (p) => {
         // The number stays on the server: the form gets the name, "heard from" and a prefill reference only.
-        // 16 Dec 2026: what the person told the details bot goes in too (a business: its name and the contact's name).
-        const values = form === 'business' && p.businessName
-          ? { name: p.name, contactName: p.name, boardName: p.businessName, heardFrom: p.heardFrom, prefillRef: p.prefillRef }
-          : { name: p.name, heardFrom: p.heardFrom, prefillRef: p.prefillRef };
-        seedRegistrationDraft(form, session?.staff.id, values);
+        seedRegistrationDraft('referral', session?.staff.id, { name: p.name, heardFrom: p.heardFrom, prefillRef: p.prefillRef });
         toast.success(t('wa.registerNote', { phone: p.maskedPhone }));
-        navigate(to(screen));
+        navigate(to('CA15-RegisterReferral'));
       },
       onError: fail,
     });
@@ -102,9 +100,9 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
                   {!senior && (
                     <div className="lb-ca-actions" style={{ marginTop: 8 }}>
                       <span className="sub">{t('wa.register')}</span>
-                      <Button className="lb-ca-small" onClick={() => register('CA08-Register')}>{t('wa.register.seeker')}</Button>
-                      <Button className="lb-ca-small" onClick={() => register('CA13-BusinessLead')}>{t('wa.register.business')}</Button>
-                      <Button className="lb-ca-small" onClick={() => register('CA15-RegisterReferral')}>{t('wa.register.partner')}</Button>
+                      <Button className="lb-ca-small" onClick={() => { registerPanel.open('job'); onClose(); }}>{t('wa.register.seeker')}</Button>
+                      <Button className="lb-ca-small" onClick={() => { registerPanel.open('business'); onClose(); }}>{t('wa.register.business')}</Button>
+                      <Button className="lb-ca-small" onClick={registerPartner}>{t('wa.register.partner')}</Button>
                     </div>
                   )}
                   <form

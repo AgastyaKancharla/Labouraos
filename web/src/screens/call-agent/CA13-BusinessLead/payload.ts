@@ -67,7 +67,10 @@ export interface BusinessForm {
    * Owner, 19 Dec 2026: the agent picks the fee plan on the call; the owner's link only asks him to pay.
    * 'starter' = ₹499, the first person, no replacement (company default); 'guarantee' = the percentage with the guarantee.
    */
-  firstHirePlan?: 'starter' | 'guarantee';
+  firstHirePlan?: 'starter' | 'guarantee' | 'full_at_selection';
+  /** 20 Dec 2026: the business was picked in "Find on Google": its pin (not the area's centre) goes with the save. */
+  googlePinned?: boolean;
+  googlePin?: { latitude: number; longitude: number } | null;
 }
 
 export const EMPTY_PLACE: PlaceState = { area: '', pincode: '', latitude: null, longitude: null };
@@ -198,6 +201,7 @@ export function businessBody(
   const address = [form.shopNumber, form.street, form.landmark, form.place.area, form.place.pincode].map((s) => s.trim()).filter(Boolean).join(', ');
   return {
     firstHirePlan: form.firstHirePlan ?? 'starter',
+    ...(!household && form.googlePinned && form.googlePin ? { businessLatitude: form.googlePin.latitude, businessLongitude: form.googlePin.longitude } : {}),
     name: form.boardName.trim(),
     ...(household
       ? { familyName: form.familyName.trim() }

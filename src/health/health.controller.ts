@@ -1,4 +1,5 @@
 import { Controller, Get, Header, HttpException, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { feePlanAtSelectionOn } from '../modules/first-hire/fee-plan-switch';
 import { quickOnboardingOn } from '../modules/business/quick-onboarding';
 import { Request } from 'express';
 import { HealthService, ScheduleCheckStatus, WorkerHeartbeatStatus } from './health.service';
@@ -30,6 +31,10 @@ export class HealthController {
     numberCheck?: false;
     /** BUSINESS_QUICK_ONBOARDING=on (19 Dec 2026): staff-saved businesses need no documents; their vacancies open at once. */
     quickOnboarding?: true;
+    /** GOOGLE_PLACES_API_KEY is set (20 Dec 2026): the business forms offer "Find on Google"; absent when off. */
+    googlePlaces?: true;
+    /** FEE_PLAN_AT_SELECTION=off (21 Dec 2026): the third fee plan, "15% at selection", is hidden; the screens hide its button. Absent = on. */
+    feePlanAtSelection?: false;
     whatsappNumber?: string;
     safetyList?: string;
     testSite?: TestSiteNotice;
@@ -56,6 +61,8 @@ export class HealthController {
       ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting(), ...(numberCheckOff() ? { numberCheck: false as const } : {}) } : {}),
       // Present only while the setting is on, so with it off the answer is exactly what it was.
       ...(quickOnboardingOn() ? { quickOnboarding: true as const } : {}),
+      ...(process.env.GOOGLE_PLACES_API_KEY?.trim() ? { googlePlaces: true as const } : {}),
+      ...(feePlanAtSelectionOn() ? {} : { feePlanAtSelection: false as const }),
       ...(whatsappDisplayNumber() ? { whatsappNumber: whatsappDisplayNumber() as string } : {}),
       ...(safetyList ? { safetyList } : {}),
       ...(testSite ? { testSite } : {}),
