@@ -367,9 +367,10 @@ export class BusinessAutoCheckService {
     let flagCode: string;
     if (open) {
       const matchTypes = [...new Set([...(Array.isArray(before.matchTypes) ? before.matchTypes as string[] : []), 'same_address'])];
+      const mergedDetails = { ...before, ...details, matchedBusinessCode: before.matchedBusinessCode ?? matchedCodes[0], matchTypes } as Prisma.InputJsonValue;
       await this.prisma.reviewFlag.update({
         where: { id: open.id },
-        data: { details: { ...before, ...details, matchedBusinessCode: before.matchedBusinessCode ?? matchedCodes[0], matchTypes } as Prisma.InputJsonValue },
+        data: { details: mergedDetails },
       });
       flagCode = open.code;
     } else {
