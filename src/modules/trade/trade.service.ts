@@ -93,17 +93,16 @@ export class TradeService {
     });
     return trades.map((trade) => {
       const legalMinimumPaise = legalMinimumFor(policy, forZone, trade.minimumWageLevel);
-      // 29 Nov (owner decision): the "usually earns ₹… – ₹…" hint never starts below the legal
-      // minimum, so no screen suggests a salary the law does not allow. Only the hint moves
-      // (hintMinPaise / hintMaxPaise): salaryMinPaise / salaryMaxPaise stay the market figures,
-      // because the guarantee floor and the above-market check use them (review on #217).
+      // Owner, 21 Dec 2026 (replaces 29 Nov): the "usually earns ₹… – ₹…" hint shows what Bengaluru
+      // really pays (the market figures), never the legal minimum. The legal minimum is still sent
+      // (legalMinimumPaise) and the forms still warn when a typed salary is below it.
       return {
         id: trade.id,
         name: trade.name,
         salaryMinPaise: trade.salaryMinPaise,
         salaryMaxPaise: trade.salaryMaxPaise,
-        hintMinPaise: Math.max(trade.salaryMinPaise, legalMinimumPaise),
-        hintMaxPaise: Math.max(trade.salaryMaxPaise, legalMinimumPaise),
+        hintMinPaise: trade.salaryMinPaise,
+        hintMaxPaise: trade.salaryMaxPaise,
         // Owner, 20 Dec 2026: what Bengaluru pays a fresher and an experienced person, and a short tip. These are
         // the market figures as they are (they can be below the legal minimum, which is shown beside them).
         category: trade.category,
