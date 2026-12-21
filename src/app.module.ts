@@ -64,6 +64,7 @@ import { HrTrainingModule } from './modules/hr-training/hr-training.module';
 import { HrPerformanceModule } from './modules/hr-performance/hr-performance.module';
 import { HrReportsModule } from './modules/hr-reports/hr-reports.module';
 import { ContactOutcomeModule } from './modules/contact-outcome/contact-outcome.module';
+import { ContactSummaryModule } from './modules/contact-summary/contact-summary.module';
 import { HrCasesModule } from './modules/hr-cases/hr-cases.module';
 import { HrHiringModule } from './modules/hr-hiring/hr-hiring.module';
 import { HrJoinersModule } from './modules/hr-hiring/hr-joiners.module';
@@ -101,6 +102,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     HrPerformanceModule,
     HrReportsModule,
     ContactOutcomeModule,
+    ContactSummaryModule,
     HrCasesModule,
     HrHiringModule,
     AreaModule,

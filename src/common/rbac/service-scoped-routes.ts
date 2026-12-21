@@ -901,6 +901,22 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 21 Dec 2026: the "same person" strip. The id only picks the number; the answer is cut to what the viewer may see.
+  'ContactSummaryController.get query:conversationId': {
+    reason: "ContactSummaryService answers 404 for a chat held by someone outside the viewer's scope (agent: own + nobody's; Team Lead: team; Manager: tree; CEO: all) and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:conversationId: another team's chat is 404",
+  },
+  'ContactSummaryController.get query:callbackTaskId': {
+    reason: "ContactSummaryService answers 404 for a missed call held by someone outside the viewer's scope and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:callbackTaskId: another team's missed call is 404",
+  },
+  'ContactSummaryController.get query:callRecordId': {
+    reason: "ContactSummaryService answers 404 for a call made by someone outside the viewer's scope and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:callRecordId: another agent's call is 404",
+  },
   // 19 Dec 2026: start a WhatsApp chat with someone in our records.
   'WhatsAppInboxController.start body:subjectId': {
     reason: 'Call agents read every record (AGENTS.md §7); a Team Lead or Manager gets 404 for a record outside their line (WhatsAppInboxService.startChat → recordInScope). A chat already with another agent is refused for a call agent (409 NOT_YOURS).',

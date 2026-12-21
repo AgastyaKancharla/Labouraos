@@ -7,6 +7,7 @@ import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
+import { RowStrip } from '../../../components/SamePersonStrip';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
@@ -112,6 +113,8 @@ export default function TeamLeadMissedCalls() {
       filter: 'select',
       filterValue: (r) => r.holder?.name ?? 'Nobody yet',
     },
+    // 21 Dec 2026 (same person): chat, calls and who has it for this number, with Open chat.
+    { key: 'person', header: 'Same person', cell: (r) => <RowStrip source={{ callbackTaskId: r.id }} /> },
     { key: 'give', header: '', cell: (r) => <Give row={r} agents={d?.agents ?? []} /> },
   ];
 

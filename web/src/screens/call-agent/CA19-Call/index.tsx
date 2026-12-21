@@ -15,6 +15,7 @@ import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { isSearchable, useSearch } from '../../../lib/search/searchApi';
 import { LiveCallPanel } from '../../../phone/LiveCallPanel';
 import { usePhone } from '../../../phone/PhoneProvider';
+import { RowStrip } from '../../../components/SamePersonStrip';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { seedRegistrationDraft } from '../CA18-WhatsApp/api';
 import { groupCalls } from './group';
@@ -419,6 +420,7 @@ function Recent({
                   </button>
                 )}
               </div>
+              {can('CA18-WhatsApp') && <RowStrip source={kind === 'missed' ? { callbackTaskId: r.id } : { callRecordId: r.id }} />}
               {!many && kind !== 'missed' && r.hasRecording && (
                 <div className="ct-rec" data-testid="call-recording">
                   <RecordingPlayer callId={r.id} compact />

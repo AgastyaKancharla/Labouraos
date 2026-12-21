@@ -2,6 +2,7 @@ import './missed.css';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StatusPill } from '../components/Badge';
+import { RowStrip } from '../components/SamePersonStrip';
 import { api } from '../lib/api/client';
 import { formatDateTimeIST, formatTimeIST, istDateKey } from '../lib/format/date';
 import { formatMobile } from '../lib/format/phone';
@@ -124,7 +125,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
       ) : (
         <div className="scrollx">
           <table>
-            <thead><tr><th>Last rang</th><th>Number</th><th>Who it is</th><th>Rang</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Last rang</th><th>Number</th><th>Who it is</th><th>Rang</th><th>Status</th><th>Same person</th><th /></tr></thead>
             <tbody>
               {d.rows.map((m) => {
                 const times = m.rangAt ?? [m.lastCalledAt];
@@ -160,6 +161,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
                         <StatusPill tone="danger">Not called back · nobody has it</StatusPill>
                       )}
                     </td>
+                    <td><RowStrip source={{ callbackTaskId: m.id }} /></td>
                     <td>
                       {canAssign && state !== 'called_back' && (
                         <ActionButton
