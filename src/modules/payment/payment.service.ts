@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { SELF_REFERRAL_FLAG, SELF_REFERRAL_REASON_WORDS, selfReferralReasons, type SelfReferralReason } from './self-referral';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
 import { queryText } from '../../common/http/plain-query';
@@ -70,7 +71,7 @@ export interface BankFeedWebhookResult {
 }
 
 /** Flags Finance may close from the Finance screens (POST /payments/review-flags/:id/resolve). */
-const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch'];
+const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch', SELF_REFERRAL_FLAG];
 const PAYMENT_FLAG_KINDS = ['payment_mismatch', ...PAYOUT_FLAG_KINDS];
 /**
  * A credit typed in from the statement: at most ₹1 crore, never in the future,
@@ -1706,6 +1707,14 @@ export class PaymentService {
       });
     }
 
+    // Partner test (21 Dec 2026): a payout that looks like the partner referring himself is flagged for
+    // Finance at once (never paid until the flag is closed as genuine). Never stops the payout being made.
+    try {
+      await this.selfReferralHold(payment);
+    } catch (error) {
+      this.logger.warn(`Self-referral check for ${payment.code} skipped: ${(error as Error).message}`);
+    }
+
     // Phase 18 Task 4: Automatically queue payout details link for referral partner if no account
     if (placement.jobSeeker.referredById) {
       const auditStaffId = await this.fallbackActorId(actorId);
@@ -1817,6 +1826,96 @@ export class PaymentService {
     return actor?.id ?? SYSTEM_ACTOR_ID;
   }
 
+  /**
+   * "You never earn for referring yourself" (partner terms 3.4; partner test, 21 Dec 2026). For one
+   * referral payout: the self-referral flag that holds it (open, or closed as fraud), raising it now if
+   * the referred person matches one of the partner's numbers, his payout details or his full name
+   * (self-referral.ts). A flag Finance closed as genuine lets it go and is never raised again for it.
+   */
+  async selfReferralHold(payment: Pick<Payment, 'id' | 'code' | 'type' | 'referralId' | 'subjectId' | 'jobSeekerId'>): Promise<{ flagId: string; flagCode: string; reasons: SelfReferralReason[] } | null> {
+    if (payment.type !== 'referral_payout' || !payment.jobSeekerId) return null;
+    const flags = await this.prisma.reviewFlag.findMany({
+      where: { kind: SELF_REFERRAL_FLAG, subjectType: 'payment', subjectId: payment.id },
+      orderBy: { raisedAt: 'desc' },
+    });
+    const reasonsOf = (details: unknown): SelfReferralReason[] => {
+      const r = details && typeof details === 'object' ? (details as Record<string, unknown>).reasons : null;
+      return Array.isArray(r) ? (r.filter((x) => typeof x === 'string') as SelfReferralReason[]) : [];
+    };
+    const holding = flags.find((f) => f.status === 'open' || isFraudFinding(f));
+    if (holding) return { flagId: holding.id, flagCode: holding.code, reasons: reasonsOf(holding.details) };
+    if (flags.length > 0) return null; // closed as genuine: Finance checked it.
+
+    const referralId = payment.referralId || payment.subjectId;
+    const [partner, seeker, partnerAccounts, seekerAccounts] = await Promise.all([
+      this.prisma.referral.findUnique({
+        where: { id: referralId },
+        select: {
+          code: true, name: true, phone: true, whatsappPhone: true,
+          business: { select: { phone: true, additionalContactPhone: true, contactWhatsAppPhone: true } },
+          customerProfiles: { select: { account: { select: { phone: true } } } },
+        },
+      }),
+      this.prisma.jobSeeker.findUnique({ where: { id: payment.jobSeekerId }, select: { code: true, name: true, phone: true, whatsappPhone: true } }),
+      this.prisma.payoutAccount.findMany({ where: { ownerType: 'referral', ownerId: referralId }, select: { valueHash: true } }),
+      this.prisma.payoutAccount.findMany({ where: { ownerType: 'job_seeker', ownerId: payment.jobSeekerId }, select: { valueHash: true } }),
+    ]);
+    if (!partner || !seeker) return null;
+    const reasons = selfReferralReasons(
+      {
+        name: partner.name,
+        phones: [
+          partner.phone, partner.whatsappPhone,
+          partner.business?.phone, partner.business?.additionalContactPhone, partner.business?.contactWhatsAppPhone,
+          ...partner.customerProfiles.map((p) => p.account?.phone),
+        ],
+        payoutHashes: partnerAccounts.map((a) => a.valueHash),
+      },
+      { name: seeker.name, phones: [seeker.phone, seeker.whatsappPhone], payoutHashes: seekerAccounts.map((a) => a.valueHash) },
+    );
+    if (reasons.length === 0) return null;
+    // Codes and reasons only: never a phone number or a UPI ID in the flag.
+    const flag = await this.reviewFlagService.raise({
+      kind: SELF_REFERRAL_FLAG,
+      subjectType: 'payment',
+      subjectId: payment.id,
+      details: {
+        paymentId: payment.id,
+        paymentCode: payment.code,
+        referralId,
+        referralCode: partner.code,
+        jobSeekerId: payment.jobSeekerId,
+        jobSeekerCode: seeker.code,
+        reasons,
+        reason: reasons.map((r) => SELF_REFERRAL_REASON_WORDS[r]).join('; '),
+      },
+    });
+    await this.auditService.log({
+      actorId: await this.fallbackActorId(undefined),
+      action: 'referral_payout.self_referral_flagged',
+      entityType: 'Payment',
+      entityCode: payment.code,
+      after: { flagCode: flag.code, reasons },
+      changedFields: [],
+      reason: 'The referred person matches the partner (partner terms 3.4: never paid for referring yourself)',
+    });
+    return { flagId: flag.id, flagCode: flag.code, reasons };
+  }
+
+  /** Refuses to approve or pay a referral payout held by a self-referral flag (409, code payout_self_referral). */
+  private async assertNotSelfReferral(payment: Payment): Promise<void> {
+    const hold = await this.selfReferralHold(payment);
+    if (!hold) return;
+    throw new ConflictException({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'payout_self_referral',
+      message: `Possible self-referral (${hold.reasons.map((r) => SELF_REFERRAL_REASON_WORDS[r]).join('; ') || 'flagged'}). Close flag ${hold.flagCode} as genuine before paying; the partner terms never pay for referring yourself.`,
+      paymentId: payment.id,
+      flagId: hold.flagId,
+    });
+  }
+
   private async loadPayoutPayment(paymentId: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
@@ -1872,6 +1971,7 @@ export class PaymentService {
       if (!termsConsent) {
         throw new BadRequestException('Referral partner has not signed agreement terms');
       }
+      await this.assertNotSelfReferral(payment);
     } else if (payment.type === 'refund') {
       if (payment.jobSeekerId || payment.subjectType === 'job_seeker') {
         const jsId = payment.jobSeekerId || payment.subjectId;
@@ -2322,6 +2422,8 @@ export class PaymentService {
         `Payment cannot be marked paid without being approved first. Current status: '${payment.status}'`,
       );
     }
+    // A payout approved before a self-referral was found (or flagged since) is not paid either.
+    if (payment.type === 'referral_payout') await this.assertNotSelfReferral(payment);
 
     // 2. A UTR is one movement of money: unused anywhere in the books (409 otherwise)
     await assertUtrUnused(this.prisma, bankUtr, { paymentId: payment.id });

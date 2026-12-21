@@ -16,6 +16,8 @@ export const REVIEW_FLAG_KINDS = [
   'payout_name_mismatch',
   'payout_shared_account',
   'payout_matches_staff',
+  /** Partner test (21 Dec 2026): a referral payout whose referred person matches the partner (a number, payout details or full name); held until Finance or the CEO decides. */
+  'payout_self_referral',
   'odd_hour_login',
   'screenshot_taken',
   'hit_reversed',
@@ -94,6 +96,7 @@ export const CEO_OWNED_FLAG_KINDS: readonly string[] = [
   'payout_name_mismatch',
   'payout_shared_account',
   'payout_matches_staff',
+  'payout_self_referral',
   'bypass_suspected',
   'aadhaar_cert_missing',
   'aadhaar_key_rotation_suspected',

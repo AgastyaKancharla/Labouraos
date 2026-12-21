@@ -407,6 +407,7 @@ const FLAG_TITLES: Record<string, string> = {
   payout_name_mismatch: 'Payout name does not match',
   payout_shared_account: 'Payout account shared',
   payout_matches_staff: 'Payout account matches a staff member',
+  payout_self_referral: 'Possible self-referral: payout held',
   odd_hour_login: 'Login at an odd hour',
   screenshot_taken: 'Screenshot taken',
   hit_reversed: 'A hit was reversed',
@@ -446,6 +447,7 @@ export const MONEY_FLAG_KINDS = [
   'payout_name_mismatch',
   'payout_shared_account',
   'payout_matches_staff',
+  'payout_self_referral',
 ];
 
 /**
