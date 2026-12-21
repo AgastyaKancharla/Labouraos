@@ -121,6 +121,7 @@ export const whatsappEn = {
   'wa.filter.staff': 'Staff wanted',
   'wa.filter.replied': 'Replied by us',
   'wa.filter.not_replied': 'Not replied yet',
+  'wa.filter.no_reply_48h': 'No reply 48h',
   'wa.filter.leads': 'Partner leads',
   'wa.search': 'Search name, ID or number',
   'wa.noMatches': 'No chats match.',

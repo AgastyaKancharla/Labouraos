@@ -93,8 +93,8 @@ export class TelephonyController {
   // Team Lead's own team and the agent's own calls itself.
   @RequirePermission('job_seeker', 'write', 'service')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  async completeCallback(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
-    return this.telephonyService.completeCallback(id, req.user);
+  async completeCallback(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }, @Body() body?: Record<string, unknown>) {
+    return this.telephonyService.completeCallback(id, req.user, body && typeof body === 'object' ? body : undefined);
   }
 
   @Get('capacity')

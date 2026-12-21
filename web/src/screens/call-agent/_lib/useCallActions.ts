@@ -5,6 +5,13 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { readSkipped, useCallNext, usePlaceCall, type CallNextResult, type PlaceCallInput } from './api';
 
+/** 409 OUTCOME_REQUIRED: the id of the answered call that still needs its outcome (owner, 21 Dec 2026). */
+export function outcomeOwedBy(err: unknown): string | null {
+  if (!(err instanceof ApiError) || err.status !== 409) return null;
+  const d = err.details as { code?: string; callRecordId?: string } | undefined;
+  return d?.code === 'OUTCOME_REQUIRED' && typeof d.callRecordId === 'string' ? d.callRecordId : null;
+}
+
 /**
  * Starting calls from any console screen. Every call goes through the
  * calling system (POST /calls rings the agent's phone first, then the
@@ -24,7 +31,16 @@ export function useCallActions() {
   const call = (input: PlaceCallInput, back?: string) =>
     place.mutate(input, {
       onSuccess: (res) => openCall(res.callRecordId, back),
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : t('ca.call.failed')),
+      onError: (err) => {
+        // 21 Dec 2026: the last answered call has no outcome yet: show its outcome box.
+        const owed = outcomeOwedBy(err);
+        if (owed) {
+          toast.error(err instanceof ApiError ? err.message : '');
+          openCall(owed);
+          return;
+        }
+        toast.error(err instanceof ApiError ? err.message : t('ca.call.failed'));
+      },
     });
 
   const explainBlocked = (res: CallNextResult) => {
@@ -43,6 +59,11 @@ export function useCallActions() {
       onSuccess: (res) => {
         if (res.placed && res.callRecordId) {
           openCall(res.callRecordId);
+          return;
+        }
+        if (res.outcomeRequiredCallId) {
+          toast.error(res.message ?? '');
+          openCall(res.outcomeRequiredCallId);
           return;
         }
         if (res.blocked === 'call_refused' && res.item) {

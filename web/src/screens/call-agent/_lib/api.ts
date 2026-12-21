@@ -145,6 +145,8 @@ export interface CallNextResult {
   /** No time-of-day block: calls at any time (owner decision, 5 Dec 2026). */
   blocked: null | 'not_available' | 'nothing_to_call' | 'call_refused';
   message?: string;
+  /** 21 Dec 2026: the answered call that still needs its outcome before the next call. */
+  outcomeRequiredCallId?: string;
   item: WorkItem | null;
   callRecordId: string | null;
 }

@@ -412,6 +412,8 @@ describe('Phase 21 Task 2: the working day', () => {
     at(new Date(shared.at.getTime() + 2 * 60 * 1000).toISOString());
     expect((await today(token)).body.status).toBe('available');
 
+    // 21 Dec 2026: the agent picks the outcome of the call that just ended, or the next call is blocked.
+    await prisma.callRecord.update({ where: { id: call.id }, data: { agentOutcome: 'other' } });
     await postStatus(token, 'lunch').expect(201);
     const refused = await request(app.getHttpServer())
       .post('/calls')

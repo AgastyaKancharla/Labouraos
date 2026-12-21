@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSweepBeforeLogout } from "../screens/shared/ContactOutcome/EndOfDaySweep";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api/client";
 import { LegalFooter } from "../screens/public/shared/legal";
@@ -131,6 +132,7 @@ function Sidebar({
   const counts = useNavBadgeCounts(portal.sidebar);
   const testMode = useTestModeNav(portal, session?.staff.role);
   const callLane = useCallLaneNav(portal, session?.staff.role);
+  const sweep = useSweepBeforeLogout(session?.staff.role === "call_agent", () => void signOut());
   if (!portal.sidebar) return null;
   const staff = session?.staff;
   const management = staff ? MANAGEMENT_ROLES.includes(staff.role) : false;
@@ -219,10 +221,11 @@ function Sidebar({
           <button
             type="button"
             className="lb-logout"
-            onClick={() => void signOut()}
+            onClick={() => void sweep.start()}
           >
             {t("common.logout")}
           </button>
+          {sweep.modal}
         </div>
       )}
     </div>

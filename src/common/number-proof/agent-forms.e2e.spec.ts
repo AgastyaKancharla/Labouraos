@@ -65,7 +65,7 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
     return prisma.callRecord.create({
       data: {
         code, provider: 'mock', providerCallId: code, direction: 'outbound', staffId, providerStatus: 'completed',
-        answered: true, answeredAt: new Date(Date.now() - MIN), customerPhoneHash: phoneProofHash(phone),
+        answered: true, answeredAt: new Date(Date.now() - MIN), customerPhoneHash: phoneProofHash(phone), agentOutcome: 'other',
       },
     });
   }
@@ -356,7 +356,7 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
       const before = await api().post('/number-proof/check').set('Authorization', bearer(agent)).send({ phonePrefillRef: dial.body.prefill, purpose: 'job_seeker' }).expect(201);
       expect(before.body.call.proved).toBe(false);
       // The calling system's report says it was answered (the only writer of these two columns).
-      await prisma.callRecord.update({ where: { id: record.id }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed' } });
+      await prisma.callRecord.update({ where: { id: record.id }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed', agentOutcome: 'other' } });
       const after = await api().post('/number-proof/check').set('Authorization', bearer(agent)).send({ phonePrefillRef: dial.body.prefill, purpose: 'job_seeker' }).expect(201);
       expect(after.body.call).toMatchObject({ proved: true, method: 'recorded_call' });
       expect(JSON.stringify(after.body)).not.toContain(phone.replace('+91', ''));
@@ -372,7 +372,7 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
       // A partner form: "this is their WhatsApp number" fills the number on the server.
       const phone2 = newPhone();
       const dial2 = await api().post('/call-tab/dial').set('Authorization', bearer(agent)).send({ phone: phone2 }).expect(200);
-      await prisma.callRecord.update({ where: { id: dial2.body.callRecordId }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed' } });
+      await prisma.callRecord.update({ where: { id: dial2.body.callRecordId }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed', agentOutcome: 'other' } });
       const rp = await api().post('/referrals').set('Authorization', bearer(agent)).send({
         name: 'Prefill Partner', phonePrefillRef: dial2.body.prefill, whatsappSameAsPhone: true, type: 'individual', individualRole: 'shop_staff',
         locality: 'JP Nagar', pincode: '560078', heardFrom: 'other', proofMethod: 'recorded_call',
@@ -408,7 +408,7 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
       expect(record.customerPhoneHash).toBe(phoneProofHash(phone));
       expect(record.customerPhoneHash).not.toContain(phone.replace('+91', ''));
       // The report says it was answered: that call now proves the number for this agent, for 30 minutes.
-      await prisma.callRecord.update({ where: { id: record.id }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed' } });
+      await prisma.callRecord.update({ where: { id: record.id }, data: { answered: true, answeredAt: new Date(), providerStatus: 'completed', agentOutcome: 'other' } });
       const check = await api().post('/number-proof/check').set('Authorization', bearer(agent)).send({ phone, purpose: 'job_seeker' }).expect(201);
       expect(check.body.call).toMatchObject({ proved: true, method: 'recorded_call' });
       await api().post('/number-proof/check').set('Authorization', bearer(other)).send({ phone, purpose: 'job_seeker' }).expect(201).expect((res) => expect(res.body.call.proved).toBe(false));
