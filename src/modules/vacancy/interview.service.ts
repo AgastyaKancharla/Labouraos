@@ -152,6 +152,8 @@ export const RESULT_LINK_RESENT_ACTION = 'interview.result_link_resent';
  * code, or the field agent's "Didn't come" — they are answered and close as resolved by the system.
  */
 export const RESULT_REMINDER_FLAG_KINDS = ['interview_result_due', 'interview_result_overdue'] as const;
+/** Interview statuses a recorded owner result leaves (Selected / Not selected → completed, Did not come → no_show). */
+const EARLY_RESULT_STATUSES = ['completed', 'no_show'] as const;
 
 const RESULT_LABELS: Record<string, string> = {
   selected: 'selected', not_selected: 'not selected', candidate_no_show: 'did not come',
@@ -855,8 +857,19 @@ export class InterviewService {
   async processResultDeadlines(now = this.clock.now()) {
     await this.closeAnsweredResultReminders();
     const policy = await this.pricingService.current();
+    const checkWindowStart = new Date(now.getTime() - policy.interviewResultCloseHours * 60 * 60 * 1000);
     const interviews = await this.prisma.interview.findMany({
-      where: { status: 'confirmed' },
+      where: {
+        OR: [
+          { status: 'confirmed' },
+          // 21 Dec 2026: the owner gave his result before the slot ended (or before this sweep sent the request), so no
+          // request went and the candidate was never asked. He is asked now, once, while his answer link can still open.
+          {
+            status: { in: [...EARLY_RESULT_STATUSES] }, resultRecordedAt: { not: null }, resultRequestSentAt: null, candidateCheckSentAt: null,
+            slotEndsAt: { lte: now, gt: checkWindowStart },
+          },
+        ],
+      },
       include: { business: true, jobSeeker: true, vacancy: true },
       orderBy: { slotEndsAt: 'asc' },
     });
@@ -864,7 +877,12 @@ export class InterviewService {
     let dueNotices = 0;
     let overdueFlags = 0;
     let closed = 0;
+    let candidateChecksSent = 0;
     for (const interview of interviews) {
+      if (interview.status !== 'confirmed') {
+        if (await this.sendLateCandidateOfferCheck(interview, now, checkWindowStart)) candidateChecksSent += 1;
+        continue;
+      }
       let raisedReminder = false;
       if (!interview.resultRequestSentAt && interview.slotEndsAt.getTime() <= now.getTime()) {
         await this.sendOwnerResultRequest(interview, now, policy.interviewResultCloseHours);
@@ -913,7 +931,35 @@ export class InterviewService {
         }
       }
     }
-    return { requestsSent, dueNotices, overdueFlags, closed };
+    return { requestsSent, dueNotices, overdueFlags, closed, candidateChecksSent };
+  }
+
+  /**
+   * AGENTS.md §6 "The candidate is asked at the end of the slot whether they were offered the job", whatever the owner
+   * said (21 Dec 2026, business scenario test: an owner who said "Not selected" in the app while the walk-in window was
+   * still open, then hired the person directly, was never checked). Claimed once (candidateCheckSentAt), so two sweeps
+   * never send it twice. His "yes" against the owner's "not selected" raises interview_result_mismatch as before.
+   */
+  private async sendLateCandidateOfferCheck(
+    interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
+    now: Date,
+    checkWindowStart: Date,
+  ): Promise<boolean> {
+    if (!interview.resultRecordedAt || interview.resultRequestSentAt || interview.candidateCheckSentAt) return false;
+    if (interview.slotEndsAt.getTime() > now.getTime() || interview.slotEndsAt.getTime() <= checkWindowStart.getTime()) return false;
+    const claimed = await this.prisma.interview.updateMany({
+      where: { id: interview.id, resultRequestSentAt: null, candidateCheckSentAt: null, resultRecordedAt: { not: null } },
+      data: { candidateCheckSentAt: now },
+    });
+    if (claimed.count !== 1) return false;
+    try {
+      await this.sendCandidateOfferCheck(interview);
+      return true;
+    } catch (error) {
+      // One failed send never stops the sweep for the other interviews.
+      this.resultReminderLogger.warn(`The candidate offer check for interview ${interview.id} could not be sent: ${(error as Error).message}`);
+      return false;
+    }
   }
 
   async validateOwnerResultLink(token: string) {
@@ -1375,7 +1421,7 @@ export class InterviewService {
   ) {
     const claimed = await this.prisma.interview.updateMany({
       where: { id: interview.id, status: 'confirmed', resultRequestSentAt: null },
-      data: { resultRequestSentAt: now, candidateCheckAnswer: 'no_answer' },
+      data: { resultRequestSentAt: now, candidateCheckSentAt: now, candidateCheckAnswer: 'no_answer' },
     });
     if (claimed.count !== 1) return;
     const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + closeHours * 60 * 60 * 1000);

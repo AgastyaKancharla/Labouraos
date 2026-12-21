@@ -592,6 +592,80 @@ describe('InterviewService booking', () => {
     expect(hits.recordHit).not.toHaveBeenCalled();
   });
 
+  describe('21 Dec 2026: the candidate is asked "Were you offered the job?" whatever the owner said, also early', () => {
+    const earlyNotSelected = () => ({
+      ...confirmedInterview(), status: 'completed', result: 'not_selected', resultReason: 'salary_expectation',
+      resultRecordedAt: new Date('2026-11-10T05:00:00.000Z'), candidateCheckAnswer: 'no_answer', candidateCheckSentAt: null,
+    });
+
+    it('an owner who said "Not selected" before the slot ended: the sweep after the slot sends the candidate check once, and no owner link', async () => {
+      prisma.interview.findMany.mockResolvedValue([earlyNotSelected()]);
+      const result = await service.processResultDeadlines(new Date('2026-11-10T06:00:00.000Z'));
+      expect(result).toMatchObject({ requestsSent: 0, candidateChecksSent: 1, closed: 0 });
+      // The sweep reads confirmed interviews and early results inside the answer window.
+      expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { OR: [{ status: 'confirmed' }, expect.objectContaining({ status: { in: ['completed', 'no_show'] }, candidateCheckSentAt: null, resultRequestSentAt: null })] },
+      }));
+      expect(prisma.interview.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: 'interview-id', candidateCheckSentAt: null, resultRequestSentAt: null }),
+        data: { candidateCheckSentAt: new Date('2026-11-10T06:00:00.000Z') },
+      });
+      expect(messaging.send.mock.calls.filter(([input]) => input.template === 'candidate_offer_check')).toHaveLength(1);
+      expect(messaging.send.mock.calls.filter(([input]) => input.template === 'interview_result_request')).toHaveLength(0);
+      expect(linkService.createInterviewActionToken).toHaveBeenCalledWith('interview-id', 'candidate_check', seeker.phone, new Date('2026-11-12T05:30:00.000Z'));
+      // No reminder, chase or no-result close for an interview that already has its result.
+      expect(reviewFlags.raise).not.toHaveBeenCalled();
+    });
+
+    it('a second sweep (or one running at the same moment) sends nothing more: the claim is taken once', async () => {
+      prisma.interview.findMany.mockResolvedValue([earlyNotSelected()]);
+      prisma.interview.updateMany.mockResolvedValue({ count: 0 });
+      const result = await service.processResultDeadlines(new Date('2026-11-10T06:05:00.000Z'));
+      expect(result.candidateChecksSent).toBe(0);
+      expect(messaging.send).not.toHaveBeenCalled();
+      // Already sent (a row read before the claim): nothing at all.
+      prisma.interview.findMany.mockResolvedValue([{ ...earlyNotSelected(), candidateCheckSentAt: new Date('2026-11-10T06:00:00.000Z') }]);
+      prisma.interview.updateMany.mockClear();
+      await service.processResultDeadlines(new Date('2026-11-10T06:10:00.000Z'));
+      expect(prisma.interview.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('nothing before the slot is over, and nothing once the answer window has closed', async () => {
+      prisma.interview.findMany.mockResolvedValue([earlyNotSelected()]);
+      await service.processResultDeadlines(new Date('2026-11-10T05:10:00.000Z'));
+      await service.processResultDeadlines(new Date('2026-11-12T05:31:00.000Z'));
+      expect(messaging.send).not.toHaveBeenCalled();
+    });
+
+    it('selected early, and a no-show given after the slot but before the sweep, are asked too', async () => {
+      prisma.interview.findMany.mockResolvedValue([
+        { ...earlyNotSelected(), result: 'selected', resultReason: null },
+        { ...earlyNotSelected(), id: 'interview-2', status: 'no_show', result: 'candidate_no_show', resultReason: null },
+      ]);
+      const result = await service.processResultDeadlines(new Date('2026-11-10T06:00:00.000Z'));
+      expect(result.candidateChecksSent).toBe(2);
+    });
+
+    it('the result request at the end of the slot marks the candidate check as sent with it', async () => {
+      prisma.interview.findMany.mockResolvedValue([confirmedInterview()]);
+      await service.processResultDeadlines(new Date('2026-11-10T06:00:00.000Z'));
+      expect(prisma.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ resultRequestSentAt: new Date('2026-11-10T06:00:00.000Z'), candidateCheckSentAt: new Date('2026-11-10T06:00:00.000Z') }),
+      }));
+    });
+
+    it('his "yes, I was offered" against the early "Not selected" raises the mismatch flag for the business\'s agent', async () => {
+      prisma.interview.findUnique
+        .mockResolvedValueOnce({ ...earlyNotSelected(), candidateCheckSentAt: new Date('2026-11-10T06:00:00.000Z') })
+        .mockResolvedValue({ ...earlyNotSelected(), candidateCheckAnswer: 'offered_yes', jobSeeker: { registeredByStaffId: null } });
+      await service.submitCandidateOfferCheck('single-use-token', 'yes');
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'interview_result_mismatch', subjectId: 'interview-id', raisedForStaffId: 'field-1',
+        details: expect.objectContaining({ ownerResult: 'not_selected', candidateAnswer: 'offered_yes' }),
+      }));
+    });
+  });
+
   describe('12 Dec 2026: who recorded a result and how (matchmaker console)', () => {
     const auditLog = () => (service as unknown as { auditService: { log: jest.Mock } }).auditService.log;
 
