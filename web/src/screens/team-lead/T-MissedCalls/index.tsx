@@ -15,6 +15,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
+import { MessageHealthTile } from '../../../callcenter/MessageHealthTile';
 
 export interface MissedCallRow {
   id: string;
@@ -130,6 +131,7 @@ export default function TeamLeadMissedCalls() {
         title="Missed calls"
         subtitle={`Calls nobody answered. The software gives each one out; aim for the first call back within ${target} minutes.`}
       />
+      <MessageHealthTile />
       <StatGrid>
         <StatTile label="Waiting" value={d?.rows.length ?? '—'} tone="royal" loading={q.isPending} />
         <StatTile label="Nobody holds it" value={d ? unassigned : '—'} tone="orange" loading={q.isPending} />

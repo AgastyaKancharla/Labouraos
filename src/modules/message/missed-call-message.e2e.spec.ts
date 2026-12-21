@@ -9,6 +9,7 @@ import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provid
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { MessageClock } from './message-clock';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
+import { MessageHealthService } from './message-health.service';
 
 const TELEPHONY_SECRET = 'ci_telephony_webhook_secret_32_characters';
 const TELECMI_KEY = 'telecmi_webhook_key_for_tests_32_chars_x';
@@ -117,6 +118,50 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     expect(log).toMatchObject({ channel: 'whatsapp', template: 'missed_call_thanks', status: 'sent', subjectType: 'callback_task' });
     // Not the "we tried to call you" notice of the hit rule.
     expect(await prisma.contactAttempt.count({ where: { messageLogId: log.id } })).toBe(0);
+  });
+
+  it('MISSED_CALL_MESSAGE=off: no automatic template, the missed call and its callback task are saved as before; back ON it sends again', async () => {
+    clock.at = WEDNESDAY_11;
+    process.env.MISSED_CALL_MESSAGE = 'off';
+    try {
+      const { phone } = newNumber();
+      const { callId, body } = await missedCallGeneric(phone);
+      expect(body.isDuplicate).toBe(false);
+      expect(templatesTo(phone)).toEqual([]);
+      const saved = await task(callId);
+      expect(saved).toMatchObject({ phone, status: expect.stringMatching(/^(pending|assigned)$/), missedCallMessageAt: null });
+      expect(await prisma.messageLog.count({ where: { relatedType: 'callback_task', relatedId: saved.id } })).toBe(0);
+      process.env.MISSED_CALL_MESSAGE = 'on';
+      const other = newNumber();
+      await missedCallGeneric(other.phone);
+      expect(templatesTo(other.phone)).toEqual(['missed_call_thanks']);
+    } finally {
+      delete process.env.MISSED_CALL_MESSAGE;
+    }
+  });
+
+  it('message health counts today\'s sent and failed WhatsApp messages, the top Meta code and the last failure; counts only', async () => {
+    clock.at = new Date(); // "today" is the real day the rows are written on
+    const health = app.get(MessageHealthService);
+    const before = await health.today();
+    const base = { channel: 'whatsapp', template: 'missed_call_thanks', subjectType: 'callback_task', subjectId: `health-${stamp}`, relatedType: 'callback_task' };
+    await prisma.messageLog.createMany({
+      data: [
+        { ...base, status: 'sent' },
+        { ...base, status: 'delivered' },
+        { ...base, status: 'failed', errorCode: '131048', failedAt: new Date() },
+        { ...base, status: 'failed', errorCode: '131048', failedAt: new Date() },
+        { ...base, status: 'failed', errorCode: '132001', failedAt: new Date() },
+      ],
+    });
+    const after = await health.today();
+    expect(after.sent - before.sent).toBe(2);
+    expect(after.failed - before.failed).toBe(3);
+    expect(after.lastFailureAt).not.toBeNull();
+    expect(after.missedCallMessageOn).toBe(true);
+    expect(Object.keys(after).sort()).toEqual(['failed', 'lastFailureAt', 'missedCallMessageOn', 'sent', 'since', 'topFailureCode', 'topFailureLine']);
+    expect(JSON.stringify(after)).not.toMatch(/phone|\+91|rupee|amount|paise|fee/i);
+    await prisma.messageLog.deleteMany({ where: { subjectId: `health-${stamp}` } });
   });
 
   it('closed (Sunday, and Saturday after 7 PM): the caller gets missed_call_closed, even at night', async () => {
