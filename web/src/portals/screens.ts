@@ -14,6 +14,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-NearRefund', path: 'job-seekers/near-refund', title: 'screen.C-NearRefund' },
@@ -169,6 +170,7 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
   // 18 Dec 2026: WhatsApp quick replies, the CEO's screen (built once in screens/ceo/C-QuickReplies).
   { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
 
@@ -269,6 +271,7 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday', redirectTo: { screen: 'T-Reports', tab: 'leads' } },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'T-Notifications', path: 'notifications', title: 'screen.T-Notifications' },
   { id: 'CA16-Search', path: 'search', title: 'screen.CA16-Search' },

@@ -246,8 +246,10 @@ export class TelephonyService {
         waitingMinutes: Math.max(0, Math.floor((now.getTime() - first.createdAt.getTime()) / 60_000)),
       });
     }
-    // Filtered lists show the newest first; the plain list keeps the longest-waiting first.
-    if (filtered) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
+    // Filtered lists of finished calls show the newest first; every list of calls still waiting (with or without a date
+    // filter) puts the longest-waiting first (21 Dec 2026, flood board), so nobody sinks in a flood.
+    if (filtered && (status === 'called_back' || status === 'all')) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
+    else rows.sort((x, y) => x.firstCalledAt.localeCompare(y.firstCalledAt));
     const agentWhere: Prisma.StaffWhereInput = { status: 'active', role: { in: CALLBACK_AGENT_ROLES } };
     if (people) agentWhere.id = { in: people };
     const agents = await this.prisma.staff.findMany({ where: agentWhere, select: { id: true, code: true, name: true, role: true }, orderBy: { name: 'asc' } });

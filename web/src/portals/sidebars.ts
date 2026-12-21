@@ -66,6 +66,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
+        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
         { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
@@ -153,6 +154,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
+        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
         { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
@@ -186,6 +188,7 @@ export const teamLeadSidebar: SidebarConfig = {
       items: [
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
+        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
       ],
     },
     {

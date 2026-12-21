@@ -31,6 +31,7 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
 import { workQueuesEn } from './workQueues';
+import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
@@ -865,6 +866,7 @@ export const en = {
   ...waFirst25En,
   ...contactOutcomesEn,
   ...workQueuesEn,
+  ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
   ...fixes17En,
