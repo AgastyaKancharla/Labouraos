@@ -54,6 +54,10 @@ const REASON: Record<string, string> = {
   manual: 'given by hand',
   handover: 'leave handover',
   no_show: 'not logged in',
+  // 17-20 Dec 2026: the hand-out reasons the software gives now (they showed as blank).
+  in_turn: 'in turn',
+  morning_share: 'morning share',
+  in_turn_nobody_logged_in: 'in turn (nobody was logged in)',
 };
 
 const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business: 'Business', referral: 'Partner' };

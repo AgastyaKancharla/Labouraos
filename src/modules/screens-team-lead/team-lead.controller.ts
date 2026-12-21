@@ -9,6 +9,7 @@ import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadScreensService } from './team-lead-screens.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
+import { TeamLeadTodayService } from './team-lead-today.service';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -23,6 +24,7 @@ export class TeamLeadController {
     private readonly photos: StaffPhotoService,
     private readonly teamTargets: TeamLeadTargetsService,
     private readonly qualityAudits: TeamLeadQualityService,
+    private readonly todayBoard: TeamLeadTodayService,
   ) {}
 
   private actor(req: Authed) {
@@ -39,6 +41,16 @@ export class TeamLeadController {
   @RequireRoles('team_lead')
   today(@Req() req: Authed) {
     return this.screens.today(this.actor(req));
+  }
+
+  /**
+   * The Today page in one answer (Team Lead redesign, owner 21 Dec 2026): act now, the floor, the week's scorecard
+   * points. Own team only; counts and points only. `?fresh=1` skips the short cache (after the Team Lead acted).
+   */
+  @Get('today-board')
+  @RequireRoles('team_lead')
+  todayBoardAnswer(@Req() req: Authed, @Query('fresh') fresh?: string) {
+    return this.todayBoard.board(this.actor(req), { fresh: fresh === '1' });
   }
 
   @Get('targets')

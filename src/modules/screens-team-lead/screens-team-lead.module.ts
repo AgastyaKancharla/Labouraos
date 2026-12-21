@@ -28,9 +28,15 @@ import { CompanyPlanModule } from '../company-plan/company-plan.module';
 import { TeamLeadRecordsController } from './team-lead-records.controller';
 import { TeamLeadRecordsService } from './team-lead-records.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
+import { TeamLeadTodayService } from './team-lead-today.service';
+import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
+import { TelephonyModule } from '../telephony/telephony.module';
+import { RequestsModule } from '../requests/requests.module';
+import { LoginCodeModule } from '../login-code/login-code.module';
+import { PasswordResetModule } from '../password-reset/password-reset.module';
 
 @Module({
-  imports: [PrismaModule, AuditModule, AttendanceModule, JobSeekerModule, NotificationModule, ReviewFlagModule, ReportingScopeModule, TargetModule, StaffPhotoModule, IdCheckPhotoModule, CeoPortalModule, ScreensManagerModule, RefundPriorityModule, CompanyPlanModule, QualityFeedbackModule],
+  imports: [PrismaModule, AuditModule, AttendanceModule, JobSeekerModule, NotificationModule, ReviewFlagModule, ReportingScopeModule, TargetModule, StaffPhotoModule, IdCheckPhotoModule, CeoPortalModule, ScreensManagerModule, RefundPriorityModule, CompanyPlanModule, QualityFeedbackModule, WhatsAppInboxModule, TelephonyModule, RequestsModule, LoginCodeModule, PasswordResetModule],
   controllers: [TeamLeadController, TeamLeadRecordsController, ManagerQualityController, CeoQualityByTypeController, QualityAuditorController],
   providers: [
     TeamLeadScreensService,
@@ -39,6 +45,8 @@ import { TeamLeadTargetsService } from './team-lead-targets.service';
     TeamLeadRecordsService,
     // ManagerTreeService comes from ScreensManagerModule (its work counts back the targets' "done").
     TeamLeadTargetsService,
+    // Team Lead redesign (owner, 21 Dec 2026): the Today page in one answer.
+    TeamLeadTodayService,
     {
       // Visit photos live with the business photos (private bucket); read here through signed links only.
       provide: BUSINESS_PHOTO_STORAGE,
