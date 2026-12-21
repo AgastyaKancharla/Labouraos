@@ -282,7 +282,7 @@ export class BusinessService {
     await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
   }
 
-  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -621,8 +621,11 @@ export class BusinessService {
     const mapsPin = mapsLinkText && this.mapsLinks ? await this.mapsLinks.pinForProof(auditActorId, mapsLinkText) : null;
     const runsFromHome = !isHousehold && !isHouseholdBusiness(businessType) && dto.runsFromHome === true;
     const capturedChannel = !staff ? 'laboura_app' : staff.role === 'field_agent' ? 'field_visit' : 'phone_call';
+    // Owner, 21 Dec 2026: a senior's business goes to the picked call agent (follow-up and credit), plus an optional field agent for the shop visit.
     const accountAgent = staff?.role === 'field_agent'
       ? { accountAgentId: staff.id, accountAgentAssignedAt: this.clock.now() }
+      : options.fieldAgentId
+      ? { accountAgentId: options.fieldAgentId, accountAgentAssignedAt: this.clock.now() }
       : {};
     const created = await this.prisma.$transaction(async (tx) => {
       const savedBusiness = await tx.business.create({
@@ -674,7 +677,7 @@ export class BusinessService {
           verificationStatus: 'lead',
           // One-link onboarding (16 Dec 2026): the owner's journey starts when the business is saved.
           journeyStartedAt: this.clock.now(),
-          leadCreatedByStaffId: staffId,
+          leadCreatedByStaffId: options.registeredForStaffId ?? staffId,
           leadChannel: capturedChannel,
           ...accountAgent,
           locality,
@@ -718,7 +721,7 @@ export class BusinessService {
         const branchId = namedBranch ? branchIds.get(namedBranch.name.trim()) ?? null : null;
         const branchPlace = namedBranch ? branchPlaces.get(namedBranch.name.trim()) ?? null : null;
         const vacancy = await tx.vacancy.create({ data: {
-          code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: staffId,
+          code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: options.registeredForStaffId ?? staffId,
           branchId,
           tradeSkill: row.trade.trim(), headcount: row.headcount,
           // Owner, 19 Dec 2026: "What do you mean by draft? … no OTP, so that should not be there". A vacancy the agent

@@ -162,9 +162,11 @@ describe('M3: Team Lead scope on job seekers', () => {
     expect(String(res.body?.message ?? '')).not.toContain('outside your own team');
   });
 
-  it.each(['activation-payment', 'resend-payment', 'payment-only-link'])('rev 211: a Team Lead sends no links, even for their own team (%s)', async (suffix) => {
+  it.each(['activation-payment', 'resend-payment', 'payment-only-link'])('21 Dec 2026: a Team Lead may press the send routes (not refused by role) (%s)', async (suffix) => {
     const res = await call('post', `/job-seekers/${ids.mine}/${suffix}`, tokens.TLA).send({});
-    expect(res.status).toBe(403);
+    // The route's own rules answer (this test job seeker is not ready for a link); it is never the role refusal.
+    expect(String(res.body?.message ?? '')).not.toContain('Forbidden resource');
+    expect(String(res.body?.message ?? '')).not.toContain('outside your own team');
   });
 
   it('a Team Lead edits their own team\'s job seeker', async () => {
@@ -209,8 +211,8 @@ describe('M3: Team Lead scope on job seekers', () => {
     const mine = await make('A', ids.CAA);
     expect((await call('get', `/referrals/${theirs.id}`, tokens.TLA)).status).toBe(404);
     expect((await call('patch', `/referrals/${theirs.id}`, tokens.TLA).send({ name: 'x', reason: 'y' })).status).toBe(404);
-    // Rev 211: sending a link is for agents only (403 by role, whatever the team).
-    expect((await call('post', `/referrals/${theirs.id}/terms-links`, tokens.TLA).send({})).status).toBe(403);
+    // 21 Dec 2026: a Team Lead may send a link, but only inside their own team: another team's partner is 404.
+    expect((await call('post', `/referrals/${theirs.id}/terms-links`, tokens.TLA).send({})).status).toBe(404);
     expect((await call('get', `/referrals/${theirs.id}/registration-status`, tokens.TLA)).status).toBe(404);
     expect((await call('get', `/referrals/${mine.id}/registration-status`, tokens.TLA)).status).toBe(200);
   });

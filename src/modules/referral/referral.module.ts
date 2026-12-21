@@ -18,8 +18,10 @@ import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { ReferralLeadService } from './referral-lead.service';
 import { ReferralLeadCustomerController, ReferralLeadStaffController, ReferralLinkPublicController } from './referral-lead.controller';
 
+import { RegisterForAgentModule } from '../register-for-agent/register-for-agent.module';
+
 @Module({
-  imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule, ContactOutcomeModule],
+  imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule, ContactOutcomeModule, RegisterForAgentModule],
   controllers: [ReferralController, ReferralRegistrationController, ReferralTermsController, ReferralLeadStaffController, ReferralLinkPublicController, ReferralLeadCustomerController],
   providers: [ReferralService, ReferralLeadService, ReferralIdApprovedFollowUp],
   exports: [ReferralService, ReferralLeadService],

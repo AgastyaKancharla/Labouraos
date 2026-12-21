@@ -128,19 +128,19 @@ describe("GET /profile-stuck — where they're stuck", () => {
     await app.close();
   });
 
-  it('shows the account owner and the step in every view; only the call agent gets the button (rev 211)', async () => {
+  it('shows the account owner and the step in every view; every agent and senior gets the button (21 Dec 2026)', async () => {
     for (const who of ['caA', 'tlA', 'mgr', 'ceo']) {
       const res = await get(who, 'job_seeker', rec.sNew).expect(200);
       expect([who, res.body]).toEqual([who, expect.objectContaining({
         kind: 'job_seeker', code: `JS-PS-${tail}-new`, owner: { name: 'Stuck caA', code: people.caA.code }, step: 'consent', waitingForTeamLead: false,
-        // Team Leads, Managers and the CEO keep the view of where he is stuck, with no send buttons.
-        actions: who === 'caA' ? ['registration_link'] : [],
+        // 21 Dec 2026: Team Leads, Managers and the CEO get the send buttons too.
+        actions: ['registration_link'],
       })]);
     }
     // By code too.
     expect((await get('ceo', 'job_seeker', `JS-PS-${tail}-new`).expect(200)).body.id).toBe(rec.sNew);
-    expect((await get('tlA', 'business', rec.bLead).expect(200)).body).toMatchObject({ step: 'agreement', owner: { name: 'Stuck faA', code: people.faA.code }, actions: [] });
-    expect((await get('mgr', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', owner: { code: people.caA.code }, actions: [] });
+    expect((await get('tlA', 'business', rec.bLead).expect(200)).body).toMatchObject({ step: 'agreement', owner: { name: 'Stuck faA', code: people.faA.code }, actions: ['agreement_link'] });
+    expect((await get('mgr', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', owner: { code: people.caA.code }, actions: ['partner_terms_link'] });
     expect((await get('caA', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', actions: ['partner_terms_link'] });
   });
 
@@ -195,11 +195,12 @@ describe("GET /profile-stuck — where they're stuck", () => {
     await request(app.getHttpServer()).get('/profile-stuck').query({ kind: 'job_seeker', id: rec.sNew }).expect(401);
   });
 
-  it('the buttons are the existing routes, for agents only: Team Lead, Manager and CEO are refused (rev 211)', async () => {
+  it('the buttons are the existing routes, for every agent and senior; Finance is refused (21 Dec 2026)', async () => {
+    expect((await post('fin', '/consent/links', { jobSeekerId: rec.sNew })).status).toBe(403);
+    expect((await post('fin', `/referrals/${rec.rNew}/terms-links`, {})).status).toBe(403);
+    expect((await post('fin', `/businesses/${rec.bLead}/agreement-links`, {})).status).toBe(403);
     for (const who of ['tlA', 'mgr', 'ceo']) {
-      expect([who, (await post(who, '/consent/links', { jobSeekerId: rec.sNew })).status]).toEqual([who, 403]);
-      expect([who, (await post(who, `/referrals/${rec.rNew}/terms-links`, {})).status]).toEqual([who, 403]);
-      expect([who, (await post(who, `/businesses/${rec.bLead}/agreement-links`, {})).status]).toEqual([who, 403]);
+      expect([who, (await post(who, '/consent/links', { jobSeekerId: rec.sNew, kind: 'registration' })).status]).toEqual([who, 201]);
     }
     const res = await post('caA', '/consent/links', { jobSeekerId: rec.sNew, channel: 'sms' });
     expect(res.status).toBe(201);

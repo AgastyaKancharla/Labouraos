@@ -242,7 +242,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -263,6 +263,8 @@ export class JobSeekerService {
     assertNoRawAadhaar(dto);
     // Customer app self-registration: same checks and OTP, no registering agent.
     const staffActorId = options.selfRegisteredByAccountId ? null : actorId;
+    // Owner, 21 Dec 2026: a senior's registration is the picked agent's (scorecard credit and follow-up); the audit keeps who typed it.
+    const registrarId = options.selfRegisteredByAccountId ? null : (options.registeredForStaffId ?? actorId);
     const auditActorId = options.selfRegisteredByAccountId ? `customer:${options.selfRegisteredByAccountId}` : actorId;
     const policy = await this.getPolicy();
     const now = this.consentClock?.now();
@@ -410,7 +412,7 @@ export class JobSeekerService {
           jobType: dto.jobType,
           guaranteeFloorPaise,
           referredById: dto.referredById ?? null,
-          registeredByStaffId: staffActorId ?? null,
+          registeredByStaffId: registrarId,
         },
       });
 
@@ -423,7 +425,7 @@ export class JobSeekerService {
             isPrimary: index === 0,
           },
         });
-        await this.tradeService.recordSuggestion(tx, trade.trade, staffActorId ?? null, 'job_seeker', created.id);
+        await this.tradeService.recordSuggestion(tx, trade.trade, registrarId, 'job_seeker', created.id);
       }
       await tx.jobSeekerLanguage.createMany({
         data: form.spokenLanguages.map((language) => ({
@@ -458,7 +460,12 @@ export class JobSeekerService {
       action: 'job_seeker.create',
       entityType: 'job_seeker',
       entityCode: code,
-      after: proofFound ? { created: true, status: 'lead', numberProofMethod: proofFound.proof.method } : { created: true, status: 'lead' },
+      after: {
+        created: true,
+        status: 'lead',
+        ...(proofFound ? { numberProofMethod: proofFound.proof.method } : {}),
+        ...(options.registeredForStaffId ? { registeredForStaffId: options.registeredForStaffId } : {}),
+      },
       changedFields: [
         'name', 'phone', 'messageLanguage', 'bestTimeToCall', 'dateOfBirth', 'gender', 'heardFrom',
         'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'trades', 'availableFrom',

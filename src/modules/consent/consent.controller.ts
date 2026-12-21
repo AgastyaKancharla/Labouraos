@@ -70,14 +70,15 @@ export class ConsentController {
    */
   @Post('links')
   @UseGuards(JwtAuthGuard, RbacGuard)
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view —
-  // except "Send terms link" to someone on older terms (4 Dec 2026): a Team Lead for their own team,
+  // Owner, 21 Dec 2026: every agent and senior may send links (HR and Finance never). A senior's call with no
+  // `kind` is still "Send terms link" to someone on older terms (4 Dec 2026): a Team Lead for their own team,
   // a Manager inside their own tree (RbacGuard), the CEO for anyone; audited.
-  @RequireRoles(...LINK_SENDING_ROLES, ...TERMS_LINK_SENIOR_ROLES)
+  @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
   async createLink(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: AuthenticatedRequest, @Body('kind') kind?: unknown) {
     const sendChannel = linkChannel(channel);
-    if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role)) {
+    // 21 Dec 2026: a senior who names the link ('registration' or 'payment') sends it like an agent; with no kind it stays the older-terms link.
+    if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role) && kind === undefined) {
       return withoutLinkToken(await this.consentLinkService.sendTermsLinkAsSenior(jobSeekerId, { id: req.user.sub, role: req.user.role }, sendChannel));
     }
     // Owner, 20 Dec 2026: two links. "Send payment link" (kind 'payment') goes by hand when a job is found.

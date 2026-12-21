@@ -97,6 +97,11 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
   { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
   { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
 ];
 
 export const managerScreens: readonly ScreenDef[] = [
@@ -137,6 +142,16 @@ export const managerScreens: readonly ScreenDef[] = [
   // Owner, 20 Dec 2026: the Manager gets the "Open now" tab too (GET /call-work/vacancies already keeps it to his tree).
   { id: 'CA-Vacancies', path: 'vacancies/open', title: 'screen.CA-Vacancies' },
   { id: 'CA-Matches', path: 'matches', title: 'screen.CA-Matches' },
+  // 21 Dec 2026 (owner): the CEO, Manager and Team Lead register for an agent ("Who will handle this?").
+  { id: 'CA08-Register', path: 'register/job-seeker', title: 'screen.CA08-Register', variants: ["CA08v-Verified", "CA08w-SalaryWarning", "CA08x-Duplicate"] },
+  { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
+  { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
+  { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
@@ -223,6 +238,16 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal; rev 194): the API keeps
   // them to "My team" or "Not assigned" (unowned in his city), masks phone numbers and leaves out every rupee.
+  // 21 Dec 2026 (owner): the CEO, Manager and Team Lead register for an agent ("Who will handle this?").
+  { id: 'CA08-Register', path: 'register/job-seeker', title: 'screen.CA08-Register', variants: ["CA08v-Verified", "CA08w-SalaryWarning", "CA08x-Duplicate"] },
+  { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
+  { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
+  { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-JobSeeker', path: 'job-seekers/:id', title: 'screen.C-JobSeeker' },
   { id: 'C-Referrals', path: 'referrals', title: 'screen.C-Referrals' },

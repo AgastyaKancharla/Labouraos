@@ -1,3 +1,4 @@
+import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
 import { withSendingRules } from '../../test-support/messaging-double';
 import { Test, TestingModule } from '@nestjs/testing';
 import { withIssuedLinkToken } from '../../test-support/issued-link-token';
@@ -154,6 +155,7 @@ describe('Phase 18 Task 2: Referral partners sign their terms', () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       controllers: [ReferralController, ConsentController, PaymentController],
       providers: [
+        { provide: RegisterForAgentService, useValue: { resolve: jest.fn().mockResolvedValue({ forStaffId: null, fieldAgentId: null }), afterSaved: jest.fn() } },
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PublicOtpLimiter, useValue: { claimSend: jest.fn().mockResolvedValue(undefined) } },
         {

@@ -38,6 +38,7 @@ import {
 } from './dto/job-seeker-language.dto';
 import { STAFF_PHOTO_MAX_BYTES } from '../../common/upload-limits';
 import { IdCheckAccessService } from '../aadhaar-qr/id-check-access.service';
+import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
 
 @Controller('job-seekers')
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -46,6 +47,7 @@ export class JobSeekerController {
   constructor(
     private readonly jobSeekerService: JobSeekerService,
     private readonly idCheckAccess: IdCheckAccessService,
+    private readonly registerFor: RegisterForAgentService,
   ) {}
 
   /**
@@ -60,7 +62,11 @@ export class JobSeekerController {
     @Body() body: CreateJobSeekerDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
-    return this.jobSeekerService.create(body, req.user.sub);
+    // Owner, 21 Dec 2026: a senior must pick the agent (forStaffId); the agent is the registrar.
+    const owner = await this.registerFor.resolve(req.user, 'job_seeker', body);
+    const created = await this.jobSeekerService.create(body, req.user.sub, { registeredForStaffId: owner.forStaffId });
+    await this.registerFor.afterSaved(req.user, 'job_seeker', created, owner);
+    return created;
   }
 
   @Get()
@@ -87,7 +93,7 @@ export class JobSeekerController {
   }
 
   @Post(':id/activation-payment')
-  // Rev 211: sends the payment link, so agents only (Team Leads, Managers and the CEO keep the stuck view).
+  // Owner, 21 Dec 2026: every agent and senior may send the payment link (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write')
   async createActivationPayment(

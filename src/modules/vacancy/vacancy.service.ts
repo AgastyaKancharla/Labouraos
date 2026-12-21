@@ -477,7 +477,7 @@ export class VacancyService {
    * checked first (an error names its `vacancyIndex`), then each is created like a single vacancy
    * but without its own code, then one code goes for all of them.
    */
-  async createBatch(businessId: string, rows: unknown, actorId: string) {
+  async createBatch(businessId: string, rows: unknown, actorId: string, capturedForStaffId?: string | null) {
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_VACANCY_BATCH || rows.some((r) => !r || typeof r !== 'object' || Array.isArray(r))) {
       throw codedError(HttpStatus.BAD_REQUEST, 'BATCH_INVALID', `Send 1 to ${MAX_VACANCY_BATCH} vacancies`);
     }
@@ -499,7 +499,7 @@ export class VacancyService {
     }
     const created: Array<{ id: string; code: string; status: string; tradeSkill: string; headcount: number; belowLegalMinimum: boolean }> = [];
     for (let i = 0; i < dtos.length; i += 1) {
-      const v = await withVacancyIndex(i, () => this.create(businessId, dtos[i], actorId, { sendCode: false }));
+      const v = await withVacancyIndex(i, () => this.create(businessId, dtos[i], actorId, { sendCode: false, capturedForStaffId }));
       created.push({ id: v.id, code: v.code, status: v.status, tradeSkill: v.tradeSkill, headcount: v.headcount, belowLegalMinimum: v.belowLegalMinimum === true });
     }
     let confirmation: Awaited<ReturnType<VacancyConfirmationService['sendBatchCode']>> | { error: string } | null;
@@ -512,7 +512,7 @@ export class VacancyService {
     return { vacancies: created, confirmation };
   }
 
-  async create(businessId: string, dto: CreateVacancyDto, actorId: string, options: { selfRegisteredByAccountId?: string; sendCode?: boolean } = {}) {
+  async create(businessId: string, dto: CreateVacancyDto, actorId: string, options: { selfRegisteredByAccountId?: string; sendCode?: boolean; capturedForStaffId?: string | null } = {}) {
     const headcount = this.validateCreateInput(dto);
 
     const business = await this.prisma.business.findUnique({
@@ -575,7 +575,8 @@ export class VacancyService {
           code,
           city: business.city,
           businessId: business.id,
-          capturedByStaffId: staffId,
+          // Owner, 21 Dec 2026: a vacancy a senior adds is the picked agent's.
+          capturedByStaffId: options.capturedForStaffId ?? staffId,
           tradeSkill: normalizeTradeName(dto.tradeSkill),
           salaryMinPaise: dto.salaryMinPaise,
           salaryMaxPaise: dto.salaryMaxPaise ?? null,

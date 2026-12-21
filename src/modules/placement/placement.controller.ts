@@ -156,7 +156,7 @@ export class PlacementController {
   }
 
   @Post(':id/resend-payment')
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
+  // Owner, 21 Dec 2026: every agent and senior may press send buttons (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('placement', 'write')
   async resendPayment(@Param('id') id: string, @Body('channel') channel?: unknown) {

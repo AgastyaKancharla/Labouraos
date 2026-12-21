@@ -6,6 +6,7 @@ import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
@@ -166,7 +167,7 @@ export default function VacanciesList() {
 
   return (
     <div className="lb-page">
-      <TopBar back={homeBack(link)} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
+      <TopBar back={homeBack(link)} actions={link('CA09-AddVacancy') ? <ButtonLink to={link('CA09-AddVacancy')!} variant="primary">+ Add vacancy</ButtonLink> : undefined} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
       <VacancyTabs />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="vacancies" />}
       <StatGrid>

@@ -42,6 +42,10 @@ export class BusinessStaffNeedDto {
 
 export class CreateBusinessDto {
   name!: string;
+  /** Owner, 21 Dec 2026: required from the CEO, a Manager or a Team Lead: the call agent who follows it up. Refused from an agent. */
+  forStaffId?: string;
+  /** Owner, 21 Dec 2026: optional field agent for the shop visit (a senior's save only). */
+  fieldAgentId?: string;
   /**
    * Laboura Field: the shop visit (FA20–FA22) this business is registered
    * from. Its GPS, name-board photo and proof selfie are the in-person proof.

@@ -6,7 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
-import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
+import { linkChannel } from '../message/link-channel';
 import { FirstHireService } from './first-hire.service';
 
 type Req_ = Request & { user: JwtPayload };
@@ -66,7 +66,8 @@ export class FirstHireController {
    * the plan choice above need the Manager redaction.
    */
   @Post('businesses/:id/first-hire/payment-request')
-  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  // Money rule kept: Managers never reach the first-hire money writes (their answers are redacted); Team Leads stay out as before.
+  @RequireRoles('call_agent', 'field_agent', 'ceo')
   // Read scope: a call agent sends it for any business by phone; the service keeps field agents to their own accounts.
   @RequirePermission('business', 'read')
   requestPayment(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
@@ -83,7 +84,8 @@ export class FirstHireController {
 
   /** A ₹499 first hire takes the guarantee (15% + GST less the ₹499) while the worker is still in the job. */
   @Post('placements/:id/guarantee-upgrade')
-  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  // Money rule kept: Managers never reach the first-hire money writes (their answers are redacted); Team Leads stay out as before.
+  @RequireRoles('call_agent', 'field_agent', 'ceo')
   // Read scope; the service keeps field agents to their own accounts (as the ₹499 request).
   @RequirePermission('placement', 'read')
   requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
