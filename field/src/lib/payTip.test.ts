@@ -10,13 +10,12 @@ const housekeeping: Trade = {
 };
 
 describe('pay tip (field)', () => {
-  it('lists fresher and experienced pay, marks his row, then the legal minimum and the tip', () => {
+  it('lists fresher and experienced pay, marks his row, then the tip (no legal minimum, owner 21 Dec 2026)', () => {
     expect(hasPayTip(housekeeping)).toBe(true);
     if (!hasPayTip(housekeeping)) return;
     expect(payTipLines(housekeeping, 0, 'job_seeker')).toEqual([
       '▶ Fresher (under 2 years): ₹12,000–₹16,000 a month',
       'Experienced (2+ years): ₹16,000–₹22,000 a month',
-      'Legal minimum (unskilled, Bengaluru): ₹23,377 a month',
       'Hotels pay more than offices.',
     ]);
   });

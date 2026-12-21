@@ -14,7 +14,6 @@ const rupees = (paise: number): string => {
   return `₹${rest ? `${rest},${last3}` : last3}`;
 };
 
-const LEVEL_WORDS: Record<string, string> = { unskilled: 'unskilled', semi_skilled: 'semi-skilled', skilled: 'skilled', highly_skilled: 'highly skilled' };
 
 type WithTip = Trade & { fresherMinPaise: number; fresherMaxPaise: number; experiencedMinPaise: number; experiencedMaxPaise: number };
 
@@ -36,9 +35,6 @@ export function payTipLines(trade: WithTip, years: number | null, mode: PayTipMo
     `${mark('fresher')}Fresher (under ${from} ${from === 1 ? 'year' : 'years'}): ${rupees(trade.fresherMinPaise)}–${rupees(trade.fresherMaxPaise)} a month`,
     `${mark('experienced')}Experienced (${from}+ years): ${rupees(trade.experiencedMinPaise)}–${rupees(trade.experiencedMaxPaise)} a month`,
   ];
-  if (trade.legalMinimumPaise > 0) {
-    lines.push(`Legal minimum (${LEVEL_WORDS[trade.minimumWageLevel] ?? trade.minimumWageLevel}${trade.zone && trade.zone !== 1 ? `, zone ${trade.zone}` : ', Bengaluru'}): ${rupees(Math.ceil(trade.legalMinimumPaise / 100) * 100)} a month`);
-  }
   if (trade.payTip) lines.push(trade.payTip);
   void mode;
   return lines;
