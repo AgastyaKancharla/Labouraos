@@ -353,4 +353,55 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(box).toHaveTextContent('within 41 days, or your ₹611 back.');
     expect(box.compareDocumentPosition(screen.getByTestId('job-seeker-steps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  describe('consent-only link (owner, 21 Dec 2026): no selfie, no ID check', () => {
+    const consentOnly = (over: Partial<JobSeekerStatus> = {}): JobSeekerStatus => ({
+      ...base,
+      status: 'consented',
+      stage: 'in_progress',
+      nextStep: 'payment',
+      selfieIdRequired: false,
+      latestLink: { kind: 'registration', sentAt: '2026-11-11T05:10:00Z', openedAt: '2026-11-11T05:11:00Z', lastSeenAt: '2026-11-11T05:12:00Z', expiresAt: '2026-11-13T05:10:00Z', live: true },
+      steps: {
+        phone: step('done', '2026-11-11T05:01:00Z'),
+        consent: step('done', '2026-11-11T05:12:00Z'),
+        selfie: { ...step('not_started'), required: false },
+        idCheck: { ...step('not_started'), required: false },
+        payment: step('not_started'),
+      } as JobSeekerStatus['steps'],
+      consent: { requiredGiven: 5, requiredTotal: 5, promotions: false },
+      registrationLinkExpiresAt: '2026-11-13T05:10:00Z',
+      ...over,
+    });
+
+    it('says "agreed to the terms. Send the payment link", hides the selfie and ID rows, and does not offer the registration link again', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly() });
+      signInAs('call_agent');
+      render();
+      expect(await screen.findByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy agreed to the terms. Send the payment link.');
+      const steps = screen.getByTestId('job-seeker-steps');
+      expect(within(steps).queryByText(/Selfie/)).not.toBeInTheDocument();
+      expect(within(steps).queryByText(/ID check/)).not.toBeInTheDocument();
+      expect(within(steps).getByText(/^2 · /)).toBeInTheDocument();
+      expect(screen.queryByTestId('send-registration-link')).not.toBeInTheDocument();
+      expect(screen.getByTestId('send-payment-link')).toBeInTheDocument();
+      expect(screen.getByTestId('payment-link-note')).toHaveTextContent('before or after the interview');
+    });
+
+    it('before consent, the registration link is still offered and the note says the terms only', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, consent: step('not_started') } as JobSeekerStatus['steps'], stage: 'registered', status: 'lead', latestLink: null, registrationLinkExpiresAt: null }) });
+      signInAs('call_agent');
+      render();
+      expect(await screen.findByTestId('send-registration-link')).toBeInTheDocument();
+      expect(screen.getByText(/the terms only, no selfie and no ID check/)).toBeInTheDocument();
+    });
+
+    it('with the selfie and ID check done earlier, their rows still show (the history is never hidden)', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, selfie: { ...step('done', '2026-11-11T05:13:00Z'), required: false } } as JobSeekerStatus['steps'] }) });
+      signInAs('call_agent');
+      render();
+      const steps = await screen.findByTestId('job-seeker-steps');
+      expect(within(steps).getByText(/Selfie/)).toBeInTheDocument();
+    });
+  });
 });

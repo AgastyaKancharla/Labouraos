@@ -65,7 +65,7 @@ export async function cancelUpgradeInTx(
     const elsewhere = await tx.placement.count({ where: { jobSeekerId: placement.jobSeekerId, id: { not: placement.id }, status: { in: ['confirmed', 'active'] } } });
     if (elsewhere === 0) {
       // Owner, 21 Dec 2026: a consent-only person selected before he paid goes back to 'consented', never to 'active' (no guarantee clock, not shown as paid).
-      const backTo = seeker.paymentReceivedAt ? 'active' : 'consented';
+      const backTo = seeker.paymentReceivedAt === null ? 'consented' : 'active';
       await tx.jobSeeker.update({ where: { id: placement.jobSeekerId }, data: { status: backTo } });
       await recordStatusChange(tx, { subjectType: 'job_seeker', subjectId: placement.jobSeekerId, fromStatus: 'placed', toStatus: backTo, changedByStaffId: actorId, reason: 'replacement_upgrade_cancelled', changedAt: now });
     }

@@ -63,7 +63,7 @@ export default function Consent() {
       // Owner, 21 Dec 2026: with the selfie and ID check off the next page is the thank-you (or the ₹499), not the selfie.
       // The fresh status says where he belongs; without it the selfie page's own guard sends him on.
       const fresh = queryClient.getQueryData<RegistrationOpen | { otpRequired: true }>(['registration', token, requestId]);
-      const next = fresh && !fresh.otpRequired ? STEP_SCREEN[targetStep(fresh)] : 'P01c-Selfie';
+      const next = fresh && !fresh.otpRequired && fresh.selfieIdRequired === false ? STEP_SCREEN[targetStep(fresh)] : 'P01c-Selfie';
       navigate(to(next, { token }));
     } catch (e) {
       if (isOtpExpired(e)) backToStart();

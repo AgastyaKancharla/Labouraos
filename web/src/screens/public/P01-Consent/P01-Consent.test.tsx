@@ -169,4 +169,38 @@ describe('P01-Consent', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'I agree — continue' })).not.toBeInTheDocument();
   });
+
+  it('owner, 21 Dec 2026: a consent-only link shows no step count, and saving the consent moves on to where the fresh status says (not the selfie)', async () => {
+    verifiedInThisTab();
+    let saved = false;
+    const api = mockApi({
+      [`GET /registration/${TOKEN}/status`]: () =>
+        saved
+          ? openStatus({ currentStep: 'complete', steps: { consent: true, selfie: false, idCheck: false, payment: false }, paymentOnLink: false, selfieIdRequired: false, registered: true })
+          : openStatus({ paymentOnLink: false, selfieIdRequired: false }),
+      'GET /legal/documents/job_seeker_terms': legalDocument(),
+      'POST /consent/submit': () => {
+        saved = true;
+        return { success: true };
+      },
+    });
+    render();
+    expect(await screen.findByRole('heading', { name: 'Your permission' })).toBeInTheDocument();
+    // One step: nothing to count.
+    expect(screen.queryByText(/Step 1 of/)).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole('checkbox').slice(0, 5)) await userEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: 'I agree — continue' }));
+    expect(api.calls('POST /consent/submit')).toHaveLength(1);
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: on a payment link with them off the bar says "Step 1 of 2"', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: openStatus({ selfieIdRequired: false }),
+      'GET /legal/documents/job_seeker_terms': legalDocument(),
+    });
+    render();
+    expect(await screen.findByText('Step 1 of 2 · Consent')).toBeInTheDocument();
+  });
 });
