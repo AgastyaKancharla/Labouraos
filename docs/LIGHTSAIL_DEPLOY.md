@@ -93,6 +93,8 @@ Tonight the Supabase project is on the **Free** plan, and you buy **Pro** tomorr
 - Open the downloaded file with Notepad or TextEdit. Select **everything** (it starts with `-----BEGIN` and ends with `END ... KEY-----`), copy it, paste it as the secret value.
 - If the instance was made with a different key that you never downloaded, stop and ask Claude. Do not guess.
 
+**Optional secret `GOOGLE_PLACES_API_KEY` (21 Dec 2026).** Put the Google Places (New) key here by itself (just the key, no name and no `=`). The deploy adds it to the server's secret file as `GOOGLE_PLACES_API_KEY=...`, replacing a line of that name in `LIGHTSAIL_SECRETS_ENV`, so you never need to re-paste the whole text below just to add or change this key.
+
 **Secret 2, name `LIGHTSAIL_SECRETS_ENV`.** One line per value, exactly this shape. Tonight it has four lines:
 
 ```text
