@@ -66,6 +66,12 @@ export const CUSTOMER_ERROR_CODES = {
   PIN_ALREADY_SET: 'PIN_ALREADY_SET',
   /** This number has profiles but no PIN: Laboura checks the person on a call first (403). */
   PIN_NEEDS_HELP: 'PIN_NEEDS_HELP',
+  /**
+   * 21 Dec 2026: this mobile is already on a record the office made (job seeker, business or referral partner) that
+   * this app account cannot open (PIN sign-in never connects one; or it is on another account). A call-back
+   * (topic `app_connect`) was asked for the person automatically (409, `callBackRequested: true`).
+   */
+  ALREADY_REGISTERED_CALL_BACK: 'ALREADY_REGISTERED_CALL_BACK',
   /** In-app chat (owner, 21 Dec 2026): the tapped button is not on the latest bot message of an open bot chat (409). */
   CHAT_BUTTON_STALE: 'CHAT_BUTTON_STALE',
 } as const;

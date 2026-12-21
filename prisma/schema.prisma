@@ -4084,9 +4084,14 @@ model CustomerCallbackRequest {
   accountId       String
   account         CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   profileId       String?
-  /// signup, payment, interview, refund, payout, vacancy, other
+  /// signup, payment, interview, refund, payout, vacancy, profile_change, other; app_connect (21 Dec 2026,
+  /// made by the server: the number is already on a record the office made, which the app cannot open yet).
   topic           String
   note            String?
+  /// app_connect only: the record the office made with this number (job_seeker, business or referral), so the
+  /// call task is about that record although the account has no profile.
+  subjectType     String?
+  subjectId       String?
   /// IST "HH:MM" window the person prefers (any time of day since 5 Dec 2026).
   preferredFrom   String?
   preferredTo     String?

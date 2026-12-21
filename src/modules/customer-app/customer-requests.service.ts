@@ -205,8 +205,9 @@ export class CustomerRequestsService {
       throw validation('preferredFrom must be before preferredTo', { field: 'preferredFrom' });
     }
     const open = await this.prisma.customerCallbackRequest.findFirst({
-      // A "worker left" call (contract 8.2) is its own request and does not stand in for this one.
-      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { not: 'worker_left' } },
+      // A "worker left" call (contract 8.2) and a "connect to app" call (made by the server, 21 Dec 2026)
+      // are their own requests and do not stand in for this one.
+      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { notIn: ['worker_left', 'app_connect'] } },
       select: { id: true, status: true, createdAt: true },
     });
     if (open) return { created: false, body: open };

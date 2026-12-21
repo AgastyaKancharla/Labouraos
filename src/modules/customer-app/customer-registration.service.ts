@@ -10,7 +10,8 @@ import {
   VISIT_PURPOSE_BUSINESS_SIGNUP,
 } from '../../common/customer-auth/customer-app.constants';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
-import { sameIndianMobile } from '../../common/phone/indian-mobile';
+import { mobileLookupValues, sameIndianMobile } from '../../common/phone/indian-mobile';
+import { AuditService } from '../../common/audit/audit.service';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
 import { BusinessService } from '../business/business.service';
@@ -83,6 +84,32 @@ export const REFERRAL_CODE_UNUSABLE_MESSAGE = 'This referral code cannot be used
  */
 export const BUSINESS_SIGNUP_NEEDS_HELP_MESSAGE = "We couldn't finish this sign-up in the app. Our team will call you to complete it.";
 
+/**
+ * 21 Dec 2026 (scenario test 6f): the number is already on a record the office made, which this app
+ * account cannot open (PIN sign-in never connects one; or it is on another account). In place of
+ * "Already registered — open it", which cannot be opened, the person is told this and a call-back
+ * (topic `app_connect`) is asked for them. Nothing is connected without a check by Laboura.
+ */
+export const ALREADY_REGISTERED_CALL_BACK_MESSAGE = "This number is already registered with Laboura. We'll call you to connect it to the app.";
+export const CALLBACK_TOPIC_APP_CONNECT = 'app_connect';
+/** The note the call agent reads on the call task (no personal data, no record code). */
+const APP_CONNECT_NOTES: Record<CustomerProfileKind, string> = {
+  job_seeker: 'Already registered with us as a job seeker; wants to use the Laboura app on this number',
+  business: 'Already registered with us as a business; wants to use the Laboura app on this number',
+  referral: 'Already registered with us as a referral partner; wants to use the Laboura app on this number',
+};
+
+/** The 409 the existing create services answer when the mobile is already on a record of that kind. */
+function isPhoneDuplicate(error: unknown, kind: CustomerProfileKind): boolean {
+  if (!(error instanceof HttpException) || error.getStatus() !== HttpStatus.CONFLICT) return false;
+  const response = error.getResponse();
+  if (typeof response !== 'object' || !response) return false;
+  const body = response as Record<string, unknown>;
+  if (kind === 'job_seeker') return typeof body.existingJobSeekerCode === 'string';
+  if (kind === 'referral') return typeof body.existingReferralCode === 'string';
+  return typeof body.existingBusinessCode === 'string' && Array.isArray(body.matchedOn) && body.matchedOn.includes('phone');
+}
+
 const DOCUMENT_MATCH_TYPES = new Set(['gst_number', 'licence_number', 'shop_establishment_number', 'udyam_number', 'fssai_number', 'pan']);
 
 function isDocumentDuplicate(error: unknown): boolean {
@@ -128,6 +155,7 @@ export class CustomerRegistrationService {
     private readonly accounts: CustomerAccountService,
     private readonly linking: CustomerLinkingService,
     private readonly signIn: CustomerSignInService,
+    private readonly audit: AuditService,
   ) {}
 
   private async verifiedAccount(accountId: string) {
@@ -160,9 +188,13 @@ export class CustomerRegistrationService {
     if (typeof kind !== 'string' || !(CUSTOMER_PROFILE_KINDS as readonly string[]).includes(kind)) {
       throw validation('kind must be job_seeker, business or referral', { field: 'kind' });
     }
-    await this.verifiedAccount(accountId);
+    const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, kind as CustomerProfileKind);
     if (existing) throw this.profileExists(existing.id);
+    // The same checks as the form, before the person fills it: a record of mine is opened, and one
+    // the office made that this account cannot open gets the call-back answer (21 Dec 2026).
+    await this.linkExisting(accountId, account.phone, kind as CustomerProfileKind);
+    await this.refuseOfficeRecord(accountId, account.phone, kind as CustomerProfileKind);
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
     const { tracker, created } = await this.ensureTracker(accountId, kind as CustomerProfileKind, {
       source: typeof body.source === 'string' && (SIGNUP_SOURCES as readonly string[]).includes(body.source) ? body.source : null,
@@ -251,6 +283,66 @@ export class CustomerRegistrationService {
   }
 
   /**
+   * The record of this kind the office made with this mobile, found the way the create services
+   * look for a duplicate. Called after linkExisting, so it is one this account cannot open.
+   */
+  private async officeRecord(phone: string, kind: CustomerProfileKind): Promise<{ subjectType: string; subjectId: string; anonymised: boolean } | null> {
+    const where = { phone: { in: mobileLookupValues(phone) } };
+    const select = { id: true, anonymisedAt: true } as const;
+    const row = kind === 'job_seeker'
+      ? await this.prisma.jobSeeker.findFirst({ where, select })
+      : kind === 'business'
+        ? await this.prisma.business.findFirst({ where, select })
+        : await this.prisma.referral.findFirst({ where, select });
+    return row ? { subjectType: kind, subjectId: row.id, anonymised: Boolean(row.anonymisedAt) } : null;
+  }
+
+  private async refuseOfficeRecord(accountId: string, phone: string, kind: CustomerProfileKind): Promise<void> {
+    if (await this.officeRecord(phone, kind)) throw await this.askConnectCallBack(accountId, phone, kind);
+  }
+
+  /**
+   * "Already registered" for a record this account cannot open (21 Dec 2026): a call-back with topic
+   * `app_connect` about that record (one open at a time; it does not stand in for a "Call me back"),
+   * the open sign-up of that kind is closed (no "finish your sign-up" reminders), and the answer the
+   * app shows. Connecting the record to the app is never done here: the number is not proven.
+   */
+  private async askConnectCallBack(accountId: string, phone: string, kind: CustomerProfileKind): Promise<CustomerApiError> {
+    const now = this.clock.now();
+    const open = await this.prisma.customerCallbackRequest.findFirst({
+      where: { accountId, topic: CALLBACK_TOPIC_APP_CONNECT, status: { in: ['open', 'assigned'] } },
+      select: { id: true },
+    });
+    if (!open) {
+      const found = await this.officeRecord(phone, kind);
+      const record = found && !found.anonymised ? found : null;
+      const created = await this.prisma.customerCallbackRequest.create({
+        data: {
+          accountId,
+          profileId: null,
+          topic: CALLBACK_TOPIC_APP_CONNECT,
+          note: APP_CONNECT_NOTES[kind],
+          subjectType: record?.subjectType ?? null,
+          subjectId: record?.subjectId ?? null,
+        },
+        select: { id: true },
+      });
+      await this.audit.log({
+        actorId: `customer:${accountId}`, action: 'customer.app_connect_requested', entityType: 'customer_account', entityCode: accountId,
+        after: { kind, callbackId: created.id, recordFound: Boolean(record) },
+      });
+    }
+    const trackers = await this.prisma.signupTracker.findMany({ where: { accountId, profileKind: kind, outcome: 'open' }, select: { id: true } });
+    for (const tracker of trackers) {
+      await this.prisma.signupTracker.update({ where: { id: tracker.id }, data: { outcome: 'gave_up', nextActionAt: null, lastActivityAt: now } });
+      await this.prisma.signupTrackerEvent.create({
+        data: { trackerId: tracker.id, kind: 'closed', note: 'gave_up: already registered by our team; "Connect to app" call-back asked' },
+      });
+    }
+    return new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.ALREADY_REGISTERED_CALL_BACK, ALREADY_REGISTERED_CALL_BACK_MESSAGE, { callBackRequested: true });
+  }
+
+  /**
    * INF-14: an unknown, paused or own code gets one and the same answer, and an
    * account that keeps trying codes is made to wait (no way to list partners).
    */
@@ -305,6 +397,7 @@ export class CustomerRegistrationService {
     const existing = await this.existingProfile(accountId, 'job_seeker');
     if (existing) throw this.profileExists(existing.id);
     await this.linkExisting(accountId, account.phone, 'job_seeker');
+    await this.refuseOfficeRecord(accountId, account.phone, 'job_seeker');
     const referral = await this.resolveReferral(body.referralCode, account.phone, accountId, ctx);
     const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const heardFrom = referral ? 'referral_partner' : HEARD_FROM_LABOURA_APP;
@@ -319,6 +412,7 @@ export class CustomerRegistrationService {
     try {
       created = await this.jobSeekers.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
     } catch (error) {
+      if (isPhoneDuplicate(error, 'job_seeker')) throw await this.askConnectCallBack(accountId, account.phone, 'job_seeker');
       throw asCustomerError(error);
     }
     const profileId = await this.newProfile(accountId, { kind: 'job_seeker', jobSeekerId: created.id, role: 'self' });
@@ -333,6 +427,7 @@ export class CustomerRegistrationService {
     const existing = await this.existingProfile(accountId, 'business');
     if (existing) throw this.profileExists(existing.id);
     await this.linkExisting(accountId, account.phone, 'business');
+    await this.refuseOfficeRecord(accountId, account.phone, 'business');
     if (body.businessType === 'household') {
       // Households are hidden in the app until the guide decides (C24).
       throw validation('Households cannot register in the app yet', { field: 'businessType' });
@@ -367,6 +462,7 @@ export class CustomerRegistrationService {
         });
         throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.VALIDATION, BUSINESS_SIGNUP_NEEDS_HELP_MESSAGE);
       }
+      if (isPhoneDuplicate(error, 'business')) throw await this.askConnectCallBack(accountId, account.phone, 'business');
       throw asCustomerError(error);
     }
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
@@ -404,6 +500,7 @@ export class CustomerRegistrationService {
     const existing = await this.existingProfile(accountId, 'referral');
     if (existing) throw this.profileExists(existing.id);
     await this.linkExisting(accountId, account.phone, 'referral');
+    await this.refuseOfficeRecord(accountId, account.phone, 'referral');
     const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const dto = {
       ...pick(body, REFERRAL_FIELDS),
@@ -415,6 +512,7 @@ export class CustomerRegistrationService {
     try {
       created = await this.referrals.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
     } catch (error) {
+      if (isPhoneDuplicate(error, 'referral')) throw await this.askConnectCallBack(accountId, account.phone, 'referral');
       throw asCustomerError(error);
     }
     const profileId = await this.newProfile(accountId, { kind: 'referral', referralId: created.id, role: 'self' });

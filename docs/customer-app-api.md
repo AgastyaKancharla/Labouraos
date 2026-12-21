@@ -112,6 +112,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
+| `ALREADY_REGISTERED_CALL_BACK` | 409 | The mobile is already on a record our team made (job seeker, business or partner) that this account cannot open (§3.1b: PIN sign-in never connects one; or it is on another account). `callBackRequested: true`: a call-back with topic `app_connect` was asked for the person. The app says "This number is already registered with Laboura. We'll call you to connect it to the app." and opens no form (21 Dec 2026) |
 | `CHAT_BUTTON_STALE` | 409 | In-app chat (§24): the tapped button is not on the latest bot message of an open bot chat (tapped twice, an old message, or the chat is with a person or closed). Reload the chat (`GET /me/chat`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
@@ -253,6 +254,7 @@ Rules:
 - 5 wrong PINs lock the account: 15 minutes, then 1 hour, then 24 hours. Wrong PINs also count on the phone, address and installation limits used for codes.
 - **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. Audited with the reason.
 - Changing the mobile in the app answers `409 SIGN_IN_BY_PIN` (an agent changes it after a call).
+- **A number our team already registered (21 Dec 2026, scenario test 6f):** such a number has no app account, so `pin/start` offers `create_pin` and the new account has no profile (nothing is connected). Choosing that kind in the role picker (`POST /me/signups`) or sending its form answers `409 ALREADY_REGISTERED_CALL_BACK` (no record code, no "open it") and makes one `app_connect` call-back about that record (`CustomerCallbackRequest.subjectType/subjectId`, at most one open per account; it does not use up the person's own "Call me back"). The open sign-up of that kind is closed (`gave_up`, so no "finish your sign-up" reminders), and `customer.app_connect_requested` is audited. The back office turns the request into a callback task about the record for the agent who looks after it; the call agent's list shows "Wants the app" and tells them to check it is the person and to tell their Team Lead if the person did not use the app (someone else typed the number). **There is no staff action yet that connects the record to the PIN account** (`POST /customer-accounts/pin-reset` only opens a PIN window on an existing app account and links nothing): that waits for the owner's decision on how the number is proven.
 
 ### 3.2 Google
 
@@ -474,7 +476,9 @@ a sign-up of one kind and creates its tracker row at stage A (proposal 4.1).
 
 → `201 { "signupId": "uuid", "kind": "job_seeker", "stage": "A" }`. If an open
 sign-up of that kind exists it is returned (`200`). If I already have that kind
-of profile: `409 PROFILE_EXISTS` with `profileId`. Needs a verified mobile
+of profile: `409 PROFILE_EXISTS` with `profileId` (in code sign-in a record our team made with my
+mobile is linked here first). If my mobile is on a record of that kind that I cannot open:
+`409 ALREADY_REGISTERED_CALL_BACK` and a call-back is asked (§3.1b). Needs a verified mobile
 (`403 PHONE_NOT_VERIFIED`). `source`: `store`, `referral_link`, `ad`, `organic`,
 `agent_link`.
 
@@ -552,7 +556,8 @@ agent adds them on the first call. A `referralCode` sets `heardFrom` to
 ```
 
 Errors: `422 UNDER_18`; `409 PROFILE_EXISTS` (the mobile already has a job
-seeker record: it is linked instead and `profileId` returned); `400 VALIDATION_FAILED`;
+seeker record: it is linked instead and `profileId` returned); `409 ALREADY_REGISTERED_CALL_BACK`
+(a job seeker record with my mobile that I cannot open, §3.1b; the same for a business or partner form); `400 VALIDATION_FAILED`;
 `422 REFERRAL_SELF` / `REFERRAL_PAUSED`. Then the app opens the registration link (§6)
 for consent, selfie, ID check and the ₹499.
 
@@ -1185,7 +1190,7 @@ Events (`kind`, placeholders, category; all `service` unless said):
 locked detail, §21; the note names the fields, never their values; the call agent's list shows "Change of details"), `other`
 (and `worker_left`, made only by "a worker left", §8.2 — not sent by the app here).
 Times are IST inside 09:00 to 21:00. → `201 { "id": "uuid", "status": "open", "createdAt": "…" }`.
-One open request per account (a `worker_left` one does not count): a second answers `200` with the open one.
+One open request per account (a `worker_left` one and the server's own `app_connect` one, §3.1b, do not count): a second answers `200` with the open one.
 *Known gap (21 Nov, office side):* nothing moves a request from `assigned` to `done` when its call task is done, so after one "Call me back" a person can never ask again; asked of the office session. `note`
 is short (200 characters) and must not carry ID numbers. The back office (D)
 turns it into a call task (CallTask kind `callback`, or `signup_help` during a sign-up).

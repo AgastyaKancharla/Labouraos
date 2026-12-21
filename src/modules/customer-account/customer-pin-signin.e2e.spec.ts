@@ -53,10 +53,13 @@ describe('Customer PIN sign-in', () => {
     else process.env.CUSTOMER_SIGNIN_MODE = savedMode;
     const accounts = await prisma.customerAccount.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     const ids = accounts.map((a) => a.id);
+    await prisma.signupTrackerEvent.deleteMany({ where: { tracker: { accountId: { in: ids } } } });
     await prisma.signupTracker.deleteMany({ where: { accountId: { in: ids } } });
+    await prisma.customerCallbackRequest.deleteMany({ where: { accountId: { in: ids } } });
     await prisma.customerAccount.deleteMany({ where: { id: { in: ids } } });
     const seekers = await prisma.jobSeeker.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekers.map((s) => s.id) } } });
+    await prisma.referral.deleteMany({ where: { phone: { in: phones } } });
     await app.close();
   });
 
@@ -144,6 +147,72 @@ describe('Customer PIN sign-in', () => {
     expect(after.pinSetupAllowedUntil).toBeNull();
     // The window is used up: the next attempt is refused.
     await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '6048', device: device() }).expect(409);
+  });
+
+  const seekerForm = {
+    name: 'Pin Seeker', messageLanguage: 'kn', gender: 'female', locality: 'Indiranagar', pincode: '560038', latitude: 12.9784, longitude: 77.6408,
+    travelDistanceKm: 10, trades: [{ trade: 'Housekeeping', yearsExperience: 2 }], availableFrom: '2026-12-20', lookingSince: '2026-11-01',
+    minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', shiftPreference: 'any', jobType: 'full_time',
+    spokenLanguages: ['Kannada'], dateOfBirth: '1995-05-17', bestTimeToCall: '09-21',
+  };
+
+  it('21 Dec: a number our team registered is not connected; "I want a job" says we will call and asks a call-back about that record', async () => {
+    const phone = newPhone();
+    const seeker = await prisma.jobSeeker.create({
+      data: { code: `JS-PC${String(stamp).slice(-6)}`, name: 'Office Made', phone: `+91${phone}`, phoneVerified: true, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' },
+      select: { id: true, code: true },
+    });
+    expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'create_pin' });
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '2580', pinAgain: '2580', device: device() }).expect(200);
+    const token = set.body.accessToken as string;
+    // Never connected without a proof of the number (the record could be someone else's).
+    expect(set.body.linked).toEqual([]);
+
+    const start = await auth(http().post(`${API}/me/signups`), token).send({ kind: 'job_seeker', source: 'organic' }).expect(409);
+    expect(start.body).toEqual(expect.objectContaining({
+      code: 'ALREADY_REGISTERED_CALL_BACK',
+      callBackRequested: true,
+      message: "This number is already registered with Laboura. We'll call you to connect it to the app.",
+    }));
+    // No record code, name or "open it" in the answer.
+    expect(JSON.stringify(start.body)).not.toMatch(new RegExp(`${seeker.code}|Office Made|open it`));
+    const accountId = set.body.account.id as string;
+    const requests = await prisma.customerCallbackRequest.findMany({ where: { accountId } });
+    expect(requests).toEqual([expect.objectContaining({ topic: 'app_connect', status: 'open', profileId: null, subjectType: 'job_seeker', subjectId: seeker.id })]);
+    expect(requests[0]!.note).not.toContain(seeker.code);
+    expect(await prisma.signupTracker.count({ where: { accountId } })).toBe(0);
+
+    // The form (an older app) gets the same answer; still one request, nothing created or connected.
+    const form = await auth(http().post(`${API}/me/register/job-seeker`), token).send(seekerForm).expect(409);
+    expect(form.body.code).toBe('ALREADY_REGISTERED_CALL_BACK');
+    expect(await prisma.customerCallbackRequest.count({ where: { accountId } })).toBe(1);
+    expect(await prisma.jobSeeker.count({ where: { phone: `+91${phone}` } })).toBe(1);
+    expect(await prisma.customerProfile.count({ where: { accountId } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'customer.app_connect_requested', entityCode: accountId } })).toBe(1);
+
+    // It does not use up the person's own "Call me back".
+    const own = await auth(http().post(`${API}/me/callback-requests`), token).send({ topic: 'other' }).expect(201);
+    expect(own.body.status).toBe('open');
+    expect(await prisma.customerCallbackRequest.count({ where: { accountId } })).toBe(2);
+  });
+
+  it('21 Dec: a partner sign-up begun before our team registered the same number is closed when the form meets the record', async () => {
+    const phone = newPhone();
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '9175', device: device() }).expect(200);
+    const token = set.body.accessToken as string;
+    const accountId = set.body.account.id as string;
+    const started = await auth(http().post(`${API}/me/signups`), token).send({ kind: 'referral', source: 'organic' }).expect(201);
+    // Meanwhile an agent registers the same person on a call.
+    const referral = await prisma.referral.create({ data: { code: `RF-PC${String(stamp).slice(-6)}`, name: 'Office Partner', phone: `+91${phone}`, type: 'individual', phoneVerified: true }, select: { id: true } });
+    const res = await auth(http().post(`${API}/me/register/referral`), token)
+      .send({ name: 'Pin Partner', type: 'individual', individualRole: 'auto_driver', whatsappPhone: phone, language: 'kn', locality: 'Jayanagar', pincode: '560041' })
+      .expect(409);
+    expect(res.body.code).toBe('ALREADY_REGISTERED_CALL_BACK');
+    expect(await prisma.customerCallbackRequest.findFirstOrThrow({ where: { accountId } })).toEqual(expect.objectContaining({ topic: 'app_connect', subjectType: 'referral', subjectId: referral.id }));
+    // No "finish your sign-up" reminders for a sign-up that cannot be finished in the app.
+    const tracker = await prisma.signupTracker.findUniqueOrThrow({ where: { id: started.body.signupId } });
+    expect(tracker).toEqual(expect.objectContaining({ outcome: 'gave_up', nextActionAt: null }));
+    expect(await prisma.customerProfile.count({ where: { accountId } })).toBe(0);
   });
 
   it('registers a job seeker without a code; the record says the number was not checked', async () => {

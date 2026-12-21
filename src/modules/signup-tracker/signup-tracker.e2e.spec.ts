@@ -752,6 +752,24 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
       await prisma.callbackTask.deleteMany({ where: { callId: `app-callback:${cb.id}` } });
     });
 
+    it('21 Dec: a "connect to app" call-back is a callback task about the record our team made, for its own agent, with the topic shown', async () => {
+      const account = await makeAccount();
+      const seeker = await makeSeeker('Connect Appsignup', hindiAgent.id);
+      const cb = await prisma.customerCallbackRequest.create({
+        data: { accountId: account.id, topic: 'app_connect', note: 'Already registered with us as a job seeker', subjectType: 'job_seeker', subjectId: seeker.id },
+      });
+      await tracker.onCallbackRequested(cb.id);
+      const after = await prisma.customerCallbackRequest.findUniqueOrThrow({ where: { id: cb.id } });
+      expect(after.status).toBe('assigned');
+      const task = await prisma.callTask.findUniqueOrThrow({ where: { id: after.callTaskId! } });
+      expect(task).toMatchObject({ kind: 'callback', subjectType: 'job_seeker', subjectId: seeker.id, staffId: hindiAgent.id, signupTrackerId: null });
+      // Not the missed-call list (that one carries no topic).
+      expect(await prisma.callbackTask.count({ where: { callId: `app-callback:${cb.id}` } })).toBe(0);
+      const home = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(hindiAgent)}`).expect(200);
+      const item = home.body.work.items.find((i: { subjectId: string; kind: string }) => i.subjectId === seeker.id && i.kind === 'callback');
+      expect(item.detail).toMatchObject({ appTopic: 'app_connect', appNote: 'Already registered with us as a job seeker' });
+    });
+
     it('a "Call me back" with no profile and no verified mobile is closed, not left open forever', async () => {
       const account = await prisma.customerAccount.create({ data: { createdVia: 'google', contactMeConsent: true } });
       accountIds.push(account.id);
