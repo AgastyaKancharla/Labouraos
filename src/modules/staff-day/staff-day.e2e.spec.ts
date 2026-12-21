@@ -121,7 +121,8 @@ describe('Agent day (GET /staff-day)', () => {
     expect(all).not.toContain(lead.id);
   });
 
-  it("agent day: another team's agent is 404 for a Team Lead", async () => {
+  it("another team's agent, a non-agent and an unknown id are 404", async () => {
+    // agent day: another team's agent is 404 for a Team Lead
     expect((await get(lead, `/staff-day/${outsider.id}?date=${DAY}`)).status).toBe(404);
     expect((await get(manager, `/staff-day/${outsider.id}?date=${DAY}`)).status).toBe(404);
     expect((await get(otherManager, `/staff-day/${caller.id}?date=${DAY}`)).status).toBe(404);
