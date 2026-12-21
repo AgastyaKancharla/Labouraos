@@ -80,3 +80,33 @@ describe('First hire plan choice answer for a Manager', () => {
     }
   });
 });
+
+describe('First hire money writes by role (21 Dec 2026)', () => {
+  const proto = FirstHireController.prototype as unknown as Record<string, unknown>;
+  const rolesOf = (name: string) => Reflect.getMetadata(ROLES_METADATA_KEY, proto[name] as object) as string[];
+
+  it('a Team Lead may send the ₹499 request and the guarantee-upgrade link', () => {
+    expect(rolesOf('requestPayment')).toContain('team_lead');
+    expect(rolesOf('requestUpgrade')).toContain('team_lead');
+  });
+
+  it('Manager, HR and Finance are refused on both sending routes', () => {
+    for (const name of ['requestPayment', 'requestUpgrade']) {
+      for (const role of ['manager', 'hr', 'finance']) expect(rolesOf(name)).not.toContain(role);
+    }
+  });
+
+  it('a Team Lead sees the amount on the status (only a Manager is redacted)', async () => {
+    const full = {
+      businessId: 'b1', plan: 'starter', paid: false, firstHireFeePaise: 49900, laterHireFeePercent: 15, gstPercent: 0,
+      payment: { code: 'PY-1', status: 'pending', amountPaise: 49900, upiUri: 'upi://pay?am=499.00', qrSvg: '<svg>am=499.00</svg>' },
+      refund: { days: 15, turnDowns: 2, after: null }, firstPlacement: null,
+    };
+    const service = { status: jest.fn().mockResolvedValue(full) };
+    const controller = new FirstHireController(service as never);
+    await expect(controller.status('b1', { user: { sub: 't1', role: 'team_lead' } } as never)).resolves.toEqual(full);
+    const mgr = await controller.status('b1', { user: { sub: 'm1', role: 'manager' } } as never);
+    expect(JSON.stringify(stripMoney(mgr))).not.toMatch(/upi:\/\/|<svg|499|Paise/);
+  });
+});
+

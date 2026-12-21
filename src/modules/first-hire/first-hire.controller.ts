@@ -63,11 +63,11 @@ export class FirstHireController {
   /**
    * The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone.
    * Managers cannot reach this, paid-outside or guarantee-upgrade (roles below), so only GET and
-   * the plan choice above need the Manager redaction.
+   * the plan choice above need the Manager redaction. Team Leads may send it for their team's businesses (RbacGuard scope).
    */
   @Post('businesses/:id/first-hire/payment-request')
-  // Money rule kept: Managers never reach the first-hire money writes (their answers are redacted); Team Leads stay out as before.
-  @RequireRoles('call_agent', 'field_agent', 'ceo')
+  // Owner decision 21 Dec 2026: Team Leads may send this (and see the per-person amount); Managers, HR and Finance never reach it.
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   // Read scope: a call agent sends it for any business by phone; the service keeps field agents to their own accounts.
   @RequirePermission('business', 'read')
   requestPayment(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
@@ -84,8 +84,8 @@ export class FirstHireController {
 
   /** A ₹499 first hire takes the guarantee (15% + GST less the ₹499) while the worker is still in the job. */
   @Post('placements/:id/guarantee-upgrade')
-  // Money rule kept: Managers never reach the first-hire money writes (their answers are redacted); Team Leads stay out as before.
-  @RequireRoles('call_agent', 'field_agent', 'ceo')
+  // Owner decision 21 Dec 2026: Team Leads may send this (and see the per-person amount); Managers, HR and Finance never reach it.
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   // Read scope; the service keeps field agents to their own accounts (as the ₹499 request).
   @RequirePermission('placement', 'read')
   requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
