@@ -542,11 +542,17 @@ export class TeamLeadChecksService {
   private async requireTeamSubject(actor: Actor, subjectType: 'job_seeker' | 'referral', id: string, purpose: 'view' | 'decide') {
     const team = await this.screens.members(actor);
     const select = { id: true, code: true, city: true, photoStoragePath: true, registeredByStaffId: true } as const;
-    const subject =
+    const found =
       subjectType === 'job_seeker'
         ? await this.prisma.jobSeeker.findUnique({ where: { id }, select })
         : await this.prisma.referral.findUnique({ where: { id }, select });
-    if (!subject) throw new NotFoundException('Not a registration from your team');
+    if (!found) throw new NotFoundException('Not a registration from your team');
+    // 21 Dec 2026: a registration this Team Lead typed for an agent is still his own: he never checks it (the audit keeps who typed it).
+    const typedByActor = found.registeredByStaffId !== actor.id && Boolean(await this.prisma.auditLog.findFirst({
+      where: { actorId: actor.id, action: 'record_registered_for_agent', entityType: subjectType, entityCode: found.code },
+      select: { id: true },
+    }));
+    const subject = typedByActor ? { ...found, registeredByStaffId: actor.id } : found;
     const own = subject.registeredByStaffId === actor.id;
     const owner = subjectType === 'job_seeker' ? await this.registrationOwner(subject.id, subject.registeredByStaffId) : subject.registeredByStaffId;
     const inTeam = own || (owner !== null && team.some((row) => row.id === owner));
