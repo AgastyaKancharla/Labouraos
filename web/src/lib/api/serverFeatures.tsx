@@ -23,6 +23,10 @@ export interface ServerFeatures {
   numberCheck?: boolean;
   /** true (BUSINESS_QUICK_ONBOARDING=on, 19 Dec 2026): a business saved by staff needs no documents and its form's vacancies open at once. */
   quickOnboarding?: boolean;
+  /** true while GOOGLE_PLACES_API_KEY is set (20 Dec 2026): the business forms offer "Find on Google". Absent = off. */
+  googlePlaces?: boolean;
+  /** false (FEE_PLAN_AT_SELECTION off, from builder S1): hide the third fee plan. Absent = shown. */
+  feePlanAtSelection?: boolean;
   /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
   whatsappNumber?: string;
 }
@@ -80,4 +84,19 @@ export function useNoNumberCheck(): boolean {
 export function useQuickOnboarding(): boolean {
   const features = useServerFeatures();
   return features.isSuccess && features.data?.quickOnboarding === true;
+}
+
+/** True when the server said Google business search is on (a key is set). False while loading, on an older server or when off. */
+export function useGooglePlaces(): boolean {
+  const features = useServerFeatures();
+  return features.isSuccess && features.data?.googlePlaces === true;
+}
+
+/**
+ * The third fee plan "15% at selection (nothing now)" is shown unless the server says it is switched off
+ * (`feePlanAtSelection: false`). A missing flag (an older server, or still loading) counts as shown.
+ */
+export function useFeePlanAtSelection(): boolean {
+  const features = useServerFeatures();
+  return !(features.isSuccess && features.data?.feePlanAtSelection === false);
 }

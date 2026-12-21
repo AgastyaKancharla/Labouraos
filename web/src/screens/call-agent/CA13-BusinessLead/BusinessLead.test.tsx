@@ -28,7 +28,9 @@ const form: BusinessForm = {
 };
 const routes = (overrides: Record<string, unknown> = {}) => ({
   'GET /trades': [cook],
-  'GET /screens/call-registration/options': { city: 'Bengaluru', areas: [{ name: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 }] },
+  'GET /screens/call-registration/options': { city: 'Bengaluru', areas: [{ name: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 }],
+    scriptTerms: { activationFeePaise: 49900, placementFeePercent: 15, gstPercent: 0, jobSeekerGuaranteeDays: 30, replacementWindowDays: 60, maxFreeReplacements: 2, noBypassMonths: 12, noBypassPenaltyPercent: 50, firstHireFeePaise: 49900, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2 },
+  },
   'POST /otp/send': { success: true, requestId: 'otp-b' },
   'POST /otp/verify': { verified: true },
   ...overrides,
@@ -189,13 +191,134 @@ describe('Register a new business (CA13)', () => {
     expect(screen.getByText('Type what kind of business it is.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/What kind of business/), 'Flower shop');
     // Owner, 19 Dec 2026: the agent picks the fee plan on the form (₹499 is chosen to start with).
-    expect((screen.getByRole('radio', { name: /first person/ }) as HTMLInputElement).checked).toBe(true);
-    await user.click(screen.getByRole('radio', { name: /with guarantee/ }));
+    expect((screen.getByRole('radio', { name: /first hire \(no guarantee\)/ }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole('radio', { name: /now, rest at selection/ }));
     await user.click(screen.getByLabelText('Same as the shop name'));
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).value).toBe('Annapoorna Mess');
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).readOnly).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
     expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess', firstHirePlan: 'guarantee' });
+  });
+
+  it('owner, 20 Dec 2026: "Same as the shop name" sits directly under the board name; legal name, type and employees are one row of three', async () => {
+    mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    const cell = await screen.findByTestId('board-name-cell');
+    const tick = within(cell).getByLabelText('Same as the shop name');
+    expect(tick.closest('label')?.previousElementSibling).toContainElement(within(cell).getByLabelText(/Name on the shop board/));
+    const row = screen.getByTestId('biz-row');
+    expect(row).toHaveClass('fg--three');
+    expect(within(row).getByLabelText(/Legal name/)).toBeInTheDocument();
+    expect(within(row).getByText(/Type of business/)).toBeInTheDocument();
+    expect(within(row).getByLabelText(/Employees|Number of employees/i)).toBeInTheDocument();
+    expect(row.children).toHaveLength(3);
+  });
+
+  it('owner, 20 Dec 2026: a third fee plan, "15% at selection (nothing now)", is sent as full_at_selection; hidden while the server says it is off', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes({ 'GET /health': { status: 'ok' }, 'POST /businesses': { id: 'biz-3', code: 'BZ-00320' } }));
+    signInAs('call_agent');
+    sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [] }));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    await verify(user);
+    const plan = within(screen.getByTestId('fee-plan'));
+    expect(plan.getAllByRole('radio')).toHaveLength(3);
+    expect(plan.getByText(/No ₹499\. When a person is selected we ask/)).toBeInTheDocument();
+    await user.click(plan.getByRole('radio', { name: /at selection \(nothing now\)/ }));
+    // The box for the owner follows the plan picked.
+    expect(await screen.findByText(/Nothing to pay now\. When you select a person, you pay/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save business' }));
+    await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
+    expect(api.calls('POST /businesses')[0].body).toMatchObject({ firstHirePlan: 'full_at_selection' });
+  });
+
+  it('the third fee plan is hidden while /health says feePlanAtSelection is false', async () => {
+    mockApi(routes({ 'GET /health': { status: 'ok', feePlanAtSelection: false } }));
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    const plan = await screen.findByTestId('fee-plan');
+    await waitFor(() => expect(within(plan).getAllByRole('radio')).toHaveLength(2));
+    expect(within(plan).queryByRole('radio', { name: /at selection \(nothing now\)/ })).toBeNull();
+  });
+
+  describe('Find on Google (owner approved, 20 Dec 2026)', () => {
+    const suggestions = { enabled: true, suggestions: [{ placeId: 'ChIJabcdefghij12345', name: 'Sri Sai Bakery', secondary: 'BTM Layout, Bengaluru' }] };
+    const details = {
+      placeId: 'ChIJabcdefghij12345', formattedAddress: '7, 16th Main, BTM, Bengaluru 560076', latitude: 12.917, longitude: 77.6105,
+      address: { shopNumber: '7', street: '16th Main Road', area: 'BTM Layout', pincode: '560076', displayName: 'x' },
+      mapsLink: 'https://www.google.com/maps/search/?api=1&query=12.917,77.6105&query_place_id=ChIJabcdefghij12345',
+    };
+
+    it('is not shown without the /health flag', async () => {
+      mockApi(routes({ 'GET /health': { status: 'ok' } }));
+      signInAs('call_agent');
+      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+      await screen.findByTestId('board-name-cell');
+      expect(screen.queryByTestId('google-business-search')).toBeNull();
+    });
+
+    it('a pick fills the name, address, nearest area, PIN code and Maps link, and saving sends the pin', async () => {
+      const user = userEvent.setup();
+      const api = mockApi(routes({
+        'GET /health': { status: 'ok', googlePlaces: true },
+        'POST /maps-link/places/autocomplete': suggestions,
+        'POST /maps-link/places/details': details,
+        'POST /businesses': { id: 'biz-4', code: 'BZ-00321' },
+      }));
+      signInAs('call_agent');
+      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, boardName: '', shopNumber: '', street: '', landmark: 'Near the lake', staff: [] }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft');
+      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+      await verify(user);
+      await user.type(await screen.findByLabelText('Find the business on Google'), 'sri sai');
+      await user.click(await screen.findByRole('button', { name: /Sri Sai Bakery/ }));
+      expect(await screen.findByText('Filled from Google — check and correct')).toBeInTheDocument();
+      expect((screen.getByLabelText(/Name on the shop board/) as HTMLInputElement).value).toBe('Sri Sai Bakery');
+      expect((screen.getByLabelText(/Shop \/ building number/) as HTMLInputElement).value).toBe('7');
+      expect((screen.getByLabelText(/Street/) as HTMLInputElement).value).toBe('16th Main Road');
+      // One session token for the typing and the pick; the typed text went to the server, not the key.
+      const typed = api.calls('POST /maps-link/places/autocomplete').at(-1)?.body as { text: string; sessionToken: string };
+      const picked = api.calls('POST /maps-link/places/details')[0].body as { placeId: string; sessionToken: string };
+      expect(typed.text).toBe('sri sai');
+      expect(picked).toEqual({ placeId: 'ChIJabcdefghij12345', sessionToken: typed.sessionToken });
+      await user.click(screen.getByRole('button', { name: 'Save business' }));
+      await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
+      expect(api.calls('POST /businesses')[0].body).toMatchObject({
+        name: 'Sri Sai Bakery', shopNumber: '7', street: '16th Main Road', locality: 'BTM Layout 2nd Stage', pincode: '560076',
+        businessLatitude: 12.917, businessLongitude: 77.6105, mapsLink: details.mapsLink,
+      });
+    });
+
+    it('a failed search never blocks: a small note, and the form is saved as typed (no pin sent)', async () => {
+      const user = userEvent.setup();
+      const api = mockApi(routes({
+        'GET /health': { status: 'ok', googlePlaces: true },
+        'POST /maps-link/places/autocomplete': { status: 500, body: { statusCode: 500, message: 'x' } },
+        'POST /businesses': { id: 'biz-5', code: 'BZ-00322' },
+      }));
+      signInAs('call_agent');
+      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [] }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft');
+      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+      await verify(user);
+      await user.type(await screen.findByLabelText('Find the business on Google'), 'annapoorna');
+      expect(await screen.findByText('Google search is not answering. Type the details below.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Save business' }));
+      await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
+      expect(api.calls('POST /businesses')[0].body).not.toHaveProperty('businessLatitude');
+    });
+
+    it('a household does not get the box', async () => {
+      mockApi(routes({ 'GET /health': { status: 'ok', googlePlaces: true } }));
+      signInAs('call_agent');
+      sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, businessType: 'household', staff: [] }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft');
+      renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+      await screen.findByTestId('board-name-cell');
+      expect(screen.queryByTestId('google-business-search')).toBeNull();
+    });
   });
 });

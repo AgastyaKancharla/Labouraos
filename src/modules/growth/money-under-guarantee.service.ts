@@ -302,7 +302,7 @@ export class MoneyUnderGuaranteeService {
       // A first hire on the guarantee (chosen at selection or added later): its fee, the refund
       // basis of a 100% refund, includes the ₹499 (placementFee; firstHireCreditPaise is the ₹499).
       this.prisma.placement.findMany({
-        where: { businessId: { in: businessIds }, firstHirePlan: 'guarantee', firstHireCreditPaise: { gt: 0 } },
+        where: { businessId: { in: businessIds }, firstHirePlan: { in: ['guarantee', 'full_at_selection'] }, firstHireCreditPaise: { gt: 0 } },
         select: { id: true, businessId: true, rootPlacementId: true },
       }),
     ]);
