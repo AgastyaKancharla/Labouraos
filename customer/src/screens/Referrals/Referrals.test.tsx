@@ -33,6 +33,13 @@ describe('My people (redesign, 7 Dec 2026)', () => {
     open.mockRestore();
   });
 
+  it('a joined person whose payout the bank refused shows the amount as failed, never nothing (21 Dec 2026)', async () => {
+    const [joined] = referralTracks();
+    const api = fakeApi({ referrals: jest.fn(async () => [{ ...joined, earning: { amountPaise: 15_000, status: 'failed' as const, paidAt: null, referenceLast4: null } }]) });
+    await renderWithApp(<Referrals />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('ref-row-r-1')).toHaveTextContent(/Joined · ₹150 payment failed/);
+  });
+
   it('filters, steps reached and the WhatsApp link are plain', () => {
     const [joined, registered, lead, notJoined] = referralTracks();
     expect(referralTracks().filter((r) => filterMatch(r, 'nudge')).map((r) => r.id)).toEqual(['r-2']);

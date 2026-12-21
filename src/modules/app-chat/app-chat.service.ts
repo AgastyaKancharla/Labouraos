@@ -432,12 +432,15 @@ export class AppChatService {
     switch (buttonId) {
       case 'ref_earnings': {
         const home = await this.homes.referralHome(subject.profile);
-        return [{
+        const lines: ChatLine[] = [{
           sender: 'bot',
           textKey: 'appchat.bot.ref.earnings',
           params: { duePaise: home.money.duePaise, approvedPaise: home.money.approvedPaise, paidPaise: home.money.paidPaise },
-          buttons: afterAnswer('/earnings'),
         }];
+        // A payout the bank refused is still owed: say so with its amount, never ₹0 (partner test, 21 Dec 2026).
+        if (home.money.failedPaise > 0) lines.push({ sender: 'bot', textKey: 'appchat.bot.ref.payoutFailed', params: { amountPaise: home.money.failedPaise } });
+        lines[lines.length - 1] = { ...lines[lines.length - 1], buttons: afterAnswer('/earnings') };
+        return lines;
       }
       case 'ref_people':
         return [{ sender: 'bot', textKey: 'appchat.bot.openScreen', buttons: afterAnswer('/referrals') }];

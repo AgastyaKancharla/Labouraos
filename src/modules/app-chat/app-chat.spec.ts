@@ -219,6 +219,21 @@ describe('App chat: bot answers from the person\'s own Home data', () => {
     expect(upi.messages[1].buttons?.[0].route).toBe('/earnings');
   });
 
+  it('partner: a payout the bank refused is said with its amount, not ₹0 (21 Dec 2026)', async () => {
+    const t = setup();
+    t.homes.referralHome.mockResolvedValue({ money: { duePaise: 0, approvedPaise: 0, paidPaise: 0, failedPaise: 15000 } });
+    await t.service.start('acc-1', { profileId: 'prof-rf' });
+    const earnings = await t.service.tap('acc-1', { profileId: 'prof-rf', buttonId: 'ref_earnings' });
+    expect(earnings.messages.slice(1).map((m) => [m.textKey, m.params])).toEqual([
+      ['appchat.bot.ref.earnings', { duePaise: 0, approvedPaise: 0, paidPaise: 0 }],
+      ['appchat.bot.ref.payoutFailed', { amountPaise: 15000 }],
+    ]);
+    // The buttons come once, after the last line.
+    expect(earnings.messages[1].buttons ?? null).toBeNull();
+    expect(earnings.messages[2].buttons?.[0].route).toBe('/earnings');
+    expect(englishText('appchat.bot.ref.payoutFailed', { amountPaise: 15000 })).toContain('₹150 could not be paid');
+  });
+
   it('typed text the bot does not expect: "buttons for now" and the menu with Talk to a person', async () => {
     const t = setup();
     await t.service.start('acc-1', { profileId: 'prof-js' });

@@ -33,4 +33,27 @@ describe('Earnings (v3, 6 Dec 2026)', () => {
     expect(screen.getByTestId('earn-change')).toHaveTextContent('Add UPI ID');
     expect(screen.getByTestId('earn-change-pending')).toBeTruthy();
   });
+
+  it('a payout the bank refused stays with its amount: "Payment failed — check your UPI details" (21 Dec 2026)', async () => {
+    const api = fakeApi({
+      earnings: jest.fn(async () =>
+        earningsAnswer({
+          duePaise: 0,
+          failedPaise: 15_000,
+          lines: [{ firstName: 'Imran', joinedOn: '2026-12-04', amountPaise: 15_000, status: 'failed', paidAt: null, referenceLast4: null }],
+        }),
+      ),
+    });
+    await renderWithApp(<Earnings />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('earn-failed')).toHaveTextContent(/Payment failed — check your UPI details\. ₹150 could not be paid/);
+    expect(screen.getByTestId('earn-line-0')).toHaveTextContent(/Imran joined a job.*Payment failed.*₹150/);
+    expect(screen.getByTestId('earn-due')).toHaveTextContent(/₹0/);
+  });
+
+  it('no failed payout: no failure banner', async () => {
+    const api = fakeApi({ earnings: jest.fn(async () => earningsAnswer()) });
+    await renderWithApp(<Earnings />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('earn-due')).toBeTruthy();
+    expect(screen.queryByTestId('earn-failed')).toBeNull();
+  });
 });

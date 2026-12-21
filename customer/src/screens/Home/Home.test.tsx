@@ -366,6 +366,22 @@ describe('Referral partner Home (redesign, 7 Dec 2026)', () => {
     open.mockRestore();
   });
 
+  it('a payout the bank refused: "Payment failed — check your UPI details" with the amount, opens Earnings (21 Dec 2026)', async () => {
+    const home = refHome();
+    const api = partnerApi(refHome({ money: { ...home.money, duePaise: 0, failedPaise: 15_000 } }));
+    await renderWithApp(<Home />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('partner-home-failed')).toHaveTextContent(/Payment failed — check your UPI details/);
+    expect(screen.getByTestId('partner-home-failed')).toHaveTextContent(/₹150 could not be paid to your UPI/);
+    await fireEvent.press(screen.getByTestId('partner-home-failed-open'));
+    expect(router.replace).toHaveBeenCalledWith('/earnings');
+  });
+
+  it('no failed payout: no failure card', async () => {
+    await renderWithApp(<Home />, { api: partnerApi(), account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('partner-home-earned')).toBeTruthy();
+    expect(screen.queryByTestId('partner-home-failed')).toBeNull();
+  });
+
   it('paused: says so, hides the nudge and the share card', async () => {
     await renderWithApp(<Home />, { api: partnerApi(refHome({ paused: true, pausedReason: null })), account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
     expect(await screen.findByTestId('partner-paused')).toHaveTextContent(/New referrals are paused/);

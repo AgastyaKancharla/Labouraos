@@ -18,6 +18,7 @@ import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
 import { contactusMl } from './contactus.ml';
 import { appchatMl } from './appchat.ml';
+import { payfailMl } from './payfail.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -40,6 +41,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...bpMl,
   ...contactusMl,
   ...appchatMl,
+  ...payfailMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",

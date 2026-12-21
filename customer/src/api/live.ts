@@ -418,6 +418,8 @@ export function toReferralHome(w: any): ReferralHome {
       rewardPaise: typeof m.rewardPaise === 'number' ? m.rewardPaise : REFERRAL_REWARD_PAISE,
       duePaise: m.duePaise ?? 0,
       approvedPaise: m.approvedPaise ?? 0,
+      // A payout the bank refused: still owed, shown as "Payment failed" (21 Dec 2026).
+      failedPaise: m.failedPaise ?? 0,
       paidPaise: m.paidPaise ?? 0,
       yearTotalPaise: m.yearTotalPaise ?? 0,
       payouts: (m.statement ?? []).map((l: any, i: number) => ({

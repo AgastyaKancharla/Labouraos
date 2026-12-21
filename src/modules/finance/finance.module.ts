@@ -9,6 +9,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { RefundModule } from '../refund/refund.module';
 import { MonthLockModule } from '../month-lock/month-lock.module';
 import { ReviewFlagModule } from '../review-flag/review-flag.module';
+import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 import { FinanceController } from './finance.controller';
 import { ExpenseService } from './expense.service';
 import { FinancePayoutsService } from './finance-payouts.service';
@@ -37,7 +38,7 @@ import { SettlementService } from './settlement.service';
 
 /** Phase 22: the Finance back office, parts A and B (specs/phase-22.md). */
 @Module({
-  imports: [PrismaModule, AuditModule, IdModule, PricingModule, PaymentModule, AttendanceModule, NotificationModule, RefundModule, MonthLockModule, ReviewFlagModule],
+  imports: [PrismaModule, AuditModule, IdModule, PricingModule, PaymentModule, AttendanceModule, NotificationModule, RefundModule, MonthLockModule, ReviewFlagModule, CustomerNotificationModule],
   controllers: [FinanceController, FinanceBController, FinanceCController, CaPackController, PayrollSelfController, PayrollCorrectionsController, StatutoryController, SettlementController],
   providers: [
     ExpenseService,

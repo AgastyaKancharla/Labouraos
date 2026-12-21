@@ -524,7 +524,8 @@ export interface PayoutLine {
   id: string;
   firstName?: string | null;
   amountPaise: number;
-  status: 'due' | 'approved' | 'paid';
+  /** `failed`: the bank refused it; still owed and paid again once the details are right (21 Dec 2026). */
+  status: 'due' | 'approved' | 'paid' | 'failed';
   paidOn: string | null;
   upiRef: string | null;
 }
@@ -556,7 +557,7 @@ export interface ReferralHome {
   /** Ready WhatsApp text from the server, in the person's language (else the app's own). */
   shareText?: string | null;
   referrals: ReferralPerson[];
-  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[] };
+  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[]; failedPaise?: number };
   documents: SignedDocument[];
 }
 

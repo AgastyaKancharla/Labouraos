@@ -136,7 +136,9 @@ export function mockChatApi(deps: Deps): ChatApi {
         return;
       case 'ref_earnings': {
         const money = home?.kind === 'referral_partner' ? home.money : { duePaise: 15_000, approvedPaise: 0, paidPaise: 30_000 };
-        bot(chat, 'appchat.bot.ref.earnings', { duePaise: money.duePaise, approvedPaise: money.approvedPaise, paidPaise: money.paidPaise }, BACK);
+        const failedPaise = 'failedPaise' in money ? (money.failedPaise ?? 0) : 0;
+        bot(chat, 'appchat.bot.ref.earnings', { duePaise: money.duePaise, approvedPaise: money.approvedPaise, paidPaise: money.paidPaise }, failedPaise > 0 ? null : BACK);
+        if (failedPaise > 0) bot(chat, 'appchat.bot.ref.payoutFailed', { amountPaise: failedPaise }, BACK);
         return;
       }
       case 'js_signup_status': {

@@ -183,6 +183,20 @@ export class CustomerNotificationHooks {
   }
 
   /**
+   * FinancePayoutsService.markFailed: the bank refused a referral payout (partner test, 21 Dec 2026).
+   * Once per failure: marking it again (or a repeat call) sends nothing new; a retry that fails
+   * again is a new failure (its own payoutFailedAt) and is told again.
+   */
+  async payoutFailed(paymentId: string): Promise<void> {
+    await this.safely('payout_failed', async () => {
+      const found = await this.payee(paymentId);
+      if (!found || found.kind !== 'payout' || found.payment.status !== 'failed') return;
+      const failedAt = (await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { payoutFailedAt: true } }))?.payoutFailedAt;
+      await this.notifications.notify(found.target, 'payout_failed', {}, { dedupeKey: `payout_failed:${paymentId}:${failedAt?.toISOString() ?? ''}` });
+    });
+  }
+
+  /**
    * InterviewService.book: an offer (a confirmed interview) was sent by SMS and
    * WhatsApp. The app push is extra and urgent; the offer itself and its
    * 48-hour clock are unchanged.

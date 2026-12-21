@@ -162,11 +162,27 @@ describe('Customer app notification hooks on existing events', () => {
     expect(vc.notify).toHaveBeenCalledWith({ businessId: 'bz-1', branchId: 'br-1' }, 'vacancy_confirmed', { vacancyCode: 'VC-00012' }, expect.any(Object));
   });
 
+  it('a referral payout the bank refused: the partner hears it once per failure (21 Dec 2026)', async () => {
+    const failedAt = new Date('2026-12-21T06:00:00Z');
+    const { hooks, notify, prisma } = build({});
+    prisma.payment.findUnique.mockImplementation(async () => ({ id: 'pay-9', type: 'referral_payout', status: 'failed', referralId: 'rf-1', subjectType: 'referral', subjectId: 'rf-1', payoutFailedAt: failedAt }));
+    await hooks.payoutFailed('pay-9');
+    expect(notify).toHaveBeenCalledWith({ referralId: 'rf-1' }, 'payout_failed', {}, { dedupeKey: `payout_failed:pay-9:${failedAt.toISOString()}` });
+    // Not failed (retried meanwhile) or not a referral payout: nothing.
+    notify.mockClear();
+    prisma.payment.findUnique.mockImplementation(async () => ({ id: 'pay-9', type: 'referral_payout', status: 'approved', referralId: 'rf-1', subjectType: 'referral', subjectId: 'rf-1', payoutFailedAt: failedAt }));
+    await hooks.payoutFailed('pay-9');
+    prisma.payment.findUnique.mockImplementation(async () => ({ id: 'pay-8', type: 'refund', status: 'failed', jobSeekerId: 'js-1', subjectType: 'job_seeker', subjectId: 'js-1', payoutFailedAt: failedAt }));
+    await hooks.payoutFailed('pay-8');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('never throws into the calling service', async () => {
     const { hooks, prisma } = build({});
     prisma.payment.findUnique.mockRejectedValue(new Error('database down'));
     await expect(hooks.jobSeekerPaymentConfirmed('pay-x')).resolves.toBeUndefined();
     await expect(hooks.paymentApproved('pay-x')).resolves.toBeUndefined();
+    await expect(hooks.payoutFailed('pay-x')).resolves.toBeUndefined();
   });
 });
 

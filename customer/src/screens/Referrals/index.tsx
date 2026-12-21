@@ -39,7 +39,10 @@ function chipFor(t: ReturnType<typeof useI18n>['t'], r: ReferralTrack): { label:
   if (r.stage === 'joined') {
     if (!r.earning) return { label: t('bp.people.joined'), tone: 'green' };
     const amount = rupees(r.earning.amountPaise);
-    return r.earning.status === 'paid' ? { label: t('bp.people.joinedPaid', { amount }), tone: 'green' } : { label: t('bp.people.joinedOnTheWay', { amount }), tone: 'green' };
+    if (r.earning.status === 'paid') return { label: t('bp.people.joinedPaid', { amount }), tone: 'green' };
+    // 21 Dec 2026: the bank refused the payout; still owed, never shown as nothing.
+    if (r.earning.status === 'failed') return { label: t('bp.people.joinedFailed', { amount }), tone: 'tomato' };
+    return { label: t('bp.people.joinedOnTheWay', { amount }), tone: 'green' };
   }
   if (r.stage === 'not_joined') return { label: t('bp.people.notJoined'), tone: 'neutral' };
   if (r.stage === 'lead_sent') return { label: t('bp.people.lead'), tone: 'neutral' };

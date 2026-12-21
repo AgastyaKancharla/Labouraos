@@ -22,7 +22,8 @@ export const TAX_NOTE_FROM_PAISE = 1_500_000;
 /**
  * v3 (6 Dec 2026), partner tab "Earnings": due, approved and paid this year in big numbers, one
  * statement line per person who joined, where the money goes (masked) with "Change UPI ID" (the
- * payout link flow; the server's 48-hour wait), and the tax note at the right amount.
+ * payout link flow; the server's 48-hour wait), and the tax note at the right amount. A payout the
+ * bank refused stays with its amount as "Payment failed — check your UPI details" (21 Dec 2026).
  */
 export default function Earnings() {
   const { t } = useI18n();
@@ -58,6 +59,7 @@ export default function Earnings() {
           </NavyTop>
           <Overlap>
             <View style={styles.gap}>
+              {e.failedPaise > 0 ? <Banner tone="error" message={t('earn.failedBanner', { amount: rupees(e.failedPaise) })} testID="earn-failed" /> : null}
               <Card testID="earn-payout">
                 <View style={styles.gap}>
                   <Text variant="muted">{t('bp.earn.payTo')}</Text>

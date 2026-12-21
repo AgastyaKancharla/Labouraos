@@ -36,7 +36,7 @@ export interface CustomerEventDefinition {
   /** Who it is for (documentation and tests; recipients come from the caller). */
   audience: readonly CustomerAudience[];
   /** Screen the app opens on tap (customer/src/push/deepLinks.ts maps it). */
-  deepLink: '/home' | '/inbox' | '/settings' | '/chat';
+  deepLink: '/home' | '/inbox' | '/settings' | '/chat' | '/earnings';
   /** Placeholders the wording uses; the caller must pass every one. */
   vars: readonly string[];
 }
@@ -93,6 +93,8 @@ export const CUSTOMER_EVENTS = {
   referral_joined: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: ['firstName'] },
   payout_approved: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
   payout_paid: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
+  /** Partner test (21 Dec 2026): Finance marked the payout failed at the bank; it is still owed (Earnings shows the amount). */
+  payout_failed: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/earnings', vars: [] },
 
   // --- In-app chat (owner, 21 Dec 2026): an agent answered the person's chat (src/modules/app-chat/) ---
   app_chat_reply: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business', 'referral'], deepLink: '/chat', vars: [] },

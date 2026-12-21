@@ -789,7 +789,7 @@ when it is above 0 (§8.2).
   "referred": [ { "firstName": "Ravi", "stage": "joined", "since": "…" } ],
   "money": {
     "rewardPaise": 15000,
-    "duePaise": 15000, "approvedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
+    "duePaise": 15000, "approvedPaise": 0, "failedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
     "statement": [ { "amountPaise": 15000, "status": "paid", "date": "…", "upiReference": "…" } ]
   },
   "nextAction": "share_link"
@@ -1166,6 +1166,7 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `claim_decided`, `replacement_found` | business | | |
 | `referral_registered`, `referral_paid`, `referral_joined` | partner | `firstName` | first name in the inbox only; the push says "Someone you referred" |
 | `payout_approved`, `payout_paid` | partner | | |
+| `payout_failed` | partner | | Finance marked the payout failed at the bank (21 Dec 2026); once per failure (dedupe key carries `payoutFailedAt`); opens `/earnings` |
 | `promotion` | all | | `promotions` |
 
 ---
@@ -1806,7 +1807,7 @@ money out is on Earnings.
 ### `GET /me/profiles/:profileId/referrals` (partner)
 `[{ id, firstName, kind: 'job_seeker'|'lead', leadFor?: 'job'|'staff', referredAt, stage:
 'lead_sent'|'registered'|'paid'|'interview'|'joined'|'not_joined', next?, earning?: { amountPaise, status:
-'due'|'approved'|'paid', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
+'due'|'approved'|'paid'|'failed', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
 A lead that became a registration shows once, as the person. `next`: `team_will_call`,
 `waiting_for_payment`, `finding_interview`, `waiting_for_job`.
 
@@ -1814,6 +1815,11 @@ A lead that became a registration shows once, as the person. `next`: `team_will_
 `{ rewardPaise, duePaise, approvedPaise, paidThisYearPaise, lines: [{ firstName, joinedOn, amountPaise,
 status, paidAt?, referenceLast4? }], payoutDetails: { type, masked } | null, changePendingUntil? }`.
 `rewardPaise` = `PricingPolicy.referralPayoutPaise` (₹150); the year is the Indian financial year.
+**A payout the bank refused (21 Dec 2026):** status `failed` (Finance's "failed at the bank") is no longer
+hidden: the line keeps its amount with status `failed`, `failedPaise` sums them (not in `duePaise` /
+`approvedPaise`), Home's `money.failedPaise` and statement carry it, the chat bot's "My earnings" adds
+`appchat.bot.ref.payoutFailed` `{ amountPaise }`, and the partner gets `payout_failed` once. A retry puts the
+same payment back to `approved` (one row, never counted twice).
 **Changing payout details:** `POST /me/profiles/:id/links` with purpose `payout_details` now works for a
 partner whose ID check passed (before that: 400, his first details come in his own steps); the page asks a
 code to his number and a change is used only after the 48-hour wait (`changePendingUntil`).

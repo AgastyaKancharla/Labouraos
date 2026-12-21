@@ -20,6 +20,7 @@ import { loadStandingWithdrawals, REFUND_ENDING_CONSENT_PURPOSES } from '../cons
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, type CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { candidateAge, interviewResultOpensAt } from '../vacancy/interview-result-window';
 import { financialYear } from '../finance/finance-rules';
+import { DROPPED_PAYOUT_STATUSES, earningStatus } from './partner-earning-status';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A recorded interview result stays on the business Home card for 3 days. */
@@ -423,11 +424,13 @@ export class CustomerHomeService {
     ]);
     // The partner's personal share link page (rev 202): /p/ref/<random slug>, never the RF code.
     const link = shareLinkUrl(await ensureShareSlug(this.prisma, referralId));
+    // A payout the bank refused stays on the statement as "failed" (partner test, 21 Dec 2026): it is
+    // still owed and Finance pays it again once his details are right; it is never counted twice.
     const statement = payouts
-      .filter((p) => !['rejected', 'cancelled', 'reversed', 'failed'].includes(p.status))
+      .filter((p) => !DROPPED_PAYOUT_STATUSES.includes(p.status))
       .map((p) => ({
         amountPaise: p.amount,
-        status: PAID_STATUSES.includes(p.status) ? 'paid' : ['approved', 'processing'].includes(p.status) ? 'approved' : 'due',
+        status: earningStatus(p.status),
         date: p.paidAt ?? p.createdAt,
         upiReference: PAID_STATUSES.includes(p.status) ? (p.bankUtr ?? p.gatewayReference ?? null) : null,
       }));
@@ -463,6 +466,7 @@ export class CustomerHomeService {
         rewardPaise: policy.referralPayoutPaise,
         duePaise: sum('due'),
         approvedPaise: sum('approved'),
+        failedPaise: sum('failed'),
         paidPaise: sum('paid'),
         yearTotalPaise: statement.filter((s) => s.status === 'paid' && s.date >= yearStart).reduce((t, s) => t + s.amountPaise, 0),
         statement,

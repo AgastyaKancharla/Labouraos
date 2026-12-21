@@ -28,6 +28,7 @@ import { dec7jsEn } from './dec7js.en';
 import { bpEn } from './bp.en';
 import { contactusEn } from './contactus.en';
 import { appchatEn } from './appchat.en';
+import { payfailEn } from './payfail.en';
 
 export const en = {
   ...fixes17En,
@@ -52,6 +53,7 @@ export const en = {
   ...bpEn,
   ...contactusEn,
   ...appchatEn,
+  ...payfailEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',

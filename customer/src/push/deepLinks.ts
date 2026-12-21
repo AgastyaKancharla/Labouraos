@@ -101,6 +101,7 @@ const BY_KIND: Record<string, string> = {
   refund_paid: routes.home,
   payout_approved: routes.home,
   payout_paid: routes.home,
+  payout_failed: routes.earnings,
   signup_reminder: routes.home,
 };
 

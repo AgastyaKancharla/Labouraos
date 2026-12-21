@@ -158,6 +158,7 @@ export const BOT_KEYS = [
   'appchat.bot.biz.noInterviews',
   'appchat.bot.biz.vacancies',
   'appchat.bot.ref.earnings',
+  'appchat.bot.ref.payoutFailed',
   'appchat.bot.ref.upiInfo',
   'appchat.bot.fraud',
 ] as const;
@@ -269,6 +270,8 @@ export function englishText(key: ChatKey, params: ChatParams | null | undefined)
       return `Open vacancies: ${text(p.open)}. Drafts: ${text(p.draft)}.`;
     case 'appchat.bot.ref.earnings':
       return `Earnings. Due: ${rupees(p.duePaise)}. Approved: ${rupees(p.approvedPaise)}. Paid: ${rupees(p.paidPaise)}.`;
+    case 'appchat.bot.ref.payoutFailed':
+      return `Payment failed: ${rupees(p.amountPaise)} could not be paid to your UPI. Check your UPI details in Earnings. We pay it again once they are right.`;
     case 'appchat.bot.ref.upiInfo':
       return 'To change your UPI ID or bank account, open Earnings. We send a code to your number, and the change works after 48 hours.';
     case 'appchat.bot.fraud':

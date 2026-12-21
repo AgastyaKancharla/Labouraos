@@ -13,6 +13,7 @@ import { businessRefundNeedsCeo } from '../../common/money/approval-limits';
 import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
 import { refundWhy } from './finance-refunds.service';
+import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 
 export const PAYOUT_LIST_TYPES = ['referral_payout', 'refund', 'duplicate_refund'];
 const OPEN_STATUSES = ['pending', 'approved', 'processing', 'failed'];
@@ -59,6 +60,7 @@ export class FinancePayoutsService {
     private readonly pricing: PricingService,
     private readonly payments: PaymentService,
     @Optional() private readonly locks?: MonthLockService,
+    @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
   ) {}
 
   async list(filters: { status?: string; who?: string; search?: string }, now = new Date()) {
@@ -277,6 +279,9 @@ export class FinancePayoutsService {
       changedFields: ['status', 'payoutFailureReason', 'payoutFailedAt'],
       reason: why,
     });
+    // Partner test (21 Dec 2026): the partner is told in the app (inbox + push) and Earnings keeps the
+    // amount as "Payment failed". Once per failure (dedupe key carries payoutFailedAt); never throws.
+    if (payment.type === 'referral_payout') await this.customerNotifications?.payoutFailed(payment.id);
     return this.prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
   }
 
