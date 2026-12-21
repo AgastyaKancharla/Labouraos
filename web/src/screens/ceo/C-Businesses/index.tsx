@@ -7,6 +7,7 @@ import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
@@ -86,6 +87,7 @@ export default function BusinessesList() {
   const appLabels = useAppLabels('business', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<Row>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
+    ...(ceo ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} label="Assign" /> } satisfies Column<Row>] : []),
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} /> } satisfies Column<Row>]
       : sections
@@ -189,6 +191,7 @@ export default function BusinessesList() {
       <TopBar
         back={homeBack(link)}
         title="Businesses"
+        actions={link('CA13-BusinessLead') ? <ButtonLink to={link('CA13-BusinessLead')!} variant="primary">+ Register business</ButtonLink> : undefined}
         subtitle={ceo ? 'Every business, its account agent, what it has paid and anything that needs a look.' : 'Your teams’ businesses, their account agents and anything that needs a look.'}
       />
       {ceo && <BusinessTabs />}

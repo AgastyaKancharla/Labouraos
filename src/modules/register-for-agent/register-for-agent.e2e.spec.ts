@@ -103,6 +103,21 @@ describe('Register for an agent and the CEO Assign button (21 Dec 2026)', () => 
     await app.close();
   });
 
+  describe('the picker list', () => {
+    it('lists active call and field agents in scope: CEO all, Team Lead own team, Manager own tree; agents and HR refused', async () => {
+      const ids = async (who: string) => (await get(who, '/register-for-agent/agents').expect(200)).body.rows.map((r: { id: string }) => r.id);
+      const ceo = await ids('ceo');
+      expect(ceo).toEqual(expect.arrayContaining([people.caA.id, people.faA.id, people.caB.id]));
+      expect(ceo).not.toContain(people.caGone.id);
+      expect(ceo).not.toContain(people.tlA.id);
+      const tl = await ids('tlA');
+      expect(tl).toEqual(expect.arrayContaining([people.caA.id, people.faA.id]));
+      expect(tl).not.toContain(people.caB.id);
+      expect(await ids('mgr')).not.toContain(people.caB.id);
+      for (const who of ['caA', 'hr']) expect(await get(who, '/register-for-agent/agents').then((r) => r.status)).toBe(403);
+    });
+  });
+
   describe('job seeker', () => {
     it('a senior cannot save without picking an agent (400), and nothing is saved', async () => {
       for (const who of ['ceo', 'mgr', 'tlA']) {

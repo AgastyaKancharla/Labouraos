@@ -98,11 +98,14 @@ export default function JobSeekersList() {
   /** A tile sets the Status filter to its own rows (click it again to show all). */
   const tile = (value: string) => () => setStatus((current) => (current === value ? '' : value));
   const nearRefund = link('C-NearRefund');
-  const register = ceo ? link('CA08-Register') : null;
+  // 21 Dec 2026: the Manager and Team Lead register for an agent too ("Who will handle this?").
+  const register = link('CA08-Register');
 
   const appLabels = useAppLabels('job_seeker', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<JobSeekerRow>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
+    // 21 Dec 2026: the CEO's Assign button (any agent, any record).
+    ...(ceo ? [{ key: 'assign', header: '', cell: (r: JobSeekerRow) => <AssignButton kind="job_seeker" id={r.id} name={r.name} label="Assign" /> } satisfies Column<JobSeekerRow>] : []),
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: JobSeekerRow) => <AssignButton kind="job_seeker" id={r.id} name={r.name} /> } satisfies Column<JobSeekerRow>]
       : sections

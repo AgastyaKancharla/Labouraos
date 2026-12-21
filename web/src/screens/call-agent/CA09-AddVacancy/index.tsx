@@ -18,6 +18,7 @@ import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
@@ -108,6 +109,9 @@ export default function AddVacancy() {
   const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) });
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
   const [saved, setSaved] = useState<Saved | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -201,7 +205,7 @@ export default function AddVacancy() {
         await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName));
         return api.post<Saved>(`/vacancies/${draftId}/submit-for-confirmation`, { ownerToldMinimumWage: form.ownerTold });
       }
-      return api.post<Saved>('/vacancies', vacancyBody(timed, tradeName, todayKey));
+      return api.post<Saved>('/vacancies', { ...vacancyBody(timed, tradeName, todayKey), ...(senior ? { forStaffId } : {}) });
     },
     onSuccess: (v) => {
       draft.clear();
@@ -249,6 +253,7 @@ export default function AddVacancy() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !draftId && !forStaffId) return;
     if (errors.length) return;
     save.mutate();
   };
@@ -258,6 +263,7 @@ export default function AddVacancy() {
       <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={draft.discard} />
       <Card className="reg-form">
+        {!draftId && <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />}
         <fieldset className="sec">
           <SectionHead title={t('reg.vac.whatNeeded')} />
           <div className="fg">
@@ -418,6 +424,11 @@ export default function AddVacancy() {
         {saveError && (
           <div className="warn" role="alert">
             {saveError}
+          </div>
+        )}
+        {showErrors && senior && !draftId && !forStaffId && (
+          <div className="warn" role="alert">
+            {t('handled.required')}
           </div>
         )}
         {showErrors && errors.length > 0 && (

@@ -45,6 +45,7 @@ import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import {
   businessBody,
   businessErrors,
@@ -86,6 +87,10 @@ export default function RegisterBusiness() {
     onExists: draft.moveBeside,
   });
   const [branchMobiles, setBranchMobiles] = useState<MobileState[]>(() => form.branches.map((b) => ({ mobile: b.mobile, requestId: null, verifiedAt: null })));
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the call agent who follows this business up (and may pick a field agent for the shop visit).
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
+  const [fieldAgentId, setFieldAgentId] = useState('');
   const [duplicate, setDuplicate] = useState<{ record: { type?: string; code?: string }; what: 'number' | 'document' } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -136,6 +141,7 @@ export default function RegisterBusiness() {
           mobile.proof ? { main: mobile.proof.method, branches: branchMobiles.map((m) => m.proof?.method ?? null) } : undefined,
         ),
         sendAgreementLink: false,
+        ...(senior ? { forStaffId, ...(fieldAgentId ? { fieldAgentId } : {}) } : {}),
       });
       return created;
     },
@@ -171,6 +177,10 @@ export default function RegisterBusiness() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !forStaffId) {
+      setSaveError(t('handled.required'));
+      return;
+    }
     if (!mobile.requestId || errors.length) return;
     save.mutate();
   };
@@ -219,6 +229,7 @@ export default function RegisterBusiness() {
       }} />
       <Card className="reg-form">
         <RequiredNote />
+        <HandledByPicker business value={forStaffId} onChange={setForStaffId} fieldAgentId={fieldAgentId} onFieldAgentChange={setFieldAgentId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />
 
         <fieldset className="sec">
           <SectionHead n={1} title={t('reg.biz.contact')} aside={t('reg.biz.contactAside')} />

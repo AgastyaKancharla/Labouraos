@@ -35,6 +35,7 @@ import { referralScript } from '../_registration/scripts';
 import { useDraft } from '../_registration/useDraft';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { EMPTY_REFERRAL, placeFromBusiness, referralBody, referralErrors, type ReferralForm } from './payload';
 
 /**
@@ -57,6 +58,9 @@ export default function RegisterReferral() {
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who handles this partner.
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('referral', authSession?.staff.id, form.mobile));
   const serverDraft = useServerDraftSync('referral', form, mobile, form.name, {
     disabled: draft.beside || draft.undecided,
@@ -81,7 +85,7 @@ export default function RegisterReferral() {
   });
 
   const save = useMutation({
-    mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', proofBody(referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile)),
+    mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', { ...proofBody(referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile), ...(senior ? { forStaffId } : {}) }),
     onSuccess: (r) => {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
@@ -102,6 +106,10 @@ export default function RegisterReferral() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !forStaffId) {
+      setSaveError(t('handled.required'));
+      return;
+    }
     if (!mobile.requestId || errors.length) return;
     save.mutate();
   };
@@ -133,6 +141,7 @@ export default function RegisterReferral() {
       }} />
       <Card className="reg-form">
         <RequiredNote />
+        <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />
         <fieldset className="sec">
           <SectionHead n={1} title={t('reg.ref.partner')} />
           <div className="fg">
