@@ -67,4 +67,32 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
     await userEvent.click(within(screen.getByTestId('business-row-BZ-00202')).getByRole('button', { name: 'Resend vacancy link' }));
     await waitFor(() => expect(api.calls('POST /vacancies/v2/confirmation-link')).toHaveLength(1));
   });
+
+  it('21 Dec: each card is a link to the profile, says what it is hiring for with salaries, and the button is outside the link', async () => {
+    mockApi({
+      'GET /call-work/my/businesses': listPage([
+        business({
+          vacancyTrades: [
+            { trade: 'Head chef', positions: 1, salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' },
+            { trade: 'Kitchen helper', positions: 2, salaryMinPaise: 1200000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly' },
+            { trade: 'Dishwasher', positions: 1, salaryMinPaise: 50000, salaryPeriod: 'daily' },
+            { trade: 'Packer', positions: 1 },
+          ],
+        }),
+        business({ id: 'b2', code: 'BZ-00202', name: 'Quiet Cafe', vacancyTrades: [] }),
+        business({ id: 'b3', code: 'BZ-00203', name: 'Old Answer Hotel' }),
+      ]),
+    });
+    signInAs('call_agent');
+    renderScreen(<MyBusinesses />, path);
+    const card = await screen.findByTestId('business-row-BZ-00201');
+    expect(within(card).getByText('Hiring: Head chef ₹18,000–22,000 · Kitchen helper × 2 ₹12,000 · Dishwasher ₹500/day · +1 more')).toBeInTheDocument();
+    expect(within(screen.getByTestId('business-row-BZ-00202')).getByText('Hiring: nothing open')).toBeInTheDocument();
+    expect(within(screen.getByTestId('business-row-BZ-00203')).queryByText(/^Hiring:/)).toBeNull();
+    // The card opens the profile; the button is a sibling of that link, never inside it.
+    const link = within(card).getByRole('link');
+    expect(link).toHaveAttribute('href', '/call-agent/people/BZ-00201');
+    const button = within(card).getByRole('button', { name: 'Send agreement link' });
+    expect(link.contains(button)).toBe(false);
+  });
 });

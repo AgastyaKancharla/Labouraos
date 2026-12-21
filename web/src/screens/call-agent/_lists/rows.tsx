@@ -52,7 +52,7 @@ export function SeekerRow({ js }: { js: MySeeker }) {
 }
 
 /** Send / Resend link, Send payment link (in place) or Book interview (opens CA06). */
-function SeekerButton({ js }: { js: MySeeker }) {
+export function SeekerButton({ js }: { js: MySeeker }) {
   const t = useT();
   const to = useScreenPath();
   const row = js.row;
@@ -127,7 +127,7 @@ export function BusinessRow({ b }: { b: MyBusiness }) {
  * Send agreement link and Resend vacancy link work in place; Finish vacancy (a draft) and Add
  * vacancy open CA09 (which adds a shift when the business has none).
  */
-function BusinessButton({ b }: { b: MyBusiness }) {
+export function BusinessButton({ b }: { b: MyBusiness }) {
   const t = useT();
   const to = useScreenPath();
   const row = b.row;
@@ -171,17 +171,16 @@ export function PartnerRow({ p }: { p: MyPartner }) {
       tone={toneOf(p.row, ['id_stopped', 'upi_mismatch'])}
       lines={[[t(p.partnerType === 'business' ? 'cl.ref.business' : 'cl.ref.individual'), p.locality].filter(Boolean).join(' · '), t('cl.ref.referred', { count: p.referred })]}
       small={[p.code, p.phone ?? maskedLast4(p.phoneLast4)].filter(Boolean).join(' · ')}
-      trailing={
-        <RowEnd
-          row={p.row}
-          button={
-            p.row.action === 'partner_terms_link' ? (
-              <RowAction name={p.name} label={t('cl.ref.action.partner_terms_link')} send={(channel) => api.post(`/referrals/${enc(p.id)}/terms-links`, { channel })} />
-            ) : null
-          }
-        />
-      }
+      trailing={<RowEnd row={p.row} button={<PartnerButton p={p} />} />}
       testId={`partner-row-${p.code}`}
     />
   );
+}
+
+/** Send partner link (in place), while the partner's terms, selfie, ID or UPI are not done. */
+export function PartnerButton({ p }: { p: MyPartner }) {
+  const t = useT();
+  return p.row.action === 'partner_terms_link' ? (
+    <RowAction name={p.name} label={t('cl.ref.action.partner_terms_link')} send={(channel) => api.post(`/referrals/${enc(p.id)}/terms-links`, { channel })} />
+  ) : null;
 }
