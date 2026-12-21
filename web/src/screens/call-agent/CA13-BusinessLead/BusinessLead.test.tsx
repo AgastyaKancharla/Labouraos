@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { RegistrationHostProvider } from '../_registration/RegistrationHost';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import RegisterBusiness from './index';
 import { businessBody, EMPTY_BUSINESS, EMPTY_STAFF_ROW, type BusinessForm } from './payload';
@@ -92,6 +93,28 @@ describe('Register a new business (CA13)', () => {
     // The page sends no second link of its own.
     expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  it('21 Dec 2026: inside the WhatsApp side panel (a host) a save tells the host and stays; no page change', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const api = mockApi(routes({ 'POST /businesses': { id: 'biz-1', code: 'BZ-00318' } }));
+    signInAs('call_agent');
+    sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft');
+    renderScreen(
+      <RegistrationHostProvider value={{ embedded: true, onSaved }}>
+        <RegisterBusiness />
+      </RegistrationHostProvider>,
+      { portal: 'call-agent', path: '/call-agent/register/business' },
+    );
+    await verify(user);
+    expect(document.querySelector('.reg.reg--embedded')).not.toBeNull();
+    await user.click(screen.getByLabelText('Owner told about the legal minimum wage'));
+    await user.click(screen.getByRole('button', { name: 'Save business' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ kind: 'business', id: 'biz-1', code: 'BZ-00318' }));
+    expect(api.calls('POST /businesses')).toHaveLength(1);
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 
   it('shows "Already registered — open it" for a duplicate GST number', async () => {

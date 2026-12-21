@@ -54,11 +54,11 @@ describe('sidebar count for My quality (call agent)', () => {
 });
 
 describe('sidebar count for WhatsApp', () => {
-  it('shows the unread messages from GET /whatsapp/unread', async () => {
+  it('shows the people (chats) with unread messages from GET /whatsapp/unread, not the message total', async () => {
     const api = mockApi({ 'GET /whatsapp/unread': { conversations: 2, messages: 7 }, 'GET /notifications/bell': bell });
     signInAs('call_agent');
     renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
-    expect(await within(await navLink(/WhatsApp/)).findByText('7')).toBeInTheDocument();
+    expect(await within(await navLink(/WhatsApp/)).findByText('2')).toBeInTheDocument();
     expect(api.calls('GET /whatsapp/conversations')).toHaveLength(0);
   });
 

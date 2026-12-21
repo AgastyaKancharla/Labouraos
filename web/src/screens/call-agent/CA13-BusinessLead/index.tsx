@@ -42,6 +42,7 @@ import {
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText, nearestArea } from '../_registration/nearestArea';
 import { useDraft } from '../_registration/useDraft';
+import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import {
@@ -65,6 +66,7 @@ import {
  */
 export default function RegisterBusiness() {
   const t = useT();
+  const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -140,6 +142,11 @@ export default function RegisterBusiness() {
     onSuccess: (created) => {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
+      // Inside the WhatsApp side panel: tell the host, stay on the chat.
+      if (host) {
+        host.onSaved({ kind: 'business', id: created.id, code: created.code });
+        return;
+      }
       navigate(`${to('CA13b-BusinessSaved')}?id=${encodeURIComponent(created.id)}`);
     },
     onError: (e) => {
@@ -170,7 +177,7 @@ export default function RegisterBusiness() {
 
   if (duplicate) {
     return (
-      <div className="reg">
+      <div className={host?.embedded ? 'reg reg--embedded' : 'reg'}>
         <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} />
         <AlreadyRegistered
           record={duplicate.record}
@@ -202,7 +209,7 @@ export default function RegisterBusiness() {
   const employeesField = <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />;
 
   return (
-    <div className="reg reg--wide">
+    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
