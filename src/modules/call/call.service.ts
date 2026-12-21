@@ -52,6 +52,7 @@ import {
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { statusForQueue } from './work-queue-presence';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
@@ -1383,11 +1384,13 @@ export class CallService {
     if (status !== 'online' && status !== 'offline' && status !== 'break') throw new BadRequestException('status must be online, break or offline');
     if (actor.role === 'field_agent') return { ok: false };
     if (this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') return { ok: false };
-    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true, workQueue: true } });
     if (!caller?.callRoutingPhone) return { ok: false };
     const agentId = teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone)));
     if (!agentId) return { ok: false };
-    return { ok: await setTeleCmiUserStatus(agentId, status) };
+    // Work queues (21 Dec 2026): a person whose queue takes no calls is held as `break`, whatever his screen asks
+    // (only with WORK_QUEUE_TELECMI_ENFORCE=true; see work-queue.ts).
+    return { ok: await setTeleCmiUserStatus(agentId, statusForQueue(status, actor.role, caller.workQueue)) };
   }
 
 }

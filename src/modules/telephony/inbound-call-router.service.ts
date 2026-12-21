@@ -1,3 +1,4 @@
+import { CALL_TAKING_QUEUES, takesInboundCalls } from '../staff/work-queue';
 import { agentsWithPendingOutcome, withoutPendingOutcome } from '../contact-outcome/pending-outcome';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AttendanceClock } from '../attendance/attendance-clock';
@@ -166,9 +167,11 @@ export class InboundCallRouter {
 
   private async availableCallAgent(staffId: string | null | undefined, callerDigits = ''): Promise<string | null> {
     if (!staffId) return null;
-    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true, isOwnerAccount: true } });
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true, isOwnerAccount: true, workQueue: true } });
     // Owner, 18 Dec 2026: an owner account (no calling phone) is never rung by our routing.
     if (!staff || staff.status !== 'active' || staff.role !== 'call_agent' || staff.isOwnerAccount) return null;
+    // Work queues (21 Dec 2026): a Chats or Outbound person is never handed a call, even his own caller's.
+    if (!takesInboundCalls(staff.workQueue)) return null;
     if (!(await this.attendance.isAvailable(staffId))) return null;
     if (!(await this.inOwnShift(staffId))) return null;
     // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
@@ -182,7 +185,7 @@ export class InboundCallRouter {
    */
   private async freeCallAgentWithFewestItems(callerDigits = ''): Promise<string | null> {
     const agents = await this.prisma.staff.findMany({
-      where: { role: 'call_agent', status: 'active', isOwnerAccount: false },
+      where: { role: 'call_agent', status: 'active', isOwnerAccount: false, workQueue: { in: CALL_TAKING_QUEUES } },
       select: { id: true },
       orderBy: { code: 'asc' },
     });

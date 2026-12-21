@@ -7,8 +7,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { NotificationService, NotificationDraft } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
-import { callAgentsAtWorkToday, clockMinutes, istDayStartUtc, istMinute, nextInTurn, openItemCounts, shiftOf, workingCallAgents } from './call-agent-load';
+import { AUTO_MISSED_CALL_REASONS, callAgentsAtWorkToday, clockMinutes, istDayStartUtc, istMinute, nextInTurn, openItemCounts, shiftOf, workingCallAgents } from './call-agent-load';
 import { MORNING_SHARE_WAIT_MINUTES, morningShare } from '../whatsapp-inbox/lead-assignment';
+import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { LiveEventsService } from '../../common/live/live-events.service';
 
@@ -21,11 +22,7 @@ export const MISSED_CALL_MANAGER_BELL = false as boolean;
 /** The target: the first call back within this many minutes of the missed call. */
 export const MISSED_CALL_TARGET_MINUTES = 30;
 const BATCH = 200;
-/**
- * Missed calls the software gave out (not a Team Lead's Assign or an agent's Take). Not called back by the time the
- * holder's shift is over, they go back to the pile (owner, 20 Dec 2026).
- */
-export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller'];
+export { AUTO_MISSED_CALL_REASONS };
 
 export interface AssignResult {
   assigned: number;
@@ -112,6 +109,7 @@ export class MissedCallAssigner {
     const window = await this.workingDay(now);
     if (!window.open) return { assigned, waiting: 0, bells: 0 };
     const { waiting, bells } = await this.ringBells(now, window.startsAt);
+    await this.ringEmptyQueueBell(now);
     return { assigned, waiting, bells };
   }
 
@@ -312,6 +310,40 @@ export class MissedCallAssigner {
     }
     const { opened } = await this.notifications.reconcileKind('missed_call_waiting', drafts, () => ({ reason: 'Called back or closed' }), now);
     return { waiting, bells: opened };
+  }
+
+  /**
+   * Work queues (owner, 21 Dec 2026): when nobody is working in the Calls queue (or the Chats queue) while someone is
+   * working in another, its work WAITS, and every Team Lead gets one small bell "Nobody is in the Calls queue" (and one
+   * for Chats). It clears by itself when someone is back. Only inside the call centre's working day (the caller checks).
+   */
+  async ringEmptyQueueBell(now: Date): Promise<{ calls: boolean; chats: boolean }> {
+    const policy = await this.pricing.current();
+    const working = await workingCallAgents(this.prisma, now, policy, { anyQueue: true });
+    const empty = { calls: false, chats: false };
+    if (working.length > 0) {
+      const rows = await this.prisma.staff.findMany({ where: { id: { in: working } }, select: { workQueue: true } });
+      empty.calls = !rows.some((r) => takesInboundCalls(r.workQueue));
+      empty.chats = !rows.some((r) => takesChats(r.workQueue));
+    }
+    const leads = empty.calls || empty.chats ? await this.prisma.staff.findMany({ where: { role: 'team_lead', status: 'active' }, select: { id: true } }) : [];
+    const drafts: NotificationDraft[] = [];
+    for (const lead of leads) {
+      for (const which of ['calls', 'chats'] as const) {
+        if (!empty[which]) continue;
+        drafts.push({
+          recipientStaffId: lead.id,
+          kind: 'work_queue_empty',
+          title: `Nobody is in the ${which === 'calls' ? 'Calls' : 'Chats'} queue now`,
+          body: which === 'calls' ? 'Live and missed calls wait until someone in the Calls queue is back.' : 'New WhatsApp chats wait until someone in the Chats queue is back.',
+          link: notificationLink('team_lead', 'work_queue_empty'),
+          subjectType: 'work_queue',
+          subjectId: `${which}:${lead.id}`,
+        });
+      }
+    }
+    await this.notifications.reconcileKind('work_queue_empty', drafts, () => ({ reason: 'Someone is back in the queue' }), now);
+    return empty;
   }
 
   private async lineOf(staffId: string, cache: Map<string, { teamLeadId: string | null; managerId: string | null }>) {

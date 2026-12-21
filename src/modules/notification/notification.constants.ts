@@ -87,6 +87,8 @@ export const NOTIFICATION_KINDS = [
   'business_assigned',
   // 21 Nov fixes: a missed call waiting for its first call back — Team Lead after 15 minutes, Manager after an hour.
   'missed_call_waiting',
+  // Work queues (21 Dec 2026): nobody is working in the Calls or the Chats queue, so its work waits (Team Lead).
+  'work_queue_empty',
   // 21 Nov fixes: a business asked in the app for its verification visit — the Team Lead sends a field agent.
   'signup_visit_request',
   // Laboura Field's bell (owner approved 17 Nov; 21 Nov fixes): a visit assigned or moved to the field agent,
@@ -180,6 +182,7 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   device_approval_request: 'Approve the device',
   start_of_day_long: 'See attendance',
   missed_call_waiting: 'Call back',
+  work_queue_empty: 'See the queues',
   signup_visit_request: 'Send a field agent',
   vacancy_details_wrong: 'Call the owner',
   whatsapp_problem: 'Fix WhatsApp',
@@ -321,6 +324,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   referral_assigned: { call_agent: 'people/:id', team_lead: 'referrals/:id', manager: 'referrals/:id', field_agent: '' },
   business_assigned: { team_lead: 'businesses/:id', manager: 'businesses/:id', field_agent: '' },
   missed_call_waiting: { team_lead: 'missed-calls', manager: 'call-center', ceo: 'call-center' },
+  work_queue_empty: { team_lead: 'agents', manager: 'queues', ceo: 'queues' },
   signup_visit_request: { team_lead: 'app-signups', manager: 'app-signups', ceo: 'app-signups' },
   field_visit_assigned: { field_agent: '' },
   field_agreement_signed: { field_agent: '' },

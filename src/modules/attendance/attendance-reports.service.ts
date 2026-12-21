@@ -24,6 +24,8 @@ export interface Person {
   code: string;
   name: string;
   role: string;
+  /** Work queue (21 Dec 2026), set on the live board for call agents only. */
+  workQueue?: string | null;
 }
 
 export interface LiveRow {
@@ -119,7 +121,12 @@ export class AttendanceReportsService {
     const now = this.clock.now();
     const date = this.attendance.istDate(now);
     const rows: LiveRow[] = [];
-    for (const person of people) {
+    // Work queue chip (21 Dec 2026): call agents only; everyone else shows none.
+    const queues = new Map(
+      (await this.prisma.staff.findMany({ where: { id: { in: people.filter((p) => p.role === 'call_agent').map((p) => p.id) } }, select: { id: true, workQueue: true } })).map((q) => [q.id, q.workQueue]),
+    );
+    for (const personRow of people) {
+      const person: Person = queues.has(personRow.id) ? { ...personRow, workQueue: queues.get(personRow.id) } : personRow;
       const today = await this.attendance.today(person.id);
       const day = await this.prisma.attendanceDay.findUnique({
         where: { staffId_date: { staffId: person.id, date } },

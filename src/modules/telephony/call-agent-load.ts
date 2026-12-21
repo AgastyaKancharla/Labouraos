@@ -1,5 +1,6 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ShiftPolicy, beforeShiftEndAt, onShiftAt, shiftFor, staffShift } from '../attendance/staff-shift';
+import { CALL_TAKING_QUEUES } from '../staff/work-queue';
 import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
@@ -90,12 +91,14 @@ export async function onShiftCallAgents(prisma: PrismaService, now: Date, among?
  * open (signed in, not logged out, not a leave day) and his shift not over yet (logged in early counts; someone who forgot
  * to log out does not). `ready` also leaves out anyone still in Start of day, as before for the hand-out.
  */
-export async function workingCallAgents(prisma: PrismaService, now: Date, policy: ShiftPolicy, options: { ready?: boolean; among?: string[] } = {}): Promise<string[]> {
+export async function workingCallAgents(prisma: PrismaService, now: Date, policy: ShiftPolicy, options: { ready?: boolean; among?: string[]; /** Every queue, not only the ones that take calls (the empty-queue bell). */ anyQueue?: boolean } = {}): Promise<string[]> {
   const staff = await prisma.staff.findMany({
     where: {
       role: 'call_agent',
       status: 'active',
       isOwnerAccount: false,
+      // Work queues (21 Dec 2026): only people whose queue takes calls (Calls, Calls and chats).
+      ...(options.anyQueue ? {} : { workQueue: { in: CALL_TAKING_QUEUES } }),
       lockedByStaffId: null,
       OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
       ...(options.among ? { id: { in: options.among } } : {}),
@@ -170,9 +173,15 @@ export function nextInTurn(candidates: string[], lastGiven: Map<string, Date | n
 export async function activeCallAgents(prisma: PrismaService, now: Date): Promise<string[]> {
   const staff = await prisma.staff.findMany({
     // Owner, 18 Dec 2026: an owner account (no calling phone) never gets missed calls handed to it.
-    where: { role: 'call_agent', status: 'active', isOwnerAccount: false, lockedByStaffId: null, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+    where: { role: 'call_agent', status: 'active', isOwnerAccount: false, workQueue: { in: CALL_TAKING_QUEUES }, lockedByStaffId: null, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
     select: { id: true },
     orderBy: { code: 'asc' },
   });
   return staff.map((s) => s.id);
 }
+
+/**
+ * Missed calls the software gave out (not a Team Lead's Assign or an agent's Take). Not called back by the time the
+ * holder's shift is over (or he is moved to a queue that takes no calls), they go back to the pile (owner, 20 and 21 Dec 2026).
+ */
+export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller'];
