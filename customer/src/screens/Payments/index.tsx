@@ -14,6 +14,7 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { JobSeekerMoney, PaidHero } from './JobSeekerMoney';
+import { PayoutChangeCancel } from '../shared/PayoutChangeCancel';
 
 const KIND_LABEL: Record<string, MessageKey> = {
   job_seeker_fee: 'pay.kind.job_seeker_fee',
@@ -100,7 +101,7 @@ export default function Payments() {
             </Card>
           ) : null}
 
-          {isJobSeeker ? <JobSeekerMoney data={data} js={js} /> : null}
+          {isJobSeeker ? <JobSeekerMoney data={data} js={js} profileId={profileId} onChanged={() => void query.refetch()} /> : null}
 
           {!isJobSeeker ? (
           <>
@@ -153,6 +154,7 @@ export default function Payments() {
               <View style={styles.gap}>
                 <Text testID="payments-payout-saved">{data.payoutDetails ? t('pay.payoutSaved', { type: data.payoutDetails.type === 'upi' ? 'UPI' : t('pay.bank'), masked: data.payoutDetails.masked }) : t('pay.payoutNone')}</Text>
                 <Button label={t('payout.open')} variant="secondary" onPress={() => router.push(routes.payout)} testID="payments-payout-change" />
+                <PayoutChangeCancel profileId={profileId} cancellable={Boolean(data.payoutDetails?.changeCancellable)} onCancelled={() => void query.refetch()} testID="payments-cancel-change" />
               </View>
             </Card>
           ) : null}

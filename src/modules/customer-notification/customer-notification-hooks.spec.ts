@@ -18,6 +18,7 @@ function build(rows: Record<string, unknown>) {
     visitAssignment: { findUnique: jest.fn().mockResolvedValue(rows.visitAssignment ?? null) },
     business: { findUnique: jest.fn().mockResolvedValue(rows.business ?? null) },
     vacancy: { findUnique: jest.fn().mockResolvedValue(rows.vacancy ?? null) },
+    payoutAccount: { findUnique: jest.fn().mockResolvedValue(rows.payoutAccount ?? null) },
   };
   const hooks = new CustomerNotificationHooks(prisma as never, { notify } as never);
   return { hooks, notify, prisma };
@@ -174,6 +175,26 @@ describe('Customer app notification hooks on existing events', () => {
     await hooks.payoutFailed('pay-9');
     prisma.payment.findUnique.mockImplementation(async () => ({ id: 'pay-8', type: 'refund', status: 'failed', jobSeekerId: 'js-1', subjectType: 'job_seeker', subjectId: 'js-1', payoutFailedAt: failedAt }));
     await hooks.payoutFailed('pay-8');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('a changed UPI ID or bank account: the owner hears it at once, with when it is used (21 Dec 2026)', async () => {
+    const when = new Date('2026-12-23T10:00:00.000Z');
+    const { hooks, notify, prisma } = build({ payoutAccount: { ownerType: 'referral', ownerId: 'rf-1', activeFrom: when, replacedAccountId: 'pa-old', changeOtpRequestId: 'otp-1' } });
+    await hooks.payoutDetailsChanged('pa-new');
+    expect(notify).toHaveBeenCalledWith({ referralId: 'rf-1' }, 'payout_details_changed', { when }, { dedupeKey: 'payout_details_changed:pa-new', selfAction: true });
+    notify.mockClear();
+    for (const [ownerType, target] of [['job_seeker', { jobSeekerId: 'o-1' }], ['business', { businessId: 'o-1' }]] as const) {
+      prisma.payoutAccount.findUnique.mockResolvedValueOnce({ ownerType, ownerId: 'o-1', activeFrom: when, replacedAccountId: 'pa-old', changeOtpRequestId: null });
+      await hooks.payoutDetailsChanged('pa-x');
+      expect(notify).toHaveBeenLastCalledWith(target, 'payout_details_changed', { when }, expect.anything());
+    }
+    // The first details ever added are not a change; an unknown owner type tells nobody.
+    notify.mockClear();
+    prisma.payoutAccount.findUnique.mockResolvedValueOnce({ ownerType: 'referral', ownerId: 'rf-1', activeFrom: when, replacedAccountId: null, changeOtpRequestId: null });
+    await hooks.payoutDetailsChanged('pa-first');
+    prisma.payoutAccount.findUnique.mockResolvedValueOnce({ ownerType: 'staff', ownerId: 's-1', activeFrom: when, replacedAccountId: 'pa-old', changeOtpRequestId: 'otp-1' });
+    await hooks.payoutDetailsChanged('pa-odd');
     expect(notify).not.toHaveBeenCalled();
   });
 

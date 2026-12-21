@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
+import { errorText } from '@/api/errorText';
+import type { SheetLink } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, HeroCard, ListRow, LoadingState, Screen, Text, TextField } from '@/components';
 import { RadioGroup } from '@/components/form';
@@ -21,28 +23,24 @@ import { ACCOUNT_PATTERN, IFSC_PATTERN, UPI_PATTERN } from '../Verify/PartnerSte
  * gets its own payout-details link (no WhatsApp sent) and uses the same endpoints as the P08 page,
  * so the code to the number on record, the name check and the waiting time all stay the server's.
  * The full value is never kept on the phone after saving: only the masked copy is shown.
+ * Partner test (21 Dec 2026): the page opens only after the PIN or a fresh code (step-up `payout_details`).
  */
 export default function PayoutScreen() {
   const { t } = useI18n();
   const api = useCustomerApi();
   const steps = useStepsApi();
-  const { activeProfile } = useAuth();
+  const { activeProfile, account: me } = useAuth();
   const isJobSeeker = activeProfile?.kind === 'job_seeker';
   const isPartner = activeProfile?.kind === 'referral_partner';
   const isBranchOrStaff = activeProfile?.kind === 'business' && ((activeProfile.businessRole ?? 'owner') !== 'owner' || Boolean(activeProfile.branchName));
   // 6 Dec 2026 (v3): a referral partner changes his UPI ID here too; the server keeps the 48-hour wait.
   const profileId = activeProfile && !isBranchOrStaff ? activeProfile.id : null;
 
-  const link = useQuery({
-    queryKey: ['payout', 'link', profileId],
-    queryFn: () => api.payoutLink(profileId!),
-    enabled: Boolean(profileId),
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  const token = link.data ? tokenFromLink(link.data.url) : null;
+  // Partner test (21 Dec 2026): someone holding an unlocked phone must not reach this page. The PIN (PIN
+  // sign-in) or a fresh code to the number (step-up `payout_details`) comes first; the server then gives
+  // the link and uses the step-up up, so a failed page asks for it again.
+  const [link, setLink] = useState<SheetLink | null>(null);
+  const token = link ? tokenFromLink(link.url) : null;
   const details = useQuery({
     queryKey: ['payout', 'details', token],
     queryFn: () => steps.payoutDetails(token!),
@@ -66,12 +64,30 @@ export default function PayoutScreen() {
 
   let body;
   if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
-  else if (!profileId || link.isLoading || details.isLoading) body = <LoadingState label={t('payout.loading')} />;
-  else if (link.isError || details.isError || !token || !details.data) {
+  else if (!profileId) body = <LoadingState label={t('payout.loading')} />;
+  else if (!link) {
+    body = (
+      <Card title={t('payoutchange.confirmTitle')} accent="royal" testID="payout-confirm">
+        <OtpCodeCard
+          testID="payout-stepup"
+          stepUp
+          send={(resendOf) => api.sendStepUp('payout_details', resendOf)}
+          submit={async (proof) => setLink(await api.payoutLink(profileId, proof))}
+          sendLabel={t('payoutchange.sendCode', { last4: me?.phoneLast4 ?? '' })}
+          submitLabel={t('payoutchange.continue')}
+          sentText={t('otp.sentTo', { last4: me?.phoneLast4 ?? '' })}
+          describeError={(err) => errorText(t, err)}
+        >
+          <Text variant="muted">{t('payoutchange.confirmBody')}</Text>
+        </OtpCodeCard>
+      </Card>
+    );
+  } else if (details.isLoading) body = <LoadingState label={t('payout.loading')} />;
+  else if (details.isError || !token || !details.data) {
     body = (
       <View style={styles.gap}>
         <Banner tone="error" message={t('payout.failed')} testID="payout-failed" />
-        <Button label={t('payout.retry')} onPress={() => void link.refetch()} testID="payout-retry" />
+        <Button label={t('payoutchange.again')} onPress={() => setLink(null)} testID="payout-retry" />
       </View>
     );
   } else if (saved) {

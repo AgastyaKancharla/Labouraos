@@ -93,6 +93,13 @@ export const CUSTOMER_EVENTS = {
   referral_joined: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: ['firstName'] },
   payout_approved: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
   payout_paid: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: [] },
+  /**
+   * Partner test (21 Dec 2026): the UPI ID or bank account was changed (on the details page, after the
+   * app's step-up) — "not you? cancel it". At once, even at night: the person (or whoever holds the
+   * phone) just did it. And when the new details start being used, after the 48-hour wait.
+   */
+  payout_details_changed: { category: 'service', priority: 'urgent', selfAction: true, businessOwnersOnly: true, audience: ['job_seeker', 'business', 'referral'], deepLink: '/home', vars: ['when'] },
+  payout_details_active: { category: 'service', priority: 'urgent', businessOwnersOnly: true, audience: ['job_seeker', 'business', 'referral'], deepLink: '/home', vars: [] },
   /** Partner test (21 Dec 2026): Finance marked the payout failed at the bank; it is still owed (Earnings shows the amount). */
   payout_failed: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/earnings', vars: [] },
 

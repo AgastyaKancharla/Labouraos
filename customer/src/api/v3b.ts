@@ -188,6 +188,8 @@ export interface EarningsAnswer {
   lines: EarningsLine[];
   payoutDetails: { type: 'upi' | 'bank'; masked: string } | null;
   changePendingUntil: string | null;
+  /** 21 Dec 2026: the waiting change can be cancelled (POST …/payout-details/cancel-change, step-up payout_details). */
+  changeCancellable?: boolean;
 }
 
 /** What the business and partner screens ask the server (v3). Part of CustomerApi. */
@@ -435,6 +437,7 @@ export function toEarnings(w: any): EarningsAnswer {
     ),
     payoutDetails: w?.payoutDetails && typeof w.payoutDetails.masked === 'string' ? { type: w.payoutDetails.type === 'bank' ? 'bank' : 'upi', masked: w.payoutDetails.masked } : null,
     changePendingUntil: str(w?.changePendingUntil),
+    changeCancellable: w?.changeCancellable === true,
   };
 }
 

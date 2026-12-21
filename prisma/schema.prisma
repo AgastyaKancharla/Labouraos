@@ -2660,25 +2660,31 @@ model FollowUpTask {
 }
 
 model PayoutAccount {
-  id                   String    @id @default(uuid())
-  code                 String    @unique
-  ownerType            String // referral, job_seeker, business
-  ownerId              String
-  ownerNameAtEntry     String
-  method               String // upi, bank
-  maskedValue          String
-  valueHash            String
-  upiIdEncrypted       String?
-  bankAccountEncrypted String?
-  ifsc                 String?
-  verifiedName         String?
-  nameMatches          Boolean?
-  status               String    @default("pending_validation") // pending_validation, verified, flagged, superseded
-  validatedAt          DateTime?
-  activeFrom           DateTime
-  changeOtpRequestId   String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                    String    @id @default(uuid())
+  code                  String    @unique
+  ownerType             String // referral, job_seeker, business
+  ownerId               String
+  ownerNameAtEntry      String
+  method                String // upi, bank
+  maskedValue           String
+  valueHash             String
+  upiIdEncrypted        String?
+  bankAccountEncrypted  String?
+  ifsc                  String?
+  verifiedName          String?
+  nameMatches           Boolean?
+  status                String    @default("pending_validation") // pending_validation, verified, flagged, superseded
+  validatedAt           DateTime?
+  activeFrom            DateTime
+  changeOtpRequestId    String?
+  /// Partner test (21 Dec 2026): a change keeps the details it replaced and their status, so the
+  /// person can cancel it during the 48-hour wait and the old details come back as they were.
+  replacedAccountId     String?
+  replacedAccountStatus String?
+  /// Set when the person cancelled this change during the wait (the row is then superseded).
+  changeCancelledAt     DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   payments Payment[]
 

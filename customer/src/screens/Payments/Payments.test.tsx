@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import type { PaymentsView } from '@/api/types';
+import { PIN_PROOF, type PaymentsView } from '@/api/types';
 import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Payments from '.';
@@ -40,5 +40,30 @@ describe('Payments (app v3)', () => {
     await fireEvent.press(await screen.findByTestId('payments-pay-d-1'));
     expect(router.push).toHaveBeenCalledWith('/first-hire');
     expect(screen.queryByTestId('tab-bar-payments')).toBeNull();
+  });
+
+  it.each([
+    ['job seeker', jsProfile],
+    ['business owner', bizProfile],
+  ])('21 Dec 2026: a change still waiting is cancelled with the PIN (PIN sign-in): %s', async (_who, profile) => {
+    const pinConfig = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const });
+    let cancelled = false;
+    const api = fakeApi({
+      config: pinConfig,
+      payments: async () =>
+        cancelled ? view({ payoutDetails: { type: 'upi', masked: 'ol••@ybl', changeCancellable: false } }) : view({ payoutDetails: { type: 'upi', masked: 'ne••@ybl', activeFrom: '2099-01-01T00:00:00Z', changeCancellable: true } }),
+      cancelPayoutChange: jest.fn(async () => {
+        cancelled = true;
+        return { type: 'upi' as const, masked: 'ol••@ybl' };
+      }),
+    });
+    await renderWithApp(<Payments />, { api, account: account({ profiles: [profile] }), activeProfileId: profile.id });
+    await fireEvent.press(await screen.findByTestId('payments-cancel-change'));
+    await fireEvent.changeText(await screen.findByTestId('payments-cancel-change-otp-pin'), '4826');
+    await fireEvent.press(screen.getByTestId('payments-cancel-change-otp-pin-confirm'));
+    expect(await screen.findByTestId('payments-cancel-change-done')).toHaveTextContent(/ol••@ybl/);
+    expect(api.cancelPayoutChange).toHaveBeenCalledWith(profile.id, { requestId: PIN_PROOF, code: '4826' });
+    expect(api.sendStepUp).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('payments-payout-saved')).toHaveTextContent(/ol••@ybl/);
   });
 });

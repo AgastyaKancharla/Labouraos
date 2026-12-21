@@ -661,7 +661,7 @@ itself in a secure browser sheet (proposal 10, question 4).
 | `registration` | job seeker | `/p/register/<token>` | consent → selfie → ID check → terms and ₹499. Does **not** switch off a link an agent sent by SMS: both resume the same steps |
 | `referral_registration` | referral | `/p/partner/<token>` | terms and recording consent → selfie → ID check → UPI |
 | `business_agreement` | business, role `owner` | `/p/agreement/<token>` | agreement signed by OTP. A non-owner: `403 NOT_ALLOWED` |
-| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
+| `payout_details` | job seeker; business, role `owner`; partner whose ID check passed | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). Needs a fresh step-up `payout_details` first (21 Dec 2026). A partner before his ID check: `400` (his first details come in his own steps) |
 
 → `201 { "url": "https://app.laboura.com/p/register/…", "purpose": "registration", "expiresAt": "…" }`.
 No SMS is sent for a link issued to the app (the existing link services are
@@ -1823,6 +1823,15 @@ same payment back to `approved` (one row, never counted twice).
 **Changing payout details:** `POST /me/profiles/:id/links` with purpose `payout_details` now works for a
 partner whose ID check passed (before that: 400, his first details come in his own steps); the page asks a
 code to his number and a change is used only after the 48-hour wait (`changePendingUntil`).
+**Partner test (21 Dec 2026), every owner:** the link needs a fresh step-up `payout_details` first
+(`POST /auth/step-up/pin` with the PIN in PIN sign-in, `/auth/step-up/send` + `/verify` otherwise; used up by
+the link; without it `403 STEP_UP_REQUIRED { purpose: 'payout_details' }`). While a change waits, Earnings
+carries `changeCancellable: true` and Payments' `payoutDetails.changeCancellable: true`;
+`POST /me/profiles/:id/payout-details/cancel-change` (same step-up, checked after "is anything waiting", so a
+`409 NOT_ALLOWED` never uses it up) answers `{ cancelled: true, payoutDetails: { type, masked }, activeFrom }`
+with the earlier details, in use again with their own status and date. In-app messages (no WhatsApp/SMS
+template): `payout_details_changed` `{ when }` at once (urgent, the owner's own action) and
+`payout_details_active` when the wait ends (5-minute sweep, once per change, not for a flagged one).
 
 ### Reminders (in-app inbox + push only; no new WhatsApp or SMS template)
 `CustomerRemindersService`, run by the 5-minute notification sweep: `interview_reminder_tomorrow` from

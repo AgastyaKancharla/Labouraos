@@ -14,6 +14,7 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { TabScreen } from '@/components/TabScreen';
 import { NavyText, NavyTop, Overlap } from '../bp/kit';
+import { PayoutChangeCancel } from '../shared/PayoutChangeCancel';
 
 /** TDS on commission starts above ₹20,000 a year (194H); the note shows a little before that. */
 export const TAX_LIMIT_PAISE = 2_000_000;
@@ -24,6 +25,7 @@ export const TAX_NOTE_FROM_PAISE = 1_500_000;
  * statement line per person who joined, where the money goes (masked) with "Change UPI ID" (the
  * payout link flow; the server's 48-hour wait), and the tax note at the right amount. A payout the
  * bank refused stays with its amount as "Payment failed — check your UPI details" (21 Dec 2026).
+ * A change still in its 48-hour wait can be cancelled here, with the PIN or a code (21 Dec 2026).
  */
 export default function Earnings() {
   const { t } = useI18n();
@@ -79,6 +81,7 @@ export default function Earnings() {
                     </Text>
                   )}
                   {e.changePendingUntil ? <Banner tone="info" message={t('earn.changePending', { day: formatDayIst(e.changePendingUntil) })} testID="earn-change-pending" /> : null}
+                  {profileId ? <PayoutChangeCancel profileId={profileId} cancellable={Boolean(e.changeCancellable)} onCancelled={() => void earnings.refetch()} testID="earn-cancel-change" /> : null}
                   <Text variant="small">{t('earn.changeRule')}</Text>
                   <Button label={e.payoutDetails ? t('earn.change') : t('earn.add')} variant="secondary" onPress={() => router.push(routes.payout)} testID="earn-change" />
                 </View>

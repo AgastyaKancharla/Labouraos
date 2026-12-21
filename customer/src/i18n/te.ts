@@ -19,6 +19,7 @@ import { bpTe } from './bp.te';
 import { contactusTe } from './contactus.te';
 import { appchatTe } from './appchat.te';
 import { payfailTe } from './payfail.te';
+import { payoutchangeTe } from './payoutchange.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
@@ -42,6 +43,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...contactusTe,
   ...appchatTe,
   ...payfailTe,
+  ...payoutchangeTe,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',

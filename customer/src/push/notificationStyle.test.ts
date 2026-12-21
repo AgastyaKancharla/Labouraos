@@ -10,6 +10,8 @@ describe('notification colours (Master Guide rev 171)', () => {
     ['fee_paid', 'good'],
     ['payout_paid', 'good'],
     ['payout_failed', 'red'],
+    ['payout_details_changed', 'red'],
+    ['payout_details_active', 'navy'],
     ['id_check_approved', 'cyan'],
     ['id_check_retry', 'cyan'],
     ['signup_reminder', 'gold'],

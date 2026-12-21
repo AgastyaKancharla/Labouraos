@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
@@ -24,6 +26,7 @@ import {
 import { CreatePayoutLinkDto } from './dto/create-payout-link.dto';
 import { SubmitPayoutAccountDto } from './dto/submit-payout-account.dto';
 import { testModeFields } from '../../common/otp/otp-test-mode';
+import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 
 function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -44,6 +47,7 @@ export class PayoutAccountService {
     private readonly messagingService: MessagingService,
     private readonly otpService: OtpService,
     private readonly reviewFlagService: ReviewFlagService,
+    @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
   ) {
     getPayoutAccountKey();
   }
@@ -388,6 +392,10 @@ export class PayoutAccountService {
     let activeFrom = now;
     const isChange = existingAccounts.length > 0;
 
+    // Partner test (21 Dec 2026): the details this change replaces (the newest still in use) and their
+    // status, so the person can cancel the change during the wait and get them back exactly as they were.
+    const replaced = isChange ? [...existingAccounts].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] : null;
+
     if (isChange) {
       const policy = await this.pricingService.current();
       const coolingHours = policy.payoutDetailsCoolingHours ?? 48;
@@ -424,6 +432,8 @@ export class PayoutAccountService {
         status: initialStatus,
         activeFrom,
         changeOtpRequestId: isChange ? dto.otpRequestId : null,
+        replacedAccountId: replaced?.id ?? null,
+        replacedAccountStatus: replaced?.status ?? null,
       },
     });
 
@@ -473,6 +483,10 @@ export class PayoutAccountService {
       },
     });
 
+    // Partner test (21 Dec 2026): the owner is told in the app at once that the details changed and from
+    // when they are used, with a way to cancel it (never throws; nothing for a person without the app).
+    if (isChange) await this.customerNotifications?.payoutDetailsChanged(account.id);
+
     return {
       success: true,
       id: account.id,
@@ -482,6 +496,60 @@ export class PayoutAccountService {
       status: account.status,
       activeFrom: account.activeFrom,
     };
+  }
+
+  /**
+   * The change waiting out its 48 hours that the owner may still cancel: one made after 21 Dec 2026
+   * (it knows the details it replaced) whose replaced details can come back. Null when there is none.
+   */
+  async pendingChange(ownerType: string, ownerId: string, now = new Date()) {
+    const pending = await this.prisma.payoutAccount.findFirst({
+      where: { ownerType, ownerId, status: { not: 'superseded' }, activeFrom: { gt: now }, replacedAccountId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!pending) return null;
+    const replaced = await this.prisma.payoutAccount.findFirst({
+      where: { id: pending.replacedAccountId!, ownerType, ownerId, status: 'superseded', changeCancelledAt: null },
+      select: { id: true },
+    });
+    return replaced ? pending : null;
+  }
+
+  /**
+   * Partner test (21 Dec 2026): the owner cancels a change of his UPI ID or bank account during the
+   * 48-hour wait (the app asks for the same step-up as opening the change page). The new details stop
+   * (superseded, `changeCancelledAt`) and the ones they replaced come back with their own status and
+   * activeFrom, so any wait or flag they had still applies. Nothing about money changes. 409 when no
+   * change is waiting. Audited (codes only, never the UPI ID).
+   */
+  async cancelPendingChange(ownerType: string, ownerId: string, actor: string, now = new Date()) {
+    const pending = await this.pendingChange(ownerType, ownerId, now);
+    if (!pending) throw new ConflictException('No change of payout details is waiting to be cancelled');
+    const restoredStatus = pending.replacedAccountStatus && pending.replacedAccountStatus !== 'superseded' ? pending.replacedAccountStatus : 'pending_validation';
+    const restored = await this.prisma.$transaction(async (tx) => {
+      const stopped = await tx.payoutAccount.updateMany({
+        where: { id: pending.id, status: pending.status, activeFrom: { gt: now } },
+        data: { status: 'superseded', changeCancelledAt: now },
+      });
+      if (stopped.count !== 1) throw new ConflictException('The payout details changed meanwhile; reload');
+      const back = await tx.payoutAccount.updateMany({
+        where: { id: pending.replacedAccountId!, ownerType, ownerId, status: 'superseded' },
+        data: { status: restoredStatus },
+      });
+      if (back.count !== 1) throw new ConflictException('The earlier payout details cannot come back; call Laboura');
+      return tx.payoutAccount.findUniqueOrThrow({ where: { id: pending.replacedAccountId! }, select: { id: true, code: true, maskedValue: true, method: true, status: true, activeFrom: true } });
+    });
+    await this.auditService.log({
+      action: 'payout_account_change_cancelled',
+      entityType: 'PayoutAccount',
+      entityCode: pending.code,
+      actorId: SYSTEM_ACTOR_ID,
+      before: { status: pending.status, activeFrom: pending.activeFrom.toISOString() },
+      after: { status: 'superseded', restoredAccountCode: restored.code, restoredStatus: restored.status, cancelledBy: actor },
+      changedFields: ['status', 'changeCancelledAt'],
+      reason: 'The owner cancelled the change during the 48-hour wait',
+    });
+    return { cancelled: true, payoutDetails: { type: restored.method === 'bank' ? 'bank' : 'upi', masked: restored.maskedValue }, activeFrom: restored.activeFrom };
   }
 
   async listAccountsForOwner(ownerType: string, ownerId: string) {

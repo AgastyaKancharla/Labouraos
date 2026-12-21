@@ -196,6 +196,32 @@ export class CustomerNotificationHooks {
     });
   }
 
+  /** Who a payout account belongs to, as a notification target (null for an unknown owner type). */
+  private payoutOwnerTarget(account: { ownerType: string; ownerId: string }) {
+    if (account.ownerType === 'referral') return { referralId: account.ownerId };
+    if (account.ownerType === 'job_seeker') return { jobSeekerId: account.ownerId };
+    if (account.ownerType === 'business') return { businessId: account.ownerId };
+    return null;
+  }
+
+  /**
+   * PayoutAccountService.submitPayoutAccount: a CHANGE of UPI ID or bank account was saved (partner
+   * test, 21 Dec 2026). The owner hears it at once ("not you? cancel it"), with when it is used. Once
+   * per change. Lock screen: no UPI ID, account number or amount.
+   */
+  async payoutDetailsChanged(payoutAccountId: string): Promise<void> {
+    await this.safely('payout_details_changed', async () => {
+      const account = await this.prisma.payoutAccount.findUnique({
+        where: { id: payoutAccountId },
+        select: { ownerType: true, ownerId: true, activeFrom: true, replacedAccountId: true, changeOtpRequestId: true },
+      });
+      if (!account || (!account.replacedAccountId && !account.changeOtpRequestId)) return;
+      const target = this.payoutOwnerTarget(account);
+      if (!target) return;
+      await this.notifications.notify(target, 'payout_details_changed', { when: account.activeFrom }, { dedupeKey: `payout_details_changed:${payoutAccountId}`, selfAction: true });
+    });
+  }
+
   /**
    * InterviewService.book: an offer (a confirmed interview) was sent by SMS and
    * WhatsApp. The app push is extra and urgent; the offer itself and its

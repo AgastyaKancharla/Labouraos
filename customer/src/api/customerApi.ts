@@ -23,7 +23,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult, ChatStep, ChatView,
+  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult, ChatStep, ChatView, PayoutChangeCancelled,
 } from './types';
 import type { BusinessPartnerApi } from './v3b';
 
@@ -90,8 +90,13 @@ export interface CustomerApi extends BusinessPartnerApi {
   registerReferralPartner(form: ReferralForm, otp: OtpProof): Promise<RegisterResult>;
   /** A fresh link page for the signed-in person, opened in the secure sheet. */
   sheetLink(profileId: string, purpose: SheetPurpose, documentId?: string): Promise<SheetLink>;
-  /** 3 Dec 2026: my own payout-details link (job seeker; business owner), opened in the app's Payout screen. */
-  payoutLink(profileId: string): Promise<SheetLink>;
+  /**
+   * 3 Dec 2026: my own payout-details link (job seeker; business owner; partner), opened in the app's Payout screen.
+   * Partner test (21 Dec 2026): only after a fresh step-up `payout_details` (the PIN in PIN sign-in, a code otherwise).
+   */
+  payoutLink(profileId: string, otp: OtpProof): Promise<SheetLink>;
+  /** Partner test (21 Dec 2026): cancel a change of my UPI ID / bank account during its 48-hour wait (step-up `payout_details`). */
+  cancelPayoutChange(profileId: string, otp: OtpProof): Promise<PayoutChangeCancelled>;
   /** 3 Dec 2026 (item 12): my signed terms or agreement, each with a printable copy link. */
   signedCopies(profileId: string): Promise<SignedCopy[]>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */

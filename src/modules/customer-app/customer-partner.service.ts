@@ -166,6 +166,8 @@ export class CustomerPartnerService {
       payoutDetails: details ? { type: details.type, masked: details.masked } : null,
       /** A changed UPI ID or bank account is used only after the 48-hour wait (payout rule). */
       changePendingUntil: details && details.activeFrom.getTime() > now.getTime() ? details.activeFrom : null,
+      /** The waiting change can be cancelled (POST /me/profiles/:id/payout-details/cancel-change, step-up payout_details). */
+      changeCancellable: Boolean(details && details.isChange && details.activeFrom.getTime() > now.getTime()),
     };
   }
 }

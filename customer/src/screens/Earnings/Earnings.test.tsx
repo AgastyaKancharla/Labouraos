@@ -56,4 +56,46 @@ describe('Earnings (v3, 6 Dec 2026)', () => {
     expect(await screen.findByTestId('earn-due')).toBeTruthy();
     expect(screen.queryByTestId('earn-failed')).toBeNull();
   });
+
+  it('partner test (21 Dec 2026): a change in its 48-hour wait is cancelled with the PIN or a code; the earlier UPI ID is used again', async () => {
+    let cancelled = false;
+    const api = fakeApi({
+      earnings: jest.fn(async () =>
+        cancelled
+          ? earningsAnswer({ payoutDetails: { type: 'upi', masked: 'pr••@okaxis' }, changePendingUntil: null, changeCancellable: false })
+          : earningsAnswer({ payoutDetails: { type: 'upi', masked: 'th••@ybl' }, changePendingUntil: '2026-12-23T10:00:00Z', changeCancellable: true }),
+      ),
+      cancelPayoutChange: jest.fn(async () => {
+        cancelled = true;
+        return { type: 'upi' as const, masked: 'pr••@okaxis' };
+      }),
+    });
+    await renderWithApp(<Earnings />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('earn-change-pending')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('earn-cancel-change'));
+    expect(screen.getByTestId('earn-cancel-change-confirm')).toHaveTextContent(/Did you not make this change\?/);
+    expect(api.cancelPayoutChange).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('earn-cancel-change-otp-send'));
+    expect(api.sendStepUp).toHaveBeenCalledWith('payout_details', undefined);
+    await fireEvent.changeText(await screen.findByTestId('earn-cancel-change-otp-code'), '135790');
+    expect(await screen.findByTestId('earn-cancel-change-done')).toHaveTextContent(/Change cancelled\. We send your money to pr••@okaxis again\./);
+    expect(api.cancelPayoutChange).toHaveBeenCalledWith('p-ref', { requestId: 'step-1', code: '135790' });
+    expect(await screen.findByTestId('earn-payout-masked')).toHaveTextContent('pr••@okaxis');
+    expect(screen.queryByTestId('earn-change-pending')).toBeNull();
+  });
+
+  it('"Keep the change" closes the box', async () => {
+    const api = fakeApi({ earnings: jest.fn(async () => earningsAnswer({ changePendingUntil: '2026-12-23T10:00:00Z', changeCancellable: true })) });
+    await renderWithApp(<Earnings />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    await fireEvent.press(await screen.findByTestId('earn-cancel-change'));
+    await fireEvent.press(screen.getByTestId('earn-cancel-change-keep'));
+    expect(screen.getByTestId('earn-cancel-change')).toBeTruthy();
+  });
+
+  it('nothing to cancel: no "Cancel this change" button', async () => {
+    const plain = fakeApi({ earnings: jest.fn(async () => earningsAnswer()) });
+    await renderWithApp(<Earnings />, { api: plain, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('earn-due')).toBeTruthy();
+    expect(screen.queryByTestId('earn-cancel-change')).toBeNull();
+  });
 });

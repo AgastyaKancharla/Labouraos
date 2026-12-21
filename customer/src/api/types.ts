@@ -158,7 +158,7 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'payout_details';
 
 export interface OtpSent {
   requestId: string;
@@ -829,7 +829,20 @@ export interface PaymentsView {
   paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */
-  payoutDetails: { type: 'upi' | 'bank'; masked: string; /** After the 48-hour wait the new details are used from here. */ activeFrom?: string | null } | null;
+  payoutDetails: {
+    type: 'upi' | 'bank';
+    masked: string;
+    /** After the 48-hour wait the new details are used from here. */
+    activeFrom?: string | null;
+    /** 21 Dec 2026: this change is still waiting and can be cancelled (the earlier details come back). */
+    changeCancellable?: boolean;
+  } | null;
+}
+
+/** POST …/payout-details/cancel-change (21 Dec 2026): the earlier details, in use again (masked). */
+export interface PayoutChangeCancelled {
+  type: 'upi' | 'bank';
+  masked: string;
 }
 
 /** A call-back request I made (GET /me/callback-requests), for Help → My requests. */
