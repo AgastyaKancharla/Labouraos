@@ -201,6 +201,7 @@ export class ScreensCallRegistrationService {
         ? { currentVersion: terms.currentVersion, acceptedVersion: terms.acceptedVersion, needsReconsent: terms.needsReconsent }
         : null,
       registrationLinkExpiresAt: registration.registrationLinkExpiresAt,
+      latestLink: registration.latestLink,
       // How long a payment-only link works (Settings, 15 minutes by default).
       paymentOnlyLinkMinutes: registration.paymentOnlyLink.validMinutes,
       paymentOnlyLink: otherPayerLink

@@ -11,15 +11,13 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
-import { formatDateIST, formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { qk, useJobSeekerStatus, type JobSeekerStatus, type Step } from '../_registration/api';
-import { StepLegend, StepRow } from '../_registration/kit';
-import { GENDERS, PAYER_RELATIONS, SHIFT_PREFERENCES } from '../_registration/options';
+import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
+import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
+import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
-import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
-import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 
 /**
  * Registration step panel — designs CA08b-Registered (saved, nothing sent),
@@ -37,10 +35,6 @@ const NEXT_STEP_LABEL: Record<JobSeekerStatus['nextStep'], MessageKey> = {
   payment: 'reg.status.step.payment',
   complete: 'reg.status.step.idCheck',
 };
-
-function time(step: Step) {
-  return step.time ? formatTimeIST(step.time) : null;
-}
 
 export default function RegistrationProgress() {
   const t = useT();
@@ -111,44 +105,6 @@ export default function RegistrationProgress() {
   const paidWaitingForId = s.stage === 'paid_waiting_id';
   const linkLiveUntil = sent?.expiresAt ?? s.registrationLinkExpiresAt;
   const anySent = Boolean(linkLiveUntil) || s.stage !== 'registered';
-  const notSent = t('reg.status.notSent');
-  const waiting = t('reg.status.waiting');
-  const relation = s.paymentOnlyLink?.relation ? PAYER_RELATIONS.find((r) => r.value === s.paymentOnlyLink!.relation) : undefined;
-  const payerText = s.paymentOnlyLink
-    ? t('reg.status.payer', { who: relation ? t(relation.label).toLowerCase() : t('reg.status.someoneElse'), phone: s.paymentOnlyLink.payerPhone ?? '' })
-    : null;
-
-  const consentDetail =
-    steps.consent.state === 'done'
-      ? [t('reg.status.consentDone', { n: s.consent.requiredGiven }), s.stage !== 'active' ? t(s.consent.promotions ? 'reg.status.offersYes' : 'reg.status.offersNo') : null, time(steps.consent)].filter(Boolean).join(' · ')
-      : steps.consent.state === 'in_progress'
-        ? t('reg.status.consentPartial', { n: s.consent.requiredGiven, total: s.consent.requiredTotal })
-        : anySent
-          ? waiting
-          : notSent;
-  const plainDetail = (step: Step, doneText: string) =>
-    step.state === 'done'
-      ? [doneText, time(step)].filter(Boolean).join(' · ')
-      : step.state === 'stuck'
-        ? t('reg.status.stuck', { reason: step.reason ?? t('reg.status.stuckUnknown') })
-        : step.state === 'in_progress'
-          ? step.reason ?? t('reg.status.inProgress')
-          : anySent
-            ? '–'
-            : notSent;
-  const paymentDetail = (() => {
-    const p = steps.payment;
-    if (p.state === 'done') {
-      const at = s.paymentConfirmedAt ?? p.time;
-      return [s.paymentOnlyLink?.used ? payerText : null, at ? t('reg.status.bankConfirmed', { time: formatTimeIST(at) }) : t('reg.status.bankConfirmedNoTime')].filter(Boolean).join(' · ');
-    }
-    if (p.state === 'confirming') return t('reg.status.paidConfirming');
-    if (p.state === 'stuck') return t('reg.status.stuck', { reason: p.reason ?? t('reg.status.stuckUnknown') });
-    if (s.paymentOnlyLink?.live) return t('reg.status.otherPayerLive', { payer: payerText ?? '', time: formatTimeIST(s.paymentOnlyLink.expiresAt) });
-    if (p.state === 'in_progress') return t('reg.status.paymentWaiting');
-    return anySent ? '–' : notSent;
-  })();
-
   return (
     <div className="reg">
       <TopBar icon="checkRegistrations" iconTone="cyan" title={t('screen.CA08c-InProgress')} />
@@ -196,27 +152,8 @@ export default function RegistrationProgress() {
       <Card as="section" aria-label={t('reg.status.panel', { name: s.name, code: s.code })}>
         <div className="reg-panel-head">
           <span className="lbl">{t('reg.status.panel', { name: s.name, code: s.code })}</span>
-          <StepLegend />
         </div>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          <StepRow
-            state={steps.phone.state}
-            title={t('reg.status.phoneVerified')}
-            detail={[s.phone.startsWith('+') ? s.phone : `+91 ${s.phone}`, s.phoneVerifiedAt ? t('reg.status.otpChecked', { time: formatTimeIST(s.phoneVerifiedAt) }) : null].filter(Boolean).join(' · ')}
-          />
-          <StepRow
-            state={steps.consent.state}
-            title={`1 · ${t('reg.status.step.consent')}`}
-            detail={consentDetail}
-            action={
-              steps.consent.state === 'done' ? <ButtonLink to={to('CA08d-SignedConsent', { id: s.id })}>{t('reg.status.viewConsent')}</ButtonLink> : undefined
-            }
-          />
-          <StepRow state={steps.selfie.state} title={`2 · ${t('reg.status.step.selfie')}`} detail={plainDetail(steps.selfie, s.stage === 'active' ? '' : t('reg.status.selfieDone'))} />
-          <StepRow state={steps.idCheck.state} title={`3 · ${t('reg.status.step.idCheck')}`} detail={plainDetail(steps.idCheck, t('reg.status.idDone'))} />
-          <StepRow state={steps.payment.state} title={`4 · ${t('reg.status.step.payment')}`} detail={paymentDetail} />
-        </ul>
-        <PartlyVerifiedBox info={steps.idCheck.partlyVerified} />
+        <JobSeekerSteps s={s} />
 
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {s.stage === 'active' ? (
@@ -230,11 +167,12 @@ export default function RegistrationProgress() {
                   label={anySent ? t('reg.status.resendFrom', { step: t(NEXT_STEP_LABEL[registrationNext]) }) : t('reg.status.sendLink')}
                   run={sendLink}
                   onSent={afterSend}
+                  memoryKey={`registration:${s.id}`}
                 />
               )}
               {reachedPayment && !paid ? (
                 <>
-                  <SendLinkButtons label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} />
+                  <SendLinkButtons label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
                   <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
                 </>
               ) : !paid ? (
@@ -255,8 +193,6 @@ export default function RegistrationProgress() {
         </p>
       </Card>
 
-      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
-      <AgentRegistrationStatusCard refId={s.id} />
 
       <Modal open={preview} onClose={() => setPreview(false)} title={t(`reg.status.preview.${pronoun}`)}>
         <ol className="reg-preview">

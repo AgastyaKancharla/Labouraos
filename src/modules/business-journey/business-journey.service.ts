@@ -163,7 +163,7 @@ export class BusinessJourneyService {
       where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId, revokedAt: null },
       orderBy: { createdAt: 'desc' },
       take: 1,
-      select: { createdAt: true, expiresAt: true },
+      select: { createdAt: true, expiresAt: true, openedAt: true, lastSeenAt: true },
     });
     const latest = links[0] ?? null;
     const active = Boolean(business.journeyStartedAt) && plan.current !== 'done';
@@ -183,6 +183,9 @@ export class BusinessJourneyService {
       canResend: plan.current !== 'done',
       linkState: !latest ? 'not_sent' : latest.expiresAt.getTime() <= now.getTime() ? 'expired' : 'live',
       linkSentAt: latest?.createdAt ?? null,
+      /** Owner, 20 Dec 2026: agents see whether the owner opened the link (and when he was last on it). */
+      linkOpenedAt: latest ? latest.openedAt ?? latest.lastSeenAt ?? null : null,
+      linkLastSeenAt: latest?.lastSeenAt ?? null,
       /** The vacancies the journey covers: no separate confirmation link or ₹499 button for them while it is active. */
       coveredVacancyIds: active ? awaiting.map((v) => v.id) : [],
       /** The separate ₹499 "send payment link" is hidden while a journey with the payment inside is active. */

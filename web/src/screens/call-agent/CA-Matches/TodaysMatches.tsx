@@ -204,6 +204,7 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
                 <SendLinkButtons
                   label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
                   run={(channel) => api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                  memoryKey={`${linkKind}:${p.id}`}
                 />
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>

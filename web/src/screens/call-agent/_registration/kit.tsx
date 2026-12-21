@@ -35,16 +35,23 @@ export function SectionHead({ n, title, aside }: { n?: number | string; title: R
   );
 }
 
-const ICON: Record<StepState, { cls: string; glyph: string; label: MessageKey }> = {
+/**
+ * Owner, 20 Dec 2026: an empty circle = not opened yet, half green = opened but not finished,
+ * full green with a tick = done (red ✗ = stuck, amber … = waiting on someone else).
+ */
+export type StepDot = StepState | 'opened';
+
+const ICON: Record<StepDot, { cls: string; glyph: string; label: MessageKey }> = {
   done: { cls: 'g', glyph: '✓', label: 'reg.step.done' },
   confirming: { cls: 'a', glyph: '…', label: 'reg.step.confirming' },
   in_progress: { cls: 'a', glyph: '…', label: 'reg.step.waiting' },
+  opened: { cls: 'h', glyph: '', label: 'reg.step.opened' },
   stuck: { cls: 'r', glyph: '✗', label: 'reg.step.stuck' },
-  not_started: { cls: 'n', glyph: '–', label: 'reg.step.notStarted' },
+  not_started: { cls: 'n', glyph: '', label: 'reg.step.notStarted' },
 };
 
-/** One row of the status panel: ✓ done · … sent, waiting · ✗ stuck · – not started. */
-export function StepRow({ state, title, detail, action }: { state: StepState; title: ReactNode; detail?: ReactNode; action?: ReactNode }) {
+/** One row of the status panel: ● done · ◐ opened, not finished · … waiting · ✗ stuck · ○ not opened. */
+export function StepRow({ state, title, detail, action }: { state: StepDot; title: ReactNode; detail?: ReactNode; action?: ReactNode }) {
   const t = useT();
   const icon = ICON[state];
   return (

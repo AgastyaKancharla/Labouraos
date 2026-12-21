@@ -1,4 +1,4 @@
-import { sentResultKey, type SendChannel } from '../../../components/SendLinkButtons';
+import { resendSecondsLeft, sentResultKey, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -74,10 +74,26 @@ export function RowAction({ label, name, run, send, to, testId }: { label: strin
   const t = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
+  // Owner, 20 Dec 2026: after a send the button says so and counts down 1 minute, then it can be sent again.
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const left = resendSecondsLeft(sentAt, nowMs);
+  useEffect(() => {
+    if (sentAt === null) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (resendSecondsLeft(sentAt, now) === 0) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sentAt]);
   const action = useMutation({
     mutationFn: (channel: SendChannel | null) => (channel && send ? send(channel) : run!()),
     onSuccess: (res, channel) => {
       if (channel) {
+        const now = Date.now();
+        setSentAt(now);
+        setNowMs(now);
         const key = sentResultKey(channel, res);
         if (key === 'send.result.none') toast.error(t(key));
         else toast.success(`${t('cl.sentToast', { name })} ${t(key)}`);
@@ -102,14 +118,14 @@ export function RowAction({ label, name, run, send, to, testId }: { label: strin
       <button
         type="button"
         className="btn bp lb-btn lb-cl-btn"
-        disabled={action.isPending || action.isSuccess}
+        disabled={action.isPending || (send ? left > 0 : action.isSuccess)}
         aria-busy={action.isPending}
         onClick={() => action.mutate(send ? 'whatsapp' : null)}
         data-testid={testId}
       >
-        {action.isSuccess ? t('cl.sent') : action.isPending ? '…' : label}
+        {send && left > 0 ? t('send.sentWait', { time: waitClock(left) }) : !send && action.isSuccess ? t('cl.sent') : action.isPending ? t('send.sending') : label}
       </button>
-      {send && !action.isSuccess && (
+      {send && left === 0 && (
         <button type="button" className="lb-send__sms" disabled={action.isPending} onClick={() => action.mutate('sms')}>
           {t('send.bySms')}
         </button>

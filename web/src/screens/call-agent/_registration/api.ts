@@ -80,6 +80,8 @@ export interface JobSeekerStatus {
   steps: { phone: Step; consent: Step; selfie: Step; idCheck: Step; payment: Step };
   consent: { requiredGiven: number; requiredTotal: number; promotions: boolean };
   registrationLinkExpiresAt: string | null;
+  /** Owner, 20 Dec 2026: the latest link he was sent, and whether he opened it. */
+  latestLink?: { kind: 'registration' | 'payment' | 'full'; sentAt: string; openedAt: string | null; lastSeenAt: string | null; expiresAt: string; live: boolean } | null;
   /** How long a payment-only link works (Settings). */
   paymentOnlyLinkMinutes?: number;
   paymentOnlyLink: { payerPhone: string | null; relation: string | null; sentAt: string; expiresAt: string; live: boolean; used: boolean } | null;
