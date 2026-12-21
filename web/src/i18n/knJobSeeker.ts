@@ -258,4 +258,13 @@ export const knJobSeeker = {
   'pub.upiApps.payNowHint': 'PhonePe, Google Pay ಅಥವಾ ನಿಮ್ಮ ಬೇರೆ UPI ಆ್ಯಪ್ ಎಲ್ಲಾ ತುಂಬಿಕೊಂಡು ತೆರೆಯುತ್ತದೆ. ಕಟ್ಟಲು ನಿಮ್ಮ UPI PIN ಹಾಕಿ.',
   'pub.upiApps.payNowNoAmount': 'ಈಗ ಕಟ್ಟಿ',
   'pub.upiApps.title': 'ಅಥವಾ ಇದರಲ್ಲಿ ಕಟ್ಟಿ',
+  // Owner, 21 Dec 2026: consent-only call-centre links (no selfie, no ID check).
+  'pub.stepOf2': 'ಹೆಜ್ಜೆ {n} / 2 · {label}', // KN: needs native review
+  'pub.open.introConsentOnly': '1 ಚಿಕ್ಕ ಹೆಜ್ಜೆ. ಉಚಿತ: ಯಾವುದೇ ಹಣ ಕಟ್ಟಬೇಕಿಲ್ಲ.', // KN: needs native review
+  'pub.open.introConsentPay': '2 ಚಿಕ್ಕ ಹೆಜ್ಜೆಗಳು.', // KN: needs native review
+  'pub.open.progressIntroConsentOnly': '{total} ರಲ್ಲಿ {done} ಹೆಜ್ಜೆ ಆಗಿದೆ. ಅವನ್ನು ಮತ್ತೆ ಕೇಳುವುದಿಲ್ಲ.', // KN: needs native review
+  'pub.open.step2Pay': '2. ₹499 ಕಟ್ಟಿ', // KN: needs native review
+  'pub.consentOnly.title': 'ಧನ್ಯವಾದಗಳು. ನೀವು ನೋಂದಣಿಯಾಗಿದ್ದೀರಿ.', // KN: needs native review
+  'pub.consentOnly.body': 'ನಮ್ಮ ತಂಡ ನಿಮಗೆ WhatsApp ನಲ್ಲಿ ಪಾವತಿ ಲಿಂಕ್ ಕಳುಹಿಸುತ್ತದೆ.', // KN: needs native review
+  'pub.consentOnly.help': 'ಏನಾದರೂ ಸಂದೇಹ ಇದೆಯೇ ಅಥವಾ ಅಪ್‌ಡೇಟ್ ಬೇಕೇ? ನಮ್ಮ WhatsApp ಮೆಸೇಜ್‌ಗೆ ಉತ್ತರಿಸಿ.', // KN: needs native review
 } satisfies Partial<Record<MessageKey, string>>;

@@ -44,11 +44,14 @@ export default function Paid() {
     ? open.paymentOnLink === false && open.currentStep === 'complete' && !open.steps.payment
     : Boolean(data.otpRequired && data.paymentOnLink === false && data.registered && !data.paymentConfirmed);
   if (freeDone) {
+    // Owner, 21 Dec 2026: with the selfie and ID check off the only step was consent; the payment link comes next.
+    const consentOnly = open ? open.selfieIdRequired === false : Boolean(data.otpRequired && data.selfieIdRequired === false);
+    const words = consentOnly ? 'pub.consentOnly' : 'pub.regDone';
     return (
       <>
-        <Ok emoji="✅">{t('pub.regDone.title')}</Ok>
-        <Muted>{t('pub.regDone.body')}</Muted>
-        <Muted>{t('pub.regDone.help')}</Muted>
+        <Ok emoji="✅">{t(`${words}.title`)}</Ok>
+        <Muted>{t(`${words}.body`)}</Muted>
+        <Muted>{t(`${words}.help`)}</Muted>
       </>
     );
   }

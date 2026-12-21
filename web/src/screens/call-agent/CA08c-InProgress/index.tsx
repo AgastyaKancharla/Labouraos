@@ -106,11 +106,13 @@ export default function RegistrationProgress() {
     .filter(Boolean)
     .join(' · ');
   // Owner, 21 Dec 2026: the payment link can go from the start, beside the registration link, until he has paid.
-  const consentAndSelfieDone = [steps.consent, steps.selfie].every((step) => step.state === 'done');
+  // Owner, 21 Dec 2026: on a consent-only link (switch off) consent is the whole registration; no selfie, no ID check.
+  const selfieId = s.selfieIdRequired !== false;
+  const consentAndSelfieDone = [steps.consent, ...(selfieId ? [steps.selfie] : [])].every((step) => step.state === 'done');
   const paid = steps.payment.state === 'done';
-  const registered = consentAndSelfieDone && steps.idCheck.state === 'done';
-  // The free registration link carries on at the first of consent, selfie and ID check not done.
-  const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
+  const registered = consentAndSelfieDone && (selfieId ? steps.idCheck.state === 'done' : true);
+  // The free registration link carries on at the first of consent, selfie and ID check not done (consent only: just consent).
+  const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : !selfieId ? 'complete' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
   const paidWaitingForId = s.stage === 'paid_waiting_id';
   const linkLiveUntil = sent?.expiresAt ?? s.registrationLinkExpiresAt;
   const anySent = Boolean(linkLiveUntil) || s.stage !== 'registered';
@@ -129,7 +131,7 @@ export default function RegistrationProgress() {
         <div className="ok" role="status" data-testid="registered-not-paid">
           {paySent
             ? `✓ ${t('reg.status.paymentLinkSent', { phone: s.phone, until: formatDateTimeIST(paySent.expiresAt) })}`
-            : t('reg.status.registeredNotPaid', { name: s.name })}
+            : t(selfieId ? 'reg.status.registeredNotPaid' : 'reg.status.consentDoneNotPaid', { name: s.name })}
         </div>
       ) : paySent && lastSentKind === 'payment' ? (
         <div className="ok" role="status">
@@ -220,12 +222,12 @@ export default function RegistrationProgress() {
           <>
             {!registered && (
               <p className="muted" style={{ marginTop: 10 }}>
-                {anySent ? t('reg.status.resendNote') : t('reg.status.sendNoteFree')}
+                {anySent ? t('reg.status.resendNote') : t(selfieId ? 'reg.status.sendNoteFree' : 'reg.status.sendNoteConsentOnly')}
               </p>
             )}
             {!paid && (
               <p className="muted" style={{ marginTop: registered ? 10 : 4 }} data-testid="payment-link-note">
-                {t('reg.status.paymentLinkNote', { name: s.name.split(/\s+/)[0] })}
+                {t(selfieId ? 'reg.status.paymentLinkNote' : 'reg.status.paymentLinkNoteConsentOnly', { name: s.name.split(/\s+/)[0] })}
               </p>
             )}
           </>
@@ -238,18 +240,22 @@ export default function RegistrationProgress() {
           <li>
             <strong>{t('reg.status.step.consent')}</strong> — {t('reg.preview.consent')}
           </li>
-          <li>
-            <strong>{t('reg.status.step.selfie')}</strong> — {t('reg.preview.selfie')}
-          </li>
-          <li>
-            <strong>{t('reg.status.step.idCheck')}</strong> — {t('reg.preview.id')}
-          </li>
+          {selfieId && (
+            <>
+              <li>
+                <strong>{t('reg.status.step.selfie')}</strong> — {t('reg.preview.selfie')}
+              </li>
+              <li>
+                <strong>{t('reg.status.step.idCheck')}</strong> — {t('reg.preview.id')}
+              </li>
+            </>
+          )}
           <li>
             <strong>{t('reg.status.step.payment')}</strong> — {t('reg.preview.payment')}
           </li>
         </ol>
         <p className="muted">{t('reg.preview.note')}</p>
-        <p className="muted">{t('reg.preview.noteFree')}</p>
+        <p className="muted">{t(selfieId ? 'reg.preview.noteFree' : 'reg.preview.noteConsentOnly')}</p>
       </Modal>
     </div>
   );

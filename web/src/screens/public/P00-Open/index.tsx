@@ -70,7 +70,16 @@ export default function RegistrationOpen() {
 
   // Owner, 20 Dec 2026: the free registration link has three steps and no payment (the agent sends the payment link later).
   const free = data.otpRequired && data.paymentOnLink === false;
-  const steps: [string, string][] = free
+  // Owner, 21 Dec 2026: with the selfie and ID check off the link shows only the terms (and the ₹499 on a payment link).
+  const consentOnly = data.otpRequired && data.selfieIdRequired === false;
+  const steps: [string, string][] = consentOnly
+    ? free
+      ? [[t('pub.open.step1'), t('pub.open.min1')]]
+      : [
+          [t('pub.open.step1'), t('pub.open.min1')],
+          [t('pub.open.step2Pay'), t('pub.open.min2')],
+        ]
+    : free
     ? [
         [t('pub.open.step1'), t('pub.open.min1')],
         [t('pub.open.step2'), t('pub.open.sec30')],
@@ -85,7 +94,11 @@ export default function RegistrationOpen() {
 
   // 7 Dec: someone coming back sees which steps are done and which are left before asking for the code.
   const progress = data.otpRequired ? data.progress : undefined;
-  const flags = progress ? (free ? [progress.consent, progress.selfie, progress.idCheck] : [progress.consent, progress.selfie, progress.payment, progress.idCheck]) : [];
+  const flags = progress
+    ? consentOnly
+      ? free ? [progress.consent] : [progress.consent, progress.payment]
+      : free ? [progress.consent, progress.selfie, progress.idCheck] : [progress.consent, progress.selfie, progress.payment, progress.idCheck]
+    : [];
   const doneCount = flags.filter(Boolean).length;
   const returning = doneCount > 0;
   const complete = data.otpRequired && (data.registrationComplete || (free && data.registered));
@@ -94,7 +107,15 @@ export default function RegistrationOpen() {
   return (
     <>
       <PageTitle emoji="👋">{returning ? t('pub.open.welcomeBack') : t('pub.open.title')}</PageTitle>
-      <Muted>{returning ? t(free ? 'pub.open.progressIntroFree' : 'pub.open.progressIntro', { done: doneCount }) : t(free ? 'pub.open.introFree' : 'pub.open.intro')}</Muted>
+      <Muted>
+        {consentOnly
+          ? returning
+            ? t('pub.open.progressIntroConsentOnly', { done: doneCount, total: steps.length })
+            : t(free ? 'pub.open.introConsentOnly' : 'pub.open.introConsentPay')
+          : returning
+            ? t(free ? 'pub.open.progressIntroFree' : 'pub.open.progressIntro', { done: doneCount })
+            : t(free ? 'pub.open.introFree' : 'pub.open.intro')}
+      </Muted>
       {data.otpRequired && data.termsUpdateDue ? (
         <Warn>{t('pub.open.termsUpdated')}</Warn>
       ) : (

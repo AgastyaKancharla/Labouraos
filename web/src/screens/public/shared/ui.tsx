@@ -11,9 +11,11 @@ import './public.css';
  * "Step 2 of 4 · Selfie" with the four-segment bar (P01…P02). `total` 3: the free registration link
  * (owner, 20 Dec 2026: consent, selfie, ID check, no payment).
  */
-export function StepsBar({ current, label, total = 4 }: { current: 1 | 2 | 3 | 4; label: string; total?: 3 | 4 }) {
+export function StepsBar({ current, label, total = 4 }: { current: 1 | 2 | 3 | 4; label: string; total?: 1 | 2 | 3 | 4 }) {
   const t = useT();
-  const segments = total === 3 ? [1, 2, 3] : [1, 2, 3, 4];
+  // Owner, 21 Dec 2026: a consent-only link with no payment is one step: nothing to count.
+  if (total === 1) return null;
+  const segments = Array.from({ length: total }, (_, i) => i + 1);
   return (
     <div className="lb-steps">
       <div className="lb-steps__bar" aria-hidden="true">
@@ -21,7 +23,7 @@ export function StepsBar({ current, label, total = 4 }: { current: 1 | 2 | 3 | 4
           <span key={n} className={`lb-steps__seg-${n} ${n < current ? 'done' : n === current ? 'on' : ''}`.trim()} />
         ))}
       </div>
-      <span className="sub">{total === 3 ? t('pub.stepOf3', { n: current, label }) : t('pub.step', { n: current, label })}</span>
+      <span className="sub">{total === 2 ? t('pub.stepOf2', { n: current, label }) : total === 3 ? t('pub.stepOf3', { n: current, label }) : t('pub.step', { n: current, label })}</span>
     </div>
   );
 }
