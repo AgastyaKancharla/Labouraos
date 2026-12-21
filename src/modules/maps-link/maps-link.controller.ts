@@ -53,8 +53,8 @@ export class MapsLinkController {
   @Post('places/autocomplete')
   @HttpCode(200)
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
-  placesAutocomplete(@Req() req: Authed, @Body() body: { text?: unknown; sessionToken?: unknown }) {
-    return this.maps.placesAutocomplete(req.user.sub, body?.text, body?.sessionToken);
+  placesAutocomplete(@Req() req: Authed, @Body() body: { text?: unknown; sessionToken?: unknown; kind?: unknown }) {
+    return this.maps.placesAutocomplete(req.user.sub, body?.text, body?.sessionToken, body?.kind);
   }
 
   /** The chosen suggestion's address and pin (Place Details, Essentials fields only), in the same search session. */

@@ -268,6 +268,32 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(saved.city).toBe('Mysuru');
   });
 
+  it('owner, 21 Dec 2026: up to 3 preferred work areas are saved by their Area list names; a 4th, a repeat or an unknown area is 400', async () => {
+    const names = [1, 2, 3, 4].map((i) => `Prefsave ${i} ${timestamp}`);
+    await prisma.area.createMany({ data: names.map((name) => ({ name, nameKey: name.toLowerCase(), pincode: '560001', latitude: 12.9, longitude: 77.6 })) });
+    try {
+      const phone = `9${timestamp.toString().slice(-8)}8`;
+      const otpRequestId = await getVerifiedOtp(phone);
+      const send = (list: unknown, otp: string) => request(app.getHttpServer()).post('/job-seekers').set('Authorization', `Bearer ${callAgentToken}`)
+        .send(completeJobSeekerRegistration({ name: 'Preferred Areas', phone, otpRequestId: otp, locality: names[0], preferredLocalities: list }));
+      await send(names, otpRequestId).expect(400);
+      await send([names[0], names[0].toUpperCase()], otpRequestId).expect(400);
+      await send(['Atlantis'], otpRequestId).expect(400);
+      const res = await send([names[1].toUpperCase(), names[2]], otpRequestId).expect(201);
+      const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect(saved.preferredLocalities).toEqual([names[1], names[2]]);
+      // The staff edit keeps the same rule.
+      await request(app.getHttpServer()).patch(`/job-seekers/${res.body.id}`).set('Authorization', `Bearer ${callAgentToken}`)
+        .send({ preferredLocalities: names, reason: 'test' }).expect(400);
+      await request(app.getHttpServer()).patch(`/job-seekers/${res.body.id}`).set('Authorization', `Bearer ${callAgentToken}`)
+        .send({ preferredLocalities: [names[3]], reason: 'test' });
+      expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: res.body.id } })).preferredLocalities.length).toBeLessThanOrEqual(2);
+    } finally {
+      await prisma.jobSeeker.deleteMany({ where: { preferredLocalities: { hasSome: names } } });
+      await prisma.area.deleteMany({ where: { name: { in: names } } });
+    }
+  });
+
   it('owner, 17 Dec 2026: a typed primary trade is added at once, so the guarantee floor is set from it', async () => {
     const phone = `9${timestamp.toString().slice(-8)}6`;
     const otpRequestId = await getVerifiedOtp(phone);

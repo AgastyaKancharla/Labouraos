@@ -315,3 +315,123 @@ describe('job seeker payload', () => {
     expect(profileBody(driver)).not.toHaveProperty('policeVerified');
   });
 });
+
+describe('Where he lives and will work: Google area search and preferred work areas (owner, 21 Dec 2026)', () => {
+  const areas = [
+    { name: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 },
+    { name: 'JP Nagar', pincode: '560078', latitude: 12.9063, longitude: 77.5857 },
+    { name: 'Banashankari', pincode: '560070', latitude: 12.9255, longitude: 77.5468 },
+    { name: 'Jayanagar', pincode: '560041', latitude: 12.925, longitude: 77.5938 },
+    { name: 'Koramangala', pincode: '560034', latitude: 12.9352, longitude: 77.6245 },
+  ];
+  const withAreas = (overrides: Record<string, unknown> = {}) =>
+    routes({ 'GET /screens/call-registration/options': { city: 'Bengaluru', areas }, ...overrides });
+  const suggestion = (name: string) => ({ enabled: true, suggestions: [{ placeId: 'ChIJabcdefghij12345', name, secondary: 'Bengaluru' }] });
+  const details = (pincode: string | null, latitude: number, longitude: number) => ({
+    placeId: 'ChIJabcdefghij12345', formattedAddress: 'x', latitude, longitude,
+    address: { shopNumber: null, street: null, area: null, pincode, displayName: 'x' }, mapsLink: 'https://www.google.com/maps/search/?api=1&query=1,1',
+  });
+  const open = async (form: JobSeekerForm) => {
+    signInAs('call_agent');
+    seedDraft(form);
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    await screen.findByRole('heading', { name: 'Register a job seeker' });
+  };
+
+  it('is not shown without the /health flag', async () => {
+    mockApi(withAreas({ 'GET /health': { status: 'ok' } }));
+    await open(filled);
+    expect(screen.queryByLabelText('Find the place on Google')).toBeNull();
+    expect(screen.queryByTestId('google-preferred-search')).toBeNull();
+  });
+
+  it('a pick for the home area fills the nearest known area, the PIN code and the map pin, and asks Google for areas', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(withAreas({
+      'GET /health': { status: 'ok', googlePlaces: true },
+      'POST /maps-link/places/autocomplete': suggestion('Jayanagar 4th Block'),
+      'POST /maps-link/places/details': details('560011', 12.9255, 77.5938),
+      'POST /job-seekers': { id: 'js-uuid', code: 'JS-01042' },
+      'PATCH /job-seekers/js-uuid/profile': { id: 'js-uuid' },
+    }));
+    await open({ ...filled, place: { area: '', pincode: '', latitude: null, longitude: null } });
+    await user.type(await screen.findByLabelText('Find the place on Google'), 'jayanagar');
+    await user.click(await screen.findByRole('button', { name: /Jayanagar 4th Block/ }));
+    expect((api.calls('POST /maps-link/places/autocomplete').at(-1)?.body as { kind?: string }).kind).toBe('area');
+    expect(await screen.findByText('Filled from Google — check and correct')).toBeInTheDocument();
+    await verifyMobile(user);
+    await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
+    await waitFor(() => expect(api.calls('POST /job-seekers')).toHaveLength(1));
+    expect(api.calls('POST /job-seekers')[0].body).toMatchObject({ locality: 'Jayanagar', pincode: '560011', latitude: 12.9255, longitude: 77.5938 });
+  });
+
+  it('a pick that is not near any area of ours still fills the PIN code and pin, and asks him to pick the area', async () => {
+    const user = userEvent.setup();
+    mockApi(withAreas({
+      'GET /health': { status: 'ok', googlePlaces: true },
+      'POST /maps-link/places/autocomplete': suggestion('Hosur Road'),
+      'POST /maps-link/places/details': details('560100', 12.85, 77.66),
+    }));
+    await open({ ...filled, place: { area: '', pincode: '', latitude: null, longitude: null } });
+    await user.type(await screen.findByLabelText('Find the place on Google'), 'hosur');
+    await user.click(await screen.findByRole('button', { name: /Hosur Road/ }));
+    expect(await screen.findByText(/not in our area list yet/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('560100')).toBeInTheDocument();
+  });
+
+  it('a failed Google search never blocks: a small note, and the area list still works', async () => {
+    const user = userEvent.setup();
+    mockApi(withAreas({
+      'GET /health': { status: 'ok', googlePlaces: true },
+      'POST /maps-link/places/autocomplete': { status: 500, body: { statusCode: 500, message: 'x' } },
+    }));
+    await open(filled);
+    await user.type(await screen.findByLabelText('Find the place on Google'), 'jayanagar');
+    expect(await screen.findByText('Google search is not answering. Type the details below.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save job seeker' })).toBeEnabled();
+  });
+
+  it('preferred work areas: a Google pick adds the area by its list name, at most 3, and saving sends them', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(withAreas({
+      'GET /health': { status: 'ok', googlePlaces: true },
+      'POST /maps-link/places/autocomplete': suggestion('Banashankari'),
+      'POST /maps-link/places/details': details('560070', 12.9255, 77.5468),
+      'POST /job-seekers': { id: 'js-uuid', code: 'JS-01042' },
+      'PATCH /job-seekers/js-uuid/profile': { id: 'js-uuid' },
+    }));
+    await open({ ...filled, preferredAreas: ['JP Nagar', 'Jayanagar'] });
+    const search = within(await screen.findByTestId('google-preferred-search'));
+    await user.type(search.getByLabelText('Find a work area on Google'), 'banash');
+    await user.click(await search.findByRole('button', { name: /Banashankari/ }));
+    expect(await screen.findByText('Added to the preferred work areas')).toBeInTheDocument();
+    // A fourth is refused with a note; nothing more is added.
+    await user.type(search.getByLabelText('Find a work area on Google'), 'banash');
+    await user.click(await search.findByRole('button', { name: /Banashankari/ }));
+    await verifyMobile(user);
+    await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
+    await waitFor(() => expect(api.calls('PATCH /job-seekers/js-uuid/profile')).toHaveLength(1));
+    expect(api.calls('PATCH /job-seekers/js-uuid/profile')[0].body).toMatchObject({ preferredLocalities: ['JP Nagar', 'Jayanagar', 'Banashankari'] });
+  });
+
+  it('with 3 preferred areas the list picker offers no more, and one more from Google says why not', async () => {
+    const user = userEvent.setup();
+    mockApi(withAreas({
+      'GET /health': { status: 'ok', googlePlaces: true },
+      'POST /maps-link/places/autocomplete': suggestion('Koramangala'),
+      'POST /maps-link/places/details': details('560034', 12.9352, 77.6245),
+    }));
+    await open({ ...filled, preferredAreas: ['JP Nagar', 'Jayanagar', 'Banashankari'] });
+    expect(screen.queryByPlaceholderText('Add area')).toBeNull();
+    const search = within(await screen.findByTestId('google-preferred-search'));
+    await user.type(search.getByLabelText('Find a work area on Google'), 'koramangala');
+    await user.click(await search.findByRole('button', { name: /Koramangala/ }));
+    expect(await screen.findByText('He already has 3 preferred work areas. Remove one first.')).toBeInTheDocument();
+    expect(screen.queryByText('Koramangala', { selector: '.reg-chip' })).toBeNull();
+  });
+
+  it('the form sends at most 3 preferred areas even from an older draft', () => {
+    expect(profileBody({ ...filled, preferredAreas: ['A', 'B', 'C', 'D', 'E'] })).toMatchObject({ preferredLocalities: ['A', 'B', 'C'] });
+    expect(profileBody({ ...filled, preferredAreas: [] })).not.toHaveProperty('preferredLocalities');
+  });
+});

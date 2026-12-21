@@ -12,6 +12,7 @@ describe('MatchingService', () => {
   let consentRows: Array<Record<string, unknown>>;
   let policy: Record<string, unknown>;
   let businessVerified: boolean;
+  let areaRows: Array<Record<string, unknown>> = [];
 
   const baseCandidate = (id: string, overrides: Record<string, unknown> = {}) => ({
     id,
@@ -91,6 +92,7 @@ describe('MatchingService', () => {
       trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(list) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
+      area: { findMany: jest.fn().mockResolvedValue(areaRows) },
       placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
@@ -100,6 +102,7 @@ describe('MatchingService', () => {
 
   beforeEach(() => {
     placementRows = [];
+    areaRows = [];
     candidates = [baseCandidate('candidate-1')];
     consentRows = [
       { subjectId: 'candidate-1', purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
@@ -203,6 +206,38 @@ describe('MatchingService', () => {
     candidates = [baseCandidate('far', { latitude: 13.1, travelDistanceKm: 1 })];
     const result = await run();
     expect(result.matches).toHaveLength(0);
+  });
+
+  describe('preferred work areas (owner, 21 Dec 2026)', () => {
+    // Home is central Bengaluru; Banashankari is about 7 km south-west of it.
+    const banashankari = { name: 'Banashankari', nameKey: 'banashankari', latitude: 12.9255, longitude: 77.5468 };
+    const nearBanashankari = { latitude: 12.93, longitude: 77.55 };
+
+    it('a job near a preferred area matches although it is beyond the home travel distance', async () => {
+      areaRows = [banashankari];
+      candidates = [baseCandidate('candidate-1', { travelDistanceKm: 3, preferredLocalities: ['Banashankari'], latitude: 13.05, longitude: 77.65 })];
+      const withArea = await run(candidates, nearBanashankari);
+      expect(withArea.matches.map((m) => m.jobSeekerId)).toEqual(['candidate-1']);
+      expect(withArea.matches[0].card.distanceKm).toBeLessThanOrEqual(1);
+    });
+
+    it('the same job seeker without preferred areas is left out (the old home-only rule)', async () => {
+      areaRows = [banashankari];
+      candidates = [baseCandidate('candidate-1', { travelDistanceKm: 3, preferredLocalities: [], latitude: 13.05, longitude: 77.65 })];
+      expect((await run(candidates, nearBanashankari)).matches).toHaveLength(0);
+    });
+
+    it('a job far from his home and from every preferred area does not match; an area without coordinates is skipped', async () => {
+      areaRows = [banashankari, { name: 'Unplaced', nameKey: 'unplaced', latitude: null, longitude: null }];
+      candidates = [baseCandidate('candidate-1', { travelDistanceKm: 3, preferredLocalities: ['Banashankari', 'Unplaced'], latitude: 13.05, longitude: 77.65 })];
+      expect((await run(candidates, { latitude: 13.3, longitude: 77.2 })).matches).toHaveLength(0);
+    });
+
+    it('a seeker with no home pin but a preferred area is no longer "no location"', async () => {
+      areaRows = [banashankari];
+      candidates = [baseCandidate('candidate-1', { travelDistanceKm: 3, preferredLocalities: ['Banashankari'], latitude: null, longitude: null })];
+      expect((await run(candidates, nearBanashankari)).matches).toHaveLength(1);
+    });
   });
 
   it('requires all spoken languages and all listed licences or certificates', async () => {

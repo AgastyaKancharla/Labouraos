@@ -12,7 +12,7 @@ describe('CustomerProfileDetailsService', () => {
       code: 'JS-00013', name: 'Ravi Kumar', dateOfBirth: new Date('1995-04-02T00:00:00.000Z'), gender: 'male', messageLanguage: 'en',
       locality: 'JP Nagar', pincode: '560078', latitude: 12.9, longitude: 77.58, travelDistanceKm: 5,
       availableFrom: new Date('2026-12-10T00:00:00.000Z'), minSalary: 1500000, maxSalary: 1800000, salaryPeriod: 'monthly',
-      shiftPreference: 'day', jobType: 'full_time', paymentReceivedAt: null,
+      shiftPreference: 'day', jobType: 'full_time', paymentReceivedAt: null, preferredLocalities: [] as string[],
       trades: [
         { trade: 'Helper', yearsExperience: 1, isPrimary: false, createdAt: new Date('2026-12-01T00:00:01Z') },
         { trade: 'Cook', yearsExperience: 3, isPrimary: true, createdAt: new Date('2026-12-01T00:00:00Z') },
@@ -34,6 +34,11 @@ describe('CustomerProfileDetailsService', () => {
     };
     const prisma = {
       jobSeeker: { findUnique: jest.fn(async () => seekerRow(opts.seeker)) },
+      area: {
+        findMany: jest.fn(async ({ where }: { where: { nameKey: { in: string[] } } }) => [
+          { name: 'Banashankari', nameKey: 'banashankari' }, { name: 'Jayanagar', nameKey: 'jayanagar' }, { name: 'BTM Layout', nameKey: 'btm layout' }, { name: 'HSR Layout', nameKey: 'hsr layout' },
+        ].filter((row) => where.nameKey.in.includes(row.nameKey))),
+      },
       referral: {
         findUnique: jest.fn(async () => ({
           code: 'RF-00002', name: 'Suresh', type: 'individual', language: 'en', individualRole: 'auto_driver', partnerBusinessType: null,
@@ -216,6 +221,23 @@ describe('CustomerProfileDetailsService', () => {
       expect(tx.jobSeekerTrade.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobSeekerId: 'js-1', trade: 'Housekeeping', isPrimary: true }) });
       // The guarantee floor itself stays frozen once paid (recalculateGuaranteeFloor refuses a paid row).
       expect(jobSeekers.recalculateGuaranteeFloor).toHaveBeenCalledWith('js-1', 'customer:acc-1');
+    });
+
+    it('owner, 21 Dec 2026: preferred work areas (up to 3, saved under our Area list names) stay editable after payment', async () => {
+      const { service, tx, audit } = setup({ seeker: { paymentReceivedAt: new Date('2026-12-03T00:00:00Z') } });
+      await service.update('acc-1', 'p-1', { preferredLocalities: ['banashankari ', 'JAYANAGAR'] });
+      expect(tx.jobSeeker.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'js-1' }, data: expect.objectContaining({ preferredLocalities: ['Banashankari', 'Jayanagar'] }),
+      }));
+      expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ changedFields: ['preferredLocalities'] }));
+    });
+
+    it('refuses a fourth preferred area, a repeat and an area that is not in our list; nothing is saved', async () => {
+      for (const list of [['Banashankari', 'Jayanagar', 'BTM Layout', 'HSR Layout'], ['Jayanagar', ' jayanagar'], ['Nowhere Nagar'], 'Jayanagar']) {
+        const { service, tx } = setup();
+        await expect(service.update('acc-1', 'p-1', { preferredLocalities: list as never })).rejects.toMatchObject({ status: 400 });
+        expect(tx.jobSeeker.updateMany).not.toHaveBeenCalled();
+      }
     });
 
     it('spoken languages stay editable after payment', async () => {

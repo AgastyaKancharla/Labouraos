@@ -12,6 +12,9 @@ import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
+  loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
+} from './travel-distance';
+import {
   BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE,
   businessCandidateAccess,
   BusinessCandidateAccessInput,
@@ -56,6 +59,8 @@ type MatchCandidate = {
   drivingLicenceType: string | null;
   certificates: string[];
   preferredLocalities: string[];
+  /** Owner, 21 Dec 2026: centres of his preferred work areas (set when the pool is loaded); an area without a centre is absent. */
+  preferredAreaCentres?: PreferredAreaCentre[];
   willingToRelocate: boolean | null;
   needsAccommodation: boolean | null;
   whatsappPhone: string | null;
@@ -341,9 +346,11 @@ export class MatchingService {
       if (!jobSeekerHasTrade(seeker, vacancy.tradeSkill)) continue;
       const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
       if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) continue;
-      if (seeker.latitude === null || seeker.longitude === null || vacancy.latitude === null || vacancy.longitude === null) continue;
+      if (vacancy.latitude === null || vacancy.longitude === null) continue;
+      const nearestOrigin = nearestTravelOrigin(originsOf(seeker), vacancy.latitude, vacancy.longitude);
+      if (nearestOrigin === null) continue;
       if (seeker.travelDistanceKm === null) continue;
-      if (distanceInKm(seeker.latitude, seeker.longitude, vacancy.latitude, vacancy.longitude) > seeker.travelDistanceKm) continue;
+      if (nearestOrigin.distanceKm > seeker.travelDistanceKm) continue;
       withinDistance += 1;
       if (vacancy.salaryMinPaise !== null && this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth) === false) {
         salaryAbove += 1;
@@ -398,7 +405,7 @@ export class MatchingService {
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
     if (this.hasLiveOffer(seeker.id, seeker)) return empty('live_offer');
-    if (seeker.latitude === null || seeker.longitude === null) return empty('no_location');
+    if (originsOf(seeker).length === 0) return empty('no_location');
     if (seeker.travelDistanceKm === null) return empty('no_travel_distance');
     const listedTrades = new Set(
       (await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey),
@@ -419,7 +426,8 @@ export class MatchingService {
         },
       },
     });
-    const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number }> = [];
+    const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number; origin: TravelOrigin | null }> = [];
+    const seekerOrigins = originsOf(seeker);
     const full = await this.fullVacancyIds(vacancies);
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
@@ -428,15 +436,18 @@ export class MatchingService {
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
       const { matches } = this.evaluate(vacancy, [seeker], policy, weights, now);
       if (matches.length === 0) continue;
-      const distanceKm = distanceInKm(seeker.latitude, seeker.longitude, vacancy.latitude!, vacancy.longitude!);
+      // Owner, 21 Dec 2026: the smallest distance from his home or any preferred work area.
+      const nearest = nearestTravelOrigin(seekerOrigins, vacancy.latitude!, vacancy.longitude!);
+      if (nearest === null) continue;
+      const distanceKm = nearest.distanceKm;
       const monthlyMax = monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth);
-      suitable.push({ vacancy: row, distanceKm, monthlyMax });
+      suitable.push({ vacancy: row, distanceKm, monthlyMax, origin: nearest.origin });
     }
     suitable.sort((a, b) =>
       a.distanceKm - b.distanceKm || b.monthlyMax - a.monthlyMax || a.vacancy.code.localeCompare(b.vacancy.code));
     const offset = (options.page - 1) * pageSize;
     const round = (km: number) => Math.round(km * 10) / 10;
-    const jobs = suitable.slice(offset, offset + pageSize).map(({ vacancy, distanceKm }) => ({
+    const jobs = suitable.slice(offset, offset + pageSize).map(({ vacancy, distanceKm, origin }) => ({
       vacancyId: vacancy.id,
       vacancyCode: vacancy.code,
       trade: vacancy.tradeSkill,
@@ -453,6 +464,8 @@ export class MatchingService {
       // 1 Dec: the usual walk-in hours (Settings) — a walk-in job with no slot is booked for a picked day at these.
       walkIn: { start: policy.walkInStart, end: policy.walkInEnd },
       distanceKm: round(distanceKm),
+      /** Which place the distance is measured from: his home, or one of his preferred work areas (named). */
+      distanceFrom: origin?.kind === 'preferred' ? { kind: 'preferred' as const, area: origin.area } : { kind: 'home' as const, area: null },
       suitability: {
         sameTrade: true,
         salaryInRange: true,
@@ -501,7 +514,13 @@ export class MatchingService {
       rows.push(consent);
       consentsBySeeker.set(consent.subjectId, rows);
     }
-    return seekers.map((seeker) => ({ ...seeker, consents: consentsBySeeker.get(seeker.id) ?? [] }));
+    // Owner, 21 Dec 2026: the centres of his preferred work areas, from our Area list (one query for the whole pool).
+    const centres = await loadPreferredAreaCentres(this.prisma, seekers);
+    return seekers.map((seeker) => ({
+      ...seeker,
+      consents: consentsBySeeker.get(seeker.id) ?? [],
+      preferredAreaCentres: preferredCentresOf(seeker.preferredLocalities, centres),
+    }));
   }
 
   private evaluate(
@@ -527,7 +546,10 @@ export class MatchingService {
       }
       const salarySuitability = this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth);
       if (!salarySuitability || !this.passesBeforeDistanceRules(seeker, vacancy)) continue;
-      if (seeker.latitude === null || seeker.longitude === null || vacancy.latitude === null || vacancy.longitude === null) {
+      const nearest = vacancy.latitude === null || vacancy.longitude === null
+        ? null
+        : nearestTravelOrigin(originsOf(seeker), vacancy.latitude, vacancy.longitude);
+      if (nearest === null) {
         leftOut.no_location += 1;
         continue;
       }
@@ -535,7 +557,7 @@ export class MatchingService {
         leftOut.no_travel_distance += 1;
         continue;
       }
-      const distanceKm = distanceInKm(seeker.latitude, seeker.longitude, vacancy.latitude, vacancy.longitude);
+      const distanceKm = nearest.distanceKm;
       if (distanceKm > seeker.travelDistanceKm) continue;
       if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) continue;
       const match = this.score(
@@ -760,6 +782,11 @@ export class MatchingService {
   }
 }
 
+/** His home pin and his preferred work areas' centres (owner, 21 Dec 2026): where a job's distance is measured from. */
+function originsOf(seeker: MatchCandidate): TravelOrigin[] {
+  return travelOrigins(seeker, seeker.preferredAreaCentres);
+}
+
 /** The Trade.nameKey form of a trade name (the same normalisation as the trade list). */
 export function tradeKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
@@ -767,14 +794,6 @@ export function tradeKey(name: string): string {
 
 function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {
   return period?.toLowerCase() === 'daily' ? amount * daysPerMonth : amount;
-}
-
-function distanceInKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const radians = (degrees: number) => degrees * Math.PI / 180;
-  const dLat = radians(lat2 - lat1);
-  const dLon = radians(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 /** Age on the IST day of `now`. */

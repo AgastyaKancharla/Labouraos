@@ -18,12 +18,15 @@ import { clearFormDraft, useFormDraft } from '@/lib/formDraft';
 import { pageRoutes } from '@/navigation/routes';
 import { type Accent, accents, colors, fonts } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
+import { GoogleBusinessSearch } from '../FA07-RegisterBusiness/GoogleBusinessSearch';
+import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, nearestArea } from '@/lib/nearestArea';
+import type { PlaceChosen } from '@/api/endpoints';
 import { ErrorBanner, formatRupees, Script, UserFacingError } from '../_selling';
 import { OtpStep } from '../_selling/OtpStep';
 import { JOB_SEEKER_CONSENT_SCRIPT } from '../_selling/scripts';
 import { inShortText } from '@/api/endpoints/legal';
 import {
-  createBody, EMPTY_FORM, GENDERS, hasDriverTrade, HEARD_FROM, JOB_TYPES, LICENCES, OTHER_TRADE, profileBody,
+  createBody, EMPTY_FORM, GENDERS, hasDriverTrade, HEARD_FROM, JOB_TYPES, LICENCES, MAX_PREFERRED_AREAS, OTHER_TRADE, profileBody,
   SHIFT_PREFERENCES, SPOKEN_LANGUAGES, tradeName, TRAVEL_KM, validate, YEARS, type FieldError, type JobSeekerForm,
 } from './payload';
 
@@ -121,6 +124,29 @@ export default function CaptureSeekerScreen() {
     retry: false,
   });
   const set = <K extends keyof JobSeekerForm>(key: K, value: JobSeekerForm[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [homePickNote, setHomePickNote] = useState(false);
+  const [preferredNote, setPreferredNote] = useState<string | null>(null);
+  /** The area in our list that a Google place stands for: the same name, else the nearest one whose centre is close enough. */
+  const areaOfPick = (name: string, chosen: PlaceChosen) => {
+    const list = options.data?.areas ?? [];
+    return list.find((a) => a.name.trim().toLowerCase() === name.trim().toLowerCase())
+      ?? nearestArea(list, chosen, options.data?.areaAutoFillMaxMeters ?? DEFAULT_AREA_AUTO_FILL_MAX_METERS);
+  };
+  /** Home area: fills the area (nearest known one), PIN code and map pin; the agent checks them. */
+  const onHomeGooglePick = (name: string, chosen: PlaceChosen) => {
+    const area = areaOfPick(name, chosen);
+    setHomePickNote(!area);
+    set('place', { area: area?.name ?? '', pincode: chosen.address.pincode || area?.pincode || '', latitude: chosen.latitude, longitude: chosen.longitude });
+  };
+  /** A preferred work area: added by its name in our list (at most 3); a place we have no area for asks him to pick one. */
+  const onPreferredGooglePick = (name: string, chosen: PlaceChosen) => {
+    const area = areaOfPick(name, chosen);
+    if (!area) return setPreferredNote(t('fa10.google.noMatch'));
+    if (form.preferredAreas.some((a) => a.toLowerCase() === area.name.toLowerCase())) return setPreferredNote(null);
+    if (form.preferredAreas.length >= MAX_PREFERRED_AREAS) return setPreferredNote(t('fa10.google.prefFull'));
+    setPreferredNote(t('fa10.google.prefAdded'));
+    set('preferredAreas', [...form.preferredAreas, area.name]);
+  };
   const errors = validate(form);
   const err = (key: FieldError) => (tried && errors.includes(key) ? t(ERROR_KEYS[key]) : null);
   const mobileOk = /^[6-9]\d{9}$/.test(form.mobile);
@@ -209,6 +235,9 @@ export default function CaptureSeekerScreen() {
         </Section>
 
         <Section n={2} title={t('fa10.s2')}>
+          {/* Owner, 21 Dec 2026: the home area has the same Google search as the business form. */}
+          <GoogleBusinessSearch variant="home" onPick={onHomeGooglePick} />
+          {homePickNote ? <Text variant="tiny" testID="home-google-nomatch">{t('fa10.google.noMatch')}</Text> : null}
           <SelectField
             label={t('fa10.area')}
             required
@@ -242,7 +271,10 @@ export default function CaptureSeekerScreen() {
           />
           {/* Owner, 19 Dec 2026: "remove the set pin completely" — area and PIN code only. */}
           <SelectField label={t('fa10.travel')} required value={form.travelKm} choices={TRAVEL_KM.map((k) => ({ value: k, label: k === '20' ? '20 km+' : `${k} km` }))} onChange={(v) => set('travelKm', v)} error={err('travelKm')} testID="travel" />
-          <ChipPicker label={t('fa10.preferredAreas')} values={form.preferredAreas} choices={areas.map((a) => ({ value: a.name, label: a.name }))} onChange={(v) => set('preferredAreas', v)} addLabel={t('fa10.addArea')} testID="preferred" />
+          {/* Owner, 21 Dec 2026: up to 3 preferred work areas; the one "Will travel up to" applies to all. */}
+          <ChipPicker label={t('fa10.preferredAreas')} values={form.preferredAreas} choices={areas.map((a) => ({ value: a.name, label: a.name }))} onChange={(v) => set('preferredAreas', v.slice(0, MAX_PREFERRED_AREAS))} max={MAX_PREFERRED_AREAS} addLabel={t('fa10.addArea')} testID="preferred" />
+          <GoogleBusinessSearch variant="preferred" onPick={onPreferredGooglePick} />
+          {preferredNote ? <Text variant="tiny" testID="preferred-google-note">{preferredNote}</Text> : null}
           <Checkbox label={t('fa10.relocate')} checked={form.relocate} onChange={(v) => set('relocate', v)} />
           <Checkbox label={t('fa10.accommodation')} checked={form.accommodation} onChange={(v) => set('accommodation', v)} />
         </Section>

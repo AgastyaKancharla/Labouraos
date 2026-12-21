@@ -362,7 +362,7 @@ export function Segmented<V extends string>({ value, options, onChange, testID }
 }
 
 /** Chips with ×, and "+ Add" opening a picker (areas, languages). */
-export function ChipPicker({ label, values, choices, onChange, required, error, addLabel, testID }: {
+export function ChipPicker({ label, values, choices, onChange, required, error, addLabel, testID, max }: {
   label: string;
   values: string[];
   choices: readonly Choice[];
@@ -371,6 +371,8 @@ export function ChipPicker({ label, values, choices, onChange, required, error, 
   error?: string | null;
   addLabel: string;
   testID?: string;
+  /** At most this many chips (preferred work areas: 3, owner 21 Dec 2026): the add button goes away at the limit. */
+  max?: number;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -396,7 +398,7 @@ export function ChipPicker({ label, values, choices, onChange, required, error, 
             <Text style={styles.chipText}>{choices.find((c) => c.value === v)?.label ?? v} ×</Text>
           </Pressable>
         ))}
-        {left.length > 0 ? (
+        {left.length > 0 && (max === undefined || values.length < max) ? (
           <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.chipAdd} testID={testID ? `${testID}-add` : undefined}>
             <Text style={styles.chipAddText}>{addLabel}</Text>
           </Pressable>

@@ -1,5 +1,5 @@
 import { extractPin, parseMapsUrl } from './maps-link';
-import { DEFAULT_PLACES_DAILY_CAP, DETAILS_PER_DAY, GOOGLE_PLACES_AUTOCOMPLETE_URL, MapsFetch, MapsLinkService } from './maps-link.service';
+import { AREA_PRIMARY_TYPES, DEFAULT_PLACES_DAILY_CAP, DETAILS_PER_DAY, GOOGLE_PLACES_AUTOCOMPLETE_URL, MapsFetch, MapsLinkService } from './maps-link.service';
 
 /** "Find on Google" (owner, 20 Dec 2026): Places API (New) Autocomplete and Place Details, server side only. */
 class TestMaps extends MapsLinkService {
@@ -48,6 +48,19 @@ describe('Find on Google: autocomplete', () => {
       input: 'Sri Sai Bakery', sessionToken: SESSION, includedRegionCodes: ['in'], languageCode: 'en',
       locationBias: { rectangle: { low: { latitude: 12.7, longitude: 77.3 }, high: { latitude: 13.25, longitude: 77.95 } } },
     });
+  });
+
+  it('kind "area" asks Google for localities and neighbourhoods only; a business search sends no type list', async () => {
+    const area = google({ json: { suggestions: [suggestion(PLACE, 'Banashankari', 'Bengaluru')] } });
+    await new TestMaps(area.fetch, dns).placesAutocomplete('ca-1', 'banash', SESSION, 'area');
+    const sent = JSON.parse(area.calls[0].init.body ?? '{}');
+    expect(sent.includedPrimaryTypes).toEqual(AREA_PRIMARY_TYPES);
+    expect(AREA_PRIMARY_TYPES.length).toBeLessThanOrEqual(5);
+    expect(sent.locationBias).toBeDefined();
+    const shop = google({ json: { suggestions: [] } });
+    await new TestMaps(shop.fetch, dns).placesAutocomplete('ca-1', 'sri sai', SESSION, 'business');
+    expect(JSON.parse(shop.calls[0].init.body ?? '{}').includedPrimaryTypes).toBeUndefined();
+    await expect(new TestMaps(shop.fetch, dns).placesAutocomplete('ca-1', 'abc', SESSION, 'shops')).rejects.toMatchObject({ status: 400 });
   });
 
   it('a suggestion without a secondary line still comes back', async () => {

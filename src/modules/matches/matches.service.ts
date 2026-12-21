@@ -9,6 +9,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
 import { tradeKey } from '../vacancy/matching.service';
+import { loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   bookable, Fit, PAST_SEEKER_STATUSES, POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit,
@@ -259,7 +260,7 @@ export class MatchesService {
         where: { AND: seekerWhere },
         select: {
           id: true, code: true, name: true, status: true, minSalary: true, maxSalary: true, salaryPeriod: true, guaranteeFloorPaise: true,
-          latitude: true, longitude: true, travelDistanceKm: true, pincode: true, locality: true, dateOfBirth: true, gender: true,
+          latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, pincode: true, locality: true, dateOfBirth: true, gender: true,
           shiftPreference: true, drivingLicenceType: true, certificates: true, createdAt: true,
           trades: { select: { trade: true, isPrimary: true, yearsExperience: true } },
           languages: { select: { language: true, speaks: true } },
@@ -295,10 +296,12 @@ export class MatchesService {
           })).map((b) => b.subjectId)
         : [],
     );
+    const areaCentres = await loadPreferredAreaCentres(this.prisma, seekerRows);
     const seekers: Seeker[] = seekerRows
       .filter((s) => !blocked.has(s.id))
-      .map(({ interviews, placements, identityVerifications, ...s }) => ({
+      .map(({ interviews, placements, identityVerifications, preferredLocalities, ...s }) => ({
         ...s,
+        preferredAreas: preferredCentresOf(preferredLocalities, areaCentres),
         idVerified: identityVerifications.length > 0,
         liveOffers: interviews.filter((i) => i.status === 'offered' || i.status === 'confirmed').length,
         rejectedByBusinessIds: [...interviews.filter((i) => i.result === 'not_selected').map((i) => i.businessId), ...placements.map((p) => p.businessId)],

@@ -552,7 +552,7 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<{ confirmed: number; vacancies: { id: string; code: string; confirmed: boolean; status: string; error?: string }[] }>(
       '/vacancies/batch/confirm', { businessId, vacancyIds, otpRequestId, code, method: 'code_on_visit', ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }),
   // Job seeker registration — the same endpoints as the call agent's form (CA08).
-  formOptions: () => api.get<{ city: string; areas: Area[] }>('/screens/call-registration/options'),
+  formOptions: () => api.get<{ city: string; areas: Area[]; areaAutoFillMaxMeters?: number }>('/screens/call-registration/options'),
   sendOtp: (phone: string, previousRequestId?: string, channel?: 'sms') =>
     api.post<SeekerOtpSendResult>('/otp/send', { phone, purpose: 'job_seeker', requestId: previousRequestId, ...(channel ? { channel } : {}) }),
   verifyOtp: (requestId: string, code: string) => api.post('/otp/verify', { requestId, code }),

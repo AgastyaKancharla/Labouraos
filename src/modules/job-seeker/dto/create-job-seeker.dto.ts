@@ -27,6 +27,8 @@ export interface CreateJobSeekerDto {
   latitude?: number | null;
   longitude?: number | null;
   travelDistanceKm: number;
+  /** Owner, 21 Dec 2026: up to 3 preferred work areas, by name in our Area list; one travelDistanceKm applies to all. */
+  preferredLocalities?: string[];
   trades: Array<{ trade: string; yearsExperience: number }>;
   availableFrom: string;
   lookingSince?: string | null;

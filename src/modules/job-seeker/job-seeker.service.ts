@@ -104,6 +104,7 @@ import {
   sameIndianMobile,
 } from '../../common/phone/indian-mobile';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
+import { normalisePreferredAreas } from './preferred-areas';
 
 const ALLOWED_JOB_SEEKER_UPDATE_FIELDS = new Set([
   'name',
@@ -328,6 +329,8 @@ export class JobSeekerService {
         existingJobSeekerCode: existing.code,
       });
     }
+    // Owner, 21 Dec 2026: up to 3 preferred work areas, checked against our Area list before anything is saved.
+    const preferredLocalities = await normalisePreferredAreas(this.prisma, dto.preferredLocalities);
     const code = await this.idService.generateCode('job_seeker');
 
     const primaryTrade = form.trades[0];
@@ -399,6 +402,7 @@ export class JobSeekerService {
           latitude: dto.latitude ?? null,
           longitude: dto.longitude ?? null,
           travelDistanceKm: dto.travelDistanceKm,
+          preferredLocalities,
           availableFrom: form.availableFrom,
           lookingSince: form.lookingSince,
           salaryPeriod: dto.salaryPeriod,
@@ -1631,6 +1635,10 @@ export class JobSeekerService {
       if (ALLOWED_JOB_SEEKER_UPDATE_FIELDS.has(key) && value !== undefined) {
         filteredDto[key] = value;
       }
+    }
+    // Owner, 21 Dec 2026: up to 3 preferred work areas, saved under their names in our Area list.
+    if ('preferredLocalities' in filteredDto) {
+      filteredDto.preferredLocalities = await normalisePreferredAreas(this.prisma, filteredDto.preferredLocalities);
     }
     // Numbers are compared and saved as +91 and 10 digits, so "9876543210" for a
     // saved "+919876543210" is no change (and needs no OTP).

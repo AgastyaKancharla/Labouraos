@@ -30,7 +30,9 @@ export interface PlaceChosen {
 /** "Find the business on Google" (owner approved, 20 Dec 2026): one session token covers the typing and the pick. */
 export function placesApi(api: ApiClient) {
   return {
-    autocomplete: (text: string, sessionToken: string) => api.post<PlaceSuggestions>('/maps-link/places/autocomplete', { text, sessionToken }),
+    /** `area` (owner, 21 Dec 2026): localities and neighbourhoods for the job seeker's area boxes, not shops. */
+    autocomplete: (text: string, sessionToken: string, kind?: 'business' | 'area') =>
+      api.post<PlaceSuggestions>('/maps-link/places/autocomplete', { text, sessionToken, ...(kind === 'area' ? { kind } : {}) }),
     details: (placeId: string, sessionToken: string) => api.post<PlaceChosen>('/maps-link/places/details', { placeId, sessionToken }),
   };
 }

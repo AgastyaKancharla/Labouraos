@@ -1583,11 +1583,11 @@ field replaces the older one; a matching edit clears it. Under 18 → `422 UNDER
 
 `values` use the registration body's names (§5); dates `YYYY-MM-DD`, money in paise:
 - **job_seeker:** `name`, `dateOfBirth`, `gender`, `messageLanguage`, `locality`, `pincode`, `latitude`, `longitude`,
-  `travelDistanceKm`, `trades` (`[{ trade, yearsExperience }]`, primary first), `availableFrom`, `minSalary`, `maxSalary`,
+  `travelDistanceKm`, `preferredLocalities` (up to 3 area names from the Area list, owner 21 Dec 2026; matching measures the travel distance from his home or any of them), `trades` (`[{ trade, yearsExperience }]`, primary first), `availableFrom`, `minSalary`, `maxSalary`,
   `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` never lock (7 Dec 2026):
   after an ID check passed or is waiting, a value that differs from the ID check waits for the team (`pending`, above).
   Only `minSalary`, `maxSalary`, `salaryPeriod` and `availableFrom` lock `paid` once the ₹499 is paid; `trades`,
-  `travelDistanceKm`, `shiftPreference`, `jobType`, `locality`, `pincode`, `latitude`, `longitude` stay editable after
+  `travelDistanceKm`, `shiftPreference`, `jobType`, `locality`, `pincode`, `latitude`, `longitude`, `preferredLocalities` stay editable after
   payment. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
   always change. A date of birth under 18 → `422 UNDER_18`. New trades or salary before payment work the guarantee
   floor out again.
