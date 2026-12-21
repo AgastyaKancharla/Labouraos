@@ -1782,7 +1782,14 @@ the last 100 of each source. **No-bypass:** `businessName`, `address` and the pi
 was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
 `interviewType` (interview entries): `'in_person' | 'phone' | null` (§7.1, 7 Dec 2026).
 `hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
-the slot ended (his agent gives a new time).
+the slot ended (his agent gives a new time). `offeredSalaryPaise` (21 Dec 2026, `interview_done` selected): the
+job's lowest offered monthly salary when the business recorded less than it at "Selected" (else null); our team
+checks it (flag `selected_salary_below_offer`).
+
+**Interview result page (`GET /interviews/result/:token`, 21 Dec 2026):** also `legalMinimumPaise` (the legal
+minimum a month for the vacancy's trade and the business's zone) and `offeredSalaryFromPaise` (the vacancy's lowest
+offer as a month). `POST /interviews/result/:token` with `result: 'selected'` and a salary below `legalMinimumPaise`
+needs `ownerToldMinimumWage: true`, else 400 `MINIMUM_WAGE_TICK_REQUIRED` (before the code is used up).
 
 ### `POST /me/profiles/:profileId/interviews/:interviewId/reply` (job seeker)
 Body `{ answer: 'yes'|'no', reason?, confirmHit? }`. The same service and rules as the offer link (P03):

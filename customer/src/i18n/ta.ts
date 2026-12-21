@@ -17,6 +17,7 @@ import { wizbizTa } from './wizbiz.ta';
 import { dec7jsTa } from './dec7js.ta';
 import { bpTa } from './bp.ta';
 import { contactusTa } from './contactus.ta';
+import { dec21bizTa } from './dec21biz.ta';
 import { appchatTa } from './appchat.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
@@ -39,6 +40,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec7jsTa,
   ...bpTa,
   ...contactusTa,
+  ...dec21bizTa,
   ...appchatTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',

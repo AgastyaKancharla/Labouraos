@@ -293,9 +293,16 @@ describe('Phase 15 gate end-to-end proof', () => {
     const otpResponse = await request(server).post(`/interviews/result/${resultToken}/otp`).send({}).expect(201);
     const otpCode = (otp.getProvider() as MockOtpProvider).getCode(otpResponse.body.requestId)!;
     const joiningDate = new Date(slotStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const resultResponse = await request(server).post(`/interviews/result/${resultToken}`).send({
+    // 21 Dec 2026: ₹16,000 is below the legal minimum for this trade: refused without the owner's tick, and the
+    // refusal comes before his code is used up (the same code then records the result).
+    const untold = await request(server).post(`/interviews/result/${resultToken}`).send({
       otpRequestId: otpResponse.body.requestId, otpCode, result: 'selected',
       selectedSalaryPaise: 1600000, selectedJoiningDate: joiningDate.toISOString(),
+    }).expect(400);
+    expect(untold.body.code).toBe('MINIMUM_WAGE_TICK_REQUIRED');
+    const resultResponse = await request(server).post(`/interviews/result/${resultToken}`).send({
+      otpRequestId: otpResponse.body.requestId, otpCode, result: 'selected',
+      selectedSalaryPaise: 1600000, selectedJoiningDate: joiningDate.toISOString(), ownerToldMinimumWage: true,
     }).expect(201);
     expect(JSON.stringify(resultResponse.body)).not.toContain(candidates[0].phone);
     const placement = resultResponse.body.placement as { id: string; status: string; agreedSalary: number; placementFee: number; gstAmount: number; feePercentAtCreation: number; gstPercentAtCreation: number; payment: { id: string; gatewayReference: string; amount: number; upiReference?: string } };

@@ -418,6 +418,10 @@ export interface OwnerResultDetails {
   /** No longer shown (12 Dec 2026). */
   resultOverdue?: boolean;
   vacancySalaryMinPaise: number | null;
+  /** 21 Dec 2026: the legal minimum (a month) for this work; "Selected" below it needs the owner's tick. */
+  legalMinimumPaise?: number | null;
+  /** 21 Dec 2026: the vacancy's lowest offer as a month. */
+  offeredSalaryFromPaise?: number | null;
   maskedPhone: string;
   awaitingResult: boolean;
   reasons: string[];
@@ -450,7 +454,7 @@ export const interviewApi = {
   sendOwnerOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/interviews/result/${enc(token)}/otp`, channel ? { channel } : {}, PUBLIC),
   submitOwnerResult: (
     token: string,
-    body: { otpRequestId: string; otpCode: string; result: OwnerResult; resultReason?: string; selectedSalaryPaise?: number; selectedJoiningDate?: string },
+    body: { otpRequestId: string; otpCode: string; result: OwnerResult; resultReason?: string; selectedSalaryPaise?: number; selectedJoiningDate?: string; ownerToldMinimumWage?: boolean },
   ) => api.post<OwnerResultResponse>(`/interviews/result/${enc(token)}`, body, PUBLIC),
   offerCheck: (token: string) => api.get<OfferCheckDetails>(`/interviews/check/${enc(token)}`, PUBLIC),
   answerOfferCheck: (token: string, answer: 'yes' | 'no', shopAnswer?: 'yes' | 'no') =>

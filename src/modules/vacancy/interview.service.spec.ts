@@ -22,6 +22,7 @@ describe('InterviewService booking', () => {
     messageLog: { findMany: Mock };
     reviewFlag: { findFirst: Mock };
     businessBranch: { findUnique: Mock };
+    trade: { findFirst: Mock };
     $transaction: Mock;
   };
   const now = new Date('2026-11-06T09:00:00.000Z');
@@ -96,6 +97,7 @@ describe('InterviewService booking', () => {
       messageLog: { findMany: jest.fn().mockResolvedValue([{ channel: 'sms' }, { channel: 'whatsapp' }]) },
       reviewFlag: { findFirst: jest.fn().mockResolvedValue(null) },
       businessBranch: { findUnique: jest.fn().mockResolvedValue(null) },
+      trade: { findFirst: jest.fn().mockResolvedValue({ minimumWageLevel: 'skilled' }) },
       $transaction: jest.fn().mockImplementation((callback: (client: TxMock) => unknown) => callback(tx)),
     };
     messaging = withSendingRules({ send: jest.fn().mockImplementation(({ channel }) => Promise.resolve({ id: `msg-${channel}`, status: 'sent' })) });
@@ -120,6 +122,11 @@ describe('InterviewService booking', () => {
       { current: jest.fn().mockResolvedValue({
         offerReplyHours: 48, interviewResultCloseHours: 48,
         interviewResultEscalateHours: 24,
+        // Legal minimum wage (paise a month) for the selected-salary check: ₹12,000 for skilled work in Zone 1 here.
+        salaryDaysPerMonth: 26,
+        legalMinimumWageUnskilledPaise: 1000000, legalMinimumWageSemiSkilledPaise: 1100000, legalMinimumWageSkilledPaise: 1200000, legalMinimumWageHighlySkilledPaise: 1300000,
+        legalMinimumWageZone2UnskilledPaise: 900000, legalMinimumWageZone2SemiSkilledPaise: 1000000, legalMinimumWageZone2SkilledPaise: 1100000, legalMinimumWageZone2HighlySkilledPaise: 1200000,
+        legalMinimumWageZone3UnskilledPaise: 800000, legalMinimumWageZone3SemiSkilledPaise: 900000, legalMinimumWageZone3SkilledPaise: 1000000, legalMinimumWageZone3HighlySkilledPaise: 1100000,
       }) } as never,
       { now: () => now } as never,
       linkService as never,
@@ -663,6 +670,83 @@ describe('InterviewService booking', () => {
         kind: 'interview_result_mismatch', subjectId: 'interview-id', raisedForStaffId: 'field-1',
         details: expect.objectContaining({ ownerResult: 'not_selected', candidateAnswer: 'offered_yes' }),
       }));
+    });
+  });
+
+  describe('21 Dec 2026: the salary given at "Selected" (business scenario test)', () => {
+    const auditLog = () => (service as unknown as { auditService: { log: jest.Mock } }).auditService.log;
+    const select = (salary: number, extra: Record<string, unknown> = {}) => service.submitOwnerResult('single-use-token', {
+      otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected', selectedSalaryPaise: salary, selectedJoiningDate: '2026-11-20', ...extra,
+    });
+
+    it('below the legal minimum for the trade and zone without the owner\'s tick: refused before his code is used up, nothing recorded', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      const error = await select(800000).catch((e: BadRequestException) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code: 'MINIMUM_WAGE_TICK_REQUIRED', legalMinimumPaise: 1200000, selectedSalaryPaise: 800000 });
+      expect(linkService.verifyInterviewOwnerOtp).not.toHaveBeenCalled();
+      expect(tx.interview.updateMany).not.toHaveBeenCalled();
+      expect(placements.createAwaitingPaymentFromInterview).not.toHaveBeenCalled();
+      // "yes" or 1 is not a tick.
+      await expect(select(800000, { ownerToldMinimumWage: 'yes' })).rejects.toThrow('legal minimum');
+    });
+
+    it('with the tick it is recorded as given (the fee path is unchanged) and the audit row keeps the tick; below the offer it is flagged', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await select(800000, { ownerToldMinimumWage: true });
+      expect(placements.createAwaitingPaymentFromInterview).toHaveBeenCalledWith('interview-id', now);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ selectedSalaryPaise: 800000 }) }));
+      expect(auditLog()).toHaveBeenCalledWith(expect.objectContaining({
+        after: expect.objectContaining({ selectedSalaryPaise: 800000, belowLegalMinimum: true, ownerToldMinimumWage: true, legalMinimumPaise: 1200000, offeredSalaryFromPaise: 1600000, belowOffer: true }),
+      }));
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'selected_salary_below_offer', subjectType: 'interview', subjectId: 'interview-id', raisedForStaffId: 'field-1',
+        details: expect.objectContaining({ selectedSalaryPaise: 800000, offeredSalaryFromPaise: 1600000, belowLegalMinimum: true, placementId: 'placement-id', resultSource: 'owner_link' }),
+      }));
+    });
+
+    it('above the legal minimum but below the vacancy\'s own lowest offer: recorded, never blocked, flagged for the business\'s agent and Team Lead', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      const result = await select(1300000);
+      expect(result).toMatchObject({ status: 'completed', result: 'selected' });
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'selected_salary_below_offer', details: expect.objectContaining({ selectedSalaryPaise: 1300000, offeredSalaryFromPaise: 1600000, belowLegalMinimum: false }),
+      }));
+    });
+
+    it('at or above the offer: no flag and no tick needed', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await select(1600000);
+      expect(reviewFlags.raise).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'selected_salary_below_offer' }));
+    });
+
+    it('a daily-wage vacancy is compared as a month (the daily wage times the days a month), and the zone of the business counts', async () => {
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), vacancy: { ...vacancy, salaryMinPaise: 60000, salaryPeriod: 'daily' }, business: { ...confirmedInterview().business, minimumWageZone: 3 } });
+      // ₹600 a day × 26 = ₹15,600 a month; Zone 3 skilled minimum here is ₹10,000.
+      await select(1000000);
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'selected_salary_below_offer', details: expect.objectContaining({ offeredSalaryFromPaise: 1560000, legalMinimumPaise: 1000000, belowLegalMinimum: false }),
+      }));
+    });
+
+    it('Not selected and Did not come are not checked', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', { otpRequestId: 'otp-request-id', otpCode: '123456', result: 'not_selected', resultReason: 'skills' });
+      expect(prisma.trade.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('the result page (P05 and the app) gets the legal minimum and the lowest offer as monthly figures', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      linkService.validateInterviewActionToken.mockResolvedValue({ interviewId: 'interview-id', phone: '+911234567890' });
+      const details = await service.ownerResultDetails('single-use-token');
+      expect(details).toMatchObject({ legalMinimumPaise: 1200000, offeredSalaryFromPaise: 1600000, vacancySalaryMinPaise: 1600000 });
+    });
+
+    it('assertSelectedSalaryAllowed (the field agent\'s and the call agent\'s paths) refuses the same way', async () => {
+      const iv = confirmedInterview();
+      await expect(service.assertSelectedSalaryAllowed(iv as never, { result: 'selected', selectedSalaryPaise: 800000 })).rejects.toThrow('legal minimum');
+      await expect(service.assertSelectedSalaryAllowed(iv as never, { result: 'selected', selectedSalaryPaise: 800000, ownerToldMinimumWage: true })).resolves.toMatchObject({ belowLegalMinimum: true, belowOffer: true });
+      await expect(service.assertSelectedSalaryAllowed(iv as never, { result: 'not_selected' })).resolves.toBeNull();
     });
   });
 

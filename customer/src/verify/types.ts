@@ -224,6 +224,10 @@ export interface InterviewResultDetails {
   slotEndsAt: string;
   resultDueAt: string | null;
   vacancySalaryMinPaise: number | null;
+  /** 21 Dec 2026: the legal minimum (a month) for this work; "Selected" below it needs the owner's tick. Absent on an older server. */
+  legalMinimumPaise?: number | null;
+  /** 21 Dec 2026: the vacancy's lowest offer as a month; "Selected" below it is checked by our team. Absent on an older server. */
+  offeredSalaryFromPaise?: number | null;
   maskedPhone: string;
   awaitingResult: boolean;
   reasons: string[];
@@ -235,6 +239,8 @@ export interface InterviewResultInput {
   resultReason?: string;
   selectedSalaryPaise?: number;
   selectedJoiningDate?: string;
+  /** Selected below the legal minimum wage: the owner ticked that he knows it (21 Dec 2026). */
+  ownerToldMinimumWage?: boolean;
 }
 
 export interface SignedAgreement {

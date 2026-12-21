@@ -29,6 +29,8 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
   const [salary, setSalary] = useState('');
   const [joining, setJoining] = useState('');
   const [reason, setReason] = useState('');
+  // 21 Dec 2026: a salary below the legal minimum wage is refused without this tick (as on the vacancy form).
+  const [ownerTold, setOwnerTold] = useState(false);
   const [via, setVia] = useState<'code' | 'call'>('code');
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
@@ -41,7 +43,7 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
     if (decision === 'selected') {
       const rupees = Number.parseInt(salary, 10);
       if (!Number.isFinite(rupees) || rupees <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(joining)) return null;
-      return { decision, salaryPaise: rupees * PAISE_PER_RUPEE, joiningDate: joining };
+      return { decision, salaryPaise: rupees * PAISE_PER_RUPEE, joiningDate: joining, ...(ownerTold ? { ownerToldMinimumWage: true } : {}) };
     }
     if (decision === 'not_selected') return reason ? { decision, reason } : null;
     if (decision === 'candidate_no_show') return { decision };
@@ -104,6 +106,9 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
             <label className="lbl">
               {t('mm.result.joining')}
               <input className="inp" type="date" value={joining} onChange={(e) => changed(setJoining)(e.target.value)} />
+            </label>
+            <label style={{ display: 'block' }}>
+              <input type="checkbox" checked={ownerTold} onChange={(e) => setOwnerTold(e.target.checked)} /> I told the owner the legal minimum wage (only if the salary is below it)
             </label>
           </>
         )}

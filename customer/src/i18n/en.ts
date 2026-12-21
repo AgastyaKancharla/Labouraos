@@ -27,6 +27,7 @@ import { wizbizEn } from './wizbiz.en';
 import { dec7jsEn } from './dec7js.en';
 import { bpEn } from './bp.en';
 import { contactusEn } from './contactus.en';
+import { dec21bizEn } from './dec21biz.en';
 import { appchatEn } from './appchat.en';
 
 export const en = {
@@ -51,6 +52,7 @@ export const en = {
   ...dec7jsEn,
   ...bpEn,
   ...contactusEn,
+  ...dec21bizEn,
   ...appchatEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',

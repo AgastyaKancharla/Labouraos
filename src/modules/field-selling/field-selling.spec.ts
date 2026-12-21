@@ -284,7 +284,11 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
 
     // Selected now: the owner confirms salary and joining date on his own phone by OTP.
     const joiningDate = istDateKey(clock.now(), 5);
-    const decisionBody = { decision: 'selected', salaryPaise: 1700000, joiningDate };
+    // ₹17,000 for an Electrician is below the legal minimum (21 Dec 2026): no code goes until the owner was told (tick).
+    const untold = await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)
+      .send({ decision: 'selected', salaryPaise: 1700000, joiningDate }).expect(400);
+    expect(untold.body.code).toBe('MINIMUM_WAGE_TICK_REQUIRED');
+    const decisionBody = { decision: 'selected', salaryPaise: 1700000, joiningDate, ownerToldMinimumWage: true };
     await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)
       .send({ ...decisionBody, joiningDate: istDateKey(clock.now(), -1) }).expect(400);
     const otpSent = await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)

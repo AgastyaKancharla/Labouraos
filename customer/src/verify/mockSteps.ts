@@ -28,7 +28,7 @@ export function onMockProfileLookup(lookup: ProfileLookup): void {
 }
 
 /** 26 Nov: the pretend interview a result belongs to (the business Home card), and its answer. */
-export interface MockInterview { id: string; candidateFirstName: string; businessName: string; job: string; startsAt: string; endsAt: string; salaryMinPaise: number | null }
+export interface MockInterview { id: string; candidateFirstName: string; businessName: string; job: string; startsAt: string; endsAt: string; salaryMinPaise: number | null; legalMinimumPaise?: number | null }
 type InterviewLookup = (interviewId: string) => MockInterview | null;
 type InterviewResultListener = (interviewId: string, result: string, reason: string | null) => void;
 let interviewLookup: InterviewLookup | null = null;
@@ -327,7 +327,8 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
         if (!iv) throw new ApiError({ status: 400, messages: ['Invalid interview link token'] });
         return {
           candidateFirstName: iv.candidateFirstName, businessName: iv.businessName, job: iv.job, slotStartsAt: iv.startsAt, slotEndsAt: iv.endsAt,
-          resultDueAt: null, vacancySalaryMinPaise: iv.salaryMinPaise, maskedPhone: '******4321', awaitingResult: true,
+          resultDueAt: null, vacancySalaryMinPaise: iv.salaryMinPaise, legalMinimumPaise: iv.legalMinimumPaise ?? null, offeredSalaryFromPaise: iv.salaryMinPaise,
+          maskedPhone: '******4321', awaitingResult: true,
           reasons: ['skills', 'experience', 'communication', 'salary_expectation', 'not_suitable', 'other'],
         };
       }),
@@ -343,6 +344,11 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
     submitInterviewResult: (token, _r, code, input) =>
       wait(() => {
         if (!/^\d{6}$/.test(code)) throw new ApiError({ status: 400, messages: ['The code is not right'] });
+        // 21 Dec 2026: the server refuses "Selected" below the legal minimum without the owner's tick.
+        const legalMinimum = interviewLookup?.(interviewOf(token))?.legalMinimumPaise ?? null;
+        if (input.result === 'selected' && legalMinimum && (input.selectedSalaryPaise ?? 0) < legalMinimum && input.ownerToldMinimumWage !== true) {
+          throw new ApiError({ status: 400, messages: ['This salary is below the legal minimum wage'], body: { statusCode: 400, code: 'MINIMUM_WAGE_TICK_REQUIRED', message: 'This salary is below the legal minimum wage' } });
+        }
         interviewResultListener?.(interviewOf(token), input.result, input.resultReason ?? null);
         return { ok: true };
       }),

@@ -41,6 +41,27 @@ describe('P05-InterviewResult', () => {
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 
+  it('21 Dec 2026: "selected" below the legal minimum shows the warning and needs the tick, then sends it', async () => {
+    const api = mockApi({
+      'GET /interviews/result/rtok': { ...details, legalMinimumPaise: 2800000, offeredSalaryFromPaise: 1600000 },
+      'POST /interviews/result/rtok/otp': { requestId: 'rreq', phone: '******8812' },
+      'POST /interviews/result/rtok': { status: 'completed', result: 'selected', placement: { payment: { upiReference: 'PAY-9-ab', payPageToken: 'PPT-9' } } },
+    });
+    const { container } = render();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Selected' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Monthly salary you'll pay/ }), '16000');
+    await userEvent.type(container.querySelector('input[type="date"]') as HTMLInputElement, '2026-11-16');
+    expect(screen.getByText(/below the legal minimum wage for this work, about ₹28,000 a month/)).toBeInTheDocument();
+    await typeCode();
+    const submit = screen.getByRole('button', { name: 'Submit result' });
+    expect(submit).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: /I understand this salary is below the legal minimum wage/ }));
+    await userEvent.click(submit);
+    expect(api.calls('POST /interviews/result/rtok')[0]!.body).toEqual({
+      otpRequestId: 'rreq', otpCode: '441072', result: 'selected', selectedSalaryPaise: 1600000, selectedJoiningDate: '2026-11-16', ownerToldMinimumWage: true,
+    });
+  });
+
   it('records "not selected" with a reason from the list', async () => {
     const api = mockApi({
       'GET /interviews/result/rtok': details,

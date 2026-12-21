@@ -17,6 +17,7 @@ import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
 import { contactusHi } from './contactus.hi';
+import { dec21bizHi } from './dec21biz.hi';
 import { appchatHi } from './appchat.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
@@ -39,6 +40,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec7jsHi,
   ...bpHi,
   ...contactusHi,
+  ...dec21bizHi,
   ...appchatHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',

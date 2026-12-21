@@ -17,6 +17,7 @@ import { wizbizMl } from './wizbiz.ml';
 import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
 import { contactusMl } from './contactus.ml';
+import { dec21bizMl } from './dec21biz.ml';
 import { appchatMl } from './appchat.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
@@ -39,6 +40,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec7jsMl,
   ...bpMl,
   ...contactusMl,
+  ...dec21bizMl,
   ...appchatMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
