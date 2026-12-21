@@ -13,6 +13,7 @@ import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { LeadCallActor, LeadCallService } from './lead-call.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { shownNumber } from '../../common/phone/shown-number';
+import { pendingOutcomeCalls } from '../contact-outcome/pending-outcome';
 
 /** The 10 digits of a stored calling phone (same rule as the TELECMI_AGENTS map). */
 const tenDigits = (phone: string): string => phone.replace(/\D/g, '').slice(-10);
@@ -142,6 +143,9 @@ export class CallTabService {
         select: { id: true, phone: true, callerName: true, createdAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
       }),
     ]);
+    // Owner, 21 Dec 2026: answered calls that still owe an outcome get an "Add outcome" button in the history, so an agent who
+    // missed the outcome box can save it later (the same rule as the next-call block, so the button clears the block).
+    const owed = new Set((await pendingOutcomeCalls(this.prisma, [actor.id])).map((c) => c.callRecordId));
     const ids = (type: string) => [...new Set(rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId as string))];
     const pick = async (model: 'jobSeeker' | 'business' | 'referral', type: string) => {
       const found = ids(type);
@@ -202,6 +206,7 @@ export class CallTabService {
         canRegister: noRecord && kept && !found,
         // Owner, 16 Dec 2026: a ▶ Play button on every recorded call in the agent's own history.
         hasRecording: Boolean(r.recordingStoragePath) && !r.recordingDeletedAt,
+        needsOutcome: owed.has(r.id),
       };
     }));
     const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();

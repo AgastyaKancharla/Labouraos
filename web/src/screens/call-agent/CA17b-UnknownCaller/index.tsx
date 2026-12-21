@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
@@ -13,6 +13,7 @@ import { usePhone } from '../../../phone/PhoneProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useIncoming } from '../_lib/api';
 import { stopwatch, whenShort } from '../_lib/format';
+import { outcomeOwedBy } from '../_lib/useCallActions';
 
 type CallBackResult =
   | { known: true; subjectType: 'job_seeker' | 'business' | 'referral'; subjectId: string }
@@ -42,7 +43,13 @@ export default function UnknownCaller() {
   );
   const number = c?.phone ?? c?.maskedPhone ?? '';
 
-  const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('ca.unk.callFailed'));
+  const navigate = useNavigate();
+  const fail = (e: unknown) => {
+    toast.error(isApiError(e) ? e.message : t('ca.unk.callFailed'));
+    // 21 Dec 2026: blocked because the last answered call has no outcome: open that call's outcome box.
+    const owed = outcomeOwedBy(e);
+    if (owed) navigate(to('CA05-OnCall', { id: owed }));
+  };
   const placeKnown = useMutation({
     mutationFn: (v: { subjectType: string; subjectId: string }) =>
       api.post('/calls', { subjectType: v.subjectType, subjectId: v.subjectId, purpose: 'general' }),

@@ -27,6 +27,8 @@ export const callTabEn = {
   'call.recent.emptyFilter': 'No calls of this kind in the last 14 days.',
   'call.recent.missed': 'Missed',
   'call.recent.register': 'Register',
+  'call.recent.addOutcome': 'Add outcome',
+  'call.recent.addOutcomeHint': 'This answered call has no outcome yet. Save it to keep calling.',
   'call.filter.label': 'Show',
   'call.filter.all': 'All',
   'call.filter.dialled': 'Dialled',
