@@ -61,8 +61,8 @@ describe('the in-call buttons', () => {
     expect(ceo).toContain('partner');
     expect(ceo).not.toContain('note');
     expect(ceo).toContain('find');
-    // The CEO never calls (15 Dec 2026): he has no Call tab, so no "Back to call" button either.
-    expect(ceo).not.toContain('back');
+    // 21 Dec 2026 (owner): the CEO has the Call tab now, so "Back to call" is offered to him too.
+    expect(ceo).toContain('back');
   });
 
   it('no link holds a run of 10 digits or a prefill reference, whoever is on the line', () => {
