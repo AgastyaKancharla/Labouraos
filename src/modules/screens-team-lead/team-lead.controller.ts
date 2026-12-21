@@ -97,7 +97,9 @@ export class TeamLeadController {
   @Get('agents/:id')
   @RequireRoles('team_lead')
   async agent(@Req() req: Authed, @Param('id') id: string) {
-    const [withPhoto] = await this.photos.withStaffPhotos([await this.screens.agent(this.actor(req), id)]);
+    // Team Lead redesign (21 Dec 2026): the agent page also says what he holds right now (`openWork`, counts only).
+    const [detail, openWork] = await Promise.all([this.screens.agent(this.actor(req), id), this.todayBoard.openWork(this.actor(req), id)]);
+    const [withPhoto] = await this.photos.withStaffPhotos([{ ...detail, openWork }]);
     return withPhoto;
   }
 

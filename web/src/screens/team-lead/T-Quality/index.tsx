@@ -204,9 +204,10 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
   const today = istDateKey(now);
   const [preset, setPreset] = useState<'week' | 'last_week' | 'month' | 'custom'>('week');
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: today, to: today });
-  const [agentId, setAgentId] = useState<string | null>(null);
-  const [callId, setCallId] = useState<string | null>(null);
   const [params] = useSearchParams();
+  // Team Lead redesign (21 Dec 2026): "Audit this call" on an agent's page opens here on that agent and call (?agent=&call=).
+  const [agentId, setAgentId] = useState<string | null>(params.get('agent'));
+  const [callId, setCallId] = useState<string | null>(params.get('call'));
   const reviewParam = params.get('review');
   const [view, setView] = useState<'calls' | 'reviews' | 'by_type'>(reviewParam ? 'reviews' : 'calls');
   const openReviews = useOpenReviewCount();
@@ -417,7 +418,7 @@ export function CallPanel({ base, flagGoesTo, callId, onClose }: { base: string;
 }
 
 /** The recording: nothing is fetched until the Team Lead presses play; an expired link asks again on the next press. */
-function Player({ callId }: { callId: string }) {
+export function Player({ callId, label = '▶ Play the recording', compact = false }: { callId: string; label?: string; compact?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const play = useMutation({
@@ -426,7 +427,7 @@ function Player({ callId }: { callId: string }) {
     onError: (e) => setError(e instanceof ApiError ? e.message : 'The recording is not available.'),
   });
   if (error) return <p className="tl-sub">{error}</p>;
-  if (!url) return <Button variant="primary" onClick={() => play.mutate()} loading={play.isPending}>▶ Play the recording</Button>;
+  if (!url) return <Button variant={compact ? 'secondary' : 'primary'} size={compact ? 'compact' : undefined} onClick={() => play.mutate()} loading={play.isPending}>{label}</Button>;
   return <audio controls autoPlay src={url} style={{ width: '100%' }} aria-label="Call recording" onError={() => { setUrl(null); setError(null); }} />;
 }
 

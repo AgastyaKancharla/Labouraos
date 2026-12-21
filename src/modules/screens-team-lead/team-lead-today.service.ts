@@ -12,7 +12,8 @@ import { MetricsContext } from '../target/call-scorecard-metrics.service';
 import { officeMinutesBetween } from '../target/scorecard-weeks';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
 import { WhatsAppInboxService } from '../whatsapp-inbox/whatsapp-inbox.service';
-import { TeamLeadChecksService } from './team-lead-checks.service';
+import { pendingOutcomeCalls } from '../contact-outcome/pending-outcome';
+import { STUCK_STATUSES, TeamLeadChecksService } from './team-lead-checks.service';
 import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
 
 /** A chat is red on the Team Lead's screen after 5 working minutes (scorecard metric 7); the bell stays at 15. */
@@ -24,6 +25,8 @@ const NOT_LOGGED_IN_AFTER_MINUTES = 15;
 /** Idle this long: on the Act-now list. */
 const IDLE_AFTER_SECONDS = 5 * 60;
 const DAY_MS = 24 * 3600 * 1000;
+/** The same "registration not finished" statuses as the work list (`TeamLeadChecksService.work`). */
+const OPEN_REGISTRATION_STATUSES = Object.keys(STUCK_STATUSES);
 
 export type ActKind =
   | 'chat_waiting'
@@ -269,6 +272,41 @@ export class TeamLeadTodayService {
       floor,
       week,
       morningShare: share ? { ...share, stillWaiting: freeChats.length + freeMissed.length } : null,
+    };
+  }
+
+  /**
+   * What one agent of the team holds right now (the agent page's "Today" tab): chats waiting, missed calls to call
+   * back, answered calls with no outcome, follow-ups overdue and registrations not finished. Counts only.
+   */
+  async openWork(actor: Actor, staffId: string) {
+    const member = await this.screens.requireMember(actor, staffId);
+    const now = this.clock.now();
+    const [chats, missed, noOutcome, followUpsOverdue, stuck] = await Promise.all([
+      this.prisma.whatsAppConversation.findMany({ where: { status: 'open', assignedStaffId: staffId, waitingSince: { not: null } }, select: { waitingSince: true }, orderBy: { waitingSince: 'asc' }, take: 200 }),
+      this.prisma.callbackTask.findMany({ where: { status: { in: ['pending', 'assigned'] }, assignedToStaffId: staffId, firstAttemptAt: null }, select: { assignedAt: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 200 }),
+      pendingOutcomeCalls(this.prisma, [staffId]),
+      this.prisma.followUpTask.count({ where: { assignedStaffId: staffId, status: 'pending', dueAt: { lt: now } } }),
+      this.prisma.jobSeeker.count({
+        where: { OR: [{ assignedStaffId: staffId }, { assignedStaffId: null, registeredByStaffId: staffId }], status: { in: OPEN_REGISTRATION_STATUSES }, createdAt: { lte: new Date(now.getTime() - DAY_MS), gte: new Date(now.getTime() - 30 * DAY_MS) }, anonymisedAt: null },
+      }),
+    ]);
+    const { clock } = await this.scorecards.callDayBoard([staffId], { now });
+    const office = (from: Date) => Math.floor(officeMinutesBetween(from, now, clock.shiftOf(staffId), clock.off));
+    const chatMinutes = chats.map((c) => office(c.waitingSince as Date));
+    const missedMinutes = missed.map((m) => office(m.assignedAt ?? m.createdAt));
+    return {
+      staffId: member.id,
+      asOf: now.toISOString(),
+      chatsWaiting: chats.length,
+      chatsOver5: chatMinutes.filter((m) => m >= CHAT_RED_MINUTES).length,
+      oldestChatMinutes: chatMinutes.length ? Math.max(...chatMinutes) : null,
+      missedCalls: missed.length,
+      missedOver30: missedMinutes.filter((m) => m >= MISSED_CALL_RED_MINUTES).length,
+      oldestMissedMinutes: missedMinutes.length ? Math.max(...missedMinutes) : null,
+      callsWithNoOutcome: noOutcome.length,
+      followUpsOverdue,
+      registrationsNotFinished: stuck,
     };
   }
 

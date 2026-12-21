@@ -163,7 +163,9 @@ describe('Scorecard targets everywhere', () => {
       const one = await get(`/manager/agents/${ids.A1}`, 'MGR');
       expect(one.status).toBe(200);
       expect(one.body.scorecard.metrics).toHaveLength(11);
-      expect(one.body.targets).toHaveLength(11);
+      // Team Lead redesign (owner, 21 Dec 2026): the 10 metrics and points are on the scorecard card only; the page no
+      // longer repeats them as a second "Targets" table, so `targets` is empty for a call agent.
+      expect(one.body.targets).toEqual([]);
       expect(one.body.targets.find((t: { key: string }) => t.key === 'points')).toMatchObject({ target: 80, verdict: 'short' });
 
       const team = await get(`/manager/teams/${ids.TL}`, 'MGR');
@@ -189,7 +191,9 @@ describe('Scorecard targets everywhere', () => {
 
       const one = await get(`/team-lead/agents/${ids.A1}`, 'TL');
       expect(one.status).toBe(200);
-      expect(one.body.targets).toHaveLength(11);
+      // Team Lead redesign (owner, 21 Dec 2026): the 10 metrics and points are on the scorecard card only; the page no
+      // longer repeats them as a second "Targets" table, so `targets` is empty for a call agent.
+      expect(one.body.targets).toEqual([]);
       expect(one.body.scorecard.metrics).toHaveLength(11);
     });
 

@@ -149,6 +149,52 @@ describe('Team Lead today board', () => {
     expect(a1Floor.today.jobSeekerPayments).toBe(new Date(Date.now() - 60_000 + 330 * 60_000).toISOString().slice(0, 10) === istToday() ? 1 : 0);
   });
 
+  describe('one quality figure and no second targets table (audit points 11 and 12)', () => {
+    const calls: string[] = [];
+    beforeAll(async () => {
+      const call = async () => {
+        const row = await prisma.callRecord.create({ data: { code: `CL-TB-${tag}-${(n += 1)}`, provider: 'mock_telephony', providerCallId: `tb_${tag}_${n}`, direction: 'outbound', providerStatus: 'completed', answered: true, answeredAt: new Date(Date.now() - 180_000), staffId: ids.A2, agentOutcome: 'interested' } });
+        calls.push(row.id);
+        return row.id;
+      };
+      const at = new Date(Date.now() - 60_000);
+      // Shared audits: 90 clean, and 80 with a critical fail (counts as 0) = 45. An audit not shared yet (100) is not counted.
+      await prisma.callQualityScore.create({ data: { callRecordId: await call(), staffId: ids.A2, scoredByStaffId: ids.TL, checks: {}, score: 90, sharedAt: at, createdAt: at } });
+      await prisma.callQualityScore.create({ data: { callRecordId: await call(), staffId: ids.A2, scoredByStaffId: ids.TL, checks: {}, score: 80, criticalFails: ['X1'], sharedAt: at, createdAt: at } });
+      await prisma.callQualityScore.create({ data: { callRecordId: await call(), staffId: ids.A2, scoredByStaffId: ids.TL, checks: {}, score: 100, sharedAt: null, createdAt: at } });
+    });
+    afterAll(async () => {
+      await prisma.callQualityScore.deleteMany({ where: { callRecordId: { in: calls } } });
+      await prisma.callRecord.deleteMany({ where: { id: { in: calls } } });
+    });
+
+    it('the People list and the agent page show the scorecard quality figure, the same as /scorecards', async () => {
+      const cards = await get('/scorecards', 'TL');
+      const card = cards.body.agents.find((a: { staffId: string }) => a.staffId === ids.A2);
+      const scorecardQuality = card.metrics.find((m: { key: string }) => m.key === 'quality').value;
+      expect(scorecardQuality).toBe(45);
+      const list = await get('/team-lead/agents', 'TL');
+      expect(list.status).toBe(200);
+      const row = list.body.rows.find((r: { staff: { id: string } }) => r.staff.id === ids.A2);
+      // Not the old plain average of every audit ((90 + 80 + 100) / 3 = 90).
+      expect(row.callQuality).toBe(45);
+      const one = await get(`/team-lead/agents/${ids.A2}`, 'TL');
+      expect(one.status).toBe(200);
+      expect(one.body.callQuality).toBe(45);
+      // The 10 metrics are on the scorecard card; they are not repeated as a second table.
+      expect(one.body.targets).toEqual([]);
+      expect(one.body.scorecard.metrics.length).toBeGreaterThanOrEqual(10);
+      expect(list.body.rows.map((r: { staff: { id: string } }) => r.staff.id)).not.toContain(ids.B1);
+    });
+
+    it('the agent page says what the agent holds (counts only); another team’s agent is 404', async () => {
+      const one = await get(`/team-lead/agents/${ids.A1}`, 'TL');
+      expect(one.body.openWork).toMatchObject({ staffId: ids.A1, chatsWaiting: 0, missedCalls: 0, callsWithNoOutcome: 0, followUpsOverdue: 0, registrationsNotFinished: 0 });
+      expect(JSON.stringify(one.body.openWork)).not.toMatch(/₹|paise|phone/i);
+      expect((await get(`/team-lead/agents/${ids.B1}`, 'TL')).status).toBe(404);
+    });
+  });
+
   describe('on a fixed clock (Tuesday 11:00 IST, shift 09:30 to 18:30)', () => {
     let late: { id: string };
     let fresh: { id: string };
@@ -207,6 +253,12 @@ describe('Team Lead today board', () => {
       expect(login).toMatchObject({ kind: 'agent_not_logged_in', tone: 'red', minutes: 90 });
       // Another team's chat and missed call are in no count of this Team Lead.
       expect(JSON.stringify(res.body)).not.toContain('Other Team Chat');
+    });
+
+    it('the agent page counts what he holds with the same 5 and 30 minute rules', async () => {
+      const a2 = await get(`/team-lead/agents/${ids.A2}`, 'TL');
+      expect(a2.status).toBe(200);
+      expect(a2.body.openWork).toMatchObject({ chatsWaiting: 1, chatsOver5: 1, oldestChatMinutes: 90, missedCalls: 2, missedOver30: 1, oldestMissedMinutes: 35 });
     });
 
     it('the WhatsApp overview counts chats waiting 5 working minutes (the bell stays at 15)', async () => {
