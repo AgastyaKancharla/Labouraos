@@ -1,0 +1,4 @@
+.sps { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.sps-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 4px; }
+.sps-open { white-space: nowrap; }
+.sps-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 4px; }

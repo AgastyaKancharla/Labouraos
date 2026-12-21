@@ -45,6 +45,8 @@ export const whatsappEn = {
   'wa.sendTemplate': 'Send template',
   'wa.quick': 'Quick actions',
   'wa.callNow': 'Call now',
+  // 21 Dec 2026 (same person): the Call button in the chat header.
+  'wa.callHeader': 'Call',
   'wa.callNeedsRecord': 'Register them first to call from here (ask for their details in the chat).',
   'wa.calling': 'Calling: your phone rings first',
   'wa.registerNote': 'The form opens with what we know. Ask them to read out their number on the call (it is {phone} here).',

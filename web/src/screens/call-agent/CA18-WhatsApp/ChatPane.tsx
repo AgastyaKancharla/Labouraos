@@ -23,6 +23,7 @@ import { ChatSearch } from './ChatSearch';
 import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
 import { FLASH_MS, fetchAround } from './replySearch';
 import { OutcomeChips } from './OutcomeChips';
+import { SamePersonHeader } from './SamePersonHeader';
 import { LabelToggles, QuickReplyBar, composerAfterPick, slashMatches, useQuickReplies, type QuickReply } from './QuickReplies';
 import { dayLabel, googleMapsUrl, last4, windowEndText } from './helpers';
 
@@ -452,6 +453,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
             <LabelToggles conversationId={c.id} labels={c.labels} canLabel={c.canLabel} />
           </div>
+          <SamePersonHeader thread={c} senior={senior} />
         </div>
         {c.canTake && (
           <Button variant="primary" className="lb-ca-small" loading={take.isPending} onClick={() => take.mutate({}, { onSuccess: () => toast.success(t('wa.taken')), onError: fail })}>
