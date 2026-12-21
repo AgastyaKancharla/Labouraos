@@ -8,7 +8,7 @@ import { liveLabel } from './format';
  * cache key as the Team Lead console, so there is one source of truth for who is doing what.
  */
 export interface LiveRow {
-  staff: { id: string; code: string; name: string; role: string };
+  staff: { id: string; code: string; name: string; role: string; /** Work queue (21 Dec 2026), call agents only. */ workQueue?: string | null };
   status: string;
   since: string | null;
   loginAt: string | null;

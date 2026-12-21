@@ -1,3 +1,4 @@
+import { QueueChip, queueText } from '../../shared/QueueChip';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
@@ -35,6 +36,7 @@ export default function ManagerAttendanceLive() {
 
   const columns: Column<LiveRow>[] = [
     { key: 'staff', header: 'Staff', cell: (r) => <b>{r.staff.name}</b>, filter: 'text', filterValue: (r) => `${r.staff.name} ${r.staff.code}`, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
+    { key: 'queue', header: 'Queue', cell: (r) => <QueueChip queue={r.staff.workQueue} label={false} />, filter: 'select', filterValue: (r) => queueText(r.staff.workQueue), csv: (r) => queueText(r.staff.workQueue) },
     {
       key: 'team',
       header: 'Team',

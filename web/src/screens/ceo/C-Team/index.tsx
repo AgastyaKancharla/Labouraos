@@ -20,6 +20,7 @@ import { NewTempPasswordButton, SetCallingPhoneButton, ReactivateButton, ResetSi
 import { useT } from '../../../i18n/I18nProvider';
 import { roleLabel } from '../_kit/format';
 import { TeamTabs } from '../_kit/tabs';
+import { QUEUE_HELP, QUEUE_LABELS, QueueChip, WORK_QUEUES, type WorkQueue } from '../../shared/QueueChip';
 import { RowMenu } from '../../../components/RowMenu';
 import '../_kit/ceo.css';
 
@@ -54,6 +55,8 @@ export interface TeamRow {
   ownerAccount?: boolean;
   /** Call agent lane (owner decision 12 Dec 2026): 'supply' | 'matchmaker'; null or missing = all lists. */
   callLane?: 'supply' | 'matchmaker' | null;
+  /** Work queue (owner decision 21 Dec 2026): call agents only; null for everyone else. */
+  workQueue?: WorkQueue | null;
 }
 /** "8 staff accounts · 1 deactivated (also listed)": the footer counts what the table shows (export check 5 Dec). */
 export function staffAccountsText(d: { totals: { accounts: number }; rows: { state: string }[] }): string {
@@ -173,7 +176,7 @@ export default function Team() {
       csv: (r) => r.name,
     },
     { key: 'code', header: 'Staff code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code, hideOnPhone: true },
-    { key: 'role', header: 'Role', cell: (r) => (r.role === 'ceo' ? (r.title ? TITLE_LABEL[r.title] ?? 'CEO-level' : 'CEO-level') : roleLabel(r.role)), filter: 'select', filterValue: (r) => roleLabel(r.role), sortValue: (r) => r.role, csv: (r) => roleLabel(r.role) },
+    { key: 'role', header: 'Role', cell: (r) => (r.role === 'ceo' ? (r.title ? TITLE_LABEL[r.title] ?? 'CEO-level' : 'CEO-level') : <>{roleLabel(r.role)}{r.role === 'call_agent' && r.workQueue ? <> <QueueChip queue={r.workQueue} label={false} /></> : null}</>), filter: 'select', filterValue: (r) => roleLabel(r.role), sortValue: (r) => r.role, csv: (r) => roleLabel(r.role) },
     { key: 'team', header: 'Team', cell: (r) => r.team ?? (r.role === 'ceo' ? 'All' : '—'), filter: 'select', filterValue: (r) => r.team ?? '', csv: (r) => r.team, hideOnPhone: true },
     {
       key: 'reportsTo',
@@ -201,10 +204,11 @@ export default function Team() {
         const canTitle = r.role === 'ceo' && active;
         const canOwner = isAgentRole(r.role) && active;
         const canLane = r.role === 'call_agent' && active;
+        const canQueue = r.role === 'call_agent' && active;
         const canLanguages = languages.loaded && active;
         const canPhoto = r.state === 'active' && r.role !== 'ceo' && !r.photoRetakeRequested;
         const canJoined = r.role !== 'ceo';
-        const hasEdit = canMove || canTitle || canOwner || canLane || canLanguages || canPhoto || canJoined;
+        const hasEdit = canMove || canTitle || canOwner || canLane || canQueue || canLanguages || canPhoto || canJoined;
         return (
           <div className="ceo-actions" onClick={(e) => e.stopPropagation()}>
             {hasEdit && (
@@ -244,6 +248,17 @@ export default function Team() {
                     confirmLabel={r.ownerAccount ? 'Clear owner account' : 'Mark as owner account'}
                     run={() => api.put(`/staff/${r.id}/owner-account`, { ownerAccount: !r.ownerAccount })}
                     success={r.ownerAccount ? `${r.name} is a normal agent again` : `${r.name} is now an owner account`}
+                  />
+                )}
+                {canQueue && (
+                  <ActionButton
+                    label="Work queue"
+                    title={`Work queue · ${r.name}`}
+                    description={`Which incoming work ${r.name} gets. ${WORK_QUEUES.map((q) => `${QUEUE_LABELS[q]}: ${QUEUE_HELP[q]}`).join(' ')} It works at once: chats and missed calls given to them and not touched yet go back to the pile.`}
+                    choice={{ label: 'Queue', options: WORK_QUEUES.map((q) => ({ value: q, label: QUEUE_LABELS[q] })), initial: r.workQueue ?? 'calls_and_chats' }}
+                    confirmLabel="Save queue"
+                    run={({ choice }) => api.put(`/staff/${r.id}/work-queue`, { workQueue: choice })}
+                    success={`${r.name}'s queue is saved`}
                   />
                 )}
                 {canLane && (

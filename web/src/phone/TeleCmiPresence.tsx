@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLiveEvent } from '../lib/live/liveChannel';
 import { useAttendance } from '../attendance/AttendanceProvider';
 import type { AttendanceStatus } from '../attendance/statuses';
 import { api } from '../lib/api/client';
@@ -37,6 +39,15 @@ export function TeleCmiPresence() {
   const attendance = useAttendance();
   const wanted = wantedTeleCmiStatus(phone, attendance?.status);
   const sent = useRef<TeleCmiStatus | null>(null);
+  const qc = useQueryClient();
+
+  // Work queues (21 Dec 2026): the CEO or Manager moved me to another queue. Say my status again (the server holds me as
+  // `break` when my queue takes no calls and the setting is on) and refresh my Home.
+  useLiveEvent('work_queue_changed', () => {
+    sent.current = null;
+    if (wanted) void api.post('/telephony/browser-phone/status', { status: wanted }).then(() => { sent.current = wanted; }).catch(() => undefined);
+    void qc.invalidateQueries({ queryKey: ['call-work'] });
+  });
 
   useEffect(() => {
     if (!wanted || sent.current === wanted) return;

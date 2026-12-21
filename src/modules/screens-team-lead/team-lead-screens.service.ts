@@ -1,3 +1,4 @@
+import { workQueuesOf } from '../staff/work-queue-lookup';
 import { notFutureJoiner } from '../staff/future-joiner';
 import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -328,6 +329,8 @@ export class TeamLeadScreensService {
           ];
     return {
       staff: member,
+      /** Work queue (21 Dec 2026), call agents only. */
+      workQueue: (await workQueuesOf(this.prisma, [staffId])).get(staffId) ?? null,
       main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict },
       scorecard: row.scorecardFull,
       lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },

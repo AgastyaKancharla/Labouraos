@@ -1,3 +1,4 @@
+import { workQueuesOf } from '../staff/work-queue-lookup';
 import { dayTally, leaveHalvesOf } from '../attendance/leave-units';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -396,6 +397,8 @@ export class ManagerPeopleService {
       flagCounts.set(f.kind, e);
     }
     return {
+      /** Work queue (21 Dec 2026), call agents only. */
+      workQueue: (await workQueuesOf(this.prisma, [a.id])).get(a.id) ?? null,
       staff: { id: a.id, code: a.code, name: a.name, role: a.role, isIntern: a.isIntern },
       team: a.team,
       teamLeadId: a.teamLeadId,
@@ -462,6 +465,7 @@ export class ManagerPeopleService {
       });
       for (const a of audits) if (a.entityCode && a.reason && !leftReasons.has(a.entityCode)) leftReasons.set(a.entityCode, a.reason);
     }
+    const queues = await workQueuesOf(this.prisma, tree.ids);
     const order = (p: TreePerson) => `${p.team ?? 'zz'}|${p.role === 'team_lead' ? 0 : 1}|${p.name}`;
     const people = [...tree.people].sort((x, y) => order(x).localeCompare(order(y)));
     return {
@@ -490,6 +494,8 @@ export class ManagerPeopleService {
           pendingDevice: pendingDevice ? { id: pendingDevice.id, label: pendingDevice.label, platform: pendingDevice.platform, requestedAt: pendingDevice.requestedAt?.toISOString() ?? null } : null,
           approvedDevices: (r?.devices ?? []).filter((d) => d.status === 'approved').map((d) => ({ id: d.id, label: d.label, platform: d.platform })),
           joinedOn: r?.joinedOn ? r.joinedOn.toISOString().slice(0, 10) : null,
+          /** Work queue (21 Dec 2026), call agents only. */
+          workQueue: queues.get(p.id) ?? null,
         };
       }),
       /** 5 Dec (Manager plan S7): people who left, for the "Left / inactive" filter and Reactivate. */
