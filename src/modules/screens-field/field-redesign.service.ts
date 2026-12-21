@@ -773,6 +773,11 @@ export class FieldRedesignService {
   // ------------------------------------------------------- My businesses
 
   /** The businesses this agent works on (account agent, or his lead with no account agent). */
+  /** The Businesses tab's own list: account agent (or his lead), or onboarded by him on a visit (rev 208). */
+  ownBusinessesWhere(actor: Actor): Prisma.BusinessWhereInput {
+    return { OR: [this.myBusinessesWhere(actor.sub), { visits: { some: { staffId: actor.sub, outcome: 'onboarded' } } }] };
+  }
+
   private myBusinessesWhere(staffId: string): Prisma.BusinessWhereInput {
     return { OR: [{ accountAgentId: staffId }, { accountAgentId: null, leadCreatedByStaffId: staffId }] };
   }
@@ -781,15 +786,17 @@ export class FieldRedesignService {
    * `owned` (23 Nov, call agent console lists): whose businesses the list holds; by default the
    * field agent's own (below). `take`: how many at most (newest first).
    */
-  async myBusinesses(actor: Actor, q?: string, owned?: Prisma.BusinessWhereInput, take: number = LIST_LIMIT) {
+  async myBusinesses(actor: Actor, q?: string, owned?: Prisma.BusinessWhereInput, take: number = LIST_LIMIT, areaWhere?: Prisma.BusinessWhereInput) {
     const now = this.clock.now();
     const query = (q ?? '').trim();
     // 22 Nov (rev 208): the Businesses tab lists his businesses — account agent (or his lead), or
     // onboarded by him on a visit.
     const filters: Prisma.BusinessWhereInput[] = [
-      owned ?? { OR: [this.myBusinessesWhere(actor.sub), { visits: { some: { staffId: actor.sub, outcome: 'onboarded' } } }] },
+      owned ?? this.ownBusinessesWhere(actor),
       { anonymisedAt: null },
     ];
+    // Owner, 21 Dec 2026: the Area filter (the shop's own area) works together with the search.
+    if (areaWhere) filters.push(areaWhere);
     if (query) {
       filters.push({
         OR: [
@@ -1388,10 +1395,12 @@ export class FieldRedesignService {
   // --------------------------------------------------------- Job seekers
 
   /** `owned` and `take`: as for myBusinesses (23 Nov, call agent console lists). */
-  async myJobSeekers(actor: Actor, q?: string, owned?: Prisma.JobSeekerWhereInput, take: number = LIST_LIMIT) {
+  async myJobSeekers(actor: Actor, q?: string, owned?: Prisma.JobSeekerWhereInput, take: number = LIST_LIMIT, areaWhere?: Prisma.JobSeekerWhereInput) {
     const query = (q ?? '').trim();
     // His own: registered by him, or assigned to him by his Team Lead (peopleOwnedBy, rev 194).
     const filters: Prisma.JobSeekerWhereInput[] = [owned ?? peopleOwnedBy([actor.sub]), { anonymisedAt: null }];
+    // Owner, 21 Dec 2026: the Area filter (home area or a preferred work area) works together with the search.
+    if (areaWhere) filters.push(areaWhere);
     if (query) {
       // Own records only; a phone matches by exactly its last 4 digits (never a longer run, AC-2).
       filters.push({

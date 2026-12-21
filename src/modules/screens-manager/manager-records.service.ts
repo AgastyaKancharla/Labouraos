@@ -41,6 +41,8 @@ export interface ManagerListQuery {
   sort?: string;
   agent?: string;
   area?: string;
+  /** Owner, 21 Dec 2026: several areas (area-filter.ts). */
+  areas?: string[];
   type?: string;
   age?: string;
   stage?: string;
@@ -101,10 +103,15 @@ export class ManagerRecordsService {
   // Job seekers ------------------------------------------------------------
 
   async jobSeekersIn(scope: Prisma.JobSeekerWhereInput, q: ManagerListQuery) {
-    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, scope, dateField: q.dateField });
+    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, areas: q.areas, scope, dateField: q.dateField });
     // Whether a refund is still being paid is a payment fact (5 Dec 2026): CEO and Finance only.
     dropInRows(answer, 'rows', ['refundBeingPaid']);
     return answer;
+  }
+
+  /** The area picker for the job seeker list: counts for the people this scope allows only. */
+  jobSeekerAreasIn(scope: Prisma.JobSeekerWhereInput) {
+    return this.seekers.areaFacets(scope);
   }
 
   async jobSeekerIn(scope: Prisma.JobSeekerWhereInput, id: string) {
@@ -118,7 +125,11 @@ export class ManagerRecordsService {
   // Businesses, vacancies, interviews ---------------------------------------
 
   async businessListIn(businessScope: Prisma.BusinessWhereInput, q: ManagerListQuery) {
-    return this.businesses.listBusinesses({ range: q.range, page: q.page, search: q.search, status: q.status, agent: q.agent, area: q.area, type: q.type, businessScope });
+    return this.businesses.listBusinesses({ range: q.range, page: q.page, search: q.search, status: q.status, agent: q.agent, area: q.area, areas: q.areas, type: q.type, businessScope });
+  }
+
+  businessAreasIn(scope: Prisma.BusinessWhereInput) {
+    return this.businesses.areaFacets(scope);
   }
 
   async businessIn(scope: Prisma.BusinessWhereInput, id: string) {
