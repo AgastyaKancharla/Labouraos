@@ -12,6 +12,7 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { hm } from '../../ceo/_kit/format';
 import { hoursText, paceText, paceTone, type Forecast } from '../_kit/kit';
+import { ScorecardPoints, type ScorecardBrief } from '../../../scorecards/Scorecards';
 import { NoteActions, NotesList, type CoachingNote } from '../_kit/Notes';
 import { formatLateMinutes } from '../../../lib/format/late';
 import { CANCELLED_CAME_TO_WORK } from '../../../attendance/requestStatus';
@@ -26,7 +27,7 @@ interface TeamResponse {
   requestsWaiting: number;
   claimsDecided: number;
   claimsOnTime: number;
-  members: { staff: { id: string; code: string; name: string; role: string; isIntern: boolean }; percent: number | null; pace: string; lateLogins: number; lateMinutes: number; leaveLeft: number }[];
+  members: { staff: { id: string; code: string; name: string; role: string; isIntern: boolean }; percent: number | null; pace: string; scorecard?: ScorecardBrief | null; lateLogins: number; lateMinutes: number; leaveLeft: number }[];
   ownWork: {
     workedDays: number;
     expectedDays: number;
@@ -99,7 +100,8 @@ export default function TeamLeadScorecard() {
                         {m.staff.role === 'field_agent' ? 'Field' : 'Call'}
                         {m.staff.isIntern ? ' (intern)' : ''}
                       </td>
-                      <td>{m.percent === null ? '—' : `${m.percent}%`}</td>
+                      {/* Call agents (owner, 21 Dec 2026): scorecard points against their week's target. */}
+                      <td>{m.staff.role === 'call_agent' ? <ScorecardPoints card={m.scorecard} /> : m.percent === null ? '—' : `${m.percent}%`}</td>
                       <td>
                         <StatusPill tone={paceTone(m.pace)}>{paceText(m.pace)}</StatusPill>
                       </td>

@@ -1,5 +1,5 @@
 import { CALL_METRICS, TargetMap, WeekSummary, computePoints, effectiveTarget, evaluatePass, judge, targetKey } from './scorecard-targets';
-import { elapsedWorkingDays, makeOffDay, officeMinutesBetween, probationDay, probationEnd, probationWeekOn, probationWeeks, workingDaysIn } from './scorecard-weeks';
+import { SCORECARD_START_YMD, elapsedWorkingDays, makeOffDay, officeMinutesBetween, probationDay, probationEnd, probationWeekOn, probationWeeks, scorecardStartYmd, workingDaysIn } from './scorecard-weeks';
 
 /** Call agent scorecard rules (owner, 20-21 Dec 2026): probation weeks, targets against figures, points, pass rule, office time. */
 describe('probation weeks', () => {
@@ -53,6 +53,39 @@ describe('probation weeks', () => {
     expect(elapsedWorkingDays(week, '2026-12-23', off)).toBe(3);
     expect(elapsedWorkingDays(week, '2026-12-30', off)).toBe(5); // finished week: all of it
     expect(elapsedWorkingDays(week, '2026-12-20', off)).toBe(5); // not started: the full week
+  });
+});
+
+describe('scorecard start date (owner, 21 Dec 2026)', () => {
+  it('is one named date: Monday 21 Dec 2026', () => {
+    expect(SCORECARD_START_YMD).toBe('2026-12-21');
+  });
+
+  it('an agent who joined 16 Dec is in week 1 on Monday 21 Dec, not week 2', () => {
+    const from = scorecardStartYmd('2026-12-16');
+    expect(from).toBe('2026-12-21');
+    expect(probationWeekOn(from, '2026-12-21')?.index).toBe(1);
+    expect(probationWeekOn(from, '2026-12-26')?.index).toBe(1);
+    expect(probationWeekOn(from, '2026-12-28')?.index).toBe(2);
+    expect(probationEnd(from)).toBe('2027-01-16');
+    // Without the start date he would already be in week 2: the bug this fixes.
+    expect(probationWeekOn('2026-12-16', '2026-12-21')?.index).toBe(2);
+  });
+
+  it('18 Dec (Friday) and 17 Dec joiners also start on 21 Dec', () => {
+    expect(scorecardStartYmd('2026-12-18')).toBe('2026-12-21');
+    expect(scorecardStartYmd('2026-12-17')).toBe('2026-12-21');
+    expect(scorecardStartYmd('2026-12-21')).toBe('2026-12-21');
+  });
+
+  it('an agent who joins 28 Dec has week 1 from 28 Dec (his own joining date counts)', () => {
+    const from = scorecardStartYmd('2026-12-28');
+    expect(from).toBe('2026-12-28');
+    const w = probationWeeks(from);
+    expect([w[0].startYmd, w[0].endYmd]).toEqual(['2026-12-28', '2027-01-02']);
+    expect(probationWeekOn(from, '2026-12-23')).toBeNull();
+    expect(probationWeekOn(from, '2026-12-28')?.index).toBe(1);
+    expect(probationEnd(from)).toBe('2027-01-23');
   });
 });
 

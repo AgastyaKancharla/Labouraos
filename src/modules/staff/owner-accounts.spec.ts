@@ -200,9 +200,10 @@ describe('Owner accounts', () => {
       // An owner account's own overview shows no target, even one set before it was marked.
       const ownOverview = await app.get(TargetOverviewService).getOverview({ staffId: c.ownerField.id, year: 2026, month: 11 }, jwtOf(c.ceo), now);
       expect(ownOverview.agent?.target).toBeNull();
-      // C-Teams: owner accounts are never "behind" (both normal agents are, after the 10th).
+      // C-Teams: owner accounts are never "behind". The field agent is (after the 10th, monthly target). Since 21 Dec
+      // 2026 a call agent is judged on his scorecard, which starts on 21 Dec 2026: in November he is measure only.
       const teams = await ceoTeam.teams(new Date('2026-11-20T06:30:00.000Z'));
-      expect(teams.rows.find((r) => r.id === c.lead.id)?.agentsBehind).toBe(2);
+      expect(teams.rows.find((r) => r.id === c.lead.id)?.agentsBehind).toBe(1);
 
       const tl = app.get(TeamLeadScreensService);
       const tlBoard = await tl.targets({ id: c.lead.id, role: 'team_lead' });

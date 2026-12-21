@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { StatusPill, type StatusTone } from '../components/Badge';
@@ -74,7 +75,7 @@ export interface AgentScorecard {
   periodLabel?: string;
   fromYmd?: string;
   toYmd?: string;
-  probation?: { day: number; of: number; joinedOn: string; endsOn: string } | null;
+  probation?: { day: number; of: number; joinedOn: string; startsOn?: string; endsOn: string } | null;
   pointsDetail?: { value: number; target: number | null; onboardingCapped: boolean };
   weeks?: WeekColumn[];
   pass?: PassResult;
@@ -90,6 +91,50 @@ export interface ScorecardAnswer {
   ranking?: Array<{ position: number; name: string; value: number | null; me: boolean }>;
   rankingLabel?: string;
   totals?: Array<{ kind: ScorecardKind; agents: number; metrics: ScorecardMetric[] }>;
+}
+
+/**
+ * A call agent's scorecard for his current period as other screens carry it on a table row (owner, 21 Dec 2026:
+ * "the new metrics and target — update them in whole software"): the same card as the Scorecards page, cut down.
+ */
+export interface ScorecardBrief {
+  staffId: string;
+  period: string;
+  periodLabel: string;
+  fromYmd: string;
+  toYmd: string;
+  probation: AgentScorecard['probation'];
+  points: number;
+  pointsTarget: number | null;
+  pointsPercent: number | null;
+  rag: Rag;
+  standing: Standing;
+  withTarget: number;
+  onTarget: number;
+  behind: number;
+}
+
+/** "Week 1" out of "Week 1 · 2026-12-21 to 2026-12-26" (a month stays "2027-02"). */
+export function shortPeriod(label: string): string {
+  return label.split(' · ')[0];
+}
+
+/** One cell: "12 of 80 points · Week 1", coloured like the Scorecards page (measure only: plain). */
+export function ScorecardPoints({ card }: { card: Pick<ScorecardBrief, 'points' | 'pointsTarget' | 'rag' | 'standing' | 'periodLabel'> | null | undefined }) {
+  if (!card) return <span className="sub">No scorecard yet</span>;
+  const text = card.pointsTarget === null ? `${card.points} points` : `${card.points} of ${card.pointsTarget} points`;
+  return (
+    <span data-testid="scorecard-points">
+      <RagValue m={{ unit: 'count', value: null, rag: card.rag, standing: card.standing, target: null }} text={text} /> <span className="sub">{shortPeriod(card.periodLabel)}{card.pointsTarget === null ? ' · measure only' : ''}</span>
+    </span>
+  );
+}
+
+/** The plain text of `ScorecardPoints`, for CSV files. */
+export function scorecardPointsText(card: Pick<ScorecardBrief, 'points' | 'pointsTarget' | 'rag' | 'periodLabel'> | null | undefined): string {
+  if (!card) return 'No scorecard yet';
+  const word = card.rag === 'green' ? 'green' : card.rag === 'amber' ? 'amber' : card.rag === 'red' ? 'red' : 'measure only';
+  return `${card.pointsTarget === null ? `${card.points} points` : `${card.points} of ${card.pointsTarget} points`} · ${shortPeriod(card.periodLabel)} · ${word}`;
 }
 
 export const KIND_LABEL: Record<ScorecardKind, string> = {
@@ -128,9 +173,9 @@ const RAG_TONE: Record<'red' | 'amber' | 'green', StatusTone> = { red: 'danger',
 const RAG_WORD: Record<'red' | 'amber' | 'green', string> = { red: 'Red', amber: 'Amber', green: 'Green' };
 const STANDING_WORD: Record<Standing, string> = { behind: 'Behind', on_target: 'On target', ahead: 'Ahead', measure_only: 'Measure only', no_data: 'No data yet' };
 
-/** A figure coloured by how it stands against its target (measure only: plain). */
-export function RagValue({ m }: { m: Pick<ScorecardMetric, 'unit' | 'value' | 'rag' | 'standing' | 'target'> }) {
-  const text = shownValue(m);
+/** A figure coloured by how it stands against its target (measure only: plain). `text` replaces the shown figure. */
+export function RagValue({ m, text: shown }: { m: Pick<ScorecardMetric, 'unit' | 'value' | 'rag' | 'standing' | 'target'>; text?: string }) {
+  const text = shown ?? shownValue(m);
   if (!m.rag) return <span>{text}</span>;
   return (
     <span data-rag={m.rag} title={`${STANDING_WORD[m.standing ?? 'on_target']}${m.target ? ` (target ${shownTarget(m)})` : ''}`}>
@@ -185,6 +230,44 @@ export function MyWeekCard() {
           ))}
         </>
       )}
+    </Card>
+  );
+}
+
+/**
+ * "My points" on the call agent's Home (owner, 21 Dec 2026): his points against the points target of his current period
+ * and how many of the 10 metrics are on target, with a link to My targets. Replaces the old month block (activated,
+ * vacancies, refund rate against the old monthly targets). Counts and points only.
+ */
+export function MyPointsCard({ targetsHref }: { targetsHref: string }) {
+  const q = useScorecards();
+  const me = q.data?.agents[0];
+  if (q.isError || (q.data && me?.kind !== 'call_agent')) return null;
+  const ten = (me?.metrics ?? []).filter((m) => m.key !== 'points');
+  const withTarget = ten.filter((m) => m.target);
+  const onTarget = withTarget.filter((m) => m.standing === 'on_target' || m.standing === 'ahead').length;
+  const pointsCell = me?.metrics.find((m) => m.key === 'points');
+  return (
+    <Card icon="targets" tone="gold" title="My points" aria-label="My points">
+      {!me && <p className="sub">Loading…</p>}
+      {me && pointsCell && (
+        <>
+          <div className="row">
+            <span>
+              Points · {shortPeriod(me.periodLabel ?? '')}
+              {me.probation ? <span className="sub"> · day {me.probation.day} of {me.probation.of} of probation</span> : null}
+            </span>
+            <b>
+              <RagValue m={pointsCell} text={me.pointsDetail?.target ? `${me.pointsDetail.value} of ${me.pointsDetail.target}` : String(me.pointsDetail?.value ?? 0)} />
+            </b>
+          </div>
+          <div className="row">
+            <span>Metrics on target</span>
+            <b>{withTarget.length ? `${onTarget} of ${withTarget.length}` : 'Measure only'}</b>
+          </div>
+        </>
+      )}
+      <Link to={targetsHref} style={{ fontSize: 13, fontWeight: 600 }}>See my scorecard →</Link>
     </Card>
   );
 }
@@ -309,6 +392,35 @@ function MetricList({ card, title }: { card: AgentScorecard; title?: string }) {
     <Card icon="reports" tone="navy" title={title ?? `Scorecard · ${card.name}`}>
       <MetricRows metrics={card.metrics} />
     </Card>
+  );
+}
+
+/**
+ * One call agent's full scorecard on a senior's agent page (Team Lead T-Agent, Manager MG-Agent; owner, 21 Dec 2026):
+ * his targets are the scorecard's, set by the CEO. `GET /scorecards?staffId=` (the server keeps it to the viewer's people).
+ */
+export function CallAgentScorecardCard({ staffId, targetsHref }: { staffId: string; targetsHref?: string }) {
+  const q = useScorecards({ staffId });
+  const card = q.data?.agents[0];
+  return (
+    <>
+      {q.isPending && (
+        <Card icon="targets" tone="gold" title="Scorecard">
+          <p className="sub">Loading…</p>
+        </Card>
+      )}
+      {q.isError && (
+        <Card icon="targets" tone="gold" title="Scorecard">
+          <p className="sub">Could not load the scorecard. Try again in a minute.</p>
+        </Card>
+      )}
+      {card && <FullScorecard card={card} title={`Scorecard · ${card.name}`} />}
+      {targetsHref && (
+        <p className="sub">
+          <Link to={targetsHref}>Call agent targets (set by the CEO) →</Link>
+        </p>
+      )}
+    </>
   );
 }
 

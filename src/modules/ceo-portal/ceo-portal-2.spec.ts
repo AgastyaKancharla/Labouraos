@@ -91,7 +91,7 @@ describe('CeoTeamService', () => {
 
   function make(prisma: Record<string, unknown>, targets = { setTarget: jest.fn().mockResolvedValue({}) }) {
     const audit = { log: jest.fn().mockResolvedValue(undefined) };
-    return { service: new CeoTeamService(prisma as never, audit as never, targets as never, {} as never, {} as never), audit, targets };
+    return { service: new CeoTeamService(prisma as never, audit as never, targets as never, {} as never, {} as never, { callSummaries: jest.fn().mockResolvedValue(new Map()) } as never), audit, targets };
   }
 
   it('Team & access shows a person locked by "Lock" (no end time) as Locked, with the reason, and counts them (17 Nov)', async () => {

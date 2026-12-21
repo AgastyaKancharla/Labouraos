@@ -535,7 +535,9 @@ describe('Attendance', () => {
 });
 
 const targetRow = (id: string, name: string, role: string, main: number, target: number, pace: string, pos = 1) => ({ position: pos, staff: { id, code: id, name, role }, team: 'Team South', targetId: null, target: null, main: { achieved: main, target }, second: { achieved: 3, target: 12 }, feesPaise: role === 'field_agent' ? 8200000 : null, progressPercent: Math.round((main * 100) / target), pace });
-const board = { year: 2026, month: 11, dayOfMonth: 11, daysInMonth: 30, rows: [targetRow('ca1', 'Deepa Nair', 'call_agent', 18, 30, 'on_pace'), targetRow('fa1', 'Kiran Kumar', 'field_agent', 9, 12, 'behind', 2)], summary: { agents: 2, withTarget: 2, behind: 1 } };
+// Owner, 21 Dec 2026: a call agent's row is his scorecard (points against the points target of his week).
+const scorecardBrief = { staffId: 'ca1', period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', fromYmd: '2026-12-21', toYmd: '2026-12-26', probation: null, points: 18, pointsTarget: 80, pointsPercent: 23, rag: 'red', standing: 'behind', withTarget: 10, onTarget: 4, behind: 6 };
+const board = { year: 2026, month: 11, dayOfMonth: 11, daysInMonth: 30, rows: [{ ...targetRow('ca1', 'Deepa Nair', 'call_agent', 18, 80, 'behind'), scorecard: scorecardBrief }, targetRow('fa1', 'Kiran Kumar', 'field_agent', 9, 12, 'behind', 2)], summary: { agents: 2, withTarget: 2, behind: 1 } };
 
 const plan = (o: Record<string, number | null>) => ({ registered: null, paid: null, businessesSignedUp: null, vacancies: null, interviewsDone: null, placed: null, repeatBusinesses: null, leftWithin30: null, ...o });
 const companyPlan = {
@@ -583,24 +585,33 @@ describe('Targets and leaderboard', () => {
   it('shows progress and pace, sets a target and copies last month', async () => {
     const api = mockApi({ ...common, 'GET /ceo/targets': { ...board, leaderboard: board.rows }, 'GET /plans/company': companyPlan, 'POST /targets': { id: 't' }, 'POST /ceo/targets/copy': { copied: 2 } });
     render(<Targets />, '/ceo/targets');
-    expect(await screen.findByText('18 / 30 activated')).toBeInTheDocument();
+    expect(await screen.findByText('18 of 80 points')).toBeInTheDocument();
+    expect(screen.getByText('4 / 10 metrics on target')).toBeInTheDocument();
+    expect(screen.queryByText('No target')).toBeNull();
     expect(screen.getAllByText('Behind pace').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Copy from November' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: /Copy November's targets/ }));
     await waitFor(() => expect(api.calls('POST /ceo/targets/copy')[0].body).toEqual({ fromYear: 2026, fromMonth: 11, toYear: 2026, toMonth: 12 }));
     await userEvent.click(screen.getByRole('button', { name: 'Set November targets' }));
     const d = await dialog();
-    await userEvent.type(within(d).getByLabelText('Deepa Nair Activated'), '30');
+    // Monthly targets are set here for field agents only; call agents are on the scorecard targets.
+    expect(within(d).queryByLabelText('Deepa Nair Activated')).toBeNull();
+    expect(within(d).getByRole('link', { name: 'change the call agent targets' })).toHaveAttribute('href', '/ceo/targets/scorecard');
+    await userEvent.type(within(d).getByLabelText('Kiran Kumar Placements'), '12');
     await userEvent.click(within(d).getByRole('button', { name: 'Save targets' }));
-    await waitFor(() => expect(api.calls('POST /targets')[0].body).toEqual({ staffId: 'ca1', year: 2026, month: 11, candidatesActivated: 30 }));
+    await waitFor(() => expect(api.calls('POST /targets')[0].body).toEqual({ staffId: 'fa1', year: 2026, month: 11, placementsClosed: 12 }));
   });
 
-  it('ranks on activations and placements with fees', async () => {
+  it('ranks call agents on their scorecard and field agents on placements with fees', async () => {
     mockApi({ ...common, 'GET /ceo/targets': { ...board, leaderboard: board.rows } });
     render(<Leaderboard />, '/ceo/leaderboard');
     expect(await screen.findByText('9 placements')).toBeInTheDocument();
     expect(screen.getByText('₹82,000 fees')).toBeInTheDocument();
     expect(screen.getByText('75% · behind')).toBeInTheDocument();
+    // Call agents: scorecard points for their week, not "No target".
+    expect(screen.getByText('18 of 80 points')).toBeInTheDocument();
+    expect(screen.getByText('23% · behind')).toBeInTheDocument();
+    expect(screen.queryByText('No target')).toBeNull();
   });
 
   it('Today / This week count the same results inside the range, from GET /ceo/leaderboard', async () => {

@@ -132,7 +132,9 @@ describe('Team Lead portal endpoints', () => {
     expect((await get(lead, `/team-lead/agents/${outsider.id}`)).status).toBe(404);
     const agent = await get(lead, `/team-lead/agents/${caller.id}`);
     expect(agent.status).toBe(200);
-    expect(agent.body.main.label).toBe('Paid the ₹499 fee and ID verified');
+    // Owner, 21 Dec 2026: a call agent's main target is his scorecard (here after probation: the calendar month).
+    expect(agent.body.main.label).toMatch(/^Scorecard points · /);
+    expect(agent.body.scorecard).toMatchObject({ staffId: caller.id });
   });
 
   it('gives the month in the plain format, with no rupee amounts', async () => {

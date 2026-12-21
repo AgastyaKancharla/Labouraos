@@ -365,7 +365,7 @@ export class CeoPortalController {
   @RequireRoles('ceo')
   leaderboard(@Query() q: Q) {
     const now = new Date();
-    return this.team.leaderboardRange(parseRange(q.fromDate, q.toDate, now));
+    return this.team.leaderboardRange(parseRange(q.fromDate, q.toDate, now), now);
   }
 
   /** CEO, founder or co-founder on a CEO-level account (CEO only). */

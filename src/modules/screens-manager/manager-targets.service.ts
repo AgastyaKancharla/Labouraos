@@ -8,6 +8,7 @@ import { monthOf, previousMonth } from './manager-common';
 import { ManagerTree, ManagerTreeService } from './manager-tree.service';
 import { CompanyPlanService, PLAN_METRICS, emptyPlan, splitDifference, sumOrNull, valuesOf } from '../company-plan/company-plan.service';
 import { TargetSplitService } from '../company-plan/target-split.service';
+import { CallScorecardBrief, ScorecardService, paceOfRag, scorecardAsOf, scorecardBrief } from '../target/scorecard.service';
 
 /** The target fields a Manager edits on MG-Targets (guide, Monthly targets). */
 export const EDITABLE_TARGET_KEYS = ['candidatesActivated', 'vacanciesCaptured', 'placementsClosed', 'repeatBusinesses'] as const;
@@ -24,6 +25,8 @@ export interface AgentTargetRow {
   pace: string;
   /** The fields set by hand (the rest come from the automatic split). */
   handSet: string[];
+  /** Call agents (owner, 21 Dec 2026): his scorecard for his current period; `main` is then points against the points target. */
+  scorecard: CallScorecardBrief | null;
 }
 
 /**
@@ -41,6 +44,7 @@ export class ManagerTargetsService {
     private readonly targets: TargetService,
     private readonly plans: CompanyPlanService,
     private readonly split: TargetSplitService,
+    private readonly scorecards: ScorecardService,
   ) {}
 
   /**
@@ -103,10 +107,27 @@ export class ManagerTargetsService {
     const prevCount = ids.length ? await this.prisma.target.count({ where: { staffId: { in: ids }, year: prev.year, month: prev.month } }) : 0;
     const range = { from: m.from, to: now.getTime() < m.to.getTime() ? now : m.to };
     const plan = await this.planSplit(tree, m.year, m.month);
+    const started = now.getTime() >= m.from.getTime();
+    // Call agents: the scorecard for the period they are in on the month's last day (today for this month).
+    const summaries = started ? await this.scorecards.callSummaries(targetAgents.filter((a) => a.role === 'call_agent').map((a) => a.id), { asOfYmd: scorecardAsOf(m.to, now), now }) : new Map();
     const agents: AgentTargetRow[] = [];
     for (const a of targetAgents) {
       const t = rows.find((r) => r.staffId === a.id) ?? null;
-      const started = now.getTime() >= m.from.getTime();
+      const card = summaries.get(a.id);
+      if (a.role === 'call_agent') {
+        agents.push({
+          staff: { id: a.id, code: a.code, name: a.name, role: a.role, isIntern: a.isIntern },
+          team: a.team,
+          teamLeadId: a.teamLeadId,
+          targetId: t?.id ?? null,
+          target: { candidatesActivated: t?.candidatesActivated ?? null, vacanciesCaptured: t?.vacanciesCaptured ?? null, placementsClosed: t?.placementsClosed ?? null, repeatBusinesses: t?.repeatBusinesses ?? null },
+          main: { metric: 'points', done: card?.points ?? 0, target: card?.pointsTarget ?? null, percent: card?.pointsPercent ?? null },
+          pace: paceOfRag(card?.rag ?? null),
+          handSet: t?.handSetFields ?? [],
+          scorecard: card ? scorecardBrief(card) : null,
+        });
+        continue;
+      }
       const c = started ? await this.tree.counts([a.id], range) : null;
       const field = a.role === 'field_agent';
       const mainTarget = field ? (t?.placementsClosed ?? null) : (t?.candidatesActivated ?? null);
@@ -125,6 +146,7 @@ export class ManagerTargetsService {
         main: { metric: field ? 'placed' : 'paid', done: mainDone, target: mainTarget, percent: mainTarget ? percent(mainDone, mainTarget) : null },
         pace: paceFor(mainDone, mainTarget, m.dayOfMonth, m.daysInMonth),
         handSet: t?.handSetFields ?? [],
+        scorecard: null,
       });
     }
     const sum = (list: typeof agents, key: EditableKey) => {
@@ -142,10 +164,13 @@ export class ManagerTargetsService {
         repeatBusinesses: sum(mine, 'repeatBusinesses'),
       };
     });
-    const leaderboard = [...agents]
-      .filter((a) => a.main.done > 0 || a.main.target)
-      .sort((x, y) => (y.main.metric === 'placed' ? 10 : 1) * y.main.done - (x.main.metric === 'placed' ? 10 : 1) * x.main.done || (y.main.percent ?? -1) - (x.main.percent ?? -1))
-      .map((a, i) => ({ position: i + 1, staff: a.staff, team: a.team, main: a.main }));
+    // Call agents (scorecard points) first, ranked among themselves; field agents after them as before.
+    const shown = agents.filter((a) => a.main.done > 0 || a.main.target);
+    const callFirst = shown.filter((a) => a.main.metric === 'points').sort((x, y) => (y.main.percent ?? -1) - (x.main.percent ?? -1) || y.main.done - x.main.done || x.staff.code.localeCompare(y.staff.code));
+    const fieldAfter = shown
+      .filter((a) => a.main.metric !== 'points')
+      .sort((x, y) => (y.main.metric === 'placed' ? 10 : 1) * y.main.done - (x.main.metric === 'placed' ? 10 : 1) * x.main.done || (y.main.percent ?? -1) - (x.main.percent ?? -1));
+    const leaderboard = [...callFirst, ...fieldAfter].map((a, i) => ({ position: i + 1, staff: a.staff, team: a.team, main: a.main, scorecard: a.scorecard }));
     // Agents who left this month with a target: their unreached part can be transferred.
     const leftPeople = await this.tree.leftSince(actor.id, m.from);
     const leftTargets = leftPeople.length ? await this.prisma.target.findMany({ where: { staffId: { in: leftPeople.map((p) => p.id) }, year: m.year, month: m.month } }) : [];

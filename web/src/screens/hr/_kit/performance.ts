@@ -1,3 +1,5 @@
+import type { ScorecardBrief } from '../../../scorecards/Scorecards';
+
 /** Shapes and labels of probation, reviews, improvement plans and the scorecard (HR waves 5 and 6). No money anywhere. */
 export interface ProbationRow {
   staffId: string;
@@ -24,6 +26,8 @@ export interface ScorecardBoardRow {
   lateMinutes: number;
   audits: number;
   qualityAverage: number | null;
+  /** Call agents (owner, 21 Dec 2026): scorecard points against the points target of the period. */
+  scorecard?: { period: string; points: number; pointsTarget: number | null; rag: 'red' | 'amber' | 'green' | null } | null;
 }
 
 export interface Scorecard {
@@ -33,6 +37,8 @@ export interface Scorecard {
   attendance: { full: number; half: number; absent: number; leave: number; lateDays: number; lateMinutes: number };
   quality: { audits: number; average: number | null; criticalFails: number };
   targetsSet: Record<string, number | null> | null;
+  /** Call agents (owner, 21 Dec 2026): his scorecard for the period (probation week, or the month after probation). */
+  callScorecard?: (ScorecardBrief & { metrics: Array<{ key: string; n: number; label: string; unit: string; value: number | null; target: { min: number; max: number } | null; rag: 'red' | 'amber' | 'green' | null; standing: string }> }) | null;
 }
 
 export interface ReviewRow {

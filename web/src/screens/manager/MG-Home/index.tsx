@@ -198,7 +198,8 @@ export default function ManagerHome() {
                     <span className="ceo-sub">Agents</span>
                     <span className="dot" style={{ background: 'var(--tomato)', width: 8, height: 8, borderRadius: '50%', marginTop: 5 }} />
                     <span>
-                      {a.staff.name} ({roleTeam(a.staff.role, a.team, a.staff.isIntern)}) — {a.done} of {a.target} {a.staff.role === 'field_agent' ? 'placed' : 'paid'} · behind pace
+                      {a.staff.name} ({roleTeam(a.staff.role, a.team, a.staff.isIntern)}) —{' '}
+                      {a.metric === 'points' ? `${a.done} of ${a.target} points · ${(a.period ?? '').split(' · ')[0]} · behind on the scorecard` : `${a.done} of ${a.target} ${a.staff.role === 'field_agent' ? 'placed' : 'paid'} · behind pace`}
                     </span>
                     <Link to={to('MG-Agent', { id: a.staff.id })}>Open</Link>
                   </div>

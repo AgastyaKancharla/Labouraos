@@ -13,10 +13,25 @@ const stuckRow = (over: Record<string, unknown> = {}) => ({
   step: 'payment', state: 'stuck', reason: null, waitingForTeamLead: false, actions: ['payment_link', 'someone_else_pays'], since: '2026-11-10T05:00:00Z', ...over,
 });
 const stuckList = (rows = [stuckRow()]) => ({ 'GET /profile-stuck/list': { rows } });
+const target = (min: number) => ({ min, max: min, storedMin: min, storedMax: min, leadCap: null, workingDays: null });
+const scorecard = {
+  'GET /scorecards': {
+    month: '2026-12', calendarWeek: { startYmd: '2026-12-21', endYmd: '2026-12-26' }, measureOnly: false, scope: 'self',
+    agents: [{
+      staffId: 'me', code: 'CA-1', name: 'Me', kind: 'call_agent', teamLeadId: 'tl', rank: { position: 1, of: 1, metric: 'points' },
+      period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', probation: { day: 1, of: 24, joinedOn: '2026-12-16', startsOn: '2026-12-21', endsOn: '2027-01-16' }, pointsDetail: { value: 33, target: 80, onboardingCapped: false },
+      metrics: [
+        { key: 'chatsIn5', n: 7, label: 'Chats answered in 5 minutes', unit: 'percent', better: 'higher', value: 75, target: target(70), standing: 'on_target', rag: 'green' },
+        { key: 'interviewsHeld', n: 5, label: 'Interviews held', unit: 'count', better: 'higher', value: 1, target: target(6), standing: 'behind', rag: 'red' },
+        { key: 'points', n: 11, label: 'Points', unit: 'count', better: 'higher', value: 33, target: target(80), standing: 'behind', rag: 'red' },
+      ],
+    }],
+  },
+};
 
 describe('Call agent Home (CA03)', () => {
   it('shows today’s numbers, the work list with the near-refund person first, targets, stuck registrations and counts without rupees', async () => {
-    mockApi({ 'GET /call-work/home': homeData(), ...stuckList() });
+    mockApi({ 'GET /call-work/home': homeData(), ...stuckList(), ...scorecard });
     signInAs('call_agent');
     renderScreen(<Home />, path);
     expect(await screen.findByRole('button', { name: '☎ Call next · Ramesh Gowda' })).toBeEnabled();
@@ -34,7 +49,11 @@ describe('Call agent Home (CA03)', () => {
     expect(screen.getByText('team avg 27')).toBeInTheDocument();
     expect(screen.getByText('Missed 2')).toBeInTheDocument();
     expect(screen.getByText('1h 48m')).toBeInTheDocument();
-    expect(screen.getByText('4%')).toBeInTheDocument();
+    // Owner, 21 Dec 2026: the scorecard's points against its target replace the old month targets block.
+    const myPoints = await screen.findByRole('region', { name: 'My points' });
+    expect(await within(myPoints).findByText('33 of 80')).toBeInTheDocument();
+    expect(within(myPoints).getByText('1 of 2')).toBeInTheDocument();
+    expect(screen.queryByText('This month so far')).toBeNull();
     expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
     // 23 Nov: the row style of the console lists — bold name, status line, one button; tapping opens CA04.
     const stuck = screen.getByTestId('stuck-row');

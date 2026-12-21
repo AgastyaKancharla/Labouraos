@@ -58,6 +58,20 @@ export interface WeekRange {
   end: Date;
 }
 
+/**
+ * Owner, 21 Dec 2026: the scorecard's probation weeks are fixed calendar weeks starting Monday 21 Dec 2026 (week 1 =
+ * 21-26 Dec, week 2 = 28 Dec-2 Jan, week 3 = 4-9 Jan, week 4 = 11-16 Jan). The call agents who joined before that
+ * (16-18 Dec 2026) are in week 1 this week, not week 2. So the scorecard counts probation weeks from the LATER of the
+ * joining date (`joinedOn ?? createdAt`) and this date. Only the scorecard reads it: `Staff.joinedOn`, HR's probation
+ * end dates and the letters are unchanged.
+ */
+export const SCORECARD_START_YMD = '2026-12-21';
+
+/** The day an agent's scorecard probation counts from: the later of his joining date and `SCORECARD_START_YMD`. */
+export function scorecardStartYmd(joinedYmd: string): string {
+  return joinedYmd < SCORECARD_START_YMD ? SCORECARD_START_YMD : joinedYmd;
+}
+
 /** The 4 probation weeks of someone who joined on `joinedYmd`. A joiner on a Sunday starts with the Monday after. */
 export function probationWeeks(joinedYmd: string): WeekRange[] {
   const first = dayOfWeek(joinedYmd) === 0 ? addDays(joinedYmd, 1) : joinedYmd;

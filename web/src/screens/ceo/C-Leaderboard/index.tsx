@@ -10,6 +10,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { TargetTabs } from '../_kit/tabs';
 import { useTargetsBoard, type TargetRow } from '../_kit/targets';
+import { ScorecardPoints, scorecardPointsText } from '../../../scorecards/Scorecards';
 
 /** Leaderboard — design C-Leaderboard.dc.html. Ranked on results that make money, never on calls dialled. */
 export default function Leaderboard() {
@@ -32,15 +33,16 @@ export default function Leaderboard() {
     { key: 'pos', header: '#', cell: (r) => <strong>{r.position}</strong>, sortValue: (r) => r.position ?? 0, csv: (r) => r.position },
     { key: 'agent', header: 'Agent', cell: (r) => <strong>{r.staff.name}</strong>, filter: 'text', filterValue: (r) => r.staff.name, csv: (r) => r.staff.name },
     { key: 'team', header: 'Team', cell: (r) => `${call(r) ? 'Call' : 'Field'}${r.team ? ` · ${r.team}` : ''}`, filter: 'select', filterValue: (r) => (call(r) ? 'Call' : 'Field'), csv: (r) => `${call(r) ? 'Call' : 'Field'} ${r.team ?? ''}` },
-    { key: 'main', header: 'Main result', cell: (r) => `${r.main.achieved} ${call(r) ? 'activated' : r.main.achieved === 1 ? 'placement' : 'placements'}`, sortValue: (r) => r.main.achieved, csv: (r) => `${r.main.achieved} ${call(r) ? 'activated' : r.main.achieved === 1 ? 'placement' : 'placements'}` },
-    { key: 'second', header: 'Second', cell: (r) => (call(r) ? `${r.second.achieved} vacancies` : `${formatINR(r.feesPaise ?? 0)} fees`), csv: (r) => (call(r) ? `${r.second.achieved} ${r.second.achieved === 1 ? 'vacancy' : 'vacancies'}` : `${formatINR(r.feesPaise ?? 0)} fees`), hideOnPhone: true },
+    // Call agents (owner, 21 Dec 2026): scorecard points for their own period (probation week or month).
+    { key: 'main', header: 'Main result', cell: (r) => (call(r) ? <ScorecardPoints card={r.scorecard} /> : `${r.main.achieved} ${r.main.achieved === 1 ? 'placement' : 'placements'}`), sortValue: (r) => r.main.achieved, csv: (r) => (call(r) ? scorecardPointsText(r.scorecard) : `${r.main.achieved} ${r.main.achieved === 1 ? 'placement' : 'placements'}`) },
+    { key: 'second', header: 'Second', cell: (r) => (call(r) ? (r.scorecard ? `${r.scorecard.onTarget} of ${r.scorecard.withTarget} metrics on target` : '—') : `${formatINR(r.feesPaise ?? 0)} fees`), csv: (r) => (call(r) ? (r.scorecard ? `${r.scorecard.onTarget} of ${r.scorecard.withTarget} metrics on target` : '') : `${formatINR(r.feesPaise ?? 0)} fees`), hideOnPhone: true },
     {
       key: 'progress',
       header: 'Progress',
-      cell: (r) => (r.progressPercent === null ? <span className="ceo-sub">{monthly ? 'No target' : 'Targets are monthly'}</span> : r.pace === 'behind' ? <StatusPill tone="warn">{`${r.progressPercent}% · behind`}</StatusPill> : `${r.progressPercent}% of target`),
+      cell: (r) => (r.progressPercent === null ? <span className="ceo-sub">{call(r) ? 'Measure only' : monthly ? 'No target' : 'Targets are monthly'}</span> : r.pace === 'behind' ? <StatusPill tone="warn">{`${r.progressPercent}% · behind`}</StatusPill> : `${r.progressPercent}% of target`),
       sortValue: (r) => r.progressPercent ?? -1,
       // The file says what the screen says: units in the cell, never a bare number or a blank (export check 5 Dec, D12).
-      csv: (r) => (r.progressPercent === null ? (monthly ? 'No target' : 'Targets are monthly') : `${r.progressPercent}% of target${r.pace === 'behind' ? ' · behind' : ''}`),
+      csv: (r) => (r.progressPercent === null ? (call(r) ? 'Measure only' : monthly ? 'No target' : 'Targets are monthly') : `${r.progressPercent}% of target${r.pace === 'behind' ? ' · behind' : ''}`),
     },
   ];
   return (
@@ -49,7 +51,9 @@ export default function Leaderboard() {
       <TargetTabs />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={source.data?.leaderboard} rowKey={(r) => r.staff.id} caption={`Leaderboard ${period.from} to ${period.to}`} loading={source.isPending} error={source.error} onRetry={() => void source.refetch()} download={`leaderboard-${period.from}-${period.to}`} emptyTitle="No agents yet." />
-        <div className="ceo-note">Ranked on results that make money — placements and activations — never on calls dialled</div>
+        <div className="ceo-note">
+          Call agents first, ranked on their scorecard (percent of the points target of their own probation week or month, on the last day shown) · then field agents on placements · never on calls dialled
+        </div>
       </div>
     </div>
   );

@@ -13,6 +13,27 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { DECISION_NAME, MONTH_NAMES, RATING_NAME, REVIEW_KIND_NAME, type PipRow, type ReviewRow, type Scorecard } from '../_kit/performance';
 
+function CallScorecardCard({ card }: { card: NonNullable<Scorecard['callScorecard']> }) {
+  return (
+    <Card title={`Call agent scorecard · ${card.periodLabel}`}>
+      <p className="sub" style={{ marginTop: 0 }}>
+        {card.probation ? `Day ${card.probation.day} of ${card.probation.of} of probation · ` : ''}
+        Points <b>{card.pointsTarget === null ? card.points : `${card.points} of ${card.pointsTarget}`}</b> · {card.withTarget ? `${card.onTarget} of ${card.withTarget} metrics on target` : 'measure only'}
+      </p>
+      <ul aria-label="Scorecard metrics">
+        {card.metrics.map((m) => (
+          <li key={m.key} data-rag={m.rag ?? undefined}>
+            {`${m.label}: ${m.value === null ? '—' : m.unit === 'percent' ? `${m.value}%` : m.value}`}
+            {m.target ? ` (target ${m.target.max > m.target.min ? `${m.target.min}-${m.target.max}` : m.target.min}${m.unit === 'percent' ? '%' : ''}${m.rag ? `, ${RAG_WORD[m.rag]}` : ''})` : ' (measure only)'}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+const RAG_WORD = { green: 'on target', amber: 'a little behind', red: 'behind' } as const;
+
 /** HR-Performance (HR waves 5 and 6): one person's month card, reviews (with the probation decision) and improvement plans. */
 export default function HrPerformance() {
   const { id = '' } = useParams();
@@ -111,10 +132,13 @@ export default function HrPerformance() {
             <li>{`Attendance: ${c.attendance.full} full days, ${c.attendance.half} half days, ${c.attendance.absent} absent, ${c.attendance.leave} on leave`}</li>
             <li>{`Late: ${c.attendance.lateDays} days, ${c.attendance.lateMinutes} minutes`}</li>
             <li>{c.quality.audits ? `Call quality: average ${c.quality.average} over ${c.quality.audits} audits, ${c.quality.criticalFails} critical fails` : 'Call quality: no audits this month'}</li>
-            <li>{c.targetsSet ? 'Targets are set for this month (actual against target is on the manager screens)' : 'No targets set for this month'}</li>
+            {c.person.role !== 'call_agent' && <li>{c.targetsSet ? 'Targets are set for this month (actual against target is on the manager screens)' : 'No targets set for this month'}</li>}
+            {c.person.role === 'call_agent' && !c.callScorecard && <li>Scorecard: nothing to show for this month yet</li>}
           </ul>
         ) : null}
       </Card>
+      {/* Owner, 21 Dec 2026: a call agent's targets are his scorecard (set by the CEO); counts and points only. */}
+      {c?.callScorecard && <CallScorecardCard card={c.callScorecard} />}
       <Card title="Write a review">
         <form
           onSubmit={(e) => {

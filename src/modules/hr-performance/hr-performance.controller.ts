@@ -35,13 +35,13 @@ export class HrPerformanceController {
   @Get('scorecards')
   scorecards(@Query('year') year?: string, @Query('month') month?: string) {
     const m = this.monthOf(year, month);
-    return this.performance.scorecardBoard(m.year, m.month);
+    return this.performance.scorecardBoard(m.year, m.month, new Date());
   }
 
   @Get('people/:id/scorecard')
   scorecard(@Param('id', ParseUUIDPipe) id: string, @Query('year') year?: string, @Query('month') month?: string) {
     const m = this.monthOf(year, month);
-    return this.performance.scorecard(id, m.year, m.month);
+    return this.performance.scorecard(id, m.year, m.month, new Date());
   }
 
   @Get('people/:id/reviews')

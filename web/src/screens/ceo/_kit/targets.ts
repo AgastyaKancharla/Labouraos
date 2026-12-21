@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
+import type { ScorecardBrief } from '../../../scorecards/Scorecards';
 
 /** GET /ceo/targets — the month's targets, what each agent achieved, pace, and the ranked leaderboard. */
 export interface TargetRow {
@@ -13,6 +14,11 @@ export interface TargetRow {
   feesPaise: number | null;
   progressPercent: number | null;
   pace: 'on_pace' | 'behind' | 'no_target' | 'early';
+  /**
+   * Call agents (owner, 21 Dec 2026): the scorecard for their current period. `main` is then points against the points
+   * target, `second` the metrics on target out of those with one, and the pace the scorecard's colour. Field agents: null.
+   */
+  scorecard?: ScorecardBrief | null;
 }
 export interface TargetsBoard {
   year: number;

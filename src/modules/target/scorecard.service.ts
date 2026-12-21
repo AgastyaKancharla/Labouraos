@@ -40,6 +40,7 @@ import {
   probationEnd,
   probationWeekOn,
   probationWeeks,
+  scorecardStartYmd,
   workingDaysIn,
 } from './scorecard-weeks';
 
@@ -102,7 +103,8 @@ export interface AgentScorecard {
   periodLabel?: string;
   fromYmd?: string;
   toYmd?: string;
-  probation?: { day: number; of: number; joinedOn: string; endsOn: string } | null;
+  /** `joinedOn`: his real joining date; `startsOn`: the day his scorecard probation counts from (`SCORECARD_START_YMD`). */
+  probation?: { day: number; of: number; joinedOn: string; startsOn: string; endsOn: string } | null;
   pointsDetail?: { value: number; target: number | null; onboardingCapped: boolean };
   /** The full card only (own card, or a senior opening one agent). */
   weeks?: CallWeekColumn[];
@@ -124,6 +126,55 @@ export interface ScorecardAnswer {
   rankingLabel?: string;
   /** Team Lead and above: one total row per scorecard kind over the agents shown. */
   totals?: Array<{ kind: ScorecardKind; agents: number; metrics: ScorecardMetric[] }>;
+}
+
+/**
+ * A call agent's scorecard for his current period, for the screens that are not the Scorecards page (owner, 21 Dec 2026:
+ * "the new metrics and target — update them in whole software"): the CEO's targets board and leaderboard, the Manager's
+ * and Team Lead's target and agent screens, HR Performance, the agent's own Home and My targets. It is the SAME card
+ * the Scorecards page shows (one calculation, `ScorecardService.callSummaries`), cut down to what a table row needs.
+ * Counts and points only, never money.
+ */
+export interface CallScorecardSummary {
+  staffId: string;
+  period: ScorecardPeriod;
+  /** "Week 1 · 2026-12-21 to 2026-12-26" or "2027-02". */
+  periodLabel: string;
+  fromYmd: string;
+  toYmd: string;
+  probation: AgentScorecard['probation'];
+  points: number;
+  pointsTarget: number | null;
+  /** Points as a whole percent of the points target (null: measure only). */
+  pointsPercent: number | null;
+  /** Points against the points target: the same red / amber / green as the Scorecards page. */
+  rag: Rag;
+  standing: Standing;
+  /** Of the 10 metrics: how many have a target, how many are on target or ahead, how many behind. */
+  withTarget: number;
+  onTarget: number;
+  behind: number;
+  /** The 10 metrics and points, as on the Scorecards page. */
+  metrics: CallMetricCell[];
+}
+
+/** The old boards' pace word for a scorecard colour: green on pace, amber or red behind, no colour = no target. */
+export function paceOfRag(rag: Rag): 'on_pace' | 'behind' | 'no_target' {
+  return rag === 'green' ? 'on_pace' : rag === null ? 'no_target' : 'behind';
+}
+
+/** A summary without the 10 metric cells, for one row of a table. */
+export type CallScorecardBrief = Omit<CallScorecardSummary, 'metrics'>;
+
+export function scorecardBrief(s: CallScorecardSummary): CallScorecardBrief {
+  const brief: Partial<CallScorecardSummary> = { ...s };
+  delete brief.metrics;
+  return brief as CallScorecardBrief;
+}
+
+/** The IST date a board for `[from, to]` reads the scorecard on: its last day, never after today. */
+export function scorecardAsOf(to: Date, now: Date): string {
+  return istYmd(new Date(Math.min(to.getTime(), now.getTime())));
 }
 
 const PAID = ['succeeded', 'completed'];
@@ -285,6 +336,51 @@ export class ScorecardService {
     return { month: monthParts.label, calendarWeek, measureOnly, scope, agents: shown, totals: totalsOf(shown) };
   }
 
+  /**
+   * The scorecard of each call agent among `staffIds` for the period he is in on `asOfYmd` (default: today, IST): his
+   * probation week, or the calendar month once probation is over. Other roles and unknown ids are left out. No access
+   * check here: the caller has already limited `staffIds` to the viewer's scope.
+   */
+  async callSummaries(staffIds: string[], opts: { asOfYmd?: string; now?: Date } = {}): Promise<Map<string, CallScorecardSummary>> {
+    const out = new Map<string, CallScorecardSummary>();
+    if (staffIds.length === 0) return out;
+    const now = opts.now ?? new Date();
+    const staff: StaffRow[] = await this.prisma.staff.findMany({
+      where: { id: { in: [...new Set(staffIds)] }, role: 'call_agent' },
+      select: { id: true, code: true, name: true, role: true, reportsToId: true, joinedOn: true, createdAt: true, shiftStart: true, shiftEnd: true },
+      orderBy: { code: 'asc' },
+    });
+    if (staff.length === 0) return out;
+    const todayYmd = istYmd(now);
+    const cards = await this.callCards(staff, { weekDate: opts.asOfYmd ?? todayYmd, monthAsked: null, todayYmd, now, fullFor: new Set(), fullAll: false });
+    for (const c of cards) {
+      const cells = c.metrics as CallMetricCell[];
+      const pointsCell = cells.find((m) => m.key === POINTS_METRIC)!;
+      const ten = cells.filter((m) => m.key !== POINTS_METRIC);
+      const withTarget = ten.filter((m) => m.target);
+      const pointsTarget = c.pointsDetail?.target ?? null;
+      const points = c.pointsDetail?.value ?? 0;
+      out.set(c.staffId, {
+        staffId: c.staffId,
+        period: c.period!,
+        periodLabel: c.periodLabel ?? '',
+        fromYmd: c.fromYmd ?? '',
+        toYmd: c.toYmd ?? '',
+        probation: c.probation ?? null,
+        points,
+        pointsTarget,
+        pointsPercent: pointsTarget ? Math.round((points / pointsTarget) * 100) : null,
+        rag: pointsCell.rag,
+        standing: pointsCell.standing,
+        withTarget: withTarget.length,
+        onTarget: withTarget.filter((m) => m.standing === 'on_target' || m.standing === 'ahead').length,
+        behind: withTarget.filter((m) => m.standing === 'behind').length,
+        metrics: cells,
+      });
+    }
+    return out;
+  }
+
   private monthOf(month: string | undefined, now: Date = new Date()) {
     if (month !== undefined) {
       const m = /^(\d{4})-(\d{2})$/.exec(month);
@@ -297,8 +393,14 @@ export class ScorecardService {
 
   // ---------- call agents ----------
 
-  private joinedYmd(s: StaffRow): string {
+  /** His real joining date (`joinedOn`, else when his account was made). */
+  private realJoinedYmd(s: StaffRow): string {
     return istYmd(s.joinedOn ?? s.createdAt);
+  }
+
+  /** The day his probation weeks count from: the later of joining and the scorecard start (owner, 21 Dec 2026). */
+  private joinedYmd(s: StaffRow): string {
+    return scorecardStartYmd(this.realJoinedYmd(s));
   }
 
   /** The window an agent is measured over for the date/month asked. */
@@ -365,7 +467,7 @@ export class ScorecardService {
         periodLabel: w.period === 'month' ? w.label : `${w.label} · ${w.startYmd} to ${w.endYmd}`,
         fromYmd: w.startYmd,
         toYmd: w.endYmd,
-        probation: day ? { day: day.day, of: day.of, joinedOn: joined, endsOn: probationEnd(joined) } : null,
+        probation: day ? { day: day.day, of: day.of, joinedOn: this.realJoinedYmd(s), startsOn: joined, endsOn: probationEnd(joined) } : null,
         pointsDetail: { value: built.points.total, target: built.pointsTarget, onboardingCapped: built.points.onboardingCapped },
       };
       if (a.fullAll && a.fullFor.has(s.id)) await this.addFullCard(card, s, joined, targets, ctx, a);

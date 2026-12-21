@@ -40,6 +40,8 @@ import { BehindPaceBellsService } from './behind-pace-bells.service';
     MoneyAtRiskService,
     TargetOverviewService,
     LeaderboardService,
+    // Scorecard targets everywhere (owner, 21 Dec 2026): other screens read the call agent scorecard from here.
+    ScorecardService,
   ],
 })
 export class TargetModule {}

@@ -147,7 +147,8 @@ describe('Agents and one agent', () => {
         teamLeadId: 'tl2',
         teams: [{ id: 'tl1', team: 'Team South', name: 'Ravi Shankar' }, { id: 'tl2', team: 'Team North', name: 'Fatima Z' }],
         month: { year: 2026, month: 11, dayOfMonth: 9, daysInMonth: 30 },
-        main: { metric: 'paid', done: 9, target: 45, atThisSpeed: 30, pace: 'behind' },
+        // Owner, 21 Dec 2026: a call agent's main target is his scorecard points.
+        main: { metric: 'points', done: 9, target: 80, atThisSpeed: null, pace: 'behind' },
         lateLogins: 5,
         lateMinutes: 74,
         lostSeconds: 10140,
@@ -165,6 +166,11 @@ describe('Agents and one agent', () => {
         calls: [{ id: 'c1', code: 'CL-1', at: '2026-11-09T05:00:00Z', direction: 'outbound', answered: true, durationSec: 125, subject: { type: 'job_seeker', id: 'js1', code: 'JS-00011' }, hasRecording: true }],
       },
       'GET /calls/c1/recording': { url: 'https://rec.example/c1.mp3' },
+      'GET /scorecards': {
+        month: '2026-12', calendarWeek: { startYmd: '2026-12-21', endYmd: '2026-12-26' }, measureOnly: false, scope: 'tree',
+        agents: [{ staffId: 'ca1', code: 'CA-1', name: 'Arun P', kind: 'call_agent', teamLeadId: 'tl2', rank: { position: 1, of: 1, metric: 'points' }, period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', probation: { day: 1, of: 24, joinedOn: '2026-12-16', startsOn: '2026-12-21', endsOn: '2027-01-16' }, pointsDetail: { value: 9, target: 80, onboardingCapped: false },
+          metrics: [{ key: 'points', n: 11, label: 'Points', unit: 'count', better: 'higher', value: 9, target: { min: 80, max: 80, storedMin: 80, storedMax: 80, leadCap: null, workingDays: null }, standing: 'behind', rag: 'red' }] }],
+      },
     });
     render(<Agent />, '/manager/agents/ca1', '/manager/agents/:id');
     expect(await screen.findByText('Arun P · call agent · Team North')).toBeInTheDocument();
@@ -179,8 +185,11 @@ describe('Agents and one agent', () => {
     expect(tab.opener).toBeNull();
     open.mockRestore();
     expect(screen.getByRole('link', { name: 'Full report' })).toHaveAttribute('href', '/manager/attendance/person/ca1');
-    expect(screen.getByText('30 of 45')).toBeInTheDocument();
-    expect(screen.getByText('Short by 15')).toBeInTheDocument();
+    // The call agent's targets are his scorecard (set by the CEO), not the old monthly table.
+    expect(screen.getByText('9 of 80')).toBeInTheDocument();
+    expect(await screen.findByText('Scorecard · Arun P')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Change target' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Call agent targets (set by the CEO) →' })).toHaveAttribute('href', '/manager/targets/scorecard');
     expect(screen.getByText('Thu 5')).toBeInTheDocument();
     expect(screen.getByText('Practise the fee explanation')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Give a written warning' }));
@@ -202,7 +211,7 @@ describe('Teams and a Team Lead', () => {
       ...common,
       'GET /manager/teams': {
         manager: { id: 'm1', name: 'Priya Sharma' },
-        cards: [{ teamLeadId: 'tl1', team: 'Team South', teamLead: { id: 'tl1', name: 'Ravi Shankar', code: 'TL-3' }, callAgents: 3, fieldAgents: 2, placed: f(7, 25, 23, -2, 'short'), verdict: 'behind', attendancePercent: 97, lostThisWeekSeconds: 15000, requestsWaiting: 1, averageAnswerHours: 3, claimsDecided: 5, claimsOnTime: 5 }],
+        cards: [{ teamLeadId: 'tl1', team: 'Team South', teamLead: { id: 'tl1', name: 'Ravi Shankar', code: 'TL-3' }, callAgents: 3, fieldAgents: 2, callScorecards: { agents: 3, green: 1, amber: 0, red: 2, measureOnly: 0 }, placed: f(7, 25, 23, -2, 'short'), verdict: 'behind', attendancePercent: 97, lostThisWeekSeconds: 15000, requestsWaiting: 1, averageAnswerHours: 3, claimsDecided: 5, claimsOnTime: 5 }],
         reportingTree: [{ teamLeadId: 'tl1', team: 'Team South', teamLead: 'Ravi Shankar', agents: [{ id: 'ca1', name: 'Deepa Nair', role: 'call_agent', isIntern: false }] }],
         unassigned: [],
         table: [{ teamLeadId: 'tl1', team: 'Team South', registered: 88, paid: 58, businessesSignedUp: 10, interviewsDone: 27, placed: 7, lateLogins: 6, openFlags: 1 }],
@@ -210,6 +219,8 @@ describe('Teams and a Team Lead', () => {
     });
     render(<Teams />, '/manager/teams');
     expect(await screen.findByText('7 of 25 placed · at this speed 23')).toBeInTheDocument();
+    // Owner, 21 Dec 2026: the team's call agents on their scorecard points target.
+    expect(screen.getByText('1 on target · 2 behind')).toBeInTheDocument();
     expect(screen.getByText('Deepa Nair (call)')).toBeInTheDocument();
     expect(screen.getByText('5 of 5')).toBeInTheDocument();
   });
@@ -517,17 +528,25 @@ describe('Targets, reports, login codes, notifications', () => {
       share: pv({ registered: 225, paid: 180, businessesSignedUp: 33, placed: 25 }),
       teams: [{ ...splitPlan.teams[0], handSet: ['paid'], flags: ['No field agents in Team South for placements: 25 stays with the team'] }],
     };
+    // Owner, 21 Dec 2026: the monthly numbers here are field agents'; call agents show their scorecard instead.
     const agent = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
-      staff: { id, code: id, name, role: 'call_agent', isIntern: false },
+      staff: { id, code: id, name, role: 'field_agent', isIntern: false },
       team: 'Team South',
       teamLeadId: 'tl1',
       targetId: `t-${id}`,
-      target: { candidatesActivated: 90, vacanciesCaptured: 4, placementsClosed: null, repeatBusinesses: null },
-      main: { metric: 'paid', done: 10, target: 90, percent: 11 },
+      target: { candidatesActivated: null, vacanciesCaptured: null, placementsClosed: 9, repeatBusinesses: 2 },
+      main: { metric: 'placed', done: 1, target: 9, percent: 11 },
       pace: 'behind',
       handSet: [],
       ...extra,
     });
+    const caller = {
+      ...agent('ca1', 'Ravi Call'),
+      staff: { id: 'ca1', code: 'ca1', name: 'Ravi Call', role: 'call_agent', isIntern: false },
+      target: { candidatesActivated: 90, vacanciesCaptured: 4, placementsClosed: null, repeatBusinesses: null },
+      main: { metric: 'points', done: 18, target: 80, percent: 23 },
+      scorecard: { staffId: 'ca1', period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', fromYmd: '2026-12-21', toYmd: '2026-12-26', probation: null, points: 18, pointsTarget: 80, pointsPercent: 23, rag: 'red', standing: 'behind', withTarget: 10, onTarget: 3, behind: 7 },
+    };
     const api = mockApi({
       ...common,
       'GET /manager/targets': {
@@ -536,22 +555,26 @@ describe('Targets, reports, login codes, notifications', () => {
         editable: true,
         previous: { year: 2026, month: 10, targets: 0 },
         whole: {},
-        teams: [{ teamLeadId: 'tl1', team: 'Team South', candidatesActivated: 180, vacanciesCaptured: 8, placementsClosed: null, repeatBusinesses: null }],
+        teams: [{ teamLeadId: 'tl1', team: 'Team South', candidatesActivated: null, vacanciesCaptured: null, placementsClosed: 18, repeatBusinesses: 4 }],
         plan: autoPlan,
-        agents: [agent('ca1', 'Deepa Nair', { handSet: ['candidatesActivated'] }), agent('ca2', 'Arun Kumar')],
-        left: [{ staff: { id: 'ca9', code: 'ca9', name: 'Gone Agent', role: 'call_agent' }, target: { candidatesActivated: 30, vacanciesCaptured: 2, placementsClosed: null, repeatBusinesses: null } }],
+        agents: [caller, agent('fa1', 'Deepa Nair', { handSet: ['placementsClosed'] }), agent('fa2', 'Arun Kumar')],
+        left: [{ staff: { id: 'fa9', code: 'fa9', name: 'Gone Agent', role: 'field_agent' }, target: { candidatesActivated: null, vacanciesCaptured: null, placementsClosed: 5, repeatBusinesses: null } }],
         leaderboard: [],
       },
-      'POST /manager/targets/reset': { reset: ['candidatesActivated'] },
-      'POST /manager/targets/transfer': { moved: { candidatesActivated: 20 }, from: 'ca9', to: 'ca2' },
+      'POST /manager/targets/reset': { reset: ['placementsClosed'] },
+      'POST /manager/targets/transfer': { moved: { placementsClosed: 20 }, from: 'fa9', to: 'fa2' },
     });
     render(<Targets />, '/manager/targets');
     expect(await screen.findByText('Your share · by agents in your teams')).toBeInTheDocument();
     expect(screen.getByText('No field agents in Team South for placements: 25 stays with the team')).toBeInTheDocument();
     expect(screen.getAllByText('Set by hand').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Automatic').length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Reset Paid registrations for Deepa Nair to automatic' }));
-    await waitFor(() => expect(api.calls('POST /manager/targets/reset')[0].body).toEqual({ year: 2026, month: 11, kind: 'agent', id: 'ca1', key: 'candidatesActivated' }));
+    // The call agent: his scorecard, no monthly inputs, no transfer.
+    expect(screen.getAllByText('18 of 80 points').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Paid registrations for Ravi Call')).toBeNull();
+    expect(screen.getByRole('link', { name: 'call agent targets' })).toHaveAttribute('href', '/manager/targets/scorecard');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset Placements for Deepa Nair to automatic' }));
+    await waitFor(() => expect(api.calls('POST /manager/targets/reset')[0].body).toEqual({ year: 2026, month: 11, kind: 'agent', id: 'fa1', key: 'placementsClosed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Reset Paid for Team South to automatic' }));
     await waitFor(() => expect(api.calls('POST /manager/targets/reset')[1].body).toEqual({ year: 2026, month: 11, kind: 'team', id: 'tl1', key: 'paid' }));
     // A leaver's unreached part goes to an agent of the same kind.
@@ -559,9 +582,9 @@ describe('Targets, reports, login codes, notifications', () => {
     const buttons = screen.getAllByRole('button', { name: 'Transfer target' });
     await userEvent.click(buttons[buttons.length - 1]);
     const d = await screen.findByRole('dialog');
-    await userEvent.selectOptions(within(d).getByLabelText('Agent who receives the target'), 'ca2');
+    await userEvent.selectOptions(within(d).getByLabelText('Agent who receives the target'), 'fa2');
     await userEvent.click(within(d).getByRole('button', { name: 'Transfer' }));
-    await waitFor(() => expect(api.calls('POST /manager/targets/transfer')[0].body).toEqual({ year: 2026, month: 11, fromStaffId: 'ca9', toStaffId: 'ca2' }));
+    await waitFor(() => expect(api.calls('POST /manager/targets/transfer')[0].body).toEqual({ year: 2026, month: 11, fromStaffId: 'fa9', toStaffId: 'fa2' }));
     expect(await screen.findByText('Target transferred · 20 moved')).toBeInTheDocument();
   });
 
@@ -576,22 +599,26 @@ describe('Targets, reports, login codes, notifications', () => {
         whole: { candidatesActivated: 45, vacanciesCaptured: null, placementsClosed: null, repeatBusinesses: null },
         teams: [{ teamLeadId: 'tl1', team: 'Team South', candidatesActivated: 45, vacanciesCaptured: null, placementsClosed: null, repeatBusinesses: null }],
         plan: splitPlan,
-        agents: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', role: 'call_agent', isIntern: false }, team: 'Team South', teamLeadId: 'tl1', targetId: 't1', target: { candidatesActivated: 45, vacanciesCaptured: null, placementsClosed: null, repeatBusinesses: null }, main: { metric: 'paid', done: 27, target: 45, percent: 60 }, pace: 'on_pace' }],
-        leaderboard: [{ position: 1, staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', role: 'call_agent', isIntern: false }, team: 'Team South', main: { metric: 'paid', done: 27, target: 45, percent: 60 } }],
+        agents: [{ staff: { id: 'fa1', code: 'FA-1', name: 'Deepa Nair', role: 'field_agent', isIntern: false }, team: 'Team South', teamLeadId: 'tl1', targetId: 't1', target: { candidatesActivated: null, vacanciesCaptured: null, placementsClosed: 45, repeatBusinesses: null }, main: { metric: 'placed', done: 27, target: 45, percent: 60 }, pace: 'on_pace' }],
+        leaderboard: [
+          { position: 1, staff: { id: 'ca1', code: 'CA-1', name: 'Ravi Call', role: 'call_agent', isIntern: false }, team: 'Team South', main: { metric: 'points', done: 18, target: 80, percent: 23 }, scorecard: { staffId: 'ca1', period: 'probation_w1', periodLabel: 'Week 1 · 2026-12-21 to 2026-12-26', fromYmd: '2026-12-21', toYmd: '2026-12-26', probation: null, points: 18, pointsTarget: 80, pointsPercent: 23, rag: 'red', standing: 'behind', withTarget: 10, onTarget: 3, behind: 7 } },
+          { position: 2, staff: { id: 'fa1', code: 'FA-1', name: 'Deepa Nair', role: 'field_agent', isIntern: false }, team: 'Team South', main: { metric: 'placed', done: 27, target: 45, percent: 60 } },
+        ],
       },
       'PUT /manager/targets': { created: 0, updated: 1, skipped: 0 },
       'POST /manager/targets/copy': { copied: 2, skipped: [] },
     });
     render(<Targets />, '/manager/targets');
-    const input = await screen.findByLabelText('Paid registrations for Deepa Nair');
+    const input = await screen.findByLabelText('Placements for Deepa Nair');
     await userEvent.clear(input);
     await userEvent.type(input, '50');
-    expect(screen.getByText('agents 50')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save targets' }));
-    await waitFor(() => expect(api.calls('PUT /manager/targets')[0].body).toEqual({ year: 2026, month: 11, rows: [{ staffId: 'ca1', candidatesActivated: 50 }] }));
+    await waitFor(() => expect(api.calls('PUT /manager/targets')[0].body).toEqual({ year: 2026, month: 11, rows: [{ staffId: 'fa1', placementsClosed: 50 }] }));
     await userEvent.click(screen.getByRole('button', { name: 'Copy from October' }));
     await waitFor(() => expect(api.calls('POST /manager/targets/copy')[0].body).toEqual({ fromYear: 2026, fromMonth: 10, toYear: 2026, toMonth: 11 }));
-    expect(screen.getByText('27 paid')).toBeInTheDocument();
+    expect(screen.getByText('27 placements')).toBeInTheDocument();
+    expect(screen.getByText('18 of 80 points')).toBeInTheDocument();
+    expect(screen.getByText('23%')).toBeInTheDocument();
   });
 
   it('weekly reports: one row per week and each team\'s last week', async () => {

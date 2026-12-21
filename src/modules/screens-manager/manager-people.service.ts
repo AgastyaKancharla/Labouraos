@@ -11,8 +11,23 @@ import { forecast, monthWindow, outOfHundred } from './manager-common';
 import { ManagerPlanService, dbDate, lostSeconds } from './manager-plan.service';
 import { ManagerTree, ManagerTreeService, TreePerson } from './manager-tree.service';
 import { FlagEscalationService } from '../requests/flag-escalation.service';
+import { CallScorecardSummary, ScorecardService, paceOfRag, scorecardBrief } from '../target/scorecard.service';
 
 type Actor = { id: string; role: string };
+
+/**
+ * A team's call agents on their scorecards (owner, 21 Dec 2026): how many, and how many are green / amber / red on
+ * their points target for their current period, or measure only. Counts only.
+ */
+export function scorecardRollup(cards: CallScorecardSummary[]) {
+  return {
+    agents: cards.length,
+    green: cards.filter((c) => c.rag === 'green').length,
+    amber: cards.filter((c) => c.rag === 'amber').length,
+    red: cards.filter((c) => c.rag === 'red').length,
+    measureOnly: cards.filter((c) => c.rag === null).length,
+  };
+}
 
 export const NOTE_KINDS = ['note', 'written_warning'] as const;
 const MAX_NOTE_LENGTH = 1000;
@@ -33,20 +48,46 @@ export class ManagerPeopleService {
     private readonly days: AttendanceDaysService,
     private readonly leave: LeaveService,
     private readonly escalation: FlagEscalationService,
+    private readonly scorecards: ScorecardService,
   ) {}
+
+  /** Call agents' scorecards for their current period (owner, 21 Dec 2026), one batch for a list of agents. */
+  private async cardsFor(agents: TreePerson[], now: Date): Promise<Map<string, CallScorecardSummary>> {
+    return this.scorecards.callSummaries(agents.filter((a) => a.role === 'call_agent').map((a) => a.id), { now });
+  }
 
   private monthRange(now: Date) {
     const m = monthWindow(now, now);
     return { m, range: { from: m.from, to: now } as DateRange };
   }
 
-  /** Main target for an agent: placements for field agents, paid registrations for call agents. */
-  private async mainTarget(agent: TreePerson, m: { year: number; month: number; dayOfMonth: number; daysInMonth: number; daysLeft: number }, range: DateRange) {
+  /**
+   * Main target for an agent: placements for field agents. Call agents (owner, 21 Dec 2026): scorecard points against
+   * the points target of his current period (probation week or month), with the scorecard's colour as the pace; the
+   * month forecast does not apply to a week, so `atThisSpeed` is null for them.
+   */
+  private async mainTarget(agent: TreePerson, m: { year: number; month: number; dayOfMonth: number; daysInMonth: number; daysLeft: number }, range: DateRange, cards?: Map<string, CallScorecardSummary>) {
     const [t, c] = await Promise.all([
       this.prisma.target.findUnique({ where: { staffId_year_month: { staffId: agent.id, year: m.year, month: m.month } } }),
       this.tree.counts([agent.id], range),
     ]);
     const field = agent.role === 'field_agent';
+    if (!field) {
+      const card = cards?.get(agent.id) ?? (await this.cardsFor([agent], range.to)).get(agent.id) ?? null;
+      const target = card?.pointsTarget ?? null;
+      const done = card?.points ?? 0;
+      return {
+        metric: 'points',
+        done,
+        target,
+        percent: card?.pointsPercent ?? null,
+        pace: paceOfRag(card?.rag ?? null) as string,
+        forecast: { ...forecast(done, target, m), atThisSpeed: null as number | null },
+        counts: c,
+        targetRow: t,
+        scorecard: card,
+      };
+    }
     const target = field ? (t?.placementsClosed ?? null) : (t?.candidatesActivated ?? null);
     const done = field ? c.placed : c.paid;
     return {
@@ -54,10 +95,11 @@ export class ManagerPeopleService {
       done,
       target,
       percent: target ? percent(done, target) : null,
-      pace: paceFor(done, target, m.dayOfMonth, m.daysInMonth),
-      forecast: forecast(done, target, m),
+      pace: paceFor(done, target, m.dayOfMonth, m.daysInMonth) as string,
+      forecast: forecast(done, target, m) as ReturnType<typeof forecast> & { atThisSpeed: number | null },
       counts: c,
       targetRow: t,
+      scorecard: null as CallScorecardSummary | null,
     };
   }
 
@@ -97,6 +139,7 @@ export class ManagerPeopleService {
     const tree = await this.tree.load(actor.id);
     const { m, range } = this.monthRange(now);
     const week = weekBuckets(now, 1)[0];
+    const scorecards = await this.cardsFor(this.tree.targetAgents(tree), now);
     const cards = [];
     const table = [];
     for (const lead of tree.leads) {
@@ -120,6 +163,7 @@ export class ManagerPeopleService {
         teamLead: { id: lead.id, name: lead.name, code: lead.code },
         callAgents: agents.filter((a) => a.role === 'call_agent').length,
         fieldAgents: agents.filter((a) => a.role === 'field_agent').length,
+        callScorecards: scorecardRollup(agents.map((a) => scorecards.get(a.id)).filter((x): x is CallScorecardSummary => Boolean(x))),
         placed,
         verdict: placed.verdict === 'no_target' ? 'no_target' : placed.verdict === 'yes' ? 'on_track' : 'behind',
         attendancePercent: att.percent,
@@ -178,14 +222,16 @@ export class ManagerPeopleService {
       this.notesFor(lead.id),
     ]);
     const members = [];
+    const memberCards = await this.cardsFor(agents, now);
     for (const a of agents) {
-      const main = await this.mainTarget(a, m, range);
+      const main = await this.mainTarget(a, m, range, memberCards);
       const aAtt = await this.plan.attendanceTotals([a.id], m.from, now, now);
       const bal = await this.leave.balance(a.id);
       members.push({
         staff: { id: a.id, code: a.code, name: a.name, role: a.role, isIntern: a.isIntern },
         percent: main.percent,
         pace: main.pace,
+        scorecard: main.scorecard ? scorecardBrief(main.scorecard) : null,
         lateLogins: aAtt.lateLogins,
         lateMinutes: aAtt.lateMinutes,
         // 5 Dec (Manager plan S4): planned + emergency, as on Agents and the Agent screen.
@@ -201,6 +247,7 @@ export class ManagerPeopleService {
       teamLead: { id: lead.id, code: lead.code, name: lead.name },
       team: lead.team,
       placed: forecast(counts.placed, targets.placed, m),
+      callScorecards: scorecardRollup([...memberCards.values()]),
       attendancePercent: att.percent,
       lostThisWeekSeconds: attWeek.lostSeconds,
       averageAnswerHours: req.averageAnswerHours,
@@ -239,14 +286,16 @@ export class ManagerPeopleService {
       ? await this.prisma.reviewFlag.groupBy({ by: ['raisedForStaffId'], where: { status: 'open', raisedForStaffId: { in: scored.map((a) => a.id) } }, _count: { _all: true } })
       : [];
     const rows = [];
+    const cards = await this.cardsFor(scored, now);
     for (const a of scored) {
-      const [main, att, bal] = await Promise.all([this.mainTarget(a, m, range), this.plan.attendanceTotals([a.id], m.from, now, now), this.leave.balance(a.id)]);
+      const [main, att, bal] = await Promise.all([this.mainTarget(a, m, range, cards), this.plan.attendanceTotals([a.id], m.from, now, now), this.leave.balance(a.id)]);
       rows.push({
         staff: { id: a.id, code: a.code, name: a.name, role: a.role, isIntern: a.isIntern },
         team: a.team,
         teamLeadId: a.teamLeadId,
         main: { metric: main.metric, done: main.done, target: main.target, percent: main.percent, atThisSpeed: main.forecast.atThisSpeed },
         pace: main.pace,
+        scorecard: main.scorecard ? scorecardBrief(main.scorecard) : null,
         attendancePercent: att.percent,
         lateLogins: att.lateLogins,
         lateMinutes: att.lateMinutes,
@@ -318,12 +367,21 @@ export class ManagerPeopleService {
     const answered = calls.filter((x) => x.answered);
     const targets =
       a.role === 'call_agent'
-        ? [
-            { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
-            { key: 'vacancies', label: 'Vacancies captured', ...forecast(c.vacancies, t?.vacanciesCaptured ?? null, m) },
-            { key: 'registered', label: 'Job seekers registered', ...forecast(c.registered, null, m) },
-            { key: 'answered', label: 'Calls answered', ...forecast(answered.length, null, m) },
-          ]
+        ? // Owner, 21 Dec 2026: a call agent's targets are his scorecard's 10 metrics and points for his current period.
+          (main.scorecard?.metrics ?? []).map((cell) => ({
+            key: cell.key,
+            label: cell.label,
+            target: cell.target ? cell.target.min : null,
+            done: cell.value ?? 0,
+            stillToDo: cell.target && cell.value !== null ? Math.max(0, cell.target.min - cell.value) : null,
+            needPerDay: null,
+            doingPerDay: 0,
+            atThisSpeed: cell.value ?? 0,
+            extra: null,
+            verdict: cell.target === null ? 'no_target' : cell.rag === 'green' ? 'yes' : 'short',
+            rag: cell.rag,
+            unit: cell.unit,
+          }))
         : [
             { key: 'placed', label: 'Placements closed', ...forecast(c.placed, t?.placementsClosed ?? null, m) },
             { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
@@ -344,6 +402,7 @@ export class ManagerPeopleService {
       teams: tree.leads.map((l) => ({ id: l.id, team: l.team, name: l.name })),
       month: { year: m.year, month: m.month, dayOfMonth: m.dayOfMonth, daysInMonth: m.daysInMonth },
       main: { metric: main.metric, done: main.done, target: main.target, atThisSpeed: main.forecast.atThisSpeed, pace: main.pace },
+      scorecard: main.scorecard,
       lateLogins: att.lateLogins,
       lateMinutes: att.lateMinutes,
       lostSeconds: att.lostSeconds,

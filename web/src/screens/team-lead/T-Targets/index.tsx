@@ -22,9 +22,9 @@ import { TeamScorecards } from '../../../scorecards/Scorecards';
 /** Targets — design T-Targets.dc.html, with the automatic split (17 Nov). */
 type AgentRow = TeamTargets['agents'][number];
 type FieldKey = 'candidatesActivated' | 'vacanciesCaptured' | 'placementsClosed' | 'repeatBusinesses';
+// Owner, 21 Dec 2026: call agents are judged on the scorecard targets (set by the CEO, read-only here), so the monthly
+// numbers on this page are field agents' only.
 const FIELDS: { key: FieldKey; label: string; type: 'call' | 'field' }[] = [
-  { key: 'candidatesActivated', label: 'Paid registrations', type: 'call' },
-  { key: 'vacanciesCaptured', label: 'Vacancies', type: 'call' },
   { key: 'placementsClosed', label: 'Placements', type: 'field' },
   { key: 'repeatBusinesses', label: 'Repeat businesses', type: 'field' },
 ];
@@ -121,10 +121,13 @@ export default function TeamLeadTargets() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not transfer the target. Try again.'),
   });
   const candidates = (role: string, except: string): TransferPerson[] => (p?.agents ?? []).filter((a) => a.staff.role === role && a.staff.id !== except).map((a) => ({ id: a.staff.id, name: a.staff.name }));
+  const fieldAgents = (p?.agents ?? []).filter((a) => a.workType !== 'call');
+  const fieldLeavers = (p?.left ?? []).filter((l) => l.staff.role !== 'call_agent');
 
   const columns: Column<AgentRow>[] = [
     { key: 'agent', header: 'Agent', cell: (r) => <Link to={to('T-Agent', { id: r.staff.id })}>{r.staff.name}</Link>, sortValue: (r) => r.staff.name },
     { key: 'role', header: 'Role', cell: (r) => (r.staff.role === 'field_agent' ? 'Field' : 'Call'), filter: 'select', filterValue: (r) => (r.staff.role === 'field_agent' ? 'Field' : 'Call') },
+    // Call agents (owner, 21 Dec 2026): scorecard points against the points target of their week.
     { key: 'main', header: 'Main target', cell: (r) => r.mainLabel },
     { key: 'target', header: 'Target', cell: (r) => r.target ?? '—' },
     { key: 'done', header: 'Done', cell: (r) => <b>{r.done}</b>, sortValue: (r) => r.done },
@@ -193,7 +196,7 @@ export default function TeamLeadTargets() {
         )}
       </Card>
 
-      <Card icon="targets" tone="gold" title="Each agent's targets">
+      <Card icon="targets" tone="gold" title="Field agents' targets">
         {p && (
           <div className="scrollx">
             <table>
@@ -208,7 +211,7 @@ export default function TeamLeadTargets() {
                 </tr>
               </thead>
               <tbody>
-                {p.agents.map((a) => (
+                {fieldAgents.map((a) => (
                   <tr key={a.staff.id}>
                     <td>
                       <b>{a.staff.name}</b>
@@ -250,7 +253,7 @@ export default function TeamLeadTargets() {
                     )}
                   </tr>
                 ))}
-                {p.left.map((l) => (
+                {fieldLeavers.map((l) => (
                   <tr key={l.staff.id}>
                     <td>
                       <b>{l.staff.name}</b>
@@ -266,9 +269,9 @@ export default function TeamLeadTargets() {
                     )}
                   </tr>
                 ))}
-                {!p.agents.length && (
+                {!fieldAgents.length && (
                   <tr>
-                    <td colSpan={FIELDS.length + 2}>Nobody in your team yet.</td>
+                    <td colSpan={FIELDS.length + 2}>No field agents in your team.</td>
                   </tr>
                 )}
               </tbody>
@@ -276,8 +279,11 @@ export default function TeamLeadTargets() {
           </div>
         )}
         <div className="tl-note" style={{ padding: '10px 0 0' }}>
-          Paid and vacancies go to call agents, placements and repeat businesses to field agents · a number you change is kept (Set by hand) and the rest of the team's number goes to your other agents · past months can't be changed
+          Field agents' placements and repeat businesses · a number you change is kept (Set by hand) and the rest of the team's number goes to your other field agents · past months can't be changed
         </div>
+        <p className="tl-note" style={{ padding: '6px 0 0' }}>
+          Call agents are judged on their scorecard for their own probation week (or the month after probation): <Link to={to('C-ScorecardTargets')}>see the call agent targets</Link> (set by the CEO).
+        </p>
         {p?.editable && (
           <div className="ceo-actions" style={{ marginTop: 12 }}>
             <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty || badChars}>
@@ -302,7 +308,7 @@ export default function TeamLeadTargets() {
         <Card icon="targets" tone="cyan" title="Each agent · main target" flush>
           <DataTable columns={columns} rows={t?.agents} rowKey={(r) => r.staff.id} caption="Each agent's main target" loading={targets.isPending} error={targets.error} emptyTitle="Nobody in your team yet." />
           <div className="tl-note" style={{ padding: '0 18px 14px' }}>
-            Targets come from {manager}'s plan, split automatically · ask them to change a team number from the agent's page
+            Call agents: scorecard points against their week's points target (the CEO's call agent targets) · field agents: targets from {manager}'s plan, split automatically · ask them to change a team number from the agent's page
           </div>
         </Card>
       )}

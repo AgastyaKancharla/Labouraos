@@ -40,7 +40,8 @@ export interface Overview {
   losses: { step: string; now: number | null; why: string | null }[];
   attendanceToday: { people: number; atWork: number; lateLogins: number; onLeave: number; missing: number; lostSeconds: number };
   watch: {
-    agentsBehind: { staff: { id: string; code: string; name: string; role: string; isIntern: boolean }; team: string | null; done: number; target: number }[];
+    /** Call agents (owner, 21 Dec 2026): red on the scorecard points target (`metric` 'points', `period` "Week 1 · …"). */
+    agentsBehind: { staff: { id: string; code: string; name: string; role: string; isIntern: boolean }; team: string | null; done: number; target: number | null; metric?: string; period?: string | null }[];
     openFlags: number;
   };
 }

@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { CallScorecardSummary, ScorecardService, scorecardAsOf } from '../target/scorecard.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
@@ -75,7 +76,19 @@ export class HrPerformanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    /** Scorecard targets everywhere (owner, 21 Dec 2026): a call agent's scorecard, counts and points only. */
+    @Optional() private readonly scorecards?: ScorecardService,
   ) {}
+
+  /** The call agent scorecards for a month: each agent's period on the month's last day (today for this month). */
+  private async callScorecards(ids: string[], year: number, month: number, now: Date): Promise<Map<string, CallScorecardSummary>> {
+    if (!this.scorecards || ids.length === 0) return new Map();
+    const monthStart = new Date(Date.parse(`${year}-${String(month).padStart(2, '0')}-01T00:00:00+05:30`));
+    if (monthStart.getTime() > now.getTime()) return new Map();
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthEnd = new Date(Date.parse(`${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}T12:00:00+05:30`));
+    return this.scorecards.callSummaries(ids, { asOfYmd: scorecardAsOf(monthEnd, now), now });
+  }
 
   /** HR never works on the CEO's own record; unknown ids are a 404. */
   private async person(staffId: string) {
@@ -312,9 +325,10 @@ export class HrPerformanceService {
     return { from, to };
   }
 
-  async scorecard(staffId: string, year: number, month: number) {
+  async scorecard(staffId: string, year: number, month: number, now: Date = new Date()) {
     const staff = await this.person(staffId);
     const { from, to } = this.monthRange(year, month);
+    const call = staff.role === 'call_agent' ? ((await this.callScorecards([staffId], year, month, now)).get(staffId) ?? null) : null;
     const [days, quality, target] = await Promise.all([
       this.prisma.attendanceDay.findMany({ where: { staffId, date: { gte: from, lt: to } }, select: { dayType: true, lateMinutes: true } }),
       this.prisma.callQualityScore.findMany({ where: { staffId, createdAt: { gte: from, lt: to } }, select: { score: true, criticalFails: true } }),
@@ -328,7 +342,10 @@ export class HrPerformanceService {
       month,
       attendance: { full: count('full'), half: count('half'), absent: count('absent'), leave: count('leave'), lateDays: days.filter((d) => d.lateMinutes > 0).length, lateMinutes: days.reduce((a, d) => a + d.lateMinutes, 0) },
       quality: { audits: scores.length, average: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null, criticalFails: quality.filter((q) => q.criticalFails.length > 0).length },
-      targetsSet: target
+      // Owner, 21 Dec 2026: a call agent's targets are his scorecard (probation week or month after it), shown with
+      // what he did against them; the old monthly target row is not read for call agents.
+      callScorecard: call,
+      targetsSet: staff.role !== 'call_agent' && target
         ? {
             candidatesActivated: target.candidatesActivated,
             refundRate: target.refundRate,
@@ -342,7 +359,7 @@ export class HrPerformanceService {
   }
 
   /** The whole team in one table for a month: attendance and quality only (targets are on the person's card). */
-  async scorecardBoard(year: number, month: number) {
+  async scorecardBoard(year: number, month: number, now: Date = new Date()) {
     const { from, to } = this.monthRange(year, month);
     const people = await this.prisma.staff.findMany({ where: { role: { in: ['call_agent', 'field_agent', 'team_lead'] }, status: 'active', isOwnerAccount: false }, select: { id: true, code: true, name: true, role: true }, orderBy: { name: 'asc' }, take: 300 });
     const ids = people.map((p) => p.id);
@@ -350,7 +367,9 @@ export class HrPerformanceService {
       this.prisma.attendanceDay.groupBy({ by: ['staffId', 'dayType'], where: { staffId: { in: ids }, date: { gte: from, lt: to } }, _count: { _all: true }, _sum: { lateMinutes: true } }),
       this.prisma.callQualityScore.groupBy({ by: ['staffId'], where: { staffId: { in: ids }, createdAt: { gte: from, lt: to } }, _count: { _all: true }, _avg: { score: true } }),
     ]);
+    const cards = await this.callScorecards(people.filter((p) => p.role === 'call_agent').map((p) => p.id), year, month, now);
     const rows = people.map((p) => {
+      const card = cards.get(p.id);
       const mine = att.filter((a) => a.staffId === p.id);
       const n = (t: string) => mine.find((a) => a.dayType === t)?._count._all ?? 0;
       const q = qual.find((x) => x.staffId === p.id);
@@ -365,6 +384,8 @@ export class HrPerformanceService {
         lateMinutes: mine.reduce((a, m) => a + (m._sum.lateMinutes ?? 0), 0),
         audits: q?._count._all ?? 0,
         qualityAverage: q?._avg.score != null ? Math.round(q._avg.score * 10) / 10 : null,
+        // Call agents: scorecard points against the points target of the period (no money).
+        scorecard: card ? { period: card.periodLabel, points: card.points, pointsTarget: card.pointsTarget, rag: card.rag } : null,
       };
     });
     return { year, month, total: rows.length, rows };

@@ -18,6 +18,7 @@ import { SetCallingPhoneButton } from '../../shared/staffAccess';
 import { hm, ms, roleLabel } from '../../ceo/_kit/format';
 import { firstName, useTeam, type Brief, type PaceRow } from '../_kit/api';
 import { Verdict } from '../_kit/targets';
+import { CallAgentScorecardCard } from '../../../scorecards/Scorecards';
 import { formatLateMinutes } from '../../../lib/format/late';
 
 /** One agent — design T-Agent.dc.html. Phone numbers stay hidden. */
@@ -66,11 +67,18 @@ export default function TeamLeadAgent() {
       <TopBar showSearch={false} back={{ to: to('T-Agents'), label: 'Agents' }} title={`${a.staff.name} · ${roleLabel(a.staff.role).toLowerCase()}`} titleBadge={<StaffAvatar name={a.staff.name} photoUrl={a.staff.photoUrl} size="md" />} subtitle="One agent: targets, attendance, call quality and coaching. Phone numbers stay hidden." actions={<SetCallingPhoneButton id={a.staff.id} name={a.staff.name} />} />
       <StatGrid>
         <StatTile label={a.main.label} value={a.main.target === null ? a.main.done : `${a.main.done} of ${a.main.target}`} tone="royal" />
-        <StatTile label="At this speed by month end" value={a.main.projection} tone={a.main.verdict?.startsWith('Short') ? 'red' : 'good'} />
+        {a.staff.role === 'call_agent' ? (
+          <StatTile label="Scorecard" value={a.main.verdict ?? 'Measure only'} tone={a.main.verdict?.startsWith('On target') || a.main.verdict?.startsWith('Ahead') ? 'good' : 'red'} />
+        ) : (
+          <StatTile label="At this speed by month end" value={a.main.projection} tone={a.main.verdict?.startsWith('Short') ? 'red' : 'good'} />
+        )}
         <StatTile label="Late logins" value={a.lateLogins.count ? `${a.lateLogins.count} · ${formatLateMinutes(a.lateLogins.minutes)}` : '0'} tone="orange" />
         <StatTile label="Leave left" value={`${a.leaveLeft.total} days`} tone="cyan" />
         <StatTile label="Call quality" value={a.callQuality === null ? '—' : `${a.callQuality} / 100`} tone="gold" />
       </StatGrid>
+      {/* Owner, 21 Dec 2026: a call agent's targets are his scorecard, set by the CEO (no monthly target to ask about). */}
+      {a.staff.role === 'call_agent' && <CallAgentScorecardCard staffId={a.staff.id} targetsHref={to('C-ScorecardTargets')} />}
+      {a.staff.role !== 'call_agent' && (
       <Card
         title="Targets · this month"
         aside={
@@ -123,6 +131,7 @@ export default function TeamLeadAgent() {
           </p>
         )}
       </Card>
+      )}
       <div className="two-col">
         <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 12 }}><Link to={to('Staff-Timeline', { staffId: a.staff.id })}>Day timeline</Link><Link to={to('T-Attendance')}>Full report</Link></span>}>
           <div className="scrollx">

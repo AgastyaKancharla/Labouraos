@@ -15,12 +15,13 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { monthLong, roleTeam } from '../_kit/kit';
 import { PlanSplitCard, type PlanSplit } from './Split';
 import { ResetLink, SplitTag, TransferDialog, type TransferPerson } from '../../../components/TargetSplit';
-import { TeamScorecards } from '../../../scorecards/Scorecards';
+import { ScorecardPoints, TeamScorecards, type ScorecardBrief } from '../../../scorecards/Scorecards';
+import { Link } from 'react-router-dom';
 
 type Key = 'candidatesActivated' | 'vacanciesCaptured' | 'placementsClosed' | 'repeatBusinesses';
+// Owner, 21 Dec 2026: call agents are judged on the scorecard targets (set by the CEO, shown here read-only), so the
+// monthly numbers a Manager types are for field agents only.
 const COLUMNS: { key: Key; label: string; roles: string[] }[] = [
-  { key: 'candidatesActivated', label: 'Paid registrations', roles: ['call_agent'] },
-  { key: 'vacanciesCaptured', label: 'Vacancies', roles: ['call_agent'] },
   { key: 'placementsClosed', label: 'Placements', roles: ['field_agent'] },
   { key: 'repeatBusinesses', label: 'Repeat businesses', roles: ['field_agent'] },
 ];
@@ -36,6 +37,8 @@ interface AgentRow {
   pace: string;
   /** Fields set by hand; the rest come from the automatic split. */
   handSet?: string[];
+  /** Call agents: the scorecard for their current period (owner, 21 Dec 2026). */
+  scorecard?: ScorecardBrief | null;
 }
 interface LeftRow {
   staff: { id: string; code: string; name: string; role: string };
@@ -51,7 +54,7 @@ interface Board {
   plan: PlanSplit;
   agents: AgentRow[];
   left?: LeftRow[];
-  leaderboard: { position: number; staff: AgentRow['staff']; team: string | null; main: AgentRow['main'] }[];
+  leaderboard: { position: number; staff: AgentRow['staff']; team: string | null; main: AgentRow['main']; scorecard?: ScorecardBrief | null }[];
 }
 
 type Draft = Record<string, Partial<Record<Key, string>>>;
@@ -194,6 +197,7 @@ export default function ManagerTargets() {
                   <tr>
                     <th>Agent</th>
                     <th className="hide-phone">Team</th>
+                    <th>Call agent scorecard</th>
                     {COLUMNS.map((c) => (
                       <th key={c.key}>{c.label}</th>
                     ))}
@@ -207,6 +211,7 @@ export default function ManagerTargets() {
                         <b>{r.staff.name}</b>
                       </td>
                       <td className="hide-phone">{roleTeam(r.staff.role, r.team, r.staff.isIntern)}</td>
+                      <td>{r.staff.role === 'call_agent' ? <ScorecardPoints card={r.scorecard} /> : '—'}</td>
                       {COLUMNS.map((c) => (
                         <td key={c.key}>
                           {c.roles.includes(r.staff.role) ? (
@@ -238,18 +243,19 @@ export default function ManagerTargets() {
                       ))}
                       {d.editable && (
                         <td>
-                          <Button onClick={() => setTransferFrom({ id: r.staff.id, name: r.staff.name, role: r.staff.role })}>Transfer target</Button>
+                          {r.staff.role === 'call_agent' ? '—' : <Button onClick={() => setTransferFrom({ id: r.staff.id, name: r.staff.name, role: r.staff.role })}>Transfer target</Button>}
                         </td>
                       )}
                     </tr>
                   ))}
-                  {d?.left?.map((l) => (
+                  {d?.left?.filter((l) => l.staff.role !== 'call_agent').map((l) => (
                     <tr key={l.staff.id}>
                       <td>
                         <b>{l.staff.name}</b>
                         <div className="mg-agents-sum">Left this month</div>
                       </td>
                       <td className="hide-phone">{roleTeam(l.staff.role, null, false)}</td>
+                      <td>—</td>
                       {COLUMNS.map((c) => (
                         <td key={c.key}>{c.roles.includes(l.staff.role) ? (l.target[c.key] ?? '—') : '—'}</td>
                       ))}
@@ -262,14 +268,16 @@ export default function ManagerTargets() {
                   ))}
                   {d && !d.agents.length && (
                     <tr>
-                      <td colSpan={COLUMNS.length + 3}>No agents in your teams yet.</td>
+                      <td colSpan={COLUMNS.length + 4}>No agents in your teams yet.</td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
             <div className="mg-note">
-              {automatic ? "Split automatically from each team's number: paid and vacancies to call agents, placements and repeat businesses to field agents · a number you change is kept (Set by hand) · " : ''}
+              Call agents are judged on their scorecard for their own probation week (or the month after probation), against the{' '}
+              <Link to={to('C-ScorecardTargets')}>call agent targets</Link> the CEO sets · the numbers here are field agents' monthly targets ·{' '}
+              {automatic ? "split automatically from each team's number: placements and repeat businesses to field agents · a number you change is kept (Set by hand) · " : ''}
               Interns carry the same numbers as paid agents · Team Leads can change their own agents' numbers · past months can't be changed
             </div>
           </Card>
@@ -310,8 +318,16 @@ export default function ManagerTargets() {
                       <td>{l.position}</td>
                       <td>{l.staff.name}</td>
                       <td className="hide-phone">{roleTeam(l.staff.role, l.team, l.staff.isIntern)}</td>
-                      <td>{`${l.main.done} ${l.main.metric === 'placed' ? (l.main.done === 1 ? 'placement' : 'placements') : 'paid'}`}</td>
-                      <td>{l.main.percent === null ? '—' : <StatusPill tone={l.main.percent >= 60 ? 'good' : l.main.percent >= 40 ? 'warn' : 'danger'}>{`${l.main.percent}%`}</StatusPill>}</td>
+                      <td>{l.main.metric === 'points' ? <ScorecardPoints card={l.scorecard} /> : `${l.main.done} ${l.main.metric === 'placed' ? (l.main.done === 1 ? 'placement' : 'placements') : 'paid'}`}</td>
+                      <td>
+                        {l.main.percent === null ? (
+                          '—'
+                        ) : l.main.metric === 'points' ? (
+                          <StatusPill tone={l.scorecard?.rag === 'green' ? 'good' : l.scorecard?.rag === 'amber' ? 'warn' : 'danger'}>{`${l.main.percent}%`}</StatusPill>
+                        ) : (
+                          <StatusPill tone={l.main.percent >= 60 ? 'good' : l.main.percent >= 40 ? 'warn' : 'danger'}>{`${l.main.percent}%`}</StatusPill>
+                        )}
+                      </td>
                     </tr>
                   ))}
                   {d && !d.leaderboard.length && (
@@ -322,7 +338,7 @@ export default function ManagerTargets() {
                 </tbody>
               </table>
             </div>
-            <div className="mg-note">Ranked on placements and paid registrations, never on calls dialled</div>
+            <div className="mg-note">Call agents first, on their scorecard points (percent of their points target) · then field agents on placements · never on calls dialled</div>
           </Card>
         </>
       )}

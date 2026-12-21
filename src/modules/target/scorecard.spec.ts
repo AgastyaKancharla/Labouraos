@@ -394,10 +394,12 @@ describe('Call agent scorecard (10 metrics)', () => {
   });
 
   describe('editing the targets (CEO only, audited)', () => {
-    it('Team Lead, Manager, agents and Finance are refused (403); the CEO edits with a reason and it is audited', async () => {
+    it('Team Lead, Manager, agents and Finance cannot edit (403); the CEO edits with a reason and it is audited', async () => {
       const body = { role: 'call_agent', period: 'probation_w1', metric: 'chatsIn5', min: 72, max: 72, reason: 'Owner test' };
       for (const who of ['TL', 'MGR', 'A1', 'FIN', 'HR']) expect((await put('/scorecard-targets', who, body)).status).toBe(403);
-      for (const who of ['TL', 'MGR']) expect((await get('/scorecard-targets', who)).status).toBe(403);
+      // Owner, 21 Dec 2026: the Team Lead and the Manager may view the targets (read-only); agents, Finance and HR may not.
+      for (const who of ['TL', 'MGR']) expect((await get('/scorecard-targets', who)).status).toBe(200);
+      for (const who of ['A1', 'FIN', 'HR']) expect((await get('/scorecard-targets', who)).status).toBe(403);
       expect((await put('/scorecard-targets', 'CEO', { ...body, reason: '' })).status).toBe(400);
       expect((await put('/scorecard-targets', 'CEO', { ...body, min: 80, max: 70 })).status).toBe(400);
       expect((await put('/scorecard-targets', 'CEO', { ...body, metric: 'chatsIn5', leadPercent: 40 })).status).toBe(400);
