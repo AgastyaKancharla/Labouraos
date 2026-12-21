@@ -17,6 +17,8 @@ const ADMITTED = [
   'POST /auth/logout',
   // Live updates for the signed-in person.
   'GET /live/events',
+  // Runtime switches (21 Dec 2026): every signed-in person reads the on/off flags that apply to him (three booleans: no money, no personal data). HR cannot read the list or change a switch.
+  'GET /runtime-switches/mine',
   // Complaints (10 Dec 2026): HR logs a complaint and works the staff complaints routed to it; the service scopes every row.
   'GET /complaints/',
   'GET /complaints/summary',
