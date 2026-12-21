@@ -30,6 +30,10 @@ export interface ServerFeatures {
   noCodeGates?: string[];
   /** False when NUMBER_CHECK=off (owner, 17 Dec 2026): no code and no proof anywhere; the typed number is saved. */
   numberCheck?: boolean;
+  /** true while GOOGLE_PLACES_API_KEY is set (20 Dec 2026): "Find the business on Google". Absent = off. */
+  googlePlaces?: boolean;
+  /** false: the third fee plan is switched off on the server. Absent = shown. */
+  feePlanAtSelection?: boolean;
   whatsappNumber?: string;
   testSite?: TestSiteNotice;
 }
@@ -91,4 +95,16 @@ export function useNoNumberCheck(): boolean {
 export function useTestSiteNotice(): TestSiteNotice | null {
   const features = useServerFeatures();
   return features.data?.testSite ?? null;
+}
+
+/** True when the server said Google business search is on. False while loading, with no signal, on an older server or when off. */
+export function useGooglePlaces(): boolean {
+  const features = useServerFeatures();
+  return features.isSuccess && features.data?.googlePlaces === true;
+}
+
+/** The third fee plan is shown unless the server says it is switched off (a missing flag counts as shown). */
+export function useFeePlanAtSelection(): boolean {
+  const features = useServerFeatures();
+  return !(features.isSuccess && features.data?.feePlanAtSelection === false);
 }

@@ -101,7 +101,7 @@ export class CreateBusinessDto {
   linkChannel?: string;
   /**
    * Owner, 19 Dec 2026: the agent picks the fee plan on the form ('starter' = ₹499 first person, no replacement;
-   * 'guarantee' = 15% with the guarantee); the owner's link then only asks him to pay, never to choose.
+   * 'guarantee' = 15% with the guarantee, ₹499 now; 'full_at_selection' = 15% at selection, nothing now); the owner's link then only asks him to pay, never to choose.
    */
   firstHirePlan?: string;
   yearsInOperation?: number;

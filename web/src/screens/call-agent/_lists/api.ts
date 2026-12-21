@@ -1,6 +1,7 @@
 import '../_lib/console.css';
 import './lists.css';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { HiringTrade } from '../../../components/RecordCards';
 import { api } from '../../../lib/api/client';
 
 /**
@@ -57,6 +58,8 @@ export interface MyBusiness {
   openVacancies: number;
   /** 18 Dec 2026: how many of the live vacancies are still waiting. */
   vacancies?: { count: number; positions: number; open: number; waitingForOwner: number; waitingForCheck: number };
+  /** 21 Dec 2026: what it is hiring for, with each trade's offered salary (paise); absent in an older answer. */
+  vacancyTrades?: HiringTrade[];
   candidatesShown: number;
   interviewsToday: number;
   row: BusinessRowState;

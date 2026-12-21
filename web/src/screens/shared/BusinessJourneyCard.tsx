@@ -26,6 +26,9 @@ export interface BusinessJourneyView {
   /** Owner, 20 Dec 2026: the office's link is sign-up only; the payment link is sent separately (older servers leave it out). */
   onboardingOnly?: boolean;
   paymentLink?: { separate: boolean; canSend: boolean; paid: boolean };
+  /** 20 Dec 2026: the plan the agent picked; payAtSelection = nothing to pay now (15% is asked at selection). */
+  firstHirePlan?: 'starter' | 'guarantee' | 'full_at_selection';
+  payAtSelection?: boolean;
 }
 
 export const businessJourneyKey = (businessId: string) => ['business-journey', businessId];

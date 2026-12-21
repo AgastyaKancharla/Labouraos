@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { businessTypeLabel } from '../_registration/businessTypes';
-import { ToneTile } from '../../../components/ToneTile';
+import { ProfileSection } from '../../../components/profile';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '../../../components/Skeleton';
@@ -15,7 +15,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { ResendResultLink } from '../../../components/ResendResultLink';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
-import { clock12, salaryRange, time12 } from './format';
+import { salaryRange, time12 } from './format';
 import { ActivityTimeline, type ActivityEvent } from '../../../components/ActivityTimeline';
 
 function initials(name: string): string {
@@ -89,11 +89,7 @@ export function Glance({ profile }: { profile: SeekerProfile }) {
   const first = profile.name.split(/\s+/)[0] ?? profile.name;
   const aadhaar = ['verified', 'pending', 'failed', 'not_started'].includes(g.aadhaar) ? t(`ca.aadhaar.${g.aadhaar}` as MessageKey) : g.aadhaar;
   return (
-    <div className="card">
-      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-        <ToneTile icon="consentAndPrivacy" tone="cyan" size="sm" />
-        {t('ca.glance.title', { name: first })}
-      </h2>
+    <ProfileSection title={t('ca.glance.title', { name: first })}>
       <div className="row">
         <span>{t('ca.glance.consent')}</span>
         <span className={`tag ${g.consentsGiven === g.consentsRequired ? 'tg' : 'ta'}`}>
@@ -103,33 +99,16 @@ export function Glance({ profile }: { profile: SeekerProfile }) {
         </span>
       </div>
       <div className="row">
-        <span>{t('ca.glance.fee')}</span>
-        <span className={`tag ${g.paid ? (g.priority ? 'tr' : 'tg') : 'tn'}`}>
-          {/* 29 Nov: paid but the ID check is left (rev 211) is still paid, not "Not paid yet". */}
-          {feeLabel(profile, t)}
-        </span>
-      </div>
-      <div className="row">
         <span>{t('ca.glance.aadhaar')}</span>
         <span className={`tag ${g.aadhaar === 'verified' ? 'tg' : 'tn'}`}>{aadhaar}</span>
       </div>
-      <div className="row">
-        <span>{t('ca.glance.hits')}</span>
-        <span className={`tag ${g.hits >= g.maxHits - 1 && g.hits > 0 ? 'tr' : 'tn'}`}>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</span>
-      </div>
       {g.hits > 0 && (
         <div className="row">
-          <span />
+          <span>{t('ca.glance.hits')}</span>
           <AskToRemoveHit jobSeekerId={profile.id} hitCount={g.hits} />
         </div>
       )}
-      <div className="row">
-        <span>{t('ca.glance.bestTime')}</span>
-        <b>
-          {clock12(profile.bestTime.start)} – {clock12(profile.bestTime.end)}
-        </b>
-      </div>
-    </div>
+    </ProfileSection>
   );
 }
 
@@ -142,12 +121,8 @@ export function BestJobs({ profile, compact }: { profile: SeekerProfile; compact
   const data = jobs.data;
   const more = data ? data.page * data.pageSize < data.total : false;
   return (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <h2 className="h2 lb-h-tile">
-          <ToneTile icon="vacancies" tone="gold" size="sm" />
-          {t('ca.jobs.title')}
-        </h2>
+    <ProfileSection title={t('ca.jobs.title')} wide>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
         {(more || page > 1) && (
           <button type="button" className="lb-ca-link" onClick={() => setPage((p) => (more ? p + 1 : 1))}>
             {more ? t('ca.jobs.showNext', { count: data?.pageSize ?? 3 }) : t('ca.jobs.startOver')}
@@ -193,7 +168,7 @@ export function BestJobs({ profile, compact }: { profile: SeekerProfile; compact
       <p className="sub" style={{ marginTop: 8 }}>
         {t('ca.jobs.hidden')}
       </p>
-    </div>
+    </ProfileSection>
   );
 }
 
@@ -373,11 +348,7 @@ export function History({ rows }: { rows: HistoryRow[] }) {
     ? [calls ? t('ca.history.sumCalls', { n: calls, a: answered }) : '', messages ? t('ca.history.sumMessages', { n: messages }) : ''].filter(Boolean).join(' · ')
     : undefined;
   return (
-    <div className="card">
-      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
-        <ToneTile icon="auditLog" tone="navy" size="sm" />
-        {t('ca.history.title')}
-      </h2>
+    <ProfileSection title={t('ca.history.title')} wide>
       <ActivityTimeline
         events={events}
         summary={summary}
@@ -388,6 +359,6 @@ export function History({ rows }: { rows: HistoryRow[] }) {
         todayKey={formatDateIST(now)}
         yesterdayKey={formatDateIST(yesterday)}
       />
-    </div>
+    </ProfileSection>
   );
 }

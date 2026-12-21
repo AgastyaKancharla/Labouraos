@@ -221,6 +221,7 @@ describe('Call agent console lists (23 Nov): GET /call-work/my/job-seekers | bus
     await prisma.identityVerification.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
     await prisma.referral.deleteMany({ where: { id: { in: referralIds } } });
+    await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.businessAgreement.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
@@ -294,6 +295,13 @@ describe('Call agent console lists (23 Nov): GET /call-work/my/job-seekers | bus
     // Verified by a field agent who became its account agent: his business now, not the call agent's.
     const taken = await makeBusiness({ name: 'CL Taken Mess', leadBy: agent, accountAgent: fieldAgent, verificationStatus: 'verified' });
 
+    // 21 Dec 2026: the card's Hiring line carries each trade's offered salary (live vacancies only).
+    const vac = (data: Record<string, unknown>) =>
+      prisma.vacancy.create({ data: { code: `VC-CL${tag}${next()}`, businessId: lead.id, shift: 'day', ...data } as never });
+    await vac({ tradeSkill: 'Cook', roleTitle: 'Head chef', headcount: 1, status: 'open', salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' });
+    await vac({ tradeSkill: 'Helper', headcount: 2, status: 'awaiting_confirmation', salaryMinPaise: 1200000, salaryPeriod: 'monthly' });
+    await vac({ tradeSkill: 'Dishwasher', headcount: 1, status: 'filled', salaryMinPaise: 900000, salaryPeriod: 'monthly' });
+
     const body = (await get(agent, '/call-work/my/businesses').expect(200)).body;
     const names = body.results.map((b: { name: string }) => b.name);
     expect(names).toEqual(expect.arrayContaining(['CL Lead Sweets', 'CL Visit Hotel']));
@@ -301,13 +309,19 @@ describe('Call agent console lists (23 Nov): GET /call-work/my/job-seekers | bus
     expect(names).not.toContain(taken.name);
     const by = (id: string) => body.results.find((b: { id: string }) => b.id === id);
     expect(by(lead.id)).toMatchObject({
-      businessType: 'restaurant', locality: 'Bellandur', openVacancies: 0, candidatesShown: 0, interviewsToday: 0,
+      businessType: 'restaurant', locality: 'Bellandur', openVacancies: 3, candidatesShown: 0, interviewsToday: 0,
       row: { status: 'agreement_not_sent', action: 'agreement_link', group: 'needs_action' },
     });
     // Past the lead stage a call agent may not write to the business: the status line, no button.
     expect(by(visiting.id).row).toMatchObject({ status: 'agreement_not_sent', action: null, group: 'active' });
     expect(body.results[0].row.group).toBe('needs_action');
-    expect(JSON.stringify(body)).not.toMatch(/\+91\d{10}|Paise|amount/i);
+    expect(by(lead.id).vacancyTrades).toEqual([
+      { trade: 'Helper', positions: 2, salaryMinPaise: 1200000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly' },
+      { trade: 'Head chef', positions: 1, salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' },
+    ]);
+    expect(by(visiting.id).vacancyTrades).toEqual([]);
+    // No full phone numbers and no other rupee amounts: only the vacancy's offered salary (a job detail) is a money key.
+    expect(JSON.stringify(body).replace(/"salary(Min|Max)Paise":(\d+|null)/g, '')).not.toMatch(/\+91\d{10}|Paise|amount/i);
 
     const theirNames = (await get(otherAgent, '/call-work/my/businesses').expect(200)).body.results.map((b: { name: string }) => b.name);
     expect(theirNames).toContain('CL Their Shop');

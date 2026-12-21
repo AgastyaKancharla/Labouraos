@@ -13,7 +13,7 @@ import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } 
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
-import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
+import { hiringText, LocationLine, PanelFacts, type HiringTrade, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
 interface Row {
@@ -41,14 +41,7 @@ interface Row {
   /** Owner, 20 Dec 2026 (cards): where the shop is and what it is hiring for. Older servers leave them out. */
   pincode?: string | null;
   city?: string | null;
-  vacancyTrades?: Array<{ trade: string; positions: number }>;
-}
-
-/** "Cook × 2 · Helper × 1 · +2 more" (at most 3 trades). */
-export function hiringText(trades: Array<{ trade: string; positions: number }> | undefined): string | null {
-  if (!trades || trades.length === 0) return null;
-  const shown = trades.slice(0, 3).map((t) => (t.positions > 1 ? `${t.trade} × ${t.positions}` : t.trade));
-  return trades.length > 3 ? `${shown.join(' · ')} · +${trades.length - 3} more` : shown.join(' · ');
+  vacancyTrades?: HiringTrade[];
 }
 
 /** Live vacancies of a row; an older answer without them counts the open ones only. */
@@ -177,7 +170,7 @@ export default function BusinessesList() {
         <PanelFacts
           rows={[
             ['Type', businessTypeWords(r.type)],
-            ['Hiring', hiring ?? 'Nothing open'],
+            ['Hiring', hiringText(r.vacancyTrades, { all: true }) ?? 'Nothing open'],
             ['Vacancies', v.count > 0 ? [vacancyCountText(v), waiting].filter(Boolean).join(' · ') : '—'],
             ['Account agent', r.accountAgent ?? 'Not assigned'],
             ['Last visit', dateOrDash(r.lastVisitAt)],

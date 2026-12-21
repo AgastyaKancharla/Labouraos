@@ -6,6 +6,41 @@ import { NOW } from '../_lib/fixtures';
 import { draftKey, readDraft } from '../_registration/useDraft';
 import WhatsAppTab from './index';
 
+// 21 Dec 2026: the two registration screens open in the side panel; here they are stand-ins that show what they were
+// seeded with and report a save to the host (their own behaviour is tested in Register.test.tsx / BusinessLead.test.tsx).
+vi.mock('../CA08-Register', async () => {
+  const { useRegistrationHost } = await import('../_registration/RegistrationHost');
+  const { readDraft, draftKey } = await import('../_registration/useDraft');
+  return {
+    default: function RegisterStub() {
+      const host = useRegistrationHost();
+      const d = readDraft<Record<string, string>>(draftKey('job-seeker', 'staff-ca')) ?? {};
+      return (
+        <div>
+          <p>Form: job seeker · {d.name} · {d.mobile} · {d.heardFrom}</p>
+          <button type="button" onClick={() => host?.onSaved({ kind: 'job_seeker', id: 'js9', code: 'JS-00099' })}>Stub save</button>
+        </div>
+      );
+    },
+  };
+});
+vi.mock('../CA13-BusinessLead', async () => {
+  const { useRegistrationHost } = await import('../_registration/RegistrationHost');
+  const { readDraft, draftKey } = await import('../_registration/useDraft');
+  return {
+    default: function BusinessStub() {
+      const host = useRegistrationHost();
+      const d = readDraft<Record<string, string>>(draftKey('business', 'staff-ca')) ?? {};
+      return (
+        <div>
+          <p>Form: business · {d.contactName} · {d.boardName} · {d.mobile}</p>
+          <button type="button" onClick={() => host?.onSaved({ kind: 'business', id: 'bz9', code: 'BZ-00099' })}>Stub save</button>
+        </div>
+      );
+    },
+  };
+});
+
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'w1',
   name: 'Ravi Kumar',
@@ -138,7 +173,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: 'Sender', subjectCode: null, isNew: true })] },
       'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: 'Sender', profileName: 'Sender Name', links: { registration: false, agreement: false, referral_terms: false } }),
       'POST /whatsapp/conversations/w2/call': { callRecordId: 'c1', callCode: 'CL-00001' },
-      'POST /whatsapp/conversations/w2/registration-prefill': { name: 'Sender Name', heardFrom: 'whatsapp', maskedPhone: '******9911', prefillRef: 'ref-abc' },
+      'POST /whatsapp/conversations/w2/registration-prefill': { name: 'Sender Name', heardFrom: 'whatsapp', maskedPhone: '98765 43210', prefillRef: 'ref-abc' },
+      'POST /whatsapp/conversations/w2/link': { linked: true },
       'POST /whatsapp/conversations/w2/send-link': apiError(409, 'Register them first: this link needs their record.'),
     });
     const staff = signInAs('call_agent');
@@ -149,8 +185,68 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w2/call')).toHaveLength(1));
     expect(await screen.findByText('Calling: your phone rings first')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Job seeker' }));
-    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
-    expect(readDraft<Record<string, unknown>>(draftKey('job-seeker', staff.id))).toEqual({ name: 'Sender Name', heardFrom: 'whatsapp', prefillRef: 'ref-abc' });
+    // The form opens in a panel NEXT to the chat (the chat stays), seeded with the name, "whatsapp" and the whole number.
+    expect(await screen.findByText('Form: job seeker · Sender Name · 9876543210 · whatsapp')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    expect(readDraft<Record<string, unknown>>(draftKey('job-seeker', staff.id))).toEqual({ name: 'Sender Name', heardFrom: 'whatsapp', mobile: '9876543210', prefillRef: 'ref-abc' });
+    // Saved: the new record is linked to this chat with its code, and the panel says so.
+    await userEvent.click(screen.getByRole('button', { name: 'Stub save' }));
+    await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w2/link')[0]!.body).toEqual({ code: 'JS-00099' }));
+    expect(await screen.findByText('Saved JS-00099 · linked to this chat')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open registration page' })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('complementary', { name: 'Register job seeker' })).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('complementary', { name: 'Register job seeker' })).not.toBeInTheDocument();
+  });
+
+  it('21 Dec 2026: "Register as job seeker" / "Register as business" sit in the chat header of an unlinked chat; a linked chat has neither', async () => {
+    const api = mockApi({
+      'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: 'Sender', subjectCode: null, isNew: true })] },
+      'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: 'Sender', profileName: 'Sender Name', links: { registration: false, agreement: false, referral_terms: false } }),
+      'POST /whatsapp/conversations/w2/registration-prefill': { name: 'Meena', businessName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', maskedPhone: '98765 43210', prefillRef: 'ref-b' },
+      'POST /whatsapp/conversations/w2/link': { linked: true },
+    });
+    const staff = signInAs('call_agent');
+    localStorage.removeItem(draftKey('business', staff.id));
+    const first = render('/call-agent/whatsapp?c=w2');
+    expect(await screen.findByRole('button', { name: 'Register as job seeker' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Register as business' }));
+    expect(await screen.findByText('Form: business · Meena · Sri Sai Restaurant · 9876543210')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stub save' }));
+    await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w2/link')[0]!.body).toEqual({ code: 'BZ-00099' }));
+    expect(await screen.findByText('Saved BZ-00099 · linked to this chat')).toBeInTheDocument();
+    first.unmount();
+
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread(),
+    });
+    render('/call-agent/whatsapp?c=w1');
+    expect(await screen.findByLabelText('Your reply')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register as job seeker' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register as business' })).not.toBeInTheDocument();
+  });
+
+  it('21 Dec 2026: a failed link keeps the saved code visible and offers to link again', async () => {
+    let attempts = 0;
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: 'Sender', subjectCode: null, isNew: true })] },
+      'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: 'Sender', links: { registration: false, agreement: false, referral_terms: false } }),
+      'POST /whatsapp/conversations/w2/registration-prefill': { name: 'Sender', heardFrom: 'whatsapp', maskedPhone: '98765 43210', prefillRef: 'r' },
+      'POST /whatsapp/conversations/w2/link': () => {
+        attempts += 1;
+        if (attempts === 1) return apiError(409, 'That record has another number');
+        return { linked: true };
+      },
+    });
+    signInAs('call_agent');
+    render('/call-agent/whatsapp?c=w2&reg=job');
+    await userEvent.click(await screen.findByRole('button', { name: 'Stub save' }));
+    expect(await screen.findByText('Saved JS-00099, but it is not linked to this chat yet')).toBeInTheDocument();
+    expect(screen.getByText('That record has another number')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link to this chat' }));
+    expect(await screen.findByText('Saved JS-00099 · linked to this chat')).toBeInTheDocument();
   });
 
   it('16 Dec 2026: a new person who answered the details bot shows a "Details from the bot" card, the bot\'s messages are marked, and Register as Business uses the business name', async () => {
@@ -164,7 +260,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
           { id: 'm1', direction: 'in', kind: 'text', text: '2', templateName: null, status: 'received', at: '2026-11-11T05:01:00Z', by: null },
         ],
       }),
-      'POST /whatsapp/conversations/w3/registration-prefill': { name: 'Meena Rao', businessName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', maskedPhone: '******9911', prefillRef: 'ref-bot' },
+      'POST /whatsapp/conversations/w3/registration-prefill': { name: 'Meena Rao', businessName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', maskedPhone: '98765 43210', prefillRef: 'ref-bot' },
     });
     const staff = signInAs('call_agent');
     localStorage.removeItem(draftKey('business', staff.id));
@@ -180,10 +276,10 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(screen.getByText(/Details bot/)).toBeInTheDocument();
     await openActions();
     await userEvent.click(screen.getByRole('button', { name: 'Business' }));
-    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(await screen.findByText('Form: business · Meena Rao · Sri Sai Restaurant · 9876543210')).toBeInTheDocument();
     expect(api.calls('POST /whatsapp/conversations/w3/registration-prefill')).toHaveLength(1);
     expect(readDraft<Record<string, unknown>>(draftKey('business', staff.id))).toEqual({
-      name: 'Meena Rao', contactName: 'Meena Rao', boardName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', prefillRef: 'ref-bot',
+      contactName: 'Meena Rao', boardName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', mobile: '9876543210', prefillRef: 'ref-bot',
     });
   });
 

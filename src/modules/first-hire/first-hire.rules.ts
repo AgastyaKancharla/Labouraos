@@ -7,12 +7,39 @@ import { calculateGst, calculatePlacementFee } from '../../common/money/money';
  *   only when no one is selected within 15 days, unless the business turned down 2 people).
  * - "guarantee": 15% of the first month's salary, with the guarantee (60 days, up to 2 free
  *   replacements, 100% refund if no replacement in 15 days). The ₹499 already paid counts toward it.
+ * - "full_at_selection" (owner, 20 Dec 2026): nothing is paid now. Candidates are shown and interviews booked without
+ *   the ₹499; at selection the software asks for the full 15% + GST of the selected salary, with the guarantee as for
+ *   "guarantee". Only an agent sets it, never the customer. A ₹499 already paid before the plan was switched counts
+ *   toward the 15%, exactly as for "guarantee" (never charged twice).
  * - Every later hire is 15%, whatever the first choice was.
  * A starter can move to "guarantee" while that first worker is still in the job; once the worker
  * has left, the next person is simply a second hire at 15%.
  */
-export const FIRST_HIRE_PLANS = ['starter', 'guarantee'] as const;
+export const FIRST_HIRE_PLANS = ['starter', 'guarantee', 'full_at_selection'] as const;
 export type FirstHirePlan = (typeof FIRST_HIRE_PLANS)[number];
+
+/** Any stored or sent value as a plan; anything unknown (or never set) is the company default, ₹499 "starter". */
+export function normaliseFirstHirePlan(value: unknown): FirstHirePlan {
+  return isFirstHirePlan(value) ? value : 'starter';
+}
+
+/** The plans that carry the guarantee (60 days, free replacements, refund): everything but the ₹499 starter. */
+export function planHasGuarantee(plan: unknown): boolean {
+  return normaliseFirstHirePlan(plan) !== 'starter';
+}
+
+/**
+ * Whether the ₹499 is still due BEFORE any candidate is shown: the business accepted it (agreement 1.3+),
+ * it is not paid, and the plan is not "full_at_selection" (nothing now). Every "₹499 before candidates" gate
+ * goes through this one function.
+ */
+export function upfrontFirstHireDue(business: {
+  firstHireRequired?: boolean | null;
+  firstHirePlan: string | null | undefined;
+  firstHirePaidAt?: Date | null;
+}): boolean {
+  return Boolean(business.firstHireRequired) && business.firstHirePlan !== 'full_at_selection' && !business.firstHirePaidAt;
+}
 
 export function isFirstHirePlan(value: unknown): value is FirstHirePlan {
   return typeof value === 'string' && (FIRST_HIRE_PLANS as readonly string[]).includes(value);
@@ -42,7 +69,8 @@ export const GUARANTEE_UPGRADE_PAYMENT_TYPE = 'guarantee_upgrade';
  * What the first selection costs. Money in integer paise.
  * - starter: the fee is the ₹499 (GST per the agreement's GST setting, 0 until Laboura is
  *   GST-registered — owner, 4 Dec 2026), already paid, so nothing more to pay.
- * - guarantee: the full fee + GST on the agreed salary, less what was paid for the ₹499.
+ * - guarantee and full_at_selection: the full fee + GST on the agreed salary, less what was paid for the ₹499
+ *   (nothing for full_at_selection unless a ₹499 was paid before the plan was switched).
  * `creditPaise` is what the business paid for the ₹499 (fee + its GST); `firstHireFeePaise`
  * the ₹499 fee itself (defaults to the credit, as before GST applied to it).
  */

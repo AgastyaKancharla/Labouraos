@@ -76,7 +76,7 @@ import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { placementInvoiceAmounts } from './placement-invoice';
-import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHirePaidOutsideAmount, firstHireRefundDue, firstHireRequestAmount, gstInside, isFirstHirePlan, paidOutsideGstPercent, splitFirstHireCredit } from '../first-hire/first-hire.rules';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHirePaidOutsideAmount, firstHireRefundDue, firstHireRequestAmount, gstInside, normaliseFirstHirePlan, paidOutsideGstPercent, splitFirstHireCredit } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
   startDate: Date,
@@ -487,7 +487,7 @@ export class PlacementService {
       const earlierHires = firstHireBusiness
         ? await tx.placement.count({ where: { businessId: interview.businessId, status: { not: 'cancelled' } } })
         : 1;
-      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? (isFirstHirePlan(interview.business?.firstHirePlan) ? interview.business.firstHirePlan : 'starter') : null;
+      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? normaliseFirstHirePlan(interview.business?.firstHirePlan) : null;
       let placementFee: number;
       let gstAmount: number;
       let totalAmount: number;

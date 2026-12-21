@@ -192,7 +192,8 @@ describe('registration reminders on WhatsApp (owner, 10 Dec 2026)', () => {
       const due = setup({ tracker });
       await expect(due.service.nudge(reminder({ profileKind: 'business', stage: 'C', reminder: 1, missing: ['approval'] }))).resolves.toBe('sent');
       expect(due.messaging.sendPreferWhatsApp).toHaveBeenCalledWith(expect.objectContaining({ template: 'biz_steps_left_pay', relatedId: 'first_hire_payment' }));
-      for (const business of [{ firstHirePaidAt: new Date() }, { firstHireRequired: false }]) {
+      // Owner, 20 Dec 2026: the "15% at selection" plan asks nothing now, so no "pay ₹499" nudge.
+      for (const business of [{ firstHirePaidAt: new Date() }, { firstHireRequired: false }, { firstHirePlan: 'full_at_selection' }]) {
         const none = setup({ tracker, business });
         await expect(none.service.nudge(reminder({ profileKind: 'business', stage: 'C', reminder: 1, missing: ['approval'] }))).resolves.toBe('skipped');
         expect(none.messaging.sendPreferWhatsApp).not.toHaveBeenCalled();

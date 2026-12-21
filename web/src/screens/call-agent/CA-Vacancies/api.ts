@@ -40,7 +40,7 @@ export interface BoardVacancy {
     canSend: boolean;
     blockedReason: ProfilesBlockedReason | null;
     agreementSigned: boolean;
-    firstHire: 'paid' | 'unpaid' | 'not_needed';
+    firstHire: 'paid' | 'unpaid' | 'not_needed' | 'at_selection';
   };
   /** Owner, 20 Dec 2026: what has happened on it, live (fit is null when the count could not be worked out). Older servers leave it out. */
   progress?: { fit: number | null; shown: number; interviews: number; filled: number };

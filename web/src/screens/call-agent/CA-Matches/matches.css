@@ -1,4 +1,4 @@
-/* Matches tab (19 Dec 2026): one filter bar, then one row per vacancy or job seeker; tap a row to see who fits. */
+/* Matches tab (19 Dec 2026): one filter bar, then one card per vacancy or job seeker; "See people" opens who fits (cards: 20 Dec 2026). */
 .mt-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
 .mt-switch { display: inline-flex; border: 1px solid var(--line, #d6dbe6); border-radius: 999px; overflow: hidden; }
 .mt-switch button { border: 0; background: transparent; padding: 8px 16px; font-weight: 600; cursor: pointer; }
@@ -54,3 +54,19 @@
   .mt-person { flex-direction: column; align-items: flex-start; }
   .mt-today__tools { margin-left: 0; }
 }
+
+/* Cards (owner, 20 Dec 2026). */
+.mt-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+.mt-card { padding: 14px 16px; display: grid; gap: 10px; }
+.mt-card--open { grid-column: 1 / -1; }
+.mt-card__top { display: grid; gap: 4px; justify-items: start; }
+.mt-card__title { margin: 0; font-size: 20px; line-height: 1.2; }
+.mt-card__biz { margin: 0; font-weight: 600; }
+.mt-card__line { margin: 0; font-size: 14px; color: #364152; }
+.mt-card__foot { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.mt-chips { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mt-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #eef0f4; color: #364152; }
+.mt-pair__main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.mt-pair__main .mt-why { flex-basis: 100%; }
+.mt-job { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
+.mt-job__head > span > b { font-size: 17px; }

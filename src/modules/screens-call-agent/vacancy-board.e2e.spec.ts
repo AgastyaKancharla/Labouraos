@@ -166,6 +166,18 @@ describe('Call agent Vacancies tab (GET /call-work/vacancies)', () => {
     expect(keys.filter((k) => /fee|amount|gst|refund|payment/i.test(k))).toEqual([]);
   });
 
+  it('owner, 20 Dec 2026: a business on "15% at selection" shows firstHire "at_selection" and its profiles are not blocked by the ₹499', async () => {
+    await prisma.business.update({ where: { id: rec.bUnpaid }, data: { firstHirePlan: 'full_at_selection' } });
+    try {
+      const res = await get('ca', '/call-work/vacancies').expect(200);
+      const row = res.body.rows.find((r: { code: string }) => r.code === `VC-VB-${tail}-OLD`);
+      expect(row.profiles.firstHire).toBe('at_selection');
+      expect(row.profiles.blockedReason).not.toBe('first_hire_unpaid');
+    } finally {
+      await prisma.business.update({ where: { id: rec.bUnpaid }, data: { firstHirePlan: 'starter' } });
+    }
+  });
+
   it('owner, 20 Dec 2026: each card carries live counts (fit · shown once each · interviews · filled), numbers only', async () => {
     const before = await get('ca', '/call-work/vacancies').expect(200);
     const row = (body: { rows: Array<{ code: string; progress: unknown }> }) => body.rows.find((r) => r.code === `VC-VB-${tail}-NEW`)!;
