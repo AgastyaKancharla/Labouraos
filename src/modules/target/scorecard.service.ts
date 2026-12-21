@@ -6,24 +6,51 @@ import { LIVE_REFUND_STATUSES } from '../../common/money/current-guarantee-refun
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 import { PricingService } from '../pricing/pricing.service';
-import { CallAgentMetricsService } from './call-agent-metrics.service';
+import { shiftFor } from '../attendance/staff-shift';
 import { FieldAgentMetricsService } from './field-agent-metrics.service';
+import { CallScorecardMetricsService, MetricsContext, RawCallMetrics } from './call-scorecard-metrics.service';
+import { ScorecardTargetService } from './scorecard-target.service';
+import {
+  CALL_METRICS,
+  CallMetricDef,
+  POINTS_METRIC,
+  PassResult,
+  Rag,
+  Standing,
+  TargetMap,
+  WeekSummary,
+  computePoints,
+  effectiveTarget,
+  evaluatePass,
+  judge,
+  pct,
+  targetKey,
+} from './scorecard-targets';
+import {
+  OffDay,
+  ScorecardPeriod,
+  addDays,
+  calendarMonth,
+  elapsedWorkingDays,
+  istDayStart,
+  istYmd,
+  makeOffDay,
+  mondayOf,
+  probationDay,
+  probationEnd,
+  probationWeekOn,
+  probationWeeks,
+  workingDaysIn,
+} from './scorecard-weeks';
 
 /**
- * Agent scorecards (owner, 19 Dec 2026: the metrics finalised on 11 Dec, "build them as written"). Month 1 is measure
- * only: no target, no pass or fail, nothing here changes pay or status. Every figure comes from records; nothing is typed
- * by an agent. Finance never sees them; a Manager sees no rupee figure (there is none here).
- *
- * Three scorecards, by the agent's work:
- * - Call agent 1, job seeker calls (`StaffProfile.callTrack` job_seeker, or not set): job seekers activated (owner,
- *   19 Dec 2026: "activated the moment we save his details"), speed to first reply, sign-ups in wanted trades, refund rate,
- *   lost to 3 hits, call quality.
- * - Call agent 2, the matchmaker (callTrack business): interviews confirmed, show-up rate, placements joined and paid,
- *   people near refund, fee paid within 24 hours, call quality.
- * - Field agent: placements closed, new paying shops, confirmed vacancies at paying shops, shop ₹499 refunds, repeat shops,
- *   active referral partners, replacements inside 15 days.
+ * Agent scorecards. Field agents: month by month, measure only (owner, 19 Dec 2026). Call agents (owner, 20-21 Dec 2026):
+ * ONE card of 10 metrics (replacing the old "call agent 1 / matchmaker" split), judged against targets stored as data
+ * (`ScorecardTarget`): the 4 Monday-Saturday probation weeks counted from the joining date, then calendar months ("measure
+ * only" while a month has no target). Every figure comes from records; nothing is typed by an agent and nothing is money.
+ * Finance, HR and the Quality Auditor never see scorecards.
  */
-export type ScorecardKind = 'call_supply' | 'call_matchmaker' | 'field';
+export type ScorecardKind = 'call_agent' | 'field';
 export type MetricUnit = 'count' | 'percent' | 'minutes' | 'score';
 
 export interface ScorecardMetric {
@@ -31,10 +58,34 @@ export interface ScorecardMetric {
   label: string;
   unit: MetricUnit;
   better: 'higher' | 'lower';
-  /** Null: nothing to measure yet this month (e.g. no audited call). */
+  /** Null: nothing to measure yet this period (e.g. no audited call). */
   value: number | null;
   /** How many records the figure rests on (a % of 2 means little). */
   basis?: number;
+}
+
+/** A call agent's metric against its target. */
+export interface CallMetricCell extends ScorecardMetric {
+  n: number;
+  per: 'day' | 'week' | 'period';
+  gate: boolean;
+  target: { min: number; max: number; storedMin: number | null; storedMax: number | null; leadCap: number | null; workingDays: number | null } | null;
+  standing: Standing;
+  rag: Rag;
+}
+
+export interface CallWeekColumn {
+  period: string;
+  index: number;
+  label: string;
+  startYmd: string;
+  endYmd: string;
+  finished: boolean;
+  current: boolean;
+  metrics: Array<{ key: string; value: number | null; target: { min: number; max: number } | null; standing: Standing; rag: Rag }>;
+  points: number;
+  pointsTarget: number | null;
+  coaching: boolean;
 }
 
 export interface AgentScorecard {
@@ -43,31 +94,42 @@ export interface AgentScorecard {
   name: string;
   kind: ScorecardKind;
   teamLeadId: string | null;
-  metrics: ScorecardMetric[];
+  metrics: Array<ScorecardMetric | CallMetricCell>;
   /** Place in his own team on the main metric (1 = first), among agents with the same scorecard. */
   rank: { position: number; of: number; metric: string };
+  /** Call agents only. */
+  period?: ScorecardPeriod;
+  periodLabel?: string;
+  fromYmd?: string;
+  toYmd?: string;
+  probation?: { day: number; of: number; joinedOn: string; endsOn: string } | null;
+  pointsDetail?: { value: number; target: number | null; onboardingCapped: boolean };
+  /** The full card only (own card, or a senior opening one agent). */
+  weeks?: CallWeekColumn[];
+  pass?: PassResult;
+  today?: { date: string; jobSeekersOnboarded: number; jobSeekerPayments: number; businessPayments: number; interviewsHeld: number; perDayTarget: { min: number; max: number } | null };
 }
 
 export interface ScorecardAnswer {
+  /** Calendar month asked for (or this month). */
   month: string;
-  measureOnly: true;
+  /** The Monday-Saturday week the tables show (call agents on probation). */
+  calendarWeek: { startYmd: string; endYmd: string };
+  /** True when no figure on the answer has a target (all measure only). */
+  measureOnly: boolean;
   scope: 'self' | 'team' | 'tree' | 'all';
   agents: AgentScorecard[];
-  /** For agents: the team ranking on the main metric (names and that one figure only). */
+  /** For agents: the team ranking (names and the one figure only). */
   ranking?: Array<{ position: number; name: string; value: number | null; me: boolean }>;
+  rankingLabel?: string;
   /** Team Lead and above: one total row per scorecard kind over the agents shown. */
   totals?: Array<{ kind: ScorecardKind; agents: number; metrics: ScorecardMetric[] }>;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PAID = ['succeeded', 'completed'];
 const SHOP_PAYMENT_TYPES = ['first_hire_fee', 'placement_fee'];
-const ACCEPTED_INTERVIEW = ['confirmed', 'completed', 'no_show', 'no_result', 'rescheduled'];
-const MAIN_METRIC: Record<ScorecardKind, string> = {
-  call_supply: 'jobSeekersActivated',
-  call_matchmaker: 'placementsJoinedPaid',
-  field: 'placementsClosed',
-};
+const MAIN_METRIC: Record<ScorecardKind, string> = { call_agent: POINTS_METRIC, field: 'placementsClosed' };
+const POINTS_LABEL = 'Points';
 
 /** The middle value (null for none). */
 export function median(values: number[]): number | null {
@@ -101,22 +163,52 @@ export function rankBy(rows: Array<{ code: string; value: number | null }>, bett
   return new Map(sorted.map((r, i) => [r.code, i + 1]));
 }
 
+interface StaffRow {
+  id: string;
+  code: string;
+  name: string;
+  role: string;
+  reportsToId: string | null;
+  joinedOn: Date | null;
+  createdAt: Date;
+  shiftStart: string | null;
+  shiftEnd: string | null;
+}
+
+/** What one agent is measured over: a probation week or a calendar month. */
+interface Window {
+  period: ScorecardPeriod;
+  label: string;
+  startYmd: string;
+  endYmd: string;
+  start: Date;
+  end: Date;
+}
+
 @Injectable()
 export class ScorecardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scope: ReportingScopeService,
     private readonly pricing: PricingService,
-    private readonly callMetrics: CallAgentMetricsService,
     private readonly fieldMetrics: FieldAgentMetricsService,
+    private readonly callMetrics: CallScorecardMetricsService,
+    private readonly targetService: ScorecardTargetService,
   ) {}
 
-  async forViewer(actor: JwtPayload, query: { month?: string; staffId?: string }, now: Date = new Date()): Promise<ScorecardAnswer> {
+  async forViewer(actor: JwtPayload, query: { month?: string; week?: string; staffId?: string }, now: Date = new Date()): Promise<ScorecardAnswer> {
     if (!['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'].includes(actor.role)) {
       throw new ForbiddenException('Scorecards are for agents, Team Leads, Managers and the CEO');
     }
-    const { year, month, label } = this.monthOf(query.month, now);
-    const period = getPeriodBoundaries(year, month, DEFAULT_BUSINESS_TIMEZONE);
+    const todayYmd = istYmd(now);
+    const monthAsked = query.month !== undefined ? this.monthOf(query.month) : null;
+    let weekDate = todayYmd;
+    if (query.week !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(query.week) || Number.isNaN(Date.parse(`${query.week}T00:00:00Z`))) throw new BadRequestException('week must be YYYY-MM-DD');
+      weekDate = query.week;
+    }
+    const monthParts = monthAsked ?? this.monthOf(undefined, now);
+    const period = getPeriodBoundaries(monthParts.year, monthParts.month, DEFAULT_BUSINESS_TIMEZONE);
     const range = { start: period.startUtc, end: period.endUtc, now };
 
     let scope: ScorecardAnswer['scope'];
@@ -144,24 +236,23 @@ export class ScorecardService {
       if (scope === 'self' && query.staffId !== actor.sub) throw new ForbiddenException('You can only open your own scorecard');
     }
 
-    const staff = await this.prisma.staff.findMany({
+    const staff: StaffRow[] = await this.prisma.staff.findMany({
       where: { id: { in: ids }, status: 'active', role: { in: ['call_agent', 'field_agent'] }, ...NOT_OWNER_ACCOUNT },
-      select: { id: true, code: true, name: true, role: true, reportsToId: true },
+      select: { id: true, code: true, name: true, role: true, reportsToId: true, joinedOn: true, createdAt: true, shiftStart: true, shiftEnd: true },
       orderBy: { code: 'asc' },
     });
-    const tracks = new Map(
-      (await this.prisma.staffProfile.findMany({ where: { staffId: { in: staff.map((s) => s.id) } }, select: { staffId: true, callTrack: true } }))
-        .map((p) => [p.staffId, p.callTrack]),
-    );
+
+    const callStaff = staff.filter((s) => s.role === 'call_agent');
     const cards: AgentScorecard[] = [];
-    for (const s of staff) {
-      const kind: ScorecardKind = s.role === 'field_agent' ? 'field' : tracks.get(s.id) === 'business' ? 'call_matchmaker' : 'call_supply';
-      const metrics = kind === 'field' ? await this.fieldCard(s.id, year, month, range)
-        : kind === 'call_matchmaker' ? await this.matchmakerCard(s.id, range)
-        : await this.supplyCard(s.id, year, month, range);
-      cards.push({ staffId: s.id, code: s.code, name: s.name, kind, teamLeadId: s.reportsToId, metrics, rank: { position: 0, of: 0, metric: MAIN_METRIC[kind] } });
+    const calendarWeek = { startYmd: mondayOf(weekDate), endYmd: addDays(mondayOf(weekDate), 5) };
+    if (callStaff.length) {
+      const wanted = new Set(query.staffId ? [query.staffId] : scope === 'self' ? [actor.sub] : []);
+      cards.push(...(await this.callCards(callStaff, { weekDate, monthAsked: monthAsked?.label ?? null, todayYmd, now, fullFor: wanted, fullAll: scope === 'self' || Boolean(query.staffId) })));
     }
-    // Ranks inside each team (same boss) and scorecard kind, on the main metric.
+    for (const s of staff.filter((x) => x.role === 'field_agent')) {
+      cards.push({ staffId: s.id, code: s.code, name: s.name, kind: 'field', teamLeadId: s.reportsToId, metrics: await this.fieldCard(s.id, monthParts.year, monthParts.month, range), rank: { position: 0, of: 0, metric: MAIN_METRIC.field } });
+    }
+    // Ranks inside each team (same boss) and scorecard kind, on the main metric (call agents: points).
     const groups = new Map<string, AgentScorecard[]>();
     for (const c of cards) {
       const key = `${c.teamLeadId ?? '-'}|${c.kind}`;
@@ -172,25 +263,29 @@ export class ScorecardService {
       const positions = rankBy(group.map((c) => ({ code: c.code, value: main(c).value })), main(group[0]).better);
       for (const c of group) c.rank = { ...c.rank, position: positions.get(c.code) ?? 0, of: group.length };
     }
+    const measureOnly = !cards.some((c) => c.metrics.some((m) => 'target' in m && m.target));
 
     if (scope === 'self') {
       const mine = cards.find((c) => c.staffId === peersOf);
       if (!mine) throw new NotFoundException('No scorecard for you yet');
       const team = cards.filter((c) => c.kind === mine.kind && c.teamLeadId === mine.teamLeadId).sort((a, b) => a.rank.position - b.rank.position);
+      const label = mine.metrics.find((m) => m.key === mine.rank.metric)?.label ?? '';
       return {
-        month: label,
-        measureOnly: true,
+        month: monthParts.label,
+        calendarWeek,
+        measureOnly,
         scope,
         agents: [mine],
-        // Owner, 19 Dec 2026: agents see the team ranking: names and the main figure only, never a teammate's other numbers.
+        // Agents see the team ranking: names and the one figure only, never a teammate's other numbers.
         ranking: team.map((c) => ({ position: c.rank.position, name: c.name, value: c.metrics.find((m) => m.key === c.rank.metric)?.value ?? null, me: c.staffId === mine.staffId })),
+        rankingLabel: label,
       };
     }
     const shown = query.staffId ? cards.filter((c) => c.staffId === query.staffId) : cards;
-    return { month: label, measureOnly: true, scope, agents: shown, totals: totalsOf(shown) };
+    return { month: monthParts.label, calendarWeek, measureOnly, scope, agents: shown, totals: totalsOf(shown) };
   }
 
-  private monthOf(month: string | undefined, now: Date) {
+  private monthOf(month: string | undefined, now: Date = new Date()) {
     if (month !== undefined) {
       const m = /^(\d{4})-(\d{2})$/.exec(month);
       if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw new BadRequestException('month must be YYYY-MM');
@@ -200,105 +295,185 @@ export class ScorecardService {
     return { year: parts.year, month: parts.month, label: `${parts.year}-${String(parts.month).padStart(2, '0')}` };
   }
 
-  /** Call agent 1, job seeker calls. */
-  private async supplyCard(staffId: string, year: number, month: number, r: { start: Date; end: Date; now: Date }): Promise<ScorecardMetric[]> {
-    const inMonth = { gte: r.start, lt: r.end };
-    // Owner, 19 Dec 2026: a job seeker counts as activated the moment his details are saved.
-    const saved = await this.prisma.jobSeeker.findMany({
-      where: { registeredByStaffId: staffId, createdAt: inMonth },
-      select: { id: true, createdAt: true, trades: { where: { isPrimary: true }, select: { trade: true } } },
-    });
-    // Speed to first reply: a WhatsApp chat handed to him → his first message in it; a missed call handed to him → his first call back.
-    const waits: number[] = [];
-    const chats = await this.prisma.whatsAppConversation.findMany({
-      where: { assignedStaffId: staffId, assignedAt: inMonth },
-      select: { id: true, assignedAt: true },
-    });
-    for (const c of chats) {
-      const first = await this.prisma.whatsAppMessage.findFirst({
-        where: { conversationId: c.id, direction: 'out', sentByStaffId: staffId, createdAt: { gte: c.assignedAt! } },
-        orderBy: { createdAt: 'asc' },
-        select: { createdAt: true },
-      });
-      if (first) waits.push((first.createdAt.getTime() - c.assignedAt!.getTime()) / 60_000);
-    }
-    const missed = await this.prisma.callbackTask.findMany({
-      where: { assignedToStaffId: staffId, assignedAt: inMonth, firstAttemptAt: { not: null } },
-      select: { assignedAt: true, firstAttemptAt: true },
-    });
-    for (const t of missed) waits.push(Math.max(0, (t.firstAttemptAt!.getTime() - t.assignedAt!.getTime()) / 60_000));
-    const speed = median(waits);
-    // Sign-ups in wanted trades: the primary trade had a vacancy open when he was saved.
-    let wanted = 0;
-    for (const js of saved) {
-      const trade = js.trades[0]?.trade;
-      if (!trade) continue;
-      // Review on #493: the vacancy must have been open AT that time (its status history), not open now.
-      const open = await this.openTradeVacancyAt(trade, js.createdAt);
-      if (open) wanted += 1;
-    }
-    const refund = await this.callMetrics.getCallAgentMetrics(staffId, year, month, undefined, r.now);
-    // Lost to 3 hits: his job seekers whose third hit (not reversed) came this month.
-    const hit3 = await this.prisma.jobSeeker.findMany({
-      where: { registeredByStaffId: staffId, hitCount: { gte: 3 } },
-      select: { hits: { where: { reversedAt: null, supersededAt: null }, orderBy: { recordedAt: 'asc' }, select: { recordedAt: true } } },
-    });
-    const lost = hit3.filter((js) => {
-      const third = js.hits[2]?.recordedAt;
-      return third && third >= r.start && third < r.end;
-    }).length;
-    return [
-      { key: 'jobSeekersActivated', label: 'Job seekers activated', unit: 'count', better: 'higher', value: saved.length },
-      { key: 'speedToFirstReply', label: 'Speed to first reply (minutes)', unit: 'minutes', better: 'lower', value: speed === null ? null : Math.round(speed), basis: waits.length },
-      { key: 'wantedTradeSignups', label: 'Sign-ups in wanted trades', unit: 'percent', better: 'higher', value: percent(wanted, saved.length), basis: saved.length },
-      { key: 'refundRate', label: 'Refund rate', unit: 'percent', better: 'lower', value: refund.metrics.refundRate === null ? null : Math.round(refund.metrics.refundRate * 100), basis: refund.details.refundRate.maturedCount },
-      { key: 'lostToThreeHits', label: 'Lost to 3 hits', unit: 'count', better: 'lower', value: lost },
-      await this.quality(staffId, r),
-    ];
+  // ---------- call agents ----------
+
+  private joinedYmd(s: StaffRow): string {
+    return istYmd(s.joinedOn ?? s.createdAt);
   }
 
-  /** Call agent 2, the matchmaker: credit through the interviews he booked. */
-  private async matchmakerCard(staffId: string, r: { start: Date; end: Date; now: Date }): Promise<ScorecardMetric[]> {
-    const inMonth = { gte: r.start, lt: r.end };
-    const confirmed = await this.prisma.interview.count({
-      where: { proposedByStaffId: staffId, candidateRespondedAt: inMonth, status: { in: ACCEPTED_INTERVIEW } },
-    });
-    // Show-up: interviews of his this month whose slot is over and whose outcome is known (turned up or no-show).
-    const held = await this.prisma.interview.findMany({
-      where: { proposedByStaffId: staffId, slotStartsAt: { gte: r.start, lt: r.end < r.now ? r.end : r.now }, status: { in: ['completed', 'no_show'] } },
-      select: { status: true },
-    });
-    const showed = held.filter((i) => i.status === 'completed').length;
-    const placements = await this.prisma.placement.findMany({
-      where: { interview: { proposedByStaffId: staffId }, status: { not: 'cancelled' } },
-      select: { joinedDate: true, paidAt: true, selectedAt: true, firstHireCreditPaise: true },
-    });
-    const covered = (p: { paidAt: Date | null; firstHireCreditPaise: number }) => p.paidAt !== null || p.firstHireCreditPaise > 0;
-    const joinedPaid = placements.filter((p) => p.joinedDate && p.joinedDate >= r.start && p.joinedDate < r.end && covered(p)).length;
-    // Fee within 24 hours: selections this month that are at least 24 hours old (or already paid).
-    const selections = placements.filter((p) => p.selectedAt && p.selectedAt >= r.start && p.selectedAt < r.end);
-    const judged = selections.filter((p) => covered(p) || r.now.getTime() - p.selectedAt!.getTime() >= DAY_MS);
-    const fast = judged.filter((p) => p.firstHireCreditPaise > 0 || (p.paidAt !== null && p.paidAt.getTime() - p.selectedAt!.getTime() <= DAY_MS)).length;
-    // People near refund: job seekers he booked interviews for, in their 30 days, inside the refund warning window, not placed.
-    const policy = await this.pricing.current();
-    const windowDays = policy.refundPriorityWindowDays;
-    const guaranteeMs = policy.jobSeekerGuaranteeDays * DAY_MS;
-    const atRisk = await this.prisma.jobSeeker.count({
-      where: {
-        status: 'active',
-        guaranteeStartsAt: { not: null, lte: new Date(r.now.getTime() - guaranteeMs + windowDays * DAY_MS), gt: new Date(r.now.getTime() - guaranteeMs) },
-        interviews: { some: { proposedByStaffId: staffId } },
-      },
-    });
-    return [
-      { key: 'interviewsConfirmed', label: 'Interviews confirmed', unit: 'count', better: 'higher', value: confirmed },
-      { key: 'showUpRate', label: 'Show-up rate', unit: 'percent', better: 'higher', value: percent(showed, held.length), basis: held.length },
-      { key: 'placementsJoinedPaid', label: 'Placements joined and paid', unit: 'count', better: 'higher', value: joinedPaid },
-      { key: 'peopleNearRefund', label: 'People near refund', unit: 'count', better: 'lower', value: atRisk },
-      { key: 'feePaidWithin24h', label: 'Fee paid within 24 hours', unit: 'percent', better: 'higher', value: percent(fast, judged.length), basis: judged.length },
-      await this.quality(staffId, r),
-    ];
+  /** The window an agent is measured over for the date/month asked. */
+  private windowFor(s: StaffRow, a: { weekDate: string; monthAsked: string | null }): Window {
+    if (a.monthAsked === null) {
+      const w = probationWeekOn(this.joinedYmd(s), a.weekDate);
+      if (w) return { period: w.period, label: w.label, startYmd: w.startYmd, endYmd: w.endYmd, start: w.start, end: w.end };
+    }
+    const m = calendarMonth(a.monthAsked ?? a.weekDate.slice(0, 7));
+    return { period: 'month', label: m.label, startYmd: m.startYmd, endYmd: m.endYmd, start: m.start, end: m.end };
   }
+
+  private async callCards(
+    staff: StaffRow[],
+    a: { weekDate: string; monthAsked: string | null; todayYmd: string; now: Date; fullFor: Set<string>; fullAll: boolean },
+  ): Promise<AgentScorecard[]> {
+    const policy = await this.pricing.current();
+    const targets = await this.targetService.load('call_agent');
+    const windows = new Map(staff.map((s) => [s.id, this.windowFor(s, a)]));
+    const minStart = new Date(Math.min(...[...windows.values()].map((w) => w.start.getTime()), ...staff.map((s) => probationWeeks(this.joinedYmd(s))[0].start.getTime())));
+    const maxEnd = new Date(Math.max(...[...windows.values()].map((w) => w.end.getTime()), ...staff.map((s) => probationWeeks(this.joinedYmd(s))[3].end.getTime())));
+    const holidays = new Set(
+      (await this.prisma.holiday.findMany({ where: { date: { gte: minStart, lt: maxEnd } }, select: { date: true } })).map((h) => h.date.toISOString().slice(0, 10)),
+    );
+    const off = makeOffDay(policy.weeklyOffDays, holidays);
+    const byId = new Map(staff.map((s) => [s.id, s]));
+    const ctx: MetricsContext = {
+      now: a.now,
+      off,
+      shiftOf: (id) => {
+        const s = byId.get(id);
+        const sh = shiftFor(s ?? null, policy);
+        return { start: sh.start, end: sh.end };
+      },
+    };
+
+    // One batch of queries per distinct window.
+    const byWindow = new Map<string, { w: Window; ids: string[] }>();
+    for (const s of staff) {
+      const w = windows.get(s.id)!;
+      const key = `${w.start.getTime()}-${w.end.getTime()}`;
+      const g = byWindow.get(key) ?? { w, ids: [] };
+      g.ids.push(s.id);
+      byWindow.set(key, g);
+    }
+    const raws = new Map<string, RawCallMetrics>();
+    for (const g of byWindow.values()) for (const [id, raw] of await this.callMetrics.compute(g.ids, { start: g.w.start, end: g.w.end }, ctx)) raws.set(id, raw);
+
+    const cards: AgentScorecard[] = [];
+    for (const s of staff) {
+      const w = windows.get(s.id)!;
+      const joined = this.joinedYmd(s);
+      const built = this.assemble(raws.get(s.id)!, w, targets, off, a.todayYmd);
+      const day = probationDay(joined, a.todayYmd);
+      const card: AgentScorecard = {
+        staffId: s.id,
+        code: s.code,
+        name: s.name,
+        kind: 'call_agent',
+        teamLeadId: s.reportsToId,
+        metrics: built.cells,
+        rank: { position: 0, of: 0, metric: POINTS_METRIC },
+        period: w.period,
+        periodLabel: w.period === 'month' ? w.label : `${w.label} · ${w.startYmd} to ${w.endYmd}`,
+        fromYmd: w.startYmd,
+        toYmd: w.endYmd,
+        probation: day ? { day: day.day, of: day.of, joinedOn: joined, endsOn: probationEnd(joined) } : null,
+        pointsDetail: { value: built.points.total, target: built.pointsTarget, onboardingCapped: built.points.onboardingCapped },
+      };
+      if (a.fullAll && a.fullFor.has(s.id)) await this.addFullCard(card, s, joined, targets, ctx, a);
+      cards.push(card);
+    }
+    return cards;
+  }
+
+  /** The four probation weeks, the pass status and today's progress. */
+  private async addFullCard(card: AgentScorecard, s: StaffRow, joined: string, targets: TargetMap, ctx: MetricsContext, a: { todayYmd: string; now: Date }) {
+    const weeks = probationWeeks(joined);
+    const columns: CallWeekColumn[] = [];
+    const summaries: WeekSummary[] = [];
+    for (const w of weeks) {
+      const window: Window = { period: w.period, label: w.label, startYmd: w.startYmd, endYmd: w.endYmd, start: w.start, end: w.end };
+      const raw = (await this.callMetrics.compute([s.id], { start: w.start, end: w.end }, ctx)).get(s.id)!;
+      const built = this.assemble(raw, window, targets, ctx.off, a.todayYmd);
+      const finished = a.todayYmd > w.endYmd;
+      const coaching = w.index <= 2 && finished && built.pointsTarget !== null && built.points.total < built.pointsTarget;
+      columns.push({
+        period: w.period,
+        index: w.index,
+        label: w.label,
+        startYmd: w.startYmd,
+        endYmd: w.endYmd,
+        finished,
+        current: a.todayYmd >= w.startYmd && a.todayYmd <= addDays(w.endYmd, 1),
+        metrics: built.cells.filter((c) => c.key !== POINTS_METRIC).map((c) => ({ key: c.key, value: c.value, target: 'target' in c && c.target ? { min: c.target.min, max: c.target.max } : null, standing: 'standing' in c ? c.standing : 'measure_only', rag: 'rag' in c ? c.rag : null })),
+        points: built.points.total,
+        pointsTarget: built.pointsTarget,
+        coaching,
+      });
+      const values: WeekSummary['values'] = {};
+      for (const c of built.cells) if (c.key !== POINTS_METRIC) values[c.key as keyof WeekSummary['values']] = c.value;
+      summaries.push({
+        index: w.index,
+        values,
+        counts: { jobSeekersOnboarded: raw.jobSeekersOnboarded, workingDays: elapsedWorkingDays(w, a.todayYmd, ctx.off), businessOnboarded: raw.businessOnboarded, businessLeads: raw.businessLeads },
+        points: built.points.total,
+        pointsTarget: built.pointsTarget,
+        finished,
+      });
+    }
+    card.weeks = columns;
+    card.pass = evaluatePass(summaries, targets);
+    const todayRaw = (await this.callMetrics.compute([s.id], { start: istDayStart(a.todayYmd), end: istDayStart(addDays(a.todayYmd, 1)) }, ctx)).get(s.id)!;
+    const cur = probationWeekOn(joined, a.todayYmd);
+    const row = cur ? targets.get(targetKey(cur.period, 'jobSeekersOnboarded')) : undefined;
+    card.today = {
+      date: a.todayYmd,
+      jobSeekersOnboarded: todayRaw.jobSeekersOnboarded,
+      jobSeekerPayments: todayRaw.jsPayStep1 + todayRaw.jsPayStep2 + todayRaw.jsPayStep3,
+      businessPayments: todayRaw.bizFirstHire + todayRaw.bizFullAtSelection + todayRaw.bizBalance,
+      interviewsHeld: todayRaw.interviewsHeld,
+      perDayTarget: row && (row.min !== null || row.max !== null) ? { min: row.min ?? row.max ?? 0, max: row.max ?? row.min ?? 0 } : null,
+    };
+  }
+
+  /** The 10 cells and the points for one agent over one window. */
+  private assemble(raw: RawCallMetrics, w: Window, targets: TargetMap, off: OffDay, todayYmd: string) {
+    const workingDays = w.period === 'month'
+      ? workingDaysIn(w.startYmd, todayYmd < w.endYmd && todayYmd >= w.startYmd ? todayYmd : w.endYmd, off)
+      : elapsedWorkingDays(w, todayYmd, off);
+    const valueOf = (key: string): { value: number | null; basis?: number; leads: number } => {
+      switch (key) {
+        case 'jobSeekersOnboarded': return { value: raw.jobSeekersOnboarded, leads: raw.jsLeads, basis: raw.jsLeads };
+        case 'jobSeekerPayments': return { value: raw.jsPayStep1 + raw.jsPayStep2 + raw.jsPayStep3, leads: 0 };
+        case 'businessOnboarding': return { value: pct(raw.businessOnboarded, raw.businessLeads), basis: raw.businessLeads, leads: 0 };
+        case 'businessPayments': return { value: raw.bizFirstHire + raw.bizFullAtSelection + raw.bizBalance, leads: raw.businessLeads, basis: raw.businessLeads };
+        case 'interviewsHeld': return { value: raw.interviewsHeld, leads: 0 };
+        case 'joinings': return { value: Math.round(raw.joinings * 10) / 10, leads: 0 };
+        case 'chatsIn5': return { value: pct(raw.chatsFast, raw.chatsTotal), basis: raw.chatsTotal, leads: 0 };
+        case 'missedCallsIn30': return { value: pct(raw.missedFast, raw.missedTotal), basis: raw.missedTotal, leads: 0 };
+        case 'recordsComplete': return { value: pct(raw.recordsDone, raw.recordsTotal), basis: raw.recordsTotal, leads: 0 };
+        default: return { value: raw.qualityAvg, basis: raw.qualityBasis, leads: 0 };
+      }
+    };
+    const periodKey = w.period;
+    const cells: CallMetricCell[] = CALL_METRICS.map((def: CallMetricDef) => {
+      const v = valueOf(def.key);
+      const eff = effectiveTarget(def, targets.get(targetKey(periodKey, def.key)), { workingDays, leads: v.leads });
+      const j = judge(v.value, eff);
+      return {
+        key: def.key, n: def.n, label: def.label, unit: def.unit, better: 'higher', per: def.per, gate: def.gate,
+        value: v.value, basis: v.basis,
+        target: eff ? { min: eff.min, max: eff.max, storedMin: eff.stored.min, storedMax: eff.stored.max, leadCap: eff.leadCap, workingDays: eff.workingDays } : null,
+        standing: j.standing, rag: j.rag,
+      };
+    });
+    const pointsTarget = targets.get(targetKey(periodKey, POINTS_METRIC))?.min ?? null;
+    const points = computePoints(
+      {
+        jobSeekersOnboarded: raw.jobSeekersOnboarded, jsPayStep1: raw.jsPayStep1, jsPayStep2: raw.jsPayStep2, jsPayStep3: raw.jsPayStep3,
+        businessOnboarded: raw.businessOnboarded, bizFirstHire: raw.bizFirstHire, bizFullAtSelection: raw.bizFullAtSelection, bizBalance: raw.bizBalance,
+        interviewsHeld: raw.interviewsHeld, joinings: raw.joinings,
+      },
+      pointsTarget,
+    );
+    const pj = judge(points.total, pointsTarget === null ? null : { min: pointsTarget, max: pointsTarget, stored: { min: pointsTarget, max: pointsTarget }, leadCap: null, workingDays: null });
+    const pointsCell: CallMetricCell = {
+      key: POINTS_METRIC, n: 11, label: POINTS_LABEL, unit: 'count', better: 'higher', per: 'week', gate: false, value: points.total,
+      target: pointsTarget === null ? null : { min: pointsTarget, max: pointsTarget, storedMin: pointsTarget, storedMax: pointsTarget, leadCap: null, workingDays: null },
+      standing: pj.standing, rag: pj.rag,
+    };
+    return { cells: [...cells, pointsCell], points, pointsTarget };
+  }
+
+  // ---------- field agents ----------
 
   /** Field agent. A shop is his when he is its account agent, or created it when it has none. */
   private async fieldCard(staffId: string, year: number, month: number, r: { start: Date; end: Date; now: Date }): Promise<ScorecardMetric[]> {
@@ -343,41 +518,11 @@ export class ScorecardService {
       { key: 'replacementsInside15Days', label: 'Replacements within 15 days', unit: 'count', better: 'higher', value: base.metrics.replacementsSecuredInside15Days },
     ];
   }
-
-  /** Was a vacancy of this trade open at that moment? Its status then is the last status change up to that moment, else the
-   * "from" of its first later change, else its status now (never changed). */
-  private async openTradeVacancyAt(trade: string, at: Date): Promise<boolean> {
-    const vacancies = await this.prisma.vacancy.findMany({
-      where: { tradeSkill: { equals: trade, mode: 'insensitive' }, createdAt: { lte: at } },
-      select: { id: true, status: true },
-    });
-    if (vacancies.length === 0) return false;
-    const history = await this.prisma.statusHistory.findMany({
-      where: { subjectType: 'vacancy', subjectId: { in: vacancies.map((v) => v.id) } },
-      orderBy: { changedAt: 'asc' },
-      select: { subjectId: true, fromStatus: true, toStatus: true, changedAt: true },
-    });
-    return vacancies.some((v) => {
-      const rows = history.filter((h) => h.subjectId === v.id);
-      const before = rows.filter((h) => h.changedAt <= at);
-      const then = before.length > 0 ? before[before.length - 1].toStatus : rows.length > 0 ? rows[0].fromStatus : v.status;
-      return then === 'open';
-    });
-  }
-
-  /** Call quality: his audits done this month (a critical fail is 0). */
-  private async quality(staffId: string, r: { start: Date; end: Date }): Promise<ScorecardMetric> {
-    const audits = await this.prisma.callQualityScore.findMany({
-      where: { staffId, createdAt: { gte: r.start, lt: r.end } },
-      select: { score: true, criticalFails: true },
-    });
-    return { key: 'callQuality', label: 'Call quality', unit: 'score', better: 'higher', value: auditAverage(audits), basis: audits.length };
-  }
 }
 
 /** Team totals: counts add up; a percent, minutes or score is the average of the agents who have one. */
 export function totalsOf(cards: AgentScorecard[]): NonNullable<ScorecardAnswer['totals']> {
-  const kinds: ScorecardKind[] = ['call_supply', 'call_matchmaker', 'field'];
+  const kinds: ScorecardKind[] = ['call_agent', 'field'];
   return kinds
     .map((kind) => {
       const group = cards.filter((c) => c.kind === kind);

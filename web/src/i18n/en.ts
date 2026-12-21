@@ -648,6 +648,7 @@ export const en = {
   "screen.C-Att-Person": "Attendance · one person",
   "screen.Staff-Timeline": "Day timeline",
   "screen.C-Team-Targets": "Targets",
+  "screen.C-ScorecardTargets": "Call agent targets",
   "screen.C-Leaderboard": "Leaderboard",
   "screen.C-Team": "Team & access",
   "screen.C-Teams": "Teams",
