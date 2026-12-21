@@ -130,6 +130,30 @@ describe('Business shifts (staff)', () => {
     await call(otherAgent, 'post', `/businesses/${theirs.id}/shifts`, { name: 'Late', startTime: '14:00', endTime: '22:00' }).expect(403);
   });
 
+  it('20 Dec: a shift can be added from its times alone; the same times return the same shift (no copy, no second audit row); over 16 hours is refused; a field agent who is not the account agent is refused', async () => {
+    const shop = await business({ accountAgentId: agent.id });
+    const base = `/businesses/${shop.id}/shifts`;
+    const first = await call(callAgent, 'post', base, { startTime: '10:00', endTime: '19:00' }).expect(201);
+    expect(first.body).toEqual(expect.objectContaining({ name: '10:00 AM – 7:00 PM', label: '10:00 AM–7:00 PM', startTime: '10:00', endTime: '19:00', category: 'day' }));
+    const again = await call(callAgent, 'post', base, { startTime: '10:00', endTime: '19:00' }).expect(201);
+    expect(again.body.id).toBe(first.body.id);
+    // The times are read the same way: "10 AM" to "7 pm" is the same shift.
+    const typed = await call(callAgent, 'post', base, { startTime: '10 AM', endTime: '7 pm' }).expect(201);
+    expect(typed.body.id).toBe(first.body.id);
+    // A named shift with these times is also reused.
+    const named = await call(agent, 'post', base, { name: 'Day', startTime: '10:00', endTime: '19:00' }).expect(201);
+    expect(named.body.id).toBe(first.body.id);
+    expect(await prisma.businessShift.count({ where: { businessId: shop.id } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entityCode: shop.code, action: 'business.shift_added' } })).toBe(1);
+    const long = await call(callAgent, 'post', base, { startTime: '06:30', endTime: '03:00' }).expect(400);
+    expect(long.body.code ?? long.body.details?.code).toBe('SHIFT_TOO_LONG');
+    const bad = await call(callAgent, 'post', base, { startTime: '25:00', endTime: '03:00' }).expect(400);
+    expect(bad.body.code ?? bad.body.details?.code).toBe('SHIFT_INVALID');
+    await call(otherAgent, 'post', base, { startTime: '14:00', endTime: '22:00' }).expect(403);
+    await call(outsider, 'post', base, { startTime: '14:00', endTime: '22:00' }).expect(403);
+    expect(await prisma.businessShift.count({ where: { businessId: shop.id } })).toBe(1);
+  });
+
   it('a vacancy picks one of its business\'s shifts and keeps the label and times; a typed shift drops the pick', async () => {
     const shop = await business({ accountAgentId: agent.id });
     const night = await call(agent, 'post', `/businesses/${shop.id}/shifts`, { name: 'Night', startTime: '22:00', endTime: '06:00' }).expect(201);

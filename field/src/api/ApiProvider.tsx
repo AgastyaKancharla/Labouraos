@@ -14,6 +14,7 @@ import { staffPhotoApi } from './endpoints/staffPhoto';
 import { legalApi } from './endpoints/legal';
 import { redesignApi } from './endpoints/redesign';
 import { peopleApi } from './endpoints/people';
+import { placesApi } from './endpoints/places';
 import { fieldOpsApi } from './endpoints/fieldOps';
 import { api as appApi } from './index';
 
@@ -51,6 +52,7 @@ export function useEndpoints() {
       redesign: redesignApi(api),
       fieldOps: fieldOpsApi(api),
       people: peopleApi(api),
+      places: placesApi(api),
     }),
     [api],
   );

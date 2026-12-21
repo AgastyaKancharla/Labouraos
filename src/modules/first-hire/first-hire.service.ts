@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { codedError } from '../../common/http/coded-error';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -22,11 +23,13 @@ import {
   splitFirstHireCredit,
   FIRST_HIRE_UPGRADE_STATUSES,
   GUARANTEE_UPGRADE_PAYMENT_TYPE,
-  FirstHirePlan,
   guaranteeUpgradeDue,
   isFirstHirePlan,
   agreementAsksFirstHirePayment,
+  normaliseFirstHirePlan,
+  upfrontFirstHireDue,
 } from './first-hire.rules';
+import { feePlanAtSelectionOn, FEE_PLAN_AT_SELECTION_OFF_MESSAGE } from './fee-plan-switch';
 
 const PAID = ['succeeded', 'completed'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -144,7 +147,9 @@ export class FirstHireService {
       required: business.firstHireRequired,
       agreementSigned: Boolean(agreement),
       agreementVersion: agreement?.version ?? null,
-      plan: (first?.firstHirePlan ?? business.firstHirePlan) as FirstHirePlan,
+      plan: normaliseFirstHirePlan(first?.firstHirePlan ?? business.firstHirePlan),
+      /** Owner, 20 Dec 2026: false on the "15% at selection" plan: no ₹499 is asked before candidates (see upfrontFirstHireDue). */
+      upfrontDue: upfrontFirstHireDue(business),
       planLocked: Boolean(first),
       // Owner, 18 Dec 2026: ₹499 is an option, never a silent default: true only once a plan was picked on purpose.
       planChosen: Boolean(first) || Boolean(business.firstHirePlanChangedAt),
@@ -204,9 +209,17 @@ export class FirstHireService {
     return { ok: true };
   }
 
-  /** ₹499 or 15%, chosen before the first person is selected (later: the upgrade). */
+  /**
+   * ₹499, 15% (₹499 now) or 15% at selection (nothing now), chosen before the first person is selected (later: the
+   * upgrade). The third plan is the agent's alone (owner, 20 Dec 2026): refused for the customer app, and while the
+   * FEE_PLAN_AT_SELECTION server switch is off (21 Dec 2026). Switching either way before the first selection is allowed.
+   */
   async choosePlan(ref: string, plan: unknown, actor: Actor, now: Date = new Date()) {
-    if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (15%)");
+    if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499), 'guarantee' (15%, ₹499 now) or 'full_at_selection' (15% at selection, nothing now)");
+    if (plan === 'full_at_selection') {
+      if (actor.role === 'customer') throw new ConflictException('Your Laboura agent sets this plan');
+      if (!feePlanAtSelectionOn()) throw new ConflictException(FEE_PLAN_AT_SELECTION_OFF_MESSAGE);
+    }
     const business = await this.business(ref);
     const first = await this.firstPlacement(business.id);
     if (first) {
@@ -226,6 +239,10 @@ export class FirstHireService {
   /** The signed agreement and the request amount for a business that is asked the ₹499; refuses any other. */
   private async firstHireRequestFor(business: Awaited<ReturnType<FirstHireService['business']>>) {
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already paid');
+    // Owner, 20 Dec 2026: on "15% at selection" nothing is paid now; the fee is asked automatically at selection.
+    if (business.firstHirePlan === 'full_at_selection') {
+      throw codedError(HttpStatus.CONFLICT, 'NO_UPFRONT_PAYMENT', 'On the 15% at selection plan nothing is paid now: the fee is asked automatically when a person is selected.');
+    }
     const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true, gstPercent: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
     // Only a business that accepted the ₹499 (agreement 1.3 or later) is asked for it.

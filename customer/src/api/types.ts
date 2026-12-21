@@ -641,8 +641,12 @@ export interface DeletionResult {
   status: 'requested';
 }
 
-/** The business's ₹499 first hire (owner, 1–2 Dec 2026): 'starter' = ₹499, company policy; 'guarantee' = 15% with the guarantee. */
-export type FirstHirePlan = 'starter' | 'guarantee';
+/**
+ * The business's ₹499 first hire (owner, 1–2 Dec 2026): 'starter' = ₹499, company policy; 'guarantee' = 15% with the guarantee.
+ * 'full_at_selection' (owner, 20 Dec 2026) is set by the Laboura agent only (the app can never choose it): nothing is paid now,
+ * so the app shows no ₹499 step or pay button for it.
+ */
+export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
 
 /** A UPI request for the first hire or for adding the guarantee; upiUri/qrSvg only while it waits for the bank. */
 export interface FirstHirePayment {
@@ -661,6 +665,8 @@ export interface FirstHireStatus {
   agreementSigned: boolean;
   agreementVersion: string | null;
   plan: FirstHirePlan;
+  /** False on 'full_at_selection': nothing is asked before candidates. Absent on an older server. */
+  upfrontDue?: boolean;
   /** The first person is selected: the plan can no longer be switched (only "Add the guarantee"). */
   planLocked: boolean;
   firstHireFeePaise: number;

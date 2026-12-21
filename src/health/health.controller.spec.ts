@@ -56,6 +56,22 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
     });
   });
 
+  it('says googlePlaces only while GOOGLE_PLACES_API_KEY is set (20 Dec 2026), and never the key', () => {
+    const before = process.env.GOOGLE_PLACES_API_KEY;
+    try {
+      process.env.GOOGLE_PLACES_API_KEY = 'test-key-not-real';
+      expect(controller.getHealth().googlePlaces).toBe(true);
+      expect(JSON.stringify(controller.getHealth())).not.toContain('test-key');
+      process.env.GOOGLE_PLACES_API_KEY = '  ';
+      expect(controller.getHealth()).not.toHaveProperty('googlePlaces');
+      delete process.env.GOOGLE_PLACES_API_KEY;
+      expect(controller.getHealth()).not.toHaveProperty('googlePlaces');
+    } finally {
+      if (before === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
+      else process.env.GOOGLE_PLACES_API_KEY = before;
+    }
+  });
+
   it('says quickOnboarding only while BUSINESS_QUICK_ONBOARDING=on (owner, 19 Dec 2026)', () => {
     const before = process.env.BUSINESS_QUICK_ONBOARDING;
     try {

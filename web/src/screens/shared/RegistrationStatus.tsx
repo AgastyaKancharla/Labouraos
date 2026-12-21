@@ -10,6 +10,7 @@ import { formatDateIST, formatDateTimeIST } from '../../lib/format/date';
 import { Kv, humanize } from '../ceo/_kit/kit';
 import { BUSINESS_STATUS, businessStatusLabel, guaranteePill, seekerStatusOf } from '../ceo/_kit/labels';
 import { PartlyVerifiedBox, type PartlyVerified } from './PartlyVerifiedBox';
+import { ProfileSection } from '../../components/profile';
 
 /**
  * The step-by-step registration status of a job seeker or a business, as the CEO's profile
@@ -87,22 +88,61 @@ export function SeekerRegistrationSteps({
         ]}
       />
       {showPartlyVerified && <PartlyVerifiedBox info={r.idCheck?.partlyVerified} />}
-      {(d.consents ?? []).length > 0 && (
-        <div className="ceo-note" style={{ marginTop: 8 }} data-testid="consent-items">
-          <div>Consent items</div>
-          <ul className="ceo-list" aria-label="Consent items">
-            {(d.consents ?? []).map((c) => (
-              <li key={c.purpose}>
-                {humanize(c.purpose)}
-                {c.required === false ? ' (optional)' : ''} ·{' '}
-                <StatusPill tone={c.granted ? 'good' : c.withdrawn ? 'danger' : 'muted'}>
-                  {c.granted ? `Given${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : c.withdrawn ? `Withdrawn${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : 'Not given'}
-                </StatusPill>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ConsentItemsList consents={d.consents} />
+    </>
+  );
+}
+
+/** "Consent items": each item he is asked for, once, with when it was given or withdrawn. */
+export function ConsentItemsList({ consents }: { consents: ConsentItem[] | undefined }) {
+  const list = consents ?? [];
+  if (list.length === 0) return null;
+  return (
+    <div className="ceo-note" style={{ marginTop: 8 }} data-testid="consent-items">
+      <div>Consent items</div>
+      <ul className="ceo-list" aria-label="Consent items">
+        {list.map((c) => (
+          <li key={c.purpose}>
+            {humanize(c.purpose)}
+            {c.required === false ? ' (optional)' : ''} ·{' '}
+            <StatusPill tone={c.granted ? 'good' : c.withdrawn ? 'danger' : 'muted'}>
+              {c.granted ? `Given${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : c.withdrawn ? `Withdrawn${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : 'Not given'}
+            </StatusPill>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Owner, 20 Dec 2026 (profile layout): the job seeker's step tracker now shows consent, selfie, ID and
+ * payment, so the old "Registration" card is gone. What the tracker does not carry stays here, compact:
+ * phone verified, how the ID was checked (method and last 4 for those who see it), the registration fee
+ * (the CEO's row carries the amount, UTR and who confirmed it) and the consent items.
+ */
+export function SeekerChecks({
+  d,
+  paymentRow,
+  showPartlyVerified = false,
+}: {
+  d: SeekerRegistrationView;
+  paymentRow?: [ReactNode, ReactNode];
+  showPartlyVerified?: boolean;
+}) {
+  const r = d.registration;
+  return (
+    <>
+      <Kv
+        rows={[
+          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Verified by OTP</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
+          [`Consent (${r.consentsGranted} of ${r.consentsAsked || r.consentsGranted})`, r.consentAt ? <StatusPill tone="good">{formatDateTimeIST(r.consentAt)}</StatusPill> : <StatusPill tone="muted">Not given</StatusPill>],
+          ['ID check', idCheckPill(r.idCheck)],
+          paymentRow ?? ['Registration fee', r.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(r.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
+        ]}
+      />
+      {showPartlyVerified && <PartlyVerifiedBox info={r.idCheck?.partlyVerified} />}
+      <ConsentItemsList consents={d.consents} />
     </>
   );
 }
@@ -244,6 +284,37 @@ export function AgentRegistrationStatusCard({ refId }: { refId: string }) {
     <Card title={title}>
       <div data-testid="registration-status">{d.type === 'job_seeker' ? <SeekerRegistrationSteps d={d} showPartlyVerified={false} /> : <BusinessRegistrationSteps d={d} />}</div>
     </Card>
+  );
+}
+
+/**
+ * The call agent's compact checks on CA04 (profile layout, 20 Dec 2026): the same data as the old
+ * "Registration status" card, minus the steps the tracker at the top of the page now shows. A job
+ * seeker: phone, ID check, fee and consent items. A business: status, agreement and verification rows.
+ * Same route, same rules: a record he may not see (403) shows nothing.
+ */
+export function AgentChecksSection({ refId, title }: { refId: string; title: string }) {
+  const q = useQuery({
+    queryKey: agentRegistrationStatusKey(refId),
+    queryFn: () => api.get<AgentRegistrationStatus>(`/call-work/people/${encodeURIComponent(refId)}/registration-status`),
+    enabled: Boolean(refId),
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  if (q.isPending) return <SkeletonCard height={120} />;
+  if (q.error instanceof ApiError && q.error.status === 403) return null;
+  if (q.isError || !q.data) {
+    return (
+      <ProfileSection title={title}>
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </ProfileSection>
+    );
+  }
+  const d = q.data;
+  return (
+    <ProfileSection title={title} testId="registration-status">
+      {d.type === 'job_seeker' ? <SeekerChecks d={d} /> : <BusinessRegistrationSteps d={d} />}
+    </ProfileSection>
   );
 }
 

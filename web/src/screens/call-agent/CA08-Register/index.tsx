@@ -47,6 +47,7 @@ import {
 import { guaranteeFloorPaise, isAboveMarket } from '../_registration/salary';
 import { jobSeekerConsentScript } from '../_registration/scripts';
 import { useDraft } from '../_registration/useDraft';
+import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
@@ -107,6 +108,7 @@ const FIELD_NAMES: Record<FieldError, MessageKey> = {
 
 export default function RegisterJobSeeker() {
   const t = useT();
+  const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
   const inShort = useInShortScript('job_seeker_terms');
   const to = useScreenPath();
@@ -173,6 +175,11 @@ export default function RegisterJobSeeker() {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
       callbackLead.finish(created.id);
+      // Inside the WhatsApp side panel: tell the host, stay on the chat.
+      if (host) {
+        host.onSaved({ kind: 'job_seeker', id: created.id, code: created.code });
+        return;
+      }
       toast.success(t('reg.js.saved', { code: created.code }));
       navigate(to('CA08c-InProgress', { id: created.id }));
     },
@@ -205,8 +212,8 @@ export default function RegisterJobSeeker() {
 
   if (duplicate) {
     return (
-      <div className="reg">
-        <TopBar icon="jobSeekers" iconTone="royal" back={back} title={t('screen.CA08-Register')} />
+      <div className={host?.embedded ? 'reg reg--embedded' : 'reg'}>
+        <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} />
         <AlreadyRegistered
           record={duplicate}
           what="number"
@@ -224,8 +231,8 @@ export default function RegisterJobSeeker() {
   const pronoun = form.gender === 'male' ? 'he' : form.gender === 'female' ? 'she' : 'they';
 
   return (
-    <div className="reg reg--wide">
-      <TopBar icon="jobSeekers" iconTone="royal" back={back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
+    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
+      <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
         if (!draft.beside) serverDraft.forget(EMPTY_FORM);

@@ -52,15 +52,14 @@ describe('Registration status on the call agent profile (CA04)', () => {
     signInAs('call_agent');
     renderScreen(<Profile />, seekerOpts);
     const panel = await screen.findByTestId('registration-status');
-    expect(screen.getByRole('heading', { name: 'Registration status' })).toBeInTheDocument();
+    // Owner, 20 Dec 2026: the steps are in the tracker at the top; this compact section keeps the rest.
+    expect(screen.getByRole('heading', { name: 'Consent and ID' })).toBeInTheDocument();
     expect(within(panel).getByText('Verified by OTP')).toBeInTheDocument();
     expect(within(panel).getByText('Consent (3 of 4)')).toBeInTheDocument();
-    expect(within(panel).getByText('Selfie')).toBeInTheDocument();
     expect(within(panel).getByText('ID check')).toBeInTheDocument();
     expect(within(panel).getByText('Pending')).toBeInTheDocument();
     expect(within(panel).getByText('Registration fee')).toBeInTheDocument();
     expect(within(panel).getByText(/^Confirmed /)).toBeInTheDocument();
-    expect(within(panel).getByText('Paid, waiting for ID')).toBeInTheDocument();
     expect(within(panel).getByTestId('consent-items')).toHaveTextContent('Promotions (optional)');
     expect(panel.textContent).not.toMatch(/₹/);
   });
@@ -119,6 +118,6 @@ describe('Registration status on the call agent profile (CA04)', () => {
     expect(await screen.findByRole('button', { name: '☎ Call Murugan' })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId('registration-status')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Registration status' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Agreement and checks' })).toBeNull();
   });
 });

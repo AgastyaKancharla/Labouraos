@@ -1,7 +1,7 @@
 import { useT } from '../../../i18n/I18nProvider';
 import type { MySeeker } from '../_lists/api';
 import { ListScreen } from '../_lists/parts';
-import { SeekerRow } from '../_lists/rows';
+import { SeekerCard } from '../_lists/cards';
 
 /**
  * My job seekers (Master Guide rev 210, "Call agent console lists, decided 23 Nov"): the job
@@ -20,7 +20,7 @@ export default function MyJobSeekers() {
       title={t('screen.CA-MyJobSeekers')}
       placeholder={t('cl.search.seekers')}
       emptyKey="cl.none.seekers"
-      renderRow={(js) => <SeekerRow js={js} />}
+      renderRow={(js) => <SeekerCard js={js} />}
       sortable
     />
   );

@@ -8,19 +8,20 @@ import { DateField, MoneyField, SelectField, TextField } from '../../../componen
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { useNoCodeProof, useQuickOnboarding } from '../../../lib/api/serverFeatures';
+import { useFeePlanAtSelection, useNoCodeProof, useQuickOnboarding } from '../../../lib/api/serverFeatures';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { errorDetail, findTrade, tradePickerOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { errorDetail, findTrade, tradePickerOptions, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { AgentScriptBox } from '../_registration/AgentScriptBox';
+import { GoogleBusinessSearch, type GooglePick } from '../_registration/GoogleBusinessSearch';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { BusinessTypeField } from '../_registration/BusinessTypeField';
 import {
   AlreadyRegistered,
   choiceOptions,
   DraftNote,
-  ExplainScript,
   PlaceFields,
   RequiredNote,
   SectionHead,
@@ -39,9 +40,9 @@ import {
   WEEKDAYS,
 } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
-import { businessScript } from '../_registration/scripts';
-import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText } from '../_registration/nearestArea';
+import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText, nearestArea } from '../_registration/nearestArea';
 import { useDraft } from '../_registration/useDraft';
+import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import {
@@ -65,6 +66,7 @@ import {
  */
 export default function RegisterBusiness() {
   const t = useT();
+  const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -91,6 +93,9 @@ export default function RegisterBusiness() {
   const noCode = useNoCodeProof('agent_form');
   // Owner, 19 Dec 2026: with quick onboarding on, documents are optional and the form's vacancies open at once.
   const quick = useQuickOnboarding();
+  // The third fee plan is hidden only while the server says it is switched off.
+  const planAtSelection = useFeePlanAtSelection();
+  const formOptions = useFormOptions();
 
   const set = <K extends keyof BusinessForm>(key: K, value: BusinessForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setStaff = (i: number, patch: Partial<StaffRow>) => setForm((f) => ({ ...f, staff: f.staff.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
@@ -101,6 +106,23 @@ export default function RegisterBusiness() {
   const err = (k: string, text = 'reg.err.required' as const) => (showErrors && errors.includes(k) ? t(text) : undefined);
   const household = form.businessType === 'household';
   const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
+
+  /** "Find on Google": fills the shop's name, address, area (the nearest known one), PIN code, map pin and Maps link. */
+  const onGooglePick = (pick: GooglePick) => {
+    const area = nearestArea(formOptions.data?.areas ?? [], pick, formOptions.data?.areaAutoFillMaxMeters);
+    setForm((f) => ({
+      ...f,
+      boardName: pick.name,
+      shopNumber: pick.address.shopNumber,
+      street: pick.address.street,
+      // Google rarely names a landmark: keep what the agent already typed.
+      landmark: pick.address.landmark || f.landmark,
+      place: { area: area?.name ?? '', pincode: pick.address.pincode || area?.pincode || '', latitude: pick.latitude, longitude: pick.longitude },
+      mapsLink: pick.mapsLink,
+      googlePinned: true,
+      googlePin: { latitude: pick.latitude, longitude: pick.longitude },
+    }));
+  };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -120,6 +142,11 @@ export default function RegisterBusiness() {
     onSuccess: (created) => {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
+      // Inside the WhatsApp side panel: tell the host, stay on the chat.
+      if (host) {
+        host.onSaved({ kind: 'business', id: created.id, code: created.code });
+        return;
+      }
       navigate(`${to('CA13b-BusinessSaved')}?id=${encodeURIComponent(created.id)}`);
     },
     onError: (e) => {
@@ -150,7 +177,7 @@ export default function RegisterBusiness() {
 
   if (duplicate) {
     return (
-      <div className="reg">
+      <div className={host?.embedded ? 'reg reg--embedded' : 'reg'}>
         <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} />
         <AlreadyRegistered
           record={duplicate.record}
@@ -167,8 +194,22 @@ export default function RegisterBusiness() {
     );
   }
 
+  // 22 Nov (rev 207–208): the full grouped list with a search; Other needs the type in words.
+  const typeField = (
+    <BusinessTypeField
+      label={t('reg.biz.type')}
+      value={form.businessType}
+      onChange={(v) => set('businessType', v)}
+      other={form.businessTypeOther ?? ''}
+      onOther={(v) => set('businessTypeOther', v)}
+      error={err('businessType')}
+      otherError={showErrors && errors.includes('businessTypeOther') ? t('reg.btype.otherRequired') : undefined}
+    />
+  );
+  const employeesField = <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />;
+
   return (
-    <div className="reg reg--wide">
+    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
@@ -203,37 +244,34 @@ export default function RegisterBusiness() {
 
         <fieldset className="sec">
           <SectionHead n={2} title={t('reg.biz.business')} />
+          {!household && <GoogleBusinessSearch onPick={onGooglePick} />}
           <div className="fg">
-            <TextField label={household ? t('reg.biz.householdName') : t('reg.biz.boardName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
-            {household ? (
-              <TextField label={t('reg.biz.familyName')} required value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />
-            ) : (
-              <div className="fld">
-                {/* 22 Nov (rev 207): "Same as the shop name" fills the legal name, read-only. */}
+            {/* Owner, 20 Dec 2026: "Same as the shop name" sits directly under the board name. */}
+            <div className="fld" data-testid="board-name-cell">
+              <TextField label={household ? t('reg.biz.householdName') : t('reg.biz.boardName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
+              {!household && (
                 <label className="reg-check">
                   <input type="checkbox" checked={Boolean(form.legalSameAsShop)} onChange={(e) => set('legalSameAsShop', e.target.checked)} /> {t('reg.biz.legalSame')}
                 </label>
-                <TextField
-                  label={t('reg.biz.legalName')}
-                  value={form.legalSameAsShop ? form.boardName : form.legalName}
-                  readOnly={Boolean(form.legalSameAsShop)}
-                  onChange={(v) => set('legalName', v)}
-                />
-              </div>
-            )}
-            {/* 22 Nov (rev 207–208): the full grouped list with a search; Other needs the type in words. */}
-            <BusinessTypeField
-              label={t('reg.biz.type')}
-              value={form.businessType}
-              onChange={(v) => set('businessType', v)}
-              other={form.businessTypeOther ?? ''}
-              onOther={(v) => set('businessTypeOther', v)}
-              error={err('businessType')}
-              otherError={showErrors && errors.includes('businessTypeOther') ? t('reg.btype.otherRequired') : undefined}
-            />
-            <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />
-            {/* 29 Nov (owner, as in Laboura Field on 26 Nov): no "running for", "how often you hire" or opening hours — each vacancy has its own shift. */}
+              )}
+            </div>
+            {household && <TextField label={t('reg.biz.familyName')} required value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />}
+            {household && typeField}
+            {household && employeesField}
           </div>
+          {!household && (
+            <div className="fg fg--three" data-testid="biz-row">
+              <TextField
+                label={t('reg.biz.legalName')}
+                value={form.legalSameAsShop ? form.boardName : form.legalName}
+                readOnly={Boolean(form.legalSameAsShop)}
+                onChange={(v) => set('legalName', v)}
+              />
+              {typeField}
+              {employeesField}
+            </div>
+          )}
+          {/* 29 Nov (owner, as in Laboura Field on 26 Nov): no "running for", "how often you hire" or opening hours — each vacancy has its own shift. */}
           <div className="fld">
             <span className="reg-label">{t('reg.biz.workingDays')}</span>
             <div className="chk">
@@ -401,22 +439,34 @@ export default function RegisterBusiness() {
           <fieldset className="sec" data-testid="fee-plan">
             <SectionHead n={6} title={t('reg.biz.plan')} aside={t('reg.biz.planAside')} />
             <div className="reg-plan">
-              {(['starter', 'guarantee'] as const).map((p) => (
-                <label key={p} className={`reg-plan__card${(form.firstHirePlan ?? 'starter') === p ? ' on' : ''}`}>
-                  <input type="radio" name="fee-plan" value={p} checked={(form.firstHirePlan ?? 'starter') === p} onChange={() => set('firstHirePlan', p)} />
-                  <span className="reg-plan__title">
-                    {p === 'starter'
-                      ? t('reg.biz.planStarter', { fee: scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499' })
-                      : t('reg.biz.planGuarantee', { percent: scriptTerms?.placementFeePercent ?? 15 })}
-                  </span>
-                  <span className="sub">{p === 'starter' ? t('reg.biz.planStarterNote') : t('reg.biz.planGuaranteeNote', { fee: scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499', replacements: scriptTerms?.maxFreeReplacements ?? 2 })}</span>
-                </label>
-              ))}
+              {(planAtSelection ? (['starter', 'guarantee', 'full_at_selection'] as const) : (['starter', 'guarantee'] as const)).map((p) => {
+                const fee = scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499';
+                const percent = scriptTerms?.placementFeePercent ?? 15;
+                const gst = scriptTerms && scriptTerms.gstPercent > 0 ? t('script.biz.gst', { gstPercent: scriptTerms.gstPercent }) : '';
+                return (
+                  <label key={p} className={`reg-plan__card${(form.firstHirePlan ?? 'starter') === p ? ' on' : ''}`}>
+                    <input type="radio" name="fee-plan" value={p} checked={(form.firstHirePlan ?? 'starter') === p} onChange={() => set('firstHirePlan', p)} />
+                    <span className="reg-plan__title">{t(`reg.planTitle.${p}`, { fee, percent })}</span>
+                    <span className="sub">
+                      {p === 'starter'
+                        ? t('reg.biz.planStarterNote')
+                        : p === 'guarantee'
+                          ? t('reg.biz.planGuaranteeNote', { fee, replacements: scriptTerms?.maxFreeReplacements ?? 2 })
+                          : t('reg.planNote.full_at_selection', { fee, percent, gst, window: scriptTerms?.replacementWindowDays ?? 60 })}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
         )}
 
-        <ExplainScript n={household ? 5 : 7} title={t('reg.biz.explain')} script={scriptTerms ? businessScript(scriptTerms, { household }) : null} note={t('reg.biz.explainNote')} />
+        {/* Owner, 20 Dec 2026: what to tell the owner, with the plan picked above (nothing is saved yet). */}
+        <fieldset className="sec">
+          <SectionHead n={household ? 5 : 7} title={t('reg.biz.explain')} />
+          <AgentScriptBox kind="business" beforeSave plan={form.firstHirePlan ?? 'starter'} proofs={!household && !quick && proofCount(form) < 2} vacancies={form.staff.length > 0} />
+          <span className="sub">{t('reg.biz.explainNote')}</span>
+        </fieldset>
 
         {saveError && (
           <div className="warn" role="alert">

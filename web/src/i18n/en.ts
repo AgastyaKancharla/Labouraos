@@ -23,7 +23,9 @@ import { reg21NovEn } from './reg21nov';
 import { visit22En } from './visit22';
 import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
+import { profileLayoutEn } from './profileLayout';
 import { splitLinksEn } from './splitLinks';
+import { vacancyFormEn } from './vacancyForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { waReplySearchEn } from './waReplySearch';
@@ -38,6 +40,7 @@ import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
 import { simpleLinksEn } from './simpleLinks';
+import { agentScriptsEn } from './agentScripts';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -815,9 +818,12 @@ export const en = {
   ...hitRemovalEn,
   ...noCodeProofOfficeEn,
   ...simpleLinksEn,
+  ...agentScriptsEn,
   ...bizAutoEn,
   ...journeyEn,
+  ...profileLayoutEn,
   ...splitLinksEn,
+  ...vacancyFormEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,

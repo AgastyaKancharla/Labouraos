@@ -88,6 +88,9 @@ export const consoleListsEn = {
   'cl.biz.numbers': '{vacancies} vacancies · {shown} candidates shown · {interviews} interviews today',
   // 18 Dec 2026 (owner): vacancies still waiting are counted too, and said so.
   'cl.biz.numbersWaiting': '{vacancies} vacancies ({waiting}) · {shown} candidates shown · {interviews} interviews today',
+  // 21 Dec 2026 (owner): the card says what the business is hiring for, with salaries.
+  'cl.biz.hiring': 'Hiring: {what}',
+  'cl.biz.hiringNone': 'nothing open',
   'cl.biz.waitingOwner': '{count} waiting for owner',
   'cl.biz.waitingCheck': '{count} waiting for a check',
 

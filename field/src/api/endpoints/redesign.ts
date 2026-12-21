@@ -235,11 +235,16 @@ export interface ChangeResultBody {
   note?: string;
 }
 
+/** The three first-hire plans (owner, 20 Dec 2026): ₹499 · 15% with ₹499 now · 15% at selection (nothing now). */
+export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
+
 /** GET /businesses/:id/first-hire (src/modules/first-hire). */
 export interface FirstHireStatus {
   required: boolean;
   agreementSigned: boolean;
-  plan: 'starter' | 'guarantee';
+  plan: FirstHirePlan;
+  /** False on "15% at selection" (nothing is paid now). Absent on an older server. */
+  upfrontDue?: boolean;
   planLocked: boolean;
   /** Owner, 18 Dec 2026: a plan was picked on purpose (₹499 is an option, never a silent default). */
   planChosen?: boolean;
@@ -254,7 +259,7 @@ export interface FirstHireStatus {
   firstPlacement: {
     code: string;
     status: string;
-    plan: 'starter' | 'guarantee' | null;
+    plan: FirstHirePlan | null;
     upgradedAt: string | null;
     canUpgrade: boolean;
     cannotUpgradeReason: string | null;
@@ -550,7 +555,7 @@ export const redesignApi = (api: ApiClient) => ({
     ),
   /** A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee. */
   firstHire: (ref: string) => api.get<FirstHireStatus>(`/businesses/${enc(ref)}/first-hire`),
-  chooseFirstHirePlan: (ref: string, plan: 'starter' | 'guarantee') => api.post<FirstHireStatus>(`/businesses/${enc(ref)}/first-hire/plan`, { plan }),
+  chooseFirstHirePlan: (ref: string, plan: FirstHirePlan) => api.post<FirstHireStatus>(`/businesses/${enc(ref)}/first-hire/plan`, { plan }),
   /** The ₹499 request (WhatsApp first, SMS as backup) and its QR for the owner to scan in the shop. */
   requestFirstHirePayment: (ref: string, channel?: 'whatsapp' | 'sms') =>
     api.post<{ sentBy: 'whatsapp' | 'sms' | null; amountPaise: number; qrSvg?: string; status: FirstHireStatus }>(`/businesses/${enc(ref)}/first-hire/payment-request`, channel ? { channel } : {}),
