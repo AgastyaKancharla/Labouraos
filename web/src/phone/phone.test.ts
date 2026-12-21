@@ -55,10 +55,10 @@ describe('the in-call buttons', () => {
       const offered = quickActions({ ctx: ctx({ subject: { type: 'job_seeker', code: 'JS-00012', name: 'A', last4: null } }), ...links(portal.key), pathname: '/x' });
       for (const a of offered) expect(have.has(a.screen)).toBe(true);
     }
-    // The CEO has no vacancy, partner or outcome screens: those buttons are not shown to him.
+    // 21 Dec 2026: the CEO registers partners and adds vacancies for an agent, so those buttons show; he still has no outcome screen.
     const ceo = keys('ceo', ctx({ subject: { type: 'job_seeker', code: 'JS-00012', name: 'A', last4: null } }));
-    expect(ceo).not.toContain('vacancy');
-    expect(ceo).not.toContain('partner');
+    expect(ceo).toContain('vacancy');
+    expect(ceo).toContain('partner');
     expect(ceo).not.toContain('note');
     expect(ceo).toContain('find');
     // The CEO never calls (15 Dec 2026): he has no Call tab, so no "Back to call" button either.
