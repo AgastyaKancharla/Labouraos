@@ -85,9 +85,33 @@ export class ContactOutcomeService {
     await assertNoPendingOutcome(this.prisma, actor);
   }
 
+  /**
+   * The call this agent still owes an outcome for, with what the full-screen box needs to say whom it was (name, record type and
+   * code, when it ended). A caller with no record is "Unknown number" (the web side words it). Never a phone number.
+   */
   async pendingFor(staffId: string) {
     const [first] = await pendingOutcomeCalls(this.prisma, [staffId]);
-    return first ? { callRecordId: first.callRecordId, code: first.code, endedAt: first.endedAt?.toISOString() ?? null, hasRecord: first.hasRecord } : null;
+    if (!first) return null;
+    const subject = await this.subjectOf(first.subjectType, first.subjectId);
+    return {
+      callRecordId: first.callRecordId,
+      code: first.code,
+      endedAt: first.endedAt?.toISOString() ?? null,
+      hasRecord: first.hasRecord,
+      name: subject?.name ?? null,
+      subjectType: subject ? first.subjectType : null,
+      subjectCode: subject?.code ?? null,
+      channel: 'call' as const,
+    };
+  }
+
+  private async subjectOf(type: string | null, id: string | null): Promise<{ name: string; code: string } | null> {
+    if (!type || !id) return null;
+    const select = { name: true, code: true };
+    if (type === 'job_seeker') return this.prisma.jobSeeker.findUnique({ where: { id }, select });
+    if (type === 'business') return this.prisma.business.findUnique({ where: { id }, select });
+    if (type === 'referral') return this.prisma.referral.findUnique({ where: { id }, select });
+    return null;
   }
 
   // ---------- writing ----------

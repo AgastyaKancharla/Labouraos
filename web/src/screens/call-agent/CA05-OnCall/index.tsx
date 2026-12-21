@@ -20,8 +20,7 @@ import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
-import { OutcomePicker } from '../../shared/ContactOutcome/OutcomePicker';
-import type { OutcomePayload } from '../../shared/ContactOutcome/api';
+import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
 
 /**
  * On a call — design CA05-OnCall. Whether the call connected comes only from
@@ -42,6 +41,7 @@ export default function OnCall() {
   const c = call.data;
   const profile = useProfile(c?.subjectId ?? '');
   const now = useNow(1000);
+  const { callNext } = useCallActions();
 
   useEffect(() => {
     if (!c) return;
@@ -81,7 +81,16 @@ export default function OnCall() {
               <CallTestButtons call={c} />
               {c.answered && isOfferReply(c) && p && <OutcomeForm callId={id} purpose={c.purpose} relatedType={c.relatedType} relatedId={c.relatedId} profileCode={p.code} saved={c.agentOutcome} />}
               {/* 21 Dec 2026 (owner): after EVERY answered call, a record or not, the one outcome list. */}
-              {c.answered && !isOfferReply(c) && (c.subjectId ? p : true) && <ContactOutcomeForm callId={id} profileCode={p?.code ?? null} relatedType={c.relatedType} relatedId={c.relatedId} />}
+              {c.answered && !isOfferReply(c) && (c.subjectId ? p : true) && <CallOutcomeForm
+                  callId={id}
+                  profileCode={p?.code ?? null}
+                  relatedType={c.relatedType}
+                  relatedId={c.relatedId}
+                  withCallNext
+                  // Owner, 21 Dec 2026: saving must never dial by itself. The main button (and Enter) only saves; the next call
+                  // starts only from the separate "Save & call next" button.
+                  onSaved={(primary) => (primary ? navigate(to('CA03-Home')) : callNext())}
+                />}
               {!c.answered && <p className="sub">{t('ca.call.noAnswerLink')}</p>}
             </div>
           </div>
@@ -104,61 +113,6 @@ export default function OnCall() {
 
 const isOfferReply = (c: { purpose: string | null; relatedType: string | null; relatedId: string | null }) =>
   c.purpose === 'offer' && c.relatedType === 'interview' && Boolean(c.relatedId);
-
-/**
- * The outcome after any answered call (owner, 21 Dec 2026): the same list as chats and partner leads, shown even when the
- * caller has no record. The next call is refused by the server until it is saved (409 OUTCOME_REQUIRED).
- */
-function ContactOutcomeForm({ callId, profileCode, relatedType, relatedId }: { callId: string; profileCode: string | null; relatedType: string | null; relatedId: string | null }) {
-  const t = useT();
-  const toast = useToast();
-  const navigate = useNavigate();
-  const to = useScreenPath();
-  const qc = useQueryClient();
-  const { callNext } = useCallActions();
-  const [error, setError] = useState<string | null>(null);
-  const save = useMutation({
-    mutationFn: (payload: OutcomePayload) => api.post(`/calls/${encodeURIComponent(callId)}/outcome`, payload),
-    onSuccess: () => {
-      qc.removeQueries({ queryKey: callWorkKeys.home });
-      void qc.invalidateQueries({ queryKey: ['call-work'] });
-      void qc.invalidateQueries({ queryKey: ['contact-outcomes'] });
-    },
-  });
-  const submit = (payload: OutcomePayload, primary: boolean) => {
-    setError(null);
-    save.mutate(payload, {
-      onSuccess: () => {
-        toast.success(t('co.saved'));
-        // Owner, 21 Dec 2026: saving must never dial by itself. The main button (and Enter) only saves; the next call
-        // starts only from the separate "Save & call next" button.
-        if (primary) navigate(to('CA03-Home'));
-        else callNext();
-      },
-      onError: (err) => setError(err instanceof ApiError ? err.message : String(err)),
-    });
-  };
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h2 className="h2">{t('co.title')}</h2>
-      <OutcomePicker
-        busy={save.isPending}
-        error={error}
-        onSubmit={submit}
-        submitLabel={t('ca.call.save')}
-        secondaryLabel={t('ca.call.saveNext')}
-        extra={
-          profileCode ? (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Link className="btn bs lb-btn" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}${relatedType === 'vacancy' && relatedId ? `&vacancy=${encodeURIComponent(relatedId)}` : ''}`}>{t('ca.call.book')}</Link>
-              <Link className="btn bd lb-btn" to={`${to('CA12-Withdraw')}?jobSeeker=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}`}>{t('ca.call.withdraw')}</Link>
-            </div>
-          ) : undefined
-        }
-      />
-    </div>
-  );
-}
 
 function OutcomeForm({
   callId,

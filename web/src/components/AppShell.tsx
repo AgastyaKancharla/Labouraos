@@ -22,6 +22,7 @@ import { FamilyContext } from "./family";
 import { NavIcon, UiIcon } from "./Icon";
 import { UnfinishedRegistrationBanner } from "../screens/call-agent/_registration/UnfinishedRegistrationBanner";
 import { IncomingCallWatcher } from "../screens/call-agent/_lib/IncomingCallWatcher";
+import { OutcomeGate } from "../screens/call-agent/_lib/OutcomeGate";
 import { AttendanceProvider } from "../attendance/AttendanceProvider";
 import { CallTabRedirect } from "../phone/CallTabRedirect";
 import { BrowserPhone } from "../phone/BrowserPhone";
@@ -480,6 +481,7 @@ function ConsoleShell({
         </main>
       </div>
       {portal.key === "call-agent" && <IncomingCallWatcher />}
+      {portal.key === "call-agent" && <OutcomeGate />}
     </div>
   );
 }
