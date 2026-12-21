@@ -124,7 +124,7 @@ describe('TradeService', () => {
     }));
   });
 
-  it('29 Nov: the "usually earns" range never starts below the legal minimum', async () => {
+  it('21 Dec: the "usually earns" range is the real Bengaluru pay, even below the legal minimum', async () => {
     const prisma = {
       trade: {
         findMany: jest.fn().mockResolvedValue([
@@ -140,8 +140,8 @@ describe('TradeService', () => {
     } as never;
     const service = new TradeService(prisma, {} as AuditService, pricing);
     const [electrician, helper] = await service.listActive(policy, 1);
-    expect(electrician).toMatchObject({ hintMinPaise: 2828500, hintMaxPaise: 3200000, salaryMinPaise: 2100000, salaryMaxPaise: 3200000, legalMinimumPaise: 2828500 });
-    // A whole market range under the legal minimum shows the legal minimum at both ends.
-    expect(helper).toMatchObject({ hintMinPaise: 2300000, hintMaxPaise: 2300000, salaryMinPaise: 1200000, salaryMaxPaise: 1400000 });
+    expect(electrician).toMatchObject({ hintMinPaise: 2100000, hintMaxPaise: 3200000, salaryMinPaise: 2100000, salaryMaxPaise: 3200000, legalMinimumPaise: 2828500 });
+    // A whole market range under the legal minimum still shows the market range (owner, 21 Dec 2026).
+    expect(helper).toMatchObject({ hintMinPaise: 1200000, hintMaxPaise: 1400000, salaryMinPaise: 1200000, salaryMaxPaise: 1400000 });
   });
 });

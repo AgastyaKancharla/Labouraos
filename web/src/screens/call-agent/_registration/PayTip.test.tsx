@@ -16,14 +16,14 @@ const housekeeping: Trade = {
 };
 
 describe('Pay tip beside the expected salary', () => {
-  it('shows fresher and experienced pay, the legal minimum and the tip; the row for his years stands out', () => {
+  it('shows fresher and experienced pay and the tip, no legal minimum (owner, 21 Dec 2026); the row for his years stands out', () => {
     renderScreen(<PayTip trade={electrician} years={0} amountPaise={null} mode="job_seeker" />);
     const tip = screen.getByTestId('pay-tip');
     expect(tip).toHaveTextContent('Pay tip: Electrician in Bengaluru');
     expect(screen.getByTestId('paytip-fresher')).toHaveTextContent('Fresher (under 2 years)₹15,000–₹20,000 a month← this person');
     expect(screen.getByTestId('paytip-experienced')).toHaveTextContent('Experienced (2+ years)₹22,000–₹32,000 a month');
     expect(screen.getByTestId('paytip-fresher')).toHaveClass('is-his');
-    expect(tip).toHaveTextContent('Legal minimum (skilled, Bengaluru): ₹28,286 a month');
+    expect(tip).not.toHaveTextContent('Legal minimum');
     expect(tip).toHaveTextContent('An ITI certificate and own tools add ₹2,000–5,000.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

@@ -331,9 +331,9 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
       name: 'Housekeeping',
       salaryMinPaise: 1600000,
       salaryMaxPaise: 2300000,
-      // 29 Nov: only the hint range is raised to the legal minimum.
-      hintMinPaise: 2337643,
-      hintMaxPaise: 2337643,
+      // 21 Dec: the hint is the real Bengaluru pay, not the legal minimum.
+      hintMinPaise: 1600000,
+      hintMaxPaise: 2300000,
       minimumWageLevel: 'unskilled',
       legalMinimumPaise: 2337643,
       legalMinimumPaiseByZone: { '1': 2337643, '2': 2125130, '3': 1931936 },

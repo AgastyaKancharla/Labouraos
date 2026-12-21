@@ -6,17 +6,10 @@ import type { Trade } from './api';
  * when they select electrician, that tip should come there … experience, fresher, that price").
  *
  * Shows what Bengaluru pays a fresher and an experienced person in the chosen trade (the CEO keeps these on Pricing &
- * policy → Trades), the row that fits the person's years in bold, the legal minimum for the trade's level, the trade's own
+ * policy → Trades), the row that fits the person's years in bold (owner, 21 Dec 2026: no legal-minimum line), the trade's own
  * tip, and a plain warning when the amount typed is far from it. Shown only; nothing here blocks a save.
  */
 export type PayTipMode = 'job_seeker' | 'vacancy';
-
-const LEVEL_WORDS: Record<string, string> = {
-  unskilled: 'unskilled',
-  semi_skilled: 'semi-skilled',
-  skilled: 'skilled',
-  highly_skilled: 'highly skilled',
-};
 
 export function hasPayTip(trade: Trade | undefined): trade is Trade & { fresherMinPaise: number; fresherMaxPaise: number; experiencedMinPaise: number; experiencedMaxPaise: number } {
   return Boolean(trade && trade.fresherMinPaise && trade.fresherMaxPaise && trade.experiencedMinPaise && trade.experiencedMaxPaise);
@@ -85,11 +78,6 @@ export function PayTip({
         {row('fresher', `Fresher (under ${from} ${from === 1 ? 'year' : 'years'})`, trade.fresherMinPaise, trade.fresherMaxPaise)}
         {row('experienced', `Experienced (${from}+ years)`, trade.experiencedMinPaise, trade.experiencedMaxPaise)}
       </ul>
-      {trade.legalMinimumPaise > 0 && (
-        <div className="lb-paytip__legal">
-          Legal minimum ({LEVEL_WORDS[trade.minimumWageLevel] ?? trade.minimumWageLevel}{trade.zone && trade.zone !== 1 ? `, zone ${trade.zone}` : ', Bengaluru'}): {formatINR(Math.ceil(trade.legalMinimumPaise / 100) * 100)} a month
-        </div>
-      )}
       {trade.payTip && <div className="lb-paytip__tip">{trade.payTip}</div>}
       {period === 'daily' && <div className="lb-paytip__tip">These are monthly figures; about 26 working days make a month.</div>}
       {warning && (
