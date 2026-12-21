@@ -1,3 +1,4 @@
+import { useRuntimeSwitches } from "../screens/shared/useRuntimeSwitches";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSweepBeforeLogout } from "../screens/shared/ContactOutcome/EndOfDaySweep";
 import { useQuery } from "@tanstack/react-query";
@@ -132,6 +133,7 @@ function Sidebar({
   const counts = useNavBadgeCounts(portal.sidebar);
   const testMode = useTestModeNav(portal, session?.staff.role);
   const callLane = useCallLaneNav(portal, session?.staff.role);
+  const inboxOn = useRuntimeSwitches().inboxScreen;
   const sweep = useSweepBeforeLogout(session?.staff.role === "call_agent", () => void signOut());
   if (!portal.sidebar) return null;
   const staff = session?.staff;
@@ -166,6 +168,7 @@ function Sidebar({
             {section.items
               .filter((item) => !item.testOnly || testMode)
               .filter((item) => !item.onlyForLane || item.onlyForLane === callLane)
+              .filter((item) => !item.onlyWhenInboxScreen || inboxOn)
               .map((item) => {
                 const to = screenPath(portal, item.screen);
                 const alsoActive = (item.alsoActiveFor ?? []).some((id) => {

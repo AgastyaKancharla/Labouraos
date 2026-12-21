@@ -30,6 +30,7 @@ import { CallModule } from './modules/call/call.module';
 import { MessageModule } from './modules/message/message.module';
 import { WhatsAppInboxModule } from './modules/whatsapp-inbox/whatsapp-inbox.module';
 import { InboxItemsModule } from './modules/inbox-items/inbox-items.module';
+import { InboxReadModule } from './modules/inbox-items/read/inbox-read.module';
 import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
@@ -141,6 +142,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     ConsoleModule,
     TelephonyModule,
     CallModule,
+    InboxReadModule,
     MessageModule,
     WhatsAppInboxModule,
     InboxItemsModule,

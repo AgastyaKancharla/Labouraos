@@ -1,4 +1,5 @@
 import type { ScreenDef } from './types';
+import type { MessageKey } from '../i18n/en';
 
 /*
  * Every screen of every portal, one entry per approved design file
@@ -372,6 +373,8 @@ export const callAgentScreens: readonly ScreenDef[] = [
   // No design file: the WhatsApp tab (Master Guide rev 202, 21 Nov).
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
+  // 21 Dec 2026: the new Inbox (behind the inbox_screen switch; the sidebar shows it only when the switch is on for the person).
+  { id: 'CA21-Inbox', path: 'inbox', title: 'screen.CA21-Inbox' as MessageKey },
   // No design file: the console lists (Master Guide rev 210, "Call agent console lists, decided 23 Nov").
   // Tapping a row opens CA04-Profile (people/:id), which serves job seekers, businesses and partners.
   { id: 'CA-MyJobSeekers', path: 'my/job-seekers', title: 'screen.CA-MyJobSeekers' },

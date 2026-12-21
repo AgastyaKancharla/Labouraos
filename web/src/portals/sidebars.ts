@@ -1,4 +1,5 @@
 import type { SidebarConfig } from './types';
+import type { MessageKey } from '../i18n/en';
 
 /* Sidebars copied from the approved designs: CEO = Main.dc.html, Manager = MG-Home,
    Team Lead = T-Home, Finance = FN-Home. Order, sections, icons and badge colours match. */
@@ -241,6 +242,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
+        { screen: 'CA21-Inbox', label: 'screen.CA21-Inbox' as MessageKey, icon: 'chat', onlyWhenInboxScreen: true },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
