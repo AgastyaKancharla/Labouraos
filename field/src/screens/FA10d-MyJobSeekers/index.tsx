@@ -14,7 +14,7 @@ import { useDebounced } from '@/lib/useDebounced';
 import { pageRoutes, routes, sellingRoutes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
-import { Avatar, countGroups, DoneMark, filterRows, ListControls, PersonRow, RowButton, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
+import { Avatar, countGroups, DoneMark, filterRows, AreaChips, ListControls, PersonRow, RowButton, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
 
 type T = ReturnType<typeof useI18n>['t'];
 
@@ -66,8 +66,10 @@ export default function MyJobSeekersScreen() {
   const { redesign } = useEndpoints();
   const [text, setText] = useState('');
   const [filter, setFilter] = useListFilter();
+  const [areas, setAreas] = useState<string[]>([]);
   const q = useDebounced(text.trim());
-  const list = useQuery({ queryKey: queryKeys.myJobSeekers(q), queryFn: () => redesign.myJobSeekers(q) });
+  const areaList = useQuery({ queryKey: queryKeys.myJobSeekerAreas, queryFn: () => redesign.myJobSeekerAreas() });
+  const list = useQuery({ queryKey: queryKeys.myJobSeekers(q, areas.join(',')), queryFn: () => redesign.myJobSeekers(q, areas) });
   const rows = list.data?.results ?? [];
   const [sort, setSort] = useListSort();
   const shown = sortList(filterRows(rows, filter), sort, (s) => s.registeredAt);
@@ -80,6 +82,7 @@ export default function MyJobSeekersScreen() {
           <Button label={t('today.addReferral')} variant="secondary" icon={<Icon name="users" color={colors.greenText} />} style={styles.flex1} onPress={() => router.push(routes.referralNew)} testID="fa10d-referral" />
         </View>
         <TextField label={t('fa10d.filter')} value={text} onChangeText={setText} placeholder={t('fa10d.filterPlaceholder')} autoCorrect={false} testID="fa10d-filter" />
+        <AreaChips areas={areaList.data?.areas} value={areas} onChange={setAreas} testID="fa10d-areas" />
         <ListControls filter={filter} onFilter={setFilter} counts={countGroups(rows)} sort={sort} onSort={setSort} testID="fa10d" />
         <Card title={t('fa10d.mine')} icon="users" accent="cyan" testID="fa10d-list">
           {list.isPending ? (

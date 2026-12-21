@@ -2,6 +2,7 @@ import { resendSecondsLeft, sentResultKey, waitClock, type SendChannel } from '.
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import '../../../components/record-cards.css';
 import { Link } from 'react-router-dom';
+import { AreaPicker, useAreaFacets } from '../../../components/AreaPicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
@@ -269,8 +270,12 @@ export function ListScreen<T extends { id: string }>({
   const [text, setText] = useState('');
   const [filter, setFilter] = useState<ListFilter>('all');
   const [sort, setSort] = useState<ListSort>('needs_action');
+  // 21 Dec 2026 (owner): the areas we have registered among my people, with counts (job seekers and businesses only).
+  const [areas, setAreas] = useState<string[]>([]);
+  const areaKinds = kind === 'job-seekers' || kind === 'businesses';
+  const areaFacets = useAreaFacets(`/call-work/my/${kind}/areas`, {}, areaKinds);
   const q = useDebounced(text.trim().slice(0, 64));
-  const list = useMyList<T>(kind, q, filter, sort);
+  const list = useMyList<T>(kind, q, filter, sort, areas);
   const pages = list.data?.pages ?? [];
   const first = pages[0];
   const rows = pages.flatMap((p) => p.results);
@@ -305,13 +310,24 @@ export function ListScreen<T extends { id: string }>({
           </select>
         </div>
       )}
+      {areaKinds && (
+        <div className="lb-cl-search">
+          <AreaPicker
+            areas={areaFacets.data?.areas}
+            value={areas}
+            onChange={setAreas}
+            className="lb-cl-area"
+            labels={{ label: t('cl.area'), all: t('cl.area.all'), find: t('cl.area.find'), clear: t('cl.area.clear'), none: t('cl.area.none'), more: (n) => t('cl.area.more', { n }) }}
+          />
+        </div>
+      )}
       <FilterChips value={filter} onChange={setFilter} counts={first?.counts} />
       {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {!list.data && !list.error && <SkeletonCard height={260} />}
       {first && (
         <section className="lb-cl-cards" aria-label={title}>
           {rows.length === 0 ? (
-            <p className="sub card lb-cl-list">{first.counts.all === 0 ? (q ? t('cl.noMatch', { q }) : t(emptyKey)) : t('cl.noneHere')}</p>
+            <p className="sub card lb-cl-list">{first.counts.all === 0 && areas.length === 0 ? (q ? t('cl.noMatch', { q }) : t(emptyKey)) : t('cl.noneHere')}</p>
           ) : (
             <>
               {/* 21 Dec 2026 (owner): cards in a responsive grid; each renderRow gives one <li class="rc-card">. */}

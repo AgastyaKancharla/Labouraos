@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
 import { useNavigate } from 'react-router-dom';
+import { AreaPicker, areasParam, useAreaFacets } from '../../../components/AreaPicker';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
@@ -72,11 +73,13 @@ export default function BusinessesList() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(useInitialParam('status'));
   const [agent, setAgent] = useState('');
-  const [area, setArea] = useState('');
+  // Owner, 21 Dec 2026: pick one or several of the areas we have registered (with counts); the shop's own area.
+  const [areas, setAreas] = useState<string[]>([]);
   const [type, setType] = useState('');
   const [period, setPeriod] = useState<ListPeriod>(useInitialPeriod());
   const q = useDebounced(search);
-  const list = useCeoList<Row, Extra, Summary>(`${base}/businesses`, { search: q, status, agent, area, type, ...rangeQuery(period), ...sectionQuery(sections, section) });
+  const list = useCeoList<Row, Extra, Summary>(`${base}/businesses`, { search: q, status, agent, areas: areasParam(areas), type, ...rangeQuery(period), ...sectionQuery(sections, section) });
+  const areaFacets = useAreaFacets(`${base}/businesses/areas`, sectionQuery(sections, section));
   const d = list.query.data;
   const s = d?.summary;
   const loading = list.query.isPending;
@@ -223,7 +226,7 @@ export default function BusinessesList() {
           ]}
         />
         <SelectFilter label="Account agent" value={agent} onChange={setAgent} options={[{ value: '', label: 'Everyone' }, ...(d?.facets.agents ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
-        <SelectFilter label="Area" value={area} onChange={setArea} options={[{ value: '', label: 'All areas' }, ...(d?.facets.areas ?? []).map((a) => ({ value: a, label: a }))]} />
+        <AreaPicker areas={areaFacets.data?.areas} value={areas} onChange={setAreas} />
         <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: businessTypeWords(a) }))]} />
         <DateFilter label="Registered" value={period} onChange={setPeriod} />
       </FilterPanel>

@@ -59,6 +59,14 @@ export class RecordSectionsService {
     return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, q)));
   }
 
+  async jobSeekerAreas(s: SectionScope, section: RecordSection) {
+    return this.records.jobSeekerAreasIn(this.pick(s, section).seeker);
+  }
+
+  async businessAreas(s: SectionScope, section: RecordSection) {
+    return this.records.businessAreasIn(this.pick(s, section).business);
+  }
+
   async jobSeeker(s: SectionScope, id: string) {
     const detail = stripMoney(await this.records.jobSeekerIn(this.viewable(s).seeker, id));
     return { ...detail, assignment: await this.assignmentOf(s, 'job_seeker', id) };

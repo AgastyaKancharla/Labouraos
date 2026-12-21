@@ -16,6 +16,7 @@ import { CeoTeamService, parseMonth } from './ceo-team.service';
 import { CeoOpsService } from './ceo-ops.service';
 import { CeoAdminService } from './ceo-admin.service';
 import { CeoBreachService } from './ceo-breach.service';
+import { parseAreas } from '../area/area-filter';
 import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } from './ceo-common';
 import { RecordPhotosService } from './record-photos.service';
 import { BusinessChecksService } from './business-checks.service';
@@ -108,10 +109,18 @@ export class CeoPortalController {
       trade: cleanOption(q.trade),
       kyc: cleanOption(q.kyc),
       sort: cleanOption(q.sort),
+      areas: parseAreas(q.areas),
       phoneContains: true,
       // ?dateField=paid: the period is the payment day, so unpaid people drop out (CEO browser test 5 Dec, NB-04).
       dateField: q.dateField === 'paid' ? 'paid' : undefined,
     });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter of the job seeker list: home and preferred work areas that exist, with counts. */
+  @Get('job-seekers/areas')
+  @RequireRoles('ceo')
+  jobSeekerAreas() {
+    return this.seekers.areaFacets();
   }
 
   @Get('near-refund')
@@ -160,9 +169,17 @@ export class CeoPortalController {
       status: cleanOption(q.status),
       agent: cleanOption(q.agent),
       area: cleanOption(q.area),
+      areas: parseAreas(q.areas),
       type: cleanOption(q.type),
       phoneContains: true,
     });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter of the business list: the shops' own areas that exist, with counts. */
+  @Get('businesses/areas')
+  @RequireRoles('ceo')
+  businessAreas() {
+    return this.businesses.areaFacets();
   }
 
   @Get('businesses/waiting')

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { businessAreaFacets, businessAreaWhere } from '../area/area-filter';
 import { effectiveResultSource, RESULT_SOURCE_AGENT_CALL } from '../vacancy/interview-result-source';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { inPool } from './ceo-job-seekers.service';
@@ -35,6 +36,8 @@ export interface ListQuery {
   status?: string;
   agent?: string;
   area?: string;
+  /** Owner, 21 Dec 2026: several shop areas at once (area-filter.ts); the shop's own area, never a branch's. */
+  areas?: string[];
   type?: string;
   trade?: string;
   age?: string;
@@ -105,6 +108,11 @@ export class CeoBusinessesService {
 
   // ---------------------------------------------------------------- businesses
 
+  /** The area picker of the list (owner, 21 Dec 2026): the shop's own area, with counts, of the businesses `scope` allows. */
+  areaFacets(scope?: Prisma.BusinessWhereInput) {
+    return businessAreaFacets(this.prisma, scope ?? {});
+  }
+
   async listBusinesses(q: ListQuery, now: Date = new Date()) {
     const and: Prisma.BusinessWhereInput[] = [{ anonymisedAt: null }];
     if (q.businessScope) and.push(q.businessScope);
@@ -135,6 +143,8 @@ export class CeoBusinessesService {
     }
     if (q.agent) and.push({ accountAgentId: q.agent });
     if (q.area) and.push({ locality: { equals: q.area, mode: 'insensitive' } });
+    const areaWhere = await businessAreaWhere(this.prisma, q.areas);
+    if (areaWhere) and.push(areaWhere);
     if (q.type) and.push({ businessType: q.type });
     const where: Prisma.BusinessWhereInput = { AND: and };
 

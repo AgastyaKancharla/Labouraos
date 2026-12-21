@@ -122,6 +122,38 @@ export function SortChips({ value, onChange, testID, inline }: { value: ListSort
   );
 }
 
+/**
+ * 21 Dec 2026 (owner: "filter with areas what we have registered"): the areas of my people (or shops) with how many
+ * each has, as chips you can tick, several at once. "All areas" clears them. The server matches a job seeker by his
+ * home area or a preferred work area, a business by its own area.
+ */
+export function AreaChips({ areas, value, onChange, testID }: { areas: readonly { name: string; count: number }[] | undefined; value: readonly string[]; onChange: (next: string[]) => void; testID: string }) {
+  const { t } = useI18n();
+  if (!areas || areas.length === 0) return null;
+  const on = (name: string) => value.some((v) => v.toLowerCase() === name.toLowerCase());
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.controls} testID={testID}>
+      <Text style={styles.sortLabel}>{t('lists.area')}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: value.length === 0 }} onPress={() => onChange([])} style={[styles.chip, value.length === 0 && styles.chipOn]} hitSlop={CHIP_HIT_SLOP} testID={`${testID}-all`}>
+        <Text style={[styles.chipText, value.length === 0 && styles.chipTextOn]}>{t('lists.area.all')}</Text>
+      </Pressable>
+      {areas.map((a) => (
+        <Pressable
+          key={a.name}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: on(a.name) }}
+          onPress={() => onChange(on(a.name) ? value.filter((v) => v.toLowerCase() !== a.name.toLowerCase()) : [...value, a.name])}
+          style={[styles.chip, on(a.name) && styles.chipOn]}
+          hitSlop={CHIP_HIT_SLOP}
+          testID={`${testID}-${a.name}`}
+        >
+          <Text style={[styles.chipText, on(a.name) && styles.chipTextOn]}>{`${a.name} (${a.count})`}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
 /** How many rows each chip holds. */
 export function countGroups(rows: { row?: { group: ListGroup } }[]): Record<ListFilter, number> {
   const counts: Record<ListFilter, number> = { all: rows.length, needs_action: 0, waiting_tl: 0, active: 0, done: 0 };
