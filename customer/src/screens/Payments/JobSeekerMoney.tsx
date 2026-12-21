@@ -24,6 +24,8 @@ export function PaidHero({ data, js }: { data: PaymentsView; js: JobSeekerHome |
   const { t } = useI18n();
   const fee = data.paid.find((p) => p.kind === 'job_seeker_fee');
   const running = js?.guarantee.status === 'running' && js.guarantee.endsOn;
+  // 21 Dec 2026: after a hit that ended the refund, never "or full refund".
+  const refundEnded = js?.guarantee.refundApplies === false;
   return (
     <View style={styles.hero} testID="payments-hero">
       <View style={styles.heroTile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -31,7 +33,13 @@ export function PaidHero({ data, js }: { data: PaymentsView; js: JobSeekerHome |
       </View>
       <View style={styles.flex}>
         <Text style={styles.heroAmount}>{fee ? t('jsPay.paid', { amount: rupees(fee.amountPaise) }) : t('jsPay.notPaid')}</Text>
-        {fee && running ? <Text style={styles.heroSub}>{t('jsPay.offerBy', { date: formatDateKey(js.guarantee.endsOn as string) })}</Text> : null}
+        {fee && running ? (
+          <Text style={styles.heroSub} testID={refundEnded ? 'payments-hero-refund-ended' : undefined}>
+            {refundEnded
+              ? t('jsfix.refundEnded', { date: formatDateKey(js.guarantee.endsOn as string), amount: rupees(fee.amountPaise) })
+              : t('jsPay.offerBy', { date: formatDateKey(js.guarantee.endsOn as string) })}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -113,7 +121,7 @@ export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeeker
               <View style={[styles.dot, { backgroundColor: REFUND_DOT.none }]} />
               <Text variant="bodyStrong">{t('jsPay.refundNotDue')}</Text>
             </View>
-            {g?.status === 'running' && g.endsOn ? <Text style={styles.body}>{t('jsPay.refundRule', { date: formatDateKey(g.endsOn), amount })}</Text> : null}
+            {g?.status === 'running' && g.endsOn && g.refundApplies !== false ? <Text style={styles.body}>{t('jsPay.refundRule', { date: formatDateKey(g.endsOn), amount })}</Text> : null}
           </View>
         )}
       </View>

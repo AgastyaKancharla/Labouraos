@@ -131,7 +131,9 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
   const started = ['running', 'placed', 'deactivated', 'ended'].includes(g.status);
   const journey = useQuery({ queryKey: queryKeys.journey(profileId), queryFn: () => api.journey(profileId), enabled: started });
   const j: Journey | undefined = journey.data;
-  const finding = g.status === 'running' && !home.interview && !home.offer && !home.interviewAccepted && !home.interviewTimePassed && !home.refund;
+  // 21 Dec 2026: a hit that ended the refund leaves his 30 days running — he is still being found a job.
+  const refundEnded = g.status === 'running' && g.refundApplies === false;
+  const finding = g.status === 'running' && !home.interview && !home.offer && !home.interviewAccepted && !home.interviewTimePassed && (!home.refund || refundEnded);
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: finding });
 
   const offerEntry: JourneyEntry | null = j?.entries.find((e) => e.kind === 'offer' && e.canReply && (!home.offer || e.startsAt === home.offer.startsAt)) ?? j?.entries.find((e) => e.kind === 'offer' && e.canReply) ?? null;
@@ -156,8 +158,14 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
           <View style={styles.heroRow}>
             <Ring day={g.day} total={g.totalDays} />
             <View style={styles.flex}>
-              <Text style={styles.heroTitle}>{t('jsh.guaranteeOn')}</Text>
-              {g.endsOn ? <Text style={styles.heroSub}>{t('jsh.offerBy', { date: formatDateKey(g.endsOn) })}</Text> : null}
+              <Text style={styles.heroTitle}>{refundEnded ? t('jsfix.stillFindingTitle') : t('jsh.guaranteeOn')}</Text>
+              {refundEnded ? (
+                <Text style={styles.heroSub} testID="js-home-refund-ended">
+                  {g.endsOn ? t('jsfix.refundEnded', { date: formatDateKey(g.endsOn), amount }) : t('jsfix.refundEndedShort', { amount })}
+                </Text>
+              ) : g.endsOn ? (
+                <Text style={styles.heroSub}>{t('jsh.offerBy', { date: formatDateKey(g.endsOn) })}</Text>
+              ) : null}
             </View>
           </View>
           <View style={styles.stats}>
@@ -315,7 +323,7 @@ export function JobSeekerHomeView({ profileId, home, code }: { profileId: string
         </NowCard>
       );
     }
-    if (home.refund) {
+    if (home.refund && !refundEnded) {
       const r = home.refund;
       if (r.status === 'not_eligible') {
         return (

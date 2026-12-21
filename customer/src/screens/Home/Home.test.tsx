@@ -126,6 +126,18 @@ describe('Job seeker Home', () => {
     expect(screen.getByTestId('talk-to-laboura')).toBeTruthy();
   });
 
+  it('21 Dec 2026: one hit ends the refund, not the 30 days — "Day 4 of 30", still finding, and a refund line; never "30 days are over"', async () => {
+    await renderHome(runningJsHome({ guarantee: { status: 'running', refundApplies: false, day: 4, totalDays: 30, endsOn: '2026-12-24', hits: 1, maxHits: 3 }, refund: { status: 'not_eligible', dueOn: null, amountPaise: 49_900, upiRef: null } }));
+    const running = await screen.findByTestId('js-home-running');
+    expect(screen.getByTestId('js-home-ring').props.accessibilityLabel).toBe('Day 4 of 30');
+    expect(running).toHaveTextContent(/We're still finding you a job/);
+    expect(screen.getByTestId('js-home-refund-ended')).toHaveTextContent('Your 30 days run until Thu 24 Dec 2026. Your ₹499 refund no longer applies.');
+    expect(screen.getByTestId('js-home-stat-left')).toHaveTextContent(/26.*Days left/);
+    expect(screen.getByTestId('js-home-finding')).toBeTruthy();
+    expect(screen.queryByTestId('js-home-refund-not_eligible')).toBeNull();
+    expect(allText()).not.toMatch(/30 days are over|or full refund/);
+  });
+
   it('no interview booked: no business name anywhere (no-bypass)', async () => {
     await renderHome(runningJsHome());
     await screen.findByTestId('js-home-running');

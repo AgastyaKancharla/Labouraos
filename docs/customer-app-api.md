@@ -692,7 +692,7 @@ The answer depends on the profile kind (`kind`).
   "stopped": null,
   "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
-  "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
+  "guarantee": { "active": true, "refundApplies": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
   "interview": null,
   "refund": { "state": "none", "dueOn": null, "paidAt": null, "reference": null },
@@ -725,6 +725,12 @@ The answer depends on the profile kind (`kind`).
   `wait_for_id_check` while another ID waits for a Team Lead).
 - `guarantee.startedAt` is that start (`JobSeeker.guaranteeStartsAt`, no longer the payment);
   `guarantee.day` counts from it, 1 to 30 (null before it). `endsAt` = start + 30 days.
+- **Two facts, not one (21 Dec 2026):** `guarantee.active` = his 30 days are running (paid, ID passed, inside
+  the 30 days, not placed / closed / deactivated / refunded, no standing consent withdrawal), so `day` is set and
+  `nextAction` is `wait_for_offer` when nothing else is due. `guarantee.refundApplies` = the ₹499 refund still
+  applies (the old meaning of `active`). A hit for no reply, saying No or not turning up ends the refund only:
+  `active` stays true with `day` 4 and `refundApplies` false, and the app shows "Day 4 of 30" with "Your ₹499
+  refund no longer applies" (never "Your 30 days are over"). An app that finds no `refundApplies` reads `active` as before.
 - The payment notification (`payment_confirmed`) now reads "Your receipt is in Laboura. Your
   {days}-day guarantee runs from when your ID is verified."
 - Account deletion: `guaranteeRunning` is also true while he is `paid_waiting_id` (his ₹499 can

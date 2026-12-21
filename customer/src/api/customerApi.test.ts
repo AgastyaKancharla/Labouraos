@@ -78,6 +78,10 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
     const notBooked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 }, interview: { state: 'pending', businessName: 'Should not show' } });
     expect(notBooked.interview).toBeNull();
     expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, nextAction: 'pay_again' }).guarantee.status).toBe('deactivated');
+    // 21 Dec 2026: one hit ends the refund, not the 30 days — running on day 4, the refund no longer applies.
+    expect(toJobSeekerHome({ kind: 'job_seeker', status: 'active', steps: { payment: true }, payment: { state: 'confirmed' }, guarantee: { active: true, refundApplies: false, day: 4, days: 30 } }).guarantee).toMatchObject({ status: 'running', refundApplies: false, day: 4 });
+    // An older server sent only `active` (then meaning "the refund applies").
+    expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 } }).guarantee.refundApplies).toBe(true);
     // 4 Dec 2026: "partly verified" (his Aadhaar is genuine, the name is being checked) is read from idCheck.
     const partly = toJobSeekerHome({ kind: 'job_seeker', status: 'paid_waiting_id', steps: { payment: true }, currentStep: 'id_check', payment: { state: 'confirmed' }, idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: true } });
     expect(partly).toMatchObject({ idPartlyVerified: true, anotherIdRequested: true, steps: { idCheck: 'in_progress' } });

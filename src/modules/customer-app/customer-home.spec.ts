@@ -139,12 +139,26 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(JSON.stringify(home)).not.toMatch(/serviceDown|waitingForService/);
   });
 
-  it('a declined offer ends the refund', async () => {
+  it('a declined offer ends the refund, not his 30 days: the day counter runs on (21 Dec 2026)', async () => {
     prisma.interview.findFirst.mockResolvedValue(null);
     prisma.jobSeekerHit.findFirst.mockResolvedValueOnce({ id: 'hit' });
     const home = await service.jobSeekerHome(profile);
     expect(home.refund.state).toBe('not_owed');
-    expect(home.guarantee.active).toBe(false);
+    // Two facts: still active and getting offers on day 9 of 30, and the refund no longer applies.
+    expect(home.guarantee).toEqual(expect.objectContaining({ active: true, refundApplies: false, day: 9, days: 30 }));
+    expect(home.nextAction).toBe('wait_for_offer');
+  });
+
+  it('with no hit both are true; after day 30, or once deactivated, neither (21 Dec 2026)', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    expect((await service.jobSeekerHome(profile)).guarantee).toEqual(expect.objectContaining({ active: true, refundApplies: true, day: 9 }));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 1, paymentReceivedAt: new Date('2026-10-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-10-20T06:00:00.000Z') });
+    prisma.jobSeekerHit.findFirst.mockResolvedValueOnce({ id: 'hit' });
+    expect((await service.jobSeekerHome(profile)).guarantee).toEqual(expect.objectContaining({ active: false, refundApplies: false, day: null }));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'deactivated', hitCount: 3, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') });
+    const paused = await service.jobSeekerHome(profile);
+    expect(paused.guarantee).toEqual(expect.objectContaining({ active: false, refundApplies: false, day: null }));
+    expect(paused.nextAction).toBe('pay_again');
   });
 });
 

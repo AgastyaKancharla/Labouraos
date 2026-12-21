@@ -282,6 +282,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
     guarantee: {
       status,
+      // An older server sent only `active` (which then meant "the refund still applies").
+      refundApplies: typeof w.guarantee?.refundApplies === 'boolean' ? w.guarantee.refundApplies : w.guarantee?.active === true,
       day: w.guarantee?.day ?? null,
       totalDays: w.guarantee?.days ?? 30,
       endsOn: typeof w.guarantee?.endsAt === 'string' ? w.guarantee.endsAt.slice(0, 10) : null,

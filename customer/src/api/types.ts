@@ -347,6 +347,11 @@ export interface JobSeekerHome {
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */
     status: 'not_started' | 'waiting_id' | 'running' | 'placed' | 'ended' | 'deactivated';
+    /**
+     * 21 Dec 2026: the ₹499 refund still applies. A hit for no reply, saying No or not turning up ends the
+     * refund but not the 30 days: status stays 'running' (day X of 30) and this is false. Missing = applies.
+     */
+    refundApplies?: boolean;
     day: number | null;
     totalDays: number;
     endsOn: string | null;
