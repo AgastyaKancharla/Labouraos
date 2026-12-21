@@ -33,6 +33,8 @@ import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { takesChats } from '../staff/work-queue';
+import { INBOX_ASSIGN_REASON, inboxAssignActive } from '../inbox-items/assign/inbox-assign-active';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
@@ -129,7 +131,7 @@ function firstName(name: string | null | undefined): string {
 const AGENT_REPLY_WENT_OUT: Prisma.WhatsAppMessageWhereInput = { direction: 'out', sentByStaffId: { not: null }, status: { in: ['sent', 'delivered', 'read'] } };
 
 /** Reasons the software chose (not a Team Lead's hand-out or an agent's own take). */
-const AUTO_REASONS = new Set(AUTO_CHAT_REASONS);
+const AUTO_REASONS = new Set([...AUTO_CHAT_REASONS, INBOX_ASSIGN_REASON]);
 
 @Injectable()
 export class WhatsAppInboxService {
@@ -153,6 +155,8 @@ export class WhatsAppInboxService {
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
     // 21 Dec 2026: the outcome history (ContactOutcome); optional only for specs built by hand.
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
+    // 22 Dec 2026: the CEO's switches; `inbox_assign` hands the chat hand-out to the one engine. Optional only for specs built by hand.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /** Every call agent with whether they are on shift now (their own shift, 21 Nov). */
@@ -408,7 +412,9 @@ export class WhatsAppInboxService {
     const backToWaiting = Boolean(conversation.assignedStaffId) && !current?.onShift && AUTO_REASONS.has(conversation.assignmentReason ?? '')
       && !(await this.prisma.whatsAppMessage.findFirst({ where: { conversationId: conversation.id, direction: 'out', sentByStaffId: { not: null }, createdAt: { gte: conversation.assignedAt ?? conversation.openedAt } }, select: { id: true } }));
     const fromPool = !conversation.assignedStaffId || backToWaiting;
-    const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(conversation.escalatedFromStaffId), keepId: conversation.assignedStaffId, fromPool, morning: options.morning });
+    // The one hand-out engine (`inbox_assign`) on: nothing is given here; the chat waits for the engine.
+    const hold = await inboxAssignActive(this.switches);
+    const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(conversation.escalatedFromStaffId), keepId: conversation.assignedStaffId, fromPool, morning: options.morning, hold });
     if (!pick && backToWaiting) {
       const released = await this.prisma.whatsAppConversation.update({
         where: { id: conversation.id },
@@ -447,10 +453,35 @@ export class WhatsAppInboxService {
       }
       return result;
     }
-    if (options.allowAutoReply && (!conversation.autoReplyAt || now.getTime() - conversation.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
+    // With the engine on, a chat that waits only because every agent is at his cap is not "after hours": no closed-office reply.
+    const waitsForCap = hold && agents.some((a) => a.onShift && !a.onLeave && !a.ownerAccount && takesChats(a.workQueue));
+    if (options.allowAutoReply && !waitsForCap && (!conversation.autoReplyAt || now.getTime() - conversation.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
       await this.sendAutoReply(conversation, now);
     }
     return conversation;
+  }
+
+  /**
+   * The one hand-out engine gives this open chat to this agent (reason 'inbox_assign', same columns, live event and audit
+   * as the software's own hand-out). Only a chat nobody holds; returns false when someone took it first.
+   */
+  async assignFromEngine(conversationId: string, staffId: string, now: Date = this.clock.now()): Promise<boolean> {
+    const done = await this.prisma.whatsAppConversation.updateMany({
+      where: { id: conversationId, status: 'open', assignedStaffId: null },
+      data: { assignedStaffId: staffId, assignedAt: now, assignmentReason: INBOX_ASSIGN_REASON, ownerWaitSeconds: 0, ownerWaitCountedAt: now },
+    });
+    if (done.count !== 1) return false;
+    this.live?.publish(staffId, 'work_assigned', { kind: 'whatsapp' });
+    await this.audit.log({
+      actorId: 'system',
+      action: 'whatsapp.conversation_assigned',
+      entityType: 'whatsapp_conversation',
+      entityCode: conversationId,
+      before: { assignedStaffId: null },
+      after: { assignedStaffId: staffId },
+      reason: 'One hand-out engine (inbox_assign): priority order, at most 15 per agent',
+    });
+    return true;
   }
 
   /**

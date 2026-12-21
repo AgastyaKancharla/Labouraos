@@ -9,6 +9,8 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isIndianMobile, nationalMobileDigits } from '../../common/phone/indian-mobile';
 import { fewestOpen, openItemCounts } from './call-agent-load';
+import { inboxAssignActive } from '../inbox-items/assign/inbox-assign-active';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { shownNumber } from '../../common/phone/shown-number';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 
@@ -62,6 +64,8 @@ export class InboundCallRouter {
     private readonly attendance: AttendanceService,
     private readonly live: LiveEventsService,
     @Optional() private readonly clock?: AttendanceClock,
+    // 22 Dec 2026: the CEO's switches; with `inbox_assign` on the missed-call hand-out is the engine's. Optional only for specs built by hand.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /** Inside their own shift now (21 Nov: each agent has their own shift); Available alone is not enough after it ends. */
@@ -229,6 +233,9 @@ export class InboundCallRouter {
   async pickAgent(payload: Record<string, unknown>, caller: IdentifiedCaller | null, callerPhone = ''): Promise<string | null> {
     const named = await this.staffFromPayload(payload);
     if (named) return named;
+    // The one hand-out engine (`inbox_assign`) on: the agent the calling company says it rang stays (live ringing is TeleCMI's);
+    // no other agent is picked here, so an unanswered call waits in the pile for the engine.
+    if (await inboxAssignActive(this.switches)) return null;
     const digits = callerPhone ? tenDigits(callerPhone) : '';
     if (caller) {
       const lastCall = await this.prisma.callRecord.findFirst({

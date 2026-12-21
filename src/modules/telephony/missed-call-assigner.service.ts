@@ -11,6 +11,8 @@ import { AUTO_MISSED_CALL_REASONS, callAgentsAtWorkToday, clockMinutes, istDaySt
 import { MORNING_SHARE_WAIT_MINUTES, morningShare } from '../whatsapp-inbox/lead-assignment';
 import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
+import { INBOX_ASSIGN_REASON, inboxAssignActive } from '../inbox-items/assign/inbox-assign-active';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
@@ -72,6 +74,8 @@ export class MissedCallAssigner {
     private readonly notifications: NotificationService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly live?: LiveEventsService,
+    // 22 Dec 2026: the CEO's switches; `inbox_assign` hands the missed-call hand-out to the one engine. Optional only for specs built by hand.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /**
@@ -149,6 +153,8 @@ export class MissedCallAssigner {
 
   /** Gives every unassigned missed call to a call agent working now; with nobody working they wait. Returns how many were given out. */
   async assignWaiting(now: Date): Promise<number> {
+    // The one hand-out engine (`inbox_assign`) on: nothing is handed out here (no turn, no morning share); it waits for the engine.
+    if (await inboxAssignActive(this.switches)) return 0;
     const unassigned = await this.prisma.callbackTask.findMany({
       where: { status: 'pending', assignedToStaffId: null },
       orderBy: { createdAt: 'asc' },
@@ -239,6 +245,40 @@ export class MissedCallAssigner {
       });
     }
     return given;
+  }
+
+  /**
+   * The one hand-out engine gives the open missed calls of this number to this agent (reason 'inbox_assign', same columns,
+   * live event and audit as the software's own hand-out). Only calls nobody holds. Returns how many were given.
+   */
+  async assignFromEngine(phoneDigits: string, staffId: string, now: Date): Promise<number> {
+    if (phoneDigits.length !== 10) return 0;
+    const tasks = await this.prisma.callbackTask.findMany({ where: { status: 'pending', assignedToStaffId: null, phone: { endsWith: phoneDigits } }, select: { id: true, phone: true, jobSeekerId: true } });
+    if (tasks.length === 0) return 0;
+    const caller = await this.router.identify(tasks[0].phone);
+    const moved = await this.prisma.callbackTask.updateMany({
+      where: { id: { in: tasks.map((t) => t.id) }, status: 'pending', assignedToStaffId: null },
+      data: {
+        assignedToStaffId: staffId,
+        status: 'assigned',
+        assignedAt: now,
+        assignmentReason: INBOX_ASSIGN_REASON,
+        // Same as the software's own hand-out: a known job seeker is linked to the call.
+        jobSeekerId: caller?.type === 'job_seeker' && tasks.every((t) => !t.jobSeekerId) ? caller.id : undefined,
+        callerName: caller?.type === 'job_seeker' && tasks.every((t) => !t.jobSeekerId) ? caller.name : undefined,
+      },
+    });
+    if (moved.count === 0) return 0;
+    this.live?.publish(staffId, 'work_assigned', { kind: 'missed_call' });
+    await this.audit?.log({
+      actorId: 'system',
+      action: 'missed_call.handed_out',
+      entityType: 'callback_task',
+      entityCode: `inbox-assign-${now.toISOString()}`,
+      after: { count: moved.count, items: tasks.map((t) => ({ callbackTaskId: t.id, to: staffId, reason: INBOX_ASSIGN_REASON })) },
+      reason: 'One hand-out engine (inbox_assign): priority order, at most 15 per agent',
+    });
+    return moved.count;
   }
 
   /**

@@ -184,4 +184,4 @@ export async function activeCallAgents(prisma: PrismaService, now: Date): Promis
  * Missed calls the software gave out (not a Team Lead's Assign or an agent's Take). Not called back by the time the
  * holder's shift is over (or he is moved to a queue that takes no calls), they go back to the pile (owner, 20 and 21 Dec 2026).
  */
-export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller'];
+export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller', 'inbox_assign'];
