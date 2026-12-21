@@ -25,6 +25,9 @@ const NOT_LOGGED_IN_AFTER_MINUTES = 15;
 /** Idle this long: on the Act-now list. */
 const IDLE_AFTER_SECONDS = 5 * 60;
 const DAY_MS = 24 * 3600 * 1000;
+/** How long the heavier half of the board is kept per Team Lead (a screen refresh time, not a business rule). */
+const BOARD_CACHE_SECONDS = 30;
+const BOARD_CACHE_MAX_SECONDS = 300;
 /** The same "registration not finished" statuses as the work list (`TeamLeadChecksService.work`). */
 const OPEN_REGISTRATION_STATUSES = Object.keys(STUCK_STATUSES);
 
@@ -99,8 +102,9 @@ export class TeamLeadTodayService {
   ) {}
 
   private cacheMs(): number {
-    const seconds = Number(process.env.TL_TODAY_BOARD_CACHE_SECONDS ?? 30);
-    return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, 300) * 1000 : 30_000;
+    const raw = process.env.TL_TODAY_BOARD_CACHE_SECONDS;
+    const seconds = raw === undefined || raw === '' ? BOARD_CACHE_SECONDS : Number(raw);
+    return (Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, BOARD_CACHE_MAX_SECONDS) : BOARD_CACHE_SECONDS) * 1000;
   }
 
   async board(actor: Actor, opts: { fresh?: boolean } = {}) {
