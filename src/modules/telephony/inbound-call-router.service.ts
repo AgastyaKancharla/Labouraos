@@ -11,6 +11,7 @@ import { isIndianMobile, nationalMobileDigits } from '../../common/phone/indian-
 import { fewestOpen, openItemCounts } from './call-agent-load';
 import { shownNumber } from '../../common/phone/shown-number';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
+import { phoneMatchWhere } from './phone-match';
 
 export type CallerType = 'job_seeker' | 'business' | 'referral';
 
@@ -74,7 +75,7 @@ export class InboundCallRouter {
     const digits = tenDigits(callerPhone);
     if (digits.length < 10) return null;
     const seeker = await this.prisma.jobSeeker.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
       select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
     });
     if (seeker) {
@@ -82,7 +83,7 @@ export class InboundCallRouter {
       return { type: 'job_seeker', id: seeker.id, code: seeker.code, name: seeker.name, ownerStaffId: seeker.assignedStaffId ?? seeker.registeredByStaffId };
     }
     const business = await this.prisma.business.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
       select: { id: true, code: true, name: true, accountAgentId: true, leadCreatedByStaffId: true },
     });
     if (business) {
@@ -95,7 +96,7 @@ export class InboundCallRouter {
       };
     }
     const referral = await this.prisma.referral.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
       select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
     });
     if (referral) {

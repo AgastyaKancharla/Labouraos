@@ -26,6 +26,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { validateWebhookHmac } from '../../common/webhook/webhook-signature';
 import { AttendanceService } from '../attendance/attendance.service';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
+import { phoneMatchWhere } from './phone-match';
 import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
@@ -360,7 +361,7 @@ export class TelephonyService {
         where: {
           id: { not: id },
           status: { in: ['pending', 'assigned'] },
-          phone: { endsWith: digits },
+          phone: phoneMatchWhere(existing.phone),
           OR: [{ assignedToStaffId: null }, ...(existing.assignedToStaffId ? [{ assignedToStaffId: existing.assignedToStaffId }] : [])],
         },
         data: { assignedToStaffId: staffId, status: 'assigned', assignedAt: now, assignmentReason: 'same_caller' },
@@ -440,7 +441,7 @@ export class TelephonyService {
         where: {
           id: { not: id },
           status: { in: ['pending', 'assigned'] },
-          phone: { endsWith: digits },
+          phone: phoneMatchWhere(existing.phone),
           createdAt: { lte: now },
           OR: [{ assignedToStaffId: null }, ...(existing.assignedToStaffId ? [{ assignedToStaffId: existing.assignedToStaffId }] : [])],
         },
