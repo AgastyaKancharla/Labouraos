@@ -1,10 +1,12 @@
 import { isFirstHirePlan } from '../first-hire/first-hire.rules';
+import { feePlanAtSelectionOn, FEE_PLAN_AT_SELECTION_OFF_MESSAGE } from '../first-hire/fee-plan-switch';
 import { otpChannel } from '../../common/otp/otp.controller';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import { withoutLinkToken } from '../../common/public-link-response';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpException,
@@ -65,8 +67,10 @@ export class BusinessController {
   ) {
     // Owner, 19 Dec 2026: the agent's plan is checked before anything is saved, then saved with the business.
     if (body?.firstHirePlan !== undefined && !isFirstHirePlan(body.firstHirePlan)) {
-      throw new BadRequestException("firstHirePlan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+      throw new BadRequestException("firstHirePlan must be 'starter' (₹499), 'guarantee' (15%, ₹499 now) or 'full_at_selection' (15% at selection, nothing now)");
     }
+    // 21 Dec 2026: refused before the business is saved while the FEE_PLAN_AT_SELECTION server switch is off.
+    if (body?.firstHirePlan === 'full_at_selection' && !feePlanAtSelectionOn()) throw new ConflictException(FEE_PLAN_AT_SELECTION_OFF_MESSAGE);
     const created = await this.businessService.create(body, req.user.sub);
     if (body?.firstHirePlan !== undefined) await this.businessService.setFirstHirePlanFromForm(created.id, body.firstHirePlan, req.user.sub);
     // One-link onboarding (owner, 16 Dec 2026): wherever a business is saved by staff (Laboura Field, the call agent,

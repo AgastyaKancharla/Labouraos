@@ -108,4 +108,28 @@ describe('business link from the office: onboarding only, payment link separate'
     const latest = await prisma.publicLink.findFirst({ where: { purpose: 'business_agreement', subjectId: businessId }, orderBy: { createdAt: 'desc' } });
     expect(latest?.metadata).toMatchObject({ onboardingOnly: true });
   });
+
+  it('on the "15% at selection" plan nothing is asked now: no payment link, no pay step on the owner\'s page, the payment routes answer 409', async () => {
+    // The plan is the agent's (owner, 20 Dec 2026); the business is already signed (first test), so a ₹499 would be due on the other plans.
+    await prisma.business.update({ where: { id: businessId }, data: { firstHirePlan: 'full_at_selection', firstHireRequired: true, firstHirePaidAt: null } });
+    const office = await request(server()).get(`/businesses/${businessId}/journey`).set(auth(callToken)).expect(200);
+    expect(office.body).toMatchObject({ firstHirePlan: 'full_at_selection', payAtSelection: true, paymentLink: { separate: true, canSend: false, paid: false } });
+    const refused = await request(server()).post(`/businesses/${businessId}/first-hire/payment-request`).set(auth(callToken)).send({ channel: 'sms' }).expect(409);
+    expect(refused.body.code).toBe('NO_UPFRONT_PAYMENT');
+
+    // A field agent's link (payment inside the link on the other plans) has no pay step either, and the page refuses money.
+    await ageLinks();
+    const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/businesses/${businessId}/journey/resend`).set(auth(callToken)).send({}).expect(201));
+    await prisma.publicLink.updateMany({ where: { purpose: 'business_agreement', subjectId: businessId }, data: { metadata: {} } });
+    const page = await request(server()).get(`/consent/${token}/journey`).expect(200);
+    expect(page.body.steps.map((s: { key: string }) => s.key)).not.toContain('pay');
+    await request(server()).post(`/consent/${token}/journey/payment`).expect(409);
+    expect(await prisma.payment.count({ where: { businessId, type: 'first_hire_fee', status: 'pending' } })).toBe(1); // only the earlier test's request; none made now
+
+    // Back on the ₹499 plan the pay step and the payment link return.
+    await prisma.business.update({ where: { id: businessId }, data: { firstHirePlan: 'starter' } });
+    const back = await request(server()).get(`/consent/${token}/journey`).expect(200);
+    expect(back.body.steps.map((s: { key: string }) => s.key)).toContain('pay');
+    expect((await request(server()).get(`/businesses/${businessId}/journey`).set(auth(callToken)).expect(200)).body).toMatchObject({ firstHirePlan: 'starter', payAtSelection: false });
+  });
 });

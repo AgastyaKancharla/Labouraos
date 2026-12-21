@@ -1,3 +1,5 @@
+import { upfrontFirstHireDue } from '../first-hire/first-hire.rules';
+
 /**
  * Whether a business may be shown candidates and have interviews booked.
  *
@@ -27,6 +29,11 @@ export interface BusinessCandidateAccessInput {
   /** 1 Dec 2026: on agreement v1.3 the ₹499 first-hire payment comes before any candidate. */
   firstHireRequired?: boolean | null;
   firstHirePaidAt?: Date | null;
+  /**
+   * 20 Dec 2026: a REQUIRED key (not optional) so TypeScript finds every caller: on "full_at_selection" nothing is paid
+   * before candidates (see upfrontFirstHireDue).
+   */
+  firstHirePlan: string | null | undefined;
 }
 
 export type BusinessCandidateAccess =
@@ -60,7 +67,7 @@ export function businessAccessMessage(access: BusinessCandidateAccess, notVerifi
 export function businessCandidateAccess(business: BusinessCandidateAccessInput, now: Date = new Date()): BusinessCandidateAccess {
   if (isBusinessSuspended(business, now)) return { allowed: false, reason: 'suspended' };
   if (business.pausedAt) return { allowed: false, reason: 'paused' };
-  if (business.firstHireRequired && !business.firstHirePaidAt) return { allowed: false, reason: 'first_hire_unpaid' };
+  if (upfrontFirstHireDue(business)) return { allowed: false, reason: 'first_hire_unpaid' };
   if (business.verificationStatus === 'verified') return { allowed: true, basis: 'verified' };
   if (business.verificationStatus === 'pending_tl_check' && business.inPersonOnboardedAt) {
     return { allowed: true, basis: 'in_person_onboarding' };

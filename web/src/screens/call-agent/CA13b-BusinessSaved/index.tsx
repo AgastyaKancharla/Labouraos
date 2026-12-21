@@ -1,8 +1,12 @@
-import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
-import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { businessJourneyKey, useBusinessJourney } from '../../shared/BusinessJourneyCard';
+import { BusinessSteps } from '../../shared/BusinessSteps';
+import { useToast } from '../../../components/Toast';
+import { ApiError } from '../../../lib/api/errors';
+import { useFeePlanAtSelection } from '../../../lib/api/serverFeatures';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -11,11 +15,11 @@ import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
-import { formatDayMonthIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDayMonthIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { qk, useScriptTerms, type BusinessStatus } from '../_registration/api';
-import { StepLegend, StepRow } from '../_registration/kit';
+import { AgentScriptBox } from '../_registration/AgentScriptBox';
 import { CONTACT_ROLES } from '../_registration/options';
 import { businessScript } from '../_registration/scripts';
 import '../_registration/registration.css';
@@ -39,7 +43,6 @@ export default function BusinessSaved() {
     queryKey: qk.business(id),
     queryFn: () => api.get<BusinessStatus>(`/screens/call-registration/businesses/${encodeURIComponent(id)}`),
     enabled: Boolean(id),
-    refetchInterval: (q) => (q.state.data?.steps.verified.state === 'done' ? false : 15000),
   });
 
   if (!id) return <div className="reg"><TopBar icon="businesses" iconTone="good" title={t('screen.CA13b-BusinessSaved')} /><EmptyState emoji="🏪" title={t('reg.biz.noneOpen')} /></div>;
@@ -53,37 +56,8 @@ export default function BusinessSaved() {
     );
   }
   const b = business.data;
-  const s = b.steps;
   const role = CONTACT_ROLES.find((r) => r.value === b.contactRole);
   const contact = b.contactName ?? '';
-  const first = contact.split(/\s+/)[0];
-  const at = (time?: string | null) => (time ? formatTimeIST(time) : null);
-  const agreementDetail =
-    s.agreement.state === 'done'
-      ? t('reg.biz.agreed', { name: s.agreement.signedName ?? contact, time: at(s.agreement.time) ?? '' })
-      : s.agreement.state === 'in_progress'
-        ? t('reg.biz.agreementWaiting', { time: at(s.agreement.time) ?? '', name: first })
-        : s.agreement.state === 'stuck'
-          ? t('reg.biz.agreementExpired')
-          : t('reg.status.notSent');
-  const visitDetail =
-    s.visit.state === 'done'
-      ? t('reg.biz.visited', { time: at(s.visit.time) ?? '' })
-      : s.visit.state === 'in_progress'
-        ? s.visit.assignedStaffName
-          ? t('reg.biz.visitAssigned', { name: s.visit.assignedStaffName })
-          : s.visit.suggestedStaffName
-            ? t('reg.biz.visitSuggested', { name: s.visit.suggestedStaffName })
-            : t('reg.biz.visitWaiting')
-        : t('reg.biz.visitNotYet');
-  const tlDetail =
-    s.teamLeadApproval.state === 'done'
-      ? t('reg.biz.tlApproved')
-      : s.teamLeadApproval.state === 'stuck'
-        ? t('reg.biz.tlRejected')
-        : s.teamLeadApproval.state === 'in_progress'
-          ? t('reg.biz.tlWaiting')
-          : t('reg.biz.afterVisit');
 
   return (
     <div className="reg">
@@ -94,38 +68,12 @@ export default function BusinessSaved() {
       <Card>
         <div className="reg-panel-head">
           <span className="lbl">{t('reg.biz.panel', { name: b.name, code: b.code })}</span>
-          <StepLegend />
         </div>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          <StepRow
-            state={s.phone.state}
-            title={t('reg.status.phoneVerified')}
-            detail={[role ? `${contact} (${t(role.label).toLowerCase()})` : contact, b.phone, at(s.phone.time)].filter(Boolean).join(' · ')}
-          />
-          <StepRow
-            state={s.agreement.state}
-            title={`1 · ${t('reg.biz.stepAgreement')}`}
-            detail={agreementDetail}
-            action={s.agreement.state !== 'done' ? <Button onClick={() => setPreview(true)}>{t('reg.biz.previewAgreement')}</Button> : undefined}
-          />
-          {b.household === false && s.autoCheck ? (
-            <StepRow
-              state={s.autoCheck.state}
-              title={`2 · ${t('reg.biz.stepAutoCheck')}`}
-              detail={
-                s.autoCheck.state === 'done'
-                  ? t('reg.biz.autoPassed')
-                  : s.autoCheck.state === 'stuck'
-                    ? s.autoCheck.smallBusiness ? t('reg.biz.autoSmall') : t('reg.biz.autoFailed')
-                    : t('reg.biz.autoAfterSigning')
-              }
-            />
-          ) : (
-            <StepRow state={s.visit.state} title={`2 · ${t('reg.biz.stepVisit')}`} detail={visitDetail} />
-          )}
-          <StepRow state={s.teamLeadApproval.state} title={`3 · ${t('reg.biz.stepTl')}`} detail={tlDetail} />
-          <StepRow state={s.verified.state} title={t('reg.biz.stepVerified')} detail={s.verified.state === 'done' ? at(s.verified.time) ?? '' : '–'} />
-        </ul>
+        <p className="sub" data-testid="saved-contact">
+          {[role ? `${contact} (${t(role.label).toLowerCase()})` : contact, b.phone].filter(Boolean).join(' · ')}
+        </p>
+        {/* Owner, 20 Dec 2026: one list with the owner's dots (link, sign, proofs, vacancies, payment), and the sends under it. */}
+        <OnboardingSteps businessId={b.id} name={b.name} code={b.code} onPreviewAgreement={() => setPreview(true)} household={b.household === true} />
         <div className="reg-actions" style={{ marginTop: 14 }}>
           <ButtonLink to={to('CA03-Home')}>{t('reg.backHome')}</ButtonLink>
         </div>
@@ -133,10 +81,6 @@ export default function BusinessSaved() {
           {b.paused ? t('reg.biz.paused') : t('reg.biz.noCandidates')}
         </p>
       </Card>
-      {/* One link for the whole onboarding (16 Dec 2026): where the owner is, and the one "Resend link". */}
-      <BusinessJourneyCard businessId={b.id} />
-      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
-      <AgentRegistrationStatusCard refId={b.id} />
       <Card>
         <div className="lbl">{t('reg.biz.drafts')}</div>
         {b.draftVacancies.length === 0 ? (
@@ -171,5 +115,106 @@ export default function BusinessSaved() {
         <p className="muted">{t('reg.biz.previewNote')}</p>
       </Modal>
     </div>
+  );
+}
+
+/** GET /businesses/:id/first-hire: only what the saved page reads. */
+interface FirstHireLite {
+  plan: string;
+  required: boolean;
+  agreementSigned: boolean;
+  paid: boolean;
+  planLocked: boolean;
+  upfrontDue?: boolean;
+  firstHireFeePaise?: number;
+  laterHireFeePercent?: number;
+}
+
+const PLANS = ['starter', 'guarantee', 'full_at_selection'] as const;
+
+/**
+ * The owner's steps (BusinessSteps) with, under it, the sends and the fee plan (owner, 20 Dec 2026): "Send agreement
+ * link" or "Resend link"; "Send payment link" once he has signed (not for the 15%-at-selection plan); the three plan
+ * buttons; and what to tell him. The same routes the business page uses, nothing new on the server.
+ */
+function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement }: { businessId: string; name: string; code: string; household: boolean; onPreviewAgreement: () => void }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const terms = useScriptTerms();
+  const planAtSelection = useFeePlanAtSelection();
+  const journey = useBusinessJourney(businessId);
+  const firstHireKey = ['first-hire', businessId];
+  const fh = useQuery({ queryKey: firstHireKey, queryFn: () => api.get<FirstHireLite>(`/businesses/${encodeURIComponent(businessId)}/first-hire`), retry: false });
+  const f = fh.data;
+  const j = journey.data as (typeof journey.data & { steps?: { key: string }[] }) | undefined;
+  const plan = f?.plan ?? 'starter';
+  const signed = f?.agreementSigned === true;
+  const paymentDue = f ? (f.upfrontDue ?? (f.required && plan !== 'full_at_selection' && !f.paid)) : false;
+  const choose = useMutation({
+    mutationFn: (p: string) => api.post(`/businesses/${encodeURIComponent(businessId)}/first-hire/plan`, { plan: p }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: firstHireKey });
+      void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
+  });
+  const fee = terms?.firstHireFeePaise ? formatINR(terms.firstHireFeePaise) : '₹499';
+  const percent = terms?.placementFeePercent ?? f?.laterHireFeePercent ?? 15;
+  // A Manager gets no rupee figure: the plan buttons say it in words.
+  const planLabel = (p: (typeof PLANS)[number]) => t(`reg.planTitle.${p}`, { fee: terms && terms.firstHireFeePaise == null ? t('script.biz.feeWords') : fee, percent });
+  const shownPlans = PLANS.filter((p) => p !== 'full_at_selection' || planAtSelection || plan === 'full_at_selection');
+
+  return (
+    <>
+      <BusinessSteps
+        businessId={businessId}
+        footer={
+          <div className="reg-actions" style={{ marginTop: 12, flexDirection: 'column', alignItems: 'flex-start' }} data-testid="business-sends">
+            {j?.canResend ? (
+              <SendLinkButtons
+                label={j.linkState === 'not_sent' ? 'Send agreement link' : 'Resend link'}
+                testId="journey-resend"
+                memoryKey={`business-journey:${businessId}`}
+                run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/journey/resend`, { channel })}
+                onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
+              />
+            ) : null}
+            {f && plan !== 'full_at_selection' && (paymentDue || !signed) && !f.paid ? (
+              <>
+                <SendLinkButtons
+                  label="Send payment link"
+                  testId="first-hire-send"
+                  memoryKey={`business-payment:${businessId}`}
+                  disabled={!signed || !paymentDue}
+                  run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request`, { channel })}
+                  onSent={() => void queryClient.invalidateQueries({ queryKey: firstHireKey })}
+                />
+                {!signed ? <span className="sub">after the owner signs</span> : null}
+              </>
+            ) : null}
+            {f && !household ? (
+              <div data-testid="plan-buttons">
+                <span className="reg-label">Fee plan</span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                  {shownPlans.map((p) => (
+                    <Button key={p} size="compact" variant={plan === p ? 'primary' : 'secondary'} aria-pressed={plan === p} disabled={choose.isPending || f.planLocked || plan === p} onClick={() => choose.mutate(p)}>
+                      {planLabel(p)}
+                    </Button>
+                  ))}
+                </div>
+                {f.planLocked ? <span className="sub">Fixed: the first person is selected.</span> : null}
+              </div>
+            ) : null}
+          </div>
+        }
+      />
+      <div style={{ marginTop: 14 }}>
+        <AgentScriptBox kind="business" plan={plan} name={name} code={code} proofs={j?.steps?.some((x) => x.key === 'proofs')} vacancies={j?.steps?.some((x) => x.key === 'vacancies')} />
+        <div className="reg-actions" style={{ marginTop: 8 }}>
+          <Button onClick={onPreviewAgreement}>{t('reg.biz.previewAgreement')}</Button>
+        </div>
+      </div>
+    </>
   );
 }

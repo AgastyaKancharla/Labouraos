@@ -8,14 +8,20 @@ import { api } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
 import { formatDateIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
+import { useFeePlanAtSelection } from '../../lib/api/serverFeatures';
 import { useBusinessJourney } from './BusinessJourneyCard';
+
+/** The three plans the agent picks (owner, 20 Dec 2026): ₹499 · 15% with ₹499 now · 15% at selection (nothing now). */
+export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
 
 /** GET /businesses/:id/first-hire (src/modules/first-hire). Managers get it with the money removed. */
 export interface FirstHireStatus {
   required: boolean;
   agreementSigned: boolean;
   agreementVersion: string | null;
-  plan: 'starter' | 'guarantee';
+  plan: FirstHirePlan;
+  /** The ₹499 is still due before candidates (false on "15% at selection", where nothing is paid now). Absent on an older server. */
+  upfrontDue?: boolean;
   planLocked: boolean;
   firstHireFeePaise?: number;
   laterHireFeePercent?: number;
@@ -28,7 +34,7 @@ export interface FirstHireStatus {
   firstPlacement: {
     code: string;
     status: string;
-    plan: 'starter' | 'guarantee' | null;
+    plan: FirstHirePlan | null;
     upgradedAt: string | null;
     canUpgrade: boolean;
     cannotUpgradeReason: string | null;
@@ -59,6 +65,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   const onOwnerLink = journey.data?.hidesFirstHireLink === true;
   // Owner, 20 Dec 2026: the office's business link has no payment; this is "the payment link", sent by hand.
   const separatePayment = journey.data?.onboardingOnly === true;
+  // 21 Dec 2026: the server switch FEE_PLAN_AT_SELECTION=off hides the third plan's button (GET /health).
+  const atSelectionOffered = useFeePlanAtSelection();
   const [qr, setQr] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // How a ₹499 paid outside the app was paid (owner, 4 Dec 2026): it is recorded as a payment with it.
@@ -69,8 +77,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   };
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
   const plan = useMutation({
-    mutationFn: (p: 'starter' | 'guarantee') => api.post<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire/plan`, { plan: p }),
-    onSuccess: (_r, p) => done(p === 'guarantee' ? 'First hire set to 15% with the guarantee' : 'First hire set to ₹499 (no replacement)'),
+    mutationFn: (p: FirstHirePlan) => api.post<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire/plan`, { plan: p }),
+    onSuccess: (_r, p) => done(p === 'guarantee' ? 'First hire set to 15% with the guarantee (₹499 now)' : p === 'full_at_selection' ? 'First hire set to 15% at selection (nothing to pay now)' : 'First hire set to ₹499 (no replacement)'),
     onError: fail,
   });
   const send = useMutation({
@@ -100,9 +108,15 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   if (!s) return null;
   // Businesses that signed before 1.3 and were never marked paid: the old terms. Only Finance and
   // the CEO see the card then, to record a ₹499 paid before the software asked.
-  if (!s.required && !s.paid && viewer !== 'ceo' && viewer !== 'finance') return null;
-  const busy = plan.isPending || send.isPending || outside.isPending || upgrade.isPending;
   const agent = viewer === 'agent' || viewer === 'ceo';
+  // Owner, 20 Dec 2026: before the agreement is signed the agent already picks the plan (before sending the link).
+  const preSign = !s.required && !s.paid && !s.agreementSigned;
+  if (!s.required && !s.paid && viewer !== 'ceo' && viewer !== 'finance' && !(agent && preSign)) return null;
+  const busy = plan.isPending || send.isPending || outside.isPending || upgrade.isPending;
+  const pct = s.laterHireFeePercent ?? 15;
+  const atSelection = s.plan === 'full_at_selection';
+  // Nothing is asked now on the third plan; an older server without the field behaves as before.
+  const upfrontDue = s.upfrontDue ?? (s.required && !s.paid);
   const fp = s.firstPlacement;
   const pendingQr = qr ?? (s.payment?.status === 'pending' ? s.payment.qrSvg ?? null : null);
 
@@ -112,8 +126,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
     <Card
       title="First hire"
       aside={
-        <StatusPill tone={s.paid ? 'good' : !s.required ? 'muted' : 'warn'}>
-          {s.paid ? (s.paidOutside ? 'Paid outside the software' : 'Paid') : !s.required ? 'Not asked · earlier agreement' : 'Not paid yet'}
+        <StatusPill tone={s.paid ? 'good' : preSign ? 'muted' : !s.required ? 'muted' : atSelection ? 'info' : 'warn'}>
+          {s.paid ? (s.paidOutside ? 'Paid outside the software' : 'Paid') : preSign ? 'Agreement not signed yet' : !s.required ? 'Not asked · earlier agreement' : atSelection ? 'Pays at selection' : 'Not paid yet'}
         </StatusPill>
       }
     >
@@ -121,11 +135,13 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
         <span>Plan</span>
         <span>
           <b>
-            {!s.required && !s.paid
+            {!s.required && !s.paid && !preSign
               ? `Earlier agreement: the usual fee with the guarantee`
-              : s.plan === 'guarantee'
-                ? showMoney ? `${s.laterHireFeePercent ?? 15}% with the guarantee` : 'With the guarantee'
-                : `${showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement`}
+              : atSelection
+                ? showMoney ? `${pct}% at selection · with the guarantee` : 'Usual fee at selection · with the guarantee'
+                : s.plan === 'guarantee'
+                  ? showMoney ? `${pct}% with the guarantee` : 'With the guarantee'
+                  : `${showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement`}
           </b>
           {s.planLocked && (s.required || s.paid) ? ' · fixed (first person selected)' : ''}
         </span>
@@ -133,6 +149,12 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
         <span>
           {s.paid
             ? `${showMoney ? rupees(s.firstHireFeePaise) : 'First-hire payment'} received ${s.paidAt ? formatDateIST(s.paidAt) : ''}`
+            : atSelection && (s.required || preSign)
+              ? showMoney
+                ? `Nothing to pay now · ${pct}% of the selected person's first-month salary${s.gstPercent ? ` (+${s.gstPercent}% GST)` : ' (+GST when on)'} is asked automatically at selection`
+                : "Nothing to pay now · the fee is asked automatically at selection"
+            : preSign
+              ? 'The owner signs the agreement first, then pays'
             : !s.required
               ? `Earlier agreement${s.agreementVersion ? ` (${s.agreementVersion})` : ''}: the ₹499 is not asked. Record it below only if they paid it.`
               : s.agreementSigned
@@ -153,28 +175,33 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             <span>First person</span>
             <span>
               {/* A first person hired before the ₹499 plan (no first-hire plan on the placement) has the usual guarantee. */}
-              {fp.code} · {fp.plan === 'starter' ? 'no replacement' : fp.upgradedAt ? `guarantee added ${formatDateIST(fp.upgradedAt)}` : fp.plan === 'guarantee' ? 'with the guarantee' : 'usual fee, with the guarantee'}
+              {fp.code} · {fp.plan === 'starter' ? 'no replacement' : fp.upgradedAt ? `guarantee added ${formatDateIST(fp.upgradedAt)}` : fp.plan === 'guarantee' ? 'with the guarantee' : fp.plan === 'full_at_selection' ? 'with the guarantee (15% at selection)' : 'usual fee, with the guarantee'}
               {fp.plan === 'starter' && fp.cannotUpgradeReason ? <span className="sub" style={{ display: 'block' }}>{fp.cannotUpgradeReason}</span> : null}
             </span>
           </>
         ) : null}
       </div>
 
-      {agent && canChoosePlan && s.required && !s.planLocked && s.agreementSigned ? (
+      {agent && canChoosePlan && !s.planLocked && (s.required || !s.agreementSigned) ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           <Button size="compact" variant={s.plan === 'starter' ? 'primary' : 'secondary'} disabled={busy || s.plan === 'starter'} onClick={() => plan.mutate('starter')}>
-            {showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement
+            {showMoney ? `${rupees(s.firstHireFeePaise)} first hire (no guarantee)` : 'Starter first hire (no guarantee)'}
           </Button>
           <Button size="compact" variant={s.plan === 'guarantee' ? 'primary' : 'secondary'} disabled={busy || s.plan === 'guarantee'} onClick={() => plan.mutate('guarantee')}>
-            {s.laterHireFeePercent ?? 15}% · with guarantee
+            {showMoney ? `${pct}% — ${rupees(s.firstHireFeePaise)} now, rest at selection` : 'Usual fee — part now, rest at selection'}
           </Button>
+          {atSelectionOffered || atSelection ? (
+            <Button size="compact" variant={atSelection ? 'primary' : 'secondary'} disabled={busy || atSelection} onClick={() => plan.mutate('full_at_selection')}>
+              {showMoney ? `${pct}% at selection (nothing now)` : 'Usual fee at selection (nothing now)'}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
-      {agent && s.required && s.agreementSigned && !s.paid && onOwnerLink ? (
+      {agent && s.required && s.agreementSigned && !s.paid && upfrontDue && onOwnerLink ? (
         <p className="sub" style={{ marginTop: 12 }} data-testid="first-hire-on-link">The owner pays the ₹499 on his one link. Use “Resend link” above to send it again.</p>
       ) : null}
-      {agent && s.required && s.agreementSigned && !s.paid && !onOwnerLink ? (
+      {agent && s.required && s.agreementSigned && !s.paid && upfrontDue && !onOwnerLink ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
           <Button size="compact" variant="primary" loading={send.isPending} disabled={busy} onClick={() => send.mutate('whatsapp')}>
             {separatePayment ? `Send payment link (${showMoney ? rupees(s.firstHireFeePaise) : 'first hire'})` : 'Send ₹499 link'}
@@ -184,7 +211,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           </Button>
         </div>
       ) : null}
-      {agent && pendingQr && !s.paid && !onOwnerLink ? (
+      {agent && pendingQr && !s.paid && upfrontDue && !onOwnerLink ? (
         <div style={{ marginTop: 12 }}>
           <p className="sub">The owner can scan this with any UPI app (exact amount and reference inside).</p>
           <div style={{ width: 180 }} dangerouslySetInnerHTML={{ __html: pendingQr }} data-testid="first-hire-qr" />

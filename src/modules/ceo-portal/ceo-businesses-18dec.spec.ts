@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CeoBusinessesService } from './ceo-businesses.service';
+import { stripManagerMoney } from '../../common/rbac/money-visibility';
 import { SearchService } from '../screens-call-agent/search.service';
 
 /**
@@ -110,5 +111,27 @@ describe('CEO businesses (18 Dec): live vacancies and the stage', () => {
     const search = new SearchService(prisma, { log: jest.fn() } as never);
     const out = await search.search({ sub: randomUUID(), role: 'ceo' } as never, 'Tumbledry test', 'business');
     expect(out.results.find((r) => r.id === tumbledry.id)!.extra).toEqual({ openVacancies: 1, vacanciesWaitingForOwner: 2, vacanciesWaitingForCheck: 1 });
+  });
+
+  it('21 Dec: each Hiring trade carries its offered salary, and a Manager keeps it', async () => {
+    const shop = await business('Salary shop test');
+    const vac = (data: Record<string, unknown>) =>
+      prisma.vacancy.create({ data: { code: `VC-D21${tag}${randomUUID().slice(0, 6)}`, businessId: shop.id, status: 'open', ...data } as never });
+    await vac({ tradeSkill: 'Cook', roleTitle: 'Head chef', headcount: 1, salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' });
+    await vac({ tradeSkill: 'Cook', roleTitle: 'head chef', headcount: 1, salaryMinPaise: 2000000, salaryMaxPaise: 2500000, salaryPeriod: 'monthly' });
+    await vac({ tradeSkill: 'Helper', headcount: 2, salaryMinPaise: 1200000, salaryPeriod: 'monthly' });
+    await vac({ tradeSkill: 'Helper', headcount: 1, salaryMinPaise: 50000, salaryPeriod: 'daily' });
+    await vac({ tradeSkill: 'Packer', headcount: 1 });
+    const row = (await list()).rows.find((r) => r.id === shop.id)!;
+    expect(row.vacancyTrades).toEqual([
+      { trade: 'Helper', positions: 2, salaryMinPaise: 1200000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly' },
+      { trade: 'Head chef', positions: 2, salaryMinPaise: 1800000, salaryMaxPaise: 2500000, salaryPeriod: 'monthly' },
+      { trade: 'Helper', positions: 1, salaryMinPaise: 50000, salaryMaxPaise: 50000, salaryPeriod: 'daily' },
+      { trade: 'Packer', positions: 1, salaryMinPaise: null, salaryMaxPaise: null, salaryPeriod: null },
+    ].sort((a, b) => b.positions - a.positions || a.trade.localeCompare(b.trade)));
+    for (const t of row.vacancyTrades) for (const v of [t.salaryMinPaise, t.salaryMaxPaise]) expect(v === null || Number.isInteger(v)).toBe(true);
+    // A Manager sees no company money, but the offered salary is a job detail and stays.
+    const forManager = stripManagerMoney({ vacancyTrades: row.vacancyTrades }) as { vacancyTrades: typeof row.vacancyTrades };
+    expect(forManager.vacancyTrades).toEqual(row.vacancyTrades);
   });
 });

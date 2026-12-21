@@ -94,7 +94,7 @@ describe('D6 business suspension (CEO only, 30–90 days or permanent)', () => {
   });
 
   it('while suspended: no candidates, no bookings (business-candidate-access); it ends by itself on the date', () => {
-    const verified = { verificationStatus: 'verified', suspendedAt: NOW, suspendedUntil: new Date(NOW.getTime() + 30 * DAY) };
+    const verified = { verificationStatus: 'verified', firstHirePlan: null, suspendedAt: NOW, suspendedUntil: new Date(NOW.getTime() + 30 * DAY) };
     const access = businessCandidateAccess(verified, new Date(NOW.getTime() + DAY));
     expect(access).toEqual({ allowed: false, reason: 'suspended' });
     expect(businessAccessMessage(access, 'x')).toBe(BUSINESS_SUSPENDED_MESSAGE);

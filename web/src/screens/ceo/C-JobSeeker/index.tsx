@@ -3,10 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
-import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
-import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
@@ -27,7 +25,8 @@ import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { SEEKER_STATUS, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
 import { type PartlyVerified } from '../../shared/PartlyVerifiedBox';
-import { SeekerRegistrationSteps } from '../../shared/RegistrationStatus';
+import { SeekerChecks } from '../../shared/RegistrationStatus';
+import { ProfileGrid, ProfileSection, ProfileTop, SeekerTracker, type ProfileFact } from '../../../components/profile';
 
 /** CEO job seeker page — design C-JobSeeker.dc.html. */
 interface Detail {
@@ -210,15 +209,56 @@ export default function JobSeekerDetail() {
     }
   };
 
+  const phoneText = d.phone.includes('*') ? d.phone : formatMobile(d.phone.replace(/^\+91/, ''));
+  const salaryText = `${formatINR(d.profile.salaryMinPaise)} – ${formatINR(d.profile.salaryMaxPaise).replace('₹', '')} ${d.profile.salaryPeriod === 'daily' ? 'a day' : 'a month'}`;
+  // Owner, 20 Dec 2026: the facts that matter at the top (they were the stat tiles and the first rows of the Profile card).
+  const facts: ProfileFact[] = [
+    { label: 'Phone', value: phoneText },
+    { label: 'Trade', value: d.profile.trades.map((t) => `${t.trade} · ${t.years} yr${t.years === 1 ? '' : 's'}`).join(', ') },
+    { label: 'Area', value: `${d.profile.locality ?? ''}${d.profile.pincode ? ` · ${d.profile.pincode}` : ''}`.replace(/^ · /, '') },
+    { label: 'Salary wanted', value: salaryText },
+    {
+      label: g.daysLeft !== null ? `${g.days}-day guarantee · ${g.daysLeft} days left` : `${g.days}-day guarantee`,
+      value: day !== null ? `Day ${Math.max(1, day)} of ${g.days}` : g.paidWaitingForId ? 'Paid, waiting for ID' : 'Not started',
+    },
+    { label: 'Hits', value: `${d.hits.count} of ${d.hits.max}` },
+    { label: 'Offers made', value: d.offersMade },
+    { label: 'Interviews', value: d.interviews },
+    ...(ceo
+      ? ([
+          {
+            label: activation ? `Paid ${formatDateIST(activation.at)}${activation.utr ? ` · UTR ${activation.utr.slice(0, 4)}…` : ''}` : 'Not paid yet',
+            value: activation ? formatINR(activation.amountPaise) : '—',
+          },
+          { label: 'Refunds', value: refundsActive.length },
+        ] as ProfileFact[])
+      : ([{ label: 'Registration', value: g.paidWaitingForId ? 'Paid, waiting for ID' : d.registration.paymentAt ? 'Complete' : 'In progress' }] as ProfileFact[])),
+    { label: 'Registered by', value: `${d.profile.registeredBy?.name ?? ''}${d.profile.registeredBy ? ` · ${formatDateIST(d.createdAt)}` : ''}${d.profile.heardFrom ? ` · ${humanize(d.profile.heardFrom)}` : ''}`.replace(/^ · /, '') },
+  ];
+
   return (
     <div className="lb-page">
-      <TopBar
-        back={back}
-        title={`${d.name} · ${d.code}`}
-        titleBadge={<AppSignupBadgeFor type="job_seeker" id={d.id} />}
-        subtitle={subtitle}
-        actions={
-          <div className="ceo-actions">
+      <TopBar back={back} title={`${d.name} · ${d.code}`} titleBadge={<AppSignupBadgeFor type="job_seeker" id={d.id} />} subtitle={subtitle} />
+      <div className="pf-page">
+        <ProfileTop
+          name={d.name}
+          code={d.code}
+          // Photo at the top of the profile, the name and the ID under it (rev 198).
+          lead={<ProfileHero kind="job_seeker" id={d.id} name={d.name} code={d.code} hasPhoto={d.registration.hasSelfie} />}
+          status={<StatusPill tone={seekerStatusOf(d.status, d.refundBeingPaid).tone}>{statusLabel}</StatusPill>}
+          facts={facts}
+          next={
+            <>
+              {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
+              <StuckBox kind="job_seeker" id={d.id} />
+              {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
+                <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
+              )}
+            </>
+          }
+          tracker={<SeekerTracker id={d.id} showMoney={ceo} />}
+          actions={
+            <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />
             {!teamLead && <Button onClick={() => void exportRecord()}>Export record</Button>}
             {/* 5 Dec (Team Lead plan M-1): the Team Lead reverses a wrong hit for his own team (AGENTS.md §6);
@@ -264,42 +304,11 @@ export default function JobSeekerDetail() {
             {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <CorrectNameButton jobSeekerId={d.id} currentName={d.name} />}
             {(role === 'ceo' || role === 'manager') && <BanButton subjectType="job_seeker" subjectId={d.id} name={d.name} />}
           </div>
-        }
-      />
-      {/* Photo at the top of the profile, the name and the ID under it (rev 198). */}
-      <ProfileHero kind="job_seeker" id={d.id} name={d.name} code={d.code} hasPhoto={d.registration.hasSelfie} />
-      {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
-      <StuckBox kind="job_seeker" id={d.id} />
-      {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
-        <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
-      )}
-
-      <LegalAcceptanceCard subjectType="job_seeker" subjectId={d.id} />
-      <StatGrid>
-        <StatTile
-          label={g.daysLeft !== null ? `${g.days}-day guarantee · ${g.daysLeft} days left` : `${g.days}-day guarantee`}
-          value={day !== null ? `Day ${Math.max(1, day)} of ${g.days}` : g.paidWaitingForId ? 'Paid, waiting for ID' : 'Not started'}
-          tone={g.daysLeft !== null && g.daysLeft <= 5 ? 'orange' : 'cyan'}
+          }
         />
-        <StatTile label="Hits" value={`${d.hits.count} of ${d.hits.max}`} tone={d.hits.count >= d.hits.max - 1 ? 'gold' : 'royal'} />
-        <StatTile label="Offers made" value={d.offersMade} tone="royal" />
-        <StatTile label="Interviews" value={d.interviews} tone="navy" />
-        {ceo ? (
-          <>
-            <StatTile
-              label={activation ? `Paid ${formatDateIST(activation.at)}${activation.utr ? ` · UTR ${activation.utr.slice(0, 4)}…` : ''}` : 'Not paid yet'}
-              value={activation ? formatINR(activation.amountPaise) : '—'}
-              tone="good"
-            />
-            <StatTile label="Refunds" value={refundsActive.length} tone={refundsActive.length ? 'red' : 'royal'} />
-          </>
-        ) : (
-          <StatTile label="Registration" value={g.paidWaitingForId ? 'Paid, waiting for ID' : d.registration.paymentAt ? 'Complete' : 'In progress'} tone="good" />
-        )}
-      </StatGrid>
 
-      <div className="two-col">
-        <Card title="Profile">
+        <ProfileGrid>
+        <ProfileSection title="Profile details">
           <Kv
             rows={[
               [
@@ -337,31 +346,30 @@ export default function JobSeekerDetail() {
               ['Registered by', `${d.profile.registeredBy?.name ?? '—'} · ${formatDateIST(d.createdAt)}${d.profile.heardFrom ? ` · ${humanize(d.profile.heardFrom)}` : ''}`],
             ]}
           />
-        </Card>
-        <Card title="Registration">
-          <SeekerRegistrationSteps
-            d={d}
-            paymentRow={
-              ceo
-                ? [
-                    `${formatINR(activation?.amountPaise ?? 49900)} payment`,
-                    activation ? (
-                      <StatusPill tone="good">
-                        {formatDateIST(activation.at)} · {activation.confirmedBy === 'bank_feed' ? 'bank matched' : humanize(activation.confirmedBy)}
-                      </StatusPill>
-                    ) : (
-                      <StatusPill tone="muted">Not paid</StatusPill>
-                    ),
-                  ]
-                : undefined
-            }
-          />
-        </Card>
-        <AadhaarCheckCard jobSeekerId={d.id} />
-      </div>
-
-      <div className="two-col">
-        <Card title="Offers, interviews and hits" flush>
+        </ProfileSection>
+          <ProfileSection title="Payment and ID">
+            <SeekerChecks
+              d={d}
+              showPartlyVerified={false}
+              paymentRow={
+                ceo
+                  ? [
+                      `${formatINR(activation?.amountPaise ?? 49900)} payment`,
+                      activation ? (
+                        <StatusPill tone="good">
+                          {formatDateIST(activation.at)} · {activation.confirmedBy === 'bank_feed' ? 'bank matched' : humanize(activation.confirmedBy)}
+                        </StatusPill>
+                      ) : (
+                        <StatusPill tone="muted">Not paid</StatusPill>
+                      ),
+                    ]
+                  : undefined
+              }
+            />
+          </ProfileSection>
+          <AadhaarCheckCard jobSeekerId={d.id} />
+          <LegalAcceptanceCard subjectType="job_seeker" subjectId={d.id} />
+        <ProfileSection title="Offers, interviews and hits" count={d.activity.length} wide>
           <div className="scrollx">
             <table>
               <caption className="sr-only">Offers, interviews and hits</caption>
@@ -407,10 +415,11 @@ export default function JobSeekerDetail() {
               ))}
             </div>
           )}
-        </Card>
-        <Card title="History">
+        </ProfileSection>
+        <ProfileSection title="History" wide>
           <Timeline events={d.history.map((e) => ({ at: e.at, text: historyText(e), tone: e.kind === 'hit' ? 'var(--gold-raw)' : e.kind.startsWith('payment') ? 'var(--good)' : undefined }))} />
-        </Card>
+        </ProfileSection>
+        </ProfileGrid>
       </div>
     </div>
   );

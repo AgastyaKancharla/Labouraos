@@ -78,7 +78,7 @@ export interface FormState {
   runsFromHome?: boolean;
   staff: StaffRow[];
   /** Owner, 19 Dec 2026: the agent picks the fee plan with the owner; the owner's link only asks him to pay. */
-  firstHirePlan?: 'starter' | 'guarantee';
+  firstHirePlan?: 'starter' | 'guarantee' | 'full_at_selection';
 }
 
 /** The city when nothing else is known (the business form's old fixed value). */

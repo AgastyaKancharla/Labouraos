@@ -83,6 +83,7 @@ describe('Matches tab API', () => {
     await makeStaff('ceo', 'ceo');
     await seeker('leadA', 'lead', a.id);
     await seeker('activeB', 'active', b.id, { paid: true });
+    await prisma.identityVerification.create({ data: { jobSeekerId: ids.activeB, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', status: 'verified', nameMatches: true, isAdult: true, verifiedAt: new Date() } });
     await seeker('refundedA', 'refunded', a.id);
     await vacancy('vacA', a.id, true);
     await vacancy('vacB', b.id, false);
@@ -112,7 +113,11 @@ describe('Matches tab API', () => {
     const people_ = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).set('Authorization', bearer(people.agentA)).expect(200);
     const seekersById = Object.fromEntries(people_.body.people.map((p: { id: string }) => [p.id, p]));
     expect(seekersById[ids.leadA]).toMatchObject({ readiness: { key: 'consent_left' }, bookable: false, fit: { why: expect.arrayContaining(['Same trade', 'Salary fits']) } });
-    expect(seekersById[ids.activeB]).toMatchObject({ readiness: { key: 'ready' }, bookable: true });
+    expect(seekersById[ids.activeB]).toMatchObject({ readiness: { key: 'ready' }, bookable: true, paid: true, idVerified: true });
+    // Unpaid and no ID check passed: both chips are off.
+    expect(seekersById[ids.leadA]).toMatchObject({ paid: false, idVerified: false });
+    // The vacancy card carries the shift times fields (null when none were set).
+    expect(people_.body.vacancy).toHaveProperty('shiftStartTime');
     // Ended people only with "Show past".
     expect(seekersById[ids.refundedA]).toBeUndefined();
     const past = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).query({ showPast: 'true' }).set('Authorization', bearer(people.agentA)).expect(200);

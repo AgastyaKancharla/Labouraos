@@ -1,5 +1,6 @@
 import { useSellingSettings } from '../_selling';
-import { useNoNumberCheck } from '@/api/serverFeatures';
+import { useFeePlanAtSelection, useNoNumberCheck } from '@/api/serverFeatures';
+import { GoogleBusinessSearch } from './GoogleBusinessSearch';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,7 +13,7 @@ import { useEndpoints } from '@/api/ApiProvider';
 import { readOtpSend, duplicateMessage } from '@/lib/otp-send';
 import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
-import { type ResolvedMapsLink, type SimilarShop, type Trade, type WhereAmI } from '@/api/endpoints';
+import { type PlaceChosen, type ResolvedMapsLink, type SimilarShop, type Trade, type WhereAmI } from '@/api/endpoints';
 import { isNeedsSignalError, useOfflineQueue } from '@/device/offline-queue';
 import { readLocation } from '@/device/location/location';
 import { locationProvider } from '@/device/location/provider';
@@ -280,6 +281,14 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
     return filled;
   }
 
+  // "Find the business on Google" (owner approved, 20 Dec 2026): the suggestion's name, address, nearest area, PIN code and pin
+  // fill the form through the same path as a pasted Maps link; the Maps link becomes the shop's Maps proof.
+  function fillFromGoogle(name: string, chosen: PlaceChosen) {
+    fillFromPin({ latitude: chosen.latitude, longitude: chosen.longitude, placeName: name, address: chosen.address, shortLink: false });
+    setForm((f) => ({ ...f, boardName: name, mapsLink: chosen.mapsLink }));
+    setMapsNote(null);
+  }
+
   // 22 Nov (rev 207–208, owner's field test): "Use where I am" is the first control of the address:
   // the GPS pin, the address there from the server's reverse lookup filled in (street, area, PIN code,
   // city) for the agent to correct, and a small map with the pin and the address in words to check it.
@@ -422,6 +431,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
   // "Explain Laboura": the business agreement's "In short" from the server, in English
   // (rev 193), with every number filled from Settings (never a number written in the app).
   const fees = useSellingSettings().data;
+  const planAtSelection = useFeePlanAtSelection();
   const inShort = useQuery({
     queryKey: ['legal-document', 'business_agreement', 'en'],
     queryFn: () => legal.document('business_agreement', 'en'),
@@ -455,6 +465,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
 
         <Card style={styles.gapCard} stripe accent={SECTION_ACCENTS[1]}>
           <Section n={2} title={t('fa07.s2')} />
+          {form.businessType !== 'household' ? <GoogleBusinessSearch onPick={fillFromGoogle} /> : null}
           <TextField label={t('fa07.boardName')} value={form.boardName} onChangeText={(v) => set({ boardName: v })} error={err('boardName') ? t('fa07.required') : null} testID="fa07-board-name" />
           {household ? (
             <TextField label={t('fa07.familyName')} value={form.familyName} onChangeText={(v) => set({ familyName: v })} error={err('familyName') ? t('fa07.required') : null} />
@@ -671,6 +682,14 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
                   onPress={() => set({ firstHirePlan: 'guarantee' })}
                   testID="fa07-plan-guarantee"
                 />
+                {planAtSelection || form.firstHirePlan === 'full_at_selection' ? (
+                  <Button
+                    label={t('fa07.planFull', { percent: fees?.feePercent ?? 15 })}
+                    variant={form.firstHirePlan === 'full_at_selection' ? 'primary' : 'secondary'}
+                    onPress={() => set({ firstHirePlan: 'full_at_selection' })}
+                    testID="fa07-plan-full"
+                  />
+                ) : null}
               </View>
             </View>
           ) : null}
