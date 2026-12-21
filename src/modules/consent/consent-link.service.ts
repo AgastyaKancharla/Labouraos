@@ -482,23 +482,20 @@ export class ConsentLinkService {
   }
 
   /**
-   * Owner, 20 Dec 2026: "Send payment link" — the agent sends it by hand when a job is found for him. It is the
-   * registration link with the payment inside: it opens straight at the ₹499 (his terms and the UPI page), since
-   * consent and the selfie are already done; an ID check still to do comes after the payment, as before.
-   * Refused until consent and the selfie are done, once he has paid, while his trade has no salary floor, and for
-   * someone under 18.
+   * Owner, 20 Dec 2026: "Send payment link" — the agent sends it by hand. It is the registration link with the
+   * payment inside. Owner, 21 Dec 2026 ("two links will be shown at the same time"): it can go from the start,
+   * beside the registration link. Consent always comes before any payment or data use, so a payment link sent
+   * before consent and the selfie are done opens at consent, then the selfie, then the ₹499 (terms, tick, UPI);
+   * with both done it opens straight at the ₹499. An ID check still to do comes after the payment, as before.
+   * Refused once he has paid, while his trade has no salary floor, and for someone under 18.
    */
   async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
-      select: { id: true, photoStoragePath: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
+      select: { id: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
     if (seeker.paymentReceivedAt) throw new ConflictException({ message: 'He has already paid: no payment link is needed.', reason: 'already_paid' });
-    const consented = await this.consentService.hasAllRequired('job_seeker', seeker.id);
-    if (!consented || !seeker.photoStoragePath) {
-      throw new ConflictException({ message: 'Consent and the selfie are not done yet: send the registration link first.', reason: 'registration_not_done' });
-    }
     if (seeker.guaranteeFloorPaise === null) {
       throw new ConflictException({ message: 'His trade is new and has no salary floor yet: the payment link can go once the trade is added to the list.', reason: 'waiting_for_trade' });
     }

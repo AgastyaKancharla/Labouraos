@@ -216,6 +216,20 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+/* Owner, 21 Dec 2026: the registration link and the payment link side by side (stacked on a narrow screen). */
+.reg .reg-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  flex: 1 1 100%;
+}
+.reg .reg-links__one {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 .reg .reg-summary {
   display: flex;
   justify-content: space-between;

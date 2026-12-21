@@ -17,8 +17,9 @@ import { JobSeekerFlowService } from './job-seeker-flow.service';
  * Owner, 20 Dec 2026: two links instead of one.
  * - The registration link a call agent sends is free: consent → selfie → ID check, then "registration successful"
  *   (one WhatsApp message). It never asks for money.
- * - The payment link goes by hand ("Send payment link") once consent and the selfie are done: the same pages,
- *   opening at the ₹499.
+ * - The payment link goes by hand ("Send payment link"): the same pages, opening at the ₹499 once consent and
+ *   the selfie are done. Owner, 21 Dec 2026 (both links side by side): it may also go before them, and then opens
+ *   at consent, then the selfie, then the ₹499 — consent always comes before any payment.
  * - A field agent's link keeps the payment inside ("don't touch the field agent application").
  */
 describe('Split registration and payment links (owner, 20 Dec 2026)', () => {
@@ -149,10 +150,6 @@ describe('Split registration and payment links (owner, 20 Dec 2026)', () => {
 
   it('the payment link goes by hand once consent and the selfie are done, and opens at the ₹499', async () => {
     const id = await register();
-    // Not before consent and the selfie.
-    const early = await sendLink(id, 'payment').expect(409);
-    expect(early.body.reason ?? early.body.message).toMatch(/registration_not_done|registration link first/);
-
     const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'registration').expect(201));
     const requestId = await open(token);
     await consentAndSelfie(token, requestId);
@@ -175,6 +172,65 @@ describe('Split registration and payment links (owner, 20 Dec 2026)', () => {
     await prisma.jobSeeker.update({ where: { id }, data: { paymentReceivedAt: new Date() } });
     const again = await sendLink(id, 'payment').expect(409);
     expect(again.body.reason ?? again.body.message).toMatch(/already_paid|already paid/);
+  });
+
+  it('owner, 21 Dec 2026: the payment link can go before consent and the selfie, and opens at consent → selfie → ₹499 → ID check', async () => {
+    const id = await register();
+    const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));
+    const link = await prisma.publicLink.findFirst({ where: { subjectId: id, purpose: 'registration' }, orderBy: { createdAt: 'desc' } });
+    expect(link?.metadata).toMatchObject({ issuedTo: 'payment_link' });
+    expect((link?.metadata as { registrationOnly?: boolean }).registrationOnly).toBeUndefined();
+
+    expect((await status(token)).body).toMatchObject({ otpRequired: true, paymentOnLink: true });
+    const requestId = await open(token);
+    // Consent first: nothing about money before it.
+    expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'consent', paymentOnLink: true, steps: { consent: false, selfie: false, payment: false } });
+    await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(400);
+    expect(await prisma.payment.count({ where: { jobSeekerId: id } })).toBe(0);
+
+    await request(server())
+      .post('/consent/submit')
+      .send({ token, otpRequestId: requestId, purposes, language: 'en', textHash: await jobSeekerTermsHash(app, 'en') })
+      .expect(201);
+    // Then the selfie: still no payment.
+    expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'selfie', steps: { consent: true, selfie: false } });
+    await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(400);
+    expect(await prisma.payment.count({ where: { jobSeekerId: id } })).toBe(0);
+
+    await request(server())
+      .post(`/registration/${token}/selfie`)
+      .field('requestId', requestId)
+      .field('captureSource', 'live_camera')
+      .attach('photo', Buffer.from('camera-frame'), { filename: 'selfie.jpg', contentType: 'image/jpeg' })
+      .expect(201);
+    // Then the ₹499 (terms, tick, UPI), before the ID check.
+    expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'payment', steps: { consent: true, selfie: true, idCheck: false } });
+    const paid = await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(201);
+    expect(paid.body.payment.amountPaise).toBe(49900);
+    await prisma.jobSeeker.update({ where: { id }, data: { paymentReceivedAt: new Date() } });
+    // The ID check comes after the payment, as before.
+    expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'id_check', paidWaitingForId: true });
+  });
+
+  it('owner, 21 Dec 2026: the other refusals stay — no salary floor, under 18, already paid', async () => {
+    const noFloor = await register();
+    await prisma.jobSeeker.update({ where: { id: noFloor }, data: { guaranteeFloorPaise: null } });
+    const waiting = await sendLink(noFloor, 'payment').expect(409);
+    expect(waiting.body.reason ?? waiting.body.message).toMatch(/waiting_for_trade|no salary floor/);
+
+    const young = await register();
+    const sixteen = new Date();
+    sixteen.setUTCFullYear(sixteen.getUTCFullYear() - 16);
+    await prisma.jobSeeker.update({ where: { id: young }, data: { dateOfBirth: sixteen } });
+    const under = await sendLink(young, 'payment').expect(409);
+    expect(under.body.reason ?? under.body.message).toMatch(/under_18|under 18/);
+
+    const done = await register();
+    await prisma.jobSeeker.update({ where: { id: done }, data: { paymentReceivedAt: new Date() } });
+    const again = await sendLink(done, 'payment').expect(409);
+    expect(again.body.reason ?? again.body.message).toMatch(/already_paid|already paid/);
+    // None of them got a link.
+    expect(await prisma.publicLink.count({ where: { subjectId: { in: [noFloor, young, done] }, purpose: 'registration' } })).toBe(0);
   });
 
   it('refuses an unknown kind of link', async () => {
