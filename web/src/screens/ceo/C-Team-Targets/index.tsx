@@ -17,7 +17,7 @@ import { MonthPicker, monthName, shiftMonth } from '../_kit/month';
 import { TargetTabs } from '../_kit/tabs';
 import { PACE_LABEL, useTargetsBoard, type TargetRow } from '../_kit/targets';
 import { CompanyPlan } from './CompanyPlan';
-import { TeamScorecards } from '../../../scorecards/Scorecards';
+import { ScorecardPoints, TeamScorecards, scorecardPointsText } from '../../../scorecards/Scorecards';
 
 /** Targets — design C-Team-Targets.dc.html, with the CEO's monthly company plan on top (GET/PUT /plans/company). */
 export default function Targets() {
@@ -32,7 +32,14 @@ export default function Targets() {
   const columns: Column<TargetRow>[] = [
     { key: 'agent', header: 'Agent', cell: (r) => <div><div style={{ fontWeight: 600 }}>{r.staff.name}</div><div className="ceo-cell-sub">{r.team ?? r.staff.code}</div></div>, filter: 'text', filterValue: (r) => `${r.staff.name} ${r.staff.code}`, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
     { key: 'role', header: 'Role', cell: (r) => (call(r) ? 'Call' : 'Field'), filter: 'select', filterValue: (r) => (call(r) ? 'Call' : 'Field'), csv: (r) => (call(r) ? 'Call' : 'Field') },
-    { key: 'main', header: 'Main target', cell: (r) => `${r.main.achieved} / ${r.main.target ?? '—'} ${call(r) ? 'activated' : 'placements'}`, sortValue: (r) => r.main.achieved, csv: (r) => `${r.main.achieved}/${r.main.target ?? ''}` },
+    {
+      key: 'main',
+      header: 'Main target',
+      // Call agents (owner, 21 Dec 2026): scorecard points against the points target of their probation week or month.
+      cell: (r) => (call(r) ? <ScorecardPoints card={r.scorecard} /> : `${r.main.achieved} / ${r.main.target ?? '—'} placements`),
+      sortValue: (r) => r.main.achieved,
+      csv: (r) => (call(r) ? scorecardPointsText(r.scorecard) : `${r.main.achieved}/${r.main.target ?? ''}`),
+    },
     {
       key: 'progress',
       header: 'Progress',
@@ -48,7 +55,13 @@ export default function Targets() {
       sortValue: (r) => r.progressPercent ?? -1,
       csv: (r) => r.progressPercent,
     },
-    { key: 'second', header: 'Second target', cell: (r) => `${r.second.achieved} / ${r.second.target ?? '—'} ${call(r) ? 'vacancies' : 'repeat'}`, csv: (r) => `${r.second.achieved}/${r.second.target ?? ''}`, hideOnPhone: true },
+    {
+      key: 'second',
+      header: 'Second target',
+      cell: (r) => (call(r) ? (r.scorecard ? `${r.scorecard.onTarget} / ${r.scorecard.withTarget} metrics on target` : '—') : `${r.second.achieved} / ${r.second.target ?? '—'} repeat`),
+      csv: (r) => (call(r) ? (r.scorecard ? `${r.scorecard.onTarget}/${r.scorecard.withTarget} metrics on target` : '') : `${r.second.achieved}/${r.second.target ?? ''}`),
+      hideOnPhone: true,
+    },
     { key: 'pace', header: 'Pace', cell: (r) => <StatusPill tone={PACE_LABEL[r.pace].tone}>{PACE_LABEL[r.pace].label}</StatusPill>, filter: 'select', filterValue: (r) => PACE_LABEL[r.pace].label, csv: (r) => PACE_LABEL[r.pace].label },
   ];
 
@@ -59,7 +72,10 @@ export default function Targets() {
       <CompanyPlan month={month} editable={month >= thisMonth} />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={board.data?.rows} rowKey={(r) => r.staff.id} caption={`Targets ${month}`} loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} download={`targets-${month}`} emptyTitle="No agents yet." />
-        <div className="ceo-note">Targets are set per agent each month by the CEO or a Manager · after the 10th, anyone under 80% of pace is flagged to their Team Lead and Manager</div>
+        <div className="ceo-note">
+          Call agents: their scorecard for their own probation week (or the month after probation), against the{' '}
+          <Link to={to('C-ScorecardTargets')}>call agent targets</Link> · field agents: targets set per agent each month by the CEO or a Manager · after the 10th, a field agent under 80% of pace is flagged to their Team Lead and Manager
+        </div>
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           {month >= thisMonth && (
             <Button variant="primary" onClick={() => setEditing(month)}>
@@ -91,11 +107,8 @@ export default function Targets() {
   );
 }
 
+/** Monthly targets set here are for field agents only; call agents are on the scorecard targets (owner, 21 Dec 2026). */
 const FIELDS = {
-  call_agent: [
-    ['candidatesActivated', 'Activated'],
-    ['vacanciesCaptured', 'Vacancies'],
-  ],
   field_agent: [
     ['placementsClosed', 'Placements'],
     ['repeatBusinesses', 'Repeat businesses'],
@@ -108,7 +121,8 @@ function SetTargets({ monthKey, onClose }: { monthKey: string; onClose: () => vo
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const toast = useToast();
   const qc = useQueryClient();
-  const rows = board.data?.rows ?? [];
+  const to = useScreenPath();
+  const rows = (board.data?.rows ?? []).filter((r) => r.staff.role !== 'call_agent');
   const valueOf = (r: TargetRow, field: string) => values[r.staff.id]?.[field] ?? String((r.target as Record<string, number | null> | null)?.[field] ?? '');
   const save = useMutation({
     mutationFn: async () => {
@@ -150,6 +164,9 @@ function SetTargets({ monthKey, onClose }: { monthKey: string; onClose: () => vo
         </>
       }
     >
+      <p className="ceo-sub" style={{ marginTop: 0 }}>
+        Field agents only. Call agents are judged on their scorecard: <Link to={to('C-ScorecardTargets')}>change the call agent targets</Link>.
+      </p>
       {board.isPending ? (
         <p className="ceo-sub">Loading…</p>
       ) : (

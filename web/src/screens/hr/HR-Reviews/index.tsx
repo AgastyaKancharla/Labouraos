@@ -25,6 +25,14 @@ export default function HrReviews() {
     { key: 'late', header: 'Late (minutes)', sortValue: (r) => r.lateMinutes, cell: (r) => r.lateMinutes, hideOnPhone: true },
     { key: 'audits', header: 'Audits', cell: (r) => r.audits, hideOnPhone: true },
     { key: 'quality', header: 'Quality average', sortValue: (r) => r.qualityAverage ?? -1, cell: (r) => (r.qualityAverage === null ? '—' : r.qualityAverage) },
+    // Owner, 21 Dec 2026: call agents' scorecard points against the target of their week (or month after probation).
+    {
+      key: 'scorecard',
+      header: 'Scorecard points',
+      sortValue: (r) => r.scorecard?.points ?? -1,
+      cell: (r) => (r.scorecard ? `${r.scorecard.pointsTarget === null ? r.scorecard.points : `${r.scorecard.points} of ${r.scorecard.pointsTarget}`} · ${r.scorecard.period.split(' · ')[0]}` : '—'),
+      csv: (r) => (r.scorecard ? `${r.scorecard.points}/${r.scorecard.pointsTarget ?? ''} ${r.scorecard.period.split(' · ')[0]}` : ''),
+    },
   ];
   return (
     <div className="lb-page">

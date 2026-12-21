@@ -9,14 +9,17 @@ import { api } from '../../../lib/api/client';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { paceText, paceTone, roleTeam, teamShort } from '../_kit/kit';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { ScorecardPoints, scorecardPointsText, type ScorecardBrief } from '../../../scorecards/Scorecards';
 
 /** GET /manager/agents. */
 export interface AgentRow {
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean; photoUrl?: string | null };
   team: string | null;
   teamLeadId: string | null;
-  main: { metric: string; done: number; target: number | null; percent: number | null; atThisSpeed: number };
+  main: { metric: string; done: number; target: number | null; percent: number | null; atThisSpeed: number | null };
   pace: string;
+  /** Call agents (owner, 21 Dec 2026): the scorecard for their current period; `main` is then points. */
+  scorecard?: ScorecardBrief | null;
   attendancePercent: number | null;
   lateLogins: number;
   lateMinutes: number;
@@ -67,9 +70,9 @@ export default function Agents() {
     {
       key: 'main',
       header: 'Main target done',
-      cell: (r) => (r.main.target ? `${r.main.percent ?? 0}% · ${r.main.done} of ${r.main.target}` : `${r.main.done} · no target`),
+      cell: (r) => (r.main.metric === 'points' ? <ScorecardPoints card={r.scorecard} /> : r.main.target ? `${r.main.percent ?? 0}% · ${r.main.done} of ${r.main.target}` : `${r.main.done} · no target`),
       sortValue: (r) => r.main.percent ?? -1,
-      csv: (r) => (r.main.target ? `${r.main.done} of ${r.main.target}` : r.main.done),
+      csv: (r) => (r.main.metric === 'points' ? scorecardPointsText(r.scorecard) : r.main.target ? `${r.main.done} of ${r.main.target}` : r.main.done),
     },
     { key: 'pace', header: 'At this speed', cell: (r) => <StatusPill tone={paceTone(r.pace)}>{paceText(r.pace)}</StatusPill>, filter: 'select', filterValue: (r) => paceText(r.pace), csv: (r) => paceText(r.pace) },
     { key: 'att', header: 'Attendance', cell: (r) => (r.attendancePercent === null ? '—' : `${r.attendancePercent}%`), sortValue: (r) => r.attendancePercent ?? -1, csv: (r) => r.attendancePercent },

@@ -7,6 +7,7 @@ import { isOddHourIst } from '../login-code/login-code.crypto';
 import { CallAgentMetricsService } from '../target/call-agent-metrics.service';
 import { FieldAgentMetricsService } from '../target/field-agent-metrics.service';
 import { TargetService } from '../target/target.service';
+import { CallScorecardBrief, ScorecardService, paceOfRag, scorecardAsOf, scorecardBrief } from '../target/scorecard.service';
 import { istDayKey, istStartOfDay, istStartOfMonth, percent } from './ceo-common';
 import { notFutureJoiner } from '../staff/future-joiner';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
@@ -50,6 +51,18 @@ export function paceFor(achieved: number, target: number | null | undefined, day
   return achieved >= expected * 0.8 ? 'on_pace' : 'behind';
 }
 
+/**
+ * Leaderboard order (owner, 21 Dec 2026): call agents first, ranked on their scorecard (percent of the points target,
+ * then points, then code); field agents after them in `fieldOrder`. Positions run 1..n over the whole list.
+ */
+export function rankAgents<T extends { staff: { role: string; code: string }; progressPercent: number | null; main: { achieved: number } }>(rows: T[], fieldOrder: (a: T, b: T) => number): T[] {
+  const call = rows
+    .filter((r) => r.staff.role === 'call_agent')
+    .sort((a, b) => (b.progressPercent ?? -1) - (a.progressPercent ?? -1) || b.main.achieved - a.main.achieved || a.staff.code.localeCompare(b.staff.code));
+  const field = rows.filter((r) => r.staff.role !== 'call_agent').sort(fieldOrder);
+  return [...call, ...field];
+}
+
 export interface Month {
   year: number;
   month: number;
@@ -82,7 +95,19 @@ export class CeoTeamService {
     private readonly targets: TargetService,
     private readonly callMetrics: CallAgentMetricsService,
     private readonly fieldMetrics: FieldAgentMetricsService,
+    private readonly scorecards: ScorecardService,
   ) {}
+
+  /**
+   * Scorecard targets everywhere (owner, 21 Dec 2026): a call agent's row on the targets board and the leaderboard is
+   * his scorecard for his current period (probation week, or the month after probation) on `asOfYmd`, the same card as
+   * the Scorecards page: main = points against the points target, progress = percent of it, pace = its colour. The old
+   * monthly Target row is no longer read for call agents (field agents keep it).
+   */
+  private async callScorecards(ids: string[], asOfYmd: string, now: Date): Promise<Map<string, CallScorecardBrief>> {
+    const summaries = await this.scorecards.callSummaries(ids, { asOfYmd, now });
+    return new Map([...summaries.entries()].map(([id, s]) => [id, scorecardBrief(s)]));
+  }
 
   private async signedInIds(now: Date): Promise<Set<string>> {
     const sessions = await this.prisma.staffSession.findMany({
@@ -242,6 +267,8 @@ export class CeoTeamService {
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const targets = await this.prisma.target.findMany({ where: { year, month } });
     const leads = staff.filter((s) => s.role === 'team_lead');
+    // Call agents (owner, 21 Dec 2026): behind = red on their scorecard's points target for their current period.
+    const callCards = await this.scorecards.callSummaries(staff.filter((s) => s.role === 'call_agent' && !s.isOwnerAccount).map((s) => s.id), { now });
     const rows = [];
     for (const lead of leads) {
       const agents = staff.filter((a) => AGENT_ROLES.includes(a.role) && (a.teamLeadId ?? a.reportsToId) === lead.id);
@@ -257,6 +284,10 @@ export class CeoTeamService {
       for (const agent of agents) {
         // Owner accounts carry no targets, so they are never behind (owner decision 14 Nov).
         if (agent.isOwnerAccount) continue;
+        if (agent.role === 'call_agent') {
+          if (callCards.get(agent.id)?.rag === 'red') behind += 1;
+          continue;
+        }
         const t = targets.find((x) => x.staffId === agent.id);
         if (!t) continue;
         const achieved =
@@ -458,8 +489,27 @@ export class CeoTeamService {
     const isCurrent = now.getTime() >= start.getTime() && now.getTime() <= end.getTime();
     const daysInMonth = new Date(Date.UTC(m.year, m.month, 0)).getUTCDate();
     const dayOfMonth = isCurrent ? Number(istDayKey(now).slice(8, 10)) : now.getTime() > end.getTime() ? daysInMonth : 0;
+    // Call agents: the scorecard on the month's last day (today for this month); a month not started yet has none.
+    const cards = now.getTime() < start.getTime() ? new Map<string, CallScorecardBrief>() : await this.callScorecards(agents.filter((a) => a.role === 'call_agent').map((a) => a.id), scorecardAsOf(end, now), now);
     const rows = [];
     for (const agent of agents) {
+      const card = cards.get(agent.id) ?? null;
+      if (agent.role === 'call_agent') {
+        const lead = leads.find((l) => l.id === (agent.teamLeadId ?? agent.reportsToId));
+        rows.push({
+          staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role },
+          team: teamLabel(lead ?? null),
+          targetId: null,
+          target: null,
+          main: { achieved: card?.points ?? 0, target: card?.pointsTarget ?? null },
+          second: { achieved: card?.onTarget ?? 0, target: card?.withTarget ?? null },
+          feesPaise: null,
+          progressPercent: card?.pointsPercent ?? null,
+          pace: paceOfRag(card?.rag ?? null) as Pace,
+          scorecard: card,
+        });
+        continue;
+      }
       const target = targets.find((t) => t.staffId === agent.id) ?? null;
       const achieved = now.getTime() < start.getTime() ? { main: 0, second: 0, refundRate: null } : await this.achievedFor(agent, m, now);
       const mainTarget = agent.role === 'call_agent' ? (target?.candidatesActivated ?? null) : (target?.placementsClosed ?? null);
@@ -492,9 +542,12 @@ export class CeoTeamService {
         feesPaise,
         progressPercent: mainTarget ? percent(achieved.main, mainTarget) : null,
         pace: paceFor(achieved.main, mainTarget, dayOfMonth, daysInMonth),
+        scorecard: null as CallScorecardBrief | null,
       });
     }
-    const ranked = [...rows].sort((a, b) => {
+    // Points and placements are not the same unit: call agents are ranked among call agents (percent of their points
+    // target, then points), field agents among field agents as before; call agents come first.
+    const ranked = rankAgents(rows, (a, b) => {
       const pa = a.progressPercent ?? -1;
       const pb = b.progressPercent ?? -1;
       return b.main.achieved - a.main.achieved || pb - pa || a.staff.code.localeCompare(b.staff.code);
@@ -508,7 +561,7 @@ export class CeoTeamService {
       leaderboard: ranked.map((r, i) => ({ position: i + 1, ...r })),
       summary: {
         agents: rows.length,
-        withTarget: rows.filter((r) => r.target).length,
+        withTarget: rows.filter((r) => (r.staff.role === 'call_agent' ? r.main.target !== null : r.target)).length,
         behind: rows.filter((r) => r.pace === 'behind').length,
       },
     };
@@ -521,7 +574,7 @@ export class CeoTeamService {
    * by placements closed (joined and paid) and fees paid. No targets: those
    * are monthly. Never calls dialled.
    */
-  async leaderboardRange(range: { from: Date; to: Date }) {
+  async leaderboardRange(range: { from: Date; to: Date }, now: Date = new Date()) {
     const agents = await this.prisma.staff.findMany({
       // Owner accounts are left out of the leaderboard (owner decision 14 Nov).
       where: { role: { in: AGENT_ROLES }, status: { not: 'deactivated' }, ...NOT_OWNER_ACCOUNT, ...notFutureJoiner() },
@@ -540,9 +593,26 @@ export class CeoTeamService {
     ]);
     const count = (rows: Array<{ _count: { _all: number } } & Record<string, unknown>>, key: string, id: string) =>
       rows.find((r) => r[key] === id)?._count._all ?? 0;
+    // Call agents: their scorecard for the period they are in on the range's last day (owner, 21 Dec 2026).
+    const cards = await this.callScorecards(agents.filter((a) => a.role === 'call_agent').map((a) => a.id), scorecardAsOf(range.to, now), now);
     const rows = agents.map((agent) => {
       const call = agent.role === 'call_agent';
       const lead = leads.find((l) => l.id === (agent.teamLeadId ?? agent.reportsToId));
+      const card = cards.get(agent.id) ?? null;
+      if (call) {
+        return {
+          staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role },
+          team: teamLabel(lead ?? null),
+          targetId: null,
+          target: null,
+          main: { achieved: card?.points ?? 0, target: card?.pointsTarget ?? null },
+          second: { achieved: card?.onTarget ?? 0, target: card?.withTarget ?? null },
+          feesPaise: null,
+          progressPercent: card?.pointsPercent ?? null,
+          pace: paceOfRag(card?.rag ?? null) as Pace,
+          scorecard: card,
+        };
+      }
       return {
         staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role },
         team: teamLabel(lead ?? null),
@@ -552,10 +622,11 @@ export class CeoTeamService {
         second: { achieved: call ? count(vacancies, 'capturedByStaffId', agent.id) : 0, target: null },
         feesPaise: call ? null : (fees.find((f) => f.createdByStaffId === agent.id)?._sum.placementFee ?? 0),
         progressPercent: null,
-        pace: 'no_target' as const,
+        pace: 'no_target' as Pace,
+        scorecard: null as CallScorecardBrief | null,
       };
     });
-    const ranked = [...rows].sort((a, b) => b.main.achieved - a.main.achieved || a.staff.code.localeCompare(b.staff.code));
+    const ranked = rankAgents(rows, (a, b) => b.main.achieved - a.main.achieved || a.staff.code.localeCompare(b.staff.code));
     return { from: range.from.toISOString(), to: range.to.toISOString(), leaderboard: ranked.map((r, i) => ({ position: i + 1, ...r })) };
   }
 

@@ -17,6 +17,20 @@ import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { paceRow, PaceRow } from './pace';
 import { CompanyPlanService, valuesOf } from '../company-plan/company-plan.service';
 import { shownLeaveKind } from '../attendance/leave-kind-visibility';
+import { CallScorecardBrief, CallScorecardSummary, ScorecardService, scorecardBrief } from '../target/scorecard.service';
+
+/**
+ * A call agent's row on the Team Lead's targets (owner, 21 Dec 2026): his scorecard points against the points target of
+ * his current period (probation week, or the month after probation), coloured like the Scorecards page. The month's
+ * "per day" and "at this speed" do not apply to a week, so the projection is the points so far.
+ */
+export function scorecardPaceRow(card: CallScorecardSummary | null, daysLeft: number): PaceRow {
+  const target = card?.pointsTarget ?? null;
+  const done = card?.points ?? 0;
+  if (!card || target === null) return { target: null, done, stillToDo: null, needPerDay: null, doingPerDay: 0, daysLeft, projection: done, verdict: null, onTrack: null };
+  const word = card.rag === 'green' ? (card.standing === 'ahead' ? 'Ahead' : 'On target') : card.rag === 'amber' ? 'A little behind' : 'Behind';
+  return { target, done, stillToDo: Math.max(0, target - done), needPerDay: null, doingPerDay: 0, daysLeft, projection: done, verdict: `${word} · ${card.periodLabel.split(' · ')[0]}`, onTrack: card.rag === 'green' };
+}
 
 export interface Actor {
   id: string;
@@ -53,6 +67,8 @@ export class TeamLeadScreensService {
     private readonly fieldMetrics: FieldAgentMetricsService,
     /** The team plan (automatic split, 17 Nov): the team's targets when set. */
     @Optional() private readonly plans?: CompanyPlanService,
+    /** Scorecard targets everywhere (owner, 21 Dec 2026): call agents' rows come from their scorecard. */
+    @Optional() private readonly scorecards?: ScorecardService,
   ) {}
 
   // -------------------------------------------------------------- the team
@@ -170,7 +186,7 @@ export class TeamLeadScreensService {
   async targets(actor: Actor) {
     const { allAgents, ...board } = await this.targetBoard(actor);
     // Owner accounts carry no targets and stay out of the team's progress (owner decision 14 Nov).
-    return { ...board, agents: allAgents.filter((row) => !row.staff.isOwnerAccount) };
+    return { ...board, agents: allAgents.filter((row) => !row.staff.isOwnerAccount).map((row) => ({ ...row, scorecardFull: undefined })) };
   }
 
   private async targetBoard(actor: Actor) {
@@ -186,21 +202,22 @@ export class TeamLeadScreensService {
     const ids = team.map((row) => row.id);
     const people = [...ids, actor.id];
     const targets = await this.prisma.target.findMany({ where: { staffId: { in: ids }, year, month } });
-    const agents: Array<{ staff: Member; mainLabel: string; target: number | null; done: number; second: { label: string; done: number; target: number | null } } & PaceRow> = [];
+    const agents: Array<{ staff: Member; mainLabel: string; target: number | null; done: number; second: { label: string; done: number; target: number | null }; scorecard: CallScorecardBrief | null; scorecardFull: CallScorecardSummary | null } & PaceRow> = [];
     let placedTarget: number | null = null;
-    let paidTarget: number | null = null;
+    const cards = this.scorecards ? await this.scorecards.callSummaries(all.filter((m) => m.role === 'call_agent' && !m.isOwnerAccount).map((m) => m.id), { now }) : new Map<string, CallScorecardSummary>();
     for (const member of all) {
       const owner = member.isOwnerAccount;
       const target = owner ? null : (targets.find((row) => row.staffId === member.id) ?? null);
       if (member.role === 'call_agent') {
-        const metrics = await this.callMetrics.getCallAgentMetrics(member.id, year, month, undefined, now);
-        const t = target?.candidatesActivated ?? null;
-        if (t !== null && !owner) paidTarget = (paidTarget ?? 0) + t;
+        // Owner, 21 Dec 2026: call agents are judged on the scorecard; the old monthly target row is not read for them.
+        const card = cards.get(member.id) ?? null;
         agents.push({
           staff: member,
-          mainLabel: 'Paid the ₹499 fee and ID verified',
-          second: { label: 'Vacancies added', done: metrics.metrics.vacanciesCaptured, target: target?.vacanciesCaptured ?? null },
-          ...paceRow(t, metrics.metrics.candidatesActivated, dayOfMonth, daysInMonth),
+          mainLabel: card ? `Scorecard points · ${card.periodLabel.split(' · ')[0]}` : 'Scorecard points',
+          second: { label: 'Scorecard metrics on target', done: card?.onTarget ?? 0, target: card?.withTarget ?? null },
+          scorecard: card ? scorecardBrief(card) : null,
+          scorecardFull: card,
+          ...scorecardPaceRow(card, daysInMonth - dayOfMonth),
         });
       } else {
         const metrics = await this.fieldMetrics.getFieldAgentMetrics(member.id, year, month, undefined, now);
@@ -210,6 +227,8 @@ export class TeamLeadScreensService {
           staff: member,
           mainLabel: 'People placed',
           second: { label: 'Repeat businesses', done: metrics.metrics.repeatBusinesses, target: target?.repeatBusinesses ?? null },
+          scorecard: null,
+          scorecardFull: null,
           ...paceRow(t, metrics.metrics.placementsClosed, dayOfMonth, daysInMonth),
         });
       }
@@ -230,7 +249,7 @@ export class TeamLeadScreensService {
     const plan = this.plans ? valuesOf((await this.plans.teamPlans(year, month, [actor.id]))[0]) : null;
     const teamRows = [
       { key: 'placed', label: 'People placed in jobs', hint: 'Joined and fee paid (a ₹499 first hire counts) · by whoever in the team closed it', ...paceRow(plan?.placed ?? placedTarget, teamPlaced, dayOfMonth, daysInMonth) },
-      { key: 'paid', label: 'Paid the ₹499 registration fee and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? paidTarget, paidDone, dayOfMonth, daysInMonth) },
+      { key: 'paid', label: 'Paid the ₹499 registration fee and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? null, paidDone, dayOfMonth, daysInMonth) },
       { key: 'businesses', label: 'Businesses signed up', hint: 'Owner confirmed by OTP', ...paceRow(plan?.businessesSignedUp ?? null, new Set(signedRows.map((row) => row.businessId)).size, dayOfMonth, daysInMonth) },
       { key: 'interviews', label: 'Interviews done', hint: 'Job seeker met the owner', ...paceRow(plan?.interviewsDone ?? null, interviewsDone, dayOfMonth, daysInMonth) },
       { key: 'registered', label: 'Job seekers registered', hint: 'Profile made by an agent', ...paceRow(plan?.registered ?? null, registeredDone, dayOfMonth, daysInMonth) },
@@ -257,6 +276,7 @@ export class TeamLeadScreensService {
       rows.push({
         staff: row.staff,
         main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict, onTrack: row.onTrack },
+        scorecard: row.scorecard,
         attendance: { present, workingDays: workingDays.length },
         lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },
         leaveLeft: balance.casual.left + balance.emergency.left,
@@ -288,10 +308,20 @@ export class TeamLeadScreensService {
     const pendingTargetChanges = await this.prisma.staffRequest.findMany({ where: { kind: 'target_change', staffId, status: 'pending' }, select: { id: true, details: true, createdAt: true } });
     const metricRows =
       member.role === 'call_agent'
-        ? [
-            { metric: 'candidatesActivated', label: row.mainLabel, ...paceRow(row.target, row.done, board.dayOfMonth, board.daysInMonth) },
-            { metric: 'vacanciesCaptured', label: row.second.label, ...paceRow(row.second.target, row.second.done, board.dayOfMonth, board.daysInMonth) },
-          ]
+        ? // Owner, 21 Dec 2026: the scorecard's 10 metrics and points for his current period.
+          (row.scorecardFull?.metrics ?? []).map((cell) => ({
+            metric: cell.key,
+            label: cell.label,
+            target: cell.target ? cell.target.min : null,
+            done: cell.value ?? 0,
+            stillToDo: cell.target && cell.value !== null ? Math.max(0, cell.target.min - cell.value) : null,
+            needPerDay: null,
+            doingPerDay: 0,
+            daysLeft: board.daysLeft,
+            projection: cell.value ?? 0,
+            verdict: cell.target === null ? null : cell.rag === 'green' ? 'On target' : cell.rag === 'amber' ? 'A little behind' : 'Behind',
+            onTrack: cell.target === null ? null : cell.rag === 'green',
+          }))
         : [
             { metric: 'placementsClosed', label: row.mainLabel, ...paceRow(row.target, row.done, board.dayOfMonth, board.daysInMonth) },
             { metric: 'repeatBusinesses', label: row.second.label, ...paceRow(row.second.target, row.second.done, board.dayOfMonth, board.daysInMonth) },
@@ -299,6 +329,7 @@ export class TeamLeadScreensService {
     return {
       staff: member,
       main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict },
+      scorecard: row.scorecardFull,
       lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },
       leaveLeft: { casual: balance.casual.left, emergency: balance.emergency.left, total: balance.casual.left + balance.emergency.left },
       callQuality: monthScores.length ? Math.round(monthScores.reduce((sum, s) => sum + s.score, 0) / monthScores.length) : null,

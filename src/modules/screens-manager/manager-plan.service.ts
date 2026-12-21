@@ -10,6 +10,7 @@ import { CompanyPlanService, PLAN_METRICS, PlanMetricKey, PlanValues, emptyPlan,
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 import { creditedTo, paidAndIdCheckedIn } from '../target/work-credit';
 import { FlagEscalationService } from '../requests/flag-escalation.service';
+import { ScorecardService } from '../target/scorecard.service';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 export function dbDate(instant: Date): Date {
@@ -118,6 +119,7 @@ export class ManagerPlanService {
     private readonly reports: AttendanceReportsService,
     private readonly plans: CompanyPlanService,
     private readonly escalation: FlagEscalationService,
+    private readonly scorecards: ScorecardService,
   ) {}
 
   /** The sum of these people's agent targets (paid, vacancies, placed, repeat businesses). */
@@ -376,14 +378,21 @@ export class ManagerPlanService {
     const targets = await this.prisma.target.findMany({ where: { staffId: { in: agents.map((a) => a.id) }, year: m.year, month: m.month } });
     const out = [];
     const range = { from: m.from, to: now.getTime() < m.to.getTime() ? now : m.to };
+    // Call agents (owner, 21 Dec 2026): behind = red on the points target of their scorecard period (under 80% of it).
+    const cards = await this.scorecards.callSummaries(agents.filter((a) => a.role === 'call_agent').map((a) => a.id), { now });
     for (const agent of agents) {
+      if (agent.role === 'call_agent') {
+        const card = cards.get(agent.id);
+        if (card?.rag === 'red') out.push({ staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role, isIntern: agent.isIntern }, team: agent.team, done: card.points, target: card.pointsTarget, metric: 'points', period: card.periodLabel });
+        continue;
+      }
       const t = targets.find((x) => x.staffId === agent.id);
       const goal = agent.role === 'field_agent' ? (t?.placementsClosed ?? null) : (t?.candidatesActivated ?? null);
       if (!goal) continue;
       const c = await this.tree.counts([agent.id], range);
       const done = agent.role === 'field_agent' ? c.placed : c.paid;
       if (paceFor(done, goal, m.dayOfMonth, m.daysInMonth) === 'behind') {
-        out.push({ staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role, isIntern: agent.isIntern }, team: agent.team, done, target: goal });
+        out.push({ staff: { id: agent.id, code: agent.code, name: agent.name, role: agent.role, isIntern: agent.isIntern }, team: agent.team, done, target: goal as number | null, metric: 'placed', period: null as string | null });
       }
     }
     return out;

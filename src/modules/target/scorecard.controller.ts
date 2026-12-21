@@ -30,8 +30,9 @@ export class ScorecardController {
 }
 
 /**
- * Scorecard targets (owner, 20-21 Dec 2026): stored as data, edited only by the CEO, every edit audited. Nobody else
- * reads or writes them here (agents and seniors see their effect on the scorecard itself).
+ * Scorecard targets (owner, 20-21 Dec 2026): stored as data, edited only by the CEO, every edit audited. Owner, 21 Dec
+ * 2026 ("update them in whole software so the agents, CEO, manager, TL, everyone can see it"): a Team Lead and a
+ * Manager may READ them (their old "set targets" screens point here for call agents); only the CEO writes.
  */
 @Controller('scorecard-targets')
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -40,6 +41,7 @@ export class ScorecardTargetController {
   constructor(private readonly targets: ScorecardTargetService) {}
 
   @Get()
+  @RequireRoles('ceo', 'manager', 'team_lead')
   view() {
     return this.targets.view('call_agent');
   }

@@ -7,7 +7,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 
 interface TargetView {
   periods: string[];
@@ -32,11 +32,15 @@ function shown(r: { min: number | null; max: number | null; leadPercent: number 
 
 /**
  * Scorecard targets (owner, 21 Dec 2026): the call agent targets per probation week, the "to pass" figures and the
- * month targets, kept as data. Only the CEO opens this page; the server refuses everyone else and audits every change.
- * "—" means no target: that metric is measure only.
+ * month targets, kept as data. The CEO changes them here (audited); the Manager and the Team Lead open the same page
+ * read-only from their Targets screens (owner, 21 Dec 2026: everyone sees the new targets; the server refuses a change
+ * from anyone but the CEO). "—" means no target: that metric is measure only.
  */
 export default function ScorecardTargets() {
   const to = useScreenPath();
+  const portal = usePortal();
+  const editable = portal.key === 'ceo';
+  const backTo = portal.key === 'manager' ? to('MG-Targets') : portal.key === 'team-lead' ? to('T-Targets') : to('C-Team-Targets');
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['scorecard-targets'], queryFn: () => api.get<TargetView>('/scorecard-targets') });
@@ -73,7 +77,13 @@ export default function ScorecardTargets() {
 
   return (
     <div className="lb-page">
-      <TopBar icon="targets" iconTone="gold" back={{ to: to('C-Team-Targets'), label: 'Targets' }} title="Call agent targets" subtitle="Probation weeks, the pass figures and month targets. Changes show on every scorecard at once." />
+      <TopBar
+        icon="targets"
+        iconTone="gold"
+        back={{ to: backTo, label: 'Targets' }}
+        title="Call agent targets"
+        subtitle={editable ? 'Probation weeks, the pass figures and month targets. Changes show on every scorecard at once.' : 'Probation weeks, the pass figures and month targets, set by the CEO. Every call agent is judged on these.'}
+      />
       {q.isPending && <p className="sub">Loading…</p>}
       {q.isError && <p className="sub">Could not load the targets. Try again in a minute.</p>}
       {d && (
@@ -96,9 +106,13 @@ export default function ScorecardTargets() {
                       const r = d.rows.find((x) => x.period === p && x.metric === m.key);
                       return (
                         <td key={p}>
-                          <button type="button" className="sc-link" aria-label={`Edit ${m.label} ${PERIOD_LABEL[p] ?? p}`} onClick={() => open(p, m.key)}>
-                            {shown(r, p === 'probation_pass' ? 'week' : m.per)}
-                          </button>
+                          {editable ? (
+                            <button type="button" className="sc-link" aria-label={`Edit ${m.label} ${PERIOD_LABEL[p] ?? p}`} onClick={() => open(p, m.key)}>
+                              {shown(r, p === 'probation_pass' ? 'week' : m.per)}
+                            </button>
+                          ) : (
+                            shown(r, p === 'probation_pass' ? 'week' : m.per)
+                          )}
                         </td>
                       );
                     })}
@@ -110,6 +124,7 @@ export default function ScorecardTargets() {
           <p className="sub" style={{ padding: '8px 18px 14px' }}>
             A range such as 20-25 means: below 20 is behind, 20 to 24 on target, 25 or more ahead. A single number is on target when met.
             "To pass" is the average of weeks 3-4 (points: the percent of the points target). Nothing here is money.
+            {!editable && ' Only the CEO changes these targets.'}
           </p>
         </Card>
       )}

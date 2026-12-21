@@ -9,6 +9,12 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { hm } from '../../ceo/_kit/format';
 import { hoursText, teamShort, type Forecast } from '../_kit/kit';
 
+/** "2 on target · 1 a little behind · 1 behind" for the team's call agents (points against their week's target). */
+function scorecardRollupText(r: { agents: number; green: number; amber: number; red: number; measureOnly: number }): string {
+  const parts = [r.green ? `${r.green} on target` : '', r.amber ? `${r.amber} a little behind` : '', r.red ? `${r.red} behind` : '', r.measureOnly ? `${r.measureOnly} measure only` : ''].filter(Boolean);
+  return parts.join(' · ') || '—';
+}
+
 interface TeamsResponse {
   manager: { id: string; name: string };
   cards: {
@@ -17,6 +23,8 @@ interface TeamsResponse {
     teamLead: { id: string; name: string; code: string };
     callAgents: number;
     fieldAgents: number;
+    /** Owner, 21 Dec 2026: the team's call agents on their scorecard points target (green / amber / red / measure only). */
+    callScorecards?: { agents: number; green: number; amber: number; red: number; measureOnly: number };
     placed: Forecast;
     verdict: 'on_track' | 'behind' | 'no_target';
     attendancePercent: number | null;
@@ -59,7 +67,16 @@ export default function Teams() {
                 icon="teamAndAccess"
                 tone="cyan"
                 title={`${c.team} · ${c.teamLead.name}`}
-                aside={c.verdict === 'no_target' ? <StatusPill tone="muted">No target</StatusPill> : <StatusPill tone={c.verdict === 'on_track' ? 'good' : 'danger'}>{c.verdict === 'on_track' ? 'On track' : 'Behind'}</StatusPill>}
+                aside={
+                  c.verdict !== 'no_target' ? (
+                    <StatusPill tone={c.verdict === 'on_track' ? 'good' : 'danger'}>{c.verdict === 'on_track' ? 'On track' : 'Behind'}</StatusPill>
+                  ) : c.callScorecards && c.callScorecards.agents > c.callScorecards.measureOnly ? (
+                    // No placement target, but call agents with scorecard targets: say how they stand (owner, 21 Dec 2026).
+                    <StatusPill tone={c.callScorecards.red + c.callScorecards.amber === 0 ? 'good' : 'danger'}>{c.callScorecards.red + c.callScorecards.amber === 0 ? 'Call agents on target' : 'Call agents behind'}</StatusPill>
+                  ) : (
+                    <StatusPill tone="muted">No target</StatusPill>
+                  )
+                }
               >
                 <dl>
                   <div>
@@ -68,6 +85,12 @@ export default function Teams() {
                       {c.callAgents} call · {c.fieldAgents} field
                     </dd>
                   </div>
+                  {c.callScorecards && c.callScorecards.agents > 0 && (
+                    <div>
+                      <dt>Call agents on their scorecard</dt>
+                      <dd>{scorecardRollupText(c.callScorecards)}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>People placed</dt>
                     <dd>{c.placed.target !== null ? `${c.placed.done} of ${c.placed.target} placed · at this speed ${c.placed.atThisSpeed}` : `${c.placed.done} placed · no target`}</dd>

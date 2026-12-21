@@ -17,6 +17,7 @@ import { monthLong, teamShort, type Forecast, Verdict } from '../_kit/kit';
 import { NoteActions, NotesList, type CoachingNote } from '../_kit/Notes';
 import { formatLateMinutes } from '../../../lib/format/late';
 import { AgentCalls } from './AgentCalls';
+import { CallAgentScorecardCard } from '../../../scorecards/Scorecards';
 
 interface AgentResponse {
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean; photoUrl?: string | null };
@@ -24,7 +25,7 @@ interface AgentResponse {
   teamLeadId: string | null;
   teams: { id: string; team: string; name: string }[];
   month: { year: number; month: number; dayOfMonth: number; daysInMonth: number };
-  main: { metric: string; done: number; target: number | null; atThisSpeed: number; pace: string };
+  main: { metric: string; done: number; target: number | null; atThisSpeed: number | null; pace: string };
   lateLogins: number;
   lateMinutes: number;
   lostSeconds: number;
@@ -63,7 +64,8 @@ export default function Agent() {
   const he = 'Will they make it?';
   const roleWord = d ? (d.staff.role === 'field_agent' ? 'field agent' : 'call agent') + (d.staff.isIntern ? ' (intern)' : '') : '';
   const title = d ? `${d.staff.name} · ${roleWord}${d.team ? ` · ${d.team}` : ''}` : 'Agent';
-  const mainLabel = d?.main.metric === 'placed' ? 'People placed · at this speed' : 'Paid and ID checked · at this speed';
+  const callAgent = d?.staff.role === 'call_agent';
+  const mainLabel = d?.main.metric === 'placed' ? 'People placed · at this speed' : d?.main.metric === 'points' ? 'Scorecard points · this period' : 'Paid and ID checked · at this speed';
 
   return (
     <div className="lb-page">
@@ -73,13 +75,21 @@ export default function Agent() {
       ) : (
         <>
           <StatGrid>
-            <StatTile label={mainLabel} value={d ? (d.main.target ? `${d.main.atThisSpeed} of ${d.main.target}` : `${d.main.atThisSpeed}`) : '—'} tone={d?.main.pace === 'behind' ? 'red' : 'good'} loading={q.isPending} />
+            <StatTile
+              label={mainLabel}
+              value={d ? (d.main.metric === 'points' ? (d.main.target ? `${d.main.done} of ${d.main.target}` : `${d.main.done}`) : d.main.target ? `${d.main.atThisSpeed} of ${d.main.target}` : `${d.main.atThisSpeed}`) : '—'}
+              tone={d?.main.pace === 'behind' ? 'red' : 'good'}
+              loading={q.isPending}
+            />
             <StatTile label="Late logins" value={d ? `${d.lateLogins} · ${formatLateMinutes(d.lateMinutes)}` : '—'} tone="gold" loading={q.isPending} />
             <StatTile label="Work time lost" value={d ? hm(d.lostSeconds) : '—'} tone="orange" loading={q.isPending} />
             <StatTile label="Leave left (planned + emergency)" value={d ? `${d.leaveLeft.casual + d.leaveLeft.emergency} day${d.leaveLeft.casual + d.leaveLeft.emergency === 1 ? '' : 's'}` : '—'} tone="cyan" loading={q.isPending} />
             <StatTile label="Registrations that paid" value={d ? (d.registerToPay === null ? '—' : `${d.registerToPay}%`) : '—'} tone="royal" loading={q.isPending} />
           </StatGrid>
           <div className="two-col">
+            {/* Owner, 21 Dec 2026: a call agent's targets are his scorecard (the CEO sets them), shown in full here. */}
+            {callAgent && d && <CallAgentScorecardCard staffId={d.staff.id} targetsHref={to('C-ScorecardTargets')} />}
+            {!callAgent && (
             <Card title={`Targets · ${d ? monthLong(d.month.month) : ''}`} aside={<ButtonLink to={to('MG-Targets')}>Change target</ButtonLink>}>
               <div className="scrollx">
                 <table>
@@ -106,6 +116,7 @@ export default function Agent() {
                 </table>
               </div>
             </Card>
+            )}
             {d && <AgentCalls staffId={d.staff.id} />}
             <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
               <div className="scrollx" style={{ maxHeight: 360, overflowY: 'auto' }}>

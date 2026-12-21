@@ -10,7 +10,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { useHome, type MetricView, type WorkCategory } from '../_lib/api';
+import { useHome, type WorkCategory } from '../_lib/api';
 import { CallNextButton } from '../_lib/CallNextButton';
 import { durationHM, whenShort } from '../_lib/format';
 import { useStuckList } from '../../shared/StuckList';
@@ -21,7 +21,7 @@ import { useNow } from '../../../lib/useNow';
 import { PersonRow } from '../_lib/PersonRow';
 import { MyQualityCard } from '../_quality/MyQualityCard';
 import { LeadsHomeCard } from '../../shared/LeadsToday/LeadsHomeCard';
-import { MyWeekCard } from '../../../scorecards/Scorecards';
+import { MyPointsCard, MyWeekCard } from '../../../scorecards/Scorecards';
 import { HomeSections } from './HomeSections';
 import { MatchmakerTiles } from './MatchmakerTiles';
 
@@ -40,11 +40,6 @@ const FILTERS: Array<{ key: 'all' | Exclude<WorkCategory, 'priority'>; label: Me
   { key: 'new_leads', label: 'ca.filter.newLeads' },
   { key: 'app_signups', label: 'ca.filter.appSignups' },
 ];
-
-function metricValue(m: MetricView, percent = false): string {
-  if (m.achieved === null || m.achieved === undefined) return '—';
-  return percent ? `${Math.round(m.achieved * 100)}%` : String(m.achieved);
-}
 
 export default function CallAgentHome() {
   const t = useT();
@@ -178,45 +173,8 @@ export default function CallAgentHome() {
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h2 className="h2 lb-h-tile">
-              <ToneTile icon="targets" tone="gold" size="sm" />
-              {t('ca.month.title')}
-            </h2>
-            {!data ? (
-              <Skeleton height={40} />
-            ) : (
-              <div className="grid3">
-                <div className="stat">
-                  <span className="lb-ca-bar" style={{ background: 'var(--cyan-raw)' }} aria-hidden="true" />
-                  <span className="lbl">{t('ca.month.activated')}</span>
-                  <b>
-                    {metricValue(data.month.candidatesActivated)}{' '}
-                    {data.month.candidatesActivated.target !== null && <span className="sub" style={{ fontSize: 13 }}>/ {data.month.candidatesActivated.target}</span>}
-                  </b>
-                </div>
-                <div className="stat">
-                  <span className="lb-ca-bar" style={{ background: 'var(--gold-raw)' }} aria-hidden="true" />
-                  <span className="lbl">{t('ca.month.vacancies')}</span>
-                  <b>
-                    {metricValue(data.month.vacanciesCaptured)}{' '}
-                    {data.month.vacanciesCaptured.target !== null && <span className="sub" style={{ fontSize: 13 }}>/ {data.month.vacanciesCaptured.target}</span>}
-                  </b>
-                </div>
-                <div className="stat">
-                  <span className="lb-ca-bar" style={{ background: 'var(--orange-raw)' }} aria-hidden="true" />
-                  <span className="lbl">{t('ca.month.refundRate')}</span>
-                  <b>
-                    {metricValue(data.month.refundRate, true)}{' '}
-                    {data.month.refundRate.target !== null && (
-                      <span className="sub" style={{ fontSize: 13 }}>/ {t('ca.month.under', { value: Math.round(data.month.refundRate.target * 100) })}</span>
-                    )}
-                  </b>
-                </div>
-              </div>
-            )}
-            <Link to={to('CA11-Targets')} style={{ fontSize: 13, fontWeight: 600 }}>{t('ca.month.seeTargets')}</Link>
-          </div>
+          {/* Owner, 21 Dec 2026: the scorecard's points against its target replace the old month targets here. */}
+          <MyPointsCard targetsHref={to('CA11-Targets')} />
 
           <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(260px,100%),1fr))' }}>
             <div className="card">

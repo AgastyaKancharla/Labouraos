@@ -112,6 +112,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'C-Att-Person', path: 'attendance/person/:staffId', title: 'screen.C-Att-Person' },
   { id: 'Staff-Timeline', path: 'attendance/person/:staffId/timeline', title: 'screen.Staff-Timeline' },
   { id: 'MG-Targets', path: 'targets', title: 'screen.MG-Targets' },
+  // 21 Dec 2026 (owner): the call agent scorecard targets, read-only (the CEO's page; only the CEO changes them).
+  { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
   { id: 'MG-Pipeline', path: 'pipeline', title: 'screen.MG-Pipeline' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal): the API keeps
   // them to the Manager's own reporting tree, masks phone numbers and leaves out every rupee.
@@ -172,6 +174,8 @@ export const qualityScreens: readonly ScreenDef[] = [
 export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Home', path: '', title: 'screen.T-Home' },
   { id: 'T-Targets', path: 'targets', title: 'screen.T-Targets' },
+  // 21 Dec 2026 (owner): the call agent scorecard targets, read-only (the CEO's page; only the CEO changes them).
+  { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
   { id: 'T-Reports', path: 'reports', title: 'screen.T-Reports' },
   { id: 'T-Requests', path: 'requests', title: 'screen.T-Requests' },
   { id: 'T-Decided', path: 'requests/decided', title: 'screen.T-Decided' },
