@@ -94,6 +94,8 @@ export interface PickOptions {
   queue?: 'chats' | 'calls';
   /** Inside the morning share-out wait: the pick is recorded as 'morning_share' (it counts toward the share). */
   morning?: boolean;
+  /** The one hand-out engine is on (`inbox_assign`): the old way hands out nothing, the item waits for the engine. */
+  hold?: boolean;
 }
 
 export function pickLeadAgent(
@@ -101,6 +103,7 @@ export function pickLeadAgent(
   ownAgentIds: Array<string | null | undefined>,
   options: PickOptions = {},
 ): { staffId: string; reason: LeadAssignmentReason } | null {
+  if (options.hold) return null;
   candidates = candidates.filter((c) => !c.ownerAccount);
   // Work queues (owner, 21 Dec 2026): only people whose queue takes this kind of work, the person's own agent included
   // ("the queue rule beats own agent keeps the chat"). Nobody in the queue: it WAITS.
