@@ -437,6 +437,14 @@ describe('FA07 Register a business', () => {
     expect(suggestedDocs('petrol_pump')).toContain('peso');
     expect(suggestedDocs('clinic')).toContain('kpme');
     expect(suggestedDocs('salon')).toEqual(['gst', 'trade', 'shopEst']);
+    // Healthcare types (owner, 21 Dec 2026).
+    for (const v of ['maternity_child_hospital', 'eye_hospital', 'dialysis_centre', 'physiotherapy_rehab', 'ivf_fertility', 'deaddiction_rehab', 'ayush_centre', 'skin_hair_clinic']) {
+      expect(suggestedDocs(v)).toEqual(['kpme', 'trade']);
+    }
+    expect(suggestedDocs('old_age_home')).toEqual(['trade', 'pan']);
+    expect(suggestedDocs('home_healthcare')).toEqual(['gst', 'shopEst', 'trade']);
+    expect(suggestedDocs('ambulance_service')).toEqual(['gst', 'trade']);
+    expect(suggestedDocs('veterinary_clinic')).toEqual(['gst', 'trade']);
     expect(suggestedDocs('something_new')).toEqual(['gst', 'trade', 'shopEst']);
     const docs = { gstin: '', fssai: '', licenceNumber: '', pan: '', mapsLink: '' };
     expect(docError({ ...docs, licences: { drug_licence: 'KA/20/1234' } }, 'drug_licence')).toBe(false);
