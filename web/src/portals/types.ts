@@ -39,6 +39,8 @@ export interface NavItemDef {
   testOnly?: boolean;
   /** Shown only to a call agent on this call lane (set by the CEO, read from GET /call-work/home). No lane and the other lane do not see it. */
   onlyForLane?: 'matchmaker';
+  /** Shown only while the `inbox_screen` switch is on for the signed-in person (GET /runtime-switches/mine). */
+  onlyWhenInboxScreen?: boolean;
   /** Other screens (ScreenDef ids) whose pages also light this item (owner, 20 Dec 2026: one "Vacancies" item for two tabs). */
   alsoActiveFor?: string[];
 }

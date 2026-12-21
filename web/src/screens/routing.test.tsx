@@ -1,3 +1,4 @@
+import { inboxEn } from '../i18n/inbox';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -26,7 +27,7 @@ describe('portal registry', () => {
     for (const portal of PORTALS) {
       const paths = portal.screens.map((s) => s.path);
       expect(new Set(paths).size, portal.key).toBe(paths.length);
-      for (const s of portal.screens) expect(en[s.title], s.id).toBeTruthy();
+      for (const s of portal.screens) expect(en[s.title] ?? (inboxEn as Record<string, string>)[s.title], s.id).toBeTruthy();
       for (const item of portal.sidebar?.sections.flatMap((x) => x.items) ?? []) {
         expect(portal.screens.some((s) => s.id === item.screen), `${portal.key} nav → ${item.screen}`).toBe(true);
       }

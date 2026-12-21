@@ -663,6 +663,22 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: "/field-work/businesses/BZ-NONE').set('Authorization', `Bearer ${token}`).expect(403)",
   },
 
+  // ---------------------------------------------------------------- Inbox screen (21 Dec 2026, behind the inbox_screen switch)
+  'InboxReadController.item': {
+    reason: "InboxScopeService.loadVisible opens an item only if it is the viewer's own (call agent), their team's or tree's (Team Lead, Manager) or nobody's (the pile); the CEO opens any. Anything else is 404. Read-only.",
+    test: 'modules/inbox-items/read/inbox-read.e2e.spec.ts',
+    proof: "// Inbox item: another agent's item is 404 for an agent",
+  },
+  'InboxReadController.takeItem': {
+    reason: "Take works only on a nobody's item or the agent's own (404 for an item that does not exist). A nobody's item is taken with the existing chat Take and missed-call take; an item another agent holds is 409 NOT_YOURS. No new ownership writes.",
+    test: 'modules/inbox-items/read/inbox-read.e2e.spec.ts',
+    proof: '// Inbox take: an item another agent holds is 409 NOT_YOURS',
+  },
+  'InboxReadController.lookAt': {
+    reason: "The looking marker is placed only on an item the viewer may open (404 otherwise); it is in memory, expires after 90 seconds and never gives ownership.",
+    test: 'modules/inbox-items/read/inbox-read.e2e.spec.ts',
+    proof: "// Inbox presence: another agent's item is 404 for an agent",
+  },
   // ---------------------------------------------------------------- call agent console
   'ScreensCallRegistrationController.record': {
     reason: "The service opens a record only if the caller may read it (assertCanRead, OwnTeam for Team Leads).",
@@ -913,6 +929,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 21 Dec 2026: the Inbox list. staffId only narrows the list to one person inside the viewer's own scope.
+  'InboxReadController.my query:staffId': {
+    reason: "InboxScopeService.checkStaffFilter refuses (404) a staffId outside the viewer's scope: an agent has only himself, a Team Lead the own team, a Manager the own tree; the CEO any.",
+    test: 'modules/inbox-items/read/inbox-read.e2e.spec.ts',
+    proof: '// Inbox my query:staffId: a person outside the scope is 404',
+  },
   // 19 Dec 2026: start a WhatsApp chat with someone in our records.
   'WhatsAppInboxController.start body:subjectId': {
     reason: 'Call agents read every record (AGENTS.md §7); a Team Lead or Manager gets 404 for a record outside their line (WhatsAppInboxService.startChat → recordInScope). A chat already with another agent is refused for a call agent (409 NOT_YOURS).',

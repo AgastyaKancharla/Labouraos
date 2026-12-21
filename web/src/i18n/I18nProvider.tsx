@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { en, type MessageKey } from './en';
 import { kn } from './kn';
+import { inboxEn } from './inbox';
+
+/** Words of features whose file is not spread into en.ts yet (Inbox screen). */
+const extraEn = inboxEn as Record<string, string>;
 
 /**
  * English everywhere (Master Guide rev 193, decided 17 Nov): every portal and the call agent console show
@@ -28,13 +32,13 @@ export function interpolate(template: string, vars?: TranslateVars): string {
 }
 
 export function translate(_language: Language, key: MessageKey, vars?: TranslateVars): string {
-  return interpolate(en[key] ?? key, vars);
+  return interpolate(en[key] ?? extraEn[key] ?? key, vars);
 }
 
 /** The words for the screen in the chosen display language (Kannada falls back to English key by key). */
 export function translateDisplay(display: DisplayLanguage, key: MessageKey, vars?: TranslateVars): string {
   const text = display === 'kn' ? (kn[key] ?? en[key]) : en[key];
-  return interpolate(text ?? key, vars);
+  return interpolate(text ?? extraEn[key] ?? key, vars);
 }
 
 interface I18nValue {
