@@ -10,6 +10,8 @@ import { PaymentService } from '../payment/payment.service';
 import { PricingService } from '../pricing/pricing.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { FIRST_HIRE_NO_GUARANTEE_MESSAGE } from './first-hire.rules';
+import { FirstHireService } from './first-hire.service';
+import { businessCandidateAccess } from '../business/business-candidate-access';
 
 /**
  * A business's first hire (owner, 1 Dec 2026): on agreement 1.3 the business pays ₹499 right after
@@ -57,7 +59,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     return row;
   }
 
-  async function businessOnV13(label: string, plan: 'starter' | 'guarantee', paidAt: Date | null) {
+  async function businessOnV13(label: string, plan: 'starter' | 'guarantee' | 'full_at_selection', paidAt: Date | null) {
     const business = await prisma.business.create({
       data: {
         code: `BZ-${tag}-${label}`,
@@ -334,5 +336,121 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     expect(refunds).toHaveLength(1);
     expect(refunds[0]).toMatchObject({ businessId: unfilled.id, amount: policyFee, status: 'pending' });
     expect(ceoId).toBeTruthy();
+  });
+
+  /**
+   * Owner, 20 Dec 2026: the third plan, "15% at selection (nothing now)". No ₹499 anywhere; candidates are shown and
+   * interviews booked without it; at selection the full 15% (+GST) is asked automatically.
+   */
+  describe('plan 3: 15% at selection (nothing now)', () => {
+    it('the agent sets it (audited); nothing is asked now; candidates show; selection asks the full 15% once; the guarantee applies', async () => {
+      const { business, vacancy } = await businessOnV13('P3', 'starter', null);
+      const server = app.getHttpServer();
+
+      // Finance has no say in the plan (denied); the customer app can never pick it.
+      await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${financeToken}`).send({ plan: 'full_at_selection' }).expect(403);
+      await expect(app.get(FirstHireService).choosePlan(business.id, 'full_at_selection', { id: 'customer:acct', role: 'customer' }))
+        .rejects.toMatchObject({ status: 409 });
+      expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePlan).toBe('starter');
+
+      // Before the plan: ₹499 is due and no candidate shows.
+      const beforeRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
+      expect(businessCandidateAccess(beforeRow)).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+
+      const chosen = await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'full_at_selection' }).expect(201);
+      expect(chosen.body).toMatchObject({ plan: 'full_at_selection', upfrontDue: false, required: true, paid: false, planLocked: false, planChosen: true });
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'business.first_hire_plan_chosen', entityCode: business.code } });
+      expect(audit.after).toMatchObject({ firstHirePlan: 'full_at_selection' });
+
+      // No ₹499 request, from an agent or from the owner's page: 409 NO_UPFRONT_PAYMENT, and no payment row.
+      const refused = await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
+      expect(refused.body.code).toBe('NO_UPFRONT_PAYMENT');
+      await expect(app.get(FirstHireService).requestPaymentOnJourney(business.id, 'link-1')).rejects.toMatchObject({ status: 409 });
+      expect(await prisma.payment.count({ where: { businessId: business.id, type: 'first_hire_fee' } })).toBe(0);
+
+      // Candidates show with nothing paid.
+      const afterRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
+      expect(businessCandidateAccess(afterRow)).toEqual({ allowed: true, basis: 'verified' });
+
+      // Selection: the full 15% of ₹20,000 asked automatically, once, with no credit.
+      const first = await selected(vacancy.id, business.id, 'P31');
+      const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+      expect(placement).toMatchObject({ status: 'awaiting_payment', firstHirePlan: 'full_at_selection', placementFee: 300_000, gstAmount: 0, firstHireCreditPaise: 0 });
+      expect(placement.payment).toMatchObject({ status: 'pending', amount: 300_000 });
+      expect(await prisma.payment.count({ where: { placementId: placement.id, type: 'placement_fee' } })).toBe(1);
+      // The same interview selected again makes no second placement or request.
+      await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+      expect(await prisma.payment.count({ where: { placementId: placement.id, type: 'placement_fee' } })).toBe(1);
+
+      // The bank confirms twice: confirmed once, one invoice.
+      const fee = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'placement_fee' } });
+      await payments.onPaymentSucceeded(fee.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+      await payments.onPaymentSucceeded(fee.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+      const paid = await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } });
+      expect(paid).toMatchObject({ status: 'confirmed', firstHirePlan: 'full_at_selection', placementFee: 300_000 });
+      expect(paid.invoiceCode).toMatch(/^INV-/);
+      expect(await prisma.payment.count({ where: { placementId: placement.id, type: 'placement_fee', status: 'succeeded' } })).toBe(1);
+
+      // The plan is fixed once the first person is selected; "Add the guarantee" is refused (it already has it).
+      await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'starter' }).expect(409);
+      await request(server).post(`/placements/${placement.id}/guarantee-upgrade`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
+      const status = await request(server).get(`/businesses/${business.id}/first-hire`).set('Authorization', `Bearer ${fieldToken}`).expect(200);
+      expect(status.body).toMatchObject({ plan: 'full_at_selection', planLocked: true, upfrontDue: false });
+      expect(status.body.firstPlacement).toMatchObject({ plan: 'full_at_selection', canUpgrade: false });
+
+      // Guarantee: a worker-left claim is NOT refused for the ₹499-plan reason.
+      await prisma.placement.update({ where: { id: placement.id }, data: { status: 'active', joinedDate: new Date() } });
+      const claim = await placements.reportClaim(placement.id, { workerLeftOn: new Date().toISOString().slice(0, 10), reason: 'resigned', callRecordId: 'none' }, fieldId).then(() => null, (e: Error) => e);
+      if (claim) expect(claim.message).not.toBe(FIRST_HIRE_NO_GUARANTEE_MESSAGE);
+
+      // Second hire: the usual 15%, no first-hire plan.
+      const second = await selected(vacancy.id, business.id, 'P32');
+      const next = await placements.createAwaitingPaymentFromInterview(second.id, new Date());
+      expect(next).toMatchObject({ firstHirePlan: null, placementFee: 300_000, firstHireCreditPaise: 0 });
+    });
+
+    it('switching before the first selection works both ways; a ₹499 already paid counts toward the 15% (never twice)', async () => {
+      const { business, vacancy } = await businessOnV13('P3S', 'starter', new Date());
+      const server = app.getHttpServer();
+      const plan = (p: string) => request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: p });
+      await plan('full_at_selection').expect(201);
+      await plan('guarantee').expect(201);
+      await plan('starter').expect(201);
+      await plan('full_at_selection').expect(201);
+      expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePlan).toBe('full_at_selection');
+      const first = await selected(vacancy.id, business.id, 'P3S1');
+      const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+      expect(placement).toMatchObject({ firstHirePlan: 'full_at_selection', placementFee: 300_000, firstHireCreditPaise: policyFee });
+      expect(placement.payment).toMatchObject({ status: 'pending', amount: 300_000 - policyFee });
+    });
+
+    it('with 18% GST the request at selection is the 15% plus GST', async () => {
+      const { business, vacancy } = await businessOnV13('P3G', 'full_at_selection', null);
+      await prisma.businessAgreement.updateMany({ where: { businessId: business.id }, data: { gstPercent: 18 } });
+      const first = await selected(vacancy.id, business.id, 'P3G1');
+      const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+      expect(placement).toMatchObject({ firstHirePlan: 'full_at_selection', placementFee: 300_000, gstAmount: 54_000, firstHireCreditPaise: 0 });
+      expect(placement.payment).toMatchObject({ status: 'pending', amount: 354_000 });
+    });
+
+    it('FEE_PLAN_AT_SELECTION=off: the server refuses the plan with 409 and /health says so; the other plans still work', async () => {
+      const { business } = await businessOnV13('P3O', 'starter', null);
+      const server = app.getHttpServer();
+      const before = process.env.FEE_PLAN_AT_SELECTION;
+      try {
+        expect((await request(server).get('/health').expect(200)).body.feePlanAtSelection).toBeUndefined();
+        process.env.FEE_PLAN_AT_SELECTION = 'off';
+        expect((await request(server).get('/health').expect(200)).body.feePlanAtSelection).toBe(false);
+        await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'full_at_selection' }).expect(409);
+        expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePlan).toBe('starter');
+        await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'guarantee' }).expect(201);
+        process.env.FEE_PLAN_AT_SELECTION = 'on';
+        expect((await request(server).get('/health').expect(200)).body.feePlanAtSelection).toBeUndefined();
+        await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'full_at_selection' }).expect(201);
+      } finally {
+        if (before === undefined) delete process.env.FEE_PLAN_AT_SELECTION;
+        else process.env.FEE_PLAN_AT_SELECTION = before;
+      }
+    });
   });
 });

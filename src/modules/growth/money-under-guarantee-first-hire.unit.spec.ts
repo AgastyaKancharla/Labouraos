@@ -31,7 +31,7 @@ describe('Money under guarantee: the business ₹499 first hire', () => {
       },
       placement: {
         findMany: jest.fn().mockImplementation(({ where }) => {
-          if (where.firstHirePlan === 'guarantee') return Promise.resolve(opts.upgraded ? [{ id: 'pl2', businessId: 'b1', rootPlacementId: null }] : []);
+          if ((where.firstHirePlan as { in?: string[] } | undefined)?.in?.includes('guarantee')) return Promise.resolve(opts.upgraded ? [{ id: 'pl2', businessId: 'b1', rootPlacementId: null }] : []);
           return Promise.resolve([
             { id: 'pl2', code: 'PL-00002', status: 'confirmed', placementFee: 270_000, joinedDate: null, rootPlacementId: null, salaryUpgradeDifferencePaise: null, paidAt: new Date('2026-12-03T10:00:00Z'), dropoutReportedAt: null, guaranteeEndedReason: null, business: { suspendedAt: null, suspendedUntil: null }, replacementClaims: [], replacementCandidates: [] },
           ]);

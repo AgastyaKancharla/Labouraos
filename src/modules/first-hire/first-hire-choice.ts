@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { isFirstHirePlan, type FirstHirePlan } from './first-hire.rules';
+import { feePlanAtSelectionOn, FEE_PLAN_AT_SELECTION_OFF_MESSAGE } from './fee-plan-switch';
+import { isFirstHirePlan, normaliseFirstHirePlan, type FirstHirePlan } from './first-hire.rules';
 
 /**
- * The two first-hire plans:
+ * The three first-hire plans:
  * - "starter": ₹499 fills the first vacancy, nothing more (no replacement, no guarantee);
- * - "guarantee": the percentage of the first month's salary with the guarantee (free replacements, refund).
+ * - "guarantee": the percentage of the first month's salary with the guarantee (free replacements, refund);
+ * - "full_at_selection" (owner, 20 Dec 2026): the same percentage, but nothing is paid now: it is asked at selection.
  * The ₹499 is paid now with either plan (agreement 1.3); with the guarantee it counts toward the percentage.
  * Every later hire is the percentage.
  *
@@ -43,6 +45,8 @@ export interface FirstHireChoice {
   freeReplacements: number;
 }
 
+const PLAN_ERROR = "plan must be 'starter' (₹499), 'guarantee' (15%, ₹499 now) or 'full_at_selection' (15% at selection, nothing now)";
+
 const FIRST_PLACEMENT_WHERE = (businessId: string) => ({ businessId, status: { not: 'cancelled' }, replacementNumber: 0 });
 
 /** The plan of this business (the default ₹499 when never set), its numbers, and whether it was set on purpose. */
@@ -57,7 +61,7 @@ export async function firstHireChoice(
     prisma.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { feePercent: true, gstPercent: true } }),
   ]);
   if (!business) return null;
-  const plan = ((first?.firstHirePlan ?? business.firstHirePlan) === 'guarantee' ? 'guarantee' : 'starter') as FirstHirePlan;
+  const plan = normaliseFirstHirePlan(first?.firstHirePlan ?? business.firstHirePlan);
   return {
     plan,
     chosen: Boolean(first) || Boolean(business.firstHirePlanChangedAt),
@@ -83,7 +87,8 @@ export async function saveFirstHireChoice(
   now: Date,
   by = 'staff',
 ): Promise<void> {
-  if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+  if (!isFirstHirePlan(plan)) throw new BadRequestException(PLAN_ERROR);
+  if (plan === 'full_at_selection' && !feePlanAtSelectionOn()) throw new ConflictException(FEE_PLAN_AT_SELECTION_OFF_MESSAGE);
   const business = await prisma.business.findUnique({ where: { id: businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
   if (!business) throw new BadRequestException('Business not found');
   const first = await prisma.placement.findFirst({ where: FIRST_PLACEMENT_WHERE(businessId), select: { id: true } });
@@ -101,12 +106,12 @@ export async function saveFirstHireChoice(
  * refused with a message to call the agent, who sets it.
  */
 export async function refuseFirstHirePlanChangeOnLink(prisma: PrismaService, businessId: string, plan: unknown): Promise<void> {
-  if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+  if (!isFirstHirePlan(plan)) throw new BadRequestException(PLAN_ERROR);
   const [business, first] = await Promise.all([
     prisma.business.findUnique({ where: { id: businessId }, select: { firstHirePlan: true } }),
     prisma.placement.findFirst({ where: FIRST_PLACEMENT_WHERE(businessId), select: { id: true, firstHirePlan: true } }),
   ]);
   if (!business) throw new BadRequestException('Business not found');
-  const current = (first?.firstHirePlan ?? business.firstHirePlan) === 'guarantee' ? 'guarantee' : 'starter';
+  const current = normaliseFirstHirePlan(first?.firstHirePlan ?? business.firstHirePlan);
   if (plan !== current) throw new ConflictException('Your Laboura agent sets the plan. To change it, call your agent.');
 }
