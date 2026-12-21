@@ -1,4 +1,5 @@
 import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { VACANCY_EXTRAS } from '../vacancy/vacancy.constants';
 import { cityOfPincode, placeCoordinates } from '../../common/geo/pincode-place';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
@@ -457,6 +458,11 @@ export class BusinessService {
       if (row.branchName?.trim() && !branchNames.has(row.branchName.trim())) {
         throw new BadRequestException('staff-needed branchName must match a branch in this registration');
       }
+      // Owner, 21 Dec 2026: "what they provide" (food, stay…) on the business form, the same list as Add vacancy.
+      if (row.extras !== undefined && (!Array.isArray(row.extras) ||
+          row.extras.some((x) => typeof x !== 'string' || !(VACANCY_EXTRAS as readonly string[]).includes(x)))) {
+        throw new BadRequestException(`staff-needed extras must be from: ${VACANCY_EXTRAS.join(', ')}`);
+      }
     }
 
     // Guide, forms: every registration records how they heard about Laboura.
@@ -734,6 +740,7 @@ export class BusinessService {
           salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly',
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
           experienceRequiredYears: typeof row.experienceRequiredYears === 'number' ? row.experienceRequiredYears : null,
+          extras: [...new Set(row.extras ?? [])],
           locality: namedBranch?.locality?.trim() || locality,
           latitude: (branchPlace ?? vacancyPlace)?.latitude ?? null,
           longitude: (branchPlace ?? vacancyPlace)?.longitude ?? null,

@@ -12,6 +12,8 @@ export interface StaffRow {
   shift: string;
   startDate: string;
   ownerTold: boolean;
+  /** Owner, 21 Dec 2026: what the business gives with the job (food, accommodation, …). Older drafts have none. */
+  extras?: string[];
 }
 
 export interface BranchRow {
@@ -84,6 +86,7 @@ export const EMPTY_STAFF_ROW: StaffRow = {
   shift: '',
   startDate: '',
   ownerTold: false,
+  extras: [],
 };
 export const EMPTY_BRANCH: BranchRow = {
   name: '',
@@ -270,6 +273,7 @@ export function businessBody(
             salaryPeriod: row.period,
             shift: row.shift,
             startDate: row.startDate,
+            ...(row.extras?.length ? { extras: row.extras } : {}),
           })),
         }
       : {}),

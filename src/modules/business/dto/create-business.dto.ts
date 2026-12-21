@@ -38,6 +38,8 @@ export class BusinessStaffNeedDto {
   salaryPeriod?: string;
   /** Experience needed in years (0 = fresher OK); saved on the draft vacancy. */
   experienceRequiredYears?: number;
+  /** Owner, 21 Dec 2026: what the business gives with the job (food, stay, transport, uniform, PF/ESI, overtime, incentives). */
+  extras?: string[];
 }
 
 export class CreateBusinessDto {

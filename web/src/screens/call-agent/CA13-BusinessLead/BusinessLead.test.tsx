@@ -156,6 +156,22 @@ describe('Register a new business (CA13)', () => {
     expect(screen.queryByText(/video call with the Team Lead/)).toBeNull();
   });
 
+  it('owner, 21 Dec 2026: each role has "what they provide" ticks (food, stay…), sent as the vacancy extras', async () => {
+    const withExtras = businessBody({ ...form, staff: [{ ...form.staff[0]!, extras: ['food', 'accommodation'] }] }, 'otp', []);
+    expect((withExtras as { staffNeededRows: Array<Record<string, unknown>> }).staffNeededRows[0]).toMatchObject({ extras: ['food', 'accommodation'] });
+    // None ticked (or an older draft with no extras): nothing extra is sent.
+    const none = businessBody(form, 'otp', []);
+    expect((none as { staffNeededRows: Array<Record<string, unknown>> }).staffNeededRows[0]).not.toHaveProperty('extras');
+    const user = userEvent.setup();
+    mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    await user.click(await screen.findByRole('button', { name: /Add a role|Add another role/ }));
+    const box = await screen.findByTestId('staff-extras-0');
+    expect(within(box).getByLabelText(/Food/)).toBeInTheDocument();
+    expect(within(box).getByLabelText(/Accommodation|Stay/)).toBeInTheDocument();
+  });
+
   it('a household gives a family name and no documents', () => {
     const body = businessBody({ ...form, businessType: 'household', familyName: 'Rao family', staff: [] }, 'otp', []);
     expect(body).toMatchObject({ familyName: 'Rao family' });

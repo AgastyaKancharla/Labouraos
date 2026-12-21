@@ -36,6 +36,7 @@ import {
   HEARD_FROM,
   LICENCE_KINDS,
   OTHER_TRADE,
+  VACANCY_EXTRAS,
   VACANCY_SHIFTS,
   WEEKDAYS,
 } from '../_registration/options';
@@ -414,6 +415,26 @@ export default function RegisterBusiness() {
                       ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
                     </span>
                   )}
+                </div>
+                {/* Owner, 21 Dec 2026: what the business gives with this job (food, stay…), the same list as Add vacancy. */}
+                <div className="fld" data-testid={`staff-extras-${i}`}>
+                  <span className="reg-label">{t('reg.vac.extras')}</span>
+                  <div className="chk">
+                    {VACANCY_EXTRAS.map((x) => {
+                      const extras = row.extras ?? [];
+                      const on = extras.includes(x.value);
+                      return (
+                        <label key={x.value} className={on ? 'on' : ''}>
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={(e) => setStaff(i, { extras: e.target.checked ? [...extras, x.value] : extras.filter((v) => v !== x.value) })}
+                          />{' '}
+                          {t(x.label)}
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
                 {isAboveMarket(trade, row.salaryMinPaise, row.period) && trade && <div className="warn">⚠ {t('reg.vac.aboveMarket', { trade: trade.name, to: formatINR(trade.salaryMaxPaise) })}</div>}
                 {below && trade && (
