@@ -12,6 +12,8 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
         // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
         { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
+        // Agent day (owner, 21 Dec 2026): pick an agent and a date, see everything he did.
+        { screen: 'Agent-Day', label: 'nav.agentDay', icon: 'jobSeekers' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
       ],
     },
@@ -113,6 +115,7 @@ export const managerSidebar: SidebarConfig = {
       items: [
         { screen: 'MG-Teams', label: 'nav.teams', icon: 'teamAndAccess' },
         { screen: 'MG-Agents', label: 'nav.agents', icon: 'jobSeekers' },
+        { screen: 'Agent-Day', label: 'nav.agentDay', icon: 'attendance' },
         { screen: 'MG-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'MG-Targets', label: 'nav.targets', icon: 'targets' },
       ],
@@ -181,6 +184,7 @@ export const teamLeadSidebar: SidebarConfig = {
       items: [
         { screen: 'T-Agents', label: 'nav.agents', icon: 'jobSeekers' },
         { screen: 'T-Attendance', label: 'nav.attendance', icon: 'attendance' },
+        { screen: 'Agent-Day', label: 'nav.agentDay', icon: 'jobSeekers' },
       ],
     },
     {

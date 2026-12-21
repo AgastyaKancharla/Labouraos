@@ -59,6 +59,9 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Att-Person', path: 'attendance/:staffId', title: 'screen.C-Att-Person' },
   // Day timeline of one person (owner decision 29 Nov): every status with its times.
   { id: 'Staff-Timeline', path: 'attendance/:staffId/timeline', title: 'screen.Staff-Timeline' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
   { id: 'C-Team-Targets', path: 'targets', title: 'screen.C-Team-Targets' },
   // 21 Dec 2026 (owner): the CEO views and edits the call agent scorecard targets.
   { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
@@ -111,6 +114,9 @@ export const managerScreens: readonly ScreenDef[] = [
   // MG-Attendance "One person's report": the CEO's one-person report (C-Att-Person), scoped to the Manager's teams by the API.
   { id: 'C-Att-Person', path: 'attendance/person/:staffId', title: 'screen.C-Att-Person' },
   { id: 'Staff-Timeline', path: 'attendance/person/:staffId/timeline', title: 'screen.Staff-Timeline' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
   { id: 'MG-Targets', path: 'targets', title: 'screen.MG-Targets' },
   // 21 Dec 2026 (owner): the call agent scorecard targets, read-only (the CEO's page; only the CEO changes them).
   { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
@@ -184,6 +190,9 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Agents', path: 'agents', title: 'screen.T-Agents' },
   { id: 'T-Agent', path: 'agents/:id', title: 'screen.T-Agent' },
   { id: 'Staff-Timeline', path: 'agents/:staffId/timeline', title: 'screen.Staff-Timeline' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
   { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance' },
   { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live' },
   { id: 'T-Quality', path: 'quality', title: 'screen.T-Quality' },
