@@ -65,7 +65,10 @@ describe('Pay ₹499 again on his own link after 3 hits (21 Dec 2026)', () => {
         await prisma.consent.deleteMany({ where: { subjectId: { in: seekerIds } } });
         await prisma.identityVerification.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
         await prisma.legalAcceptance.deleteMany({ where: { subjectId: { in: seekerIds } } }).catch(() => undefined);
-        await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
+        // Also the system's audit lines about these job seekers (activation, reactivation): the seed moves the code
+        // counter back to the highest code in use, so a later test may get the same JS- code again.
+        const codes = (await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds } }, select: { code: true } })).map((s) => s.code);
+        await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: staffIds } }, { entityCode: { in: codes } }] } });
         await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
         await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
       }
