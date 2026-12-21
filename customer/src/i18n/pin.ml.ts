@@ -27,4 +27,8 @@ export const pinMl = {
   'pin.saveRegistration': 'എന്റെ വിവരങ്ങൾ സേവ് ചെയ്യുക',
   'pin.alreadySet': 'ഈ നമ്പറിന് ഇതിനകം PIN ഉണ്ട്. സൈൻ ഇൻ ചെയ്യാൻ അത് നൽകുക.',
   'pin.signInByPin': 'ഇപ്പോൾ കോഡുകൾ നിർത്തിയിരിക്കുന്നു. നിങ്ങളുടെ PIN ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.',
+  // 21 Dec 2026: the number is on a record our team made, which the app cannot open yet; a call-back was asked.
+  'pin.alreadyRegisteredTitle': 'ഈ നമ്പർ ഇതിനകം Laboura-യിൽ രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്.',
+  'pin.alreadyRegisteredBody': 'ഇത് ആപ്പുമായി ബന്ധിപ്പിക്കാൻ ഞങ്ങൾ നിങ്ങളെ വിളിക്കും.',
+  'pin.alreadyRegisteredCallBack': 'ഈ നമ്പർ ഇതിനകം Laboura-യിൽ രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്. ഇത് ആപ്പുമായി ബന്ധിപ്പിക്കാൻ ഞങ്ങൾ നിങ്ങളെ വിളിക്കും.',
 };

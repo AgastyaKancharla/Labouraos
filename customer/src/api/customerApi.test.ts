@@ -1,6 +1,7 @@
 import { SessionStore } from '@/auth/session';
 import { createMemoryStore } from '@/lib/storage';
 import { createApiClient } from './client';
+import { translate } from '@/i18n/translate';
 import { errorText } from './errorText';
 import { ApiError } from './errors';
 import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
@@ -172,6 +173,19 @@ describe('the real API calls', () => {
     expect(calls[1].body).toMatchObject({ name: 'Manju', type: 'individual', individualRole: 'auto_driver', locality: 'JP Nagar', latitude: 12.9, heardFrom: 'laboura_app', otp: { requestId: 'otp_r', code: '123456' } });
     expect(calls[1].body).not.toHaveProperty('whatsappPhone');
     expect(result).toEqual({ profile: { id: 'p-2', kind: 'referral_partner', code: null, displayName: 'Manju' }, existing: true });
+  });
+
+  it('21 Dec: a number our team registered answers "we will call you" at the role picker and on the form, in the app\'s words', async () => {
+    const answer = { status: 409, body: { statusCode: 409, code: 'ALREADY_REGISTERED_CALL_BACK', callBackRequested: true, message: 'This number is already registered with Laboura.' } };
+    const { api } = live({ 'POST /me/signups': answer, 'POST /me/register/referral': answer });
+    expect(await api.startSignup('referral_partner')).toEqual({ existingProfileId: null, alreadyRegistered: true });
+    const failed = await api
+      .registerReferralPartner(
+        { name: 'Manju', partnerType: 'individual', individualKind: 'auto_driver', businessType: null, businessName: null, area: 'JP Nagar', pincode: '560078', pin: null, messageLanguage: 'en', whatsappPhone: null },
+        { requestId: 'otp_r', code: '123456' },
+      )
+      .catch((err: unknown) => err);
+    expect(errorText((key, params) => translate('kn', key, params), failed)).toBe(translate('kn', 'pin.alreadyRegisteredCallBack'));
   });
 
   it('vacancy: draft, step-up verify, then confirm; deletion: step-up verify, then the request', async () => {

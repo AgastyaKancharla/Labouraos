@@ -788,6 +788,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         return { existingProfileId: null };
       } catch (err) {
         if (isApiError(err) && err.code === 'PROFILE_EXISTS') return { existingProfileId: err.field<string>('profileId') ?? null };
+        // 21 Dec 2026: registered by our team; the server asked a call-back (no form to fill).
+        if (isApiError(err) && err.code === 'ALREADY_REGISTERED_CALL_BACK') return { existingProfileId: null, alreadyRegistered: true };
         throw err;
       }
     },

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppHeader, Icon, Screen, StatusChip, Text } from '@/components';
+import { AppHeader, Banner, Icon, Screen, StatusChip, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { accents, colors, fonts, radius, shadow, type Accent } from '@/theme';
@@ -30,6 +30,9 @@ export default function RolePicker() {
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const [busy, setBusy] = useState<ProfileKind | null>(null);
+  // 21 Dec 2026: the number is already on a record our team made (also from the welcome cards, ?registered=1).
+  const { registered } = useLocalSearchParams<{ registered?: string }>();
+  const [alreadyRegistered, setAlreadyRegistered] = useState(registered === '1');
   /**
    * POST /me/signups starts the sign-up tracker (stage A) so an agent can help
    * if the person stops. If I already have that kind of profile, open it.
@@ -37,7 +40,12 @@ export default function RolePicker() {
   const pick = async (kind: ProfileKind, href: string) => {
     setBusy(kind);
     try {
-      const { existingProfileId } = await api.startSignup(kind);
+      const { existingProfileId, alreadyRegistered: onRecord } = await api.startSignup(kind);
+      if (onRecord) {
+        // No form: it would end in "already registered". The server asked us to call the person.
+        setAlreadyRegistered(true);
+        return;
+      }
       if (existingProfileId) {
         await refreshAccount();
         setActiveProfileId(existingProfileId);
@@ -60,6 +68,9 @@ export default function RolePicker() {
     <View style={styles.flex} testID="role-picker">
       <AppHeader title={first ? t('role.titleFirst') : t('role.titleAdd')} onBack={first ? undefined : () => router.back()} showAccountActions={!first} />
       <Screen>
+        {alreadyRegistered ? (
+          <Banner tone="info" title={t('pin.alreadyRegisteredTitle')} message={t('pin.alreadyRegisteredBody')} testID="role-already-registered" />
+        ) : null}
         <Text variant="h2">{t('role.question')}</Text>
         {ROLES.map((role) => {
           const already = role.kind !== 'business' && held.has(role.kind);

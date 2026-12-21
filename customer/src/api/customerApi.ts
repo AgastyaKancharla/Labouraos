@@ -80,8 +80,12 @@ export interface CustomerApi extends BusinessPartnerApi {
   requestLostOldPhoneChange(input: { newPhone: string; requestId: string; code: string }): Promise<PhoneChangeRequest>;
 
   // Registration
-  /** The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind. */
-  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null }>;
+  /**
+   * The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind.
+   * `alreadyRegistered` (21 Dec 2026): the number is on a record our team made that this account cannot open; the
+   * server asked a call-back for the person, and the app says so instead of opening the form.
+   */
+  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null; alreadyRegistered?: boolean }>;
   formOptions(): Promise<FormOptions>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;

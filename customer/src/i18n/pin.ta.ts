@@ -27,4 +27,8 @@ export const pinTa = {
   'pin.saveRegistration': 'என் விவரங்களைச் சேமி',
   'pin.alreadySet': 'இந்த எண்ணுக்கு ஏற்கனவே PIN உள்ளது. உள்நுழைய அதை உள்ளிடவும்.',
   'pin.signInByPin': 'இப்போது குறியீடுகள் நிறுத்தப்பட்டுள்ளன. உங்கள் PIN மூலம் உள்நுழையவும்.',
+  // 21 Dec 2026: the number is on a record our team made, which the app cannot open yet; a call-back was asked.
+  'pin.alreadyRegisteredTitle': 'இந்த எண் ஏற்கனவே Laboura-வில் பதிவு செய்யப்பட்டுள்ளது.',
+  'pin.alreadyRegisteredBody': 'இதை ஆப்புடன் இணைக்க நாங்கள் உங்களை அழைப்போம்.',
+  'pin.alreadyRegisteredCallBack': 'இந்த எண் ஏற்கனவே Laboura-வில் பதிவு செய்யப்பட்டுள்ளது. இதை ஆப்புடன் இணைக்க நாங்கள் உங்களை அழைப்போம்.',
 };

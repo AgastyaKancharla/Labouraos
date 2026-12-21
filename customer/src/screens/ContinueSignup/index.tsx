@@ -65,8 +65,10 @@ export default function ContinueSignup() {
       // A new number: the sign-up tracker (stage A), then the form.
       void api
         .startSignup(wanted)
-        .then(async ({ existingProfileId }) => {
-          if (existingProfileId) {
+        .then(async ({ existingProfileId, alreadyRegistered }) => {
+          // 21 Dec 2026: registered by our team: the role picker says we will call (no form).
+          if (alreadyRegistered) router.replace(`${routes.role}?registered=1`);
+          else if (existingProfileId) {
             await refreshAccount();
             setActiveProfileId(existingProfileId);
             router.replace(routes.home);
@@ -80,8 +82,13 @@ export default function ContinueSignup() {
   const kindName = t(`back.kind.${wanted}`);
   const name = firstName(account?.name, profiles);
   const source = others.find((p) => p.kind !== 'business') ?? others[0]!;
-  const reuse = () => {
-    void api.startSignup(wanted).catch(() => undefined);
+  const reuse = async () => {
+    const started = await api.startSignup(wanted).catch(() => null);
+    // 21 Dec 2026: registered by our team: no form; the role picker says we will call.
+    if (started?.alreadyRegistered) {
+      router.replace(`${routes.role}?registered=1`);
+      return;
+    }
     router.replace(`${REGISTER[wanted]}?from=${encodeURIComponent(source.id)}`);
   };
   const open = (p: ProfileSummary) => {
@@ -125,7 +132,7 @@ export default function ContinueSignup() {
           </View>
           <Text style={styles.offerTitle}>{t('back.missing', { kind: kindName })}</Text>
           <Text variant="muted">{t('back.reuseNote', { kind: kindName })}</Text>
-          <Button label={t('back.reuse')} arrow onPress={reuse} testID="continue-reuse" />
+          <Button label={t('back.reuse')} arrow onPress={() => void reuse()} testID="continue-reuse" />
         </View>
 
         {others.length === 1 ? (

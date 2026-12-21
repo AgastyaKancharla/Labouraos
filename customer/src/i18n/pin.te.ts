@@ -27,4 +27,8 @@ export const pinTe = {
   'pin.saveRegistration': 'నా వివరాలు సేవ్ చేయండి',
   'pin.alreadySet': 'ఈ నంబర్‌కు ఇప్పటికే PIN ఉంది. సైన్ ఇన్ చేయడానికి దాన్ని నమోదు చేయండి.',
   'pin.signInByPin': 'ప్రస్తుతం కోడ్‌లు ఆపివేయబడ్డాయి. మీ PIN తో సైన్ ఇన్ చేయండి.',
+  // 21 Dec 2026: the number is on a record our team made, which the app cannot open yet; a call-back was asked.
+  'pin.alreadyRegisteredTitle': 'ఈ నంబర్ ఇప్పటికే Laboura లో నమోదై ఉంది.',
+  'pin.alreadyRegisteredBody': 'దీన్ని యాప్‌కి కలపడానికి మేము మీకు కాల్ చేస్తాం.',
+  'pin.alreadyRegisteredCallBack': 'ఈ నంబర్ ఇప్పటికే Laboura లో నమోదై ఉంది. దీన్ని యాప్‌కి కలపడానికి మేము మీకు కాల్ చేస్తాం.',
 };
