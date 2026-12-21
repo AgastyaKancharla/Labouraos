@@ -25,6 +25,7 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { profileLayoutEn } from './profileLayout';
 import { splitLinksEn } from './splitLinks';
+import { vacancyFormEn } from './vacancyForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { waReplySearchEn } from './waReplySearch';
@@ -821,6 +822,7 @@ export const en = {
   ...journeyEn,
   ...profileLayoutEn,
   ...splitLinksEn,
+  ...vacancyFormEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,

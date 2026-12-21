@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
-import { MAX_SHIFT_MINUTES, MAX_SHIFTS_PER_BUSINESS, readShiftInput, shiftCategory, shiftLabel, shiftMinutes } from './business-shift';
+import { MAX_SHIFT_MINUTES, MAX_SHIFTS_PER_BUSINESS, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, timeLabel } from './business-shift';
 
 /** Who changes a shift: a staff member, or the owner's Laboura app account. */
 export type ShiftActor = { staffId: string } | { accountId: string };
@@ -74,9 +74,13 @@ export class BusinessShiftService {
 
   async create(ref: string, body: unknown, actor: ShiftActor): Promise<ShiftView> {
     const { id: businessId, code } = await this.business(ref);
-    const { value, errors } = readShiftInput(body);
-    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift a name and its start and end as HH:MM', { fields: errors });
+    // 20 Dec: the name is optional (the vacancy form sends only the times); the same times again return the shift the business has.
+    const { value, errors } = readShiftInput(body, false, true);
+    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift its start and end as HH:MM', { fields: errors });
     this.refuseTooLong(value.startTime!, value.endTime!);
+    const sameTimes = await this.prisma.businessShift.findFirst({ where: { businessId, startTime: value.startTime!, endTime: value.endTime! }, orderBy: { createdAt: 'asc' } });
+    if (sameTimes) return BusinessShiftService.view(sameTimes);
+    const name = value.name ?? timeLabel(value.startTime!, value.endTime!);
     if ((await this.prisma.businessShift.count({ where: { businessId } })) >= MAX_SHIFTS_PER_BUSINESS) {
       throw codedError(HttpStatus.CONFLICT, 'SHIFT_LIMIT', `A business keeps at most ${MAX_SHIFTS_PER_BUSINESS} shifts`);
     }
@@ -84,11 +88,16 @@ export class BusinessShiftService {
       const createdByStaffId = 'staffId' in actor ? actor.staffId : null;
       const createdByAccountId = 'accountId' in actor ? actor.accountId : null;
       const row = await this.prisma.businessShift.create({
-        data: { businessId, name: value.name!, startTime: value.startTime!, endTime: value.endTime!, createdByStaffId, createdByAccountId },
+        data: { businessId, name, startTime: value.startTime!, endTime: value.endTime!, createdByStaffId, createdByAccountId },
       });
       await this.audit.log({ actorId: this.actorId(actor), action: 'business.shift_added', entityType: 'business', entityCode: code, after: { shiftId: row.id, shiftName: row.name, startTime: row.startTime, endTime: row.endTime } });
       return BusinessShiftService.view(row);
     } catch (error) {
+      // Two saves with the same times at once: the second returns the first one's shift.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const again = await this.prisma.businessShift.findFirst({ where: { businessId, startTime: value.startTime!, endTime: value.endTime! } });
+        if (again) return BusinessShiftService.view(again);
+      }
       throw this.duplicate(error);
     }
   }

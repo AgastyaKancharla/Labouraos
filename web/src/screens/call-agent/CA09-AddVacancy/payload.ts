@@ -71,14 +71,16 @@ export function vacancyErrors(form: VacancyForm, tradeName: string, belowLegal: 
   if (!form.salaryMinPaise) e.push('salaryMin');
   if (form.salaryMinPaise && form.salaryMaxPaise && form.salaryMaxPaise < form.salaryMinPaise) e.push('salaryOrder');
   if (belowLegal && !form.ownerTold) e.push('ownerTold');
-  if (!form.businessShiftId) e.push('shift');
+  // 20 Dec (owner): the shift is the typed Start / End (its business shift is found or added on Save), so only the times are asked.
   if (!form.startsAt) e.push('startsAt');
   if (!form.endsAt) e.push('endsAt');
+  if (form.startsAt && form.endsAt && form.startsAt === form.endsAt) e.push('endsAt');
   if (!form.weeklyOff) e.push('weeklyOff');
-  if (!form.experience) e.push('experience');
-  if (!form.startDate) e.push('startDate');
+  // A new vacancy starts today unless the agent picks a day; the draft's own date is kept, and the server needs one to finish a draft.
+  if (isDraft && !form.startDate) e.push('startDate');
   if (!isDraft) {
-    if (!form.interviewDate) e.push('interviewDate');
+    // A walk-in needs no day (it is picked when the interview is booked); a fixed-time interview needs its day and slot.
+    if (form.interviewType === 'scheduled' && !form.interviewDate) e.push('interviewDate');
     if (form.interviewType === 'scheduled' && (!form.slotStart || !form.slotEnd || form.slotEnd <= form.slotStart)) e.push('slot');
   }
   if (form.gender && !form.genderReason.trim()) e.push('genderReason');
@@ -89,8 +91,8 @@ function istInstant(day: string, time: string): string {
   return new Date(`${day}T${time}:00+05:30`).toISOString();
 }
 
-/** Body for POST /vacancies. */
-export function vacancyBody(form: VacancyForm, tradeName: string) {
+/** Body for POST /vacancies. `todayKey` (IST date) is the start date when none was picked. */
+export function vacancyBody(form: VacancyForm, tradeName: string, todayKey?: string) {
   return {
     businessId: form.business!.id,
     ...(form.branchId ? { branchId: form.branchId } : {}),
@@ -105,11 +107,11 @@ export function vacancyBody(form: VacancyForm, tradeName: string) {
     workingHours: `${form.startsAt}–${form.endsAt}`,
     weeklyOff: form.weeklyOff,
     experienceRequiredYears: EXPERIENCE_NEEDED.find((x) => x.value === form.experience)?.years ?? 0,
-    startDate: form.startDate,
+    startDate: form.startDate || todayKey || undefined,
     extras: form.extras,
     interviewType: form.interviewType,
     ...(form.interviewType === 'walk_in'
-      ? { walkInDate: form.interviewDate }
+      ? form.interviewDate ? { walkInDate: form.interviewDate } : {}
       : { interviewSlots: [{ startsAt: istInstant(form.interviewDate, form.slotStart), endsAt: istInstant(form.interviewDate, form.slotEnd) }] }),
     ...(form.contactName.trim() ? { interviewContactName: form.contactName.trim() } : {}),
     ...(form.gender ? { genderRequirement: form.gender, genderReason: form.genderReason.trim() } : {}),
