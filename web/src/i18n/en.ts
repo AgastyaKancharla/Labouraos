@@ -29,6 +29,7 @@ import { vacancyFormEn } from './vacancyForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
+import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
@@ -838,6 +839,7 @@ export const en = {
   ...whatsappEn,
   ...waFirst25En,
   ...contactOutcomesEn,
+  ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
   ...fixes17En,
