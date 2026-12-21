@@ -6,10 +6,10 @@ import { tradeNameKey } from './trade.service';
 
 jest.setTimeout(60000);
 
-const SQL = readFileSync(join(__dirname, '..', '..', '..', 'prisma', 'migrations', '20270116000100_health_trades_and_cleanup', 'migration.sql'), 'utf8');
+const SQL = readFileSync(join(__dirname, '..', '..', '..', 'prisma', 'migrations', '20270116000300_health_trades_and_cleanup', 'migration.sql'), 'utf8');
 
 /** Owner, 21 Dec 2026: healthcare trades (data migration, so production and the testing server get them on deploy). */
-describe('healthcare trades migration (20270116000100)', () => {
+describe('healthcare trades migration (20270116000300)', () => {
   const prisma = new PrismaClient();
   const stamp = `${Date.now()}`;
   const seekerIds: string[] = [];

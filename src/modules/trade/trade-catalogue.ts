@@ -231,7 +231,7 @@ export const NEW_TRADES: CatalogueTrade[] = [
 
 /**
  * Healthcare trades added on 21 Dec 2026 (owner: hospitals, nursing homes and home-care agencies call for ward boys, lab and
- * scan staff, pharmacy staff and more). Shipped by migration 20270116000100_health_trades_and_cleanup; sortOrder 145 onwards.
+ * scan staff, pharmacy staff and more). Shipped by migration 20270116000300_health_trades_and_cleanup; sortOrder 145 onwards.
  */
 export const HEALTH_TRADES: CatalogueTrade[] = [
   // Health (21 Dec 2026: hospitals, nursing homes, home-care agencies)
