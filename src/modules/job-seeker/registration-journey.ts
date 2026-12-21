@@ -25,6 +25,8 @@ export type RegistrationStep = 'consent' | 'selfie' | 'payment' | 'id_check' | '
  * successful". The ₹499 is asked only when the agent sends the payment link by hand (a link without
  * the flag: the same pages, opening at the payment). Links without the flag (field agents, the
  * customer app, every link sent before this change) keep the old order with the payment inside.
+ * Owner, 21 Dec 2026: the payment link may go before consent and the selfie are done (both links side
+ * by side); it then opens at consent, then the selfie, then the ₹499 — consent always comes first.
  */
 export function linkTakesPayment(metadata: unknown): boolean {
   return !(metadata && typeof metadata === 'object' && (metadata as { registrationOnly?: unknown }).registrationOnly === true);

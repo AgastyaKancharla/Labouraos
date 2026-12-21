@@ -25,9 +25,11 @@ import '../_registration/registration.css';
  * CA08c-InProgress (ticks update live while he works through the link) and
  * CA08f-Active (every step green, 30 days running). Owner, 20 Dec 2026: two
  * links. "Send registration link" is free (consent → selfie → ID check);
- * "Send payment link" goes by hand once consent and the selfie are done, when a
- * job is found, and opens at the ₹499. Paid with the ID check open still shows
- * "Paid, waiting for ID". Polls every 5 s until the registration is complete.
+ * "Send payment link" goes by hand when a job is found and opens at the ₹499.
+ * Owner, 21 Dec 2026: both show side by side from the start, until he has paid;
+ * a payment link sent before consent and the selfie takes him through them
+ * first, then the ₹499. Paid with the ID check open still shows "Paid, waiting
+ * for ID". Polls every 5 s until the registration is complete.
  */
 const NEXT_STEP_LABEL: Record<JobSeekerStatus['nextStep'], MessageKey> = {
   consent: 'reg.status.step.consent',
@@ -45,6 +47,8 @@ export default function RegistrationProgress() {
   const status = useJobSeekerStatus(id);
   const [sent, setSent] = useState<{ expiresAt: string } | null>(null);
   const [paySent, setPaySent] = useState<{ expiresAt: string } | null>(null);
+  // Which link the agent sent last on this page: the line at the top says that one.
+  const [lastSentKind, setLastSentKind] = useState<'registration' | 'payment' | null>(null);
   const [preview, setPreview] = useState(false);
 
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
@@ -52,10 +56,12 @@ export default function RegistrationProgress() {
   const sendPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'payment' });
   const afterSend = (res: unknown) => {
     setSent(res as { expiresAt: string });
+    setLastSentKind('registration');
     void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
   };
   const afterPaySend = (res: unknown) => {
     setPaySent(res as { expiresAt: string });
+    setLastSentKind('payment');
     void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
   };
 
@@ -97,10 +103,10 @@ export default function RegistrationProgress() {
   ]
     .filter(Boolean)
     .join(' · ');
-  // Owner, 20 Dec 2026: the payment link can go once consent and the selfie are done (the ID check may still be open).
-  const reachedPayment = [steps.consent, steps.selfie].every((step) => step.state === 'done');
+  // Owner, 21 Dec 2026: the payment link can go from the start, beside the registration link, until he has paid.
+  const consentAndSelfieDone = [steps.consent, steps.selfie].every((step) => step.state === 'done');
   const paid = steps.payment.state === 'done';
-  const registered = reachedPayment && steps.idCheck.state === 'done';
+  const registered = consentAndSelfieDone && steps.idCheck.state === 'done';
   // The free registration link carries on at the first of consent, selfie and ID check not done.
   const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
   const paidWaitingForId = s.stage === 'paid_waiting_id';
@@ -122,6 +128,10 @@ export default function RegistrationProgress() {
           {paySent
             ? `✓ ${t('reg.status.paymentLinkSent', { phone: s.phone, until: formatDateTimeIST(paySent.expiresAt) })}`
             : t('reg.status.registeredNotPaid', { name: s.name })}
+        </div>
+      ) : paySent && lastSentKind === 'payment' ? (
+        <div className="ok" role="status">
+          ✓ {t('reg.status.paymentLinkSent', { phone: s.phone, until: formatDateTimeIST(paySent.expiresAt) })}
         </div>
       ) : linkLiveUntil ? (
         <div className="ok" role="status">
@@ -170,35 +180,50 @@ export default function RegistrationProgress() {
             </ButtonLink>
           ) : (
             <>
-              {!registered && (
-                <SendLinkButtons
-                  label={anySent ? t('reg.status.resendFrom', { step: t(NEXT_STEP_LABEL[registrationNext]) }) : t('reg.status.sendLink')}
-                  run={sendLink}
-                  onSent={afterSend}
-                  memoryKey={`registration:${s.id}`}
-                />
+              {/* Owner, 21 Dec 2026: "two links will be shown at the same time" — registration and payment side by side. */}
+              {(!registered || !paid) && (
+                <div className="reg-links" data-testid="reg-links">
+                  {!registered && (
+                    <div className="reg-links__one">
+                      <SendLinkButtons
+                        testId="send-registration-link"
+                        label={anySent ? t('reg.status.resendFrom', { step: t(NEXT_STEP_LABEL[registrationNext]) }) : t('reg.status.sendLink')}
+                        run={sendLink}
+                        onSent={afterSend}
+                        memoryKey={`registration:${s.id}`}
+                      />
+                    </div>
+                  )}
+                  {!paid && (
+                    <div className="reg-links__one">
+                      <SendLinkButtons testId="send-payment-link" label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
+                      <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
+                    </div>
+                  )}
+                </div>
               )}
-              {reachedPayment && !paid ? (
-                <>
-                  <SendLinkButtons label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
-                  <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
-                </>
-              ) : !paid ? (
-                <span className="muted" data-testid="payment-link-waiting">{t('reg.status.paymentLinkWaiting')}</span>
-              ) : null}
               <Button onClick={() => setPreview(true)}>{t(`reg.status.preview.${pronoun}`)}</Button>
             </>
           )}
         </div>
-        <p className="muted" style={{ marginTop: 10 }}>
-          {s.stage === 'active'
-            ? t('reg.status.activeNote', { name: s.name.split(/\s+/)[0], date: s.guaranteeEndsAt ? formatDateIST(s.guaranteeEndsAt) : '–' })
-            : reachedPayment && !paid
-              ? t('reg.status.paymentLinkNote', { name: s.name.split(/\s+/)[0] })
-              : anySent
-                ? t('reg.status.resendNote')
-                : t('reg.status.sendNoteFree')}
-        </p>
+        {s.stage === 'active' ? (
+          <p className="muted" style={{ marginTop: 10 }}>
+            {t('reg.status.activeNote', { name: s.name.split(/\s+/)[0], date: s.guaranteeEndsAt ? formatDateIST(s.guaranteeEndsAt) : '–' })}
+          </p>
+        ) : (
+          <>
+            {!registered && (
+              <p className="muted" style={{ marginTop: 10 }}>
+                {anySent ? t('reg.status.resendNote') : t('reg.status.sendNoteFree')}
+              </p>
+            )}
+            {!paid && (
+              <p className="muted" style={{ marginTop: registered ? 10 : 4 }} data-testid="payment-link-note">
+                {t('reg.status.paymentLinkNote', { name: s.name.split(/\s+/)[0] })}
+              </p>
+            )}
+          </>
+        )}
       </Card>
 
 

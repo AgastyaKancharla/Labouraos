@@ -16,14 +16,15 @@ type StepKey = 'consent' | 'selfie' | 'idCheck' | 'payment';
 
 /**
  * The step a person is on, on the link he has (owner, 20 Dec 2026): the free registration link
- * goes consent → selfie → ID check; a payment link opens at the ₹499; an older link with both
- * goes consent → selfie → ₹499 → ID check.
+ * goes consent → selfie → ID check; a payment link or an older link with both goes
+ * consent → selfie → ₹499 → ID check (owner, 21 Dec 2026: a payment link sent before consent and
+ * the selfie does them first; with both done it opens at the ₹499).
  */
 export function stepOnLink(s: Pick<JobSeekerStatus, 'steps' | 'latestLink'>): StepKey | null {
   const { steps } = s;
   const open = (k: StepKey) => steps[k].state !== 'done';
   const kind = s.latestLink?.kind ?? 'registration';
-  const order: StepKey[] = kind === 'payment' ? ['payment'] : kind === 'registration' ? ['consent', 'selfie', 'idCheck'] : ['consent', 'selfie', 'payment', 'idCheck'];
+  const order: StepKey[] = kind === 'registration' ? ['consent', 'selfie', 'idCheck'] : ['consent', 'selfie', 'payment', 'idCheck'];
   return order.find(open) ?? null;
 }
 

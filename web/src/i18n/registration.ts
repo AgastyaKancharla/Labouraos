@@ -178,7 +178,7 @@ export const registrationEn = {
   "reg.dots.notYet": "Not yet",
   "reg.dots.openedNotDone": "Opened, not finished",
   "reg.dots.onItNow": "He is on this step now",
-  "reg.dots.paymentByHand": "Payment link goes by hand when a job is found",
+  "reg.dots.paymentByHand": "Payment link goes by hand when a job is found. If consent and the selfie are not done, it does them first, then the ₹499",
   "reg.draft.restored": "Draft restored — you can carry on where the call stopped.",
   "reg.draft.discard": "Discard draft",
   "reg.dup.title": "This number is already registered",
