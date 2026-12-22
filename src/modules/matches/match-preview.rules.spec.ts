@@ -1,9 +1,12 @@
-import { bookable, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyNotFieldChecked, vacancyReadiness } from './match-preview.rules';
+import { makeTradeResolver } from '../trade/related-trades';
+import { assessFit, bookable, matchGroup, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyNotFieldChecked, vacancyReadiness } from './match-preview.rules';
 
 /** Matches tab (owner, 19 Dec 2026): preview fit and readiness labels. */
 describe('match preview rules', () => {
   const NOW = new Date('2026-12-19T08:00:00Z');
   const policy = { salaryDaysPerMonth: 26, adultMinimumAge: 18 };
+  const row = (name: string) => ({ name, alsoCalled: [], category: 'x' });
+  const trades = makeTradeResolver(['Cook', 'Home cook', 'Driver', 'Caretaker / nanny', 'Patient care attendant', 'Security guard'].map(row));
   const seeker = (over: Partial<PreviewSeeker> = {}): PreviewSeeker => ({
     id: 's', status: 'active', minSalary: 15_000_00, salaryPeriod: 'monthly', guaranteeFloorPaise: null,
     latitude: 12.9, longitude: 77.58, travelDistanceKm: 10, pincode: '560078', locality: 'JP Nagar',
@@ -17,8 +20,8 @@ describe('match preview rules', () => {
   });
 
   it('fits on trade, salary, distance and shift, and says why', () => {
-    const fit = previewFit(seeker(), vacancy(), policy, NOW)!;
-    expect(fit.why[0]).toBe('Same trade');
+    const fit = previewFit(seeker(), vacancy(), policy, NOW, trades)!;
+    expect(fit.why[0]).toBe('Same work');
     expect(fit.why).toContain('Salary fits');
     expect(fit.why).toContain('Day shift');
     expect(fit.distanceKm).toBeLessThan(3);
@@ -26,12 +29,12 @@ describe('match preview rules', () => {
   });
 
   it('does not fit another trade, a salary far below his ask, too far, the wrong shift, or a business that said no', () => {
-    expect(previewFit(seeker(), vacancy({ tradeSkill: 'Driver' }), policy, NOW)).toBeNull();
-    expect(previewFit(seeker(), vacancy({ salaryMaxPaise: 12_000_00, salaryMinPaise: 12_000_00 }), policy, NOW)).toBeNull();
-    expect(previewFit(seeker({ travelDistanceKm: 1 }), vacancy({ latitude: 13.1 }), policy, NOW)).toBeNull();
-    expect(previewFit(seeker({ shiftPreference: 'night' }), vacancy(), policy, NOW)).toBeNull();
-    expect(previewFit(seeker({ rejectedByBusinessIds: ['b'] }), vacancy(), policy, NOW)).toBeNull();
-    expect(previewFit(seeker({ dateOfBirth: new Date('2010-01-01') }), vacancy(), policy, NOW)).toBeNull();
+    expect(previewFit(seeker(), vacancy({ tradeSkill: 'Driver' }), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker(), vacancy({ salaryMaxPaise: 10_000_00, salaryMinPaise: 10_000_00 }), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ travelDistanceKm: 1 }), vacancy({ latitude: 13.1 }), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ shiftPreference: 'night' }), vacancy(), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ rejectedByBusinessIds: ['b'] }), vacancy(), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ dateOfBirth: new Date('2010-01-01') }), vacancy(), policy, NOW, trades)).toBeNull();
   });
 
   it('owner, 21 Dec 2026: a vacancy near a preferred work area fits and says which place; far from every place does not', () => {
@@ -39,22 +42,22 @@ describe('match preview rules', () => {
     // Home is ~7 km from the vacancy; his travel distance is 3 km.
     const far = { latitude: 12.97, longitude: 77.62, travelDistanceKm: 3 };
     const near = { latitude: 12.93, longitude: 77.55 };
-    expect(previewFit(seeker(far), vacancy(near), policy, NOW)).toBeNull();
-    const fit = previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy(near), policy, NOW)!;
+    expect(previewFit(seeker(far), vacancy(near), policy, NOW, trades)).toBeNull();
+    const fit = previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy(near), policy, NOW, trades)!;
     expect(fit.distanceFromArea).toBe('Banashankari');
     expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(preferred\)$/);
     expect(fit.distanceKm).toBeLessThan(1);
-    expect(previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy({ latitude: 13.3, longitude: 77.2 }), policy, NOW)).toBeNull();
+    expect(previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy({ latitude: 13.3, longitude: 77.2 }), policy, NOW, trades)).toBeNull();
     // An area with no centre never counts; no preferred areas is the old result (home, no area named).
-    expect(previewFit(seeker({ ...far, preferredAreas: [{ name: 'Unplaced', latitude: null, longitude: null }] }), vacancy(near), policy, NOW)).toBeNull();
-    expect(previewFit(seeker(), vacancy(), policy, NOW)!.distanceFromArea).toBeNull();
+    expect(previewFit(seeker({ ...far, preferredAreas: [{ name: 'Unplaced', latitude: null, longitude: null }] }), vacancy(near), policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker(), vacancy(), policy, NOW, trades)!.distanceFromArea).toBeNull();
   });
 
   it('a salary within 10% is a near miss; missing details are listed instead of hiding him', () => {
-    expect(previewFit(seeker(), vacancy({ salaryMaxPaise: 14_000_00 }), policy, NOW)!.salaryNearMiss).toBe(true);
-    const fit = previewFit(seeker({ latitude: null, longitude: null, pincode: null, locality: null, shiftPreference: null, dateOfBirth: null }), vacancy({ latitude: null }), policy, NOW)!;
+    expect(previewFit(seeker(), vacancy({ salaryMaxPaise: 14_000_00 }), policy, NOW, trades)!.salaryNearMiss).toBe(true);
+    const fit = previewFit(seeker({ latitude: null, longitude: null, pincode: null, locality: null, shiftPreference: null, dateOfBirth: null }), vacancy({ latitude: null }), policy, NOW, trades)!;
     expect(fit.missing).toEqual(['location', 'shift', 'date of birth']);
-    expect(previewFit(seeker({ latitude: null }), vacancy({ latitude: null }), policy, NOW)!.why).toContain('Same PIN code');
+    expect(previewFit(seeker({ latitude: null }), vacancy({ latitude: null }), policy, NOW, trades)!.why).toContain('Same PIN code');
   });
 
   it('readiness labels: every saved job seeker has one; only ready + ready is bookable', () => {
@@ -74,8 +77,39 @@ describe('match preview rules', () => {
     expect(vacancyNotFieldChecked(vacancy(), NOW)).toBe(false);
     expect(vacancyReadiness(vacancy({ business: { ...unchecked, firstHireRequired: false, firstHirePaidAt: null } }), NOW)).toBe('business_check_left');
     expect(vacancyReadiness(vacancy({ business: { ...unchecked, verificationStatus: 'rejected' } }), NOW)).toBe('business_check_left');
-    expect(bookable('ready', 'ready')).toBe(true);
-    expect(bookable('pay_and_id_left', 'ready')).toBe(false);
-    expect(bookable('ready', 'business_499_left')).toBe(false);
+    const clean = { tier: 'same' as const, ask: [] };
+    expect(bookable('ready', 'ready', clean)).toBe(true);
+    // Owner, 22 Dec 2026: related work or anything to ask first is never booked straight from the tab.
+    expect(bookable('ready', 'ready', { tier: 'related', ask: ['x'] })).toBe(false);
+    expect(bookable('ready', 'ready', { tier: 'same', ask: ['Salary gap ₹1,000'] })).toBe(false);
+    expect(bookable('pay_and_id_left', 'ready', clean)).toBe(false);
+    expect(bookable('ready', 'business_499_left', clean)).toBe(false);
+  });
+
+  it('owner, 22 Dec 2026: a nanny is shown for patient care with a question, and last while the experience is not recorded', () => {
+    const job = vacancy({ tradeSkill: 'Patient care attendant' });
+    const fit = previewFit(seeker({ trades: [{ trade: 'Caretaker / nanny', yearsExperience: 4 }] }), job, policy, NOW, trades)!;
+    expect(fit).toMatchObject({ tier: 'related', ask: ['Do you have experience caring for patients or elders?'], rankLast: false });
+    expect(matchGroup('ready', fit)).toBe('related');
+    expect(previewFit(seeker({ trades: [{ trade: 'Caretaker / nanny' }] }), job, policy, NOW, trades)!.rankLast).toBe(true);
+    // Another name for the same work is the same work.
+    expect(previewFit(seeker({ trades: [{ trade: 'Security' }] }), vacancy({ tradeSkill: 'Security guard' }), policy, NOW, trades)!.tier).toBe('same');
+  });
+
+  it('a pay gap, a little too far and a rotational shift are asked about; a big gap is refused with the reason', () => {
+    const gap = previewFit(seeker(), vacancy({ salaryMinPaise: 12_000_00, salaryMaxPaise: 12_000_00 }), policy, NOW, trades)!;
+    expect(gap).toMatchObject({ salaryGap: true, salaryGapPaise: 3_000_00, ask: ['Salary gap ₹3,000'] });
+    expect(matchGroup('ready', gap)).toBe('short');
+    expect(assessFit(seeker(), vacancy({ salaryMinPaise: 9_000_00, salaryMaxPaise: 9_000_00 }), policy, NOW, trades)).toEqual({ reason: 'salary' });
+    const far = previewFit(seeker({ travelDistanceKm: 3 }), vacancy({ latitude: 12.94 }), policy, NOW, trades)!;
+    expect(far.farAway).toBe(true);
+    expect(far.ask[0]).toMatch(/^A bit far: 4\.\d km, limit 3 km$/);
+    expect(previewFit(seeker({ shiftPreference: 'day' }), vacancy({ shift: 'rotational' }), policy, NOW, trades)!.ask).toEqual(['Rotational shift, is that OK?']);
+  });
+
+  it('work far away with stay is asked only of people who will move', () => {
+    const udupi = vacancy({ latitude: 13.34, longitude: 74.74, extras: ['accommodation'] });
+    expect(previewFit(seeker(), udupi, policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ willingToRelocate: true }), udupi, policy, NOW, trades)!.ask).toEqual(['Outstation with stay, will you move?']);
   });
 });

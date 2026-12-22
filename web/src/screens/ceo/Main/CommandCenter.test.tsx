@@ -26,6 +26,12 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       refundExposure: { owedNowPaise: 849900, owedNowCount: 2, atRiskPaise: 249500, totalPaise: 1099400 },
       payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, failedCount: 1 },
     },
+    'GET /matches/overview': {
+      openVacancies: 10, sameWork: { none: 6, oneOrTwo: 3, threeOrMore: 1 }, withRelated: { none: 2, oneOrTwo: 3, threeOrMore: 5 },
+      stuck: { ownerNotConfirmed: { vacancies: 3, oldestDays: 6 }, businessCheckOrPayment: { vacancies: 10, oldestDays: 4 } },
+      peopleWithoutVacancy: [{ trade: 'Security guard', people: 13 }], recruitFor: [{ trade: 'Waiter', openings: 7, people: 0 }],
+      askToRaise: { businesses: 2, gapFromPaise: 100000, gapToPaise: 500000 },
+    },
     'GET /ceo/command-center/pipeline': {
       jobSeekers: { registered: 412, stuckBeforePaying: 92, paid: 320, paidPercent: 78, offered: 96, accepted: 52, declined: 44, acceptedPercent: 54, joined: 40, joinedPercent: 77, closeToRefund: near(23, 1147700) },
       businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
@@ -468,5 +474,16 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
     mockApi(todayRoutes({ 'GET /attendance/live': apiError(500, 'Internal server error', 'req-88') }));
     renderCC();
     expect(await within(await screen.findByTestId('ceo-who')).findByText('Reference: req-88', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('Matching (owner, 22 Dec 2026): where vacancies and people are not meeting, each line opening its list', async () => {
+    mockApi(ccRoutes());
+    signInAs('ceo');
+    renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
+    expect(await screen.findByText('2 with nobody · 3 with 1–2 · 5 with 3 or more')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Stuck: owner not confirmed/ })).toHaveTextContent('3 · longest 6 days');
+    expect(screen.getByRole('link', { name: /People but no vacancy/ })).toHaveTextContent('Security guard 13');
+    expect(screen.getByRole('link', { name: /Recruit for/ })).toHaveTextContent('Waiter 0/7');
+    expect(screen.getByRole('link', { name: /raise the pay/ })).toHaveTextContent('2 businesses · gap ₹1,000 to ₹5,000');
   });
 });

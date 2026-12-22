@@ -90,7 +90,7 @@ describe('MatchingService', () => {
   const run = async (list = candidates, vacancyOverrides: Record<string, unknown> = {}, consentOnlyIds?: string[]) => {
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy(vacancyOverrides)) },
-      trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(list) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
       area: { findMany: jest.fn().mockResolvedValue(areaRows) },
@@ -210,7 +210,7 @@ describe('MatchingService', () => {
   it('does not match a vacancy whose trade is not in the active managed list', async () => {
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy({ tradeSkill: 'Barista' })) },
-      trade: { findFirst: jest.fn().mockResolvedValue(null) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findMany: jest.fn() },
       consent: { findMany: jest.fn() },
       placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
@@ -433,7 +433,7 @@ describe('MatchingService', () => {
     ]);
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy()) },
-      trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(candidates) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
       placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },

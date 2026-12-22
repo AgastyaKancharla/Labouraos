@@ -400,10 +400,10 @@ export class TradeService {
     subjectId: string,
   ): Promise<void> {
     if (subjectType === 'vacancy') {
-      await tx.vacancy.updateMany({
-        where: { id: subjectId, tradeSkill: { equals: typedName, mode: 'insensitive' } },
-        data: { tradeSkill: listedName },
-      });
+      const where = { id: subjectId, tradeSkill: { equals: typedName, mode: 'insensitive' as const } };
+      // The words typed are kept as the job title (when it has none), so everyone still reads "Sales Associate".
+      await tx.vacancy.updateMany({ where: { ...where, OR: [{ roleTitle: null }, { roleTitle: '' }] }, data: { roleTitle: typedName } });
+      await tx.vacancy.updateMany({ where, data: { tradeSkill: listedName } });
       return;
     }
     // He already has the listed trade too: keep both rows (one trade per name), matching treats them as one.

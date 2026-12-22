@@ -361,7 +361,9 @@ describe('Phase 4 Task 2: Vacancy Capture', () => {
       .get(`/vacancies/${indiranagarVacancyId}`)
       .set('Authorization', `Bearer ${callAgentToken}`);
     expect(caReadRes.status).toBe(200);
-    expect(caReadRes.body.tradeSkill).toBe('Sales Associate');
+    // Owner, 22 Dec 2026: another name for a listed trade is saved as that trade; the words typed stay as the job title.
+    expect(caReadRes.body.tradeSkill).toBe('Retail staff');
+    expect(caReadRes.body.roleTitle).toBe('Sales Associate');
 
     // 5. A Manager lists only his own teams' vacancies and unowned ones (AGENTS.md §7, rev 182):
     //    not while the agent is outside his tree, yes once the agent reports to him.

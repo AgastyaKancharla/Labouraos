@@ -28,7 +28,7 @@ const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
       [['Forum mall ticket counter'], ['Cashier / billing']],
       [['Manufacturing'], ['Machine operator']],
       [['Nurshing home helper', 'Nursing home helper'], ['Ward boy / aaya (GDA)']],
-      [['Associate manager HR and admin', 'HR manager'], ['HR']],
+      [['Associate manager HR and admin', 'Assoiciate manager HR and admin', 'HR manager'], ['HR']],
       [IT_GROUP, IT_GROUP],
     ] as Array<[string[], string[]]>
   ).flatMap(([aliases, targets]) => aliases.map((alias) => [norm(alias), targets] as const)),
@@ -143,6 +143,7 @@ oneWay('Housekeeping', 'Housekeeping supervisor', 'Have you supervised cleaning 
 
 group(['Retail staff', 'Cashier / billing', 'Store helper'], workQuestion);
 group(['Store helper', 'Helper / loader', 'Warehouse packer', 'Store keeper'], workQuestion);
+oneWay('Kitchen helper', 'Helper / loader', 'Will you do loading and lifting work?');
 oneWay('Retail staff', 'Store manager', 'Have you managed a shop before?', { years: 1 });
 
 group(['Driver', 'Goods auto / tempo driver', 'Ambulance driver'], 'Do you have a driving licence for this vehicle?');
@@ -150,7 +151,11 @@ oneWay('Driver', 'Heavy vehicle driver', 'Do you have a heavy vehicle (HMV) lice
 oneWay('Delivery rider', 'Driver', 'Do you have a car driving licence?');
 
 group(['Customer support', 'Telecaller', 'Back office / data entry', 'Receptionist / front office'], workQuestion);
-group(['Accountant', 'Hospital billing / insurance (TPA)', 'Cashier / billing'], workQuestion);
+oneWay('Cashier / billing', 'Accountant', 'Have you done accounts or Tally before?', { years: 1, inTrades: ['Accountant'] });
+oneWay('Accountant', 'Cashier / billing', 'Will you do cashier work?');
+oneWay('Accountant', 'Hospital billing / insurance (TPA)', 'Will you do hospital billing work?');
+oneWay('Hospital billing / insurance (TPA)', 'Accountant', 'Have you done accounts or Tally before?', { years: 1, inTrades: ['Accountant'] });
+group(['Hospital billing / insurance (TPA)', 'Cashier / billing'], workQuestion);
 
 group(['Electrician', 'AC technician', 'Facility maintenance technician', 'RO / appliance technician', 'CCTV / broadband technician'], workQuestion);
 group(['Plumber', 'Facility maintenance technician'], workQuestion);

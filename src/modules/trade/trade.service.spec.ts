@@ -10,7 +10,7 @@ describe('TradeService', () => {
     const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-1' });
     const upsert = jest.fn().mockResolvedValue({});
     const tx = {
-      trade: { findUnique: jest.fn().mockResolvedValue(null) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findUnique: jest.fn().mockResolvedValue(null) },
       vacancy: { findUnique: jest.fn().mockResolvedValue(null) },
       tradeSuggestion: { upsert: upsertSuggestion },
@@ -35,7 +35,7 @@ describe('TradeService', () => {
     const createTrade = jest.fn().mockResolvedValue(created);
     const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-9' });
     const tx = {
-      trade: { findUnique: jest.fn().mockResolvedValue(null), create: createTrade },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null), create: createTrade },
       jobSeeker: { findUnique: jest.fn().mockResolvedValue({ minSalary: 80000, maxSalary: 100000, salaryPeriod: 'daily' }), findMany: jest.fn().mockResolvedValue([]) },
       tradeSuggestion: { upsert: upsertSuggestion },
       tradeSuggestionSubject: { upsert: jest.fn().mockResolvedValue({}) },
