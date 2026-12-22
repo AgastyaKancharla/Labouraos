@@ -8,6 +8,8 @@ jest.mock('expo-secure-store', () => {
     getItemAsync: jest.fn(async (key: string) => data.get(key) ?? null),
     setItemAsync: jest.fn(async (key: string, value: string) => void data.set(key, value)),
     deleteItemAsync: jest.fn(async (key: string) => void data.delete(key)),
+    // Each test starts with an empty store: a form's draft is now saved when its screen closes (22 Dec 2026).
+    __clear: () => data.clear(),
   };
 });
 
