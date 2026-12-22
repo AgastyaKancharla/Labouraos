@@ -38,6 +38,7 @@ import { BusinessVerificationService } from '../business/business-verification.s
 import { BusinessOwnerPhotoService, OwnerPhotoState } from '../business/business-owner-photo.service';
 import { BusinessOwnerCheckService } from '../business/business-owner-check.service';
 import { publicPageLink, PublicPage } from '../../common/public-pages';
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { linkTargetPhone, maskedNumber, noCodeProofOn, separateNumberWarning, type ProofSubjectType } from '../../common/number-proof';
@@ -501,7 +502,7 @@ export class ConsentLinkService {
    * with both done it opens straight at the ₹499. An ID check still to do comes after the payment, as before.
    * Refused once he has paid, while his trade has no salary floor, and for someone under 18.
    */
-  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel; revokeOthers?: boolean } & LinkSendExtras = {}) {
+  async createPaymentLink(jobSeekerId: string, options: { sms?: boolean; channel?: LinkSendChannel; revokeOthers?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: { id: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
@@ -516,6 +517,30 @@ export class ConsentLinkService {
       throw new ConflictException({ message: 'He is under 18: registration stops before any payment.', reason: 'under_18' });
     }
     return this.createLink(seeker.id, { ...options, issuedTo: 'payment_link' });
+  }
+
+  /**
+   * Owner, 22 Dec 2026: Meta caps the template messages, so an agent can copy the person's link and paste it into the chat
+   * (after asking the person to send "Hi" on WhatsApp). Makes a fresh link, sends nothing, and returns the text to paste.
+   * kind 'registration' = the consent link; 'payment' = the payment link (same rules as sending it). A person marked "do not
+   * call" or a wrong number gets none. Audited. The earlier links keep working.
+   */
+  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment', staff: { id: string; role: string }) {
+    await this.refuseBlocked('job_seeker', jobSeekerId);
+    const extras = { sms: false, channel: 'whatsapp' as const, sentByStaffId: staff.id };
+    const created = kind === 'payment'
+      ? await this.createPaymentLink(jobSeekerId, extras)
+      : await this.createLink(jobSeekerId, { ...extras, registrationOnly: staff.role !== 'field_agent' });
+    const link = publicPageLink('registration', created.token);
+    await this.auditService.log({
+      actorId: staff.id,
+      action: 'job_seeker.link_copied',
+      entityType: 'job_seeker',
+      entityCode: jobSeekerId,
+      after: { kind },
+      reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('consent_link', { link }), expiresAt: created.expiresAt };
   }
 
   /**

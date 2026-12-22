@@ -1,5 +1,6 @@
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
@@ -196,6 +197,7 @@ export default function RegistrationProgress() {
                         onSent={afterSend}
                         memoryKey={`registration:${s.id}`}
                       />
+                      <CopyLinkButton jobSeekerId={s.id} kind="registration" testId="copy-registration-link" />
                       {/* Owner, 21 Dec 2026: "his WhatsApp is not on that number" — this one link, once, to another number of his. */}
                       <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                     </div>
@@ -203,6 +205,7 @@ export default function RegistrationProgress() {
                   {!paid && (
                     <div className="reg-links__one">
                       <SendLinkButtons testId="send-payment-link" label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
+                      <CopyLinkButton jobSeekerId={s.id} kind="payment" testId="copy-payment-link" />
                       <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="payment" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                       {/* Not the same thing: someone ELSE pays (CA08e), with his own code on his own number. */}
                       <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
