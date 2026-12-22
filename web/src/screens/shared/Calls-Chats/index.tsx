@@ -18,7 +18,7 @@ import { callsPage, KIND_LABEL, length, peopleQuery, type CallFilters, type Call
 
 type Days = 'today' | 'yesterday' | 'week' | 'pick';
 const DIRECTIONS: Array<[string, string]> = [['', 'All calls'], ['in', 'Incoming'], ['out', 'Outgoing'], ['missed', 'Missed']];
-const ANSWERED: Array<[string, string]> = [['', 'Answered or not'], ['yes', 'Answered'], ['no', 'Not answered']];
+const ANSWERED: Array<[string, string]> = [['', 'Yes and no'], ['yes', 'Answered'], ['no', 'Not answered']];
 const LENGTHS: Array<[string, string]> = [['', 'Any length'], ['under1', 'Under 1 minute'], ['1to3', '1 to 3 minutes'], ['over3', 'Over 3 minutes']];
 
 /**
