@@ -24,6 +24,7 @@ export function PersonRow({ item }: { item: WorkItem }) {
           {[item.trade, item.maskedPhone].filter(Boolean).join(' · ')}
           {locked && <span className="lb-ca-locked"> · {locked}</span>}
         </div>
+        {item.kind === 'missed_call' && <div className="sub">{t('ca.missed.askHi')}</div>}
       </div>
       <span className={`tag ${tag.tone}`}>{tag.text}</span>
     </Link>
