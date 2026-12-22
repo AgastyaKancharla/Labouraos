@@ -122,7 +122,7 @@ describe('MatchingService', () => {
     };
   });
 
-  describe('consent-only job seekers (owner, 21 Dec 2026): in the pool before they pay', () => {
+  describe('consent-only job seekers (owner, 22 Dec 2026): not matched until they pay', () => {
     const consentOnly = (id: string, overrides: Record<string, unknown> = {}) =>
       baseCandidate(id, { status: 'consented', paymentReceivedAt: null, guaranteeStartsAt: null, payments: [], ...overrides });
     const consents = (...ids: string[]) =>
@@ -131,21 +131,17 @@ describe('MatchingService', () => {
         { subjectId, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
       ]);
 
-    it('a consent-only person is matched without paying; a consented person who is not consent-only is not', async () => {
+    it('a consent-only person is not matched before paying, even when the policy lists him', async () => {
       candidates = [consentOnly('only'), consentOnly('other'), baseCandidate('active-one'), baseCandidate('paused', { status: 'paused' })];
       consentRows = consents('only', 'other', 'active-one', 'paused');
       const result = await run(candidates, {}, ['only']);
-      expect(result.matches.map(({ jobSeekerId }) => jobSeekerId).sort()).toEqual(['active-one', 'only']);
-      // He has no 30-day clock yet: nothing says he paid or counts down.
-      const only = result.matches.find((m) => m.jobSeekerId === 'only');
-      expect(only?.daysLeft ?? null).toBeNull();
-      expect(only?.priority).toBe(false);
+      expect(result.matches.map(({ jobSeekerId }) => jobSeekerId)).toEqual(['active-one']);
     });
 
-    it('asks the database for active people plus the consent-only ids; with no one consent-only the old filter is unchanged', async () => {
+    it('asks the database for active people only, whatever the policy lists', async () => {
       candidates = [baseCandidate('candidate-1')];
       await run(candidates, {}, ['only']);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ AND: [{ OR: [{ status: 'active' }, { id: { in: ['only'] } }] }, {}] });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
       await run(candidates, {}, []);
       expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
       await run(candidates);

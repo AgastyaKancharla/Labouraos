@@ -155,9 +155,12 @@ export class MatchingService {
     @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
-  /** Who is eligible besides `active`: consent-only people (no payment yet). The rule itself lives in RegistrationStepsPolicy. */
-  private async consentOnlyIds(onlyIds?: string[]): Promise<string[]> {
-    return this.registrationSteps ? this.registrationSteps.consentOnlyMatchableIds(onlyIds) : [];
+  /**
+   * Owner, 22 Dec 2026: a person who has not paid is not matched. Only `active` people (who have paid) are in the pool.
+   * The consent-only rule stays in RegistrationStepsPolicy for the Rs 99 registration step that comes next.
+   */
+  private async consentOnlyIds(_onlyIds?: string[]): Promise<string[]> {
+    return [];
   }
 
   /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
