@@ -89,7 +89,7 @@ export default function AgentDayOne() {
             )}
           </Card>
 
-          <Card title="Calls">
+          <Card title="Calls" aside={<Link to={`${to('Calls-Chats')}?${new URLSearchParams({ staff: staffId, days: 'pick', from: date, to: date })}`}>See each call</Link>}>
             <StatGrid>
               <StatTile label="Calls made" value={d.calls.made} tone="royal" />
               <StatTile label="Incoming taken" value={d.calls.taken} tone="cyan" />

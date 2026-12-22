@@ -701,6 +701,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
   },
 
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
+  'ContactHistoryController.person': {
+    reason: "ContactHistoryService.person opens a person only when the viewer's own people had to do with him (the CEO everyone, a Manager his tree, a Team Lead his own team, a call agent himself) or nobody has yet; anyone else is 404. Chat text and recordings follow the WhatsApp tab's and CallService.canListen's rules. Read-only, no rupee amount.",
+    test: 'modules/contact-history/contact-history.e2e.spec.ts',
+    proof: "// person: somebody another team deals with is 404 for a Team Lead and an agent",
+  },
   'StaffDayController.day': {
     reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
     test: 'modules/staff-day/staff-day.e2e.spec.ts',

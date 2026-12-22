@@ -56,6 +56,9 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   // 21 Dec 2026 (owner): the Call tab (dial pad and call log) for the CEO too.
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
+  // Calls and chats (owner, 22 Dec 2026): find anyone, registered or not, and read every call, chat and step in one timeline.
+  { id: 'Calls-Chats', path: 'calls-and-chats', title: 'screen.Calls-Chats' },
+  { id: 'Calls-Chats-Person', path: 'calls-and-chats/:ref', title: 'screen.Calls-Chats-Person' },
   { id: 'C-FieldOps', path: 'field-ops', title: 'screen.C-FieldOps' },
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },
@@ -166,6 +169,9 @@ export const managerScreens: readonly ScreenDef[] = [
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
+  // Calls and chats (owner, 22 Dec 2026): find anyone, registered or not, and read every call, chat and step in one timeline.
+  { id: 'Calls-Chats', path: 'calls-and-chats', title: 'screen.Calls-Chats' },
+  { id: 'Calls-Chats-Person', path: 'calls-and-chats/:ref', title: 'screen.Calls-Chats-Person' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
   { id: 'MG-Complaints', path: 'complaints', title: 'screen.MG-Complaints' },
@@ -240,6 +246,9 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
+  // Calls and chats (owner, 22 Dec 2026): find anyone, registered or not, and read every call, chat and step in one timeline.
+  { id: 'Calls-Chats', path: 'calls-and-chats', title: 'screen.Calls-Chats' },
+  { id: 'Calls-Chats-Person', path: 'calls-and-chats/:ref', title: 'screen.Calls-Chats-Person' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal; rev 194): the API keeps
   // them to "My team" or "Not assigned" (unowned in his city), masks phone numbers and leaves out every rupee.
   // 21 Dec 2026 (owner): the CEO, Manager and Team Lead register for an agent ("Who will handle this?").
@@ -377,6 +386,9 @@ export const callAgentScreens: readonly ScreenDef[] = [
   // No design file: the WhatsApp tab (Master Guide rev 202, 21 Nov).
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
+  // Calls and chats (owner, 22 Dec 2026): find anyone, registered or not, and read every call, chat and step in one timeline.
+  { id: 'Calls-Chats', path: 'calls-and-chats', title: 'screen.Calls-Chats' },
+  { id: 'Calls-Chats-Person', path: 'calls-and-chats/:ref', title: 'screen.Calls-Chats-Person' },
   // No design file: the console lists (Master Guide rev 210, "Call agent console lists, decided 23 Nov").
   // Tapping a row opens CA04-Profile (people/:id), which serves job seekers, businesses and partners.
   { id: 'CA-MyJobSeekers', path: 'my/job-seekers', title: 'screen.CA-MyJobSeekers' },

@@ -10,6 +10,8 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.overview',
       items: [
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
+        // Calls and chats (owner, 22 Dec 2026): who called, who took it, how long, and the chat, in one place.
+        { screen: 'Calls-Chats', label: 'screen.Calls-Chats', icon: 'chat', alsoActiveFor: ['Calls-Chats-Person'] },
         // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
         { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
         // Agent day (owner, 21 Dec 2026): pick an agent and a date, see everything he did.
@@ -102,6 +104,7 @@ export const managerSidebar: SidebarConfig = {
       label: 'navSection.overview',
       items: [
         { screen: 'MG-Home', label: 'nav.commandCenter', icon: 'commandCenter' },
+        { screen: 'Calls-Chats', label: 'screen.Calls-Chats', icon: 'chat', alsoActiveFor: ['Calls-Chats-Person'] },
         { screen: 'MG-Plan', label: 'nav.planVsActual', icon: 'planVsActual' },
         { screen: 'MG-Reports', label: 'nav.reports', icon: 'reports' },
       ],
@@ -189,6 +192,7 @@ export const teamLeadSidebar: SidebarConfig = {
       items: [
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
+        { screen: 'Calls-Chats', label: 'screen.Calls-Chats', icon: 'chat', alsoActiveFor: ['Calls-Chats-Person'] },
       ],
     },
     {
@@ -245,6 +249,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
+        { screen: 'Calls-Chats', label: 'screen.Calls-Chats', icon: 'chat', alsoActiveFor: ['Calls-Chats-Person'] },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
         // 9 Dec 2026: the reviews of his own calls; the badge counts new reviews and unread messages.

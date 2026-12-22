@@ -88,6 +88,7 @@ export default function PartnerDetail() {
         }
         actions={
           <>
+          <Link className="btn bs lb-btn" to={to('Calls-Chats-Person', { ref: `rf-${d.id}` })}>Calls and chats</Link>
           <AssignmentLine assignment={d.assignment} kind="referral" id={d.id} name={d.name} />
           {(role === 'ceo' || role === 'manager') && <BanButton subjectType="referral" subjectId={d.id} name={d.name} />}
           {teamLead ? null : d.paused ? (

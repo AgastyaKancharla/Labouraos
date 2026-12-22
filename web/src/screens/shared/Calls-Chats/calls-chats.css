@@ -1,0 +1,53 @@
+/* Calls and chats (owner, 22 Dec 2026): find anyone, then read everything in one place. Used on a phone first. */
+.cc-find { display: flex; gap: 8px; align-items: center; }
+.cc-find input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: var(--radius-lg); }
+.cc-find input:focus-visible { outline: none; border-color: var(--royal); box-shadow: var(--focus-ring); }
+.cc-find .btn { min-height: 48px; }
+.cc-hint { margin: 8px 0 0; font-size: 13px; color: var(--text-soft); }
+
+.cc-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.cc-filters label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
+.cc-filters select, .cc-filters input[type='date'] { min-height: 44px; padding: 0 10px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+
+.cc-list { list-style: none; margin: 0; padding: 0; }
+.cc-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.cc-row:last-child { border-bottom: 0; }
+.cc-dir { grid-row: span 2; align-self: start; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 700; background: var(--sky-bg); color: var(--royal); }
+.cc-dir.is-in { background: var(--good-bg); color: #12704d; }
+.cc-dir.is-missed, .cc-dir.is-no { background: var(--tomato-bg); color: var(--tomato); }
+.cc-who { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+a.cc-who { color: var(--royal); min-height: 24px; }
+a.cc-who:hover { text-decoration: underline; }
+.cc-meta { grid-column: 2 / -1; font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere; }
+.cc-when { font-size: 13px; color: var(--text-soft); text-align: right; white-space: nowrap; }
+.cc-play { grid-column: 2 / -1; }
+.cc-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; color: var(--text-soft); background: var(--panel-2); border-radius: var(--radius-pill); }
+
+.cc-person { display: grid; gap: 14px; }
+.cc-person__line { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--text-soft); }
+.cc-person__line strong { color: var(--text); }
+.cc-person__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-person__links .btn { min-height: 44px; }
+
+.cc-time { display: grid; gap: 10px; }
+.cc-day { margin: 14px 0 2px; font-size: 13px; font-weight: 700; color: var(--text-soft); text-align: center; }
+.cc-ev { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 12px; }
+.cc-ev__body { min-width: 0; padding-bottom: 4px; }
+.cc-ev__title { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.cc-ev__sub { margin-top: 2px; font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere; }
+.cc-ev__play { margin-top: 8px; }
+.cc-ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 700; background: var(--panel-2); color: var(--text-soft); }
+.cc-ico.is-good { background: var(--good-bg); color: #12704d; }
+.cc-ico.is-bad { background: var(--tomato-bg); color: var(--tomato); }
+.cc-ico.is-call { background: var(--sky-bg); color: var(--royal); }
+.cc-msg { max-width: min(560px, 86%); padding: 9px 13px; border-radius: 14px; background: var(--panel-2); justify-self: start; }
+.cc-msg.is-out { justify-self: end; background: var(--good-bg); }
+.cc-msg__who { font-size: 12px; font-weight: 600; color: var(--text-soft); }
+.cc-msg__text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-msg__bad { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--tomato); }
+.cc-more { display: grid; place-items: center; padding: 12px 0 2px; }
+
+@media (max-width: 560px) {
+  .cc-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .cc-filters select, .cc-filters input[type='date'] { width: 100%; min-width: 0; }
+}

@@ -81,6 +81,12 @@ export default function Search() {
               <ResultRow key={`${row.type}-${row.id}`} row={row} to={resultPath(portal, row)} appLabel={labels[row.type]?.[row.id]} />
             ))}
           </div>
+          {can('Calls-Chats') && (
+            <p>
+              {/* Owner, 22 Dec 2026: this search knows only saved records; people who only called or messaged are one tap away. */}
+              <Link to={`${screenPath(portal, 'Calls-Chats')}?q=${encodeURIComponent(q)}`}>Not here? Look in calls and chats too</Link>
+            </p>
+          )}
           {register.length > 0 && (
             <div className="card" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className="sub">{search.data.results.length ? t('ca.search.notRight') : t('ca.search.register')}</span>
