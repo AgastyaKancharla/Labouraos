@@ -91,6 +91,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'on',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'auto_messages',
+    label: 'Automatic messages',
+    description: 'On: the software sends reminders and replies by itself (missed-call replies, "registration stopped" and other steps-left reminders, "we tried to call you", scheduled follow-ups). Off: none of these go; a message an agent sends by pressing a button or typing in a chat, a receipt, an interview message and a verification code still go. Owner, 22 Dec 2026: Meta lets us start about 250 conversations a day.',
+    allowed: ['on', 'off'],
+    default: 'on',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));
