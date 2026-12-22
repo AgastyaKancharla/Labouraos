@@ -40,6 +40,8 @@ export interface RegistrationLocked {
   progress?: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
   /** false: the free registration link (owner, 20 Dec 2026) — three steps, no payment. Absent from older servers: true. */
   paymentOnLink?: boolean;
+  /** false: a consent-only call-centre link (owner, 21 Dec 2026): no selfie, no ID check. Absent from older servers: true. */
+  selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
 }
@@ -55,6 +57,8 @@ export interface RegistrationOpen {
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
   /** false: the free registration link (owner, 20 Dec 2026) — consent, selfie, ID check, no payment. */
   paymentOnLink?: boolean;
+  /** false: a consent-only call-centre link (owner, 21 Dec 2026): no selfie, no ID check. Absent from older servers: true. */
+  selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
   /** Consent items already given and not withdrawn: not asked again (17 Nov). */
@@ -478,7 +482,9 @@ export interface AgreementDetails {
   /** 1 Dec 2026: the ₹499 first hire (agreement 1.3 and later); null on earlier versions. */
   firstHire?: { feePaise: number; refundDays: number } | null;
   /** 25 Nov (rev 211–212): the owner's live photos taken so far; signing waits for both. */
-  ownerPhotos?: OwnerPhotoState;
+  /** null: a call-centre agreement link while the selfie/ID switch is off (owner, 21 Dec 2026): no owner photos before signing. */
+  ownerPhotos?: OwnerPhotoState | null;
+  ownerPhotosRequired?: boolean;
 }
 
 export type ShopPhotoKind = 'shop_board' | 'fssai_with_owner' | 'workspace';

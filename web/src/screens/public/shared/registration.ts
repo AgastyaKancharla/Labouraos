@@ -43,6 +43,16 @@ export function targetStep(data: Pick<RegistrationOpen, 'currentStep' | 'stopped
   return data.stopped === 'under_18' && !data.steps.payment ? 'consent' : data.currentStep;
 }
 
+/**
+ * How many steps his link shows (owner, 21 Dec 2026): all four, or three on the free link; with the selfie and
+ * ID check off, one (consent) or two (consent, then the ₹499 on a payment link).
+ */
+export function stepTotal(data: Pick<RegistrationOpen, 'paymentOnLink' | 'selfieIdRequired'>): 1 | 2 | 3 | 4 {
+  const payment = data.paymentOnLink !== false;
+  if (data.selfieIdRequired === false) return payment ? 2 : 1;
+  return payment ? 4 : 3;
+}
+
 export function useRegistrationToken(): string {
   return useParams<{ token: string }>().token ?? '';
 }

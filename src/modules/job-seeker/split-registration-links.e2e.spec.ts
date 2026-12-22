@@ -12,6 +12,8 @@ import { completeJobSeekerRegistration } from '../../test-support/job-seeker-reg
 import { withIssuedLinkToken } from '../../test-support/issued-link-token';
 import { jobSeekerTermsHash } from '../../test-support/terms-hash';
 import { JobSeekerFlowService } from './job-seeker-flow.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
+import { registrationStepsStub } from '../../test-support/registration-steps';
 
 /**
  * Owner, 20 Dec 2026: two links instead of one.
@@ -21,8 +23,12 @@ import { JobSeekerFlowService } from './job-seeker-flow.service';
  *   the selfie are done. Owner, 21 Dec 2026 (both links side by side): it may also go before them, and then opens
  *   at consent, then the selfie, then the ₹499 — consent always comes before any payment.
  * - A field agent's link keeps the payment inside ("don't touch the field agent application").
+ *
+ * Owner, 21 Dec 2026: with the CEO switch registration_selfie_id OFF (the default) call-centre links ask only for
+ * consent (consent-only-link.e2e.spec.ts). This file proves the OLD order still works behind the switch: the policy
+ * is stubbed to "selfie and ID check required" (the switch ON).
  */
-describe('Split registration and payment links (owner, 20 Dec 2026)', () => {
+describe('Split registration and payment links, selfie and ID check switched ON (owner, 20 Dec 2026)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let otp: OtpService;
@@ -38,7 +44,10 @@ describe('Split registration and payment links (owner, 20 Dec 2026)', () => {
 
   beforeAll(async () => {
     process.env.PUBLIC_APP_URL = 'https://app.laboura.in';
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RegistrationStepsPolicy)
+      .useValue(registrationStepsStub(true))
+      .compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.init();
     prisma = app.get(PrismaService);

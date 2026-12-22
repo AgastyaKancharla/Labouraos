@@ -102,4 +102,38 @@ describe('P02b-Paid', () => {
     expect(await screen.findByText('Your registration is successful')).toBeInTheDocument();
     expect(screen.queryByText('Paid — confirming.')).not.toBeInTheDocument();
   });
+
+  it('owner, 21 Dec 2026: with the selfie and ID check off, the free link ends with "Thank you", the payment link comes next', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: openStatus({ currentStep: 'complete', steps: { consent: true, selfie: false, idCheck: false, payment: false }, paymentOnLink: false, selfieIdRequired: false, registered: true }),
+    });
+    render();
+    expect(await screen.findByText("Thank you. You're registered.")).toBeInTheDocument();
+    expect(screen.getByText('Our team will send you the payment link on WhatsApp.')).toBeInTheDocument();
+    expect(screen.queryByText('Your registration is successful')).not.toBeInTheDocument();
+    expect(screen.queryByText(/selfie|ID check/i)).not.toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: the same thank-you when the link is reopened without the code', async () => {
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: { otpRequired: true, maskedPhone: '******0001', language: 'en', registrationComplete: false, paymentConfirmed: false, paymentOnLink: false, selfieIdRequired: false, registered: true },
+    });
+    render();
+    expect(await screen.findByText("Thank you. You're registered.")).toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: paid with no ID check: done with the date the 30 days end', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: openStatus({
+        currentStep: 'complete', steps: { consent: true, selfie: false, idCheck: false, payment: true }, selfieIdRequired: false, receiptToken: 'rt',
+        payment: { state: 'confirmed', amountPaise: 49900, upiReference: null, confirmedAt: '2026-11-09T05:50:00Z', guaranteeEndsAt: '2026-12-09T05:50:00Z', paymentId: 'pay-1' },
+      }),
+    });
+    render();
+    expect(await screen.findByText('Registration complete · ₹499 received')).toBeInTheDocument();
+    expect(screen.getByText('9 Dec')).toBeInTheDocument();
+    expect(screen.queryByText(/ID check is left/)).not.toBeInTheDocument();
+  });
 });

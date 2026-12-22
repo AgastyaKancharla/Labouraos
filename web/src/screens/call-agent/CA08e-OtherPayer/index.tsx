@@ -38,7 +38,8 @@ export default function OtherPayer() {
   const first = s?.name.split(/\s+/)[0] ?? '';
   const minutes = s?.paymentOnlyLinkMinutes ?? 15;
   // Rev 211: Consent → Selfie → Payment → ID check — someone else can pay once consent and selfie are done.
-  const reached = s ? [s.steps.consent, s.steps.selfie].every((step) => step.state === 'done') : true;
+  // Owner, 21 Dec 2026: on a consent-only link the selfie is not asked, so consent alone is enough.
+  const reached = s ? [s.steps.consent, ...(s.selfieIdRequired === false ? [] : [s.steps.selfie])].every((step) => step.state === 'done') : true;
 
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the toast says which carried it.
   const send = (channel: SendChannel) =>

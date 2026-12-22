@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
@@ -68,7 +69,11 @@ type Range = { start: Date; end: Date };
  */
 @Injectable()
 export class CallScorecardMetricsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** Owner, 21 Dec 2026 (Q2): consent-only job seekers count as onboarded at consent. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
+  ) {}
 
   async compute(agentIds: string[], range: Range, ctx: MetricsContext): Promise<Map<string, RawCallMetrics>> {
     const out = new Map<string, RawCallMetrics>(agentIds.map((id) => [id, emptyRaw()]));
@@ -170,10 +175,18 @@ export class CallScorecardMetricsService {
         byJs.set(c.subjectId, m);
       }
       const done: string[] = [];
+      // Owner, 21 Dec 2026: on a consent-only link (switch off, latest link a call-centre link) consent is the whole registration.
+      const required = this.registrationSteps ? await this.registrationSteps.requiredForSeekers(candidates.map((c) => c.id)) : new Map<string, boolean>();
       for (const js of candidates) {
+        const m = byJs.get(js.id);
+        if (required.get(js.id) === false) {
+          if (!m || !JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.every((p) => m.has(p))) continue;
+          const lastConsent = Math.max(...m.values());
+          if (lastConsent >= range.start.getTime() && lastConsent < range.end.getTime()) done.push(js.id);
+          continue;
+        }
         const selfie = js.photoTakenAt ?? (js.photoStoragePath ? js.updatedAt : null);
         const idAt = js.identityVerifications[0]?.verifiedAt;
-        const m = byJs.get(js.id);
         if (!selfie || !idAt || !m || !JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.every((p) => m.has(p))) continue;
         const last = Math.max(selfie.getTime(), idAt.getTime(), ...m.values());
         if (last >= range.start.getTime() && last < range.end.getTime()) done.push(js.id);

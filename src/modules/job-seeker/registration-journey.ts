@@ -33,6 +33,18 @@ export function linkTakesPayment(metadata: unknown): boolean {
 }
 
 /**
+ * Owner, 21 Dec 2026: a link sent from the call centre is the free registration link
+ * (`registrationOnly`) or the payment link sent by hand (`issuedTo: 'payment_link'`). Only these
+ * become consent-only while the switch `registration_selfie_id` is off. Field agents' "full" links,
+ * customer-app links and every older link are not call-centre links and keep the old steps.
+ */
+export function isCallCentreLink(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== 'object') return false;
+  const m = metadata as { registrationOnly?: unknown; issuedTo?: unknown };
+  return m.registrationOnly === true || m.issuedTo === 'payment_link';
+}
+
+/**
  * not_started – terms not accepted yet; pending – UPI request made, no money;
  * confirming – he says he paid (UPI reference hint) but the bank has not shown
  * it yet (a screenshot is never proof); failed – the last try failed;
@@ -108,6 +120,11 @@ export interface JourneyInput {
   anyVerifiedCheck?: boolean;
   /** false: a registration-only link (owner, 20 Dec 2026): no payment step. Default true. */
   paymentOnLink?: boolean;
+  /**
+   * false: a call-centre link while the CEO switch registration_selfie_id is off (owner, 21 Dec 2026): consent only —
+   * no selfie, no ID check. Default true (field agents' links, the customer app, every older link).
+   */
+  selfieIdRequired?: boolean;
 }
 
 export interface JourneyStatus {
@@ -120,7 +137,9 @@ export interface JourneyStatus {
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
   /** false on a registration-only link: the page shows three steps and no payment (owner, 20 Dec 2026). */
   paymentOnLink: boolean;
-  /** Consent, selfie and ID check are done: registered, paid or not. */
+  /** false: this link asks only for consent (and the ₹499 on a payment link); no selfie, no ID check. */
+  selfieIdRequired: boolean;
+  /** Consent, selfie and ID check are done: registered, paid or not. (Consent only: consent is done.) */
   registered: boolean;
   /** Consent items already given under the current notice version and not withdrawn: the consent page does not ask them again (17 Nov). An item given under an older notice is asked again. */
   consentGiven: string[];
@@ -169,16 +188,22 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
   const paid = Boolean(seeker.paymentReceivedAt) || Boolean(payment && SUCCEEDED.includes(payment.status));
 
   const paymentOnLink = input.paymentOnLink !== false;
+  const selfieIdRequired = input.selfieIdRequired !== false;
   // Rev 211: Consent → Selfie → Payment → ID check. A registration-only link (20 Dec 2026): Consent → Selfie → ID check.
+  // Consent only (21 Dec 2026): Consent → (₹499 on a payment link) → done.
   const currentStep: RegistrationStep = !consent
     ? 'consent'
-    : !selfie
-      ? 'selfie'
-      : paymentOnLink && !paid
+    : !selfieIdRequired
+      ? paymentOnLink && !paid
         ? 'payment'
-        : !idCheck
-          ? 'id_check'
-          : 'complete';
+        : 'complete'
+      : !selfie
+        ? 'selfie'
+        : paymentOnLink && !paid
+          ? 'payment'
+          : !idCheck
+            ? 'id_check'
+            : 'complete';
 
   // A lifted under-18 stop (isAdult false, no longer standing) needs a new ID check: 'failed'.
   const lastResult: JourneyStatus['idCheck']['lastResult'] = input.under18Stop
@@ -204,7 +229,8 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
 
   const confirmedAt = seeker.paymentReceivedAt ?? payment?.confirmedAt ?? null;
   // The 30 days run from guaranteeStartsAt only (paid AND ID passed), never from the payment alone.
-  const guaranteeStartsAt = paid && idCheck ? seeker.guaranteeStartsAt ?? null : null;
+  // Consent only: no ID check, so the 30 days run from the payment (set when it was confirmed).
+  const guaranteeStartsAt = paid && (idCheck || !selfieIdRequired) ? seeker.guaranteeStartsAt ?? null : null;
   return {
     otpRequired: false,
     maskedPhone: maskPublicPhone(seeker.phone),
@@ -214,7 +240,8 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
     currentStep,
     steps: { consent, selfie, idCheck, payment: paid },
     paymentOnLink,
-    registered: consent && selfie && idCheck,
+    selfieIdRequired,
+    registered: selfieIdRequired ? consent && selfie && idCheck : consent,
     consentGiven: [...new Set(input.grantedUnderCurrentNotice ?? input.grantedPurposes)],
     idCheck: {
       waitingForTeamLead: lastResult === 'pending',
@@ -223,7 +250,7 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
       anotherIdRequested: partlyVerified && Boolean(verification?.anotherIdRequestedAt),
     },
     stopped: seeker.isUnder18ByDateOfBirth || input.under18Stop ? 'under_18' : null,
-    paidWaitingForId: paid && !idCheck,
+    paidWaitingForId: selfieIdRequired && paid && !idCheck,
     waitingForTrade: seeker.guaranteeFloorPaise === null,
     termsAcceptedAt: seeker.termsAcceptedAt,
     payment: {

@@ -13,6 +13,7 @@ describe('MatchingService', () => {
   let policy: Record<string, unknown>;
   let businessVerified: boolean;
   let areaRows: Array<Record<string, unknown>> = [];
+  let lastFindMany: jest.Mock;
 
   const baseCandidate = (id: string, overrides: Record<string, unknown> = {}) => ({
     id,
@@ -86,7 +87,7 @@ describe('MatchingService', () => {
     ...overrides,
   });
 
-  const run = async (list = candidates, vacancyOverrides: Record<string, unknown> = {}) => {
+  const run = async (list = candidates, vacancyOverrides: Record<string, unknown> = {}, consentOnlyIds?: string[]) => {
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy(vacancyOverrides)) },
       trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
@@ -97,7 +98,9 @@ describe('MatchingService', () => {
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
     const clock = { now: () => now } as ConsentClock;
-    return new MatchingService(prisma, pricing, clock).match('vacancy-id', { page: 1 });
+    const steps = consentOnlyIds ? { consentOnlyMatchableIds: jest.fn(async () => consentOnlyIds) } : undefined;
+    lastFindMany = (prisma.jobSeeker.findMany as jest.Mock);
+    return new MatchingService(prisma, pricing, clock, undefined, steps as never).match('vacancy-id', { page: 1 });
   };
 
   beforeEach(() => {
@@ -117,6 +120,49 @@ describe('MatchingService', () => {
       maxHits: 3,
       adultMinimumAge: 18,
     };
+  });
+
+  describe('consent-only job seekers (owner, 21 Dec 2026): in the pool before they pay', () => {
+    const consentOnly = (id: string, overrides: Record<string, unknown> = {}) =>
+      baseCandidate(id, { status: 'consented', paymentReceivedAt: null, guaranteeStartsAt: null, payments: [], ...overrides });
+    const consents = (...ids: string[]) =>
+      ids.flatMap((subjectId) => [
+        { subjectId, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
+        { subjectId, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
+      ]);
+
+    it('a consent-only person is matched without paying; a consented person who is not consent-only is not', async () => {
+      candidates = [consentOnly('only'), consentOnly('other'), baseCandidate('active-one'), baseCandidate('paused', { status: 'paused' })];
+      consentRows = consents('only', 'other', 'active-one', 'paused');
+      const result = await run(candidates, {}, ['only']);
+      expect(result.matches.map(({ jobSeekerId }) => jobSeekerId).sort()).toEqual(['active-one', 'only']);
+      // He has no 30-day clock yet: nothing says he paid or counts down.
+      const only = result.matches.find((m) => m.jobSeekerId === 'only');
+      expect(only?.daysLeft ?? null).toBeNull();
+      expect(only?.priority).toBe(false);
+    });
+
+    it('asks the database for active people plus the consent-only ids; with no one consent-only the old filter is unchanged', async () => {
+      candidates = [baseCandidate('candidate-1')];
+      await run(candidates, {}, ['only']);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ AND: [{ OR: [{ status: 'active' }, { id: { in: ['only'] } }] }, {}] });
+      await run(candidates, {}, []);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      await run(candidates);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+    });
+
+    it('without the policy a consented person is never matched (customer app and old specs unchanged)', async () => {
+      candidates = [consentOnly('only')];
+      consentRows = consents('only');
+      expect((await run(candidates)).matches).toHaveLength(0);
+    });
+
+    it('a person who moved on (placed, paused) is not matched even if his id is listed', async () => {
+      candidates = [consentOnly('only', { status: 'placed' })];
+      consentRows = consents('only');
+      expect((await run(candidates, {}, ['only'])).matches).toHaveLength(0);
+    });
   });
 
   it('enforces active status, current job_matching and profile_sharing consent, and no live offer', async () => {

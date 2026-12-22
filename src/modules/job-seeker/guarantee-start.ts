@@ -48,12 +48,31 @@ export function guaranteeStartFor(paidAt: Date, idAt: Date): Date {
   return paidAt.getTime() >= idAt.getTime() ? paidAt : idAt;
 }
 
-/** The status a ₹499 that just arrived gives him, and his start (null while waiting for the ID). */
+/** A standing under-18 stop from a signed Aadhaar QR (sticky until a Manager or the CEO lifts it, rev 154). */
+export async function hasUnder18Stop(db: Db, jobSeekerId: string): Promise<boolean> {
+  const stop = await db.identityVerification.findFirst({
+    where: { jobSeekerId, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null },
+    select: { id: true },
+  });
+  return Boolean(stop);
+}
+
+/**
+ * The status a ₹499 that just arrived gives him, and his start (null while waiting for the ID).
+ * Owner, 21 Dec 2026: on a consent-only link (`idRequired: false`) there is no ID check, so paying makes him
+ * active and his 30 days start from the day the payment was confirmed. A standing under-18 stop still
+ * keeps him at paid_waiting_id (the refund case).
+ */
 export async function statusAfterPayment(
   db: Db,
   jobSeekerId: string,
   confirmedAt: Date,
+  options: { idRequired?: boolean } = {},
 ): Promise<{ status: 'active' | typeof PAID_WAITING_ID; guaranteeStartsAt: Date | null }> {
+  if (options.idRequired === false) {
+    if (await hasUnder18Stop(db, jobSeekerId)) return { status: PAID_WAITING_ID, guaranteeStartsAt: null };
+    return { status: 'active', guaranteeStartsAt: confirmedAt };
+  }
   const idAt = await idPassedAt(db, jobSeekerId);
   if (!idAt) return { status: PAID_WAITING_ID, guaranteeStartsAt: null };
   return { status: 'active', guaranteeStartsAt: guaranteeStartFor(confirmedAt, idAt) };
@@ -108,6 +127,50 @@ export async function startGuaranteeIfReady(
     toStatus: 'active',
     changedByStaffId: actorId,
     reason: GUARANTEE_STARTED_REASON,
+    changedAt: now,
+  });
+  return { started: true, guaranteeStartsAt: startsAt, jobSeeker: { ...seeker, status: 'active' } };
+}
+
+export const GUARANTEE_STARTED_NO_ID_REASON = 'guarantee_started_id_not_required';
+
+/**
+ * Owner, 21 Dec 2026: the selfie and ID check are off for call-centre links, so a job seeker already
+ * "paid, waiting for ID" is released: active, and his 30 days start from the day he PAID (the confirmed
+ * payment time), not from the release. Same lock and guard as startGuaranteeIfReady. The caller decides who
+ * may be released (under-18 stop, suspect flag, forged-ID ban and open ban reviews are skipped there).
+ * A person without paymentReceivedAt is never released.
+ */
+export async function startGuaranteeWithoutId(
+  tx: StartDb,
+  jobSeekerId: string,
+  actorId: string | null,
+  now: Date,
+): Promise<GuaranteeStartResult> {
+  if (tx.$queryRaw) {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "JobSeeker" WHERE "id" = ${jobSeekerId} FOR UPDATE`);
+  }
+  const seeker = await tx.jobSeeker.findUnique({
+    where: { id: jobSeekerId },
+    select: { id: true, code: true, name: true, city: true, status: true, paymentReceivedAt: true, guaranteeStartsAt: true },
+  });
+  if (!seeker || seeker.status !== PAID_WAITING_ID || !seeker.paymentReceivedAt || seeker.guaranteeStartsAt) {
+    return { started: false, guaranteeStartsAt: seeker?.guaranteeStartsAt ?? null, jobSeeker: seeker };
+  }
+  if (await hasUnder18Stop(tx, jobSeekerId)) return { started: false, guaranteeStartsAt: null, jobSeeker: seeker };
+  const startsAt = seeker.paymentReceivedAt;
+  const changed = await tx.jobSeeker.updateMany({
+    where: { id: jobSeekerId, status: PAID_WAITING_ID, guaranteeStartsAt: null },
+    data: { status: 'active', guaranteeStartsAt: startsAt },
+  });
+  if (changed.count !== 1) return { started: false, guaranteeStartsAt: null, jobSeeker: seeker };
+  await recordStatusChange(tx as Prisma.TransactionClient, {
+    subjectType: 'job_seeker',
+    subjectId: jobSeekerId,
+    fromStatus: PAID_WAITING_ID,
+    toStatus: 'active',
+    changedByStaffId: actorId,
+    reason: GUARANTEE_STARTED_NO_ID_REASON,
     changedAt: now,
   });
   return { started: true, guaranteeStartsAt: startsAt, jobSeeker: { ...seeker, status: 'active' } };
