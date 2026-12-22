@@ -13,6 +13,11 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+// Drafts are saved when a form's screen closes, so the store is emptied before every test; one test's draft must not open the next one.
+beforeEach(() => {
+  (require('expo-secure-store') as { __clear: () => void }).__clear();
+});
+
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
   requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })),
