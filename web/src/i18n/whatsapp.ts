@@ -172,7 +172,7 @@ export const whatsappEn = {
   'wa.sendOnWhatsApp': 'Send on WhatsApp',
   'wa.sentOnWhatsApp': 'Sent on WhatsApp',
   'wa.sentBySms': 'WhatsApp did not take it, so it went by SMS',
-  'wa.notSent': 'Neither WhatsApp nor SMS took it. Try again.',
+  'wa.notSent': 'Not sent. A link goes only to a person who wrote to us in the last 24 hours: ask them to message us first, or call them.',
   'wa.partnerLink': 'Partner\'s share link and QR',
   'wa.partnerLinkNote': 'People who open it leave their number; their lead comes to the call team with "referred by" {code}.',
   'wa.copyLink': 'Copy link',
