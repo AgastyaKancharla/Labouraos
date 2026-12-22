@@ -47,6 +47,9 @@ describe('One details message: the wording', () => {
     expect(turn.replies).toHaveLength(1);
     expect(turn.replies[0].buttons).toBeUndefined();
     expect(turn.replies[0].text).toBe(render(stackWords(BOT_WORDS.introJob, numberedList(BOT_WORDS.sendTogether, JOB.map((i) => (BOT_ITEMS.job as Record<string, { kn: string; en: string }>)[i])))));
+    // One list, so no "a few quick questions", and an empty line under the welcome.
+    expect(turn.replies[0].text).not.toMatch(/quick questions|ಚಿಕ್ಕ ಪ್ರಶ್ನೆ/);
+    expect(turn.replies[0].text).toContain('We will help you find a job.\n\nPlease send these in one message:\n1. Name');
     expect(turn.replies[0].text).toContain('Please send these in one message:\n1. Name\n2. Which work you want\n3. Age\n4. Area you stay in\n5. Area you want to work in\n6. When you can start');
   });
 

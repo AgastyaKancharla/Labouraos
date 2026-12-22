@@ -251,9 +251,15 @@ export function numberedList(heading: Words, items: readonly Words[]): Words {
   return { kn: `${heading.kn}\n${list('kn')}`, en: `${heading.en}\n${list('en')}` };
 }
 
-/** Lines of one message, one under the other. */
+/** The opening lines say "a few quick questions": true when the bot asks one by one, wrong above the one list. */
+const FEW_QUESTIONS: Words = { kn: ' ಕೆಲವು ಚಿಕ್ಕ ಪ್ರಶ್ನೆ ಕೇಳ್ತೀವಿ.', en: ' A few quick questions.' };
+
+/** The opening line over the one list, with an empty line between them (owner, 22 Dec 2026: clean, spaced messages). */
 export function stackWords(first: Words, second: Words): Words {
-  return { kn: `${first.kn}\n${second.kn}`, en: `${first.en}\n${second.en}` };
+  return {
+    kn: `${first.kn.replace(FEW_QUESTIONS.kn, '')}\n\n${second.kn}`,
+    en: `${first.en.replace(FEW_QUESTIONS.en, '')}\n\n${second.en}`,
+  };
 }
 
 export const BOT_BUTTONS = {
