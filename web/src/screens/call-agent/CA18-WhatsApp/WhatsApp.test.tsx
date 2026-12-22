@@ -429,6 +429,41 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
   });
 });
 
+describe('22 Dec 2026: next steps beside a linked chat', () => {
+  it.each([['ceo', 'ceo'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const)('%s: a job seeker chat opens the consent and payment links beside it', async (role, portal) => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ person: { type: 'job_seeker', id: 'js1', code: 'JS-00001', name: 'Ravi' } }),
+      'GET /whatsapp/overview': { waiting: 0, agents: [] },
+    });
+    signInAs(role);
+    renderScreen(<WhatsAppTab />, { portal, path: `/${portal}/whatsapp?c=w1`, route: `/${portal}/whatsapp`, now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Consent and payment links' }));
+    expect(await screen.findByTestId('profile-send-first-payment-link')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-copy-registration-link')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add vacancy' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
+  });
+
+  it('the CEO adds a vacancy beside a business chat: that business is filled in and he picks the agent', async () => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row({ subjectType: 'business', subjectCode: 'BZ-00003', name: 'Hotel Sagar' })] },
+      'GET /whatsapp/conversations/w1': thread({ name: 'Hotel Sagar', person: { type: 'business', id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar' } }),
+      'GET /whatsapp/overview': { waiting: 0, agents: [] },
+      'GET /register-for-agent/agents': { rows: [{ id: 'a1', code: 'E1', name: 'Asha', role: 'call_agent' }] },
+      'GET /screens/call-registration/businesses': [{ id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar', locality: 'JP Nagar', verificationStatus: 'verified', canShowCandidates: true, contactName: null, contactRole: null, branches: [] }],
+      'GET /businesses/bz3/shifts': [],
+      'GET /trades': [],
+    });
+    signInAs('ceo');
+    renderScreen(<WhatsAppTab />, { portal: 'ceo', path: '/ceo/whatsapp?c=w1', route: '/ceo/whatsapp', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add vacancy' }));
+    expect(await screen.findByText(/Hotel Sagar · JP Nagar/)).toBeInTheDocument();
+    expect(screen.getByTestId('handled-by')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
+  });
+});
+
 describe('C2-25: chat dates and waiting time (CEO check 5 Dec 2026)', () => {
   it('an older message shows its date; the wait counts from the last unanswered message', async () => {
     const { chatTime, waitedText } = await import('./index');

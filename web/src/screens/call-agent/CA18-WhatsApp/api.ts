@@ -279,6 +279,8 @@ export function useConversationAction<TBody, TResult = unknown>(id: string | nul
     mutationFn: (body: TBody) => api.post<TResult>(`/whatsapp/conversations/${encodeURIComponent(id ?? '')}/${action}`, body ?? {}),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['whatsapp'] });
+      // An answer clears the chat's unread number: the menu's number follows at once.
+      void client.invalidateQueries({ queryKey: ['nav-badge', 'whatsapp-waiting'] });
     },
   });
 }

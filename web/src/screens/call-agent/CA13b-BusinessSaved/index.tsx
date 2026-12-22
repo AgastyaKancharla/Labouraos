@@ -18,7 +18,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome, useScreenPath } from '../../../portals/PortalContext';
 import { qk, useScriptTerms, type BusinessStatus } from '../_registration/api';
 import { AgentScriptBox } from '../_registration/AgentScriptBox';
 import { CONTACT_ROLES } from '../_registration/options';
@@ -36,6 +36,7 @@ export default function BusinessSaved() {
   const t = useT();
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
+  const home = usePortalHome();
   const [params] = useSearchParams();
   const id = params.get('id') ?? '';
   const justSent = params.get('sent') === '1';
@@ -76,7 +77,7 @@ export default function BusinessSaved() {
         {/* Owner, 20 Dec 2026: one list with the owner's dots (link, sign, proofs, vacancies, payment), and the sends under it. */}
         <OnboardingSteps businessId={b.id} name={b.name} code={b.code} onPreviewAgreement={() => setPreview(true)} household={b.household === true} />
         <div className="reg-actions" style={{ marginTop: 14 }}>
-          <ButtonLink to={to('CA03-Home')}>{t('reg.backHome')}</ButtonLink>
+          <ButtonLink to={home}>{t('reg.backHome')}</ButtonLink>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
           {b.paused ? t('reg.biz.paused') : t('reg.biz.noCandidates')}

@@ -16,6 +16,7 @@ import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { useRecordsPortal } from '../_kit/records';
 import { AssignmentLine, type Assignment } from '../_kit/assign';
+import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
 import { StuckBox } from '../../shared/StuckBox';
 import { ProfileHero } from '../_kit/photos';
 import { ActionButton, CorrectNameButton } from '../_kit/actions';
@@ -252,6 +253,8 @@ export default function JobSeekerDetail() {
             <>
               {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
               <StuckBox kind="job_seeker" id={d.id} />
+              {/* Owner, 22 Dec 2026: the consent and payment links, to send or copy, on the seniors' profile page too. */}
+              {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <ProfileLinkButtons jobSeekerId={d.id} paid={Boolean(d.registration.paymentAt) || Boolean(g.paidWaitingForId)} />}
               {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
                 <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
               )}

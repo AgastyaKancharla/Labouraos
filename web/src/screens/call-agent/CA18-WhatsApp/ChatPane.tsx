@@ -471,6 +471,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             </button>
           </>
         )}
+        {/* Owner, 22 Dec 2026: a known person's chat has the next steps beside it — a business's vacancy, a job seeker's links. */}
+        {c.person?.type === 'business' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'vacancy' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'vacancy'} onClick={() => registerPanel.open('vacancy')}>
+            {t('wa.addVacancy')}
+          </button>
+        )}
+        {c.person?.type === 'job_seeker' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'links' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'links'} onClick={() => registerPanel.open('links')}>
+            {t('wa.sendLinks')}
+          </button>
+        )}
         <button type="button" className={`wa-actions-btn wa-search-btn${searchOpen ? ' on' : ''}`} aria-label={t('wa.search.open')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
           <span aria-hidden="true">🔍</span>
         </button>

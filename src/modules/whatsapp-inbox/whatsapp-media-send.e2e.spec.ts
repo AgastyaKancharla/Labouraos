@@ -278,7 +278,7 @@ describe('WhatsApp inbox: agents send photos, voice notes and files (18 Dec 2026
     }
   });
 
-  it('who may send: the chat\'s agent and seniors who see it (the chat stays with the agent, its unread stays); nobody else', async () => {
+  it('who may send: the chat\'s agent and seniors who see it (the chat stays with the agent; its unread number goes); nobody else', async () => {
     const chat = await newChat();
     await prisma.whatsAppConversation.update({ where: { id: chat.id }, data: { unreadCount: 2 } });
     // WhatsApp media send: another agent's or another team's conversation is refused
@@ -299,8 +299,8 @@ describe('WhatsApp inbox: agents send photos, voice notes and files (18 Dec 2026
       const res = await sendMedia(senior, chat.id, JPEG, 'a.jpg', 'image/jpeg').expect(200);
       expect(await prisma.whatsAppMessage.findUniqueOrThrow({ where: { id: res.body.id } })).toMatchObject({ sentByStaffId: senior.id, status: 'sent' });
     }
-    // A senior's message never clears the agent's unread count and never takes the chat.
-    expect(await conv(chat.phone)).toMatchObject({ assignedStaffId: agentA.id, unreadCount: 2 });
+    // Owner, 22 Dec 2026: an answer clears the unread number, a senior's too; it never takes the chat.
+    expect(await conv(chat.phone)).toMatchObject({ assignedStaffId: agentA.id, unreadCount: 0 });
   });
 
   it('a failed send shows as failed and Retry sends it again from the kept file, once', async () => {

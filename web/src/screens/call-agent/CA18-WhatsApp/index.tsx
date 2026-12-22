@@ -29,7 +29,7 @@ import {
   type ReferralLeadRow,
 } from './api';
 import { ThreadPanel } from './ChatPane';
-import { RegisterPanel, useRegisterPanel } from './RegisterPanel';
+import { LinkedPanel, RegisterPanel, useRegisterPanel } from './RegisterPanel';
 import { Avatar, Ticks } from './Parts';
 import { CHAT_LABELS, LabelFilterChips, LabelTags, type ChatLabel } from './QuickReplies';
 import { isSeniorRole, last4, listTime, recordToCall, waitedText } from './helpers';
@@ -147,7 +147,8 @@ export default function WhatsAppTab() {
         {!leads && (
           <div className="wa-right">
             {selected ? <ThreadPanel id={selected} onBack={() => select({ c: null })} senior={senior} /> : <div className="card wa-pick"><span className="wa-pick-icon" aria-hidden="true">💬</span><p className="sub">{t('wa.pick')}</p></div>}
-            {registering && selected && registerPanel.reg && <RegisterPanel key={`${selected}:${registerPanel.reg}`} conversationId={selected} kind={registerPanel.reg} onClose={registerPanel.close} />}
+            {registering && selected && (registerPanel.reg === 'vacancy' || registerPanel.reg === 'links') && <LinkedPanel key={`${selected}:${registerPanel.reg}`} conversationId={selected} kind={registerPanel.reg} onClose={registerPanel.close} />}
+            {registering && selected && (registerPanel.reg === 'job' || registerPanel.reg === 'business') && <RegisterPanel key={`${selected}:${registerPanel.reg}`} conversationId={selected} kind={registerPanel.reg} onClose={registerPanel.close} />}
           </div>
         )}
       </div>

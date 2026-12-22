@@ -39,7 +39,9 @@ const SEARCH_DEBOUNCE_MS = 300;
  */
 export default function Vacancies() {
   const t = useT();
-  const callAgent = usePortal().key === 'call-agent';
+  const portal = usePortal();
+  const to = useScreenPath();
+  const callAgent = portal.key === 'call-agent';
   const [params] = useSearchParams();
   const person = params.get('person') ?? '';
   const [trade, setTrade] = useState('');
@@ -65,7 +67,7 @@ export default function Vacancies() {
 
   return (
     <div className="lb-page lb-ca lb-vb">
-      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.vacancies')} subtitle={t('vb.subtitle')} />
+      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.vacancies')} subtitle={t('vb.subtitle')} actions={!callAgent && portal.screens.some((sc) => sc.id === 'CA09-AddVacancy') ? <ButtonLink to={to('CA09-AddVacancy')} variant="primary">+ {t('wa.addVacancy')}</ButtonLink> : undefined} />
       {!callAgent && <VacancyTabs />}
 
       <section className="card lb-vb-filters">
