@@ -540,7 +540,12 @@ export class ConsentLinkService {
       after: { kind },
       reason: 'Copy link to paste in the chat',
     });
-    return { link, text: renderTemplate('consent_link', { link }), expiresAt: created.expiresAt };
+    // Owner, 22 Dec 2026: the payment copy must not read like the consent copy. The payment link opens at consent, then the
+    // selfie, then ends with the payment; the registration link stops after consent. Each gets its own words.
+    const text = kind === 'payment'
+      ? `Your Laboura payment link: ${link} It continues from the step you stopped at and ends with the payment.`
+      : renderTemplate('consent_link', { link });
+    return { link, text, expiresAt: created.expiresAt };
   }
 
   /**
