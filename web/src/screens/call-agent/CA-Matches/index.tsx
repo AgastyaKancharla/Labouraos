@@ -268,7 +268,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
         <div className="mt-pair" data-testid="match-person">
           <div className="mt-pair__main">
             <Link to={links.seeker(p.code)}><b>{p.firstName}</b></Link>
-            {p.age !== null ? `, ${p.age}` : ''} · {p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}
+            {p.age !== null ? ` ${p.age} yrs old · ` : ' '}{p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}
             <PersonChips p={p} fit={p.fit} />
             {(p.readiness.key !== 'ready' || cleanFit(p.fit)) && <Pill r={p.readiness} />}
             <FitLine fit={p.fit} />

@@ -115,7 +115,7 @@ function AskFirst({ vacancyId }: { vacancyId: string }) {
               <Link to={to('C-JobSeeker', { id: p.code })}>
                 <b>{p.firstName}</b>
               </Link>
-              {p.age !== null ? `, ${p.age}` : ''} · {p.trade ?? '—'}{' '}
+              {p.age !== null ? ` ${p.age} yrs old · ` : ' '}{p.trade ?? '—'}{' '}
               <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>
               <FitLine fit={p.fit} />
             </div>
