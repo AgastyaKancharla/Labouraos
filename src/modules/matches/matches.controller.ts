@@ -41,6 +41,13 @@ export class MatchesController {
     return this.booking.bookOptions(req.user, vacancyId, jobSeekerId);
   }
 
+  /** The CEO Command Center's "Matching" card: counts only. */
+  @Get('overview')
+  @RequireRoles('ceo')
+  overview(@Req() req: Request & { user: JwtPayload }) {
+    return this.matches.overview(req.user);
+  }
+
   /** Today's matches (owner, 20 Dec 2026): Ready jobs with the best people for each, paid and not paid. */
   @Get('today')
   today(@Query() query: Record<string, unknown>, @Req() req: Request & { user: JwtPayload }) {

@@ -59,6 +59,8 @@ export function shiftMinutes(startTime: string, endTime: string): number {
   return length > 0 ? length : length + 24 * 60;
 }
 
+/** Owner, 22 Dec 2026: a typed shift is at least 1 hour (the same start and end is not a shift either). */
+export const MIN_SHIFT_MINUTES = 60;
 /** Night hours for the day/night reading: 22:00 to 06:00. */
 const NIGHT_START = 22 * 60;
 const NIGHT_END = 6 * 60;

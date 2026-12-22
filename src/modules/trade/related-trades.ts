@@ -1,0 +1,218 @@
+/**
+ * One name per trade, and which other work is related (owner, 22 Dec 2026: a "Caretaker / nanny" job seeker and a
+ * "Patient care attendant" vacancy never met). Rule-based lists only: no AI, no score.
+ *
+ * SAME WORK: another name for a listed trade counts as that trade everywhere, the matching engine included.
+ * RELATED: close work that is shown to STAFF in the Matches tab with a question to ask. Never automatic, never used by
+ * the engine, never chained (A-B and B-C do not make A-C unless it is written here).
+ *
+ * Pure: no database, no framework (`loadTradeResolver` only reads through what it is given).
+ */
+
+const norm = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
+
+/** Software work has no catalogue trade: the first of these that is on the list is the one name for the group. */
+const IT_GROUP = ['Software engineer', 'Support engineer', 'IT Field', 'IT job'];
+
+/** Other name (lower case) -> listed trades it means, first listed one wins. */
+const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
+  (
+    [
+      [['Security'], ['Security guard']],
+      [['Account', 'Accounts'], ['Accountant']],
+      [['Washerman'], ['Laundry / ironing']],
+      [['Saloan', 'Saloon', 'Salon'], ['Hair stylist / barber']],
+      [['Salesman'], ['Retail staff']],
+      [['Non voice', 'Non Vioce', 'International non voice process'], ['Customer support']],
+      [['Office assistant like helper', 'Office boy waiter', 'Office helper'], ['Office boy / peon']],
+      [['Forum mall ticket counter'], ['Cashier / billing']],
+      [['Manufacturing'], ['Machine operator']],
+      [['Nurshing home helper', 'Nursing home helper'], ['Ward boy / aaya (GDA)']],
+      [['Associate manager HR and admin', 'HR manager'], ['HR']],
+      [IT_GROUP, IT_GROUP],
+    ] as Array<[string[], string[]]>
+  ).flatMap(([aliases, targets]) => aliases.map((alias) => [norm(alias), targets] as const)),
+);
+
+export interface TradeRow {
+  name: string;
+  alsoCalled?: string[] | null;
+  category?: string | null;
+}
+
+export interface TradeResolver {
+  /** The listed name for this trade name, or the name as typed when nothing on the list means it. */
+  resolve(name: string): string;
+  /** `resolve` in comparison form (lower case, single spaces). */
+  key(name: string): string;
+  /** Every name (lower case) that means the same trade as this one, itself included: for database filters. */
+  namesFor(name: string): string[];
+}
+
+/** `trades` = the ACTIVE trade list. With an empty list every name stays as typed. */
+export function makeTradeResolver(trades: readonly TradeRow[]): TradeResolver {
+  const listed = new Map(trades.map((t) => [norm(t.name), t]));
+  const others = new Map<string, Set<string>>();
+  for (const t of trades) {
+    for (const other of t.alsoCalled ?? []) {
+      const key = norm(other);
+      others.set(key, (others.get(key) ?? new Set<string>()).add(t.name));
+    }
+  }
+  const resolve = (name: string): string => {
+    const key = norm(name);
+    for (const target of SAME_WORK.get(key) ?? []) {
+      const row = listed.get(norm(target));
+      if (row) return row.name;
+    }
+    const own = listed.get(key);
+    // A catalogue trade stays itself; a trade added by typing (no category, no other names) may be another name.
+    if (own && (own.category || (own.alsoCalled?.length ?? 0) > 0)) return own.name;
+    const meant = others.get(key);
+    if (meant && meant.size === 1) return [...meant][0];
+    return own?.name ?? name;
+  };
+  const key = (name: string) => norm(resolve(name));
+  const namesFor = (name: string) => {
+    const wanted = key(name);
+    const candidates = [norm(name), wanted, ...listed.keys(), ...others.keys(), ...SAME_WORK.keys()];
+    return [...new Set(candidates.filter((c) => c === norm(name) || key(c) === wanted))];
+  };
+  return { resolve, key, namesFor };
+}
+
+export async function loadTradeResolver(db: {
+  trade: { findMany(args: { where: { active: boolean }; select: { name: true; alsoCalled: true; category: true } }): PromiseLike<TradeRow[]> };
+}): Promise<TradeResolver> {
+  return makeTradeResolver(await db.trade.findMany({ where: { active: true }, select: { name: true, alsoCalled: true, category: true } }));
+}
+
+// ----- related work -----
+
+/** Experience the question is about: at least `years`, recorded on the seeker's own trade or on one of `inTrades`. */
+export interface ExperienceNeed {
+  years: number;
+  inTrades?: readonly string[];
+}
+
+export interface RelatedRule {
+  /** The one plain question staff ask before suggesting this person. */
+  ask: string;
+  need?: ExperienceNeed;
+}
+
+const NANNY = 'Caretaker / nanny';
+const PATIENT_CARE = 'Patient care attendant';
+const WARD = 'Ward boy / aaya (GDA)';
+const ANM = 'Nursing assistant / ANM';
+const CARE = [NANNY, PATIENT_CARE, WARD, ANM];
+
+const RULES = new Map<string, RelatedRule>();
+const pairKey = (from: string, to: string) => `${norm(from)}>${norm(to)}`;
+type Ask = string | ((to: string) => string);
+
+/** One direction: a person who does `from`, a job asking for `to`. The first rule written for a pair stays. */
+function oneWay(from: string, to: string, ask: string, need?: ExperienceNeed) {
+  if (!RULES.has(pairKey(from, to))) RULES.set(pairKey(from, to), need ? { ask, need } : { ask });
+}
+/** Every trade in the group is related to every other one in it, both ways. */
+function group(trades: string[], ask: Ask, need?: ExperienceNeed) {
+  for (const from of trades) {
+    for (const to of trades) if (from !== to) oneWay(from, to, typeof ask === 'string' ? ask : ask(to), need);
+  }
+}
+const workQuestion: Ask = (to) => `Will you do ${to} work?`;
+const careQuestion = (to: string) =>
+  to === NANNY ? 'Do you have experience looking after children or elders?' : 'Do you have experience caring for patients or elders?';
+const careNeed: ExperienceNeed = { years: 1, inTrades: CARE };
+
+group(CARE, careQuestion, careNeed);
+oneWay('Nurse', PATIENT_CARE, 'Will you do patient care attendant work?');
+oneWay('House maid', NANNY, careQuestion(NANNY), careNeed);
+oneWay('House maid', PATIENT_CARE, careQuestion(PATIENT_CARE), careNeed);
+oneWay('Housekeeping', WARD, 'Have you worked in a hospital before?', { years: 1, inTrades: CARE });
+
+group(['Kitchen helper', 'Waiter', 'Food packing staff', 'Barista'], workQuestion);
+group(['Cook', 'Home cook'], workQuestion);
+oneWay('Cook', 'Head chef', 'Have you run a kitchen? Do you have 5 years or more as a cook?', { years: 5 });
+oneWay('Kitchen helper', 'Cook', 'Have you cooked before?', { years: 1, inTrades: ['Cook', 'Home cook'] });
+oneWay('Waiter', 'Restaurant captain', 'Have you led waiters before?', { years: 1 });
+
+group(['Housekeeping', 'House maid', 'Office boy / peon', 'Laundry / ironing', 'Car washer'], workQuestion);
+oneWay('Housekeeping', 'Housekeeping supervisor', 'Have you supervised cleaning staff before?', { years: 1 });
+
+group(['Retail staff', 'Cashier / billing', 'Store helper'], workQuestion);
+group(['Store helper', 'Helper / loader', 'Warehouse packer', 'Store keeper'], workQuestion);
+oneWay('Retail staff', 'Store manager', 'Have you managed a shop before?', { years: 1 });
+
+group(['Driver', 'Goods auto / tempo driver', 'Ambulance driver'], 'Do you have a driving licence for this vehicle?');
+oneWay('Driver', 'Heavy vehicle driver', 'Do you have a heavy vehicle (HMV) licence?');
+oneWay('Delivery rider', 'Driver', 'Do you have a car driving licence?');
+
+group(['Customer support', 'Telecaller', 'Back office / data entry', 'Receptionist / front office'], workQuestion);
+group(['Accountant', 'Hospital billing / insurance (TPA)', 'Cashier / billing'], workQuestion);
+
+group(['Electrician', 'AC technician', 'Facility maintenance technician', 'RO / appliance technician', 'CCTV / broadband technician'], workQuestion);
+group(['Plumber', 'Facility maintenance technician'], workQuestion);
+
+group(['Mason', 'Tile layer', 'Construction helper', 'Helper / loader'], workQuestion);
+group(['Painter', 'False ceiling / POP worker'], workQuestion);
+group(['Carpenter', 'Aluminium / glass fitter'], workQuestion);
+group(['Machine operator', 'Welder'], workQuestion);
+
+group(['Beautician', 'Hair stylist / barber', 'Spa therapist'], workQuestion);
+group(['Security guard', 'Warden'], workQuestion);
+
+group(['Lab technician', 'Phlebotomist (blood collection)'], workQuestion);
+oneWay('Pharmacist', 'Pharmacy helper', 'Will you work as a pharmacy helper?');
+oneWay(ANM, 'Nurse', 'Do you have GNM or BSc nursing?');
+
+/** Is a person who does `from` worth asking about a `to` job? Both are resolved (listed) names. Never chained. */
+export function relatedRule(from: string, to: string): RelatedRule | null {
+  return RULES.get(pairKey(from, to)) ?? null;
+}
+
+/** The trades (lower case) whose people may be asked about a `to` job. */
+export function relatedSources(to: string): string[] {
+  const suffix = `>${norm(to)}`;
+  return [...RULES.keys()].filter((k) => k.endsWith(suffix)).map((k) => k.slice(0, -suffix.length));
+}
+
+/** The jobs (lower case) a person who does `from` may be asked about. */
+export function relatedTargets(from: string): string[] {
+  const prefix = `${norm(from)}>`;
+  return [...RULES.keys()].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+}
+
+export interface SeekerTradeRow {
+  trade: string;
+  yearsExperience?: number | null;
+}
+
+export type TradeTier =
+  | { tier: 'same' }
+  | { tier: 'related'; ask: string; needsExperience: boolean; from: string };
+
+/**
+ * How this person's trades fit a job's trade: the same work, related (with the question to ask, and whether the
+ * experience the question is about is not recorded), or not at all.
+ */
+export function tradeTier(trades: readonly SeekerTradeRow[], jobTrade: string, resolver: TradeResolver): TradeTier | null {
+  const wanted = resolver.key(jobTrade);
+  if (trades.some((t) => resolver.key(t.trade) === wanted)) return { tier: 'same' };
+  const to = resolver.resolve(jobTrade);
+  let found: Extract<TradeTier, { tier: 'related' }> | null = null;
+  for (const own of trades) {
+    const from = resolver.resolve(own.trade);
+    const rule = relatedRule(from, to);
+    if (!rule) continue;
+    const counted = rule.need?.inTrades?.map(norm);
+    const recorded = trades
+      .filter((t) => (counted ? counted.includes(resolver.key(t.trade)) : resolver.key(t.trade) === norm(from)))
+      .reduce((most, t) => Math.max(most, t.yearsExperience ?? 0), 0);
+    const match = { tier: 'related' as const, ask: rule.ask, needsExperience: !!rule.need && recorded < rule.need.years, from };
+    if (!match.needsExperience) return match;
+    found ??= match;
+  }
+  return found;
+}

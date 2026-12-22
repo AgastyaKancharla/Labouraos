@@ -11,6 +11,7 @@ import './matches.css';
 import { TodaysMatches } from './TodaysMatches';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { NeedsAction, useNeedsActionCount } from './NeedsAction';
+import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
 /**
  * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
@@ -20,12 +21,6 @@ import { NeedsAction, useNeedsActionCount } from './NeedsAction';
  */
 type View = 'vacancies' | 'job-seekers' | 'needs-action';
 type Readiness = { key: string; label: string; next: string };
-interface Fit {
-  why: string[];
-  missing: string[];
-  salaryNearMiss: boolean;
-  distanceKm: number | null;
-}
 interface VacancyCard {
   id: string;
   code: string;
@@ -61,7 +56,7 @@ interface SeekerCard {
   idVerified: boolean;
   readiness: Readiness;
 }
-type Counts = { fitCount: number; readyCount: number; bookableCount: number };
+type Counts = { fitCount: number; readyCount: number; bookableCount: number; relatedCount?: number; nobody?: string[] };
 interface Page<T> {
   page: number;
   pageSize: number;
@@ -129,7 +124,7 @@ export default function Matches() {
       {/* Owner, 20 Dec 2026: the automatic list on top; the lookup lists below stay as they were. */}
       <TodaysMatches portalKey={portal.key} />
       <h2 className="mt-all-title">All matches</h2>
-      <p className="sub mt-legend">Fits = the rules pass. Ready = paid, ID checked, owner confirmed. Only Ready + Ready can be booked.</p>
+      <p className="sub mt-legend">Fits = the rules pass. Ready = paid, ID checked, owner confirmed. Only Ready + Ready can be booked. Related work and gaps: ask the question first.</p>
       <div className="card mt-bar">
         <div className="mt-switch" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === 'vacancies'} className={view === 'vacancies' ? 'on' : ''} onClick={() => switchTo('vacancies')}>
@@ -156,13 +151,13 @@ export default function Matches() {
       {view !== 'needs-action' && !d && !list.error && <SkeletonCard height={240} />}
       {view !== 'needs-action' && d && d.rows.length === 0 && (
         <div className="card">
-          <p className="sub">{trade || area ? 'Nothing matches these filters. Clear the trade or area.' : 'No matches yet. As soon as a job seeker and a vacancy share a trade and the salary fits, they show here.'}</p>
+          <p className="sub">{trade || area ? 'Nothing matches these filters. Clear the trade or area.' : 'No matches yet. As soon as a job seeker and a vacancy do the same or related work and the salary is close, they show here.'}</p>
         </div>
       )}
       {view !== 'needs-action' && d && d.rows.length > 0 && (
         <>
           <p className="sub" style={{ margin: '4px 2px 8px' }}>
-            {d.total} {view === 'vacancies' ? 'vacancies' : 'job seekers'} with a match · ready-to-book first
+            {d.total} {view === 'vacancies' ? 'vacancies' : 'job seekers with a match'} · ready-to-book first
           </p>
           <ul className="mt-grid" aria-label={view === 'vacancies' ? 'Vacancies' : 'Job seekers'}>
             {d.rows.map((row) => (
@@ -171,12 +166,14 @@ export default function Matches() {
                 <div className="mt-card__foot">
                   <span className="mt-chips">
                     <span className="mt-chip"><b>{row.fitCount}</b> fit</span>
+                    {(row.relatedCount ?? 0) > 0 && <span className="mt-pill mt-info">{row.relatedCount} related, ask first</span>}
                     {row.bookableCount > 0 && <span className="mt-pill mt-good">{row.bookableCount} ready to book</span>}
                   </span>
                   <button type="button" className="btn bs" aria-expanded={open === row.id} onClick={() => setOpen(open === row.id ? null : row.id)}>
                     {view === 'vacancies' ? `See people (${row.fitCount})` : `See jobs (${row.fitCount})`}
                   </button>
                 </div>
+                {view === 'vacancies' && row.fitCount === 0 && <NobodyYet why={row.nobody} />}
                 {open === row.id && (view === 'vacancies' ? <PeopleFor vacancyId={row.id} showPast={showPast} portalKey={portal.key} /> : <JobsFor seekerId={row.id} portalKey={portal.key} />)}
               </li>
             ))}
@@ -228,21 +225,12 @@ function SeekerFace({ s }: { s: SeekerCard }) {
 }
 
 /** Paid / ID checked / Ready, so nobody has to open the record to know what is left (owner, 20 Dec 2026). */
-function PersonChips({ p }: { p: Pick<SeekerCard, 'paid' | 'idVerified' | 'readiness'> }) {
+function PersonChips({ p, fit }: { p: Pick<SeekerCard, 'paid' | 'idVerified' | 'readiness'>; fit?: Fit }) {
   return (
     <span className="mt-chips">
-      <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid'}</span>
+      <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>
       <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>
-      {p.readiness.key === 'ready' && <span className="mt-pill mt-good">Ready</span>}
-    </span>
-  );
-}
-
-function FitLine({ fit }: { fit: Fit }) {
-  return (
-    <span className="mt-why">
-      {fit.why.join(' · ')}
-      {fit.missing.length > 0 && <span className="mt-missing"> · Missing: {fit.missing.join(', ')}</span>}
+      {p.readiness.key === 'ready' && (!fit || cleanFit(fit)) && <span className="mt-pill mt-good">Ready</span>}
     </span>
   );
 }
@@ -266,7 +254,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
   const [booking, setBooking] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['matches', 'vacancy', vacancyId, showPast],
-    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; bookable: boolean }> }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
+    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; bookable: boolean; group?: MatchGroup }>; nobody?: string[] }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
   });
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <p className="sub mt-pad">Loading…</p>;
@@ -274,14 +262,15 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
   return (
     <div className="mt-pairs">
       {v.readiness.key !== 'ready' && <p className="mt-note">This vacancy: {v.readiness.label}. Next: {v.readiness.next}.</p>}
-      {q.data.people.length === 0 && <p className="sub">No one fits this job yet.</p>}
-      {q.data.people.map((p) => (
-        <div key={p.id} className="mt-pair" data-testid="match-person">
+      {q.data.people.length === 0 && <NobodyYet why={q.data.nobody} />}
+      <Grouped people={q.data.people}>
+        {(p) => (
+        <div className="mt-pair" data-testid="match-person">
           <div className="mt-pair__main">
             <Link to={links.seeker(p.code)}><b>{p.firstName}</b></Link>
             {p.age !== null ? `, ${p.age}` : ''} · {p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}
-            <PersonChips p={p} />
-            <Pill r={p.readiness} />
+            <PersonChips p={p} fit={p.fit} />
+            {(p.readiness.key !== 'ready' || cleanFit(p.fit)) && <Pill r={p.readiness} />}
             <FitLine fit={p.fit} />
           </div>
           <div className="mt-act">
@@ -295,7 +284,8 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
           </div>
           {booking === p.id && <BookInterviewBox vacancyId={v.id} jobSeekerId={p.code} onClose={() => setBooking(null)} />}
         </div>
-      ))}
+        )}
+      </Grouped>
     </div>
   );
 }
@@ -318,7 +308,7 @@ function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string 
       {q.data.jobs.map((j) => (
         <div key={j.id} className="mt-pair" data-testid="match-job">
           <div className="mt-pair__main">
-            <Link to={links.vacancy(j.code, j.business.code)}><b>{j.roleTitle || j.trade}</b></Link> · {j.business.name} · 📍 {[j.area, j.pincode].filter(Boolean).join(' ') || 'Area not set'} · {money(j.salaryMinPaise, j.salaryMaxPaise, j.salaryPeriod)} <Pill r={j.readiness} />
+            <Link to={links.vacancy(j.code, j.business.code)}><b>{j.roleTitle || j.trade}</b></Link> · {j.business.name} · 📍 {[j.area, j.pincode].filter(Boolean).join(' ') || 'Area not set'} · {money(j.salaryMinPaise, j.salaryMaxPaise, j.salaryPeriod)} {(j.readiness.key !== 'ready' || cleanFit(j.fit)) && <Pill r={j.readiness} />}
             <FitLine fit={j.fit} />
           </div>
           <div className="mt-act">
