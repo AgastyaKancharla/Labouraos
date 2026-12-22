@@ -185,7 +185,8 @@ describe('Agent day (GET /staff-day)', () => {
     for (const who of [ceo, manager, lead]) {
       for (const path of [`/staff-day/${caller.id}?date=${DAY}`, `/staff-day/${fielder.id}?date=${DAY}`, '/staff-day']) {
         const text = JSON.stringify((await get(who, path)).body);
-        expect(text).not.toMatch(/paise|rupee|inr|amount|fee|revenue|₹|phone|\+91\d{6}/i);
+        // Random ids are left out: their letters can spell "fee" by chance.
+        expect(text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'id')).not.toMatch(/paise|rupee|inr|amount|fee|revenue|₹|phone|\+91\d{6}/i);
       }
     }
   });

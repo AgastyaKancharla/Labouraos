@@ -63,6 +63,7 @@ export const whatsappEn = {
   'wa.registerAsJob': 'Register as job seeker',
   'wa.registerAsBusiness': 'Register as business',
   // 22 Dec 2026: beside a linked chat.
+  'wa.fillBlanks': 'Fill in the blanks (___) or delete those lines, then send.',
   'wa.addVacancy': 'Add vacancy',
   'wa.sendLinks': 'Consent and payment links',
   'wa.regPanel.job': 'Register job seeker',

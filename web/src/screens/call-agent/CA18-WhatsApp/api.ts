@@ -211,7 +211,7 @@ export function fetchOlderMessages(id: string, before: string) {
 }
 
 /**
- * Tells the server the assigned agent has read the chat (blue ticks to the person) and clears the
+ * Tells the server the chat was opened (the agent's own: blue ticks to the person; a senior's: none) and clears the
  * badge in every cached list at once. Does not refetch the thread (that would loop with the live event).
  */
 export function useMarkRead(id: string) {
@@ -224,7 +224,7 @@ export function useMarkRead(id: string) {
     );
     void api
       .post<{ unreadCount: number }>(`/whatsapp/conversations/${encodeURIComponent(id)}/read`, {})
-      .then(() => client.invalidateQueries({ queryKey: ['whatsapp', 'unread'] }))
+      .then(() => Promise.all([client.invalidateQueries({ queryKey: ['whatsapp', 'unread'] }), client.invalidateQueries({ queryKey: ['nav-badge', 'whatsapp-waiting'] })]))
       .catch(() => undefined);
   }, [client, id]);
 }

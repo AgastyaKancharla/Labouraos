@@ -300,13 +300,18 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     await api().get(`/whatsapp/conversations/${c.id}`).query({ before: 'not-a-message' }).set('Authorization', bearer(agentA)).expect(400);
   });
 
-  it('read: only the assigned agent clears the count (and Meta is told); a senior and another agent see it unchanged; unread totals follow', async () => {
+  it('read: the assigned agent clears the count (and Meta is told); a senior clears it too, still waiting and with no blue tick; another agent never; unread totals follow', async () => {
     const mark = provider.readMarks.length;
     const before = await api().get('/whatsapp/unread').set('Authorization', bearer(agentA)).expect(200);
     expect(before.body.conversations).toBeGreaterThanOrEqual(2);
     const seniorView = await api().post(`/whatsapp/conversations/${ids.second}/read`).set('Authorization', bearer(tl)).expect(200);
-    expect(seniorView.body).toEqual({ unreadCount: 2 });
-    expect((await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: ids.second } })).unreadCount).toBe(2);
+    expect(seniorView.body).toEqual({ unreadCount: 0 });
+    const opened = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: ids.second } });
+    expect(opened).toMatchObject({ unreadCount: 0, agentLastReadAt: null });
+    expect(opened.waitingSince).not.toBeNull();
+    expect(provider.readMarks.length).toBe(mark);
+    // The rest of this test is the agent's own reading: the two messages are unread again.
+    await prisma.whatsAppConversation.update({ where: { id: ids.second }, data: { unreadCount: 2 } });
     // WhatsApp v2 read: another agent's conversation is 404
     await api().post(`/whatsapp/conversations/${ids.second}/read`).set('Authorization', bearer(agentB)).expect(404);
     const events: LiveMessage[] = [];
