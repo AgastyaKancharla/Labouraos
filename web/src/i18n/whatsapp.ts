@@ -63,6 +63,13 @@ export const whatsappEn = {
   'wa.registerAsJob': 'Register as job seeker',
   'wa.registerAsBusiness': 'Register as business',
   // 22 Dec 2026: beside a linked chat.
+  'wa.vac.title': 'Vacancies of this business',
+  'wa.vac.none': 'No vacancy saved for this business yet',
+  'wa.vac.noSalary': 'salary not given',
+  'wa.vac.perMonth': 'a month',
+  'wa.vac.perDay': 'a day',
+  'wa.vac.open': 'Open',
+  'wa.vac.notOpen': 'Not open yet',
   'wa.fillBlanks': 'Fill in the blanks (___) or delete those lines, then send.',
   'wa.addVacancy': 'Add vacancy',
   'wa.sendLinks': 'Consent and payment links',

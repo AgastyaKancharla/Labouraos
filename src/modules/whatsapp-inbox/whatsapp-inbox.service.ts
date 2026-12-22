@@ -1173,6 +1173,15 @@ export class WhatsAppInboxService {
     const mine = actor.role !== 'call_agent' || conversation.assignedStaffId === actor.id;
     const window = this.windowOf(conversation, now);
     const displayName = this.displayNameFor(conversation, subject);
+    // Owner, 22 Dec 2026: the chat's heading says which vacancies this business has and what they pay (closed ones left out).
+    const vacancies = subject?.type === 'business'
+      ? await this.prisma.vacancy.findMany({
+          where: { businessId: subject.id, status: { in: ['open', 'draft', 'awaiting_confirmation', 'pending_tl_check'] } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 20,
+          select: { id: true, code: true, tradeSkill: true, headcount: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, status: true },
+        })
+      : null;
     return {
       id: conversation.id,
       name: subject?.name ?? conversation.profileName ?? null,
@@ -1186,6 +1195,7 @@ export class WhatsAppInboxService {
       hasMoreAfter,
       profileName: conversation.profileName,
       phone: conversation.phone,
+      vacancies,
       person: subject ? { type: subject.type, id: subject.id, code: subject.code, name: subject.name } : null,
       status: conversation.status,
       outcome: conversation.outcome,

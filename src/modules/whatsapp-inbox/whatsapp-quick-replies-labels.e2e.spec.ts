@@ -358,6 +358,24 @@ describe('WhatsApp quick replies and chat labels (owner, 18 Dec 2026)', () => {
       await api().get('/whatsapp/conversations').query({ label: 'vip' }).set('Authorization', bearer(agentA)).expect(400);
     });
 
+    it('22 Dec 2026: a business chat carries its vacancies that are not closed, with the pay; another chat carries none', async () => {
+      const id = await makeChat(agentA);
+      expect((await api().get(`/whatsapp/conversations/${id}`).set('Authorization', bearer(agentA)).expect(200)).body.vacancies).toBeNull();
+      const business = await prisma.business.create({ data: { code: `BZ-V${short}${Date.now() % 1000}`, name: 'Vacancy Cafe', phone: `+9166${short}99`, locality: 'JP Nagar', city: 'Bengaluru' } });
+      try {
+        const make = (n: number, status: string) => prisma.vacancy.create({ data: { code: `VC-V${short}${n}${Date.now() % 1000}`, businessId: business.id, tradeSkill: `Cook ${n}`, headcount: n, salaryMinPaise: 2500000, salaryMaxPaise: 3500000, salaryPeriod: 'monthly', status } });
+        await make(1, 'open');
+        await make(2, 'closed');
+        await prisma.whatsAppConversation.update({ where: { id }, data: { subjectType: 'business', subjectId: business.id } });
+        const res = await api().get(`/whatsapp/conversations/${id}`).set('Authorization', bearer(agentA)).expect(200);
+        expect(res.body.vacancies).toEqual([expect.objectContaining({ tradeSkill: 'Cook 1', headcount: 1, salaryMinPaise: 2500000, salaryMaxPaise: 3500000, salaryPeriod: 'monthly', status: 'open' })]);
+      } finally {
+        await prisma.whatsAppConversation.update({ where: { id }, data: { subjectType: null, subjectId: null } });
+        await prisma.vacancy.deleteMany({ where: { businessId: business.id } });
+        await prisma.business.delete({ where: { id: business.id } });
+      }
+    });
+
     it('the chat shows its labels and who may change them', async () => {
       const mine = await api().get(`/whatsapp/conversations/${chats.a}`).set('Authorization', bearer(agentA)).expect(200);
       expect(mine.body).toMatchObject({ labels: ['paid', 'vacancy'], canLabel: true });

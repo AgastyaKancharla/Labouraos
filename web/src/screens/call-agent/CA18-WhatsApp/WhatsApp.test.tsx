@@ -430,6 +430,27 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
 });
 
 describe('22 Dec 2026: next steps beside a linked chat', () => {
+  it('the heading of a business chat lists its vacancies with the pay; one with none says so', async () => {
+    const vac = (over: object) => ({ id: 'v1', code: 'VC-1', tradeSkill: 'Cook', headcount: 1, salaryMinPaise: 2500000, salaryMaxPaise: 3500000, salaryPeriod: 'monthly', status: 'open', ...over });
+    const show = (vacancies: object[]) => {
+      mockApi({
+        'GET /whatsapp/conversations': { rows: [row({ subjectType: 'business', subjectCode: 'BZ-00003', name: 'Hotel Sagar' })] },
+        'GET /whatsapp/conversations/w1': thread({ name: 'Hotel Sagar', person: { type: 'business', id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar' }, vacancies }),
+        'GET /whatsapp/overview': { waiting: 0, agents: [] },
+      });
+      signInAs('ceo');
+      return renderScreen(<WhatsAppTab />, { portal: 'ceo', path: '/ceo/whatsapp?c=w1', route: '/ceo/whatsapp', now: NOW });
+    };
+    const first = show([vac({}), vac({ id: 'v2', tradeSkill: 'Helper', headcount: 2, salaryMinPaise: null, salaryMaxPaise: null, status: 'draft' })]);
+    const list = await screen.findByTestId('chat-vacancies');
+    expect(list).toHaveTextContent('1 Cook · ₹25,000–35,000 a month Open');
+    expect(list).toHaveTextContent('2 Helper · salary not given Not open yet');
+    expect(screen.getByRole('link', { name: /1 Cook/ })).toHaveAttribute('href', '/ceo/vacancies/v1');
+    first.unmount();
+    show([]);
+    expect(await screen.findByTestId('chat-vacancies')).toHaveTextContent('No vacancy saved for this business yet');
+  });
+
   it.each([['ceo', 'ceo'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const)('%s: a job seeker chat opens the consent and payment links beside it', async (role, portal) => {
     mockApi({
       'GET /whatsapp/conversations': { rows: [row()] },

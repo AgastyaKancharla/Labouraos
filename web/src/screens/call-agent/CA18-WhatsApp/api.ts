@@ -81,12 +81,25 @@ export interface BotDetails {
   ended?: 'under_age' | 'call_me' | null;
 }
 
+export interface ChatVacancy {
+  id: string;
+  code: string;
+  tradeSkill: string;
+  headcount: number;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  status: string;
+}
+
 export interface Thread {
   id: string;
   name: string | null;
   profileName: string | null;
   phone: string;
   person: { type: 'job_seeker' | 'business' | 'referral'; id: string; code: string; name: string } | null;
+  /** 22 Dec 2026: a business's vacancies that are not closed or filled, newest first; null for anyone else (or an older server). */
+  vacancies?: ChatVacancy[] | null;
   status: 'open' | 'closed';
   outcome: string | null;
   outcomeNote: string | null;
