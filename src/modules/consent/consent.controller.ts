@@ -85,7 +85,11 @@ export class ConsentController {
     if (kind === 'payment') {
       return withoutLinkToken(await this.consentLinkService.createPaymentLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub }));
     }
-    if (kind !== undefined && kind !== 'registration') throw new BadRequestException("kind must be 'registration' or 'payment'");
+    // Owner, 22 Dec 2026: the Rs 99 payment link (the first payment of a job seeker on the call-centre link).
+    if (kind === 'first_payment') {
+      return withoutLinkToken(await this.consentLinkService.createPaymentLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub, firstPayment: true }));
+    }
+    if (kind !== undefined && kind !== 'registration') throw new BadRequestException("kind must be 'registration', 'payment' or 'first_payment'");
     // AC-3: the link goes to the person (WhatsApp first, SMS as backup; or "Send by SMS"); staff never get its token.
     // The registration link is free (consent, selfie, ID check). A field agent's link keeps the ₹499 inside: he is
     // with the person, who is ready to pay (owner, 20 Dec 2026: "don't touch the field agent application").
@@ -102,7 +106,7 @@ export class ConsentController {
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
   async copyLink(@Body('jobSeekerId') jobSeekerId: string, @Body('kind') kind: unknown, @Req() req: AuthenticatedRequest) {
-    if (kind !== 'registration' && kind !== 'payment') throw new BadRequestException("kind must be 'registration' or 'payment'");
+    if (kind !== 'registration' && kind !== 'payment' && kind !== 'first_payment') throw new BadRequestException("kind must be 'registration', 'payment' or 'first_payment'");
     if (typeof jobSeekerId !== 'string' || jobSeekerId.length === 0 || jobSeekerId.length > 64) throw new BadRequestException('jobSeekerId is required');
     return this.consentLinkService.copyableLink(jobSeekerId, kind, { id: req.user.sub, role: req.user.role });
   }

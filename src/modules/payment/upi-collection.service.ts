@@ -172,7 +172,16 @@ export class UpiCollectionService {
         reactivation: input.reactivation ?? false,
       },
     });
-    if (existing) return existing;
+    if (existing && existing.expectedAmountPaise === input.amountPaise) return existing;
+    // Owner, 22 Dec 2026: the Rs 99 link and the Rs 499 link ask for different amounts. An open request for another amount is
+    // closed (nothing was paid on it) and a new one is made, so the page and the QR always show the amount of the link opened.
+    if (existing) {
+      await tx.payment.update({ where: { id: existing.id }, data: { status: 'failed' } });
+      await recordStatusChange(tx, {
+        subjectType: 'payment', subjectId: existing.id, fromStatus: 'pending', toStatus: 'failed',
+        reason: 'replaced_by_other_amount',
+      });
+    }
 
     const code = await this.idService.generateCode('payment');
     const upiReference = `${code}-${randomBytes(4).toString('hex')}`;

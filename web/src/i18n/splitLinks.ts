@@ -13,6 +13,7 @@ export const splitLinksEn = {
   'pub.regDone.body': 'Our team is now finding a job for you. We will contact you as soon as we find one.',
   'pub.regDone.help': 'Any doubts, or want an update? Reply to our WhatsApp message.',
   'reg.status.sendPaymentLink': 'Send payment link',
+  'reg.status.sendFirstPaymentLink': 'Send ₹99 payment link',
   'reg.copyLink': 'Copy link',
   'reg.copyLink.copied': 'Link copied',
   'reg.copyLink.hint': 'Ask them to send "Hi" on WhatsApp, then paste this in the chat.',

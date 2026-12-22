@@ -289,6 +289,7 @@ export const LINK_SENT_BY_STAFF = 'sent_by_staff';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
+import { FIRST_PAYMENT_PAISE } from './first-payment';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
@@ -425,7 +426,7 @@ export class ConsentLinkService {
    * ID check, no payment. Without it the link keeps the payment inside (field agents, the customer app, and the
    * payment link an agent sends by hand: createPaymentLink).
    */
-  async createLink(jobSeekerId: string, options: { sms?: boolean; issuedTo?: string; revokeOthers?: boolean; channel?: LinkSendChannel; registrationOnly?: boolean } & LinkSendExtras = {}) {
+  async createLink(jobSeekerId: string, options: { sms?: boolean; issuedTo?: string; revokeOthers?: boolean; channel?: LinkSendChannel; registrationOnly?: boolean; firstPayment?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
     });
@@ -444,12 +445,12 @@ export class ConsentLinkService {
     const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}) },
+      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
     const sentBy = options.sms === false ? null : await this.sendLinkMessage(options.channel, {
-      template: 'consent_link',
+      template: options.firstPayment ? 'first_payment_link' : 'consent_link',
       subjectType: 'job_seeker',
       subjectId: seeker.id,
       variables: {
@@ -502,7 +503,7 @@ export class ConsentLinkService {
    * with both done it opens straight at the ₹499. An ID check still to do comes after the payment, as before.
    * Refused once he has paid, while his trade has no salary floor, and for someone under 18.
    */
-  async createPaymentLink(jobSeekerId: string, options: { sms?: boolean; channel?: LinkSendChannel; revokeOthers?: boolean } & LinkSendExtras = {}) {
+  async createPaymentLink(jobSeekerId: string, options: { sms?: boolean; channel?: LinkSendChannel; revokeOthers?: boolean; firstPayment?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: { id: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
@@ -525,10 +526,12 @@ export class ConsentLinkService {
    * kind 'registration' = the consent link; 'payment' = the payment link (same rules as sending it). A person marked "do not
    * call" or a wrong number gets none. Audited. The earlier links keep working.
    */
-  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment', staff: { id: string; role: string }) {
+  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment' | 'first_payment', staff: { id: string; role: string }) {
     await this.refuseBlocked('job_seeker', jobSeekerId);
     const extras = { sms: false, channel: 'whatsapp' as const, sentByStaffId: staff.id };
-    const created = kind === 'payment'
+    const created = kind === 'first_payment'
+      ? await this.createPaymentLink(jobSeekerId, { ...extras, firstPayment: true })
+      : kind === 'payment'
       ? await this.createPaymentLink(jobSeekerId, extras)
       : await this.createLink(jobSeekerId, { ...extras, registrationOnly: staff.role !== 'field_agent' });
     const link = publicPageLink('registration', created.token);
@@ -542,7 +545,9 @@ export class ConsentLinkService {
     });
     // Owner, 22 Dec 2026: the payment copy must not read like the consent copy. The payment link opens at consent, then the
     // selfie, then ends with the payment; the registration link stops after consent. Each gets its own words.
-    const text = kind === 'payment'
+    const text = kind === 'first_payment'
+      ? renderTemplate('first_payment_link', { link })
+      : kind === 'payment'
       ? `Your Laboura payment link: ${link} It continues from the step you stopped at and ends with the payment.`
       : renderTemplate('consent_link', { link });
     return { link, text, expiresAt: created.expiresAt };

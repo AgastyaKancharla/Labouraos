@@ -7,7 +7,7 @@ import { api } from '../../../lib/api/client';
  * Owner, 22 Dec 2026: "Copy link" beside the send buttons. Meta caps template messages, so the agent asks the person to send
  * "Hi" on WhatsApp, copies the consent or payment link here and pastes it into the chat. Makes a fresh link, sends nothing.
  */
-export function CopyLinkButton({ jobSeekerId, kind, testId }: { jobSeekerId: string; kind: 'registration' | 'payment'; testId?: string }) {
+export function CopyLinkButton({ jobSeekerId, kind, testId }: { jobSeekerId: string; kind: 'registration' | 'payment' | 'first_payment'; testId?: string }) {
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle');
   const [shown, setShown] = useState<string | null>(null);

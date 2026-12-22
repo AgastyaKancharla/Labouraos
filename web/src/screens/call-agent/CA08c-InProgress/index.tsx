@@ -56,6 +56,8 @@ export default function RegistrationProgress() {
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
   const sendLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'registration' });
   const sendPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'payment' });
+  // Owner, 22 Dec 2026: the Rs 99 payment link, the first payment of a job seeker on the call-centre link.
+  const sendFirstPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'first_payment' });
   const afterSend = (res: unknown) => {
     setSent(res as { expiresAt: string });
     setLastSentKind('registration');
@@ -200,6 +202,12 @@ export default function RegistrationProgress() {
                       <CopyLinkButton jobSeekerId={s.id} kind="registration" testId="copy-registration-link" />
                       {/* Owner, 21 Dec 2026: "his WhatsApp is not on that number" — this one link, once, to another number of his. */}
                       <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
+                    </div>
+                  )}
+                  {!paid && (
+                    <div className="reg-links__one">
+                      <SendLinkButtons testId="send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={sendFirstPaymentLink} onSent={afterPaySend} memoryKey={`first-payment:${s.id}`} />
+                      <CopyLinkButton jobSeekerId={s.id} kind="first_payment" testId="copy-first-payment-link" />
                     </div>
                   )}
                   {!paid && (

@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 56.
+Templates: 57.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ Templates: 56.
 | `registration_stopped` | Utility | en | 3 |
 | `payment_stuck` | Utility | en | 2 |
 | `consent_link` | Utility | en | 1 |
+| `first_payment_link` | Utility | en | 1 |
 | `agreement_link` | Utility | en | 1 |
 | `referral_terms_link` | Utility | en | 2 |
 | `whatsapp_off_shift_reply` | Utility | en | 0 |
@@ -169,6 +170,23 @@ Hi {{first_name}}, only the payment is left to finish your Laboura registration.
 
 ```text
 Your Laboura registration link: {{link}} It continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## first_payment_link
+
+- **Name:** `first_payment_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** First payment link (Rs 99)
+
+**Body**
+
+```text
+Your Laboura payment link for Rs 99: {{link}} It continues from the step you stopped at and ends with the payment.
 ```
 
 | Variable | Sample value |

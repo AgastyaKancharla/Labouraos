@@ -9,12 +9,16 @@ import { CopyLinkButton } from './CopyLinkButton';
  */
 export function ProfileLinkButtons({ jobSeekerId }: { jobSeekerId: string }) {
   const t = useT();
-  const send = (kind: 'registration' | 'payment') => (channel: 'whatsapp' | 'sms') => api.post('/consent/links', { jobSeekerId, channel, kind });
+  const send = (kind: 'registration' | 'payment' | 'first_payment') => (channel: 'whatsapp' | 'sms') => api.post('/consent/links', { jobSeekerId, channel, kind });
   return (
     <div className="reg-links" data-testid="profile-links">
       <div className="reg-links__one">
         <SendLinkButtons testId="profile-send-registration-link" label={t('reg.status.sendLink')} run={send('registration')} memoryKey={`profile-registration:${jobSeekerId}`} />
         <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="profile-copy-registration-link" />
+      </div>
+      <div className="reg-links__one">
+        <SendLinkButtons testId="profile-send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={send('first_payment')} memoryKey={`profile-first-payment:${jobSeekerId}`} />
+        <CopyLinkButton jobSeekerId={jobSeekerId} kind="first_payment" testId="profile-copy-first-payment-link" />
       </div>
       <div className="reg-links__one">
         <SendLinkButtons testId="profile-send-payment-link" label={t('reg.status.sendPaymentLink')} run={send('payment')} memoryKey={`profile-payment:${jobSeekerId}`} />

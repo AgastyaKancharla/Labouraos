@@ -226,8 +226,13 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy is registered');
     expect(screen.queryByText(/Resend link/)).not.toBeInTheDocument();
     expect(screen.getByText('Send payment link')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Send by SMS' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'payment' }));
+    // Owner, 22 Dec 2026: the Rs 99 payment link sits beside the Rs 499 one.
+    expect(screen.getByText('Send ₹99 payment link')).toBeInTheDocument();
+    expect(screen.getByTestId('copy-first-payment-link')).toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('send-first-payment-link')).getByRole('button', { name: 'Send by SMS' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment' }));
+    await userEvent.click(within(screen.getByTestId('send-payment-link')).getByRole('button', { name: 'Send by SMS' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[1]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'payment' }));
     expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     expect(screen.getByRole('link', { name: 'View signed consent' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/consent');
   });

@@ -48,7 +48,7 @@ export class RegistrationJourneyService {
     @Optional() private readonly legal?: LegalDocumentService,
   ) {}
 
-  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean; selfieIdRequired?: boolean } = {}): Promise<JourneyResponse> {
+  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean; selfieIdRequired?: boolean; amountPaise?: number } = {}): Promise<JourneyResponse> {
     const paymentOnLink = options.paymentOnLink !== false;
     const selfieIdRequired = options.selfieIdRequired !== false;
     const seeker = await this.prisma.jobSeeker.findUnique({
@@ -60,7 +60,7 @@ export class RegistrationJourneyService {
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
     if (!otpVerified) {
-      const { status: locked } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired);
+      const { status: locked } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
       return {
         otpRequired: true,
         maskedPhone: maskPublicPhone(seeker.phone),
@@ -84,7 +84,7 @@ export class RegistrationJourneyService {
         registered: locked.registered,
       };
     }
-    const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired);
+    const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
     // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
     const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
     // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
@@ -105,7 +105,7 @@ export class RegistrationJourneyService {
     id: string; name: string; code: string; phone: string; messageLanguage: string | null; photoStoragePath: string | null;
     paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null; status: string; termsAcceptedAt: Date | null;
     guaranteeFloorPaise: number | null; dateOfBirth: Date | null;
-  }, paymentOnLink = true, selfieIdRequired = true) {
+  }, paymentOnLink = true, selfieIdRequired = true, amountOverridePaise?: number) {
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
       this.pricing.current(),
       this.prisma.consent.findMany({
@@ -142,7 +142,7 @@ export class RegistrationJourneyService {
       grantedUnderCurrentNotice: consents.filter((row) => row.noticeVersion === DEFAULT_NOTICE_VERSION).map((row) => row.purpose),
       latestVerification,
       latestPayment,
-      activationFeePaise: policy.activationFeePaise,
+      activationFeePaise: amountOverridePaise ?? policy.activationFeePaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       under18Stop: Boolean(under18Stop),
       anyVerifiedCheck: Boolean(anyVerified),
