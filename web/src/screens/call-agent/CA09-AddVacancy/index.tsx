@@ -17,7 +17,7 @@ import { useNoCodeProof, WhenSmsCodes } from '../../../lib/api/serverFeatures';
 import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome } from '../../../portals/PortalContext';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
@@ -106,13 +106,15 @@ function joinMissing(items: string[]): string {
     .join(', ');
 }
 
-export default function AddVacancy() {
+/** `businessCode`: the form sits beside a WhatsApp chat, for that chat's business only (22 Dec 2026). */
+export default function AddVacancy({ businessCode, onClose }: { businessCode?: string; onClose?: () => void } = {}) {
+  const embedded = Boolean(businessCode);
   const t = useT();
   const [params] = useSearchParams();
-  const draftId = params.get('draft');
+  const draftId = embedded ? null : params.get('draft');
   const now = useNow();
   const todayKey = istDateKey(now);
-  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) });
+  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded });
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
@@ -129,14 +131,14 @@ export default function AddVacancy() {
     queryFn: () => api.get<DraftVacancy>(`/vacancies/${encodeURIComponent(draftId!)}`),
     enabled: Boolean(draftId),
   });
-  const preselected = params.get('business');
+  const preselected = businessCode ?? params.get('business');
   const preselectedBusiness = useQuery({
     queryKey: ['businesses', preselected, 'search'],
     queryFn: () => api.get<BusinessHit[]>('/screens/call-registration/businesses', { query: { q: preselected } }),
     enabled: Boolean(preselected) && !draftId && !form.business,
   });
   useEffect(() => {
-    const hit = preselectedBusiness.data?.[0];
+    const hit = preselectedBusiness.data?.find((b) => b.code === preselected) ?? (embedded ? undefined : preselectedBusiness.data?.[0]);
     if (hit && !form.business) setForm((f) => ({ ...f, business: hit }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fill once when found
   }, [preselectedBusiness.data]);
@@ -234,6 +236,7 @@ export default function AddVacancy() {
         vacancy={saved}
         businessName={form.business?.name ?? ''}
         canShowCandidates={Boolean(form.business?.canShowCandidates)}
+        onClose={onClose}
         onAddAnother={
           draftId
             ? undefined
@@ -293,7 +296,7 @@ export default function AddVacancy() {
         <fieldset className="sec">
           <SectionHead title={t('reg.vac.whatNeeded')} />
           <div className="fg">
-            <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId)} />
+            <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId) || embedded} />
             <SelectField
               label={t('reg.vac.trade')}
               required
@@ -574,9 +577,9 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * agent saved is open at once (BUSINESS_QUICK_ONBOARDING on), so the agent sees the saved vacancy, not a
  * confirmation step. Candidates still wait for a verified business, and an unusual one for the Team Lead.
  */
-function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother }: { vacancy: Saved; businessName: string; canShowCandidates: boolean; onAddAnother?: () => void }) {
+function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother, onClose }: { onClose?: () => void; vacancy: Saved; businessName: string; canShowCandidates: boolean; onAddAnother?: () => void }) {
   const t = useT();
-  const to = useScreenPath();
+  const home = usePortalHome();
   const waitsForCheck = vacancy.status === 'pending_tl_check';
   return (
     <div className="reg" data-testid="vacancy-saved">
@@ -597,9 +600,13 @@ function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother }
               {t('vac.saved.addAnother')}
             </Button>
           )}
-          <ButtonLink variant="primary" to={to('CA03-Home')}>
-            {t('reg.backHome')}
-          </ButtonLink>
+          {onClose ? (
+            <Button variant="primary" onClick={onClose}>{t('wa.regPanel.closeBtn')}</Button>
+          ) : (
+            <ButtonLink variant="primary" to={home}>
+              {t('reg.backHome')}
+            </ButtonLink>
+          )}
         </div>
       </Card>
     </div>
@@ -613,7 +620,7 @@ function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother }
  */
 function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, details }: { vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
-  const to = useScreenPath();
+  const home = usePortalHome();
   const toast = useToast();
   const clock = useClock();
   const noCode = useNoCodeProof('vacancy');
@@ -798,7 +805,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
           </span>
         )}
         <div className="reg-actions" style={{ marginTop: 14 }}>
-          <ButtonLink variant={confirmed !== null || linkSent ? 'primary' : 'secondary'} to={to('CA03-Home')}>
+          <ButtonLink variant={confirmed !== null || linkSent ? 'primary' : 'secondary'} to={home}>
             {t('reg.backHome')}
           </ButtonLink>
         </div>

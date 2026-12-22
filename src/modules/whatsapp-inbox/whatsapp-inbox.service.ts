@@ -1756,6 +1756,13 @@ export class WhatsAppInboxService {
         escalatedAt: null,
       },
     });
+    // Owner, 22 Dec 2026: "even after sending the message, the number is not gone". Whoever answers (the agent or a senior),
+    // the chat's unread number goes; a message that came in while the answer was being sent keeps it.
+    const cleared = await this.prisma.whatsAppConversation.updateMany({
+      where: { id: conversation.id, unreadCount: { gt: 0 }, lastInboundAt: conversation.lastInboundAt },
+      data: { unreadCount: 0 },
+    });
+    if (cleared.count > 0) this.publishUpdate(conversation.assignedStaffId, conversation.id);
     await this.notifications.clear(
       { kind: WAITING_NOTIFICATION_KIND, subjectType: CONVERSATION_SUBJECT, subjectId: conversation.id },
       { byStaffId: actor.id, reason: 'answered' },

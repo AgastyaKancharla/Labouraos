@@ -460,7 +460,8 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {t('wa.take')}
           </Button>
         )}
-        {!c.person && c.canAct && !senior && c.status === 'open' && (
+        {/* 22 Dec 2026: the CEO, Manager and Team Lead register from the chat too; the form asks "Who will handle this?". */}
+        {!c.person && (c.canAct || senior) && c.status === 'open' && (
           <>
             <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'job' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'job'} onClick={() => registerPanel.open('job')}>
               {t('wa.registerAsJob')}
@@ -469,6 +470,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
               {t('wa.registerAsBusiness')}
             </button>
           </>
+        )}
+        {/* Owner, 22 Dec 2026: a known person's chat has the next steps beside it — a business's vacancy, a job seeker's links. */}
+        {c.person?.type === 'business' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'vacancy' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'vacancy'} onClick={() => registerPanel.open('vacancy')}>
+            {t('wa.addVacancy')}
+          </button>
+        )}
+        {c.person?.type === 'job_seeker' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'links' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'links'} onClick={() => registerPanel.open('links')}>
+            {t('wa.sendLinks')}
+          </button>
         )}
         <button type="button" className={`wa-actions-btn wa-search-btn${searchOpen ? ' on' : ''}`} aria-label={t('wa.search.open')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
           <span aria-hidden="true">🔍</span>

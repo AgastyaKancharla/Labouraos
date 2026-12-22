@@ -411,7 +411,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByRole('link', { name: 'Open BZ-00003' })).toHaveAttribute('href', '/ceo/businesses/bz3');
     });
 
-    it('a new contact: a senior links a record or replies, but has no Register or Call buttons', async () => {
+    it('a new contact: a senior links a record, replies and registers the person (the form asks who will handle it), but has no Call button', async () => {
       mockApi({
         'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: null, subjectCode: null, isNew: true })] },
         'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: null, profileName: 'Manoj', links: { registration: false, agreement: false, referral_terms: false } }),
@@ -422,9 +422,45 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByLabelText('Your reply')).toBeInTheDocument();
       await openActions();
       expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Job seeker' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Business' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('22 Dec 2026: next steps beside a linked chat', () => {
+  it.each([['ceo', 'ceo'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const)('%s: a job seeker chat opens the consent and payment links beside it', async (role, portal) => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ person: { type: 'job_seeker', id: 'js1', code: 'JS-00001', name: 'Ravi' } }),
+      'GET /whatsapp/overview': { waiting: 0, agents: [] },
+    });
+    signInAs(role);
+    renderScreen(<WhatsAppTab />, { portal, path: `/${portal}/whatsapp?c=w1`, route: `/${portal}/whatsapp`, now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Consent and payment links' }));
+    expect(await screen.findByTestId('profile-send-first-payment-link')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-copy-registration-link')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add vacancy' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
+  });
+
+  it('the CEO adds a vacancy beside a business chat: that business is filled in and he picks the agent', async () => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row({ subjectType: 'business', subjectCode: 'BZ-00003', name: 'Hotel Sagar' })] },
+      'GET /whatsapp/conversations/w1': thread({ name: 'Hotel Sagar', person: { type: 'business', id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar' } }),
+      'GET /whatsapp/overview': { waiting: 0, agents: [] },
+      'GET /register-for-agent/agents': { rows: [{ id: 'a1', code: 'E1', name: 'Asha', role: 'call_agent' }] },
+      'GET /screens/call-registration/businesses': [{ id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar', locality: 'JP Nagar', verificationStatus: 'verified', canShowCandidates: true, contactName: null, contactRole: null, branches: [] }],
+      'GET /businesses/bz3/shifts': [],
+      'GET /trades': [],
+    });
+    signInAs('ceo');
+    renderScreen(<WhatsAppTab />, { portal: 'ceo', path: '/ceo/whatsapp?c=w1', route: '/ceo/whatsapp', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add vacancy' }));
+    expect(await screen.findByText(/Hotel Sagar · JP Nagar/)).toBeInTheDocument();
+    expect(screen.getByTestId('handled-by')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
   });
 });
 

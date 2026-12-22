@@ -47,6 +47,18 @@ const render = () =>
   });
 
 describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
+  it.each([['ceo', 'ceo'], ['team_lead', 'team-lead'], ['manager', 'manager']] as const)('22 Dec 2026: opens in the %s portal after a senior registers someone (it crashed on links only agents have)', async (role, portal) => {
+    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': base });
+    signInAs(role);
+    const first = renderScreen(<RegistrationProgress />, { portal, path: `/${portal}/register/job-seeker/js-uuid`, route: `/${portal}/register/job-seeker/:id`, now: NOW });
+    expect(await screen.findByTestId('send-first-payment-link')).toBeInTheDocument();
+    expect(document.querySelector(`a[href="/${portal}/job-seekers/js-uuid"]`)).not.toBeNull();
+    first.unmount();
+    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, stage: 'active' } });
+    renderScreen(<RegistrationProgress />, { portal, path: `/${portal}/register/job-seeker/js-uuid`, route: `/${portal}/register/job-seeker/:id`, now: NOW });
+    await waitFor(() => expect(document.querySelector(`a[href="/${portal}"]`)).not.toBeNull());
+  });
+
   it('shows a just-saved job seeker with nothing sent and sends the registration link', async () => {
     const user = userEvent.setup();
     const api = mockApi({

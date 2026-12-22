@@ -14,9 +14,10 @@ import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome, useScreenPath } from '../../../portals/PortalContext';
 import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
 import { AgentScriptBox } from '../_registration/AgentScriptBox';
+import { useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
 import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
@@ -45,6 +46,9 @@ export default function RegistrationProgress() {
   const t = useT();
   const { id = '' } = useParams();
   const to = useScreenPath();
+  const home = usePortalHome();
+  // The CEO, Manager and Team Lead portals have their own profile page (no CA04-Profile there).
+  const senior = useIsSeniorPortal();
   const queryClient = useQueryClient();
   const status = useJobSeekerStatus(id);
   const [sent, setSent] = useState<{ expiresAt: string } | null>(null);
@@ -163,7 +167,7 @@ export default function RegistrationProgress() {
             {t('reg.status.editLocked')}
           </span>
         ) : (
-          <ButtonLink to={to('CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
+          <ButtonLink to={to(senior ? 'C-JobSeeker' : 'CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
         )}
       </Card>
 
@@ -182,7 +186,7 @@ export default function RegistrationProgress() {
 
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {s.stage === 'active' ? (
-            <ButtonLink variant="primary" to={to('CA03-Home')}>
+            <ButtonLink variant="primary" to={home}>
               {t('reg.backHome')}
             </ButtonLink>
           ) : (

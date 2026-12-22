@@ -118,14 +118,12 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
               </div>
               {!c.person && (
                 <>
-                  {!senior && (
-                    <div className="lb-ca-actions" style={{ marginTop: 8 }}>
-                      <span className="sub">{t('wa.register')}</span>
-                      <Button className="lb-ca-small" onClick={() => { registerPanel.open('job'); onClose(); }}>{t('wa.register.seeker')}</Button>
-                      <Button className="lb-ca-small" onClick={() => { registerPanel.open('business'); onClose(); }}>{t('wa.register.business')}</Button>
-                      <Button className="lb-ca-small" onClick={registerPartner}>{t('wa.register.partner')}</Button>
-                    </div>
-                  )}
+                  <div className="lb-ca-actions" style={{ marginTop: 8 }}>
+                    <span className="sub">{t('wa.register')}</span>
+                    <Button className="lb-ca-small" onClick={() => { registerPanel.open('job'); onClose(); }}>{t('wa.register.seeker')}</Button>
+                    <Button className="lb-ca-small" onClick={() => { registerPanel.open('business'); onClose(); }}>{t('wa.register.business')}</Button>
+                    <Button className="lb-ca-small" onClick={registerPartner}>{t('wa.register.partner')}</Button>
+                  </div>
                   <form
                     className="wa-inline"
                     onSubmit={(e) => {
