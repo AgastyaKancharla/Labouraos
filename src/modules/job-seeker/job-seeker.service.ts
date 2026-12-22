@@ -568,7 +568,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms') {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -603,7 +603,8 @@ export class JobSeekerService {
       type: 'activation',
       subjectType: 'job_seeker',
       subjectId: jobSeeker.id,
-      amountPaise: policy.activationFeePaise,
+      // Owner, 22 Dec 2026: the Rs 99 link asks for Rs 99; every other link asks for the registration fee.
+      amountPaise: amountPaise ?? policy.activationFeePaise,
       city: jobSeeker.city,
       jobSeekerId: jobSeeker.id,
       notifySubjectType: 'job_seeker',
@@ -644,7 +645,7 @@ export class JobSeekerService {
    * trade, distance, shift and the salary floor. Refused until consent and selfie are done (rev 211: the
    * ID check comes after the payment), under 18, and while his only trade is an unlisted Other (no floor yet).
    */
-  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean } = {}) {
+  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean; amountPaise?: number } = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       include: { trades: true },
@@ -670,7 +671,7 @@ export class JobSeekerService {
       jobType: seeker.jobType ?? null,
       guaranteeFloorPaise: seeker.guaranteeFloorPaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
-      amountPaise: policy.activationFeePaise,
+      amountPaise: options.amountPaise ?? policy.activationFeePaise,
       termsAcceptedAt: seeker.termsAcceptedAt,
       /** Job seeker terms version shown with these numbers (rev 176) and the one he accepted, if any. */
       termsVersion: LEGAL_DOCUMENT_VERSIONS.job_seeker_terms,
@@ -682,11 +683,11 @@ export class JobSeekerService {
   async acceptTermsAndCreatePayment(
     jobSeekerId: string,
     acceptTerms: unknown,
-    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean } = {},
+    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean; amountPaise?: number } = {},
   ) {
     if (acceptTerms !== true) throw new BadRequestException('Tick to agree to the terms before paying');
     await this.assertTermsCurrent(jobSeekerId);
-    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired });
+    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired, amountPaise: options.amountPaise });
     const now = this.consentClock?.now() ?? new Date();
     // Terms versioning (rev 176): the version, language and sha256 of the exact text shown. A guarantee
     // already paid keeps the version it was paid under, so nothing changes once the ₹499 is in; coming
@@ -722,7 +723,7 @@ export class JobSeekerService {
       changedFields: ['termsAcceptedAt', 'termsAcceptedFloorPaise', 'termsAcceptedVersion', 'termsAcceptedLanguage', 'termsAcceptedHash'],
       city: seeker.city,
     });
-    const payment = await this.createActivationPayment(jobSeekerId);
+    const payment = await this.createActivationPayment(jobSeekerId, undefined, undefined, options.amountPaise);
     return { terms: { ...terms, termsAcceptedAt: now }, payment };
   }
 

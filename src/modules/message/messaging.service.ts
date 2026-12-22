@@ -60,7 +60,7 @@ export interface SendMessageInput {
 /** Records a message can be about that carry a person's phone (and so a contact block). */
 /** The link messages that go as a chat message when the switch link_chat_only is on. */
 export const CHAT_ONLY_LINK_TEMPLATES: ReadonlySet<string> = new Set([
-  'consent_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
+  'consent_link', 'first_payment_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
 ]);
 
 const PERSON_SUBJECTS = new Set(['job_seeker', 'business', 'referral']);

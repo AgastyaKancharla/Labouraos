@@ -110,7 +110,7 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     return created.body.id as string;
   }
 
-  const sendLink = (jobSeekerId: string, kind?: 'registration' | 'payment') =>
+  const sendLink = (jobSeekerId: string, kind?: 'registration' | 'payment' | 'first_payment') =>
     request(server()).post('/consent/links').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId, ...(kind ? { kind } : {}) });
 
   async function open(token: string): Promise<string> {
@@ -206,6 +206,47 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     expect(await prisma.statusHistory.count({ where: { subjectId: id, toStatus: 'active', reason: 'activated_via_payment' } })).toBe(1);
     // The page now says done with the end date.
     expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'complete', paidWaitingForId: false, payment: { state: 'confirmed' } });
+  });
+
+  it('Rs 99 link (owner, 22 Dec 2026): the page, the QR request and the terms say Rs 99; paying it starts the 30 days; the Rs 499 link after it asks Rs 499 again', async () => {
+    const id = await register();
+    const { token: freeToken } = await withIssuedLinkToken(app, () => sendLink(id, 'registration').expect(201));
+    await giveConsent(freeToken, await open(freeToken));
+
+    const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'first_payment').expect(201));
+    const requestId = await open(token);
+    expect((await status(token, requestId)).body).toMatchObject({ currentStep: 'payment', paymentOnLink: true, payment: { amountPaise: 9900 } });
+    const terms = await request(server()).get(`/registration/${token}/terms`).query({ requestId }).expect(200);
+    expect(terms.body.amountPaise).toBe(9900);
+    const accepted = await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(201);
+    expect(accepted.body.payment.amountPaise).toBe(9900);
+    const open99 = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
+    expect(open99.expectedAmountPaise).toBe(9900);
+
+    // The Rs 499 payment link opened next asks Rs 499: the open Rs 99 request is closed, a new one is made.
+    const { token: fullToken } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));
+    const fullRequest = await open(fullToken);
+    // The open Rs 99 request is not shown on the Rs 499 link: Rs 499, no pay page yet, so the page asks him to agree again.
+    expect((await status(fullToken, fullRequest)).body).toMatchObject({ payment: { amountPaise: 49900, state: 'not_started' }, payPageToken: null });
+    const fullAccepted = await request(server()).post(`/registration/${fullToken}/terms-and-payment`).send({ requestId: fullRequest, acceptTerms: true }).expect(201);
+    expect(fullAccepted.body.payment.amountPaise).toBe(49900);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: open99.id } })).status).toBe('failed');
+
+    // And back to the Rs 99 link: Rs 99 again.
+    const { token: again } = await withIssuedLinkToken(app, () => sendLink(id, 'first_payment').expect(201));
+    const againRequest = await open(again);
+    expect((await status(again, againRequest)).body).toMatchObject({ payment: { amountPaise: 9900, state: 'not_started' }, payPageToken: null });
+    const back = await request(server()).post(`/registration/${again}/terms-and-payment`).send({ requestId: againRequest, acceptTerms: true }).expect(201);
+    expect(back.body.payment.amountPaise).toBe(9900);
+
+    // Paying the Rs 99 is the registration payment: active, the 30 days start that day.
+    const confirmedAt = new Date(Date.now() - 60 * 60 * 1000);
+    const row = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
+    expect(row.expectedAmountPaise).toBe(9900);
+    await payments.onPaymentSucceeded(row.id, { confirmedAt, confirmedBy: 'bank_feed', bankUtr: `UTR99${stamp}${Math.floor(Math.random() * 1e6)}` });
+    const after = await prisma.jobSeeker.findUniqueOrThrow({ where: { id } });
+    expect(after.status).toBe('active');
+    expect(after.guaranteeStartsAt?.getTime()).toBe(confirmedAt.getTime());
   });
 
   it('a standing under-18 stop keeps a payer at "paid, waiting for ID"', async () => {
@@ -325,6 +366,9 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     expect(pay.body.text).toContain('payment link');
     expect(pay.body.text).not.toContain('registration link');
     expect(pay.body.link).not.toBe(res.body.link);
+    const first = await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'first_payment' }).expect(201);
+    expect(first.body.text).toContain(first.body.link);
+    expect(first.body.text).toContain('Rs 99');
     expect(await prisma.messageLog.count({ where: { subjectId: id } })).toBe(before);
     await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'other' }).expect(400);
     await request(server()).post('/consent/links/copy').send({ jobSeekerId: id, kind: 'registration' }).expect(401);

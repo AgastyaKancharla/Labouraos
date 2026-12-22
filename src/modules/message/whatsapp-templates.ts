@@ -89,6 +89,12 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Your Laboura registration link: {{link}} It continues from the step you stopped at.',
     variables: ['link'],
   },
+  first_payment_link: {
+    name: 'first_payment_link',
+    label: 'First payment link (Rs 99)',
+    text: 'Your Laboura payment link for Rs 99: {{link}} It continues from the step you stopped at and ends with the payment.',
+    variables: ['link'],
+  },
   agreement_link: {
     name: 'agreement_link',
     label: 'Business agreement link',
