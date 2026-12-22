@@ -12,6 +12,9 @@ import {
 
 const CACHE_MS = 15_000;
 
+/** A comma list of staff codes as a list, each once. */
+const codesOf = (value: string) => [...new Set(value.split(',').map((c) => c.trim()).filter(Boolean))];
+
 export interface SwitchActor {
   id: string;
   role: string;
@@ -117,6 +120,7 @@ export class RuntimeSwitchService {
     const next = value.trim();
     const bad = invalidValueReason(def, next);
     if (bad) throw new BadRequestException(bad);
+    if (key === 'all_chats_to' && next !== 'off') await this.requireCallAgents(next);
     const why = typeof reason === 'string' ? reason.trim() : '';
     if (why.length < 3 || why.length > 200) throw new BadRequestException('Say why in 3 to 200 characters');
 
@@ -138,6 +142,35 @@ export class RuntimeSwitchService {
       changedFields: ['value'],
     });
     return { key, value: next };
+  }
+
+  /**
+   * "All WhatsApp chats to" (owner, 22 Dec 2026): the call agents every chat goes to and when that was last set, or null
+   * when it is off. A named agent who is no longer active is left out; with nobody left it counts as off.
+   */
+  async allChatsTo(): Promise<{ staffIds: string[]; since: Date; setBy: string | null } | null> {
+    const value = await this.value('all_chats_to');
+    if (value === 'off') return null;
+    const [row, staff] = await Promise.all([
+      this.prisma.runtimeSwitch.findUnique({ where: { key: 'all_chats_to' }, select: { updatedAt: true, updatedByStaffId: true } }),
+      this.prisma.staff.findMany({
+        where: { code: { in: codesOf(value), mode: 'insensitive' }, role: 'call_agent', status: 'active' },
+        select: { id: true },
+        orderBy: { code: 'asc' },
+      }),
+    ]);
+    return row && staff.length > 0 ? { staffIds: staff.map((s) => s.id), since: row.updatedAt, setBy: row.updatedByStaffId } : null;
+  }
+
+  private async requireCallAgents(value: string) {
+    const codes = codesOf(value);
+    const found = await this.prisma.staff.findMany({
+      where: { code: { in: codes, mode: 'insensitive' }, role: 'call_agent', status: 'active' },
+      select: { code: true },
+    });
+    const known = new Set(found.map((s) => s.code.toLowerCase()));
+    const missing = codes.filter((c) => !known.has(c.toLowerCase()));
+    if (missing.length > 0) throw new BadRequestException(`Not an active call agent: ${missing.join(', ')}`);
   }
 
   private requireInternal(key: string) {

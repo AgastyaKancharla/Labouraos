@@ -18,6 +18,8 @@ export const switchesEn = {
   reasonHint: 'At least 3 characters. It is kept in the audit log.',
   codesLabel: 'Only these people (staff codes, separated by commas)',
   codesButton: 'Show to these people only',
+  codesOnlyLabel: 'Staff codes, separated by commas',
+  codesOnlyButton: 'Send to these people',
   saved: 'Switch changed',
   loadError: 'The switches could not be loaded.',
 } as const;
