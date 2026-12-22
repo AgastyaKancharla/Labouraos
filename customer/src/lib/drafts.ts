@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { secureStorage, type KeyValueStore } from '@/lib/storage';
 
 /**
@@ -49,11 +50,36 @@ export function useDraft<T extends object>(kind: DraftKind, initial: T, storage:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, storage]);
 
+  // The latest value, so a save can happen at once when he leaves the screen or the app goes to the background.
+  const latest = useRef(value);
+  const dirty = useRef(false);
+  const flush = () => {
+    if (!loaded.current || !dirty.current) return;
+    dirty.current = false;
+    void storage.setItem(draftKey(kind), JSON.stringify(latest.current));
+  };
+
   useEffect(() => {
+    latest.current = value;
     if (!loaded.current) return;
-    const timer = setTimeout(() => void storage.setItem(draftKey(kind), JSON.stringify(value)), 500);
+    dirty.current = true;
+    const timer = setTimeout(flush, 500);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, storage, value]);
+
+  // Owner, 22 Dec 2026: going back to check something lost the half-filled form, because the last 500 ms of typing
+  // was dropped when the screen closed. Save now when the screen unmounts and when the app goes to the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flush();
+    });
+    return () => {
+      sub.remove();
+      flush();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, storage]);
 
   return [value, setValue, ready] as const;
 }
