@@ -1603,7 +1603,7 @@ export class WhatsAppInboxService {
       },
     });
     await this.noteOutgoing(conversation, `${label} sent`, now);
-    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'Neither WhatsApp nor SMS took the link. Try again.');
+    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link goes only to a person who wrote to us in the last 24 hours. Ask them to send us a message on WhatsApp first, then send it again (or call them).');
     await this.answered(conversation, actor, now, null);
     return { sent: true, sentBy };
   }

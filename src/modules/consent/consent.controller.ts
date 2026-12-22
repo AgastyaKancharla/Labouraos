@@ -93,6 +93,21 @@ export class ConsentController {
   }
 
   /**
+   * Owner, 22 Dec 2026: "Copy link" next to the send buttons. Makes a fresh consent or payment link, sends nothing, and gives
+   * the agent the text to paste into the person's WhatsApp chat (after asking them to send "Hi"). Same roles and the same
+   * own-team rules as sending; audited.
+   */
+  @Post('links/copy')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
+  async copyLink(@Body('jobSeekerId') jobSeekerId: string, @Body('kind') kind: unknown, @Req() req: AuthenticatedRequest) {
+    if (kind !== 'registration' && kind !== 'payment') throw new BadRequestException("kind must be 'registration' or 'payment'");
+    if (typeof jobSeekerId !== 'string' || jobSeekerId.length === 0 || jobSeekerId.length > 64) throw new BadRequestException('jobSeekerId is required');
+    return this.consentLinkService.copyableLink(jobSeekerId, kind, { id: req.user.sub, role: req.user.role });
+  }
+
+  /**
    * Public endpoint to render consent capture page or return token details.
    */
   @Get(':token')

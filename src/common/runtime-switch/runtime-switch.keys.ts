@@ -83,6 +83,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'link_chat_only',
+    label: 'Links go as a chat message',
+    description: 'On: the registration, agreement, partner and payment links go as a normal WhatsApp message, and only to a person who wrote to us in the last 24 hours (no template messages, which Meta caps at about 250 new conversations a day). Off: the old way, a template message.',
+    allowed: ['on', 'off'],
+    default: 'on',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

@@ -311,4 +311,14 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
       .expect(201);
     expect(signed.body.agreementId).toBeTruthy();
   });
+  it('Copy link (owner, 22 Dec 2026): makes a consent link and gives the text to paste, sending nothing', async () => {
+    const id = await register();
+    const before = await prisma.messageLog.count({ where: { subjectId: id } });
+    const res = await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'registration' }).expect(201);
+    expect(res.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
+    expect(res.body.text).toContain(res.body.link);
+    expect(await prisma.messageLog.count({ where: { subjectId: id } })).toBe(before);
+    await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'other' }).expect(400);
+    await request(server()).post('/consent/links/copy').send({ jobSeekerId: id, kind: 'registration' }).expect(401);
+  });
 });
