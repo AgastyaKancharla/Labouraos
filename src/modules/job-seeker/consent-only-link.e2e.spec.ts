@@ -153,7 +153,7 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     return { id, paidAt };
   }
 
-  it('free link: consent only, then "thank you"; no selfie, no ID check, no payment; in the pool without paying', async () => {
+  it('free link: consent only, then "thank you"; no selfie, no ID check, no payment; not matched until he pays', async () => {
     const id = await register();
     const { token } = await withIssuedLinkToken(app, () => sendLink(id).expect(201));
     expect((await status(token)).body).toMatchObject({ otpRequired: true, paymentOnLink: false, selfieIdRequired: false, registered: false });
@@ -169,7 +169,7 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(400);
     expect(await prisma.payment.count({ where: { jobSeekerId: id } })).toBe(0);
 
-    // He is consented, NOT active, with no 30-day clock; but he can be matched and booked.
+    // He is consented, NOT active, with no 30-day clock; he is not matched until he pays (owner, 22 Dec).
     const row = await prisma.jobSeeker.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: 'consented', paymentReceivedAt: null, guaranteeStartsAt: null });
     expect(await policy.consentOnlyMatchableIds([id])).toEqual([id]);

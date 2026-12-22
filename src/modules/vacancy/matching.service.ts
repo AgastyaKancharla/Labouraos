@@ -155,9 +155,12 @@ export class MatchingService {
     @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
-  /** Who is eligible besides `active`: consent-only people (no payment yet). The rule itself lives in RegistrationStepsPolicy. */
-  private async consentOnlyIds(onlyIds?: string[]): Promise<string[]> {
-    return this.registrationSteps ? this.registrationSteps.consentOnlyMatchableIds(onlyIds) : [];
+  /**
+   * Owner, 22 Dec 2026: a person who has not paid is not matched. Only `active` people (who have paid) are in the pool.
+   * The consent-only rule stays in RegistrationStepsPolicy for the Rs 99 registration step that comes next.
+   */
+  private async consentOnlyIds(): Promise<string[]> {
+    return [];
   }
 
   /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
@@ -418,7 +421,7 @@ export class MatchingService {
     const empty = (reason: string) => ({ jobSeekerId: seeker.id, page: options.page, pageSize, total: 0, blockedReason: reason, jobs: [] });
     // 30 Nov: a placed worker is working; say so instead of "registration not complete".
     if (seeker.status === 'placed') return empty('placed');
-    if (seeker.status !== 'active' && !(seeker.status === 'consented' && (await this.consentOnlyIds([seeker.id])).includes(seeker.id))) return empty('not_active');
+    if (seeker.status !== 'active' && !(seeker.status === 'consented' && (await this.consentOnlyIds()).includes(seeker.id))) return empty('not_active');
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
     if (this.hasLiveOffer(seeker.id, seeker)) return empty('live_offer');
