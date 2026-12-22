@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -282,10 +283,22 @@ export interface LinkSendExtras {
    * WhatsApp link that failed later). The WhatsApp branch never counts.
    */
   contactAttempt?: boolean;
+  /** false: the caller writes the line in the person's chat itself (the chat's own "send link" button). */
+  chatNote?: boolean;
 }
+
+/** What a sent link is called in the chat (the link itself is never stored: it opens the person's page). */
+export const LINK_CHAT_LABEL: Record<string, string> = {
+  consent_link: 'Registration link',
+  first_payment_link: 'Payment link',
+  agreement_link: 'Agreement link',
+  referral_terms_link: 'Partner terms link',
+};
 
 /** MessageLog.relatedType of a link an agent sent on WhatsApp: relatedId is the agent. */
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
+/** metadata.issuedTo of a link made with "Copy link": sent to nobody by us, so it never uses up the sending limit. */
+export const COPIED_LINK = 'copied';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
@@ -293,6 +306,7 @@ import { FIRST_PAYMENT_PAISE } from './first-payment';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
+  private readonly logger = new Logger(ConsentLinkService.name);
   private readonly processingTokens = new Set<string>();
   private ttlMs = 24 * 60 * 60 * 1000; // 24 hours
   /** Set only by setTtlMs (tests); otherwise Settings → registrationLinkValidHours decides. */
@@ -445,7 +459,7 @@ export class ConsentLinkService {
     const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
+      phone: dest.phone, createdByStaffId: options.sentByStaffId, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
@@ -554,6 +568,24 @@ export class ConsentLinkService {
   }
 
   /**
+   * Owner, 22 Dec 2026: "Copy link" for a business too. The owner's one link (sign, ID and proofs, vacancies; the same kind as
+   * his latest link), made fresh and sent to nobody: the text is pasted in his WhatsApp chat. Refused for a "do not call" or
+   * a wrong number. Audited. Links already sent keep working.
+   */
+  async copyableAgreementLink(businessId: string, staff: { id: string; role: string }) {
+    await this.refuseBlocked('business', businessId);
+    const earlier = await this.prisma.publicLink.count({ where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId } });
+    const onboardingOnly = earlier > 0 ? await this.latestAgreementLinkIsOnboardingOnly(businessId) : staff.role !== 'field_agent';
+    const created = await this.createAgreementLink(businessId, staff.id, undefined, { sms: false, issuedTo: COPIED_LINK, sentByStaffId: staff.id, onboardingOnly });
+    const link = publicPageLink('businessAgreement', created.token);
+    await this.auditService.log({
+      actorId: staff.id, action: 'business.link_copied', entityType: 'business', entityCode: businessId,
+      after: { kind: 'agreement' }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('agreement_link', { link }), expiresAt: created.expiresAt };
+  }
+
+  /**
    * 4 Dec 2026 (live test): a Team Lead (own team), a Manager (own tree) or the CEO may send the
    * terms link to someone on older terms — the same link and route as the agents' "Send terms link"
    * (POST /consent/links), audited. Rev 211 still holds for every other link: only agents send
@@ -626,6 +658,7 @@ export class ConsentLinkService {
         ...(extras.recipientPhone ? { recipientPhone: extras.recipientPhone } : {}),
         ...(extras.sentByStaffId ? { relatedType: LINK_SENT_BY_STAFF, relatedId: extras.sentByStaffId } : {}),
       });
+      if (extras.sentByStaffId && extras.chatNote !== false) await this.noteLinkInChat(message, extras, result.whatsappMessageId ?? null, result.channel);
       return result.channel;
     }
     const row = await this.messagingService.send({
@@ -637,6 +670,36 @@ export class ConsentLinkService {
     // A test double may answer nothing (treated as sent); failed or blocked (wrong number / do not call) is not sent.
     if (!row) return 'sms';
     return row.status === 'failed' || row.status === 'blocked' ? null : 'sms';
+  }
+
+  /**
+   * Owner, 22 Dec 2026: a link sent with a button on a profile left no trace in the person's chat, so nobody could see it
+   * went or whether it arrived. One line in the chat, with the sender and Meta's id, so it gets its ticks. Only when the
+   * person already has a chat. A problem here never undoes the send.
+   */
+  private async noteLinkInChat(message: { template: string; subjectType: string; subjectId: string }, extras: LinkSendExtras, messageLogId: string | null, channel: 'sms' | 'whatsapp' | null): Promise<void> {
+    const label = LINK_CHAT_LABEL[message.template];
+    if (!label) return;
+    try {
+      const chat = await this.prisma.whatsAppConversation.findFirst({
+        where: extras.recipientPhone ? { phone: extras.recipientPhone } : { subjectType: message.subjectType, subjectId: message.subjectId },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true },
+      });
+      if (!chat) return;
+      const log = messageLogId ? await this.prisma.messageLog.findUnique({ where: { id: messageLogId }, select: { providerMessageId: true, errorCode: true } }) : null;
+      const now = this.clock.now();
+      const body = channel === 'whatsapp' ? `${label} sent` : channel === 'sms' ? `${label} sent by SMS (WhatsApp did not take it)` : `${label} did not go`;
+      await this.prisma.whatsAppMessage.create({
+        data: {
+          conversationId: chat.id, direction: 'out', kind: 'template', body, templateName: message.template, status: channel ? 'sent' : 'failed',
+          providerMessageId: channel === 'whatsapp' ? log?.providerMessageId ?? null : null, errorCode: channel ? null : log?.errorCode ?? null, sentByStaffId: extras.sentByStaffId ?? null, createdAt: now,
+        },
+      });
+      await this.prisma.whatsAppConversation.update({ where: { id: chat.id }, data: { lastMessageAt: now, lastMessagePreview: body } });
+    } catch (error) {
+      this.logger.warn(`The chat line for a sent link was not saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /** The agreement link, in English (rev 193; a language an older client sends is ignored). */
@@ -721,9 +784,9 @@ export class ConsentLinkService {
         createdAt: { gt: new Date(now.getTime() - AGREEMENT_LINK_WINDOW_MS) },
       },
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
+      select: { createdAt: true, metadata: true },
     });
-    return rows.map((r) => r.createdAt);
+    return rows.filter((r) => (r.metadata as { issuedTo?: string } | null)?.issuedTo !== COPIED_LINK).map((r) => r.createdAt);
   }
 
   /** Rev 192 fix S2: the shared per-business limit, checked before any agreement link is sent by SMS. */

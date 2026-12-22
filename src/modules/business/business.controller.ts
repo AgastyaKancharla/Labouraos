@@ -174,6 +174,14 @@ export class BusinessController {
     return withoutLinkToken(issued);
   }
 
+  /** Owner, 22 Dec 2026: "Copy link" beside the send button: a fresh link, sent to nobody, to paste in the owner's chat. */
+  @Post(':id/agreement-links/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('business', 'write')
+  copyAgreementLink(@Param('id') businessId: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.consentLinkService.copyableAgreementLink(businessId, { id: req.user.sub, role: req.user.role });
+  }
+
   @Post(':id/visit-assignments')
   @RequireRoles('team_lead', 'manager', 'ceo')
   @RequirePermission('business', 'write')
