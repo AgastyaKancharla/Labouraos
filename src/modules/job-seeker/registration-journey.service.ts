@@ -133,6 +133,12 @@ export class RegistrationJourneyService {
       }),
     ]);
     const now = this.clock.now();
+    // Owner, 22 Dec 2026: an open request for another amount than this link asks (a Rs 499 request left open, the Rs 99 link opened,
+    // or the other way round) is not shown: the page asks him to agree again and the new request replaces it. Never when he says he paid.
+    const askedPaise = amountOverridePaise ?? policy.activationFeePaise;
+    const openForOtherAmount = latestPayment?.status === 'pending' && !latestPayment.payerUtrHint
+      && latestPayment.expectedAmountPaise !== null && latestPayment.expectedAmountPaise !== askedPaise;
+    const shownPayment = openForOtherAmount ? null : latestPayment;
     const status = buildJourneyStatus({
       seeker: {
         ...seeker,
@@ -141,7 +147,7 @@ export class RegistrationJourneyService {
       grantedPurposes: consents.map((row) => row.purpose),
       grantedUnderCurrentNotice: consents.filter((row) => row.noticeVersion === DEFAULT_NOTICE_VERSION).map((row) => row.purpose),
       latestVerification,
-      latestPayment,
+      latestPayment: shownPayment,
       activationFeePaise: amountOverridePaise ?? policy.activationFeePaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       under18Stop: Boolean(under18Stop),
@@ -149,6 +155,6 @@ export class RegistrationJourneyService {
       paymentOnLink,
       selfieIdRequired,
     });
-    return { status, latestPayment };
+    return { status, latestPayment: shownPayment };
   }
 }

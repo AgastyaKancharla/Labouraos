@@ -226,6 +226,8 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     // The Rs 499 payment link opened next asks Rs 499: the open Rs 99 request is closed, a new one is made.
     const { token: fullToken } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));
     const fullRequest = await open(fullToken);
+    // The open Rs 99 request is not shown on the Rs 499 link: Rs 499, no pay page yet, so the page asks him to agree again.
+    expect((await status(fullToken, fullRequest)).body).toMatchObject({ payment: { amountPaise: 49900, state: 'not_started' }, payPageToken: null });
     const fullAccepted = await request(server()).post(`/registration/${fullToken}/terms-and-payment`).send({ requestId: fullRequest, acceptTerms: true }).expect(201);
     expect(fullAccepted.body.payment.amountPaise).toBe(49900);
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: open99.id } })).status).toBe('failed');
@@ -233,6 +235,7 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     // And back to the Rs 99 link: Rs 99 again.
     const { token: again } = await withIssuedLinkToken(app, () => sendLink(id, 'first_payment').expect(201));
     const againRequest = await open(again);
+    expect((await status(again, againRequest)).body).toMatchObject({ payment: { amountPaise: 9900, state: 'not_started' }, payPageToken: null });
     const back = await request(server()).post(`/registration/${again}/terms-and-payment`).send({ requestId: againRequest, acceptTerms: true }).expect(201);
     expect(back.body.payment.amountPaise).toBe(9900);
 
