@@ -316,6 +316,9 @@ export class AnonymisationService {
       },
     });
 
+    // Overnight build (21 Dec 2026): the inbox row of this record goes with it.
+    await this.prisma.inboxItem.deleteMany({ where: { subjectType, subjectId: id } });
+
     // Write one audit entry with no personal values
     await this.auditService.log({
       action: 'dpdp.erasure_requested',
