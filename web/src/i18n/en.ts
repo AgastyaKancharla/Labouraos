@@ -32,6 +32,7 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
 import { workQueuesEn } from './workQueues';
+import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
@@ -868,6 +869,7 @@ export const en = {
   ...waFirst25En,
   ...contactOutcomesEn,
   ...workQueuesEn,
+  ...ceoQualityEn,
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,

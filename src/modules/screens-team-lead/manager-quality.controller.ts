@@ -5,6 +5,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { CeoQualityPicksService } from './ceo-quality-picks.service';
 import { TeamLeadQualityService } from './team-lead-quality.service';
 
 type Authed = Request & { user: JwtPayload };
@@ -64,7 +65,23 @@ export class ManagerQualityController {
 @RequireRoles('ceo')
 @UseInterceptors(PiiMaskingInterceptor)
 export class CeoQualityByTypeController {
-  constructor(private readonly quality: TeamLeadQualityService) {}
+  constructor(
+    private readonly quality: TeamLeadQualityService,
+    private readonly picks: CeoQualityPicksService,
+  ) {}
+
+  /** 22 Dec 2026 (owner): this week's 5 picks for every agent, with how many are scored. `?week=` is any day (IST) of the week. */
+  @Get('picks')
+  @RequireRoles('ceo')
+  allPicks(@Req() req: Authed, @Query() query: { week?: string }) {
+    return this.picks.picks({ id: req.user.sub, role: req.user.role }, { week: query.week });
+  }
+
+  @Get('picks/:staffId')
+  @RequireRoles('ceo')
+  agentPicks(@Req() req: Authed, @Param('staffId') staffId: string, @Query() query: { week?: string }) {
+    return this.picks.picks({ id: req.user.sub, role: req.user.role }, { week: query.week, staffId });
+  }
 
   @Get('by-type')
   @RequireRoles('ceo')

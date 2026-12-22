@@ -84,6 +84,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
   // 21 Dec 2026 (owner): who takes chats, calls or outbound work. Also in the Manager's menu (own team only).
   { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
+  // 22 Dec 2026 (owner): this week's 5 call picks per agent for the CEO to score.
+  { id: 'C-Quality', path: 'quality', title: 'screen.C-Quality' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
