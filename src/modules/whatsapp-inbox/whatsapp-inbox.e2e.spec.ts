@@ -15,7 +15,6 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { WhatsAppInboxJob } from '../../jobs/whatsapp-inbox.job';
 import { MessagingService } from '../message/messaging.service';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
-import { BOT_WORDS } from './whatsapp-bot-text';
 
 const APP_SECRET = 'whatsapp_app_secret_for_e2e_tests_32ch';
 const VERIFY_TOKEN = 'verify-token-for-e2e-tests';
@@ -217,7 +216,7 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, kind: 'auto' } })).toBe(0);
     const bot = await prisma.whatsAppMessage.findFirst({ where: { conversationId: conv.id, kind: 'bot' } });
     // One message (owner, 22 Dec 2026): "I need a cook job" gives the job and the trade, so the work is left out of the list.
-    expect(bot?.body).toContain(BOT_WORDS.introJobKnown('Cook').en);
+    expect(bot?.body).toContain('Welcome to Laboura! Thanks for asking about the Cook job.\n\nPlease send these in one message:');
     expect(bot?.body).toContain('1. Name\n2. Age\n3. Area you stay in');
 
     // The same delivery again (Meta retries): no second message row, no second reply.
