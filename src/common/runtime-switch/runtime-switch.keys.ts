@@ -92,6 +92,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'bot_one_message',
+    label: 'WhatsApp bot asks everything in one message',
+    description: 'On: a new person gets all the questions in one WhatsApp message (fewer messages to pay for). Off: the old way, one question at a time. Chats already started carry on the way they began.',
+    allowed: ['on', 'off'],
+    default: 'on',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'all_chats_to',
     label: 'All WhatsApp chats to',
     description: 'Type the staff codes of call agents (for example CA-00005, or CA-00005,CA-00006). Every open chat, old and new, goes to them, shared equally, within about 3 minutes. A chat you hand to someone else by hand after that stays there. Off: new chats are shared among the agents as usual; chats already moved stay where they are.',
