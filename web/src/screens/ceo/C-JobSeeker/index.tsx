@@ -263,6 +263,7 @@ export default function JobSeekerDetail() {
           tracker={<SeekerTracker id={d.id} showMoney={ceo} />}
           actions={
             <div className="ceo-actions">
+            <Link className="btn bs lb-btn" to={to('Calls-Chats-Person', { ref: `js-${d.id}` })}>Calls and chats</Link>
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />
             {!teamLead && <Button onClick={() => void exportRecord()}>Export record</Button>}
             {/* 5 Dec (Team Lead plan M-1): the Team Lead reverses a wrong hit for his own team (AGENTS.md §6);

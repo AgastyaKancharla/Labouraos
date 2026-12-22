@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -61,7 +62,7 @@ export default function CallCenterScreen() {
 
   const columns: Column<AgentRow>[] = [
     { key: 'av', header: '', cell: (r) => <span className="avatar av-royal" style={{ width: 28, height: 28, fontSize: 10.5 }}>{initials(r.staff.name)}</span> },
-    { key: 'agent', header: 'Agent', cell: (r) => r.staff.name, filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
+    { key: 'agent', header: 'Agent', cell: (r) => <Link to={`${to('Calls-Chats')}?${new URLSearchParams({ staff: r.staff.id, ...(today ? {} : { days: 'pick', from: period.from, to: period.to }) })}`}>{r.staff.name}</Link>, filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
     { key: 'now', header: 'Now', cell: (r) => (r.now ? <StatusPill tone={r.now.overBreak ? 'danger' : liveLabel(r.now.status).tone}>{rightNow({ ...r.now, staff: { ...r.staff, role: 'call_agent' }, loginAt: null, lateMinutes: 0, productionSeconds: 0, breakSeconds: 0, breakOverSeconds: 0, idle: r.now.status === 'idle' }, now)}</StatusPill> : '—'), filter: 'select', filterValue: (r) => liveLabel(r.now?.status).label, csv: (r) => r.now?.status },
     { key: 'calls', header: 'Calls', cell: (r) => r.calls, sortValue: (r) => r.calls, csv: (r) => r.calls, align: 'right' },
     { key: 'answered', header: 'Answered', cell: (r) => r.answered, sortValue: (r) => r.answered, csv: (r) => r.answered, align: 'right' },

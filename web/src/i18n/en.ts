@@ -671,6 +671,8 @@ export const en = {
   "screen.Staff-Timeline": "Day timeline",
   "screen.Agent-Day": "Agent day",
   "screen.Agent-Day-One": "Agent day",
+  "screen.Calls-Chats": "Calls and chats",
+  "screen.Calls-Chats-Person": "Calls and chats",
   "screen.C-Team-Targets": "Targets",
   "screen.C-ScorecardTargets": "Call agent targets",
   "screen.C-Leaderboard": "Leaderboard",

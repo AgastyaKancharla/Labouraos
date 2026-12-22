@@ -216,6 +216,7 @@ export default function BusinessDetail() {
           tracker={<BusinessTracker businessId={d.id} showMoney={role !== 'manager'} />}
           actions={
             <div className="ceo-actions">
+            <Link className="btn bs lb-btn" to={to('Calls-Chats-Person', { ref: `bz-${d.id}` })}>Calls and chats</Link>
             <AssignmentLine assignment={d.assignment} kind="business" id={d.id} name={d.name} />
             {!teamLead && <ActionButton
               label="Move to another agent"

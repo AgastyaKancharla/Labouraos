@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/Toast';
 import { SelectField, TextField } from '../../../components/fields/TextField';
@@ -74,6 +74,7 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
         <button type="button" className="wa-icon-btn" aria-label={t('wa.actions.close')} onClick={onClose}>✕</button>
       </div>
       <div className="wa-drawer-body">
+        <Link className="btn bs lb-btn" to={to('Calls-Chats-Person', { ref: `wa-${c.id}` })}>Calls and full history</Link>
         {senior && c.status === 'open' && <Reassign conversationId={c.id} current={c.assignedTo?.id ?? null} />}
 
         {c.canAct && (
