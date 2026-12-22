@@ -29,6 +29,7 @@ import { MyWorkTodayButton } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
+import { ProfileLinkButtons } from '../_lib/ProfileLinkButtons';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
@@ -120,6 +121,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
             <StuckBox kind={profile.type} id={profile.id} />
             {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
             {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
+            {profile.type === 'job_seeker' && <ProfileLinkButtons jobSeekerId={profile.id} />}
             <NoWhatsAppToggle kind={profile.type} id={profile.id} />
           </>
         }
