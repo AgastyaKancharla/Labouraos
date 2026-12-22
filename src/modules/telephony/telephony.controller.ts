@@ -72,6 +72,14 @@ export class TelephonyController {
     return this.telephonyService.missedCallList(req.user, { status: status as (typeof statuses)[number] | undefined, from: day(from), to: day(to) });
   }
 
+  /** 22 Dec 2026: the Today | Yesterday strip above the Missed calls board; the same roles and scope as the list. Read-only. */
+  @Get('missed-calls/summary')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('team_lead', 'manager', 'ceo')
+  async missedCallsSummary(@Req() req: Request & { user: JwtPayload }) {
+    return this.telephonyService.missedCallSummary(req.user);
+  }
+
   @Post('callbacks/:id/assign')
   @UseGuards(JwtAuthGuard, RbacGuard)
   // The id is a missed call, not a job seeker: TelephonyService applies the

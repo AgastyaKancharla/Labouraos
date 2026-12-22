@@ -1,0 +1,324 @@
+import { mobileLookupValues } from '../../common/phone/indian-mobile';
+import { isOfficeOpen, OFFICE_HOURS_TEXT } from '../../common/office-hours';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
+import { istDayOf, lastTen, missedDayWindows } from './missed-call-days';
+
+/** At most this many sealed numbers are opened to match a call to a number. */
+const MAX_DECRYPT = 3000;
+const TRIES_CAP = 3;
+const HOUR_MS = 60 * 60_000;
+
+/** What we did, or they did, for one person since they rang. Read from existing data only. */
+export interface PersonFacts {
+  /** Calls with this person, oldest first: our outbound calls and live (answered) incoming calls. Unanswered incoming calls are missed calls, not here. */
+  calls: Array<{ at: Date; outbound: boolean; answered: boolean }>;
+  /** Messages a person on staff sent (never the bot or an automatic message), oldest first. */
+  staffMessages: Date[];
+  /** Messages the person sent, oldest first. */
+  inbound: Date[];
+  /** Newest staff message and newest message from the person, any date. */
+  lastStaffMessageAt: Date | null;
+  lastInboundAt: Date | null;
+  chatId: string | null;
+  chatAssignedStaffId: string | null;
+}
+
+export interface DayStrip {
+  /** The IST day the phone rang, YYYY-MM-DD. */
+  day: string;
+  people: number;
+  inOfficeHours: number;
+  outsideOfficeHours: number;
+  reachedByCall: number;
+  reachedByWhatsApp: number;
+  waitingForReply: number;
+  triedNoAnswer: number;
+  notTouchedYet: number;
+  inChatWaitingForUs: number;
+  /** A staff message went more than 24 h ago and the person never replied (not in "waiting for their reply", which is under 24 h). */
+  messagedNoReplyOver24h: number;
+  /** Hours since the first ring of the person who has waited longest with nothing from us; null when nobody is untouched. */
+  oldestUntouchedHours: number | null;
+}
+
+export interface Ring {
+  ten: string;
+  at: Date;
+}
+
+/**
+ * The summary strip for ONE IST day, one count per PERSON (last 10 digits). Pure: the caller loads the facts.
+ *
+ * These definitions follow the approved rule "a missed call is Done only when the person is reached": they only READ what
+ * happened, they never close or change a missed call. The counts overlap on purpose (someone reached by call may also have
+ * been messaged); only "Not touched yet" is exclusive: nothing from us at all since the first ring that day.
+ * - Office hours: the person's first ring of the day, Mon-Sat 9:00-19:00 IST (src/common/office-hours.ts).
+ * - Reached by call: a call from us was ANSWERED, or an answered live call from the number, after the first ring.
+ * - Reached by WhatsApp: a staff message after the first ring, then the person wrote after it.
+ * - Waiting for their reply: a staff message after the first ring, no reply yet, newest one under 24 h old.
+ * - Tried, no answer: we rang after the first ring, nobody picked up, and they were not reached by call.
+ * - In chat, waiting for us: the person's last message is newer than our last staff message (any day).
+ */
+export function buildDayStrip(day: string, rings: Ring[], facts: Map<string, PersonFacts>, now: Date): DayStrip {
+  const first = new Map<string, Date>();
+  for (const r of rings) {
+    const seen = first.get(r.ten);
+    if (!seen || r.at.getTime() < seen.getTime()) first.set(r.ten, r.at);
+  }
+  const strip: DayStrip = {
+    day,
+    people: first.size,
+    inOfficeHours: 0,
+    outsideOfficeHours: 0,
+    reachedByCall: 0,
+    reachedByWhatsApp: 0,
+    waitingForReply: 0,
+    triedNoAnswer: 0,
+    notTouchedYet: 0,
+    inChatWaitingForUs: 0,
+    messagedNoReplyOver24h: 0,
+    oldestUntouchedHours: null,
+  };
+  let oldestMs = -1;
+  for (const [ten, ringAt] of first) {
+    if (isOfficeOpen(ringAt)) strip.inOfficeHours += 1;
+    else strip.outsideOfficeHours += 1;
+    const f = facts.get(ten);
+    const after = (t: Date) => t.getTime() >= ringAt.getTime();
+    const calls = (f?.calls ?? []).filter((c) => after(c.at));
+    const staff = (f?.staffMessages ?? []).filter(after);
+    const reachedByCall = calls.some((c) => c.answered);
+    const triedNoAnswer = !reachedByCall && calls.some((c) => c.outbound && !c.answered);
+    const firstStaff = staff[0];
+    const reachedByWhatsApp = Boolean(firstStaff && (f?.inbound ?? []).some((t) => t.getTime() > firstStaff.getTime()));
+    const lastStaff = staff[staff.length - 1];
+    const noReply = Boolean(lastStaff) && !reachedByWhatsApp;
+    const young = noReply && now.getTime() - lastStaff.getTime() < 24 * HOUR_MS;
+    if (reachedByCall) strip.reachedByCall += 1;
+    if (reachedByWhatsApp) strip.reachedByWhatsApp += 1;
+    if (young) strip.waitingForReply += 1;
+    else if (noReply) strip.messagedNoReplyOver24h += 1;
+    if (triedNoAnswer) strip.triedNoAnswer += 1;
+    if (calls.length === 0 && staff.length === 0) {
+      strip.notTouchedYet += 1;
+      oldestMs = Math.max(oldestMs, now.getTime() - ringAt.getTime());
+    }
+    if (f?.lastInboundAt && (!f.lastStaffMessageAt || f.lastInboundAt.getTime() > f.lastStaffMessageAt.getTime())) strip.inChatWaitingForUs += 1;
+  }
+  strip.oldestUntouchedHours = oldestMs >= 0 ? Math.round((Math.max(0, oldestMs) / HOUR_MS) * 10) / 10 : null;
+  return strip;
+}
+
+/** The two columns of the strip, Today | Yesterday, counted by the IST day the phone rang. */
+export function buildStrip(rings: Ring[], facts: Map<string, PersonFacts>, now: Date) {
+  const w = missedDayWindows(now);
+  const within = (from: Date, to: Date) => rings.filter((r) => r.at.getTime() >= from.getTime() && r.at.getTime() < to.getTime());
+  return {
+    now: now.toISOString(),
+    officeHours: OFFICE_HOURS_TEXT,
+    today: buildDayStrip(istDayOf(w.todayStart), within(w.todayStart, w.tomorrowStart), facts, now),
+    yesterday: buildDayStrip(istDayOf(w.yesterdayStart), within(w.yesterdayStart, w.todayStart), facts, now),
+  };
+}
+
+export interface RowDetail {
+  /** What we know the number is: a job seeker, a business, a referral partner; null = a new number. */
+  kind: 'job_seeker' | 'business' | 'referral' | null;
+  /** Registered at all (a job seeker past "lead", any business or partner record). */
+  registered: boolean;
+  /** Words only, never an amount of rupees collected. */
+  payment: 'paid_499' | 'paid_99' | 'not_paid' | null;
+  trade: string | null;
+  area: string | null;
+  /** The chat, only when the viewer may see it. */
+  chat: { id: string; lastLine: { from: 'them' | 'agent' | 'auto'; at: string; text: string } | null } | null;
+  /** Calls we placed to this number since it first rang (0 to 3). */
+  tries: number;
+}
+
+interface Subject {
+  type: 'job_seeker' | 'business' | 'referral';
+  id: string;
+}
+
+type RawCall = { staffId: string | null; direction: string | null; answered: boolean; startedAt: Date | null; createdAt: Date };
+
+/** Loads, for a batch of numbers, what the existing tables say we did and they did. Read-only. */
+export class MissedCallInsight {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * `tens` are last-10-digit numbers; `since` is how far back calls and messages are read. Calls and messages are counted
+   * whoever made them (the strip and "tries" are numbers only, so nothing of another team's work is shown); the text of a
+   * chat is shown only where `canSeeChat` says the viewer may see that chat.
+   */
+  async facts(tens: string[], since: Date, withDetail = false, canSeeChat: (assigned: string | null) => boolean = () => true) {
+    const facts = new Map<string, PersonFacts>();
+    const details = new Map<string, RowDetail>();
+    if (!tens.length) return { facts, details };
+    for (const ten of tens) {
+      facts.set(ten, { calls: [], staffMessages: [], inbound: [], lastStaffMessageAt: null, lastInboundAt: null, chatId: null, chatAssignedStaffId: null });
+    }
+    const allValues = [...new Set(tens.flatMap((t) => mobileLookupValues(t)))];
+
+    // --- who the numbers are
+    const [seekers, businesses, partners] = await Promise.all([
+      this.prisma.jobSeeker.findMany({
+        where: { OR: [{ phone: { in: allValues } }, { whatsappPhone: { in: allValues } }], anonymisedAt: null },
+        select: { id: true, phone: true, whatsappPhone: true, status: true, paymentReceivedAt: true, locality: true, trades: { select: { trade: true, isPrimary: true }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }], take: 1 } },
+      }),
+      this.prisma.business.findMany({
+        where: { OR: [{ phone: { in: allValues } }, { contactWhatsAppPhone: { in: allValues } }], anonymisedAt: null },
+        select: { id: true, phone: true, contactWhatsAppPhone: true, businessType: true, businessTypeOther: true, locality: true, firstHirePaidAt: true, firstHirePaidOutside: true },
+      }),
+      this.prisma.referral.findMany({ where: { OR: [{ phone: { in: allValues } }, { whatsappPhone: { in: allValues } }], anonymisedAt: null }, select: { id: true, phone: true, whatsappPhone: true } }),
+    ]);
+    const wanted = new Set(tens);
+    const tensOf = (...phones: Array<string | null>) => [...new Set(phones.filter((p): p is string => Boolean(p)).map(lastTen))].filter((t) => wanted.has(t));
+    const subjectsByTen = new Map<string, Subject[]>();
+    const subjectTens = new Map<string, string[]>();
+    const addSubject = (type: Subject['type'], id: string, owned: string[]) => {
+      subjectTens.set(`${type}:${id}`, owned);
+      for (const t of owned) subjectsByTen.set(t, [...(subjectsByTen.get(t) ?? []), { type, id }]);
+    };
+    for (const s of seekers) addSubject('job_seeker', s.id, tensOf(s.phone, s.whatsappPhone));
+    for (const b of businesses) addSubject('business', b.id, tensOf(b.phone, b.contactWhatsAppPhone));
+    for (const p of partners) addSubject('referral', p.id, tensOf(p.phone, p.whatsappPhone));
+
+    // --- calls: by record, and a number with no record by its last 4 digits then confirmed by opening the sealed number
+    const callSelect = { staffId: true, direction: true, answered: true, startedAt: true, createdAt: true } as const;
+    const subjectIds = [...subjectTens.keys()].map((k) => k.slice(k.indexOf(':') + 1));
+    const byRecord = subjectIds.length
+      ? await this.prisma.callRecord.findMany({
+          where: { createdAt: { gte: since }, providerStatus: { not: 'failed' }, subjectId: { in: subjectIds } },
+          select: { ...callSelect, subjectType: true, subjectId: true },
+          take: 20000,
+        })
+      : [];
+    const push = (ten: string, c: RawCall) => {
+      const outbound = c.direction !== 'inbound';
+      if (!outbound && !c.answered) return; // an unanswered incoming call is a missed call, not a touch
+      facts.get(ten)?.calls.push({ at: c.startedAt ?? c.createdAt, outbound, answered: c.answered });
+    };
+    for (const c of byRecord) for (const ten of subjectTens.get(`${c.subjectType}:${c.subjectId}`) ?? []) push(ten, c);
+    const last4s = [...new Set(tens.map((t) => t.slice(-4)))];
+    const sealed = await this.prisma.callRecord.findMany({
+      where: { createdAt: { gte: since }, providerStatus: { not: 'failed' }, dialledPhoneLast4: { in: last4s }, dialledPhoneEncrypted: { not: null }, subjectId: null },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_DECRYPT,
+      select: { ...callSelect, dialledPhoneEncrypted: true },
+    });
+    for (const c of sealed) {
+      let ten: string;
+      try {
+        ten = lastTen(decryptDialledNumber(c.dialledPhoneEncrypted as string));
+      } catch {
+        continue;
+      }
+      if (wanted.has(ten)) push(ten, c);
+    }
+    for (const f of facts.values()) f.calls.sort((a, b) => a.at.getTime() - b.at.getTime());
+
+    // --- chat: the one WhatsApp conversation of each number
+    const convs = await this.prisma.whatsAppConversation.findMany({
+      where: { phone: { in: allValues } },
+      select: { id: true, phone: true, assignedStaffId: true, lastMessagePreview: true },
+    });
+    const convByTen = new Map<string, (typeof convs)[number]>();
+    for (const c of convs) {
+      const ten = lastTen(c.phone);
+      if (!wanted.has(ten)) continue;
+      convByTen.set(ten, c);
+      const f = facts.get(ten)!;
+      f.chatId = c.id;
+      f.chatAssignedStaffId = c.assignedStaffId;
+    }
+    const convIds = [...convByTen.values()].map((c) => c.id);
+    const tenOfConv = new Map([...convByTen].map(([ten, c]) => [c.id, ten]));
+    if (convIds.length) {
+      const staffSent = { direction: 'out', sentByStaffId: { not: null }, status: { not: 'failed' } } as const;
+      const [recent, lastStaff, lastIn] = await Promise.all([
+        this.prisma.whatsAppMessage.findMany({
+          where: { conversationId: { in: convIds }, createdAt: { gte: since }, reaction: null },
+          orderBy: { createdAt: 'asc' },
+          take: 50000,
+          select: { conversationId: true, direction: true, sentByStaffId: true, status: true, createdAt: true },
+        }),
+        this.prisma.whatsAppMessage.groupBy({ by: ['conversationId'], where: { conversationId: { in: convIds }, ...staffSent }, _max: { createdAt: true } }),
+        this.prisma.whatsAppMessage.groupBy({ by: ['conversationId'], where: { conversationId: { in: convIds }, direction: 'in', reaction: null }, _max: { createdAt: true } }),
+      ]);
+      for (const m of recent) {
+        const f = facts.get(tenOfConv.get(m.conversationId) ?? '');
+        if (!f) continue;
+        if (m.direction === 'in') f.inbound.push(m.createdAt);
+        else if (m.sentByStaffId && m.status !== 'failed') f.staffMessages.push(m.createdAt);
+      }
+      for (const g of lastStaff) {
+        const f = facts.get(tenOfConv.get(g.conversationId) ?? '');
+        if (f) f.lastStaffMessageAt = g._max.createdAt;
+      }
+      for (const g of lastIn) {
+        const f = facts.get(tenOfConv.get(g.conversationId) ?? '');
+        if (f) f.lastInboundAt = g._max.createdAt;
+      }
+    }
+    if (!withDetail) return { facts, details };
+
+    // --- what the row shows (names and numbers of money never; words only)
+    const jobSeekerIds = seekers.map((s) => s.id);
+    const first99 = jobSeekerIds.length
+      ? await this.prisma.payment.findMany({
+          where: { jobSeekerId: { in: jobSeekerIds }, type: 'activation', expectedAmountPaise: 9900, status: { in: ['succeeded', 'completed'] } },
+          select: { jobSeekerId: true },
+        })
+      : [];
+    const paid99 = new Set(first99.map((p) => p.jobSeekerId));
+    const lines = convIds.length
+      ? await this.prisma.whatsAppMessage.findMany({
+          where: { conversationId: { in: convIds }, reaction: null },
+          orderBy: [{ conversationId: 'asc' }, { createdAt: 'desc' }],
+          distinct: ['conversationId'],
+          select: { conversationId: true, direction: true, sentByStaffId: true, body: true, kind: true, mediaType: true, createdAt: true },
+        })
+      : [];
+    const lineOf = new Map(lines.map((l) => [l.conversationId, l]));
+    const mediaWord = (t: string | null) => (t === 'image' ? 'Photo' : t === 'audio' ? 'Voice note' : t === 'video' ? 'Video' : t === 'document' ? 'Document' : 'Message');
+    for (const ten of tens) {
+      const subject = subjectsByTen.get(ten)?.[0] ?? null;
+      const seeker = subject?.type === 'job_seeker' ? seekers.find((s) => s.id === subject.id) : undefined;
+      const business = subject?.type === 'business' ? businesses.find((b) => b.id === subject.id) : undefined;
+      const conv = convByTen.get(ten);
+      const line = conv ? lineOf.get(conv.id) : undefined;
+      const visible = Boolean(conv && canSeeChat(conv.assignedStaffId));
+      const tries = Math.min(TRIES_CAP, (facts.get(ten)?.calls ?? []).filter((c) => c.outbound).length);
+      details.set(ten, {
+        kind: subject?.type ?? null,
+        registered: seeker ? seeker.status !== 'lead' : Boolean(subject),
+        payment: seeker ? (seeker.paymentReceivedAt ? 'paid_499' : paid99.has(seeker.id) ? 'paid_99' : 'not_paid') : business ? (business.firstHirePaidAt || business.firstHirePaidOutside ? 'paid_499' : 'not_paid') : null,
+        trade: seeker ? (seeker.trades[0]?.trade ?? null) : business ? (business.businessType === 'other' ? business.businessTypeOther : business.businessType) ?? null : null,
+        area: seeker?.locality ?? business?.locality ?? null,
+        chat:
+          conv && visible
+            ? {
+                id: conv.id,
+                lastLine: line
+                  ? {
+                      from: line.direction === 'in' ? 'them' : line.sentByStaffId ? 'agent' : 'auto',
+                      at: line.createdAt.toISOString(),
+                      text: (line.body ?? conv.lastMessagePreview ?? mediaWord(line.mediaType)).slice(0, 80),
+                    }
+                  : null,
+              }
+            : null,
+        tries,
+      });
+    }
+    return { facts, details };
+  }
+}
+
+/** Calls from this person "since" the first ring of a group count as tries; kept here so the list route and the strip share one reading. */
+export function triesSince(f: PersonFacts | undefined, since: Date): number {
+  return Math.min(TRIES_CAP, (f?.calls ?? []).filter((c) => c.outbound && c.at.getTime() >= since.getTime()).length);
+}
