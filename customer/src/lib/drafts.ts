@@ -52,7 +52,6 @@ export function useDraft<T extends object>(kind: DraftKind, initial: T, storage:
 
   // The latest value, so a save can happen at once when he leaves the screen or the app goes to the background.
   const latest = useRef(value);
-  latest.current = value;
   const dirty = useRef(false);
   const flush = () => {
     if (!loaded.current || !dirty.current) return;
@@ -61,6 +60,7 @@ export function useDraft<T extends object>(kind: DraftKind, initial: T, storage:
   };
 
   useEffect(() => {
+    latest.current = value;
     if (!loaded.current) return;
     dirty.current = true;
     const timer = setTimeout(flush, 500);
