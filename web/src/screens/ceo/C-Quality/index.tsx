@@ -129,7 +129,7 @@ export default function CeoQuality() {
                 <li key={p.callId} className="cq-pick" data-scored={p.scored ? 'true' : 'false'}>
                   <div className="cq-pick__top">
                     <StatusPill tone="muted">{p.label}</StatusPill>
-                    {p.scored ? <StatusPill tone={p.audits.some((x) => x.criticalFail) ? 'bad' : 'good'}>Scored {p.audits[0]?.score}</StatusPill> : <StatusPill tone="warn">Not scored</StatusPill>}
+                    {p.scored ? <StatusPill tone={p.audits.some((x) => x.criticalFail) ? 'danger' : 'good'}>Scored {p.audits[0]?.score}</StatusPill> : <StatusPill tone="warn">Not scored</StatusPill>}
                   </div>
                   <div className="cq-pick__line">
                     {formatDateIST(p.at)} {formatTimeIST(p.at)} · {p.direction === 'inbound' ? 'Incoming' : 'Outgoing'} · {talk(p.durationSec)}
