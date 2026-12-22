@@ -411,7 +411,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByRole('link', { name: 'Open BZ-00003' })).toHaveAttribute('href', '/ceo/businesses/bz3');
     });
 
-    it('a new contact: a senior links a record or replies, but has no Register or Call buttons', async () => {
+    it('a new contact: a senior links a record, replies and registers the person (the form asks who will handle it), but has no Call button', async () => {
       mockApi({
         'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: null, subjectCode: null, isNew: true })] },
         'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: null, profileName: 'Manoj', links: { registration: false, agreement: false, referral_terms: false } }),
@@ -422,7 +422,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByLabelText('Your reply')).toBeInTheDocument();
       await openActions();
       expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Job seeker' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Business' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     });
   });

@@ -460,7 +460,8 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {t('wa.take')}
           </Button>
         )}
-        {!c.person && c.canAct && !senior && c.status === 'open' && (
+        {/* 22 Dec 2026: the CEO, Manager and Team Lead register from the chat too; the form asks "Who will handle this?". */}
+        {!c.person && (c.canAct || senior) && c.status === 'open' && (
           <>
             <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'job' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'job'} onClick={() => registerPanel.open('job')}>
               {t('wa.registerAsJob')}
