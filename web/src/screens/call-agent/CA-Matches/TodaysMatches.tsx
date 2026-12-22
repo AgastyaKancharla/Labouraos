@@ -10,6 +10,7 @@ import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { useNumberChoice } from '../../shared/NumberPicker';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -168,7 +169,10 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
 function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean; portalKey: string }) {
   const to = useScreenPath();
   const { call, placing } = useCallActions();
+  // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
   const [sending, setSending] = useState(false);
+  const callNumber = useNumberChoice('job_seeker', p.id, 'call', callAgent);
+  const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
   const [booking, setBooking] = useState(false);
   const seekerLink = portalKey === 'call-agent' ? to('CA04-Profile', { id: p.code }) : to('C-JobSeeker', { id: p.code });
   const facts = [
@@ -199,7 +203,8 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
       <span className="mt-person__act">
         {callAgent ? (
           <>
-            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general' })}>
+            {callNumber.picker}
+            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
               ☎ Call
             </button>
             {p.bookable && job.notFieldChecked ? (
@@ -210,11 +215,18 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
               </Link>
             ) : linkKind ? (
               sending ? (
+                <>
+                {waNumber.picker}
                 <SendLinkButtons
                   label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
-                  run={(channel) => api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                  run={(channel) =>
+                    waNumber.extraNumberId
+                      ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
+                        api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
+                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
                   memoryKey={`${linkKind}:${p.id}`}
                 />
+                </>
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
                   {linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}

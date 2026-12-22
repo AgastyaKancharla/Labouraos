@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { ProfileSection } from '../../components/profile';
-import { MobileField, TextField } from '../../components/fields';
+import { MobileField, SelectField, TextField } from '../../components/fields';
 import { useToast } from '../../components/Toast';
 import { api } from '../../lib/api/client';
 import { isApiError } from '../../lib/api/errors';
@@ -22,6 +22,8 @@ export interface ExtraNumber {
   id: string;
   name: string;
   relation: string;
+  /** What the number is for: calls, WhatsApp, both; null = not marked (owner, 21 Dec 2026). */
+  useFor?: string | null;
   /** "98765 43210" for the roles that see whole numbers. */
   phone: string;
   phoneLast4: string;
@@ -47,6 +49,9 @@ const PURPOSE_LABEL: Record<OtherNumberPurpose, string> = {
   payment: 'payment link',
   agreement: 'agreement link',
 };
+
+const USE_FOR_LABEL: Record<string, string> = { calls: 'Calls', whatsapp: 'WhatsApp', both: 'Calls and WhatsApp' };
+export const markLabel = (useFor: string | null | undefined) => (useFor ? USE_FOR_LABEL[useFor] ?? useFor : '');
 
 export const relationLabel = (relation: string) => RELATION_LABEL[relation] ?? relation;
 
@@ -77,12 +82,13 @@ function NumberForm({
   relations: string[];
   initial?: ExtraNumber;
   onDone: () => void;
-  run: (body: { phone?: string; name: string; relation: string }) => Promise<unknown>;
+  run: (body: { phone?: string; name: string; relation: string; useFor: string | null }) => Promise<unknown>;
   submitLabel: string;
 }) {
   const [phone, setPhone] = useState(initial ? initial.phone.replace(/\D/g, '').slice(-10) : '');
   const [name, setName] = useState(initial?.name ?? '');
   const [relation, setRelation] = useState(initial?.relation ?? '');
+  const [useFor, setUseFor] = useState(initial?.useFor ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ready = isValidMobile(phone) && name.trim().length > 0 && relation !== '';
@@ -90,7 +96,7 @@ function NumberForm({
     setBusy(true);
     setError(null);
     try {
-      await run({ phone, name: name.trim(), relation });
+      await run({ phone, name: name.trim(), relation, useFor: useFor || null });
       onDone();
     } catch (e) {
       setError(errorText(e));
@@ -103,6 +109,18 @@ function NumberForm({
       <MobileField label="Mobile number" value={phone} onChange={setPhone} required />
       <TextField label="Whose number (name)" value={name} onChange={setName} maxLength={60} required />
       <RelationPicker subject={subject} relations={relations} value={relation} onChange={setRelation} />
+      <SelectField
+        label="Use for"
+        value={useFor}
+        onChange={setUseFor}
+        hint="Calls and WhatsApp go to the right number by themselves."
+        options={[
+          { value: 'calls', label: 'Calls' },
+          { value: 'whatsapp', label: 'WhatsApp' },
+          { value: 'both', label: 'Calls and WhatsApp' },
+        ]}
+        placeholder="Not marked"
+      />
       {error && <span className="vno" role="alert">{error}</span>}
       <div style={{ display: 'flex', gap: 8 }}>
         <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={!ready || busy}>{submitLabel}</Button>
@@ -175,7 +193,7 @@ export function ExtraNumbersSection({
       {numbers.map((n) => (
         <div className="row" key={n.id} style={{ flexWrap: 'wrap', gap: 6 }} data-testid="extra-number-row">
           <span>
-            <b>{n.name}</b> · {relationLabel(n.relation)} · {n.phone}
+            <b>{n.name}</b> · {relationLabel(n.relation)} · {n.phone}{n.useFor ? ` · ${markLabel(n.useFor)}` : ''}
           </span>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <Button size="compact" variant="primary" onClick={() => placeCall(n.id)} disabled={Boolean(callBlocked) || call.isPending} title={callBlocked ?? undefined}>

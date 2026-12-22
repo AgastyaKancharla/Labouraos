@@ -8,6 +8,8 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { api } from '../../../lib/api/client';
+import { useNumberChoice } from '../../shared/NumberPicker';
 import { useCallActions } from '../_lib/useCallActions';
 import { seedRegistrationDraft, useCallById, useConversationAction, useRegistrationPrefill, useWhatsAppOverview, type LinkKind, type Thread } from './api';
 import { recordToCall } from './helpers';
@@ -33,6 +35,23 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
   const callNew = useCallById((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/call`);
   const prefill = useRegistrationPrefill((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/registration-prefill`);
   const registerPanel = useRegisterPanel();
+  // Owner, 21 Dec 2026: a business or job seeker with several numbers is asked which one; the number marked for it is preselected.
+  const personKind = c.person?.type === 'job_seeker' || c.person?.type === 'business' ? c.person.type : null;
+  const callNumber = useNumberChoice(personKind ?? 'business', c.person?.id ?? '', 'call', personKind !== null);
+  const waNumber = useNumberChoice(personKind ?? 'business', c.person?.id ?? '', 'whatsapp', personKind !== null);
+  // registration / agreement go to a picked extra number through the one-time "send to another number" route.
+  const sendLinkTo = (k: LinkKind) => {
+    const onOk = (res: { sentBy: 'whatsapp' | 'sms' | null }) => toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp'));
+    const purpose = k === 'registration' && personKind === 'job_seeker' ? 'registration' : k === 'agreement' && personKind === 'business' ? 'agreement' : null;
+    if (waNumber.extraNumberId && purpose && c.person) {
+      const base = personKind === 'business' ? 'businesses' : 'job-seekers';
+      void api
+        .post<{ sentBy: 'whatsapp' | 'sms' | null }>(`/${base}/${encodeURIComponent(c.person.id)}/send-to-other-number`, { purpose, extraNumberId: waNumber.extraNumberId, channel: 'whatsapp' })
+        .then(onOk, fail);
+      return;
+    }
+    sendLink.mutate({ kind: k }, { onSuccess: onOk, onError: fail });
+  };
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
 
   // Job seeker and business open beside the chat (21 Dec 2026); the referral partner keeps its own page.
@@ -61,9 +80,11 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
           <>
             <div className="wa-section">
               <div className="lbl">{t('wa.quick')}</div>
+              {!senior && callNumber.picker}
+              {(c.links.registration || c.links.agreement) && waNumber.picker}
               <div className="lb-ca-actions">
                 {senior ? null : c.person ? (
-                  <Button className="lb-ca-small" disabled={placing} onClick={() => call({ subjectType: c.person!.type, subjectId: c.person!.id, purpose: 'general' })}>
+                  <Button className="lb-ca-small" disabled={placing} onClick={() => call({ subjectType: c.person!.type, subjectId: c.person!.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
                     📞 {t('wa.callNow')}
                   </Button>
                 ) : (
@@ -89,7 +110,7 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
                     key={k}
                     className="lb-ca-small"
                     loading={sendLink.isPending}
-                    onClick={() => sendLink.mutate({ kind: k }, { onSuccess: (res) => toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp')), onError: fail })}
+                    onClick={() => sendLinkTo(k)}
                   >
                     {t(`wa.sendLink.${k}` as MessageKey)}
                   </Button>

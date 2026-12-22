@@ -132,7 +132,8 @@ export class LeadCallService {
   }
 
   async call(actor: LeadCallActor, phone: string, related: { type: 'whatsapp_conversation' | 'referral_lead'; id: string }) {
-    if (actor.role !== 'call_agent') throw new ForbiddenException('Calls from this list are placed by call agents');
+    // Owner, 21 Dec 2026: the Call button in a chat is also for Team Leads, Managers and the CEO (their scope is the conversation's own).
+    if (!DIAL_ROLES.includes(actor.role)) throw new ForbiddenException('Calls from this list are placed by office staff');
     const customerPhone = normaliseIndianMobile(phone);
     if (!customerPhone) throw new BadRequestException('There is no number to call');
     if (await this.doNotCallOnNumber(customerPhone)) {

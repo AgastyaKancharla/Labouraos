@@ -47,6 +47,7 @@ export const ceoSidebar: SidebarConfig = {
       items: [
         { screen: 'C-CallCenter', label: 'nav.callCenter', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'C-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
         { screen: 'C-Team-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'C-Team-Targets', label: 'nav.targets', icon: 'targets' },
