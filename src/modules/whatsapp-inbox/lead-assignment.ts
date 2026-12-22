@@ -1,6 +1,7 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
+import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { ShiftPolicy, beforeShiftEndAt, onShiftAt, shiftFor } from '../attendance/staff-shift';
 
 /**
@@ -49,11 +50,16 @@ export interface LeadAgent {
    * phone is not connected"). Listed (screens show it), but never handed a chat or lead by itself. Older callers leave it out.
    */
   ownerAccount?: boolean;
+  /** Work queue (21 Dec 2026). Older callers leave it out = Calls and chats. */
+  workQueue?: string;
   /** Morning share-out (19 Dec 2026): he already has his share of the waiting chats; skipped for waiting ones until the wait is over. */
   poolFull?: boolean;
   /** Waiting chats handed to him in this morning's share-out so far. */
   morningGiven?: number;
 }
+
+/** Chats the software gave out by turn or share (never a Team Lead's choice or an agent's take). */
+export const AUTO_CHAT_REASONS = ['fair_share', 'fair_share_off_shift', 'morning_share'];
 
 export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift' | 'morning_share';
 
@@ -84,6 +90,8 @@ export interface PickOptions {
   keepId?: string | null;
   /** A waiting chat from the morning share-out: agents who already have their share (poolFull) are skipped. */
   fromPool?: boolean;
+  /** Which queue the item belongs to: 'chats' (WhatsApp chats, the default) or 'calls' (a partner's lead needs a phone call, so it goes like a missed call). */
+  queue?: 'chats' | 'calls';
   /** Inside the morning share-out wait: the pick is recorded as 'morning_share' (it counts toward the share). */
   morning?: boolean;
 }
@@ -94,6 +102,10 @@ export function pickLeadAgent(
   options: PickOptions = {},
 ): { staffId: string; reason: LeadAssignmentReason } | null {
   candidates = candidates.filter((c) => !c.ownerAccount);
+  // Work queues (owner, 21 Dec 2026): only people whose queue takes this kind of work, the person's own agent included
+  // ("the queue rule beats own agent keeps the chat"). Nobody in the queue: it WAITS.
+  const takes = options.queue === 'calls' ? takesInboundCalls : takesChats;
+  candidates = candidates.filter((c) => takes(c.workQueue));
   if (!options.skipOwner) {
     for (const id of ownAgentIds) {
       const own = id ? candidates.find((c) => c.id === id) : undefined;
@@ -122,7 +134,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
       lockedByStaffId: null,
       OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
     },
-    select: { id: true, code: true, teamLeadId: true, shiftStart: true, shiftEnd: true },
+    select: { id: true, code: true, teamLeadId: true, shiftStart: true, shiftEnd: true, workQueue: true },
   });
   if (staff.length === 0) return [];
   const ids = staff.map((s) => s.id);
@@ -174,6 +186,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     onLeave: onLeave.has(s.id),
     inShiftWindow: !onLeave.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
     ownerAccount: owners.has(s.id),
+    workQueue: s.workQueue,
   }));
 }
 

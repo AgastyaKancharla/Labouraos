@@ -14,6 +14,18 @@ const seeker = (id: string, code: string, name: string, key: string, label: stri
   minSalaryPaise: 1000000, maxSalaryPaise: 1200000, salaryPeriod: 'monthly', paid: key === 'ready', idVerified: key === 'ready', readiness: { key, label, next }, createdAt: '2026-12-19T08:00:00Z',
 });
 
+const bookOptions = (over: Record<string, unknown> = {}) => ({
+  vacancy: { id: 'v1', code: 'VC-00007', trade: 'Salesman', roleTitle: null, area: 'JP Nagar', business: { name: 'Art of brass', code: 'BZ-00008' } },
+  jobSeeker: { id: 's1', code: 'JS-00010', firstName: 'Ravi' },
+  interviewType: 'scheduled',
+  slots: [{ id: 'slot1', startsAt: '2099-01-05T05:00:00Z', endsAt: '2099-01-05T06:00:00Z', placesLeft: 2 }],
+  walkIn: { start: '10:30', end: '18:00' },
+  firstInterviewAtOffice: false,
+  warning: null,
+  canPickAgent: true,
+  ...over,
+});
+
 describe('Matches tab (owner, 19 Dec 2026)', () => {
   it('lists vacancies with how many fit; opening one shows who fits, why, what is missing, and books only ready + ready', async () => {
     mockApi({
@@ -102,14 +114,69 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(screen.getByText(/Annapoorna/)).toBeInTheDocument();
     });
 
-    it('the CEO sees the same list but opens the record: no Call and no Book (owner: only call agents)', async () => {
+    it('the CEO sees the same list: no Call, a Book interview button for the ready person and Open for everyone (owner, 21 Dec 2026)', async () => {
       mockApi({ 'GET /matches/today': today, 'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] } });
       signInAs('ceo');
       renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
       expect(await screen.findAllByTestId('today-person')).toHaveLength(2);
       expect(screen.queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Book interview' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Book interview' })).toHaveLength(1);
       expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2);
+    });
+
+    it('a call agent is sent to the booking screen, except at a shop that is not field-checked (warning and tick live in the box)', async () => {
+      const unchecked = { ...today, rows: [{ ...today.rows[0], notFieldChecked: true }] };
+      mockApi({
+        'GET /matches/today': unchecked,
+        'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] },
+        'GET /matches/book-options/v1/JS-00010': bookOptions({ warning: { code: 'NOT_FIELD_CHECKED', message: 'Field visit not done' }, canPickAgent: false }),
+      });
+      signInAs('call_agent');
+      renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+      expect(await screen.findAllByText('Not field-checked yet')).not.toHaveLength(0);
+      expect(screen.queryByRole('link', { name: 'Book interview' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Book interview' }));
+      expect(await screen.findByTestId('book-warning')).toHaveTextContent('Field visit not done');
+    });
+  });
+
+  describe('Paid, needs action tab (owner, 21 Dec 2026)', () => {
+    const needs = {
+      summary: { businesses: 1, jobSeekers: 1 },
+      businesses: [{ id: 'b5', code: 'BZ-00050', name: 'Paid Tiffins', area: 'BTM', needs: ['No vacancy yet'], nextStep: 'Add vacancy' }],
+      jobSeekers: [{ id: 's5', code: 'JS-00050', firstName: 'Suresh', trade: 'Cook', area: null, needs: ['Location', 'Shift'], nextStep: 'Fill missing details' }],
+    };
+    const base = { 'GET /matches/today': emptyToday, 'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] }, 'GET /matches/needs-action': needs };
+
+    it('shows the count on the tab, what is missing, and where each row goes (agent: add vacancy; CEO: open the business)', async () => {
+      mockApi(base);
+      signInAs('call_agent');
+      renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action (2)' }));
+      expect(await screen.findByTestId('needs-business')).toHaveTextContent('Paid Tiffins');
+      expect(screen.getByTestId('needs-business')).toHaveTextContent('No vacancy yet');
+      expect(screen.getByRole('link', { name: 'Add vacancy' })).toHaveAttribute('href', '/call-agent/vacancies/new?business=BZ-00050');
+      expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Location');
+      expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Shift');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/call-agent/people/JS-00050');
+    });
+
+    it('the CEO opens the business and job seeker records', async () => {
+      mockApi(base);
+      signInAs('ceo');
+      renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action (2)' }));
+      expect(await screen.findByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/ceo/businesses/BZ-00050');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/ceo/job-seekers/JS-00050');
+    });
+
+    it('says so when nothing is waiting', async () => {
+      mockApi({ ...base, 'GET /matches/needs-action': { summary: { businesses: 0, jobSeekers: 0 }, businesses: [], jobSeekers: [] } });
+      signInAs('ceo');
+      renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action' }));
+      expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument();
     });
   });
 });

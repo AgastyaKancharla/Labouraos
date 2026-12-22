@@ -255,7 +255,11 @@ export class FirstHireService {
   }
 
   /** The ₹499 request, sent to the owner (WhatsApp first, SMS as backup), once the agreement is signed. */
-  async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date()) {
+  /**
+   * `recipientPhone` (owner, 21 Dec 2026, "send to another number"): this one message goes to that number instead of the
+   * owner's usual one; nothing on the business changes and every check above is the same.
+   */
+  async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date(), recipientPhone?: string) {
     const business = await this.business(ref);
     await this.assertMaySend(business.id, actor);
     const amountPaise = await this.firstHireRequestFor(business);
@@ -269,6 +273,7 @@ export class FirstHireService {
       notifySubjectType: 'business',
       notifySubjectId: business.id,
       notifyChannel: channel,
+      ...(recipientPhone ? { notifyRecipientPhone: recipientPhone } : {}),
     });
     await this.audit.log({
       action: 'business.first_hire_payment_requested', entityType: 'Business', entityCode: business.code, actorId: actor.id, city: business.city,

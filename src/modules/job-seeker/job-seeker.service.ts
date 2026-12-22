@@ -1,4 +1,5 @@
 import type { TickProof } from '../../common/page-gate/page-gate.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
@@ -177,6 +178,8 @@ export class JobSeekerService {
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
     // Number proof instead of a code (NO_CODE_PROOF); when absent (hand-built specs) it is made from the database service.
     @Optional() private readonly numberProof?: NumberProofService,
+    /** Owner, 21 Dec 2026: call-centre links ask only for consent while the switch is off. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
   private async getPolicy() {
@@ -242,7 +245,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -263,6 +266,8 @@ export class JobSeekerService {
     assertNoRawAadhaar(dto);
     // Customer app self-registration: same checks and OTP, no registering agent.
     const staffActorId = options.selfRegisteredByAccountId ? null : actorId;
+    // Owner, 21 Dec 2026: a senior's registration is the picked agent's (scorecard credit and follow-up); the audit keeps who typed it.
+    const registrarId = options.selfRegisteredByAccountId ? null : (options.registeredForStaffId ?? actorId);
     const auditActorId = options.selfRegisteredByAccountId ? `customer:${options.selfRegisteredByAccountId}` : actorId;
     const policy = await this.getPolicy();
     const now = this.consentClock?.now();
@@ -410,7 +415,7 @@ export class JobSeekerService {
           jobType: dto.jobType,
           guaranteeFloorPaise,
           referredById: dto.referredById ?? null,
-          registeredByStaffId: staffActorId ?? null,
+          registeredByStaffId: registrarId,
         },
       });
 
@@ -423,7 +428,7 @@ export class JobSeekerService {
             isPrimary: index === 0,
           },
         });
-        await this.tradeService.recordSuggestion(tx, trade.trade, staffActorId ?? null, 'job_seeker', created.id);
+        await this.tradeService.recordSuggestion(tx, trade.trade, registrarId, 'job_seeker', created.id);
       }
       await tx.jobSeekerLanguage.createMany({
         data: form.spokenLanguages.map((language) => ({
@@ -458,7 +463,12 @@ export class JobSeekerService {
       action: 'job_seeker.create',
       entityType: 'job_seeker',
       entityCode: code,
-      after: proofFound ? { created: true, status: 'lead', numberProofMethod: proofFound.proof.method } : { created: true, status: 'lead' },
+      after: {
+        created: true,
+        status: 'lead',
+        ...(proofFound ? { numberProofMethod: proofFound.proof.method } : {}),
+        ...(options.registeredForStaffId ? { registeredForStaffId: options.registeredForStaffId } : {}),
+      },
       changedFields: [
         'name', 'phone', 'messageLanguage', 'bestTimeToCall', 'dateOfBirth', 'gender', 'heardFrom',
         'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'trades', 'availableFrom',
@@ -634,7 +644,7 @@ export class JobSeekerService {
    * trade, distance, shift and the salary floor. Refused until consent and selfie are done (rev 211: the
    * ID check comes after the payment), under 18, and while his only trade is an unlisted Other (no floor yet).
    */
-  async registrationTerms(jobSeekerId: string) {
+  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean } = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       include: { trades: true },
@@ -644,7 +654,8 @@ export class JobSeekerService {
     if (!this.consentService || !(await this.consentService.hasAllRequired('job_seeker', seeker.id))) {
       throw new BadRequestException('Consent comes first: finish the consent step');
     }
-    if (!seeker.photoStoragePath) throw new BadRequestException('Take the selfie first');
+    // Owner, 21 Dec 2026: a call-centre link asks only for consent (switch registration_selfie_id off).
+    if (options.selfieRequired !== false && !seeker.photoStoragePath) throw new BadRequestException('Take the selfie first');
     await this.assertIdReadyForPayment(seeker, policy.adultMinimumAge);
     if (seeker.guaranteeFloorPaise === null) {
       throw new BadRequestException('Waiting for the new trade to be added in the Command Center');
@@ -671,11 +682,11 @@ export class JobSeekerService {
   async acceptTermsAndCreatePayment(
     jobSeekerId: string,
     acceptTerms: unknown,
-    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null } = {},
+    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean } = {},
   ) {
     if (acceptTerms !== true) throw new BadRequestException('Tick to agree to the terms before paying');
     await this.assertTermsCurrent(jobSeekerId);
-    const terms = await this.registrationTerms(jobSeekerId);
+    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired });
     const now = this.consentClock?.now() ?? new Date();
     // Terms versioning (rev 176): the version, language and sha256 of the exact text shown. A guarantee
     // already paid keeps the version it was paid under, so nothing changes once the ₹499 is in; coming
@@ -1851,10 +1862,13 @@ export class JobSeekerService {
       time: consents[0]?.grantedAt ?? null,
       reason: null,
     };
+    // Owner, 21 Dec 2026: on a consent-only link the selfie and ID check are not asked; the real state is still shown (never faked as done).
+    const selfieIdRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(seeker.id) : true;
     const selfie = {
       state: seeker.photoStoragePath ? 'done' : 'not_started',
       time: seeker.photoTakenAt,
       reason: null,
+      required: selfieIdRequired,
     };
     // Both checks are in-house (rev 154): the Aadhaar QR is decided at once; another ID waits
     // for the Team Lead. A standing under-18 stop is stuck until a Manager or the CEO lifts it.
@@ -1862,6 +1876,7 @@ export class JobSeekerService {
     // This answer is only for staff who may already read this job seeker (the route's scope).
     const partlyVerified = latestVerification?.status === 'pending' && !anyVerified ? await staffPartlyVerifiedOf(this.prisma, seeker) : null;
     const idCheck = {
+      required: selfieIdRequired,
       partlyVerified,
       state: under18Stop
         ? 'stuck'
@@ -1896,8 +1911,10 @@ export class JobSeekerService {
       jobSeekerId: seeker.id,
       // Rev 211 (25 Nov): Consent → Selfie → Payment → ID check (the keys in that order).
       steps: { phone, consent, selfie, payment, idCheck },
+      /** false: his latest link is a call-centre link and the CEO switch is off: consent (and the ₹499) only. */
+      selfieIdRequired,
       /** Paid, and no ID check has passed yet: "Paid, waiting for ID" (not active, no clock). */
-      paidWaitingForId: seeker.status === PAID_WAITING_ID,
+      paidWaitingForId: selfieIdRequired && seeker.status === PAID_WAITING_ID,
       /** When his 30 days started (paid and ID passed) and when they end; null until then. */
       guaranteeStartsAt: seeker.guaranteeStartsAt,
       guaranteeEndsAt: seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, policyNow.jobSeekerGuaranteeDays) : null,

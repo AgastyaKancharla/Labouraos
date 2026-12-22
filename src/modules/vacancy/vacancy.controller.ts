@@ -25,6 +25,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { MatchingService } from './matching.service';
 import { CandidateIntroductionService } from './candidate-introduction.service';
 import { VacancyConfirmationService } from './vacancy-confirmation.service';
+import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
 
 @Controller('vacancies')
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -35,19 +36,24 @@ export class VacancyController {
     private readonly matchingService: MatchingService,
     private readonly candidateIntroductionService: CandidateIntroductionService,
     private readonly confirmationService: VacancyConfirmationService,
+    private readonly registerFor: RegisterForAgentService,
   ) {}
 
   @Post()
   @RequireRoles('field_agent', 'call_agent', 'manager', 'ceo', 'team_lead')
   @RequirePermission('vacancy', 'write', { kind: 'business', from: 'body:businessId' })
   async createVacancy(
-    @Body() body: CreateVacancyDto & { businessId: string },
+    @Body() body: CreateVacancyDto & { businessId: string; forStaffId?: unknown },
     @Req() req: Request & { user: JwtPayload },
   ) {
     if (!body || !body.businessId) {
       throw new BadRequestException('businessId is required');
     }
-    return this.vacancyService.create(body.businessId, body, req.user.sub);
+    // Owner, 21 Dec 2026: a senior must pick the agent who follows the vacancy (forStaffId).
+    const owner = await this.registerFor.resolve(req.user, 'vacancy', body);
+    const created = await this.vacancyService.create(body.businessId, body, req.user.sub, { capturedForStaffId: owner.forStaffId });
+    await this.registerFor.afterSaved(req.user, 'vacancy', { id: created.id, code: created.code, name: created.tradeSkill }, owner);
+    return created;
   }
 
   /**
@@ -58,11 +64,14 @@ export class VacancyController {
   @RequireRoles('field_agent', 'call_agent', 'manager', 'ceo', 'team_lead')
   @RequirePermission('vacancy', 'write', { kind: 'business', from: 'body:businessId' })
   async createVacancies(
-    @Body() body: { businessId?: string; vacancies?: unknown },
+    @Body() body: { businessId?: string; vacancies?: unknown; forStaffId?: unknown },
     @Req() req: Request & { user: JwtPayload },
   ) {
     if (!body?.businessId) throw new BadRequestException('businessId is required');
-    return this.vacancyService.createBatch(body.businessId, body.vacancies, req.user.sub);
+    const owner = await this.registerFor.resolve(req.user, 'vacancy', body);
+    const created = await this.vacancyService.createBatch(body.businessId, body.vacancies, req.user.sub, owner.forStaffId);
+    for (const v of created.vacancies ?? []) await this.registerFor.afterSaved(req.user, 'vacancy', { id: v.id, code: v.code, name: v.tradeSkill }, owner);
+    return created;
   }
 
   @Post('batch/send-code')
@@ -138,7 +147,7 @@ export class VacancyController {
   }
 
   @Post(':id/confirmation-link')
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
+  // Owner, 21 Dec 2026: every agent and senior may press send buttons (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('vacancy', 'write')
   async sendConfirmationLink(

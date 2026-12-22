@@ -48,4 +48,26 @@ describe('Outcome chips above the reply box (21 Dec 2026)', () => {
     expect(await within(group).findByRole('alert')).toBeInTheDocument();
     expect(api.calls('POST /whatsapp/conversations/w1/outcome')).toHaveLength(0);
   });
+
+  it('when the outcome is already saved it shows one line, no chips; Change corrects the same row', async () => {
+    const done = { id: 'o1', outcome: 'call_back', label: 'Interested – call back', at: '2026-11-11T06:00:00Z', channel: 'call', canChange: true };
+    const api = await open({
+      'GET /whatsapp/conversations/w1': { ...thread, outcomeDone: done },
+      'POST /contact-outcomes/o1/correct': { id: 'o1', outcome: 'question_answered', corrected: true },
+    });
+    const group = await screen.findByRole('group', { name: 'Outcome of this chat' });
+    expect(within(group).getByText(/Outcome saved: Interested – call back/)).toBeInTheDocument();
+    expect(within(group).queryByRole('button', { name: /Question answered/ })).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('button', { name: 'Change' }));
+    await userEvent.click(within(group).getByRole('button', { name: /Question answered/ }));
+    await waitFor(() => expect(api.calls('POST /contact-outcomes/o1/correct')[0]!.body).toEqual({ outcome: 'question_answered' }));
+    expect(api.calls('POST /whatsapp/conversations/w1/outcome')).toHaveLength(0);
+  });
+
+  it('an outcome the agent may no longer change has no Change link', async () => {
+    await open({ 'GET /whatsapp/conversations/w1': { ...thread, outcomeDone: { id: 'o2', outcome: 'no_reply', label: 'No reply', at: '2026-11-10T06:00:00Z', channel: 'call', canChange: false } } });
+    const group = await screen.findByRole('group', { name: 'Outcome of this chat' });
+    expect(within(group).getByText(/Outcome saved: No reply/)).toBeInTheDocument();
+    expect(within(group).queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
+  });
 });

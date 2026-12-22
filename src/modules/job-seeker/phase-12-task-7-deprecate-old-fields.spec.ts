@@ -16,6 +16,7 @@ describe('Phase 12 Task 7 — deprecated JobSeeker fields', () => {
   let managerToken: string;
   const createdSeekerIds: string[] = [];
   let managerId: string;
+  let agentId: string;
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -39,6 +40,10 @@ describe('Phase 12 Task 7 — deprecated JobSeeker fields', () => {
       },
     });
     managerId = manager.id;
+    // 21 Dec 2026: a Manager's registration names the agent who handles it.
+    agentId = (await prisma.staff.create({
+      data: { code: `CA-T7-${suffix}`, name: 'Task 7 Agent', email: `agent_t7_${suffix}@laboura.local`, passwordHash: 'unused-in-test', role: 'call_agent', status: 'active', reportsToId: manager.id },
+    })).id;
     managerToken = app.get(JwtService).sign({
       sub: manager.id,
       role: manager.role,
@@ -57,6 +62,7 @@ describe('Phase 12 Task 7 — deprecated JobSeeker fields', () => {
       });
       await prisma.jobSeeker.deleteMany({ where: { id: { in: createdSeekerIds } } });
     }
+    if (agentId) await prisma.staff.delete({ where: { id: agentId } });
     if (managerId) await prisma.staff.delete({ where: { id: managerId } });
     await app.close();
   });
@@ -129,6 +135,7 @@ describe('Phase 12 Task 7 — deprecated JobSeeker fields', () => {
       .set('Authorization', `Bearer ${managerToken}`)
       .send(completeJobSeekerRegistration({
         name: 'Lead without trade',
+        forStaffId: agentId,
         phone,
         otpRequestId: requestId,
         minSalary: 1500000,
@@ -150,6 +157,7 @@ describe('Phase 12 Task 7 — deprecated JobSeeker fields', () => {
       .set('Authorization', `Bearer ${managerToken}`)
       .send(completeJobSeekerRegistration({
         name: 'Lead with trade',
+        forStaffId: agentId,
         phone: tradePhone,
         otpRequestId: otp.requestId,
         tradeSkill: 'Painter',

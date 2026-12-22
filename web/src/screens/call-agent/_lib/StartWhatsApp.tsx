@@ -5,6 +5,7 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { useNumberChoice } from '../../shared/NumberPicker';
 
 /**
  * "Message on WhatsApp" (owner, 19 Dec 2026): start a WhatsApp chat with someone in our records who has not written to
@@ -15,8 +16,10 @@ export function StartWhatsAppButton({ kind, id }: { kind: 'job_seeker' | 'busine
   const toast = useToast();
   const to = useScreenPath();
   const navigate = useNavigate();
+  // A referral partner has no extra numbers; a business or job seeker with several is asked which number.
+  const choice = useNumberChoice(kind === 'referral' ? 'business' : kind, id, 'whatsapp', kind !== 'referral');
   const start = useMutation({
-    mutationFn: () => api.post<{ conversationId: string; sent: boolean; windowOpen: boolean }>('/whatsapp/start', { subjectType: kind, subjectId: id }),
+    mutationFn: () => api.post<{ conversationId: string; sent: boolean; windowOpen: boolean }>('/whatsapp/start', { subjectType: kind, subjectId: id, ...(choice.extraNumberId ? { extraNumberId: choice.extraNumberId } : {}) }),
     onSuccess: (r) => {
       toast.success(r.sent ? 'First WhatsApp message sent. You can chat when they reply.' : 'Chat is open: write to them now.');
       navigate(`${to('CA18-WhatsApp')}?c=${encodeURIComponent(r.conversationId)}`);
@@ -24,8 +27,11 @@ export function StartWhatsAppButton({ kind, id }: { kind: 'job_seeker' | 'busine
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not start the WhatsApp chat. Try again.'),
   });
   return (
-    <Button onClick={() => start.mutate()} loading={start.isPending}>
-      💬 Message on WhatsApp
-    </Button>
+    <>
+      {choice.picker}
+      <Button onClick={() => start.mutate()} loading={start.isPending}>
+        💬 Message on WhatsApp
+      </Button>
+    </>
   );
 }

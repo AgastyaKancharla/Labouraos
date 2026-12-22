@@ -464,13 +464,13 @@ function shiftWeek(ymd: string, weeks: number): string {
 }
 
 /** Team Lead, Manager and CEO: agents x 10 metrics for the chosen week, then field agents by month; click an agent for his full card. */
-export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string }) {
+export function TeamScorecards({ title = 'Agent scorecards', only }: { title?: string; /** One kind only (the Team Lead's Team page has a tab each, 21 Dec 2026). */ only?: ScorecardKind }) {
   const [week, setWeek] = useState<string | undefined>(undefined);
   const [open, setOpen] = useState<string | null>(null);
   const q = useScorecards({ week });
   const d = q.data;
   const detail = useScorecards({ week, staffId: open ?? undefined });
-  const kinds: ScorecardKind[] = ['call_agent', 'field'];
+  const kinds: ScorecardKind[] = only ? [only] : ['call_agent', 'field'];
   const current = d?.calendarWeek.startYmd;
   return (
     <>
@@ -484,7 +484,7 @@ export function TeamScorecards({ title = 'Agent scorecards' }: { title?: string 
           <p className="sub">Could not load the scorecards. Try again in a minute.</p>
         </Card>
       )}
-      {d && d.agents.length === 0 && (
+      {d && d.agents.filter((a) => !only || a.kind === only).length === 0 && (
         <Card icon="reports" tone="navy" title={title}>
           <p className="sub">No agents to show yet.</p>
         </Card>

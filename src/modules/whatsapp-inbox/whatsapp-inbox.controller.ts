@@ -136,8 +136,8 @@ export class WhatsAppInboxController {
   @Post('start')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  start(@Req() req: AuthRequest, @Body('subjectType') subjectType: unknown, @Body('subjectId') subjectId: unknown) {
-    return this.inbox.startChat(actorOf(req), subjectType, subjectId);
+  start(@Req() req: AuthRequest, @Body('subjectType') subjectType: unknown, @Body('subjectId') subjectId: unknown, @Body('extraNumberId') extraNumberId?: unknown) {
+    return this.inbox.startChat(actorOf(req), subjectType, subjectId, extraNumberId);
   }
 
   @Post('conversations/:id/send-link')
@@ -164,7 +164,7 @@ export class WhatsAppInboxController {
   /** Call a new person from the conversation (the number never reaches the screen). */
   @Post('conversations/:id/call')
   @HttpCode(200)
-  @RequireRoles('call_agent')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   call(@Req() req: AuthRequest, @Param('id') id: string) {
     return this.inbox.callConversation(actorOf(req), id);
   }

@@ -99,12 +99,12 @@ export function myListKey(kind: ListKind) {
 /** 3 Dec: the order of My job seekers (needs action first is the server's default). */
 export type ListSort = 'needs_action' | 'newest' | 'oldest' | 'name';
 
-export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter, sort: ListSort = 'needs_action') {
+export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter, sort: ListSort = 'needs_action', areas: readonly string[] = []) {
   return useInfiniteQuery({
-    queryKey: [...myListKey(kind), q, filter, sort],
+    queryKey: [...myListKey(kind), q, filter, sort, areas],
     queryFn: ({ pageParam }) =>
       api.get<ListPage<T>>(`/call-work/my/${kind}`, {
-        query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE, sort: sort === 'needs_action' ? undefined : sort },
+        query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE, sort: sort === 'needs_action' ? undefined : sort, areas: areas.length ? areas.join(',') : undefined },
       }),
     initialPageParam: 0,
     getNextPageParam: (last) => last.nextOffset ?? undefined,

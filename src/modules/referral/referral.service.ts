@@ -190,7 +190,7 @@ export class ReferralService {
     return updated;
   }
 
-  async create(dtoIn: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only);
     // "This is their WhatsApp number" then fills the WhatsApp number with the same one, on the server.
     let dto: CreateReferralDto = dtoIn;
@@ -323,7 +323,7 @@ export class ReferralService {
         longitude: businessPin ? businessPin.longitude : dto.longitude ?? null,
         heardFrom: dto.heardFrom,
         // Who registered the partner: a Team Lead reads only their team's partners.
-        registeredByStaffId: options.selfRegisteredByAccountId ? null : this.registeringStaffId(actorId),
+        registeredByStaffId: options.selfRegisteredByAccountId ? null : (options.registeredForStaffId ?? this.registeringStaffId(actorId)),
       },
     });
 

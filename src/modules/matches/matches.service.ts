@@ -13,7 +13,7 @@ import { loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   bookable, Fit, PAST_SEEKER_STATUSES, POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit,
-  SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyReadiness,
+  SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
 
 /** Who may open the Matches tab (owner, 19 Dec 2026: "you take the decision"). Finance, HR and the Quality Auditor do not. */
@@ -375,6 +375,8 @@ export class MatchesService {
       shiftStartTime: v.shiftStartTime ?? null,
       shiftEndTime: v.shiftEndTime ?? null,
       readiness: readinessOf(readiness, VACANCY_LABEL),
+      /** Ready only because the shop paid: the field visit is not done (the booking box shows a warning). */
+      notFieldChecked: readiness === 'ready' && vacancyNotFieldChecked(v, this.clock.now()),
       createdAt: v.createdAt,
     };
   }

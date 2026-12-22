@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
 import { queryText } from '../../common/http/plain-query';
@@ -173,6 +174,8 @@ export class PaymentService {
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
     /** 1 Dec: after-payment work owned by other modules (the first-hire ₹499 and its guarantee upgrade). */
     @Optional() private readonly succeededHooks?: PaymentSucceededHooks,
+    /** Owner, 21 Dec 2026: consent-only people (no ID check) become active at payment. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.publicLinks = publicLinkStore ?? new PublicLinkStoreService(prisma);
   }
@@ -484,11 +487,16 @@ export class PaymentService {
         // Rev 211 (25 Nov): Consent → Selfie → Payment → ID check. With his ID already passed (a field
         // agent scanned it in person, or he comes back after a refund) he is active and the 30 days
         // start now; otherwise he is "paid, waiting for ID": no matching, no hits, no clock.
-        const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt);
+        // Owner, 21 Dec 2026: on a call-centre link with the selfie and ID check off there is no ID to wait for:
+        // he is active and the 30 days start from the day he paid (unless a standing under-18 stop says otherwise).
+        const idRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(payment.jobSeekerId) : true;
+        const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt, { idRequired });
+        // A consent-only person who was selected before he paid is 'placed': paying later must not turn him back to 'active'.
+        const keepPlaced = !idRequired && payment.jobSeeker?.status === 'placed';
         updatedSeeker = await tx.jobSeeker.update({
           where: { id: payment.jobSeekerId },
           data: {
-            status: afterPayment.status, paymentReceivedAt: confirmedAt, guaranteeStartsAt: afterPayment.guaranteeStartsAt,
+            status: keepPlaced ? 'placed' : afterPayment.status, paymentReceivedAt: confirmedAt, guaranteeStartsAt: afterPayment.guaranteeStartsAt,
             hitCount: payment.reactivation ? 0 : (payment.jobSeeker?.hitCount ?? 0),
           },
         });

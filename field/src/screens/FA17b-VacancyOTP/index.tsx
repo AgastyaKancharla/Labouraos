@@ -198,7 +198,10 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
       {!editing && row && page.canAct && (status === 'open' || isWaiting(status)) ? (
         <Button label={t('vacEdit.open')} variant="secondary" onPress={() => setEditing(true)} testID="vacancy-edit-open" />
       ) : null}
-      {confirmed ? (
+      {status === 'pending_tl_check' ? (
+        // Owner, 21 Dec 2026: confirmed (or opened on the agent's form) but unusual: no code step, the Team Lead checks it.
+        <Banner tone="warn" message={t('fa17b.waitsCheck')} testID="vacancy-waits-check" />
+      ) : confirmed ? (
         <Banner tone="ok" title={t('fa17b.confirmed', { name: confirmedByName ?? contact, time: confirmedAt ? formatTimeIst(confirmedAt) : '' })} testID="vacancy-confirmed" />
       ) : !page.canAct ? null : draft ? (
         <Card stripe accent="navy" testID="vacancy-draft">

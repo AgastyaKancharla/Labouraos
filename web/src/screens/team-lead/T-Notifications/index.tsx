@@ -48,6 +48,7 @@ const TYPE: Record<string, string> = {
   whatsapp_escalated: 'WhatsApp and calls',
   referral_lead_escalated: 'WhatsApp and calls',
   missed_call_waiting: 'WhatsApp and calls',
+  work_queue_empty: 'WhatsApp and calls',
   login_code_request: 'Sign-ins',
   device_approval_request: 'Sign-ins',
   signed_in_without_code: 'Sign-ins',
@@ -105,7 +106,7 @@ export default function TeamLeadNotifications() {
   ];
   return (
     <div className="lb-page">
-      <TopBar icon="flags" iconTone="gold" showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Notifications" subtitle="Everything about your team that needs you, newest first." />
+      <TopBar icon="flags" iconTone="gold" showSearch={false} back={{ to: to('T-Home'), label: 'Today' }} title="Notifications" subtitle="Everything about your team that needs you, newest first." />
       <FilterPanel>
         <SelectFilter label="Status" value={status} onChange={setStatus} options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'New' }, { value: 'cleared', label: 'Done' }]} />
         <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...TYPES.map((v) => ({ value: v, label: v }))]} />

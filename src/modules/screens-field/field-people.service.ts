@@ -1,4 +1,5 @@
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { businessAreaFacets, businessAreaWhere, jobSeekerAreaFacets, jobSeekerAreaWhere } from '../area/area-filter';
 import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -125,6 +126,8 @@ export interface PeopleScope {
   referrals?: Prisma.ReferralWhereInput;
   /** How many at most, newest first (default 100). */
   take?: number;
+  /** Owner, 21 Dec 2026: only people in / businesses at these areas (area-filter.ts). */
+  areas?: string[];
 }
 
 const ROW_ORDER: Record<ListGroup, number> = { needs_action: 0, waiting_tl: 1, active: 2, done: 3 };
@@ -321,7 +324,7 @@ export class FieldPeopleService {
   /** GET /field-work/businesses: my businesses (FA09) with type, numbers, last visit and the row's status and button. */
   async businesses(actor: Actor, q?: string, scope?: PeopleScope) {
     const callAgent = scope?.viewer === 'call_agent';
-    const list = await this.redesign.myBusinesses(actor, q, scope?.businesses, scope?.take);
+    const list = await this.redesign.myBusinesses(actor, q, scope?.businesses, scope?.take, await businessAreaWhere(this.prisma, scope?.areas));
     const ids = list.results.map((b) => b.id);
     if (!ids.length) return { ...list, results: [] };
     const now = this.clock.now();
@@ -402,11 +405,21 @@ export class FieldPeopleService {
     };
   }
 
+  /** The Area filter's choices for the Businesses tab: the shop areas of his own businesses, with counts. */
+  businessAreas(actor: Actor, scope?: Pick<PeopleScope, 'businesses'>) {
+    return businessAreaFacets(this.prisma, scope?.businesses ?? this.redesign.ownBusinessesWhere(actor));
+  }
+
+  /** The Area filter's choices for the Job seekers tab: home and preferred work areas of his own job seekers, with counts. */
+  jobSeekerAreas(actor: Actor, scope?: Pick<PeopleScope, 'seekers'>) {
+    return jobSeekerAreaFacets(this.prisma, scope?.seekers ?? peopleOwnedBy([actor.sub]));
+  }
+
   // ----------------------------------------------------------- Job seekers
 
   /** GET /field-work/job-seekers: my job seekers (FA10d) with photo, trade, area, status line, guarantee day, hits and the row's button. */
   async jobSeekers(actor: Actor, q?: string, scope?: PeopleScope) {
-    const list = await this.redesign.myJobSeekers(actor, q, scope?.seekers, scope?.take);
+    const list = await this.redesign.myJobSeekers(actor, q, scope?.seekers, scope?.take, await jobSeekerAreaWhere(this.prisma, scope?.areas));
     const ids = list.results.map((s) => s.id);
     if (!ids.length) return { ...list, results: [] };
     const now = this.clock.now();

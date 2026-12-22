@@ -112,6 +112,8 @@ export interface HomeData {
   canCall: boolean;
   /** The phone the calling system rings is set (Home → "Your calling phone"). Older answers leave it out. */
   callRoutingPhoneSet?: boolean;
+  /** Work queue (21 Dec 2026): 'chats' | 'calls' | 'calls_and_chats' | 'outbound'. */
+  workQueue?: string;
   callNext: { key: string; name: string; subjectType: SubjectType; subjectId: string } | null;
   today: {
     callsAnswered: number;
@@ -456,6 +458,8 @@ export interface PlaceCallInput {
   purpose: string;
   relatedType?: string | null;
   relatedId?: string | null;
+  /** Owner, 21 Dec 2026: call one of the record's saved extra numbers instead of its main phone. */
+  extraNumberId?: string | null;
 }
 
 /** Click-to-call through the calling system (POST /calls): rings the agent's phone first. */
@@ -468,6 +472,7 @@ export function usePlaceCall() {
         purpose: input.purpose,
         relatedType: input.relatedType ?? undefined,
         relatedId: input.relatedId ?? undefined,
+        extraNumberId: input.extraNumberId ?? undefined,
       }),
   });
 }

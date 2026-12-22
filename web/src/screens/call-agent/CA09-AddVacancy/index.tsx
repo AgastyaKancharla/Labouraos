@@ -18,13 +18,14 @@ import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { useDraft } from '../_registration/useDraft';
-import { draftPatchBody, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
+import { draftPatchBody, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
 import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import '../_registration/registration.css';
 
@@ -40,7 +41,13 @@ interface Saved {
   code: string;
   /** 1 Dec: below the legal minimum, the owner must agree before he confirms. */
   belowLegalMinimum?: boolean;
+  /**
+   * Owner, 21 Dec 2026: with BUSINESS_QUICK_ONBOARDING on the server opens a vacancy staff add at once
+   * ('open', or 'pending_tl_check' when unusual); only 'awaiting_confirmation' needs the owner's confirmation step.
+   */
+  status?: string;
 }
+
 
 interface DraftVacancy {
   id: string;
@@ -108,6 +115,9 @@ export default function AddVacancy() {
   const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) });
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
   const [saved, setSaved] = useState<Saved | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -201,11 +211,11 @@ export default function AddVacancy() {
         await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName));
         return api.post<Saved>(`/vacancies/${draftId}/submit-for-confirmation`, { ownerToldMinimumWage: form.ownerTold });
       }
-      return api.post<Saved>('/vacancies', vacancyBody(timed, tradeName, todayKey));
+      return api.post<Saved>('/vacancies', { ...vacancyBody(timed, tradeName, todayKey), ...(senior ? { forStaffId } : {}) });
     },
     onSuccess: (v) => {
       draft.clear();
-      setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true });
+      setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true, status: v.status });
     },
     onError: (e) => {
       const legal = errorDetail(e, 'legalMinimumPaise');
@@ -218,6 +228,26 @@ export default function AddVacancy() {
     },
   });
 
+  if (saved && !needsOwnerConfirmation(saved)) {
+    return (
+      <SavedVacancy
+        vacancy={saved}
+        businessName={form.business?.name ?? ''}
+        canShowCandidates={Boolean(form.business?.canShowCandidates)}
+        onAddAnother={
+          draftId
+            ? undefined
+            : () => {
+                setSaved(null);
+                setShowErrors(false);
+                setSaveError(null);
+                setLegalFromApi(null);
+                setForm({ ...EMPTY_VACANCY, business: form.business });
+              }
+        }
+      />
+    );
+  }
   if (saved) {
     // NO_CODE_PROOF: what to read out on the recorded call (the details the owner confirms).
     const salaryText =
@@ -249,6 +279,7 @@ export default function AddVacancy() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !draftId && !forStaffId) return;
     if (errors.length) return;
     save.mutate();
   };
@@ -258,6 +289,7 @@ export default function AddVacancy() {
       <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={draft.discard} />
       <Card className="reg-form">
+        {!draftId && <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />}
         <fieldset className="sec">
           <SectionHead title={t('reg.vac.whatNeeded')} />
           <div className="fg">
@@ -420,6 +452,11 @@ export default function AddVacancy() {
             {saveError}
           </div>
         )}
+        {showErrors && senior && !draftId && !forStaffId && (
+          <div className="warn" role="alert">
+            {t('handled.required')}
+          </div>
+        )}
         {showErrors && errors.length > 0 && (
           <div className="warn" role="alert">
             {t('reg.missing.title', { list: joinMissing(errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e))) })}
@@ -528,6 +565,43 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
         </div>
       )}
       {results.data && results.data.length === 0 && <span className="sub">{t('reg.vac.noBusiness')}</span>}
+    </div>
+  );
+}
+
+/**
+ * Owner, 21 Dec 2026 ("The business is not verified, but I want to add vacancies… fix this"): the vacancy the
+ * agent saved is open at once (BUSINESS_QUICK_ONBOARDING on), so the agent sees the saved vacancy, not a
+ * confirmation step. Candidates still wait for a verified business, and an unusual one for the Team Lead.
+ */
+function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother }: { vacancy: Saved; businessName: string; canShowCandidates: boolean; onAddAnother?: () => void }) {
+  const t = useT();
+  const to = useScreenPath();
+  const waitsForCheck = vacancy.status === 'pending_tl_check';
+  return (
+    <div className="reg" data-testid="vacancy-saved">
+      <TopBar icon="vacancies" iconTone="gold" title={t('vac.saved.title')} />
+      <div className="ok" role="status">
+        ✓ {t('reg.vac.saved', { code: vacancy.code, business: businessName })}
+      </div>
+      <Card>
+        {waitsForCheck ? (
+          <div className="warn" role="status">{t('vac.saved.waitsForCheck')}</div>
+        ) : (
+          <div className="ok" role="status">✓ {t(canShowCandidates ? 'vac.saved.openMatching' : 'vac.saved.openWaitVerify')}</div>
+        )}
+        {vacancy.belowLegalMinimum && <p className="muted">{t('vac.saved.belowMinimum')}</p>}
+        <div className="reg-actions" style={{ marginTop: 14 }}>
+          {onAddAnother && (
+            <Button variant="secondary" onClick={onAddAnother}>
+              {t('vac.saved.addAnother')}
+            </Button>
+          )}
+          <ButtonLink variant="primary" to={to('CA03-Home')}>
+            {t('reg.backHome')}
+          </ButtonLink>
+        </div>
+      </Card>
     </div>
   );
 }

@@ -87,6 +87,8 @@ export const NOTIFICATION_KINDS = [
   'business_assigned',
   // 21 Nov fixes: a missed call waiting for its first call back — Team Lead after 15 minutes, Manager after an hour.
   'missed_call_waiting',
+  // Work queues (21 Dec 2026): nobody is working in the Calls or the Chats queue, so its work waits (Team Lead).
+  'work_queue_empty',
   // 21 Nov fixes: a business asked in the app for its verification visit — the Team Lead sends a field agent.
   'signup_visit_request',
   // Laboura Field's bell (owner approved 17 Nov; 21 Nov fixes): a visit assigned or moved to the field agent,
@@ -110,6 +112,8 @@ export const NOTIFICATION_KINDS = [
   'quality_recheck_due',
   'quality_audit_message',
   // Monday and the 1st of the month (9 Dec 2026 plan, step 8): last week's / last month's reviews of his own calls, for info.
+  // Team Lead redesign (owner, 21 Dec 2026): a Team Lead sent the end-of-day note; rings the Manager (no text in the bell).
+  'team_lead_day_note',
   'quality_weekly_summary',
   'quality_monthly_summary',
   // 10 Dec 2026: a complaint to acknowledge or resolve (Team Lead, Finance, HR, CEO), and the Manager / CEO when it runs late.
@@ -130,7 +134,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary', 'team_lead_day_note'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -180,6 +184,7 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   device_approval_request: 'Approve the device',
   start_of_day_long: 'See attendance',
   missed_call_waiting: 'Call back',
+  work_queue_empty: 'See the queues',
   signup_visit_request: 'Send a field agent',
   vacancy_details_wrong: 'Call the owner',
   whatsapp_problem: 'Fix WhatsApp',
@@ -321,6 +326,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   referral_assigned: { call_agent: 'people/:id', team_lead: 'referrals/:id', manager: 'referrals/:id', field_agent: '' },
   business_assigned: { team_lead: 'businesses/:id', manager: 'businesses/:id', field_agent: '' },
   missed_call_waiting: { team_lead: 'missed-calls', manager: 'call-center', ceo: 'call-center' },
+  work_queue_empty: { team_lead: 'agents', manager: 'queues', ceo: 'queues' },
   signup_visit_request: { team_lead: 'app-signups', manager: 'app-signups', ceo: 'app-signups' },
   field_visit_assigned: { field_agent: '' },
   field_agreement_signed: { field_agent: '' },
@@ -334,6 +340,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   quality_agent_audited: { team_lead: 'quality?agent=:staffId' },
   quality_coaching_due: { team_lead: 'agents/:staffId' },
   quality_weekly_summary: { call_agent: 'quality', team_lead: 'my-quality', field_agent: '' },
+  team_lead_day_note: { manager: 'teams/:id' },
   quality_monthly_summary: { call_agent: 'quality', team_lead: 'my-quality', field_agent: '' },
   quality_recheck_due: { team_lead: 'quality?agent=:staffId', manager: 'quality?agent=:staffId' },
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).

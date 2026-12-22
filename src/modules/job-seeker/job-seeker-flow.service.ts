@@ -14,7 +14,10 @@ import { jobSeekerLastActivityAt } from '../message/journey-activity';
 import { notificationLink } from '../notification/notification.constants';
 import { PricingService } from '../pricing/pricing.service';
 import { OtherIdApproved, OtherIdDecisionHooks, OtherIdFollowUp } from '../aadhaar-qr/other-id-decision-hooks';
-import { startGuaranteeIfReady } from './guarantee-start';
+import { hasUnder18Stop, startGuaranteeIfReady, startGuaranteeWithoutId } from './guarantee-start';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
+import { loadForgedIdGuards } from './refund-id-not-verified';
+import { openBanReview } from '../conduct/permanent-ban.check';
 import {
   JobSeekerFlowEvents,
   JobSeekerIdFailedEvent,
@@ -112,11 +115,17 @@ export class JobSeekerFlowService implements OnModuleInit {
     @Optional() private readonly notifications?: NotificationService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly sources?: NotificationSourcesService,
+    /** Owner, 21 Dec 2026: call-centre links ask only for consent while the switch is off. */
+    @Optional() private readonly steps?: RegistrationStepsPolicy,
   ) {}
 
   onModuleInit(): void {
     // A4: the reminders ride the existing 5-minute notification sweep (no new schedule, no new Redis connection).
-    this.sources?.registerRequestSource('id check reminders', (now) => this.sendIdCheckReminders(now));
+    this.sources?.registerRequestSource('id check reminders', async (now) => {
+      // Owner, 21 Dec 2026: people waiting for an ID check that is now off are released first; the reminders then skip them.
+      await this.releasePaidWaitingId(now);
+      return this.sendIdCheckReminders(now);
+    });
     this.hooks?.onApproved('job_seeker', (event) => this.afterOtherIdApproved(event));
     this.hooks?.onAnotherIdRequested((event) => this.afterAnotherIdRequested(event));
     this.events?.onIdPassed((event) => this.afterIdPassed(event.jobSeekerId, event.actor, event.now).then(() => undefined));
@@ -268,6 +277,72 @@ export class JobSeekerFlowService implements OnModuleInit {
     return true;
   }
 
+  // ------------------------------------------------------------------ ID check switched off
+
+  /**
+   * Owner, 21 Dec 2026: the selfie and ID check are off for call-centre links, so someone "paid, waiting for ID"
+   * on such a link has nothing left to wait for. He becomes active and his 30 days start from the day he PAID
+   * (paymentReceivedAt, the confirmed time), not from now. Never released: an under-18 stop, an open
+   * "registration suspect" flag, a forged-ID ban, an open possible-banned-person review. A person with no
+   * paymentReceivedAt is skipped (and counted). Runs on the 5-minute sweep; does nothing while the switch is on.
+   */
+  async releasePaidWaitingId(now: Date): Promise<{ released: number; skipped: number; missingPaymentDate: number }> {
+    const result = { released: 0, skipped: 0, missingPaymentDate: 0 };
+    if (!this.steps || (await this.steps.switchOn())) return result;
+    const candidates = await this.prisma.jobSeeker.findMany({
+      where: { status: PAID_WAITING_ID, guaranteeStartsAt: null, anonymisedAt: null },
+      select: { id: true, paymentReceivedAt: true },
+      orderBy: { updatedAt: 'asc' },
+      take: 500,
+    });
+    if (candidates.length === 0) return result;
+    const required = await this.steps.requiredForSeekers(candidates.map((row) => row.id));
+    for (const candidate of candidates) {
+      if (required.get(candidate.id) !== false) continue;
+      if (!candidate.paymentReceivedAt) {
+        result.missingPaymentDate += 1;
+        continue;
+      }
+      try {
+        if ((await hasUnder18Stop(this.prisma, candidate.id)) || (await this.releaseBlocked(candidate.id))) {
+          result.skipped += 1;
+          continue;
+        }
+        const started = await this.prisma.$transaction((tx) => startGuaranteeWithoutId(tx, candidate.id, null, now));
+        if (!started.started || !started.jobSeeker || !started.guaranteeStartsAt) {
+          result.skipped += 1;
+          continue;
+        }
+        result.released += 1;
+        await this.audit?.log({
+          actorId: 'system',
+          action: 'job_seeker.guarantee_started',
+          entityType: 'job_seeker',
+          entityCode: started.jobSeeker.code,
+          before: { status: PAID_WAITING_ID, guaranteeStartsAt: null },
+          after: { status: 'active', guaranteeStartsAt: started.guaranteeStartsAt.toISOString(), via: 'id_check_off' },
+          changedFields: ['status', 'guaranteeStartsAt'],
+          city: started.jobSeeker.city,
+        });
+        await this.sendGuaranteeStarted(started.jobSeeker, started.guaranteeStartsAt, null);
+      } catch (error) {
+        result.skipped += 1;
+        this.logger.warn(`Release of ${candidate.id} from "paid, waiting for ID" failed: ${(error as Error).message}`);
+      }
+    }
+    if (result.released || result.skipped || result.missingPaymentDate) {
+      this.logger.log(`ID check off: released ${result.released}, skipped ${result.skipped}, no payment date ${result.missingPaymentDate}`);
+    }
+    return result;
+  }
+
+  /** A fake-ID flag, a forged-ID ban or a possible-banned-person review stands: he is not released. */
+  private async releaseBlocked(jobSeekerId: string): Promise<boolean> {
+    const guards = await loadForgedIdGuards(this.prisma, jobSeekerId);
+    if (guards.forgedIdBan || guards.openFakeIdFlag) return true;
+    return Boolean(await openBanReview(this.prisma, 'job_seeker', jobSeekerId));
+  }
+
   // ------------------------------------------------------------------ ID passed
 
   /**
@@ -300,13 +375,13 @@ export class JobSeekerFlowService implements OnModuleInit {
    * latest registration link is the free one (registration only): a field agent's link, which keeps the payment
    * inside, is left as it was.
    */
-  private async sendRegistrationSuccessful(jobSeekerId: string): Promise<void> {
+  private async sendRegistrationSuccessful(jobSeekerId: string, options: { consentOnly?: boolean } = {}): Promise<void> {
     try {
       const seeker = await this.prisma.jobSeeker.findUnique({
         where: { id: jobSeekerId },
         select: { id: true, name: true, code: true, photoStoragePath: true, paymentReceivedAt: true, anonymisedAt: true },
       });
-      if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt || !seeker.photoStoragePath) return;
+      if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt || (!options.consentOnly && !seeker.photoStoragePath)) return;
       const [latestLink, consentDone, passed] = await Promise.all([
         this.prisma.publicLink.findFirst({
           where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id },
@@ -314,7 +389,9 @@ export class JobSeekerFlowService implements OnModuleInit {
           select: { metadata: true },
         }),
         this.consents ? this.consents.hasAllRequired('job_seeker', seeker.id) : Promise.resolve(false),
-        this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id, status: 'verified', nameMatches: true, isAdult: true }, select: { id: true } }),
+        options.consentOnly
+          ? Promise.resolve({ id: 'not-needed' })
+          : this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id, status: 'verified', nameMatches: true, isAdult: true }, select: { id: true } }),
       ]);
       if (!latestLink || linkTakesPayment(latestLink.metadata) || !consentDone || !passed) return;
       if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null)) return;
@@ -511,8 +588,11 @@ export class JobSeekerFlowService implements OnModuleInit {
       orderBy: { paymentReceivedAt: 'asc' },
       take: 500,
     });
+    const paidRequired = this.steps ? await this.steps.requiredForSeekers(paid.map((row) => row.id)) : new Map<string, boolean>();
     for (const seeker of paid) {
       try {
+        // Owner, 21 Dec 2026: nobody waits for an ID check on a consent-only link ("only your ID check is left" would be wrong).
+        if (paidRequired.get(seeker.id) === false) continue;
         const [payment, latestId, stop] = await Promise.all([
           this.prisma.payment.findFirst({
             where: { jobSeekerId: seeker.id, type: { in: ['activation', 'reactivation'] }, status: { in: ['succeeded', 'completed'] } },
@@ -532,7 +612,50 @@ export class JobSeekerFlowService implements OnModuleInit {
         this.logger.warn(`Payment received reminder for ${seeker.id} failed: ${(error as Error).message}`);
       }
     }
+    sent += await this.sendConsentOnlyDone(now, since, idle);
     return { sent };
+  }
+
+  /**
+   * Owner, 21 Dec 2026: consent is the whole registration on a free call-centre link (switch off). Someone who
+   * gave every required consent in the last day, has not paid, and whose latest link is the free one gets the
+   * existing "registration successful" message once (the same approved template; `alreadySent` dedupes).
+   */
+  private async sendConsentOnlyDone(
+    now: Date,
+    since: Date,
+    idle: (seeker: { id: string; createdAt: Date; photoTakenAt: Date | null; paymentReceivedAt: Date | null }) => Promise<boolean>,
+  ): Promise<number> {
+    if (!this.steps || (await this.steps.switchOn())) return 0;
+    let sent = 0;
+    const recent = await this.prisma.consent.findMany({
+      where: { subjectType: 'job_seeker', purpose: 'job_updates', granted: true, withdrawnAt: null, grantedAt: { gte: since } },
+      select: { subjectId: true },
+      distinct: ['subjectId'],
+      take: 500,
+    });
+    if (recent.length === 0) return 0;
+    const seekers = await this.prisma.jobSeeker.findMany({
+      where: { id: { in: recent.map((row) => row.subjectId) }, paymentReceivedAt: null, anonymisedAt: null, status: { notIn: ['banned'] } },
+      select: { id: true, createdAt: true, photoTakenAt: true, paymentReceivedAt: true, dateOfBirth: true },
+    });
+    const required = await this.steps.requiredForSeekers(seekers.map((row) => row.id));
+    const policy = await this.pricing.current();
+    for (const seeker of seekers) {
+      try {
+        if (required.get(seeker.id) !== false) continue;
+        if (seeker.dateOfBirth && policy.adultMinimumAge && calculateAge(seeker.dateOfBirth, now) < policy.adultMinimumAge) continue;
+        if (await hasUnder18Stop(this.prisma, seeker.id)) continue;
+        if (!(await idle(seeker))) continue;
+        const before = await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null);
+        if (before) continue;
+        await this.sendRegistrationSuccessful(seeker.id, { consentOnly: true });
+        if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null)) sent += 1;
+      } catch (error) {
+        this.logger.warn(`Consent-only "registration successful" for ${seeker.id} failed: ${(error as Error).message}`);
+      }
+    }
+    return sent;
   }
 
   /**
@@ -550,8 +673,11 @@ export class JobSeekerFlowService implements OnModuleInit {
       take: 500,
     });
     let sent = 0;
+    const required = this.steps ? await this.steps.requiredForSeekers(seekers.map((row) => row.id)) : new Map<string, boolean>();
     for (const seeker of seekers) {
       try {
+        // Owner, 21 Dec 2026: "do your ID check" is wrong for someone whose link no longer asks for one.
+        if (required.get(seeker.id) === false) continue;
         if (await this.remindOne(seeker, now)) sent += 1;
       } catch (error) {
         this.logger.warn(`ID check reminder for ${seeker.id} failed: ${(error as Error).message}`);

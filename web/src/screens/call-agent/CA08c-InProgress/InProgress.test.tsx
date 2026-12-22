@@ -86,7 +86,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
       expect(within(box).getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
       expect(within(box).getByRole('button', { name: 'Send by SMS' })).toBeEnabled();
     }
-    expect(within(links).getByRole('link', { name: 'Send payment link to another number' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
+    expect(within(links).getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     // The old "consent and the selfie come first" waiting line is gone; the note says what the payment link does.
     expect(screen.queryByTestId('payment-link-waiting')).not.toBeInTheDocument();
     expect(screen.queryByText(/come first: send the registration link/)).not.toBeInTheDocument();
@@ -95,6 +95,28 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     await user.click(within(payment).getByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'payment' }));
     expect(await screen.findByText(/Payment link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: "send to another number" beside each link, apart from "someone else pays"; it goes once, to that number', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': base,
+      'GET /job-seekers/js-uuid/extra-numbers': { max: 3, relations: ['family', 'friend', 'other'], numbers: [{ id: 'x1', name: 'Husband', relation: 'family', phone: '90000 11111', phoneLast4: '1111' }] },
+      'POST /job-seekers/js-uuid/send-to-other-number': { purpose: 'payment', sentBy: 'whatsapp', sentToPhone: '90000 11111', savedAsExtraNumber: false },
+    });
+    signInAs('call_agent');
+    render();
+    const links = await screen.findByTestId('reg-links');
+    expect(within(links).getAllByRole('button', { name: 'Send to her other number' })).toHaveLength(2);
+    expect(within(links).getByRole('link', { name: 'Someone else pays (their own number)' })).toBeInTheDocument();
+    await user.click(within(links).getByTestId('send-other-payment'));
+    const dialog = await screen.findByTestId('send-other-dialog');
+    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The payment link goes once to 90000 11111 by WhatsApp. The link she already has on the usual number keeps working.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send payment link' }));
+    await waitFor(() => expect(api.calls('POST /job-seekers/js-uuid/send-to-other-number')[0]?.body).toEqual({ purpose: 'payment', extraNumberId: 'x1', channel: 'whatsapp' }));
+    expect(await within(dialog).findByTestId('send-other-result')).toHaveTextContent('✓ Sent once to 90000 11111 by WhatsApp.');
+    // The usual send routes were not used.
+    expect(api.calls('POST /consent/links')).toHaveLength(0);
   });
 
   it('owner, 21 Dec 2026: once he has paid, the payment link goes (the registration link stays while the ID check is open)', async () => {
@@ -115,7 +137,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByTestId('send-registration-link')).toBeInTheDocument();
     expect(screen.queryByTestId('send-payment-link')).not.toBeInTheDocument();
     expect(screen.queryByText('Send payment link')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Send payment link to another number' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Someone else pays (their own number)' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('payment-link-note')).not.toBeInTheDocument();
   });
 
@@ -206,7 +228,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByText('Send payment link')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'payment' }));
-    expect(screen.getByRole('link', { name: 'Send payment link to another number' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
+    expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     expect(screen.getByRole('link', { name: 'View signed consent' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/consent');
   });
 
@@ -330,5 +352,56 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(box).toHaveTextContent('You pay ₹611 only when we have found a suitable job for you.');
     expect(box).toHaveTextContent('within 41 days, or your ₹611 back.');
     expect(box.compareDocumentPosition(screen.getByTestId('job-seeker-steps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  describe('consent-only link (owner, 21 Dec 2026): no selfie, no ID check', () => {
+    const consentOnly = (over: Partial<JobSeekerStatus> = {}): JobSeekerStatus => ({
+      ...base,
+      status: 'consented',
+      stage: 'in_progress',
+      nextStep: 'payment',
+      selfieIdRequired: false,
+      latestLink: { kind: 'registration', sentAt: '2026-11-11T05:10:00Z', openedAt: '2026-11-11T05:11:00Z', lastSeenAt: '2026-11-11T05:12:00Z', expiresAt: '2026-11-13T05:10:00Z', live: true },
+      steps: {
+        phone: step('done', '2026-11-11T05:01:00Z'),
+        consent: step('done', '2026-11-11T05:12:00Z'),
+        selfie: { ...step('not_started'), required: false },
+        idCheck: { ...step('not_started'), required: false },
+        payment: step('not_started'),
+      } as JobSeekerStatus['steps'],
+      consent: { requiredGiven: 5, requiredTotal: 5, promotions: false },
+      registrationLinkExpiresAt: '2026-11-13T05:10:00Z',
+      ...over,
+    });
+
+    it('says "agreed to the terms. Send the payment link", hides the selfie and ID rows, and does not offer the registration link again', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly() });
+      signInAs('call_agent');
+      render();
+      expect(await screen.findByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy agreed to the terms. Send the payment link.');
+      const steps = screen.getByTestId('job-seeker-steps');
+      expect(within(steps).queryByText(/Selfie/)).not.toBeInTheDocument();
+      expect(within(steps).queryByText(/ID check/)).not.toBeInTheDocument();
+      expect(within(steps).getByText(/^2 · /)).toBeInTheDocument();
+      expect(screen.queryByTestId('send-registration-link')).not.toBeInTheDocument();
+      expect(screen.getByTestId('send-payment-link')).toBeInTheDocument();
+      expect(screen.getByTestId('payment-link-note')).toHaveTextContent('before or after the interview');
+    });
+
+    it('before consent, the registration link is still offered and the note says the terms only', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, consent: step('not_started') } as JobSeekerStatus['steps'], stage: 'registered', status: 'lead', latestLink: null, registrationLinkExpiresAt: null }) });
+      signInAs('call_agent');
+      render();
+      expect(await screen.findByTestId('send-registration-link')).toBeInTheDocument();
+      expect(screen.getByText(/the terms only, no selfie and no ID check/)).toBeInTheDocument();
+    });
+
+    it('with the selfie and ID check done earlier, their rows still show (the history is never hidden)', async () => {
+      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, selfie: { ...step('done', '2026-11-11T05:13:00Z'), required: false } } as JobSeekerStatus['steps'] }) });
+      signInAs('call_agent');
+      render();
+      const steps = await screen.findByTestId('job-seeker-steps');
+      expect(within(steps).getByText(/Selfie/)).toBeInTheDocument();
+    });
   });
 });

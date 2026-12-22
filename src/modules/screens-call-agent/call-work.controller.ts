@@ -72,14 +72,28 @@ export class CallWorkController {
    */
   @Get('my/job-seekers')
   @RequireRoles('call_agent')
-  myJobSeekers(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown, @Query('sort') sort?: unknown) {
-    return this.people.jobSeekers(req.user, { ...listQuery(q, filter, offset, limit), sort: queryText(sort, 'sort') });
+  myJobSeekers(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown, @Query('sort') sort?: unknown, @Query('areas') areas?: unknown) {
+    return this.people.jobSeekers(req.user, { ...listQuery(q, filter, offset, limit), sort: queryText(sort, 'sort'), areas: queryText(areas, 'areas') });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter's choices on My job seekers (home or preferred work areas of his own people, with counts). */
+  @Get('my/job-seekers/areas')
+  @RequireRoles('call_agent')
+  myJobSeekerAreas(@Req() req: AuthedRequest) {
+    return this.people.jobSeekerAreas(req.user);
   }
 
   @Get('my/businesses')
   @RequireRoles('call_agent')
-  myBusinesses(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown) {
-    return this.people.businesses(req.user, listQuery(q, filter, offset, limit));
+  myBusinesses(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown, @Query('areas') areas?: unknown) {
+    return this.people.businesses(req.user, { ...listQuery(q, filter, offset, limit), areas: queryText(areas, 'areas') });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter's choices on My businesses (the shop areas of his own businesses, with counts). */
+  @Get('my/businesses/areas')
+  @RequireRoles('call_agent')
+  myBusinessAreas(@Req() req: AuthedRequest) {
+    return this.people.businessAreas(req.user);
   }
 
   @Get('my/referrals')

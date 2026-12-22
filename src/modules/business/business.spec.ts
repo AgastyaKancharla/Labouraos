@@ -291,6 +291,22 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     }
   });
 
+  it('owner, 21 Dec 2026: refuses a staff-needed row whose "what they provide" is not on the list', async () => {
+    const phone = `78${timestamp.toString().slice(-8)}`;
+    const otpRequestId = await getVerifiedOtp(phone);
+    const refused = await request(app.getHttpServer())
+      .post('/businesses')
+      .set('Authorization', `Bearer ${fieldAgentKoramangalaToken}`)
+      .send({
+        name: 'Bad Extras Cafe', phone, otpRequestId,
+        contactPersonName: 'Asha Rao', contactPersonRole: 'owner', heardFrom: 'field_visit',
+        businessType: 'restaurant_hotel', locality: 'Koramangala',
+        staffNeededRows: [{ trade: 'Cook', headcount: 1, salaryMinPaise: 1800000, salaryMaxPaise: 2500000, shift: 'day', startDate: '2026-12-01', extras: ['free_car'] }],
+      });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('extras');
+  });
+
   it('creates OTP-verified branch contacts and draft vacancies from staff-needed rows', async () => {
     const phone = `97${timestamp.toString().slice(-8)}`;
     const branchPhone = `98${timestamp.toString().slice(-8)}`;
@@ -308,7 +324,7 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
           contactPersonRole: 'manager', contactPersonPhone: branchPhone, otpRequestId: branchOtpRequestId,
         }],
         staffNeededRows: [
-          { trade: 'Cook', headcount: 2, salaryMinPaise: 1800000, salaryMaxPaise: 2500000, shift: 'day', startDate: '2026-12-01', experienceRequiredYears: 2 },
+          { trade: 'Cook', headcount: 2, salaryMinPaise: 1800000, salaryMaxPaise: 2500000, shift: 'day', startDate: '2026-12-01', experienceRequiredYears: 2, extras: ['food', 'accommodation', 'food'] },
           { trade: `Banner tailor ${timestamp}`, branchName: 'Whitefield outlet', headcount: 1, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, shift: 'day', startDate: '2026-12-02' },
         ],
       }).expect(201);
@@ -318,7 +334,9 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     const cook = response.body.vacancies.find((row: { tradeSkill: string }) => row.tradeSkill === 'Cook');
     const other = response.body.vacancies.find((row: { tradeSkill: string }) => row.tradeSkill.startsWith('Banner tailor'));
     expect(cook).toMatchObject({ status: 'draft', headcount: 2, branchId: null, experienceRequiredYears: 2 });
-    expect(other).toMatchObject({ experienceRequiredYears: null });
+    // Owner, 21 Dec 2026: "what they provide" on the business form is saved on the vacancy (a repeat counts once).
+    expect(cook.extras).toEqual(['food', 'accommodation']);
+    expect(other).toMatchObject({ experienceRequiredYears: null, extras: [] });
     const storedBranch = await prisma.businessBranch.findFirst({ where: { businessId: response.body.id } });
     expect(other).toMatchObject({ status: 'draft', branchId: storedBranch?.id });
     expect(await prisma.tradeSuggestionSubject.count({ where: { subjectId: cook.id } })).toBe(0);

@@ -18,7 +18,7 @@ import { AppHeader } from '../_shared/AppHeader';
 import { Sheet } from '../_attendance/DayControls';
 import { AddShiftForm } from '../_business/Shifts';
 import { istDateKey } from '../_visits/format';
-import { countGroups, DoneMark, filterRows, ListControls, PersonRow, RowButton, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
+import { countGroups, DoneMark, filterRows, AreaChips, ListControls, PersonRow, RowButton, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
 
 type T = ReturnType<typeof useI18n>['t'];
 
@@ -100,8 +100,10 @@ export default function MyBusinessesScreen() {
   const { redesign } = useEndpoints();
   const [text, setText] = useState('');
   const [filter, setFilter] = useListFilter();
+  const [areas, setAreas] = useState<string[]>([]);
   const q = useDebounced(text.trim());
-  const list = useQuery({ queryKey: queryKeys.myBusinesses(q), queryFn: () => redesign.myBusinesses(q) });
+  const areaList = useQuery({ queryKey: queryKeys.myBusinessAreas, queryFn: () => redesign.myBusinessAreas() });
+  const list = useQuery({ queryKey: queryKeys.myBusinesses(q, areas.join(',')), queryFn: () => redesign.myBusinesses(q, areas) });
   const rows = list.data?.results ?? [];
   const [sort, setSort] = useListSort();
   const shown = sortList(filterRows(rows, filter), sort, (b) => b.createdAt);
@@ -110,6 +112,7 @@ export default function MyBusinessesScreen() {
       <AppHeader title={t('fa09.title')} root />
       <Screen onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
         <TextField label={t('fa09.filter')} value={text} onChangeText={setText} placeholder={t('fa09.filterPlaceholder')} autoCorrect={false} testID="fa09-filter" />
+        <AreaChips areas={areaList.data?.areas} value={areas} onChange={setAreas} testID="fa09-areas" />
         <ListControls filter={filter} onFilter={setFilter} counts={countGroups(rows)} sort={sort} onSort={setSort} testID="fa09" />
         <Card title={t('fa09.mine')} icon="store" accent="royal" testID="fa09-list">
           {list.isPending ? (

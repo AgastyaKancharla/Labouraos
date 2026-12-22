@@ -74,6 +74,8 @@ export function weeklyInIndia(job: WeeklyJobName): IndiaCronRepeat {
 }
 
 export const INTERVAL_JOB_MS = {
+  /** Overnight build (21 Dec 2026): the inbox projector (shadow), every minute. */
+  inboxProject: 60_000,
   interviewReply: 60_000,
   /** Phase 21 Task 6: bells that change with the clock (escalation, idle, break overrun). */
   notificationSweep: 5 * 60 * 1000,

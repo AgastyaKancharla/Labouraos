@@ -22,12 +22,14 @@ import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
 import { FirstHireModule } from './modules/first-hire/first-hire.module';
 import { BusinessJourneyModule } from './modules/business-journey/business-journey.module';
+import { ExtraNumberModule } from './modules/extra-number/extra-number.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { ConsoleModule } from './modules/console/console.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
 import { CallModule } from './modules/call/call.module';
 import { MessageModule } from './modules/message/message.module';
 import { WhatsAppInboxModule } from './modules/whatsapp-inbox/whatsapp-inbox.module';
+import { InboxItemsModule } from './modules/inbox-items/inbox-items.module';
 import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
@@ -51,6 +53,7 @@ import { WebAppModule } from './modules/web-app/web-app.module';
 import { ScreensCallRegistrationModule } from './modules/screens-call-registration/screens-call-registration.module';
 import { FieldSellingModule } from './modules/field-selling/field-selling.module';
 import { CeoPortalModule } from './modules/ceo-portal/ceo-portal.module';
+import { CeoScoreboardModule } from './modules/ceo-scoreboard/ceo-scoreboard.module';
 import { DataRequestModule } from './modules/data-request/data-request.module';
 import { AreaModule } from './modules/area/area.module';
 import { LiveModule } from './common/live/live.module';
@@ -64,6 +67,9 @@ import { HrTrainingModule } from './modules/hr-training/hr-training.module';
 import { HrPerformanceModule } from './modules/hr-performance/hr-performance.module';
 import { HrReportsModule } from './modules/hr-reports/hr-reports.module';
 import { ContactOutcomeModule } from './modules/contact-outcome/contact-outcome.module';
+import { ContactSummaryModule } from './modules/contact-summary/contact-summary.module';
+import { RuntimeSwitchModule } from './common/runtime-switch/runtime-switch.module';
+import { RegistrationStepsModule } from './modules/registration-steps/registration-steps.module';
 import { HrCasesModule } from './modules/hr-cases/hr-cases.module';
 import { HrHiringModule } from './modules/hr-hiring/hr-hiring.module';
 import { HrJoinersModule } from './modules/hr-hiring/hr-joiners.module';
@@ -73,6 +79,7 @@ import { MapsLinkModule } from './modules/maps-link/maps-link.module';
 import { RegistrationDraftModule } from './modules/registration-draft/registration-draft.module';
 import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module';
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
+import { StaffDayModule } from './modules/staff-day/staff-day.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -93,6 +100,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
 @Module({
   imports: [
     CeoPortalModule,
+    CeoScoreboardModule,
     DataRequestModule,
     FinanceModule,
     HrLettersModule,
@@ -101,6 +109,9 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     HrPerformanceModule,
     HrReportsModule,
     ContactOutcomeModule,
+    ContactSummaryModule,
+    RuntimeSwitchModule,
+    RegistrationStepsModule,
     HrCasesModule,
     HrHiringModule,
     AreaModule,
@@ -130,6 +141,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     PlacementModule,
     FirstHireModule,
     BusinessJourneyModule,
+    ExtraNumberModule,
     RefundModule,
     PricingModule,
     ConsoleModule,
@@ -137,6 +149,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CallModule,
     MessageModule,
     WhatsAppInboxModule,
+    InboxItemsModule,
     StaffModule,
     // After StaffModule: HR's exit close uses StaffService, and Nest registers routes in this order
     // (StaffController's GET /staff/:id must not come before GET /staff/sessions).
@@ -168,6 +181,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     RegistrationDraftModule,
     CallbackLeadModule,
     ProfileStuckModule,
+    StaffDayModule,
     RequestsModule,
     ComplaintsModule,
     PlaybookModule,

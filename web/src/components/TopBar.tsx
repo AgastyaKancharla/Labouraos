@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n/I18nProvider';
 import type { Period } from '../lib/period';
@@ -20,6 +20,21 @@ import { ToneTile, type TileTone } from './ToneTile';
  * (Today / This week / This month / Custom + from–to) underneath when the
  * page is about a period. Also sets the browser tab title.
  */
+/**
+ * A screen shown inside another page's tab (Team Lead redesign, 21 Dec 2026: Approvals and Team host the older
+ * screens as tabs). Inside `<EmbeddedScreen>` a screen's TopBar keeps only its subtitle, its buttons and its period
+ * picker: the host page owns the one page title, the search, the bell and the browser tab title. The screen itself
+ * is not changed, so it behaves exactly as it did on its own page.
+ */
+const EmbeddedContext = createContext(false);
+/** True inside `<EmbeddedScreen>`: a screen's own sub-navigation (its link tabs) hides, the host page has the tabs. */
+export function useEmbedded(): boolean {
+  return useContext(EmbeddedContext);
+}
+export function EmbeddedScreen({ children }: { children: ReactNode }) {
+  return <EmbeddedContext.Provider value={true}>{children}</EmbeddedContext.Provider>;
+}
+
 export interface TopBarProps {
   title: string;
   eyebrow?: ReactNode;
@@ -64,10 +79,25 @@ export function TopBar({
   const notificationsScreen = portal.screens.find((s) => s.path === 'notifications');
   // On a phone the bell sits in the blue LABOURA bar instead (decided 16 Nov).
   const phone = usePhoneLayout();
+  const embedded = useContext(EmbeddedContext);
 
   useEffect(() => {
+    if (embedded) return;
     document.title = `${title} · ${t('app.name')}`;
-  }, [title, t]);
+  }, [title, t, embedded]);
+
+  if (embedded) {
+    if (!subtitle && !actions && !(period && onPeriodChange)) return null;
+    return (
+      <div className="lb-topbar lb-topbar--embedded">
+        <div className="lb-topbar__row">
+          <div className="lb-topbar__titles">{subtitle && <p className="lb-topbar__subtitle">{subtitle}</p>}</div>
+          {actions && <div className="lb-topbar__tools">{actions}</div>}
+        </div>
+        {period && onPeriodChange && <PeriodPicker value={period} onChange={onPeriodChange} />}
+      </div>
+    );
+  }
 
   return (
     <header className={`lb-topbar lb-topbar--${family}`}>

@@ -25,6 +25,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/matches/matches.e2e.spec.ts',
     proof: "// Matches job seeker route: another team's job seeker is 404 for a Team Lead",
   },
+  'MatchesController.bookOptions': {
+    reason: "MatchesBookingService looks the vacancy and the job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7): another team's record is 404. Read-only; the booking itself is POST /interviews, guarded as before.",
+    test: 'modules/matches/matches-booking.e2e.spec.ts',
+    proof: "// book options: another team's vacancy or job seeker is 404 for a Team Lead",
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
@@ -695,6 +700,13 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)',
   },
 
+  // ---------------------------------------------------------------- Agent day (21 Dec 2026)
+  'StaffDayController.day': {
+    reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
+    test: 'modules/staff-day/staff-day.e2e.spec.ts',
+    proof: "// agent day: another team's agent is 404 for a Team Lead",
+  },
+
   // ---------------------------------------------------------------- Team Lead portal
   'TeamLeadController.agent': {
     reason: "Only an agent in the Team Lead's own team; others are 404.",
@@ -901,11 +913,33 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 21 Dec 2026: the "same person" strip. The id only picks the number; the answer is cut to what the viewer may see.
+  'ContactSummaryController.get query:conversationId': {
+    reason: "ContactSummaryService answers 404 for a chat held by someone outside the viewer's scope (agent: own + nobody's; Team Lead: team; Manager: tree; CEO: all) and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:conversationId: another team's chat is 404",
+  },
+  'ContactSummaryController.get query:callbackTaskId': {
+    reason: "ContactSummaryService answers 404 for a missed call held by someone outside the viewer's scope and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:callbackTaskId: another team's missed call is 404",
+  },
+  'ContactSummaryController.get query:callRecordId': {
+    reason: "ContactSummaryService answers 404 for a call made by someone outside the viewer's scope and never returns a number or money.",
+    test: 'modules/contact-summary/contact-summary.e2e.spec.ts',
+    proof: "// Contact summary query:callRecordId: another agent's call is 404",
+  },
   // 19 Dec 2026: start a WhatsApp chat with someone in our records.
   'WhatsAppInboxController.start body:subjectId': {
     reason: 'Call agents read every record (AGENTS.md §7); a Team Lead or Manager gets 404 for a record outside their line (WhatsAppInboxService.startChat → recordInScope). A chat already with another agent is refused for a call agent (409 NOT_YOURS).',
     test: 'modules/whatsapp-inbox/whatsapp-start-chat.e2e.spec.ts',
     proof: "// Start chat body:subjectId: another team's record is 404 for a Team Lead",
+  },
+  // 21 Dec 2026: "Start WhatsApp" with a picked saved extra number of the record.
+  'WhatsAppInboxController.start body:extraNumberId': {
+    reason: "startChat looks the extra number up only among the extra numbers of the record it already scoped (subjectType + subjectId, after the recordInScope check): a number of another record is 404 and is never messaged.",
+    test: 'modules/extra-number/number-picker.e2e.spec.ts',
+    proof: "// Start chat body:extraNumberId: a number of another record is 404",
   },
   // 19 Dec 2026: agent scorecards. staffId only picks among the people the viewer already sees.
   'ScorecardController.get query:staffId': {

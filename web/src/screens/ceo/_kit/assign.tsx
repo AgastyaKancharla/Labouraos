@@ -106,7 +106,7 @@ export function SectionSwitch({ value, onChange, noun }: { value: RecordSection;
  * Lists and the profile refresh, so the row moves to "My team".
  */
 export function AssignButton({ kind, id, name, label = 'Assign', variant = 'secondary' }: { kind: AssignKind; id: string; name: string; label?: ReactNode; variant?: 'primary' | 'secondary' }) {
-  const { api: base, teamLead } = useRecordsPortal();
+  const { api: base, teamLead, ceo } = useRecordsPortal();
   const toast = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -149,8 +149,8 @@ export function AssignButton({ kind, id, name, label = 'Assign', variant = 'seco
         }
       >
         <p className="ceo-sub" style={{ marginTop: 0 }}>
-          Who takes this {noun}? {teamLead ? 'Yourself or an agent of your team.' : 'Anyone active in your teams.'}
-          {kind === 'business' ? ' A business goes to a field agent.' : ''} They get a notification.
+          Who takes this {noun}? {ceo ? 'Any active agent.' : teamLead ? 'Yourself or an agent of your team.' : 'Anyone active in your teams.'}
+          {kind === 'business' ? (ceo ? ' A business goes to a call agent (follow-up), a field agent or a Team Lead.' : ' A business goes to a field agent.') : ''} They get a notification.
         </p>
         {people.isPending ? (
           <Skeleton height={80} />
@@ -177,6 +177,15 @@ export function AssignButton({ kind, id, name, label = 'Assign', variant = 'seco
 
 /** On a profile: who holds the record and the Assign button (Team Lead and Manager only). */
 export function AssignmentLine({ assignment, kind, id, name }: { assignment?: Assignment; kind: AssignKind; id: string; name: string }) {
+  const { ceo } = useRecordsPortal();
+  // 21 Dec 2026: the CEO has no sections; the Assign button gives the record to any active agent.
+  if (!assignment && ceo) {
+    return (
+      <div className="ceo-assignment" data-testid="assignment" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <AssignButton kind={kind} id={id} name={name} label="Assign" />
+      </div>
+    );
+  }
   if (!assignment) return null;
   const holder = kind === 'business' ? 'Account agent' : 'Assigned to';
   return (

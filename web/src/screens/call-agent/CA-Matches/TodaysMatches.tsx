@@ -9,6 +9,8 @@ import { formatINR } from '../../../lib/format/money';
 import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
+import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { useNumberChoice } from '../../shared/NumberPicker';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -54,6 +56,8 @@ export interface TodayJob {
   salaryPeriod: string | null;
   shift: string | null;
   openings: number;
+  /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
+  notFieldChecked?: boolean;
   people: TodayPerson[];
   total: number;
   bookableCount: number;
@@ -145,6 +149,7 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
           <b>{job.roleTitle || job.trade}{job.openings > 1 ? ` × ${job.openings}` : ''}</b> · {job.business.name}
           <span className="sub"> · 📍 {[job.area, job.pincode].filter(Boolean).join(' · ') || 'Area not set'} · {money(job.salaryMinPaise, job.salaryMaxPaise, job.salaryPeriod)}{job.shift ? ` · ${job.shift}` : ''} · {job.code}</span>
         </span>
+        {job.notFieldChecked && <span className="mt-pill mt-warn">Not field-checked yet</span>}
         <Link to={jobLink} className="sub">Open job →</Link>
       </header>
       <ol className="mt-job__people">
@@ -164,7 +169,11 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
 function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean; portalKey: string }) {
   const to = useScreenPath();
   const { call, placing } = useCallActions();
+  // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
   const [sending, setSending] = useState(false);
+  const callNumber = useNumberChoice('job_seeker', p.id, 'call', callAgent);
+  const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
+  const [booking, setBooking] = useState(false);
   const seekerLink = portalKey === 'call-agent' ? to('CA04-Profile', { id: p.code }) : to('C-JobSeeker', { id: p.code });
   const facts = [
     p.age !== null ? `${p.firstName}, ${p.age}` : p.firstName,
@@ -194,20 +203,30 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
       <span className="mt-person__act">
         {callAgent ? (
           <>
-            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general' })}>
+            {callNumber.picker}
+            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
               ☎ Call
             </button>
-            {p.bookable ? (
+            {p.bookable && job.notFieldChecked ? (
+              <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
+            ) : p.bookable ? (
               <Link className="btn bp" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(p.code)}&vacancy=${encodeURIComponent(job.id)}`}>
                 Book interview
               </Link>
             ) : linkKind ? (
               sending ? (
+                <>
+                {waNumber.picker}
                 <SendLinkButtons
                   label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
-                  run={(channel) => api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                  run={(channel) =>
+                    waNumber.extraNumberId
+                      ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
+                        api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
+                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
                   memoryKey={`${linkKind}:${p.id}`}
                 />
+                </>
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
                   {linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
@@ -218,9 +237,19 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
             )}
           </>
         ) : (
-          <Link className="btn bs" to={seekerLink}>Open</Link>
+          <>
+            {p.bookable && (
+              <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
+            )}
+            <Link className="btn bs" to={seekerLink}>Open</Link>
+          </>
         )}
       </span>
+      {booking && p.bookable && (
+        <span className="mt-person__book">
+          <BookInterviewBox vacancyId={job.id} jobSeekerId={p.code} onClose={() => setBooking(false)} />
+        </span>
+      )}
     </li>
   );
 }

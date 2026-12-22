@@ -36,7 +36,11 @@ function api() {
   const route = (url: string, init: RequestInit) => {
     const u = new URL(url);
     calls.push({ method: init.method ?? 'GET', path: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    if (u.pathname === '/field-work/job-seekers') return { status: 200, body: { query: '', results: rows } };
+    if (u.pathname === '/field-work/job-seekers') {
+      calls.push({ method: 'AREAS', path: u.searchParams.get('areas') ?? '' });
+      return { status: 200, body: { query: '', results: rows } };
+    }
+    if (u.pathname === '/field-work/job-seekers/areas') return { status: 200, body: { areas: [{ name: 'Bommanahalli', count: 6 }, { name: 'JP Nagar', count: 1 }] } };
     if (u.pathname === '/consent/links') return { status: 200, body: { expiresAt: '2026-11-24T00:00:00Z' } };
     if (u.pathname.endsWith('/resend-payment')) return { status: 200, body: { paymentId: 'p-1' } };
     return undefined;
@@ -122,5 +126,17 @@ describe('FA10d My job seekers (Laboura Field lists, 22 Nov evening)', () => {
     await fireEvent.press(screen.getByTestId('fa10d-sort-az'));
     // Anil, Kavya, Lakshmi, Manju, Raju, Ramesh, Suresh.
     expect(order()).toEqual(['10', '7', '9', '6', '8', '4', '5']);
+  });
+
+  it('21 Dec: the Area filter shows my areas with counts, several can be ticked, and "All areas" clears them', async () => {
+    const { route, calls } = api();
+    await renderWithApp(<MyJobSeekersScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa10d-areas-JP Nagar'));
+    expect(screen.getByTestId('fa10d-areas')).toHaveTextContent(/Bommanahalli \(6\).*JP Nagar \(1\)/);
+    await fireEvent.press(screen.getByTestId('fa10d-areas-JP Nagar'));
+    await fireEvent.press(screen.getByTestId('fa10d-areas-Bommanahalli'));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'AREAS').at(-1)!.path).toBe('JP Nagar,Bommanahalli'));
+    await fireEvent.press(screen.getByTestId('fa10d-areas-all'));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'AREAS').at(-1)!.path).toBe(''));
   });
 });

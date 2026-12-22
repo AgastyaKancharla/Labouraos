@@ -26,6 +26,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { validateWebhookHmac } from '../../common/webhook/webhook-signature';
 import { AttendanceService } from '../attendance/attendance.service';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
+import { phoneMatchWhere } from './phone-match';
 import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
@@ -246,8 +247,10 @@ export class TelephonyService {
         waitingMinutes: Math.max(0, Math.floor((now.getTime() - first.createdAt.getTime()) / 60_000)),
       });
     }
-    // Filtered lists show the newest first; the plain list keeps the longest-waiting first.
-    if (filtered) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
+    // Filtered lists of finished calls show the newest first; every list of calls still waiting (with or without a date
+    // filter) puts the longest-waiting first (21 Dec 2026, flood board), so nobody sinks in a flood.
+    if (filtered && (status === 'called_back' || status === 'all')) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
+    else rows.sort((x, y) => x.firstCalledAt.localeCompare(y.firstCalledAt));
     const agentWhere: Prisma.StaffWhereInput = { status: 'active', role: { in: CALLBACK_AGENT_ROLES } };
     if (people) agentWhere.id = { in: people };
     const agents = await this.prisma.staff.findMany({ where: agentWhere, select: { id: true, code: true, name: true, role: true }, orderBy: { name: 'asc' } });
@@ -358,7 +361,7 @@ export class TelephonyService {
         where: {
           id: { not: id },
           status: { in: ['pending', 'assigned'] },
-          phone: { endsWith: digits },
+          phone: phoneMatchWhere(existing.phone),
           OR: [{ assignedToStaffId: null }, ...(existing.assignedToStaffId ? [{ assignedToStaffId: existing.assignedToStaffId }] : [])],
         },
         data: { assignedToStaffId: staffId, status: 'assigned', assignedAt: now, assignmentReason: 'same_caller' },
@@ -438,7 +441,7 @@ export class TelephonyService {
         where: {
           id: { not: id },
           status: { in: ['pending', 'assigned'] },
-          phone: { endsWith: digits },
+          phone: phoneMatchWhere(existing.phone),
           createdAt: { lte: now },
           OR: [{ assignedToStaffId: null }, ...(existing.assignedToStaffId ? [{ assignedToStaffId: existing.assignedToStaffId }] : [])],
         },

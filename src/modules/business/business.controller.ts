@@ -44,6 +44,8 @@ import { STAFF_PHOTO_MAX_BYTES } from '../../common/upload-limits';
 import { BusinessOwnerPhotoService, parseOwnerPhotoLocation, parseOwnerPhotoSlot, parseShopVariant } from './business-owner-photo.service';
 import { BusinessOwnerCheckService } from './business-owner-check.service';
 
+import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
+
 @Controller('businesses')
 @UseGuards(JwtAuthGuard, RbacGuard)
 @UseInterceptors(PiiMaskingInterceptor)
@@ -56,6 +58,7 @@ export class BusinessController {
     private readonly candidateIntroductionService: CandidateIntroductionService,
     private readonly ownerPhotos: BusinessOwnerPhotoService,
     private readonly ownerChecks: BusinessOwnerCheckService,
+    private readonly registerFor: RegisterForAgentService,
   ) {}
 
   @Post()
@@ -71,7 +74,10 @@ export class BusinessController {
     }
     // 21 Dec 2026: refused before the business is saved while the FEE_PLAN_AT_SELECTION server switch is off.
     if (body?.firstHirePlan === 'full_at_selection' && !feePlanAtSelectionOn()) throw new ConflictException(FEE_PLAN_AT_SELECTION_OFF_MESSAGE);
-    const created = await this.businessService.create(body, req.user.sub);
+    // Owner, 21 Dec 2026: a senior must pick the call agent (forStaffId) and may pick a field agent for the visit.
+    const owner = await this.registerFor.resolve(req.user, 'business', body);
+    const created = await this.businessService.create(body, req.user.sub, { registeredForStaffId: owner.forStaffId, fieldAgentId: owner.fieldAgentId });
+    await this.registerFor.afterSaved(req.user, 'business', created, owner);
     if (body?.firstHirePlan !== undefined) await this.businessService.setFirstHirePlanFromForm(created.id, body.firstHirePlan, req.user.sub);
     // One-link onboarding (owner, 16 Dec 2026): wherever a business is saved by staff (Laboura Field, the call agent,
     // Team Lead, Manager and CEO consoles), the one link goes to the owner's registered mobile on save: the same
@@ -153,7 +159,7 @@ export class BusinessController {
   }
 
   @Post(':id/agreement-links')
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
+  // Owner, 21 Dec 2026: every agent and senior may press send buttons (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('business', 'write')
   async createAgreementLink(

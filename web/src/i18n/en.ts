@@ -25,10 +25,14 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { profileLayoutEn } from './profileLayout';
 import { splitLinksEn } from './splitLinks';
+import { consentOnlyEn } from './consentOnly';
+import { handledByEn } from './handledBy';
 import { vacancyFormEn } from './vacancyForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
+import { workQueuesEn } from './workQueues';
+import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
@@ -543,6 +547,7 @@ export const en = {
   "cc.noMoneyYet": "No money has been received in this period yet.",
   "nav.commandCenter": "Command Center",
   "nav.whoIsDoingWhat": "Who's doing what",
+  "nav.agentDay": "Agent day",
   "nav.reports": "Reports",
   "nav.jobSeekers": "Job Seekers",
   "nav.referrals": "Referrals",
@@ -584,6 +589,22 @@ export const en = {
   "nav.pipeline": "Pipeline",
   "nav.staffAndAccess": "Staff & Access",
   "nav.myTeam": "My team",
+  "nav.today": "Today",
+  "nav.approvals": "Approvals",
+  "nav.team": "Team",
+  "nav.coaching": "Coaching",
+  "nav.field": "Field",
+  "nav.records": "Records",
+  "nav.dayReport": "Day report",
+  "nav.more": "More",
+  "nav.myAttendance": "My attendance",
+  "nav.myPayslip": "My payslip",
+  "nav.whatsappShort": "WhatsApp",
+  "navSection.myDay": "My day",
+  "navSection.talk": "Talk",
+  "navSection.records": "Records and reports",
+  "common.quickNav": "Quick menu",
+  "common.myPages": "My own pages",
   "nav.listenToCalls": "Listen to calls",
   "nav.auditQueue": "Calls to audit",
   "nav.myAudits": "My audits",
@@ -648,6 +669,8 @@ export const en = {
   "screen.C-Att-Live": "Attendance · live board",
   "screen.C-Att-Person": "Attendance · one person",
   "screen.Staff-Timeline": "Day timeline",
+  "screen.Agent-Day": "Agent day",
+  "screen.Agent-Day-One": "Agent day",
   "screen.C-Team-Targets": "Targets",
   "screen.C-ScorecardTargets": "Call agent targets",
   "screen.C-Leaderboard": "Leaderboard",
@@ -690,9 +713,13 @@ export const en = {
   "screen.MG-LoginCodes": "Login codes",
   "screen.MG-Staff": "Staff & access",
   "screen.MG-Notifications": "Notifications",
-  "screen.T-Home": "My team",
+  "screen.T-Home": "Today",
+  "screen.T-Approvals": "Approvals",
+  "screen.T-Team": "Team",
+  "screen.T-Field": "Field",
+  "screen.T-Records": "Records",
   "screen.T-Targets": "Targets",
-  "screen.T-Reports": "Reports",
+  "screen.T-Reports": "Day report",
   "screen.T-Requests": "Requests",
   "screen.T-Decided": "Decided this week",
   "screen.T-Req-Sneha": "Request",
@@ -701,7 +728,7 @@ export const en = {
   "screen.T-Agent": "Agent",
   "screen.T-Attendance": "Attendance · today",
   "screen.T-Attendance-Live": "Attendance · live board",
-  "screen.T-Quality": "Listen to calls",
+  "screen.T-Quality": "Coaching",
   "screen.T-Verify": "Check registrations",
   "screen.T-Visits": "Visit proof",
   "screen.T-Work": "Work list",
@@ -824,6 +851,8 @@ export const en = {
   ...journeyEn,
   ...profileLayoutEn,
   ...splitLinksEn,
+  ...consentOnlyEn,
+  ...handledByEn,
   ...vacancyFormEn,
   ...staffAccessEn,
   ...referralTermsEn,
@@ -838,6 +867,8 @@ export const en = {
   ...whatsappEn,
   ...waFirst25En,
   ...contactOutcomesEn,
+  ...workQueuesEn,
+  ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
   ...fixes17En,

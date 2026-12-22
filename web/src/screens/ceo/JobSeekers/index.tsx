@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
 import { useNavigate } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
+import { AreaPicker, areasParam, useAreaFacets } from '../../../components/AreaPicker';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
@@ -87,22 +88,28 @@ export default function JobSeekersList() {
   const [status, setStatus] = useState(useInitialParam('status'));
   const [trade, setTrade] = useState('');
   const [kyc, setKyc] = useState('');
+  // Owner, 21 Dec 2026: the areas we have registered, with counts; home area OR a preferred work area.
+  const [areas, setAreas] = useState<string[]>([]);
   const [sort, setSort] = useState('soonest');
   const [period, setPeriod] = useState<ListPeriod>(useInitialPeriod());
   // T-Home's "Paid" number: the period is the payment day (dateField=paid), not the registration day.
   const dateField = useInitialParam('dateField') === 'paid' ? 'paid' : '';
   const q = useDebounced(search);
-  const list = useCeoList<JobSeekerRow, { trades: string[] }, Summary>(`${base}/job-seekers`, { search: q, status, trade, kyc, sort, ...rangeQuery(period), ...(dateField ? { dateField } : {}), ...sectionQuery(sections, section) });
+  const list = useCeoList<JobSeekerRow, { trades: string[] }, Summary>(`${base}/job-seekers`, { search: q, status, trade, kyc, areas: areasParam(areas), sort, ...rangeQuery(period), ...(dateField ? { dateField } : {}), ...sectionQuery(sections, section) });
+  const areaFacets = useAreaFacets(`${base}/job-seekers/areas`, sectionQuery(sections, section));
   const s = list.query.data?.summary;
   const loading = list.query.isPending;
   /** A tile sets the Status filter to its own rows (click it again to show all). */
   const tile = (value: string) => () => setStatus((current) => (current === value ? '' : value));
   const nearRefund = link('C-NearRefund');
-  const register = ceo ? link('CA08-Register') : null;
+  // 21 Dec 2026: the Manager and Team Lead register for an agent too ("Who will handle this?").
+  const register = link('CA08-Register');
 
   const appLabels = useAppLabels('job_seeker', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<JobSeekerRow>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
+    // 21 Dec 2026: the CEO's Assign button (any agent, any record).
+    ...(ceo ? [{ key: 'assign', header: '', cell: (r: JobSeekerRow) => <AssignButton kind="job_seeker" id={r.id} name={r.name} label="Assign" /> } satisfies Column<JobSeekerRow>] : []),
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: JobSeekerRow) => <AssignButton kind="job_seeker" id={r.id} name={r.name} /> } satisfies Column<JobSeekerRow>]
       : sections
@@ -242,6 +249,7 @@ export default function JobSeekersList() {
             { value: 'refunded', label: 'Refunded' },
           ]}
         />
+        <AreaPicker areas={areaFacets.data?.areas} value={areas} onChange={setAreas} />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', list.query.data?.trades)} />
         <SelectFilter
           label="ID check"

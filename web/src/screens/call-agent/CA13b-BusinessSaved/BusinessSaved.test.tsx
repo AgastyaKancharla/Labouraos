@@ -75,6 +75,24 @@ describe('Business saved (CA13b)', () => {
     expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
   });
 
+  it('owner, 21 Dec 2026: "send to another number" beside the agreement link, once, to a saved extra number', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes({
+      'GET /businesses/biz-1/extra-numbers': { max: 3, relations: ['manager', 'partner', 'staff', 'other'], numbers: [{ id: 'm1', name: 'Ravi', relation: 'manager', phone: '98765 43210', phoneLast4: '3210' }] },
+      'POST /businesses/biz-1/send-to-other-number': { purpose: 'agreement', sentBy: 'whatsapp', sentToPhone: '98765 43210', savedAsExtraNumber: false, codeGoesToMainPhone: true },
+    }));
+    open();
+    const sends = await screen.findByTestId('business-sends');
+    await user.click(await within(sends).findByRole('button', { name: 'Send agreement link to another number' }));
+    // Before the owner signs there is no payment link to send elsewhere.
+    expect(within(sends).queryByRole('button', { name: 'Send payment link to another number' })).toBeNull();
+    const dialog = await screen.findByTestId('send-other-dialog');
+    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The agreement link goes once to 98765 43210 by WhatsApp.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send agreement link' }));
+    await waitFor(() => expect(api.calls('POST /businesses/biz-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'agreement', extraNumberId: 'm1', channel: 'whatsapp' }));
+    expect(api.calls('POST /businesses/biz-1/journey/resend')).toHaveLength(0);
+  });
+
   it('"Resend link" when a link was already sent', async () => {
     mockApi(routes());
     open();

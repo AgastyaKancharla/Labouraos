@@ -76,5 +76,8 @@ export const contactOutcomesEn = {
   'co.chips.label': 'Outcome of this chat',
   'co.chips.saved': 'Outcome saved. The chat stays open.',
   'co.chips.set': 'Outcome saved: {label}',
+  'co.chips.change': 'Change',
+  'co.chips.keep': 'Keep it',
+  'co.chips.changed': 'Outcome changed.',
   'screen.CO-LeadsToday': 'Leads today',
 } as const;

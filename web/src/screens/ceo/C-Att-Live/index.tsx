@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { hm, liveLabel, roleLabel } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { QueueChip, queueText } from '../../shared/QueueChip';
 import { LogOutPersonButton } from '../../../attendance/LogOutPersonButton';
 
 /** Attendance · live board — design C-Att-Live.dc.html. Refreshes every few seconds. */
@@ -26,6 +27,7 @@ export default function AttendanceLive() {
 
   const columns: Column<LiveRow>[] = [
     { key: 'staff', header: 'Staff', cell: (r) => <div><div style={{ fontWeight: 600 }}>{r.staff.name}</div><div className="ceo-cell-sub">{r.staff.code}</div></div>, filter: 'text', filterValue: (r) => `${r.staff.name} ${r.staff.code}`, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
+    { key: 'queue', header: 'Queue', cell: (r) => <QueueChip queue={r.staff.workQueue} label={false} />, filter: 'select', filterValue: (r) => queueText(r.staff.workQueue), sortValue: (r) => queueText(r.staff.workQueue), csv: (r) => queueText(r.staff.workQueue) },
     { key: 'role', header: 'Role', cell: (r) => roleLabel(r.staff.role), filter: 'select', filterValue: (r) => roleLabel(r.staff.role), csv: (r) => roleLabel(r.staff.role) },
     {
       key: 'now',

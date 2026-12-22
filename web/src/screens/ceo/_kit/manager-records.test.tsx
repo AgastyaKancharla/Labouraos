@@ -36,7 +36,8 @@ describe('Manager portal: pipeline lists and profiles', () => {
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
     expect(api.calls('GET /manager/job-seekers')[0].query.get('status')).toBeNull();
     expect(api.calls('GET /ceo/job-seekers')).toHaveLength(0);
-    expect(screen.queryByRole('link', { name: '+ Register job seeker' })).toBeNull();
+    // 21 Dec 2026: the Manager registers for an agent too ("Who will handle this?").
+    expect(screen.getByRole('link', { name: '+ Register job seeker' })).toBeInTheDocument();
     expect(screen.queryByText(/₹499/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Registered, not paid/ }));
     await waitFor(() => expect(api.calls('GET /manager/job-seekers').at(-1)!.query.get('status')).toBe('not_paid'));

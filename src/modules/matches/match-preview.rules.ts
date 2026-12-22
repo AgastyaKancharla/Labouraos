@@ -113,11 +113,18 @@ export function seekerReadiness(s: Pick<PreviewSeeker, 'status' | 'liveOffers'>)
 export function vacancyReadiness(v: Pick<PreviewVacancy, 'status' | 'business'>, now: Date): VacancyReadiness {
   if (v.status === 'draft' || v.status === 'awaiting_confirmation') return 'owner_not_confirmed';
   if (v.status === 'pending_tl_check') return 'team_lead_check';
-  const access = businessCandidateAccess(v.business, now);
+  // Owner, 21 Dec 2026 (decision 8): a shop that paid but is not field-checked is Ready, with a warning (vacancyNotFieldChecked).
+  const access = businessCandidateAccess(v.business, now, { allowPaidNotFieldChecked: true });
   if (access.allowed) return 'ready';
   if (access.reason === 'first_hire_unpaid') return 'business_499_left';
   if (access.reason === 'paused' || access.reason === 'suspended') return 'business_paused';
   return 'business_check_left';
+}
+
+/** True when the vacancy is Ready only because the shop paid; its field visit is not done. The booking box warns about it. */
+export function vacancyNotFieldChecked(v: Pick<PreviewVacancy, 'business'>, now: Date): boolean {
+  const access = businessCandidateAccess(v.business, now, { allowPaidNotFieldChecked: true });
+  return access.allowed && access.basis === 'paid_not_field_checked';
 }
 
 function monthly(amount: number, period: string | null, daysPerMonth: number): number {

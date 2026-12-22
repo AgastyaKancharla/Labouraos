@@ -114,11 +114,11 @@ const STAFF = { select: { name: true, code: true } } as const;
  * read call agents have for these records).
  */
 /**
- * Team Leads, Managers and the CEO keep the view of where each person is stuck
- * but get no send buttons (Master Guide rev 211): their answers list no actions,
- * and the sending routes refuse them (link-channel.ts LINK_SENDING_ROLES).
+ * Owner, 21 Dec 2026: every senior and agent gets the send buttons (the sending routes accept them,
+ * link-channel.ts LINK_SENDING_ROLES), so the answer lists the same actions for every viewer. Nobody
+ * is left in the set: kept as one place to hold a role back again.
  */
-const NO_SEND_BUTTON_ROLES = new Set(['team_lead', 'manager', 'ceo']);
+const NO_SEND_BUTTON_ROLES = new Set<string>();
 function viewFor<T extends { actions: StuckAction[] }>(actor: { role: string }, view: T): T {
   return NO_SEND_BUTTON_ROLES.has(actor.role) ? { ...view, actions: [] } : view;
 }
@@ -288,10 +288,11 @@ export class ProfileStuckService {
       return { ...base, step: 'closed', state: 'stuck', reason: `Status: ${seeker.status}`, waitingForTeamLead: false, actions: [] };
     }
     // Rev 211 (25 Nov): Consent → Selfie → Payment → ID check.
-    const order: Array<[string, { state: string; reason: string | null }]> = [
+    const order: Array<[string, { state: string; reason: string | null; required?: boolean }]> = [
       ['consent', steps.consent], ['selfie', steps.selfie], ['payment', steps.payment], ['id_check', steps.idCheck],
     ];
-    const current = order.find(([, s]) => s.state !== 'done');
+    // Owner, 21 Dec 2026: on a consent-only link the selfie and ID check are not asked, so nobody is "stuck" there.
+    const current = order.find(([, s]) => s.required !== false && s.state !== 'done');
     if (!current) return { ...base, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
     const [step, s] = current;
     if (step === 'id_check') {

@@ -23,6 +23,7 @@ import {
   refundBucket,
   sumPaise,
 } from './ceo-common';
+import { jobSeekerAreaFacets, jobSeekerAreaWhere } from '../area/area-filter';
 import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { isTestSetup } from '../../common/customer-auth/customer-otp-test-mode';
 import { jobSeekerNameCorrected } from './audit-history';
@@ -74,6 +75,8 @@ export interface JobSeekerListQuery {
   trade?: string;
   kyc?: string;
   sort?: string;
+  /** Owner, 21 Dec 2026: area names; a person matches by his home area OR any preferred work area (area-filter.ts). */
+  areas?: string[];
   /** Manager portal: only these job seekers (record-scope.ts). The CEO passes none. */
   scope?: Prisma.JobSeekerWhereInput;
   /** 'paid': the date range is when they paid, not when they registered (T-Home "Paid" number). */
@@ -156,6 +159,7 @@ export class CeoJobSeekersService {
   private listWhere(
     query: JobSeekerListQuery,
     tiles: { maxHits: number; deactivatedThisMonthIds?: string[] },
+    areaWhere?: Prisma.JobSeekerWhereInput,
   ): Prisma.JobSeekerWhereInput {
     const and: Prisma.JobSeekerWhereInput[] = [{ anonymisedAt: null }];
     if (query.scope) and.push(query.scope);
@@ -212,6 +216,7 @@ export class CeoJobSeekersService {
         break;
     }
     if (query.trade) and.push({ trades: { some: { trade: { equals: query.trade, mode: 'insensitive' } } } });
+    if (areaWhere) and.push(areaWhere);
     if (query.kyc === 'verified') and.push({ identityVerifications: { some: { status: 'verified' } } });
     if (query.kyc === 'pending') and.push({ identityVerifications: { none: { status: 'verified' } } });
     return { AND: and };
@@ -228,7 +233,7 @@ export class CeoJobSeekersService {
             })
           ).map((h) => h.subjectId)
         : undefined;
-    const where = this.listWhere(query, { maxHits: policy.maxHits, deactivatedThisMonthIds });
+    const where = this.listWhere(query, { maxHits: policy.maxHits, deactivatedThisMonthIds }, await jobSeekerAreaWhere(this.prisma, query.areas));
     const orderBy: Prisma.JobSeekerOrderByWithRelationInput[] =
       query.sort === 'latest'
         ? [{ paymentReceivedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
@@ -290,6 +295,11 @@ export class CeoJobSeekersService {
       };
     });
     return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
+  }
+
+  /** The area picker of the list (owner, 21 Dec 2026): home and preferred work areas, with counts, of the people `scope` allows. */
+  areaFacets(scope?: Prisma.JobSeekerWhereInput) {
+    return jobSeekerAreaFacets(this.prisma, scope ?? {});
   }
 
   /** The ids of one "Soonest first" page: running clocks by deadline, then everyone else, newest first. */

@@ -2,10 +2,12 @@ import './missed.css';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StatusPill } from '../components/Badge';
+import { RowStrip } from '../components/SamePersonStrip';
 import { api } from '../lib/api/client';
 import { formatDateTimeIST, formatTimeIST, istDateKey } from '../lib/format/date';
 import { formatMobile } from '../lib/format/phone';
 import { ActionButton } from '../screens/ceo/_kit/actions';
+import { MessageHealthTile } from './MessageHealthTile';
 
 export type MissedState = 'nobody' | 'with_agent' | 'called_back';
 export type MissedStatusFilter = 'waiting' | MissedState | 'all';
@@ -93,6 +95,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
   const when = (at: string) => (istDateKey(at) === istDateKey(now) ? `Today ${formatTimeIST(at)}` : formatDateTimeIST(at));
   return (
     <div data-testid="missed-board">
+      <MessageHealthTile />
       <p className="ceo-sub" style={{ margin: '10px 0' }}>
         Someone rang the Laboura number and nobody picked up. Every number must be called back. Calling a number back once closes all its rings.
       </p>
@@ -124,7 +127,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
       ) : (
         <div className="scrollx">
           <table>
-            <thead><tr><th>Last rang</th><th>Number</th><th>Who it is</th><th>Rang</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Last rang</th><th>Number</th><th>Who it is</th><th>Rang</th><th>Status</th><th>Same person</th><th /></tr></thead>
             <tbody>
               {d.rows.map((m) => {
                 const times = m.rangAt ?? [m.lastCalledAt];
@@ -160,6 +163,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
                         <StatusPill tone="danger">Not called back · nobody has it</StatusPill>
                       )}
                     </td>
+                    <td><RowStrip source={{ callbackTaskId: m.id }} /></td>
                     <td>
                       {canAssign && state !== 'called_back' && (
                         <ActionButton

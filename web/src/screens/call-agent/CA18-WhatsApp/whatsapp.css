@@ -13,6 +13,9 @@
   width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
   border-radius: 999px; padding: 8px 14px; font: inherit; min-height: 38px;
 }
+.wa-outcome-done { margin: 0; font-size: 13px; color: var(--good); }
+.wa-linkbtn { background: none; border: 0; padding: 0; color: var(--sky); font: inherit; font-weight: 600; cursor: pointer; }
+.wa-linkbtn:hover { text-decoration: underline; }
 .wa-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .wa-chip {
   border: 1px solid var(--line); background: var(--panel); color: var(--text-soft);

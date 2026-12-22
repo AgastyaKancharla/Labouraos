@@ -139,3 +139,12 @@ export function draftPatchBody(form: VacancyForm, tradeName: string) {
     reason: 'Finished from the business’s staff-needed draft',
   };
 }
+
+/**
+ * Owner, 21 Dec 2026: with BUSINESS_QUICK_ONBOARDING on the server opens a vacancy staff add at once ('open', or
+ * 'pending_tl_check' when unusual). The "Owner confirms the vacancy" step is shown only while it waits for the owner
+ * (and for an older server that sends no status).
+ */
+export function needsOwnerConfirmation(saved: { status?: string }): boolean {
+  return !saved.status || saved.status === 'awaiting_confirmation';
+}

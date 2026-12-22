@@ -8,6 +8,7 @@ import type { MessageKey } from '../../i18n/en';
 import { api } from '../../lib/api/client';
 import { PAYER_RELATIONS } from '../call-agent/_registration/options';
 import { SendLinkButtons, type SendChannel } from '../../components/SendLinkButtons';
+import { useNumberChoice } from './NumberPicker';
 
 /**
  * "Where they're stuck" (Master Guide rev 204, 21 Nov) on every job seeker,
@@ -86,11 +87,23 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
     enabled: Boolean(id),
     retry: false,
   });
+  // Owner, 21 Dec 2026: a business or job seeker with several numbers is asked which one gets the link.
+  const numberChoice = useNumberChoice(kind === 'business' ? 'business' : 'job_seeker', id, 'whatsapp', kind !== 'referral');
   const [otherOpen, setOtherOpen] = useState(false);
   const [otherPhone, setOtherPhone] = useState('');
   const [relation, setRelation] = useState('');
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: stuckQueryKey(kind, id) });
+  };
+  // A picked extra number gets the same link once, through "send to another number" (every refusal of the usual send still applies).
+  const OTHER_PURPOSE: Partial<Record<StuckAction, string>> = { registration_link: 'registration', payment_link: 'payment', agreement_link: 'agreement' };
+  const runAction = (action: Exclude<StuckAction, 'someone_else_pays'>, recordId: string, channel?: SendChannel) => {
+    const purpose = OTHER_PURPOSE[action];
+    if (numberChoice.extraNumberId && purpose && (kind === 'job_seeker' || kind === 'business')) {
+      const base = kind === 'business' ? 'businesses' : 'job-seekers';
+      return api.post(`/${base}/${encodeURIComponent(recordId)}/send-to-other-number`, { purpose, extraNumberId: numberChoice.extraNumberId, channel: channel ?? 'whatsapp' });
+    }
+    return ACTION[action].run(recordId, channel);
   };
   if (stuck.isLoading || stuck.error || !stuck.data) return null;
   const s = stuck.data;
@@ -120,6 +133,7 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
       ) : (
         s.reason && <p className="sub">{s.reason}</p>
       )}
+      {s.actions.length > 0 && numberChoice.picker}
       {s.actions.length > 0 && (
         <div className="lb-stuck__actions">
           {s.actions.map((action) =>
@@ -129,7 +143,7 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
               </Button>
             ) : (
               <span key={action} className="lb-stuck__pair">
-                <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => ACTION[action].run(s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${s.id}`} />
+                <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => runAction(action, s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${s.id}`} />
               </span>
             ),
           )}

@@ -1,4 +1,5 @@
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import {
   ConflictException,
   BadRequestException,
@@ -124,6 +125,8 @@ export type ConsentLinkTokenRecord = ConsentLinkTokenBase & (
       businessId: string;
       businessPhone: string;
       createdByStaffId: string;
+      /** Owner, 21 Dec 2026: the call centre's agreement link (metadata onboardingOnly); with the switch off it needs no owner photos. */
+      onboardingOnly?: boolean;
       agreement: AgreementTermsNumbers & {
         version: string;
         language: AgreementLanguage;
@@ -198,7 +201,9 @@ export type ConsentLinkDetails =
       /** 1 Dec 2026: the ₹499 first hire, when this agreement version asks for it (1.3 and later). */
       firstHire: { feePaise: number; refundDays: number } | null;
       /** 25 Nov (rev 211, B1): the owner's live photos taken so far; signing waits for both. */
-      ownerPhotos: OwnerPhotoState;
+      ownerPhotos: OwnerPhotoState | null;
+      /** Owner, 21 Dec 2026: false on a call-centre agreement link while the switch is off (ownerPhotos is then null). */
+      ownerPhotosRequired: boolean;
       /** NO_CODE_PROOF only: the page gate's answer (a new pass the browser keeps). Absent with the setting off. */
       pageGate?: PageGateBody;
     }
@@ -307,7 +312,14 @@ export class ConsentLinkService {
     @Optional() private readonly ownerPhotos?: BusinessOwnerPhotoService,
     @Optional() private readonly ownerChecks?: BusinessOwnerCheckService,
     @Optional() private readonly pageGate?: PageGateService,
+    /** Owner, 21 Dec 2026: the call centre's agreement link needs no owner photos while the selfie/ID switch is off. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
+
+  /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean }): Promise<boolean> {
+    return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
+  }
 
   setTtlMs(ttlMs: number) {
     this.ttlMs = ttlMs;
@@ -489,7 +501,7 @@ export class ConsentLinkService {
    * with both done it opens straight at the ₹499. An ID check still to do comes after the payment, as before.
    * Refused once he has paid, while his trade has no salary floor, and for someone under 18.
    */
-  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel } & LinkSendExtras = {}) {
+  async createPaymentLink(jobSeekerId: string, options: { channel?: LinkSendChannel; revokeOthers?: boolean } & LinkSendExtras = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: { id: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
@@ -843,6 +855,7 @@ export class ConsentLinkService {
     if (row.purpose === 'business_agreement') {
       return { ...base, subjectType: 'business', subjectId: row.subjectId, businessId: row.subjectId,
         businessPhone: row.phone!, createdByStaffId: row.createdByStaffId ?? '',
+        onboardingOnly: isOnboardingOnlyLink(metadata),
         agreement: metadata.agreement as Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement'] };
     }
     if (row.purpose === 'referral_registration') {
@@ -930,9 +943,12 @@ export class ConsentLinkService {
               refundDays: record.agreement.firstHireRefundDays ?? policy.firstHireRefundDays,
             }
           : null,
-        ownerPhotos: this.ownerPhotos
-          ? await this.ownerPhotos.state(business.id)
-          : { selfie: true, shop: true, shopKind: business.runsFromHome ? 'fssai_with_owner' : 'shop_board', shopKinds: [], smallBusiness: false, fromFieldVisit: false },
+        ownerPhotos: !(await this.ownerPhotosRequired(record))
+          ? null
+          : this.ownerPhotos
+            ? await this.ownerPhotos.state(business.id)
+            : { selfie: true, shop: true, shopKind: business.runsFromHome ? 'fssai_with_owner' : 'shop_board', shopKinds: [], smallBusiness: false, fromFieldVisit: false },
+        ownerPhotosRequired: await this.ownerPhotosRequired(record),
         ...gateBody,
       };
     }
@@ -1224,7 +1240,8 @@ export class ConsentLinkService {
     const signedName = dto.signedName?.trim();
     if (!signedName) throw new BadRequestException('signedName is required');
     // 25 Nov (rev 211, B1): both owner photos first — before the code is used up.
-    await this.assertOwnerPhotosTaken(record.businessId);
+    // Owner, 21 Dec 2026: not on a call-centre agreement link while the selfie/ID switch is off.
+    if (await this.ownerPhotosRequired(record)) await this.assertOwnerPhotosTaken(record.businessId);
     // NO_CODE_PROOF: the number proof on file and the open page gate replace the code (no code typed, none recorded).
     const proof = await this.tickProof(record, ctx);
     if (!proof) {

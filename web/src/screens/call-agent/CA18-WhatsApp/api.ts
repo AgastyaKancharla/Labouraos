@@ -106,6 +106,8 @@ export interface Thread {
   /** Contact outcomes (21 Dec 2026): the one outcome list, the pre-ticked suggestion and the 48-hour label. */
   suggestedOutcome?: string | null;
   noReply48h?: boolean;
+  /** Outcome asked once (21 Dec 2026): the outcome already saved for this person since he last wrote; null = still owed. */
+  outcomeDone?: { id: string; outcome: string; label: string; at: string; channel: string; canChange: boolean } | null;
   messages: ThreadMessage[];
   displayName?: string;
   initials?: string;

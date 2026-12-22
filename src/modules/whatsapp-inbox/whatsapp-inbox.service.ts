@@ -1,4 +1,5 @@
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { CONTACT_OUTCOME_CODES, OutcomeInput, outcomeOptions, isContactOutcome, mapOldOutcome, validateOutcome } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
@@ -16,6 +17,7 @@ import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
+import { pickNumber } from '../extra-number/extra-number.rules';
 import { FREE_TEXT_TEMPLATE, WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { mobileLookupValues, normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { MessagingService } from '../message/messaging.service';
@@ -31,12 +33,13 @@ import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
-import { LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { takesChats } from '../staff/work-queue';
+import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { PricingService } from '../pricing/pricing.service';
 import { InboundReaction, InboundWhatsAppMessage, ParsedWhatsAppWebhook } from './meta-webhook';
-import { LIVE_PREVIEW_MAX, decodeCursor, displayNameOf, encodeCursor, errorTextOf, initialsOf, istDayStart, median, previewOf } from './whatsapp-inbox-view';
+import { LIVE_PREVIEW_MAX, decodeCursor, decodeWaitingCursor, displayNameOf, encodeCursor, errorTextOf, initialsOf, istDayStart, median, previewOf } from './whatsapp-inbox-view';
 import { phoneSearchTerm } from '../../common/phone/indian-mobile';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
@@ -56,6 +59,11 @@ export function outboxSubjectOf(conversation: Pick<WhatsAppConversation, 'id' | 
 }
 /** Team Lead bell after 15 working minutes unanswered; the Manager after 2 hours (rev 202). */
 export const TEAM_LEAD_ALERT_SECONDS = 15 * 60;
+/**
+ * Team Lead redesign (owner, 21 Dec 2026): a chat shows RED on the Team Lead's screen once it has waited 5 working
+ * minutes (the scorecard's metric 7). The Team Lead's bell stays at 15 minutes (`TEAM_LEAD_ALERT_SECONDS`).
+ */
+export const SCREEN_RED_SECONDS = 5 * 60;
 export const MANAGER_ALERT_SECONDS = 2 * 60 * 60;
 /** The off-shift reply goes at most once in this time per conversation. */
 export const AUTO_REPLY_GAP_MS = 12 * 60 * 60 * 1000;
@@ -122,7 +130,7 @@ function firstName(name: string | null | undefined): string {
 const AGENT_REPLY_WENT_OUT: Prisma.WhatsAppMessageWhereInput = { direction: 'out', sentByStaffId: { not: null }, status: { in: ['sent', 'delivered', 'read'] } };
 
 /** Reasons the software chose (not a Team Lead's hand-out or an agent's own take). */
-const AUTO_REASONS = new Set(['fair_share', 'fair_share_off_shift', 'morning_share']);
+const AUTO_REASONS = new Set(AUTO_CHAT_REASONS);
 
 @Injectable()
 export class WhatsAppInboxService {
@@ -364,6 +372,13 @@ export class WhatsAppInboxService {
       select: { id: true, code: true, name: true },
     });
     if (partner) return { type: 'referral', ...partner };
+    // Owner, 21 Dec 2026: a saved extra number (a business's manager or partner, a job seeker's family) is that record.
+    for (const owner of await extraNumberOwners(this.prisma, phone)) {
+      const where = { id: owner.subjectId, anonymisedAt: null };
+      const select = { id: true, code: true, name: true };
+      const row = owner.subjectType === 'job_seeker' ? await this.prisma.jobSeeker.findFirst({ where, select }) : await this.prisma.business.findFirst({ where, select });
+      if (row) return { type: owner.subjectType, ...row };
+    }
     return null;
   }
 
@@ -450,7 +465,7 @@ export class WhatsAppInboxService {
     const start = shiftStartOn(now, shiftFor(null, policy));
     const dayStart = new Date(`${istDateKey(now.getTime())}T00:00:00+05:30`);
     const morning = now.getTime() < start.getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
-    const dayAgents = agents.filter((a) => !a.ownerAccount && !a.onLeave);
+    const dayAgents = agents.filter((a) => !a.ownerAccount && !a.onLeave && takesChats(a.workQueue));
     if (!morning) {
       for (const a of agents) a.poolFull = false;
       return { morning, refresh: () => undefined };
@@ -573,7 +588,7 @@ export class WhatsAppInboxService {
     });
     for (const lead of leads) {
       const own = await ownAgentsOf(this.prisma, 'referral', lead.referralId);
-      const pick = pickLeadAgent(agents, own);
+      const pick = pickLeadAgent(agents, own, { queue: 'calls' });
       if (!pick) continue;
       const done = await this.prisma.referralLead.updateMany({
         where: { id: lead.id, assignedStaffId: null, status: 'open' },
@@ -730,7 +745,7 @@ export class WhatsAppInboxService {
       const holderStays = Boolean(holder) && !holder!.onLeave && (holder!.onShift || lead.assignmentReason === 'manual' || lead.assignmentReason === 'taken');
       if (lead.assignedStaffId && !holderStays && !lead.firstCalledAt) {
         const own = await ownAgentsOf(this.prisma, 'referral', lead.referralId);
-        const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(lead.escalatedFromStaffId), keepId: lead.assignedStaffId });
+        const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(lead.escalatedFromStaffId), keepId: lead.assignedStaffId, queue: 'calls' });
         if (pick && pick.staffId !== lead.assignedStaffId) {
           lead = await this.prisma.referralLead.update({
             where: { id: lead.id },
@@ -808,6 +823,47 @@ export class WhatsAppInboxService {
    * CEO and so sit in no Manager's tree: he sees and hands over their chats like the CEO
    * (owner decision 1 Dec, WhatsApp inbox only).
    */
+  /**
+   * Team Lead redesign (owner, 21 Dec 2026): what this morning's share-out did, for the "Overnight" line: how many
+   * waiting chats and missed calls each agent in scope was given today (`assignmentReason = 'morning_share'`).
+   * Counts and names only.
+   */
+  async morningShareToday(team: string[] | null, now: Date): Promise<{ chats: number; missedCalls: number; byAgent: Array<{ id: string; name: string; chats: number; missedCalls: number }> }> {
+    const dayStart = istDayStart(now);
+    const scope = team ? { in: team } : { not: null };
+    const [chats, calls] = await Promise.all([
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart }, assignedStaffId: scope }, _count: { _all: true } }),
+      this.prisma.callbackTask.groupBy({ by: ['assignedToStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart }, assignedToStaffId: scope }, _count: { _all: true } }),
+    ]);
+    const ids = [...new Set([...chats.map((c) => c.assignedStaffId), ...calls.map((c) => c.assignedToStaffId)].filter((id): id is string => Boolean(id)))];
+    const names = ids.length ? await this.prisma.staff.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : [];
+    const byAgent = names.map((n) => ({
+      id: n.id,
+      name: n.name,
+      chats: chats.find((c) => c.assignedStaffId === n.id)?._count._all ?? 0,
+      missedCalls: calls.find((c) => c.assignedToStaffId === n.id)?._count._all ?? 0,
+    }));
+    return { chats: byAgent.reduce((t, a) => t + a.chats, 0), missedCalls: byAgent.reduce((t, a) => t + a.missedCalls, 0), byAgent };
+  }
+
+  /**
+   * Team Lead redesign (owner, 21 Dec 2026): the open chats waiting for an answer in a senior's scope (own team +
+   * nobody's), oldest first, for the Today page. A lean read (one query + names), safe to poll; the caller works
+   * out the 5 working minutes with the scorecard's office-time rule.
+   */
+  async waitingChats(actor: InboxActor): Promise<Array<{ id: string; name: string; waitingSince: Date; assignedStaffId: string | null; assignedAt: Date | null }>> {
+    if (!OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
+    const where = await this.visibleWhere(actor);
+    const rows = await this.prisma.whatsAppConversation.findMany({
+      where: { AND: [{ status: 'open', waitingSince: { not: null } }, where] },
+      orderBy: { waitingSince: 'asc' },
+      take: 200,
+    });
+    const out = [];
+    for (const r of rows) out.push({ id: r.id, name: await this.displayName(r), waitingSince: r.waitingSince!, assignedStaffId: r.assignedStaffId, assignedAt: r.assignedAt });
+    return out;
+  }
+
   private async teamIds(actor: InboxActor): Promise<string[] | null> {
     if (actor.role === 'ceo') return null;
     const team = [actor.id, ...(await this.scope.peopleUnder(actor.id))];
@@ -988,20 +1044,28 @@ export class WhatsAppInboxService {
     if (options.label !== undefined) and.push({ labels: { has: parseWhatsAppLabel(options.label) } });
     const q = typeof options.q === 'string' ? options.q.trim() : '';
     if (q.length >= 2) and.push(await this.searchWhere(actor, q, now));
-    if (options.cursor) {
+    if (options.cursor && options.filter === 'waiting') {
+      const cursor = decodeWaitingCursor(options.cursor);
+      if (!cursor) throw new BadRequestException('cursor is not valid');
+      and.push({ OR: [{ waitingSince: { gt: cursor.w } }, { waitingSince: cursor.w, id: { gt: cursor.id } }] });
+    } else if (options.cursor) {
       const cursor = decodeCursor(options.cursor);
       if (!cursor) throw new BadRequestException('cursor is not valid');
       and.push(cursor.t
         ? { OR: [{ lastMessageAt: { lt: cursor.t } }, { lastMessageAt: cursor.t, id: { gt: cursor.id } }, { lastMessageAt: null }] }
         : { lastMessageAt: null, id: { gt: cursor.id } });
     }
+    // 21 Dec 2026 (flood board): the Waiting filter lists the longest-waiting chat first, so nobody sinks in a flood.
+    const oldestFirst = options.filter === 'waiting';
     const found = await this.prisma.whatsAppConversation.findMany({
       where: { AND: and },
-      orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
+      orderBy: oldestFirst
+        ? [{ waitingSince: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
+        : [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
       take: limit + 1,
     });
     const rows = found.slice(0, limit);
-    const nextCursor = found.length > limit ? encodeCursor(rows[rows.length - 1]!) : null;
+    const nextCursor = found.length > limit ? encodeCursor(rows[rows.length - 1]!, oldestFirst) : null;
     const staffIds = [...new Set(rows.map((r) => r.assignedStaffId).filter((v): v is string => Boolean(v)))];
     const [staff, subjects, last] = await Promise.all([
       staffIds.length ? this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, code: true, name: true } }) : [],
@@ -1151,6 +1215,8 @@ export class WhatsAppInboxService {
       outcomeOptions: outcomeOptions(),
       suggestedOutcome: this.contactOutcomes ? await this.contactOutcomes.suggestForChat(conversation) : null,
       noReply48h: isNoReply48h(conversation, now),
+      // Outcome asked once (owner, 21 Dec 2026): the outcome already saved for this person since he last wrote (null = still owed).
+      outcomeDone: this.contactOutcomes ? ((await this.contactOutcomes.outcomeDoneForChats([conversation], actor.id, now)).get(conversation.id) ?? null) : null,
       messages: messages.map((m) => {
         const target = m.replyToProviderId ? replied.find((r) => r.providerMessageId === m.replyToProviderId) : undefined;
         return {
@@ -1426,7 +1492,7 @@ export class WhatsAppInboxService {
    * `laboura_reach_out` template goes. Do-not-contact and wrong-number blocks are refused; a chat that is another
    * agent's is refused for a call agent (his Team Lead can hand it over).
    */
-  async startChat(actor: InboxActor, subjectType: unknown, subjectId: unknown) {
+  async startChat(actor: InboxActor, subjectType: unknown, subjectId: unknown, extraNumberId?: unknown) {
     if (actor.role !== 'call_agent' && !OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
     if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
       throw new BadRequestException('subjectType must be job_seeker, business or referral');
@@ -1440,7 +1506,20 @@ export class WhatsAppInboxService {
         : await this.prisma.referral.findFirst({ where: { id: subjectId, anonymisedAt: null }, select: { id: true, name: true, phone: true, whatsappPhone: true } });
     // Call agents read every record (AGENTS.md §7); a Team Lead or Manager starts chats only inside their own line.
     if (!record || (actor.role !== 'call_agent' && !(await this.recordInScope(actor, subjectType, record.id)))) throw new NotFoundException('Record not found');
-    const number = normaliseIndianMobile(record.whatsappPhone || record.phone);
+    // Owner, 21 Dec 2026: an extra number marked WhatsApp (or both) is used by itself; the agent may pick another saved number of
+    // THIS record (extraNumberId). With none marked and none picked, it is today's number: WhatsApp number, else the main phone.
+    let chosenPhone = record.whatsappPhone || record.phone;
+    if (subjectType !== 'referral') {
+      const extras = await this.prisma.extraContactNumber.findMany({ where: { subjectType, subjectId: record.id }, orderBy: { createdAt: 'asc' } });
+      if (extraNumberId !== undefined && extraNumberId !== null && extraNumberId !== '') {
+        const picked = typeof extraNumberId === 'string' ? extras.find((e) => e.id === extraNumberId) : undefined;
+        if (!picked) throw new NotFoundException('That extra number is not saved on this record');
+        chosenPhone = picked.phone;
+      } else {
+        chosenPhone = pickNumber({ mainPhone: record.phone, whatsappPhone: record.whatsappPhone, extras }, 'whatsapp').auto.phone;
+      }
+    }
+    const number = normaliseIndianMobile(chosenPhone);
     if (!number) throw codedError(HttpStatus.CONFLICT, 'NO_NUMBER', 'No mobile number on this record.');
     if ((await this.messaging.messagingBlocked(subjectType, record.id)) || (await this.leadCalls.messagesBlockedOnNumber(number))) {
       throw codedError(HttpStatus.CONFLICT, 'DO_NOT_CONTACT', 'This person asked not to be contacted (or the number is wrong).');
@@ -1922,23 +2001,32 @@ export class WhatsAppInboxService {
     if (!OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
     const now = this.clock.now();
     const where = await this.visibleWhere(actor);
-    const rows = await this.prisma.whatsAppConversation.findMany({
-      where: { AND: [{ status: 'open' }, where] },
-      orderBy: [{ waitingSince: { sort: 'asc', nulls: 'last' } }],
-      take: 500,
-    });
+    // 21 Dec 2026 (flood board): every number here is a COUNT (or a group of COUNTs), never "load 500 rows and count them",
+    // so it stays right and cheap when thousands of chats are open.
+    const openWhere: Prisma.WhatsAppConversationWhereInput = { AND: [{ status: 'open' }, where] };
+    const waitingWhere: Prisma.WhatsAppConversationWhereInput = { AND: [{ status: 'open', waitingSince: { not: null } }, where] };
     const team = await this.teamIds(actor);
     const agents = (await this.leadAgentsAt(now)).filter((a) => !team || team.includes(a.id));
     const staff = agents.length
       ? await this.prisma.staff.findMany({ where: { id: { in: agents.map((a) => a.id) } }, select: { id: true, code: true, name: true } })
       : [];
     const todayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const [closedToday, leadsOpen, leadsUnassigned] = await Promise.all([
+    const [openCount, waitingCount, waitingOver5Count, waitingOver15Count, unassignedCount, escalatedCount, waitingEscalatedByAgent, openByAgent, waitingByAgent, waitingRows, closedToday, leadsOpen, leadsUnassigned] = await Promise.all([
+      this.prisma.whatsAppConversation.count({ where: openWhere }),
+      this.prisma.whatsAppConversation.count({ where: waitingWhere }),
+      this.prisma.whatsAppConversation.count({ where: { AND: [waitingWhere, { waitingWorkSeconds: { gte: SCREEN_RED_SECONDS } }] } }),
+      this.prisma.whatsAppConversation.count({ where: { AND: [waitingWhere, { waitingWorkSeconds: { gte: TEAM_LEAD_ALERT_SECONDS } }] } }),
+      this.prisma.whatsAppConversation.count({ where: { AND: [openWhere, { assignedStaffId: null }] } }),
+      this.prisma.whatsAppConversation.count({ where: { AND: [waitingWhere, { escalatedAt: { not: null } }] } }),
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: { AND: [waitingWhere, { escalatedAt: { not: null } }] }, _count: { _all: true } }),
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: openWhere, _count: { _all: true } }),
+      this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: waitingWhere, _count: { _all: true } }),
+      // Only the 20 longest-waiting rows are read in full (the widget's list).
+      this.prisma.whatsAppConversation.findMany({ where: waitingWhere, orderBy: [{ waitingSince: 'asc' }, { id: 'asc' }], take: 20 }),
       this.prisma.whatsAppConversation.count({ where: { AND: [{ status: 'closed', closedAt: { gte: todayStart } }, where] } }),
       this.prisma.referralLead.count({ where: { status: 'open', ...(team ? { OR: [{ assignedStaffId: null }, { assignedStaffId: { in: team } }] } : {}) } }),
       this.prisma.referralLead.count({ where: { status: 'open', assignedStaffId: null } }),
     ]);
-    const waiting = rows.filter((r) => r.waitingSince);
     const today = istDayStart(now);
     const [adChats, todaysMessages] = await Promise.all([
       this.prisma.whatsAppConversation.findMany({
@@ -1980,38 +2068,49 @@ export class WhatsAppInboxService {
     }
     // 9 Dec 2026: everything waiting for each agent, an absent one's too (the Team Lead sees it and reassigns with
     // POST /whatsapp/conversations/:id/assign and POST /referral-leads/:id/assign).
-    const waitingLeads = await this.prisma.referralLead.findMany({
-      where: { status: 'open', firstCalledAt: null, assignedStaffId: team ? { in: team } : { not: null } },
-      orderBy: { createdAt: 'asc' },
-      take: 500,
-      select: { id: true, name: true, assignedStaffId: true, assignedAt: true, assignmentReason: true, createdAt: true, escalatedAt: true },
-    });
+    const leadWhere: Prisma.ReferralLeadWhereInput = { status: 'open', firstCalledAt: null, assignedStaffId: team ? { in: team } : { not: null } };
+    const [leadsByAgent, leadsEscalatedByAgent] = await Promise.all([
+      this.prisma.referralLead.groupBy({ by: ['assignedStaffId'], where: leadWhere, _count: { _all: true } }),
+      this.prisma.referralLead.groupBy({ by: ['assignedStaffId'], where: { ...leadWhere, escalatedAt: { not: null } }, _count: { _all: true } }),
+    ]);
+    const countOf = (groups: Array<{ assignedStaffId: string | null; _count: { _all: number } }>, id: string | null) => groups.find((g) => g.assignedStaffId === id)?._count._all ?? 0;
     const waitingList = [];
-    for (const r of waiting.slice(0, 20)) {
+    for (const r of waitingRows) {
       waitingList.push({
         id: r.id,
         name: await this.displayName(r),
         waitingWorkMinutes: Math.floor(r.waitingWorkSeconds / 60),
+        over5: r.waitingWorkSeconds >= SCREEN_RED_SECONDS,
         waitingSince: r.waitingSince!.toISOString(),
         assignedTo: staff.find((s) => s.id === r.assignedStaffId) ?? (r.assignedStaffId ? { id: r.assignedStaffId, code: '', name: '' } : null),
       });
     }
     return {
-      open: rows.length,
-      waiting: waiting.length,
-      waitingOver15: waiting.filter((r) => r.waitingWorkSeconds >= TEAM_LEAD_ALERT_SECONDS).length,
-      unassigned: rows.filter((r) => !r.assignedStaffId).length,
+      open: openCount,
+      waiting: waitingCount,
+      /** Red on the Team Lead's screen: waited 5 working minutes or more (the bell still rings at 15). */
+      waitingOver5: waitingOver5Count,
+      waitingOver15: waitingOver15Count,
+      morningShare: await this.morningShareToday(team, now),
+      unassigned: unassignedCount,
       closedLast24h: closedToday,
       referralLeadsOpen: leadsOpen,
       referralLeadsUnassigned: leadsUnassigned,
-      waitingTooLong: waiting.filter((r) => r.escalatedAt).length + waitingLeads.filter((l) => l.escalatedAt).length,
+      waitingTooLong: escalatedCount + leadsEscalatedByAgent.reduce((sum, g) => sum + g._count._all, 0),
       adsToday,
       onShift: agents.filter((a) => a.onShift).length,
       agents: await Promise.all(agents.map(async (a) => {
-        const mine = waiting.filter((r) => r.assignedStaffId === a.id);
-        const myLeads = waitingLeads.filter((l) => l.assignedStaffId === a.id);
+        const [mine, myLeads] = await Promise.all([
+          this.prisma.whatsAppConversation.findMany({ where: { AND: [waitingWhere, { assignedStaffId: a.id }] }, orderBy: [{ waitingSince: 'asc' }, { id: 'asc' }], take: 20 }),
+          this.prisma.referralLead.findMany({
+            where: { ...leadWhere, assignedStaffId: a.id },
+            orderBy: { createdAt: 'asc' },
+            take: 20,
+            select: { id: true, name: true, assignedAt: true, assignmentReason: true, createdAt: true, escalatedAt: true },
+          }),
+        ]);
         const waitingItems = [];
-        for (const r of mine.slice(0, 20)) {
+        for (const r of mine) {
           waitingItems.push({
             kind: 'conversation' as const,
             id: r.id,
@@ -2022,7 +2121,7 @@ export class WhatsAppInboxService {
             waitingTooLongAt: r.escalatedAt?.toISOString() ?? null,
           });
         }
-        for (const l of myLeads.slice(0, 20)) {
+        for (const l of myLeads) {
           waitingItems.push({
             kind: 'referral_lead' as const,
             id: l.id,
@@ -2037,10 +2136,10 @@ export class WhatsAppInboxService {
           ...staff.find((s) => s.id === a.id)!,
           onShift: a.onShift,
           onLeave: Boolean(a.onLeave),
-          open: rows.filter((r) => r.assignedStaffId === a.id).length,
-          waiting: mine.length,
-          leadsWaiting: myLeads.length,
-          waitingTooLong: mine.filter((r) => r.escalatedAt).length + myLeads.filter((l) => l.escalatedAt).length,
+          open: countOf(openByAgent, a.id),
+          waiting: countOf(waitingByAgent, a.id),
+          leadsWaiting: countOf(leadsByAgent, a.id),
+          waitingTooLong: countOf(waitingEscalatedByAgent, a.id) + countOf(leadsEscalatedByAgent, a.id),
           firstReplyMinutesToday: ((m) => (m === null ? null : Math.round(m * 10) / 10))(median(replyMinutes.get(a.id) ?? [])),
           waitingItems,
         };

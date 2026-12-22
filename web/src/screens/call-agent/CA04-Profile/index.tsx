@@ -28,6 +28,7 @@ import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
 import { MyWorkTodayButton } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
+import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
@@ -174,6 +175,15 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
           </div>
         )}
         {profile.type === 'referral' && <ReferralDetails profile={profile} />}
+        {/* Owner, 21 Dec 2026: up to 3 extra numbers (manager, partner, family…), each with a Call through the calling system. */}
+        {profile.type !== 'referral' && (
+          <ExtraNumbersSection
+            subjectType={profile.type}
+            subjectId={profile.id}
+            callBlocked={blocked}
+            onCall={(extraNumberId) => call({ subjectType: profile.type, subjectId: profile.id, purpose: 'general', extraNumberId })}
+          />
+        )}
         {/* Owner, 18 Dec 2026: what the CEO's profile shows about registration, now as compact checks (the steps are in the tracker above). */}
         {profile.type !== 'referral' && <AgentChecksSection refId={profile.id} title={profile.type === 'business' ? t('profile.sec.checks') : t('profile.sec.consentId')} />}
         <History rows={profile.history} />

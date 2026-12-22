@@ -1,0 +1,107 @@
+/**
+ * The closed list of runtime switches (owner, 21 Dec 2026). The CEO turns a new feature on or off from the app; nothing
+ * outside this list can be set. Keys that start with "_" are internal (job cursors): never listed, never set by the API.
+ */
+export type SwitchRole = 'ceo' | 'manager';
+
+export interface SwitchDefinition {
+  key: string;
+  /** Plain words for the CEO screen. */
+  label: string;
+  description: string;
+  /** Values the API accepts. 'codes' means a comma list of staff codes (inbox_screen only). */
+  allowed: readonly string[];
+  allowsCodes?: boolean;
+  default: string;
+  /** Who may change it. */
+  changeableBy: readonly SwitchRole[];
+}
+
+export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
+  {
+    key: 'outcome_gate',
+    label: 'Outcome screen after a call',
+    description: 'After an answered call the agent must choose how it went before the next call. Off removes the full-screen step.',
+    allowed: ['on', 'off'],
+    default: 'on',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'inbox_items',
+    label: 'Inbox items (watching only)',
+    description: 'Shadow mode: the server fills the one-line-per-person Inbox table from calls and chats. Nobody sees it and nothing changes for agents.',
+    allowed: ['off', 'shadow'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'inbox_screen',
+    label: 'Inbox screen for agents',
+    description: 'Shows the new Inbox screen. On is for everyone; or type staff codes separated by commas to show it to those people only.',
+    allowed: ['off', 'on'],
+    allowsCodes: true,
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'inbox_assign',
+    label: 'One hand-out of chats and calls',
+    description: 'The new way of giving chats and missed calls to agents (at most 15 each, priority order). Off keeps today\'s way.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'flood_mode',
+    label: 'Flood mode',
+    description: 'For a day with far more leads than usual: the board shows the waiting line and Team Leads can give out the next 20.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo', 'manager'],
+  },
+  {
+    key: 'flood_texts',
+    label: 'Flood reply text',
+    description: 'During a flood the bot tells new people that we will message or call within 1 working day (English and Kannada).',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'keep_in_line',
+    label: 'Keep-in-line message',
+    description: 'One short message to people still waiting after 20 hours, so the 24-hour WhatsApp window does not close on them.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'registration_selfie_id',
+    label: 'Selfie and ID check on call-centre links',
+    description: 'Off: links sent from the call centre ask only for consent (terms). The payment link is sent separately. On: the selfie and ID check come back. Field agent links are not affected.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+];
+
+export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));
+
+export const STAFF_CODES_PATTERN = /^[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,49}$/;
+
+/** True for an internal key (job cursors); those are never listed and never set by the API. */
+export function isInternalKey(key: string): boolean {
+  return key.startsWith('_');
+}
+
+/** Environment kill: RUNTIME_SWITCH_<KEY>=off forces the value 'off' whatever the database says. */
+export function envKillName(key: string): string {
+  return `RUNTIME_SWITCH_${key.toUpperCase()}`;
+}
+
+/** Why a value is not allowed for this switch, or null when it is fine. */
+export function invalidValueReason(def: SwitchDefinition, value: string): string | null {
+  if (def.allowed.includes(value)) return null;
+  if (def.allowsCodes && STAFF_CODES_PATTERN.test(value)) return null;
+  return def.allowsCodes ? `Use ${def.allowed.join(' or ')}, or staff codes separated by commas` : `Use ${def.allowed.join(' or ')}`;
+}
