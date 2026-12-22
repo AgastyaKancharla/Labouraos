@@ -91,6 +91,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'on',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'bot_one_message',
+    label: 'WhatsApp bot asks everything in one message',
+    description: 'On: a new person gets all the questions in one WhatsApp message (fewer messages to pay for). Off: the old way, one question at a time. Chats already started carry on the way they began.',
+    allowed: ['on', 'off'],
+    default: 'on',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

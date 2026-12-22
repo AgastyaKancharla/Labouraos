@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { WHATSAPP_PROVIDER, WhatsAppMessageResult, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { isOfficeOpen } from '../../common/office-hours';
 import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
@@ -8,7 +9,7 @@ import { inQuietHours } from '../message/quiet-hours';
 import { PricingService } from '../pricing/pricing.service';
 import { LeadCallService } from './lead-call.service';
 import { previewOf } from './whatsapp-inbox-view';
-import { BotContext, BotReply, BotTurn, answersOf, asksForCall, botNext, botNudge, botStart, upgradeV1 } from './whatsapp-bot';
+import { BotContext, BotReply, BotTurn, answersOf, asksForCall, botNext, botNudge, botStart, detailsNudge, isDetailsStep, lateDetails, upgradeV1 } from './whatsapp-bot';
 import { numberedChoices } from './whatsapp-bot-text';
 
 /** The kind and template name saved on every message the bot sends, so the agent sees the chat as it happened. */
@@ -19,6 +20,9 @@ export const BOT_FIRST_MESSAGE_WINDOW_MS = 10 * 60 * 1000;
 
 /** Details bot v2 (owner, 18 Dec 2026): one nudge after this much quiet while the bot waits on an answer. */
 export const BOT_NUDGE_AFTER_MS = 30 * 60 * 1000;
+
+/** How long after the thank-you of a one-message chat a last answer is still read into the details. */
+export const BOT_LATE_ANSWER_MS = 10 * 60 * 1000;
 
 /** Meta's 24-hour window for free messages after the person's last message (as REPLY_WINDOW_MS in the inbox service). */
 const FREE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -69,6 +73,7 @@ export class WhatsAppBotService {
     private readonly leadCalls: LeadCallService,
     private readonly pricing: PricingService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   /**
@@ -97,6 +102,7 @@ export class WhatsAppBotService {
       if (message.kind === 'text' && !conversation.urgentAt && (conversation.botStep === 'done' || conversation.botStep === 'under_age') && asksForCall(message.body)) {
         await this.prisma.whatsAppConversation.updateMany({ where: { id: conversation.id, urgentAt: null }, data: { urgentAt: now } });
       }
+      if (message.kind === 'text') await this.readLate(conversation, message.body, now);
       return true;
     }
     if (!conversation.botStep) {
@@ -120,15 +126,34 @@ export class WhatsAppBotService {
     return true;
   }
 
+  /** A one-message chat that has just been thanked: the answer still on its way fills the gap. Nothing is sent. */
+  private async readLate(conversation: WhatsAppConversation, body: string, now: Date) {
+    const fresh = (c: WhatsAppConversation) => c.botStep === 'done' && c.botDoneAt !== null && now.getTime() - c.botDoneAt.getTime() <= BOT_LATE_ANSWER_MS && answersOf(c.botAnswers).v === 3;
+    if (!fresh(conversation) || (await this.mustStop(conversation))) return;
+    const ctx = await this.contextFor(conversation, now);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "WhatsAppConversation" WHERE "id" = ${conversation.id} FOR UPDATE`;
+      const locked = await tx.whatsAppConversation.findUniqueOrThrow({ where: { id: conversation.id } });
+      if (!fresh(locked) || locked.subjectId) return;
+      const answers = lateDetails(answersOf(locked.botAnswers), body, ctx);
+      if (!answers) return;
+      await tx.whatsAppConversation.update({ where: { id: locked.id }, data: { botAnswers: answers as Prisma.InputJsonValue } });
+    });
+  }
+
   /** The trade list only where a question may need it (the start, job or staff, kind of job); the adult age at the age question. */
   private async contextFor(conversation: WhatsAppConversation, now: Date, context?: BotInboundContext): Promise<BotContext> {
     const step = conversation.botStep;
-    const needsTrades = !step || step === 'kind' || step === 'trade' || step === 'work';
+    // A one-message chat reads the trade and the age out of any reply.
+    const oneMessageChat = answersOf(conversation.botAnswers).v === 3;
+    const needsTrades = !step || step === 'kind' || step === 'trade' || step === 'work' || oneMessageChat;
     const [trades, minAge] = await Promise.all([
       needsTrades ? this.prisma.trade.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } }).then((rows) => rows.map((r) => r.name)) : Promise.resolve([] as string[]),
-      step === 'age' ? this.minAge() : Promise.resolve(DEFAULT_MIN_AGE),
+      step === 'age' || oneMessageChat ? this.minAge() : Promise.resolve(DEFAULT_MIN_AGE),
     ]);
-    return { ad: context?.ad ?? null, trades, officeOpen: isOfficeOpen(now), minAge, now };
+    // Read only for a new chat: a chat already begun keeps the flow it began with.
+    const oneMessage = !step && (await this.switches.isOn('bot_one_message'));
+    return { ad: context?.ad ?? null, trades, officeOpen: isOfficeOpen(now), minAge, now, oneMessage };
   }
 
   private async minAge(): Promise<number> {
@@ -189,7 +214,8 @@ export class WhatsAppBotService {
   /**
    * The WhatsApp sweep (every 2 minutes): ONE nudge per chat after 30 minutes of quiet while the
    * bot waits on an answer, inside the 24-hour window, never in quiet hours (9 PM to 9 AM, like the
-   * sweep's other automatic messages). The nudge repeats the waiting question.
+   * sweep's other automatic messages). The nudge repeats the waiting question; for a one-message
+   * chat it asks only for the items still missing.
    */
   async sweepNudges(now: Date): Promise<{ nudged: number; quietHours?: true }> {
     if (inQuietHours(now)) return { nudged: 0, quietHours: true };
@@ -219,7 +245,11 @@ export class WhatsAppBotService {
           // Marked first: a failed send is not tried again (one nudge per chat).
           await tx.whatsAppConversation.update({ where: { id: fresh.id }, data: { botNudgedAt: now } });
           const state = upgradeV1(fresh.botStep, answersOf(fresh.botAnswers));
-          return state ? botNudge(state.step) : null;
+          if (!state) return null;
+          if (!isDetailsStep(state.step)) return botNudge(state.step);
+          const missing = detailsNudge(state.step, state.answers);
+          await tx.whatsAppConversation.update({ where: { id: fresh.id }, data: { botAnswers: missing.answers as Prisma.InputJsonValue } });
+          return missing.reply;
         });
         if (!nudge) continue;
         await this.say(conversation, [nudge], now);

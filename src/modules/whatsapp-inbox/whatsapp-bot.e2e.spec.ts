@@ -35,13 +35,13 @@ class FrozenClock {
 
 /** What the bot saves for one message: the text, then its buttons as they showed (whatsapp-bot.service.ts say()). */
 const saved = (r: BotReply) => (r.buttons?.length ? `${r.text}\n\n${r.buttons.map((b) => `[${b.title}]`).join('  ')}` : r.text);
-const ask = (step: BotStep) => saved(questionFor(step));
+const ask = (step: Exclude<BotStep, 'job_details' | 'staff_details'>) => saved(questionFor(step));
 const plain = (w: { kn: string; en: string }) => render(w);
 const WELCOME = ask('kind');
 const OPEN = true;
 const CLOSED = false;
 
-describe('WhatsApp details bot v2 through the webhook (owner, 18 Dec 2026)', () => {
+describe('WhatsApp details bot v2 (one question at a time, switch off) through the webhook (owner, 18 Dec 2026)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let jwt: JwtService;
@@ -131,6 +131,8 @@ describe('WhatsApp details bot v2 through the webhook (owner, 18 Dec 2026)', () 
   const sentTo = (phone: string) => provider.sentMessages.filter((m) => m.phone === phone).length;
 
   beforeAll(async () => {
+    // These are the one-question-at-a-time flow: the switch bot_one_message off (whatsapp-bot-one-message.e2e.spec.ts is the default).
+    process.env.RUNTIME_SWITCH_BOT_ONE_MESSAGE = 'off';
     process.env.WHATSAPP_APP_SECRET = APP_SECRET;
     process.env.WHATSAPP_VERIFY_TOKEN = VERIFY_TOKEN;
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
@@ -158,6 +160,7 @@ describe('WhatsApp details bot v2 through the webhook (owner, 18 Dec 2026)', () 
     await prisma.jobSeekerTrade.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
     await app.close();
+    delete process.env.RUNTIME_SWITCH_BOT_ONE_MESSAGE;
   });
 
     /** The adult age the bot uses (the pricing policy's, 18 when it cannot be read). */
