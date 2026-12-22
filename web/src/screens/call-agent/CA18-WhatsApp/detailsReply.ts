@@ -23,19 +23,22 @@ export function detailsReplies(d: BotDetails | null | undefined): QuickReply[] {
       ];
   const lines = rows.filter(([, value]) => value?.trim()).map(([label, value]) => `${label}: ${value!.trim()}`);
   if (lines.length === 0) return [];
-  const hi = d.name?.trim() ? `Hi ${d.name.trim()},` : 'Hi,';
+  // Owner, 22 Dec 2026: "the moment they read it, they should not feel we are pushing": thanks first, then questions, no selling.
+  const name = d.name?.trim();
   const text = [
-    `${hi} ${staff ? 'we will help you find staff for your business.' : 'we will help you find a job.'}`,
+    `Hi${name ? ` ${name}` : ''}, thank you for writing to us. Here's what I've noted:`,
     ...lines,
+    '',
     staff
-      ? 'Please tell us: the salary, fresher or experienced, and if you give food and stay.'
-      : 'Please tell us: your experience and the salary you expect.',
+      ? 'To find someone who really fits, may I know the salary you have in mind, whether a fresher is okay, and if you give food and stay?'
+      : 'To look for a job that suits you, may I know your experience and the salary you expect?',
   ].join('\n');
   const confirm = [
-    `${hi} please check that these details are correct:`,
+    `Thank you${name ? `, ${name}` : ''}. Did I get everything right?`,
     ...lines,
     ...(staff ? ['Salary: ___', 'Fresher or experienced: ___', 'Food and stay: ___'] : ['Experience: ___', 'Expected salary: ___']),
-    'Is this correct? Please reply Yes, or tell us what to change.',
+    '',
+    "If anything is different, just tell me and I'll correct it.",
   ].join('\n');
   const reply = (shortcut: string, title: string, words: string): QuickReply => ({ id: shortcut, shortcut, title, text: words, sortOrder: 0, active: true, updatedAt: '' });
   return [reply('details', staff ? 'Business details' : 'Job seeker details', text), reply('confirm', 'Confirm details', confirm)];

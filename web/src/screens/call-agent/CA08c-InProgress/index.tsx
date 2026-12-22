@@ -27,8 +27,8 @@ import '../_registration/registration.css';
  * Registration step panel — designs CA08b-Registered (saved, nothing sent),
  * CA08c-InProgress (ticks update live while he works through the link) and
  * CA08f-Active (every step green, 30 days running). Owner, 20 Dec 2026: two
- * links. "Send registration link" is free (consent → selfie → ID check);
- * "Send payment link" goes by hand when a job is found and opens at the ₹499.
+ * links. "Send consent link" is free (consent → selfie → ID check);
+ * "Send ₹99 payment link" (22 Dec 2026) is the only payment button; a field agent's own link keeps the ₹499.
  * Owner, 21 Dec 2026: both show side by side from the start, until he has paid;
  * a payment link sent before consent and the selfie takes him through them
  * first, then the ₹499. Paid with the ID check open still shows "Paid, waiting
@@ -59,7 +59,6 @@ export default function RegistrationProgress() {
 
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
   const sendLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'registration' });
-  const sendPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'payment' });
   // Owner, 22 Dec 2026: the Rs 99 payment link, the first payment of a job seeker on the call-centre link.
   const sendFirstPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'first_payment' });
   const afterSend = (res: unknown) => {
@@ -208,16 +207,11 @@ export default function RegistrationProgress() {
                       <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                     </div>
                   )}
+                  {/* Owner, 22 Dec 2026: one payment button, the ₹99 one ("make it easier so they will not get confused"). */}
                   {!paid && (
                     <div className="reg-links__one">
                       <SendLinkButtons testId="send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={sendFirstPaymentLink} onSent={afterPaySend} memoryKey={`first-payment:${s.id}`} />
                       <CopyLinkButton jobSeekerId={s.id} kind="first_payment" testId="copy-first-payment-link" />
-                    </div>
-                  )}
-                  {!paid && (
-                    <div className="reg-links__one">
-                      <SendLinkButtons testId="send-payment-link" label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
-                      <CopyLinkButton jobSeekerId={s.id} kind="payment" testId="copy-payment-link" />
                       <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="payment" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                       {/* Not the same thing: someone ELSE pays (CA08e), with his own code on his own number. */}
                       <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>

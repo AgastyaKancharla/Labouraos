@@ -339,8 +339,9 @@ export class ExtraNumberService {
   ): Promise<{ sentBy: 'whatsapp' | 'sms' | null; linkId: string | null; paymentId: string | null; expiresAt: Date | null }> {
     const extras = { channel, sentByStaffId: actor.id, recipientPhone: phone, revokeOthers: false } as const;
     if (rec.subjectType === 'job_seeker') {
+      // Owner, 22 Dec 2026: the call centre's payment link asks for the Rs 99; a field agent's for the Rs 499.
       const issued = purpose === 'payment'
-        ? await this.consentLinks.createPaymentLink(rec.id, extras)
+        ? await this.consentLinks.createPaymentLink(rec.id, { ...extras, firstPayment: actor.role !== 'field_agent' })
         // The usual registration send: free for the call centre, the payment inside for a field agent.
         : await this.consentLinks.createLink(rec.id, { ...extras, registrationOnly: actor.role !== 'field_agent' });
       return { sentBy: issued.sentBy, linkId: issued.linkId, paymentId: null, expiresAt: issued.expiresAt };

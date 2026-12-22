@@ -107,9 +107,9 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(people[1]).toHaveTextContent('Not paid');
       expect(screen.getAllByRole('button', { name: '☎ Call' })).toHaveLength(2);
       expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
-      fireEvent.click(screen.getByRole('button', { name: 'Send payment link' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send ₹99 payment link' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Send by SMS' }));
-      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'payment' }));
+      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'first_payment' }));
       fireEvent.click(screen.getByRole('button', { name: /1 ready job has nobody who fits yet/ }));
       expect(screen.getByText(/Annapoorna/)).toBeInTheDocument();
     });

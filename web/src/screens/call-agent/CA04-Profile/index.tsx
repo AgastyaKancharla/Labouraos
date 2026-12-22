@@ -118,7 +118,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
               <div key={kind} className="warn" role="status">{t(`ca.block.${kind}`)}</div>
             ))}
             <SignupHelpBox item={profile.onList} />
-            <StuckBox kind={profile.type} id={profile.id} />
+            <StuckBox kind={profile.type} id={profile.id} linksBelow={profile.type === 'job_seeker'} />
             {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
             {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
             {profile.type === 'job_seeker' && <ProfileLinkButtons jobSeekerId={profile.id} />}

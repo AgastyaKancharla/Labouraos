@@ -13,8 +13,8 @@ export const consentOnlyEn = {
   'pub.consentOnly.title': 'Thank you. You\'re registered.',
   'pub.consentOnly.body': 'Our team will send you the payment link on WhatsApp.',
   'pub.consentOnly.help': 'Any doubts, or want an update? Reply to our WhatsApp message.',
-  'reg.status.consentDoneNotPaid': '✓ {name} agreed to the terms. Send the payment link.',
+  'reg.status.consentDoneNotPaid': '✓ {name} agreed to the terms. Send the ₹99 payment link.',
   'reg.status.sendNoteConsentOnly': 'Free registration: the terms only, no selfie and no ID check, no payment. On WhatsApp, with SMS as backup, valid 48 hours. The OTP always goes to their own number.',
-  'reg.status.paymentLinkNoteConsentOnly': 'Payment link: send it when you are ready to collect the ₹499 (before or after the interview). It opens at the ₹499: the terms, a tick to agree, then UPI. If the terms are not agreed yet, the payment link asks for them first, then the ₹499.',
+  'reg.status.paymentLinkNoteConsentOnly': 'Payment link: it opens at the ₹99: the terms, a tick to agree, then UPI. If the terms are not agreed yet, it asks for them first, then the ₹99.',
   'reg.preview.noteConsentOnly': 'The registration link asks only for the terms and has no payment. The ₹499 comes on the payment link you send.',
 } as const;

@@ -52,7 +52,7 @@ export const whatsappEn = {
   'wa.registerNote': 'The form opens with what we know. Ask them to read out their number on the call (it is {phone} here).',
   'wa.linkNeedsTl': 'That record has another number: ask your Team Lead to link it.',
   'wa.leads.call': 'Call',
-  'wa.sendLink.registration': 'Send registration link',
+  'wa.sendLink.registration': 'Send consent link',
   'wa.sendLink.agreement': 'Send agreement link',
   'wa.sendLink.referral_terms': 'Send partner terms link',
   'wa.register': 'Register as…',

@@ -117,7 +117,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: 'I will call you in 10 minutes' });
 
     await openActions();
-    await userEvent.click(screen.getByRole('button', { name: 'Send registration link' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send consent link' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.click(screen.getByRole('button', { name: /Call now/ }));
     await waitFor(() => expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' }));

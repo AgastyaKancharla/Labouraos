@@ -153,6 +153,24 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     return { id, paidAt };
   }
 
+  it('22 Dec 2026: someone else pays from the call centre — an open ₹499 request becomes the ₹99 one; a payer who gave a bank reference keeps his', async () => {
+    const id = await register();
+    const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));
+    const requestId = await open(token);
+    await giveConsent(token, requestId);
+    await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(201);
+    const payerLink = (n: number) => request(server()).post(`/job-seekers/${id}/payment-only-link`).set('Authorization', `Bearer ${callAgentToken}`).send({ phone: `98${String(Date.now()).slice(-7)}${n}` });
+    const pending = () => prisma.payment.findMany({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
+
+    await prisma.payment.updateMany({ where: { jobSeekerId: id }, data: { payerUtrHint: '612345678901' } });
+    await payerLink(1).expect(201);
+    expect((await pending()).map((p) => p.expectedAmountPaise)).toEqual([49900]);
+
+    await prisma.payment.updateMany({ where: { jobSeekerId: id }, data: { payerUtrHint: null } });
+    await payerLink(2).expect(201);
+    expect((await pending()).map((p) => p.expectedAmountPaise)).toEqual([9900]);
+  });
+
   it('free link: consent only, then "thank you"; no selfie, no ID check, no payment; not matched until he pays', async () => {
     const id = await register();
     const { token } = await withIssuedLinkToken(app, () => sendLink(id).expect(201));

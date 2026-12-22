@@ -25,6 +25,7 @@ const detail = {
   hitList: [], activity: [], placements: [], history: [],
 };
 const ceoDetail = { ...detail, activation: { amountPaise: 49900, at: '2026-11-02T05:00:00.000Z', utr: '123456789012', confirmedBy: 'bank_feed' }, refunds: [] };
+// A paid person: the links part says so (22 Dec 2026).
 const common = { 'GET /legal/acceptances/job_seeker/js1': legal, 'GET /identity/job-seekers/js1/aadhaar-check': { status: 'none' }, 'POST /app-signups/labels': {}, 'GET /screens/call-registration/job-seekers/js1': tracker };
 
 describe('C-JobSeeker profile layout (CEO, Manager, Team Lead)', () => {
@@ -60,7 +61,7 @@ describe('C-JobSeeker profile layout (CEO, Manager, Team Lead)', () => {
     expect(screen.queryByText(/UTR/)).toBeNull();
     const rupees = (document.body.textContent ?? '').match(/₹[\d,]+/g) ?? [];
     expect(rupees).toEqual(expect.arrayContaining([]));
-    expect(rupees.filter((r) => !['₹15,000', '₹20,000'].includes(r))).toEqual([]);
+    expect(rupees.filter((r) => !['₹15,000', '₹20,000', '₹99'].includes(r))).toEqual([]);
   });
 
   it('a Team Lead has the tracker and no CEO-only buttons (no export, refund or ban)', async () => {

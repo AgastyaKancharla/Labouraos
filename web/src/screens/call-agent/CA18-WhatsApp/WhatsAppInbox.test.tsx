@@ -355,7 +355,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     expect(screen.queryByRole('dialog', { name: 'Actions' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
     const drawer = screen.getByRole('dialog', { name: 'Actions' });
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Send registration link' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Send consent link' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.selectOptions(within(drawer).getByLabelText('Close with an outcome'), 'registered');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Save and close' }));

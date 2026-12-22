@@ -150,9 +150,9 @@ describe('WhatsApp quick replies and chat labels (owner, 18 Dec 2026)', () => {
       expect(new Set(amounts)).toEqual(new Set(['₹499']));
       // Owner, 22 Dec 2026: the process for a business and a job seeker, and the business fee as in the signed agreement.
       const textOf = (shortcut: string) => (res.body.rows as Array<{ shortcut: string; text: string }>).find((r) => r.shortcut === shortcut)?.text ?? '';
-      expect(textOf('bizprocess')).toMatch(/business ID[\s\S]*vacancies[\s\S]*agreement[\s\S]*payment/);
+      expect(textOf('bizprocess')).toMatch(/Laboura ID[\s\S]*vacancy[\s\S]*agreement[\s\S]*payment/);
       expect(textOf('jobprocess')).toMatch(/Laboura ID[\s\S]*consent link[\s\S]*payment link/);
-      for (const part of ['First person: ₹499', 'no replacement or refund', 'within 15 days', "15% of the first month's salary", '60-day guarantee', '2 free replacements']) expect(textOf('fees')).toContain(part);
+      for (const part of ['first person is ₹499', 'no replacement or refund', 'within 15 days', "15% of the first month's salary", '60-day guarantee', '2 free replacements']) expect(textOf('fees')).toContain(part);
     });
 
     it('only the CEO and the Manager manage them: every other role is refused (403) and nothing is written', async () => {
