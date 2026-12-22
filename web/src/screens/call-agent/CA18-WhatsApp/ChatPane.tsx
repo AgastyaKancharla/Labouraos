@@ -11,6 +11,7 @@ import { isApiError } from '../../../lib/api/errors';
 import { formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { ChatVacancies } from './ChatVacancies';
 import { ActionsDrawer } from './ActionsDrawer';
 import { fetchOlderMessages, sendTyping, useConversationAction, useMarkRead, useRetryMessage, useThread, type BotDetails, type Thread, type ThreadMessage } from './api';
 import { useRegisterPanel } from './RegisterPanel';
@@ -464,6 +465,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
             <LabelToggles conversationId={c.id} labels={c.labels} canLabel={c.canLabel} />
           </div>
+          <ChatVacancies thread={c} />
           <SamePersonHeader thread={c} senior={senior} />
         </div>
         {c.canTake && (
