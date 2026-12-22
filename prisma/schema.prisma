@@ -4441,6 +4441,30 @@ model WhatsAppQuickReply {
 
 /// One WhatsApp message in a conversation, in or out. The provider's message id
 /// is unique, so a webhook delivered twice adds nothing.
+/// 22 Dec 2026 (owner): a chat handler pressed "Ask call team to ring" on a chat. One OPEN request per chat (a second press
+/// changes nothing); it sits at the top of the call agents' pile until an answered call reaches the person. Kept apart from
+/// CallbackTask on purpose: it is not a missed call and must not count in the missed-call numbers. Nothing is ever sent to the
+/// person. `note` = who asked and the person's last chat line (first 200 characters): personal data, cleared when the request ends.
+model CallRequest {
+  id                 String    @id @default(uuid())
+  conversationId     String
+  /// +91 and 10 digits, as on the chat.
+  phone              String
+  subjectType        String?
+  subjectId          String?
+  note               String
+  requestedByStaffId String
+  requestedAt        DateTime  @default(now())
+  /// open, reached (an answered call happened after the request), cancelled
+  status             String    @default("open")
+  reachedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, requestedAt])
+  @@index([conversationId, status])
+}
+
 model WhatsAppMessage {
   id                String               @id @default(uuid())
   conversationId    String

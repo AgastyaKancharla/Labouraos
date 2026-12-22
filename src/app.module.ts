@@ -29,6 +29,7 @@ import { TelephonyModule } from './modules/telephony/telephony.module';
 import { CallModule } from './modules/call/call.module';
 import { MessageModule } from './modules/message/message.module';
 import { WhatsAppInboxModule } from './modules/whatsapp-inbox/whatsapp-inbox.module';
+import { CallRequestModule } from './modules/call-request/call-request.module';
 import { InboxItemsModule } from './modules/inbox-items/inbox-items.module';
 import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
@@ -149,6 +150,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CallModule,
     MessageModule,
     WhatsAppInboxModule,
+    CallRequestModule,
     InboxItemsModule,
     StaffModule,
     // After StaffModule: HR's exit close uses StaffService, and Nest registers routes in this order

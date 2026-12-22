@@ -4,6 +4,7 @@ import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
 import { isApiError } from '../../../lib/api/errors';
 import { useCallActions } from '../_lib/useCallActions';
+import { useAskCallTeam } from '../CA-CallRequests/api';
 import { useCallById, type Thread } from './api';
 import { recordToCall } from './helpers';
 
@@ -18,6 +19,7 @@ export function SamePersonHeader({ thread: c, senior }: { thread: Thread; senior
   const { call, placing } = useCallActions();
   const callNew = useCallById((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/call`);
   const q = useContactSummary({ conversationId: c.id });
+  const askTeam = useAskCallTeam();
   const canCall = c.canAct && !senior;
   const startCall = () => {
     if (c.person) {
@@ -33,7 +35,13 @@ export function SamePersonHeader({ thread: c, senior }: { thread: Thread; senior
       },
     });
   };
-  if (!q.data && !canCall) return null;
+  // 22 Dec 2026 (owner): any chat handler (call agent, Team Lead, Manager, CEO) hands the person to the call team in one press.
+  // Nothing is sent to the person; a second press changes nothing (the server says so).
+  const ask = () =>
+    askTeam.mutate(c.id, {
+      onSuccess: (res) => toast.success(t(res.alreadyAsked ? 'cr.alreadyAsked' : 'cr.asked')),
+      onError: (e) => toast.error(isApiError(e) ? e.message : t('cr.askFailed')),
+    });
   return (
     <div className="sps-head">
       {q.data && <SamePersonStrip summary={q.data} hide={{ chat: true }} />}
@@ -42,6 +50,9 @@ export function SamePersonHeader({ thread: c, senior }: { thread: Thread; senior
           📞 {t('wa.callHeader')}
         </Button>
       )}
+      <Button variant="secondary" className="lb-ca-small" loading={askTeam.isPending} onClick={ask}>
+        {t('cr.ask')}
+      </Button>
     </div>
   );
 }

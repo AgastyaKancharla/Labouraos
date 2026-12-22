@@ -342,6 +342,8 @@ export const financeScreens: readonly ScreenDef[] = [
 export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA03-Home', path: '', title: 'screen.CA03-Home', variants: ["CallAgentConsole"] },
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
+  // 22 Dec 2026 (owner): people a chat handler asked the call team to ring ("Ask call team to ring").
+  { id: 'CA-CallRequests', path: 'call-requests', title: 'screen.CA-CallRequests' },
   { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).

@@ -14,6 +14,12 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Ask call team to ring (22 Dec 2026)
+  'CallRequestController.call': {
+    reason: "CallRequestService looks the request up only inside the viewer's own list (agents: the shared pile; Team Lead: own team's chats and askers; Manager: tree + owner accounts; CEO: all): anything else is 404 before a call is placed. The call itself goes through the dial pad's rules (do not call, recorded-call notice, Available, outcome owed).",
+    test: 'modules/call-request/call-request.e2e.spec.ts',
+    proof: "// call request call: a request outside the viewer's list is 404",
+  },
   // ---------------------------------------------------------------- Matches tab (19 Dec 2026)
   'MatchesController.seekersForVacancy': {
     reason: "MatchesService loads only the viewer's records (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7) and looks the vacancy up inside them: another team's vacancy is 404. Read-only.",
@@ -913,6 +919,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 22 Dec 2026: "Ask call team to ring". The chat id is opened with the same sight as opening the chat.
+  'CallRequestController.ask body:conversationId': {
+    reason: "CallRequestService opens the chat through WhatsAppInboxService.visibleConversation: a call agent only his own or an unassigned chat, a Team Lead his team's, a Manager his tree's, the CEO any; another agent's chat is 404 before anything is written. Nothing is sent to the person.",
+    test: 'modules/call-request/call-request.e2e.spec.ts',
+    proof: "// call request ask: another agent's chat is 404",
+  },
   // 21 Dec 2026: the "same person" strip. The id only picks the number; the answer is cut to what the viewer may see.
   'ContactSummaryController.get query:conversationId': {
     reason: "ContactSummaryService answers 404 for a chat held by someone outside the viewer's scope (agent: own + nobody's; Team Lead: team; Manager: tree; CEO: all) and never returns a number or money.",

@@ -11,6 +11,7 @@ import { api } from '../../../lib/api/client';
  */
 export type SubjectType = 'job_seeker' | 'business' | 'referral';
 export type WorkKind =
+  | 'chat_request'
   | 'callback'
   | 'missed_call'
   | 'refund_check'
