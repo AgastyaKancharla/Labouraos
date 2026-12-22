@@ -19,7 +19,7 @@ describe('Where they’re stuck', () => {
     expect(await screen.findByTestId('stuck-owner')).toHaveTextContent('Kiran Kumar · CA-00007');
     expect(screen.getByTestId('stuck-step')).toHaveTextContent('Consent · not started');
     expect(api.calls('GET /profile-stuck')[0]!.query.get('kind')).toBe('job_seeker');
-    expect(screen.getByText('Resend registration link')).toBeInTheDocument();
+    expect(screen.getByText('Resend consent link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
     expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp' });
@@ -70,18 +70,26 @@ describe('Where they’re stuck', () => {
     const user = userEvent.setup();
     const api = mockApi({
       'GET /profile-stuck': view({ step: 'payment', state: 'in_progress', actions: ['payment_link', 'someone_else_pays'] }),
-      'POST /job-seekers/js-1/resend-payment': { paymentId: 'p' },
+      'POST /consent/links': { sentBy: 'whatsapp' },
       'POST /job-seekers/js-1/payment-only-link': { expiresAt: '2026-11-22T10:00:00Z' },
     });
     signInAs('call_agent');
     renderScreen(<StuckBox kind="job_seeker" id="js-1" />, { portal: 'call-agent', path: '/call-agent/people/js-1' });
     await user.click(await within(await screen.findByTestId('stuck-send-payment_link')).findByRole('button', { name: 'Send on WhatsApp' }));
-    await waitFor(() => expect(api.calls('POST /job-seekers/js-1/resend-payment')).toHaveLength(1));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp', kind: 'first_payment' }));
     await user.click(screen.getByRole('button', { name: 'Someone else pays' }));
     await user.type(screen.getByLabelText(/Payer’s mobile/), '9845012345');
     await user.click(within(screen.getByTestId('stuck-send-other-payer')).getByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js-1/payment-only-link')).toHaveLength(1));
     expect(api.calls('POST /job-seekers/js-1/payment-only-link')[0]!.body).toEqual({ phone: '+919845012345', channel: 'sms' });
+  });
+
+  it('22 Dec 2026: on a page that shows the links itself, only "Someone else pays" is left here (no second payment button)', async () => {
+    mockApi({ 'GET /profile-stuck': view({ step: 'payment', state: 'in_progress', actions: ['payment_link', 'someone_else_pays'] }) });
+    signInAs('ceo');
+    renderScreen(<StuckBox kind="job_seeker" id="js-1" linksBelow />, { portal: 'ceo', path: '/ceo/job-seekers/js-1' });
+    expect(await screen.findByRole('button', { name: 'Someone else pays' })).toBeInTheDocument();
+    expect(screen.queryByTestId('stuck-send-payment_link')).not.toBeInTheDocument();
   });
 
   it('BUG-TL-02: says the owner is not the Account agent when no account agent is set yet', async () => {

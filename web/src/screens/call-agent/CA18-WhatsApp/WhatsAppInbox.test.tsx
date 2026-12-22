@@ -238,7 +238,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: replyText });
   });
 
-  it('marks the chat read only for the assigned agent, and the list badge goes at once', async () => {
+  it('marks the chat read for the assigned agent and for a senior who opens it (22 Dec 2026), and the list badge goes at once; never for another agent', async () => {
     const api = mockApi({
       'GET /whatsapp/conversations': { rows: [row({ unreadCount: 2 })] },
       'GET /whatsapp/conversations/w1': thread({ unreadCount: 2 }),
@@ -265,16 +265,16 @@ describe('WhatsApp inbox v2: the chat', () => {
       'GET /whatsapp/conversations': { rows: [row({ unreadCount: 2 })] },
       'GET /whatsapp/conversations/w1': thread({ canAct: true }),
       'GET /whatsapp/overview': { waiting: 0, agents: [] },
-      'POST /whatsapp/conversations/w1/read': { unreadCount: 2 },
+      'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
       'POST /whatsapp/conversations/w1/typing': { ok: true },
     });
     signInAs('team_lead');
     renderScreen(<WhatsAppTab />, { portal: 'team-lead', path: '/team-lead/whatsapp?c=w1', route: '/team-lead/whatsapp', now: NOW });
     await screen.findByRole('list', { name: 'Ravi Kumar' });
     await userEvent.type(await screen.findByLabelText('Your reply'), 'hi');
-    expect(senior.calls('POST /whatsapp/conversations/w1/read')).toHaveLength(0);
+    expect(senior.calls('POST /whatsapp/conversations/w1/read')).toHaveLength(1);
     expect(senior.calls('POST /whatsapp/conversations/w1/typing')).toHaveLength(0);
-    expect(screen.getByRole('img', { name: '2 unread' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('img', { name: '2 unread' })).not.toBeInTheDocument());
   });
 
   it('a closed window shows the bar and the template picker, not the text box', async () => {
@@ -355,7 +355,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     expect(screen.queryByRole('dialog', { name: 'Actions' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
     const drawer = screen.getByRole('dialog', { name: 'Actions' });
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Send registration link' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Send consent link' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.selectOptions(within(drawer).getByLabelText('Close with an outcome'), 'registered');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Save and close' }));

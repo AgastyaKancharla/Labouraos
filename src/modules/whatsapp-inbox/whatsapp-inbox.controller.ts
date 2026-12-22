@@ -76,7 +76,7 @@ export class WhatsAppInboxController {
     return this.inbox.searchMessages(actorOf(req), id, queryText(q, 'q'));
   }
 
-  /** Inbox v2: the assigned agent opened the chat (a senior gets the count back unchanged). */
+  /** Inbox v2: the assigned agent or a senior opened the chat: its unread number goes. */
   @Post('conversations/:id/read')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')

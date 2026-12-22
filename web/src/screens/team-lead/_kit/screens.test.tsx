@@ -743,7 +743,7 @@ describe('Work list (T-Work), 22 Nov', () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent("Waiting for the Team Lead's ID check · Agent: Sneha K");
     expect(within(rows[0]!).queryByRole('button', { name: /Send|Resend/ })).toBeNull();
-    expect(within(rows[1]!).getByRole('button', { name: 'Send payment link' })).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole('button', { name: 'Send ₹99 payment link' })).toBeInTheDocument();
     expect(rows[2]).toHaveTextContent('agreement not signed');
     expect(within(rows[3]!).getByRole('button', { name: 'Send partner link' })).toBeInTheDocument();
     await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Remind the agent' }));

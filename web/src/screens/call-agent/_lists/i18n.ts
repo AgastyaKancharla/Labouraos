@@ -59,7 +59,7 @@ export const consoleListsEn = {
   'cl.js.status.closed': 'Closed',
   'cl.js.action.registration_link': 'Resend link',
   'cl.js.action.sendLink': 'Send link',
-  'cl.js.action.payment_link': 'Send payment link',
+  'cl.js.action.payment_link': 'Send ₹99 payment link',
   'cl.js.action.terms_link': 'Send terms link',
   'cl.js.action.book_interview': 'Book interview',
   'cl.js.year': '{count} yr',

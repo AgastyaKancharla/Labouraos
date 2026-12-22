@@ -1,3 +1,4 @@
+import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
@@ -1939,7 +1940,7 @@ export class JobSeekerService {
     };
   }
 
-  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms') {
+  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false) {
     if (!this.publicLinks || !this.messagingService) throw new BadRequestException('Payment-only links are not configured');
     if (relation !== undefined && relation !== null && !(PAYMENT_PAYER_RELATIONS as readonly string[]).includes(relation)) {
       throw new BadRequestException(`relation must be one of: ${PAYMENT_PAYER_RELATIONS.join(', ')}`);
@@ -1950,7 +1951,7 @@ export class JobSeekerService {
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
-    const payment = await this.prisma.payment.findFirst({
+    let payment = await this.prisma.payment.findFirst({
       where: { jobSeekerId: seeker.id, type: 'activation', status: 'pending', expectedAmountPaise: { not: null } },
       orderBy: { createdAt: 'desc' },
     });
@@ -1963,6 +1964,15 @@ export class JobSeekerService {
     // Rev 211: payment comes before the ID check, so only an under-18 stop refuses someone else paying.
     await this.assertIdReadyForPayment(seeker);
     await this.assertTermsCurrent(seeker.id);
+    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too. An open request for another amount is replaced,
+    // unless the payer already gave a bank reference for it.
+    if (firstPayment && payment.expectedAmountPaise !== FIRST_PAYMENT_PAISE && !payment.payerUtrHint) {
+      payment = await this.prisma.$transaction((tx) =>
+        this.upiCollectionService.createRequestRecord(tx, {
+          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: FIRST_PAYMENT_PAISE, city: seeker.city, jobSeekerId: seeker.id,
+        }),
+      );
+    }
 
     const now = this.consentClock?.now() ?? new Date();
     await this.publicLinks.revokeActive('payment_only', 'job_seeker', seeker.id, now);

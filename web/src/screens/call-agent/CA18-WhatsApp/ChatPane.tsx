@@ -24,6 +24,7 @@ import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
 import { FLASH_MS, fetchAround } from './replySearch';
 import { OutcomeChips } from './OutcomeChips';
 import { SamePersonHeader } from './SamePersonHeader';
+import { BLANK, detailsReplies } from './detailsReply';
 import { LabelToggles, QuickReplyBar, composerAfterPick, slashMatches, useQuickReplies, type QuickReply } from './QuickReplies';
 import { dayLabel, googleMapsUrl, last4, windowEndText } from './helpers';
 
@@ -202,6 +203,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
   // 18 Dec 2026: quick replies above the composer, only while free text can go (inside the 24-hour window).
   const quick = useQuickReplies(c.canAct && c.windowOpen);
+  // 22 Dec 2026: first, the messages already filled in with what this person told the bot.
+  const replies = useMemo(() => {
+    const filled = c.canAct && c.windowOpen ? detailsReplies(c.botDetails) : [];
+    return [...filled, ...(quick.data ?? [])];
+  }, [c.canAct, c.windowOpen, c.botDetails, quick.data]);
   const name = c.displayName ?? c.person?.name ?? c.profileName ?? t('wa.newContact', { last4: last4(c.phone) });
 
   const listRef = useRef<HTMLOListElement>(null);
@@ -351,16 +357,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, hasOlder]);
 
-  // Reading: only the assigned agent, only while the chat is open and visible, on open and for each new message.
+  // Reading: the assigned agent, or a senior (22 Dec 2026), only while the chat is open and visible, on open and for each new message.
   useEffect(() => {
-    if (!assigned || !lastIncomingId) return;
+    if (!(assigned || senior) || !lastIncomingId) return;
     const run = () => {
       if (document.visibilityState === 'visible') markRead();
     };
     run();
     document.addEventListener('visibilitychange', run);
     return () => document.removeEventListener('visibilitychange', run);
-  }, [assigned, lastIncomingId, markRead]);
+  }, [assigned, senior, lastIncomingId, markRead]);
 
   // The composer grows with the text, up to 5 lines.
   useLayoutEffect(() => {
@@ -383,6 +389,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const submit = () => {
     const body = text.trim();
     if (!body || reply.isPending) return;
+    // "Confirm details" has blanks for what the bot did not ask; it never goes out half filled.
+    if (body.includes(BLANK)) {
+      toast.error(t('wa.fillBlanks'));
+      return;
+    }
     reply.mutate(
       quote ? { text: body, replyToMessageId: quote.id } : { text: body },
       {
@@ -399,7 +410,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     );
   };
 
-  const slash = slashMatches(quick.data ?? [], text);
+  const slash = slashMatches(replies, text);
   // A pick only fills the composer: the agent checks the words and presses Send.
   const pickQuick = (r: QuickReply) => {
     setText(composerAfterPick(text, r, MAX_LENGTH));
@@ -545,7 +556,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
               </div>
             )}
             {quote && <QuoteBar message={quote} name={name} onCancel={() => { setQuote(null); boxRef.current?.focus(); }} />}
-            <QuickReplyBar replies={quick.data ?? []} matches={slash} onPick={pickQuick} />
+            <QuickReplyBar replies={replies} matches={slash} onPick={pickQuick} />
             {picked && <AttachPreview conversationId={c.id} file={picked} onClose={() => { setPicked(null); boxRef.current?.focus(); }} />}
             {voiceOpen ? (
               <VoiceRecorder conversationId={c.id} onClose={() => { setVoiceOpen(false); boxRef.current?.focus(); }} />

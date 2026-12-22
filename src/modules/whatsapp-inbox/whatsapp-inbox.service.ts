@@ -1249,11 +1249,21 @@ export class WhatsAppInboxService {
 
   /**
    * Inbox v2: the ASSIGNED agent opened the chat: his unread count goes to 0 and the person's latest message gets
-   * its blue tick (real WhatsApp only; Meta refusing never fails this). A senior (or another agent) gets the
-   * count unchanged: the agent's unread messages are not theirs to clear.
+   * its blue tick (real WhatsApp only; Meta refusing never fails this). Another agent gets the count
+   * unchanged. Owner, 22 Dec 2026: a senior who opens the chat clears the number too ("I opened it, it still shows 6");
+   * the chat still waits for an answer (the Waiting tag, list and alerts), and the person gets no blue tick from it.
    */
   async markRead(actor: InboxActor, id: string): Promise<{ unreadCount: number }> {
     const conversation = await this.load(actor, id);
+    if (OFFICE_ROLES.has(actor.role)) {
+      // Only what was there when he opened it: a message that arrives after stays unread.
+      const cleared = await this.prisma.whatsAppConversation.updateMany({
+        where: { id: conversation.id, unreadCount: { gt: 0 }, lastInboundAt: conversation.lastInboundAt },
+        data: { unreadCount: 0 },
+      });
+      if (cleared.count > 0) this.publishUpdate(conversation.assignedStaffId, conversation.id);
+      return { unreadCount: cleared.count > 0 ? 0 : conversation.unreadCount };
+    }
     if (actor.role !== 'call_agent' || conversation.assignedStaffId !== actor.id) return { unreadCount: conversation.unreadCount };
     const now = this.clock.now();
     // Under the chat's row lock (a new incoming message takes the same lock): what is cleared and ticked is exactly what was

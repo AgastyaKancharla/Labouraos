@@ -1,29 +1,48 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
+import { stuckQueryKey, type StuckView } from '../../shared/StuckBox';
 import { CopyLinkButton } from './CopyLinkButton';
 
 /**
- * Owner, 22 Dec 2026: the consent link and the payment link, to send or copy, always on the job seeker's profile (also after
- * registration is done), so an agent can send either again. The server still refuses a payment link to someone who has paid.
+ * Owner, 22 Dec 2026: a job seeker's links, to send or copy (profile, chat, right after registering). "Make it easier so they
+ * will not get confused": only what is still open shows. Before consent: the consent link and the ₹99 payment link. After
+ * consent: the ₹99 payment link alone. Paid: a line that nothing is left to send. One payment button, always with its amount.
  */
-export function ProfileLinkButtons({ jobSeekerId, paid = false }: { jobSeekerId: string; /** Paid already: no payment links. */ paid?: boolean }) {
+export function ProfileLinkButtons({ jobSeekerId }: { jobSeekerId: string }) {
   const t = useT();
-  const send = (kind: 'registration' | 'payment' | 'first_payment') => (channel: 'whatsapp' | 'sms') => api.post('/consent/links', { jobSeekerId, channel, kind });
+  const queryClient = useQueryClient();
+  // The same answer the "Where they're stuck" box reads.
+  const stuck = useQuery({
+    queryKey: stuckQueryKey('job_seeker', jobSeekerId),
+    queryFn: () => api.get<StuckView>('/profile-stuck', { query: { kind: 'job_seeker', id: jobSeekerId } }),
+    enabled: Boolean(jobSeekerId),
+    retry: false,
+  });
+  if (stuck.isLoading) return null;
+  const step = stuck.data?.step;
+  const send = (kind: 'registration' | 'first_payment') => (channel: 'whatsapp' | 'sms') => api.post('/consent/links', { jobSeekerId, channel, kind });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: stuckQueryKey('job_seeker', jobSeekerId) });
+  if (step === 'closed') return null;
+  if (step === 'complete') return <p className="sub" data-testid="profile-links-done">{t('reg.links.done')}</p>;
+  // An answer that did not come (or a step this screen does not know) shows both: the server refuses what does not fit.
+  const consentOpen = step !== 'payment';
+  const paymentOpen = step !== 'id_check';
   return (
     <div className="reg-links" data-testid="profile-links">
-      <div className="reg-links__one">
-        <SendLinkButtons testId="profile-send-registration-link" label={t('reg.status.sendLink')} run={send('registration')} memoryKey={`profile-registration:${jobSeekerId}`} />
-        <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="profile-copy-registration-link" />
-      </div>
-      {!paid && <div className="reg-links__one">
-        <SendLinkButtons testId="profile-send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={send('first_payment')} memoryKey={`profile-first-payment:${jobSeekerId}`} />
-        <CopyLinkButton jobSeekerId={jobSeekerId} kind="first_payment" testId="profile-copy-first-payment-link" />
-      </div>}
-      {!paid && <div className="reg-links__one">
-        <SendLinkButtons testId="profile-send-payment-link" label={t('reg.status.sendPaymentLink')} run={send('payment')} memoryKey={`profile-payment:${jobSeekerId}`} />
-        <CopyLinkButton jobSeekerId={jobSeekerId} kind="payment" testId="profile-copy-payment-link" />
-      </div>}
+      {consentOpen && (
+        <div className="reg-links__one">
+          <SendLinkButtons testId="profile-send-registration-link" label={t('reg.status.sendLink')} run={send('registration')} onSent={refresh} memoryKey={`profile-registration:${jobSeekerId}`} />
+          <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="profile-copy-registration-link" />
+        </div>
+      )}
+      {paymentOpen && (
+        <div className="reg-links__one">
+          <SendLinkButtons testId="profile-send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={send('first_payment')} onSent={refresh} memoryKey={`profile-first-payment:${jobSeekerId}`} />
+          <CopyLinkButton jobSeekerId={jobSeekerId} kind="first_payment" testId="profile-copy-first-payment-link" />
+        </div>
+      )}
     </div>
   );
 }

@@ -145,7 +145,7 @@ export class JobSeekerController {
     @Body('relation') relation?: string,
     @Body('channel') channel?: unknown,
   ) {
-    return this.jobSeekerService.createPaymentOnlyLink(id, phone, req.user.sub, relation, linkChannel(channel));
+    return this.jobSeekerService.createPaymentOnlyLink(id, phone, req.user.sub, relation, linkChannel(channel), req.user.role !== 'field_agent');
   }
 
   @Post(':id/hits')

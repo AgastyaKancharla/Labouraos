@@ -112,17 +112,17 @@ describe('Call agent Home (CA03)', () => {
     const api = mockApi({
       'GET /call-work/home': homeData(),
       ...stuckList([stuckRow(), stuckRow({ id: 'js11', code: 'JS-00311', name: 'Link Person', step: 'selfie', actions: ['registration_link'] })]),
-      'POST /job-seekers/js9/resend-payment': { ok: true },
       'POST /consent/links': { ok: true },
     });
     signInAs('call_agent');
     renderScreen(<Home />, path);
     // Stuck at payment: the payment link (not the registration link); a link not finished: Resend.
-    await userEvent.click(await screen.findByRole('button', { name: 'Send payment link' }));
-    await waitFor(() => expect(api.calls('POST /job-seekers/js9/resend-payment')).toHaveLength(1));
-    await userEvent.click(screen.getByRole('button', { name: 'Resend registration link' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Send ₹99 payment link' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
-    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js11', channel: 'whatsapp' });
+    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js9', channel: 'whatsapp', kind: 'first_payment' });
+    await userEvent.click(screen.getByRole('button', { name: 'Resend consent link' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
+    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js11', channel: 'whatsapp' });
   });
 
   it('21 Nov fixes: missed calls show the day and repeats; new callers stay on the list until handled; a do-not-call person is locked', async () => {
@@ -153,7 +153,7 @@ describe('Call agent Home (CA03)', () => {
     expect(within(callers).getByRole('link', { name: /New caller \*\*\*\*\*\*7788 — register as…/ })).toHaveAttribute('href', expect.stringContaining('task=cb9'));
     // 22 Nov: both are listed and counted; waiting for the Team Lead's ID check has no resend.
     expect(await screen.findByText('Stuck registrations (2)')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Send payment link' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Send ₹99 payment link' })).toHaveLength(1);
     expect(screen.getByText("Waiting for the Team Lead's ID check")).toBeInTheDocument();
     // Nothing to send: "Waiting" on the right instead of a button.
     const waitingRow = screen.getAllByTestId('stuck-row')[1]!;

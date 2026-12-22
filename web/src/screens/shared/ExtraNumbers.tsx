@@ -45,7 +45,7 @@ const RELATION_LABEL: Record<string, string> = {
 };
 
 const PURPOSE_LABEL: Record<OtherNumberPurpose, string> = {
-  registration: 'registration link',
+  registration: 'consent link',
   payment: 'payment link',
   agreement: 'agreement link',
 };

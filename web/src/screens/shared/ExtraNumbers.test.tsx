@@ -105,18 +105,18 @@ describe('Send to another number (owner, 21 Dec 2026: only this one send)', () =
     const dialog = await screen.findByTestId('send-other-dialog');
     expect(dialog).toHaveTextContent('Only this one send. His usual number and WhatsApp number do not change');
     // The saved number is picked first.
-    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The registration link goes once to 90000 11111 by WhatsApp. The link he already has on the usual number keeps working.');
+    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The consent link goes once to 90000 11111 by WhatsApp. The link he already has on the usual number keeps working.');
 
     await user.click(within(dialog).getByLabelText('Type a new number'));
-    expect(within(dialog).getByRole('button', { name: 'Send registration link' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Send consent link' })).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/New number/), '9111122222');
     await user.click(within(dialog).getByLabelText(/Also save as an extra number/));
-    expect(within(dialog).getByRole('button', { name: 'Send registration link' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Send consent link' })).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/Whose number/), 'Uncle');
     await user.click(within(dialog).getByRole('button', { name: 'Family' }));
     await user.click(within(dialog).getByRole('button', { name: 'SMS' }));
     expect(within(dialog).getByTestId('send-other-confirm')).toHaveTextContent('goes once to 91111 22222 by SMS');
-    await user.click(within(dialog).getByRole('button', { name: 'Send registration link' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Send consent link' }));
     await waitFor(() =>
       expect(api.calls('POST /job-seekers/js-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'registration', phone: '9111122222', channel: 'sms', save: { name: 'Uncle', relation: 'family' } }),
     );

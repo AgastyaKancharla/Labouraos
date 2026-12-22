@@ -69,7 +69,7 @@ const STATE: Record<string, MessageKey> = {
 /** The link each action sends; `channel` undefined or 'whatsapp' = WhatsApp first (SMS as backup), 'sms' = by SMS only (rev 211). */
 export const ACTION: Record<Exclude<StuckAction, 'someone_else_pays'>, { label: MessageKey; run: (id: string, channel?: SendChannel) => Promise<unknown> }> = {
   registration_link: { label: 'stuck.action.registration_link', run: (id, channel) => api.post('/consent/links', { jobSeekerId: id, channel }) },
-  payment_link: { label: 'stuck.action.payment_link', run: (id, channel) => api.post(`/job-seekers/${encodeURIComponent(id)}/resend-payment`, { channel }) },
+  payment_link: { label: 'stuck.action.payment_link', run: (id, channel) => api.post('/consent/links', { jobSeekerId: id, channel, kind: 'first_payment' }) },
   agreement_link: { label: 'stuck.action.agreement_link', run: (id, channel) => api.post(`/businesses/${encodeURIComponent(id)}/agreement-links`, { channel }) },
   partner_terms_link: { label: 'stuck.action.partner_terms_link', run: (id, channel) => api.post(`/referrals/${encodeURIComponent(id)}/terms-links`, { channel }) },
 };
@@ -78,7 +78,8 @@ export function stuckQueryKey(kind: StuckKind, id: string) {
   return ['profile-stuck', kind, id] as const;
 }
 
-export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
+/** `linksBelow`: the page shows the job seeker's links itself (ProfileLinkButtons), so this box keeps only "Someone else pays". */
+export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id: string; linksBelow?: boolean }) {
   const t = useT();
   const queryClient = useQueryClient();
   const stuck = useQuery({
@@ -107,6 +108,7 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
   };
   if (stuck.isLoading || stuck.error || !stuck.data) return null;
   const s = stuck.data;
+  const actions = linksBelow ? s.actions.filter((a) => a === 'someone_else_pays') : s.actions;
   const stepLabel = t(STEP[s.step] ?? 'stuck.step.unknown');
   // A business with no Account agent yet shows the lead creator here instead (for "who to follow
   // up with"), never under the same label as the profile's own "Account agent" field, or a Team
@@ -133,10 +135,10 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
       ) : (
         s.reason && <p className="sub">{s.reason}</p>
       )}
-      {s.actions.length > 0 && numberChoice.picker}
-      {s.actions.length > 0 && (
+      {actions.some((a) => a !== 'someone_else_pays') && numberChoice.picker}
+      {actions.length > 0 && (
         <div className="lb-stuck__actions">
-          {s.actions.map((action) =>
+          {actions.map((action) =>
             action === 'someone_else_pays' ? (
               <Button key={action} onClick={() => setOtherOpen((o) => !o)} aria-expanded={otherOpen}>
                 {t('stuck.action.someone_else_pays')}

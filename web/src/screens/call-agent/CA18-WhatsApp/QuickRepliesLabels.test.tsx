@@ -71,6 +71,24 @@ describe('quick replies in the composer', () => {
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: `${VIDEO} Thanks` });
   });
 
+  it('22 Dec 2026: the details messages come first, filled in from the bot; "Confirm details" does not go out with blanks', async () => {
+    const api = mockApi(base({ 'GET /whatsapp/conversations/w1': thread({ person: null, botDetails: { lookingFor: 'staff', name: 'Sunil', workOrBusiness: 'Sattvik cafe', staffNeeded: '1 cook', area: 'Hebbal', finished: true } }) }));
+    signInAs('call_agent');
+    render();
+    const bar = await screen.findByRole('group', { name: 'Quick replies' });
+    await waitFor(() => expect(within(bar).getAllByRole('button').slice(0, 3).map((b) => b.textContent)).toEqual(['Business details', 'Confirm details', 'Ask for a short video']));
+    await userEvent.click(within(bar).getByRole('button', { name: 'Confirm details' }));
+    const box = screen.getByLabelText('Your reply') as HTMLTextAreaElement;
+    expect(box.value).toContain('Business: Sattvik cafe');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/Fill in the blanks/)).toBeInTheDocument();
+    expect(api.calls('POST /whatsapp/conversations/w1/reply')).toHaveLength(0);
+    await userEvent.clear(box);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Business details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/reply')).toHaveLength(1));
+  });
+
   it('a second pick goes under what is already typed', async () => {
     mockApi(base());
     signInAs('call_agent');

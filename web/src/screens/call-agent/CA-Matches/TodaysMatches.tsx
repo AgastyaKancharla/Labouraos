@@ -218,18 +218,18 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
                 <>
                 {waNumber.picker}
                 <SendLinkButtons
-                  label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
+                  label={linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
                   run={(channel) =>
                     waNumber.extraNumberId
                       ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
                         api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
-                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind === 'payment' ? 'first_payment' : linkKind })}
                   memoryKey={`${linkKind}:${p.id}`}
                 />
                 </>
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
-                  {linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
+                  {linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
                 </button>
               )
             ) : (
