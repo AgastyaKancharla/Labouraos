@@ -32,7 +32,8 @@ describe('Inbox items projector (shadow)', () => {
   const tokens: Record<string, string> = {};
   const phones: string[] = [];
   let n = 0;
-  const base = String(Math.floor(100000 + Math.random() * 899999));
+  // A real mobile starts with 6 to 9, the only numbers the app stores as +91 and looks up.
+  const base = String(Math.floor(600000 + Math.random() * 399999));
   const digits = () => {
     const d = `90${base}${String(1000 + (n += 1))}`;
     phones.push(d);
