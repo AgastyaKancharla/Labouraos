@@ -318,6 +318,14 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     expect(res.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
     expect(res.body.text).toContain(res.body.link);
     expect(await prisma.messageLog.count({ where: { subjectId: id } })).toBe(before);
+    expect(res.body.text).toContain('registration link');
+    // The payment copy has its own words, a different link, and still sends nothing.
+    const pay = await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'payment' }).expect(201);
+    expect(pay.body.text).toContain(pay.body.link);
+    expect(pay.body.text).toContain('payment link');
+    expect(pay.body.text).not.toContain('registration link');
+    expect(pay.body.link).not.toBe(res.body.link);
+    expect(await prisma.messageLog.count({ where: { subjectId: id } })).toBe(before);
     await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'other' }).expect(400);
     await request(server()).post('/consent/links/copy').send({ jobSeekerId: id, kind: 'registration' }).expect(401);
   });
