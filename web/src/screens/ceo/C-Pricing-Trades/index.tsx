@@ -101,6 +101,9 @@ export default function Trades() {
       cell: (r) => (
         <div className="ceo-actions" onClick={(e) => e.stopPropagation()}>
           <Button onClick={() => setEditing(r)}>Edit</Button>
+          {r.active && (
+            <ActionButton label="Merge into…" title={`Merge ${r.name} into another trade`} description={`Everyone and every vacancy on ${r.name} moves to the trade you pick. ${r.name} stays as another name for it, so typing it still finds the trade. People's own words are kept.`} choice={{ label: 'Keep this trade', options: active.filter((t) => t.id !== r.id).map((t) => ({ value: t.id, label: t.name })) }} run={({ choice }) => api.post(`/trades/${r.id}/merge`, { intoTradeId: choice })} success={`${r.name} merged`} />
+          )}
           {r.active ? (
             <ActionButton label="Switch off" variant="danger" title={`Take ${r.name} off the forms`} description="Existing job seekers and vacancies keep it; agents can no longer pick it." run={() => api.patch(`/trades/${r.id}/deactivate`)} success={`${r.name} switched off`} />
           ) : (

@@ -17,7 +17,7 @@ export type PlanValues = Record<PlanMetricKey, number | null>;
 
 export const PLAN_METRIC_LABEL: Record<PlanMetricKey, string> = {
   registered: 'Registrations',
-  paid: 'Paid ₹499',
+  paid: 'Paid (Rs 99 now + Rs 400 later)',
   businessesSignedUp: 'Businesses',
   vacancies: 'Vacancies',
   interviewsDone: 'Interviews',

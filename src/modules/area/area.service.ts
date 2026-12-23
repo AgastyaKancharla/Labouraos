@@ -4,6 +4,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { BENGALURU_AREAS } from '../screens-call-registration/bengaluru-areas';
 import { pincodePlace } from '../../common/geo/pincode-place';
+import { checkAreaPin } from './area-pin-check';
 
 export interface AreaActor {
   id: string;
@@ -114,6 +115,8 @@ export class AreaService {
         latitude: area.latitude,
         longitude: area.longitude,
         active: area.active,
+        // 23 Dec 2026: Tumkur's pin lay inside Bengaluru. Shown as a note on the list; nothing is changed by itself.
+        pinCheck: checkAreaPin(area),
         mergedInto: area.mergedIntoId ? (mergedTargets.get(area.mergedIntoId) ?? null) : null,
         businesses: b.get(area.nameKey) ?? 0,
         jobSeekers: s.get(area.nameKey) ?? 0,

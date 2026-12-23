@@ -172,7 +172,7 @@ export class TeamLeadScreensService {
       agents: byAgent,
       lead,
       rules: {
-        paid: 'Paid the ₹499 and ID checked (the 30 days started today), for the agent each job seeker belongs to',
+        paid: 'Paid the fee (Rs 99 now + Rs 400 later) and ID checked (the 30 days started today), for the agent each job seeker belongs to',
         interviews: 'Each interview once: the agent who booked it, else the business’s field agent',
       },
     };
@@ -250,7 +250,7 @@ export class TeamLeadScreensService {
     const plan = this.plans ? valuesOf((await this.plans.teamPlans(year, month, [actor.id]))[0]) : null;
     const teamRows = [
       { key: 'placed', label: 'People placed in jobs', hint: 'Joined and fee paid (a ₹499 first hire counts) · by whoever in the team closed it', ...paceRow(plan?.placed ?? placedTarget, teamPlaced, dayOfMonth, daysInMonth) },
-      { key: 'paid', label: 'Paid the ₹499 registration fee and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? null, paidDone, dayOfMonth, daysInMonth) },
+      { key: 'paid', label: 'Paid the registration fee (Rs 99 now + Rs 400 later) and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? null, paidDone, dayOfMonth, daysInMonth) },
       { key: 'businesses', label: 'Businesses signed up', hint: 'Owner confirmed by OTP', ...paceRow(plan?.businessesSignedUp ?? null, new Set(signedRows.map((row) => row.businessId)).size, dayOfMonth, daysInMonth) },
       { key: 'interviews', label: 'Interviews done', hint: 'Job seeker met the owner', ...paceRow(plan?.interviewsDone ?? null, interviewsDone, dayOfMonth, daysInMonth) },
       { key: 'registered', label: 'Job seekers registered', hint: 'Profile made by an agent', ...paceRow(plan?.registered ?? null, registeredDone, dayOfMonth, daysInMonth) },

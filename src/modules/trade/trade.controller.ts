@@ -95,6 +95,17 @@ export class TradeController {
     return this.trades.deactivate(id, req.user.sub);
   }
 
+  @Post(':id/merge')
+  @RequirePermission('trade', 'write')
+  @RequireRoles('manager', 'ceo')
+  merge(
+    @Param('id') id: string,
+    @Body('intoTradeId') intoTradeId: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.trades.mergeTrades(id, intoTradeId, req.user.sub);
+  }
+
   @Post('suggestions/:id/add')
   @RequirePermission('trade', 'write')
   @RequireRoles('manager', 'ceo')

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { KeptReportsBar, TeamWeeks, WeekTable, useKeptReport, type WeeklyResponse } from '../../manager/_kit/weekly';
 import { Button } from '../../../components/Button';
+import { Tabs } from '../../../components/Tabs';
+import { RegistrationsTab } from './RegistrationsTab';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
@@ -82,7 +84,27 @@ type KeptCompany = WeeklyResponse & { reports: Reports; guarantee: Guarantee | n
 
 const monthName = (key: string) => formatMonthIST(istStartOfDay(`${key}-01`)).split(' ')[0];
 
+type ReportsTab = 'money' | 'registrations';
+
+/** Reports: the money and funnel report, and (23 Dec 2026) the Registrations tab. The tab is in the address (?tab=). */
 export default function ReportsScreen() {
+  const [params, setParams] = useSearchParams();
+  const tab: ReportsTab = params.get('tab') === 'registrations' ? 'registrations' : 'money';
+  const tabs = (
+    <Tabs<ReportsTab>
+      label="Reports"
+      value={tab}
+      onChange={(next) => setParams(next === 'registrations' ? { tab: 'registrations' } : {})}
+      items={[
+        { key: 'money', label: 'Money and funnel' },
+        { key: 'registrations', label: 'Registrations' },
+      ]}
+    />
+  );
+  return tab === 'registrations' ? <RegistrationsTab tabs={tabs} /> : <MoneyReports tabs={tabs} />;
+}
+
+function MoneyReports({ tabs }: { tabs: ReactNode }) {
   const to = useScreenPath();
   const now = useNow(60_000);
   const toast = useToast();
@@ -108,7 +130,7 @@ export default function ReportsScreen() {
 
   const funnelRows: [string, string][] = d
     ? [
-        ['Registered → paid ₹499', `${d.funnel.paidPercent}%`],
+        ['Registered → paid (Rs 99 now + Rs 400 later)', `${d.funnel.paidPercent}%`],
         ['Paid → offered a job', `${d.funnel.offeredPercent}%`],
         ['Offered → accepted', `${d.funnel.acceptedPercent}%`],
         ['Accepted → joined', `${d.funnel.joinedPercent}%`],
@@ -135,7 +157,7 @@ export default function ReportsScreen() {
       toCsv(d.sources, [
         { header: 'Where people came from', value: (r) => humanize(r.source) },
         { header: 'Registered', value: (r) => r.registered },
-        { header: 'Paid ₹499', value: (r) => r.paid },
+        { header: 'Paid (Rs 99 now + Rs 400 later)', value: (r) => r.paid },
         { header: 'Placed', value: (r) => r.placed },
         { header: 'Revenue (₹)', value: (r) => r.revenuePaise / 100 },
       ]),
@@ -158,7 +180,7 @@ export default function ReportsScreen() {
           ['Refunds as % of revenue', `${d.kpis.refundsPercentOfRevenue}%`],
         ]) +
         htmlTable(['Funnel', ''], funnelRows) +
-        htmlTable(['Where people came from', 'Registered', 'Paid ₹499', 'Placed', 'Revenue'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
+        htmlTable(['Where people came from', 'Registered', 'Paid (Rs 99 now + Rs 400 later)', 'Placed', 'Revenue'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
     );
     if (ok) toast.success('Report ready — choose "Save as PDF"');
     else toast.error('Allow pop-ups for this site to save the PDF.');
@@ -202,6 +224,7 @@ export default function ReportsScreen() {
           </div>
         }
       />
+      {tabs}
       <KeptReportsBar week={week} onWeek={openWeek} sentAt={kept.data?.sentAt} />
       {query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -257,7 +280,7 @@ export default function ReportsScreen() {
                       <tr>
                         <th scope="col">Where people came from</th>
                         <th scope="col">Registered</th>
-                        <th scope="col">Paid ₹499</th>
+                        <th scope="col">Paid (Rs 99 now + Rs 400 later)</th>
                         <th scope="col">Placed</th>
                         <th scope="col">Revenue</th>
                       </tr>

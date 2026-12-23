@@ -566,7 +566,7 @@ export class CeoJobSeekersService {
         : null,
       refunds: refunds.map((r) => ({ id: r.id, code: r.code, amountPaise: r.amount, status: r.status, at: r.createdAt.toISOString() })),
       profile: {
-        trades: seeker.trades.map((t) => ({ trade: t.trade, years: t.yearsExperience, primary: t.isPrimary })),
+        trades: seeker.trades.map((t) => ({ trade: t.trade, typedAs: t.typedAs ?? null, years: t.yearsExperience, primary: t.isPrimary })),
         locality: seeker.locality,
         pincode: seeker.pincode,
         travelDistanceKm: seeker.travelDistanceKm,
