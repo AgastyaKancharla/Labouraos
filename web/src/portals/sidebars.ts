@@ -51,6 +51,8 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
         { screen: 'C-Team-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'C-Team-Targets', label: 'nav.targets', icon: 'targets' },
+        // 22 Dec 2026 (owner): this week's 5 call picks per agent to listen to and score.
+        { screen: 'C-Quality', label: 'nav.ceoQuality', icon: 'listenToCalls' },
       ],
     },
     {
