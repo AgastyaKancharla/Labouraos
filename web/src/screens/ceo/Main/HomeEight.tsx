@@ -13,9 +13,9 @@ import type { ScoreboardData } from './Scoreboard';
 type Q<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError'>;
 
 /**
- * The CEO's new Home (owner, 23 Dec 2026, switch ceo_new_menu): eight numbers for today, each opening the page behind it.
+ * The CEO's new Home (owner, 23 Dec 2026): eight numbers for today, each opening the page behind it.
  * Nothing new is counted: six come from the CEO scoreboard and two from the Command Center answers already on the page.
- * The Scoreboard and the four "Today" tiles it replaces show these same numbers; everything else on Home stays.
+ * It replaced the old Scoreboard and the four "Today" tiles (the switch ceo_new_menu is gone); everything else on Home stays.
  */
 export function HomeEight({ verticals, today }: { verticals: Q<CcVerticals>; today: { hr: Q<HrToday> } }) {
   const to = useScreenPath();

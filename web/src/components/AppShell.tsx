@@ -34,7 +34,6 @@ import { WhatsAppAlerts } from "../whatsapp-alerts/WhatsAppAlerts";
 import { WhatsAppAlertsBar } from "../whatsapp-alerts/WhatsAppAlertsBar";
 import { ceoSidebarNew } from "../portals/ceoMenu";
 import { CeoHubTabs } from "./CeoHubTabs";
-import { useCeoNewMenu } from "../screens/shared/useRuntimeSwitches";
 
 /**
  * Portals whose people mark attendance in the web app: call agents, and Team
@@ -537,9 +536,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   let body: ReactNode;
-  // 23 Dec 2026: the CEO's regrouped menu, only while the switch ceo_new_menu is on; off, the menu is exactly as before.
-  const newCeoMenu = useCeoNewMenu(portal.key);
-  const shellPortal = useMemo(() => (newCeoMenu ? { ...portal, sidebar: ceoSidebarNew } : portal), [newCeoMenu, portal]);
+  // 23 Dec 2026 (owner): the CEO always gets the regrouped menu (17 items in 7 groups); the switch for it is gone.
+  const isCeo = portal.key === "ceo";
+  const shellPortal = useMemo(() => (isCeo ? { ...portal, sidebar: ceoSidebarNew } : portal), [isCeo, portal]);
   if (portal.key === "public") body = <PublicShell>{children}</PublicShell>;
   else if (portal.family === "console")
     body = (
