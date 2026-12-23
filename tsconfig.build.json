@@ -5,6 +5,7 @@
     "test",
     "dist",
     "prisma",
+    "scripts",
     "**/*spec.ts",
     "web", "field", "customer"
   ]

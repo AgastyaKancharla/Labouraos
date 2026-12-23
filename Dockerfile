@@ -20,7 +20,8 @@ COPY prisma ./prisma
 RUN npm ci --include=dev --no-audit --no-fund
 
 COPY . .
-RUN npx prisma generate && npm run build
+RUN npx prisma generate && npm run build \
+    && test -f dist/main.js && test -f dist/worker.js
 
 ENV NODE_ENV=production
 ENV PORT=8080
