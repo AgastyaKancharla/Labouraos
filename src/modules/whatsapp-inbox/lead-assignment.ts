@@ -207,3 +207,47 @@ export async function ownAgentsOf(prisma: PrismaService, subjectType: string | n
   }
   return [];
 }
+
+/** What the "all chats to" switch needs to know about a chat to tell who already handles the person. */
+export interface ChatHolderInput {
+  id: string;
+  phone: string;
+  subjectType: string | null;
+  subjectId: string | null;
+  assignedStaffId: string | null;
+  assignmentReason: string | null;
+}
+
+/**
+ * The call agent already handling a person (owner decision 23 Dec 2026, "all chats to"): for each chat, the active call
+ * agent (not an owner account) who
+ *   (c) already holds the chat with reason own_agent, else
+ *   (b) owns the person's profile (job seeker's assigned agent, business's account agent).
+ * Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04). A chat with nobody handling the person is left out of the map.
+ */
+export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderInput[]): Promise<Map<string, string>> {
+  const holders = new Map<string, string>();
+  if (chats.length === 0) return holders;
+  const agents = await prisma.staff.findMany({ where: { role: 'call_agent', status: 'active', isOwnerAccount: false }, select: { id: true } });
+  const valid = new Set(agents.map((a) => a.id));
+  if (valid.size === 0) return holders;
+
+  const seekerIds = [...new Set(chats.filter((c) => c.subjectType === 'job_seeker' && c.subjectId).map((c) => c.subjectId as string))];
+  const businessIds = [...new Set(chats.filter((c) => c.subjectType === 'business' && c.subjectId).map((c) => c.subjectId as string))];
+  const owners = new Map<string, string>();
+  for (let i = 0; i < seekerIds.length; i += 1000) {
+    const rows = await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds.slice(i, i + 1000) }, assignedStaffId: { in: [...valid] } }, select: { id: true, assignedStaffId: true } });
+    for (const r of rows) if (r.assignedStaffId) owners.set(`job_seeker:${r.id}`, r.assignedStaffId);
+  }
+  for (let i = 0; i < businessIds.length; i += 1000) {
+    const rows = await prisma.business.findMany({ where: { id: { in: businessIds.slice(i, i + 1000) }, accountAgentId: { in: [...valid] } }, select: { id: true, accountAgentId: true } });
+    for (const r of rows) if (r.accountAgentId) owners.set(`business:${r.id}`, r.accountAgentId);
+  }
+
+  for (const chat of chats) {
+    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' && valid.has(chat.assignedStaffId) ? chat.assignedStaffId : null;
+    const found = current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
+    if (found) holders.set(chat.id, found);
+  }
+  return holders;
+}
