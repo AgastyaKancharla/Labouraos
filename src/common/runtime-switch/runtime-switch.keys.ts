@@ -116,6 +116,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'terms_two_part',
+    label: 'Terms and agreement match the payment taken',
+    description: 'On: the job seeker terms explain the ₹99 + ₹400 payment and show a "Your payment" box that matches the link sent (₹99, ₹499 or consent only); the business agreement shows a "Your plan" section that matches the plan chosen (₹499 starter, 15% guarantee, 15% at selection). Nobody who already accepted the terms is asked again. Off: the terms and the agreement read exactly as before. Keep it off until the lawyer has read the new wording.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

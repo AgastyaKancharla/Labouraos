@@ -5,6 +5,16 @@ import { LegalDocumentSource, LegalLanguage } from './legal-document.types';
 import { JOB_SEEKER_TERMS_EN } from './content/job-seeker-terms.en';
 import { BUSINESS_AGREEMENT_EN } from './content/business-agreement.en';
 import { REFERRAL_TERMS_EN } from './content/referral-terms.en';
+import {
+  BusinessPlanKey,
+  JobSeekerPaymentKind,
+  PaymentBox,
+  businessPlanBox,
+  businessTwoPartSource,
+  jobSeekerPaymentBox,
+  jobSeekerTwoPartSource,
+} from './content/two-part-terms.en';
+import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 
 /**
  * The three legal documents (Master Guide rev 176, decided 15 Nov), as
@@ -94,6 +104,8 @@ export interface LegalNumbers {
   noBypassPenaltyPercent: number;
   referralPayoutPaise: number;
   payoutDetailsCoolingHours: number;
+  /** Switch terms_two_part: the first part of the two-part payment (₹99). Absent: FIRST_PAYMENT_PAISE. */
+  firstPartPaise?: number;
 }
 
 const NOT_YET: Record<LegalLanguage, string> = {
@@ -144,6 +156,9 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     'company.effective': EFFECTIVE[language],
     grievance: grievanceContact(company, language),
     fee: money(numbers.activationFeePaise),
+    // Switch terms_two_part only (the normal texts never use these two): ₹99 now and the rest (₹400) when the job is finalised.
+    firstPart: money(numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE),
+    secondPart: money(Math.max(0, numbers.activationFeePaise - (numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE))),
     guaranteeDays: String(numbers.jobSeekerGuaranteeDays),
     offerReplyHours: String(numbers.offerReplyHours),
     maxHits: String(numbers.maxHits),
@@ -207,6 +222,23 @@ export interface RenderedLegalDocument {
   html: string;
   /** sha256 of `html`. */
   hash: string;
+  /** Switch terms_two_part: the "Your payment" / "Your plan" box inside `html`, as plain lines. Absent otherwise. */
+  box?: { title: string; lines: string[] };
+}
+
+/**
+ * Switch terms_two_part (22 Dec 2026). `twoPart: false` or no variant: the text exactly as before. With `twoPart: true` the
+ * two-part wording applies; `payment` (job seeker) or `plan` (business) also puts the "Your payment" / "Your plan" box in the text.
+ */
+export interface RenderVariant {
+  twoPart: boolean;
+  payment?: JobSeekerPaymentKind;
+  plan?: BusinessPlanKey;
+}
+
+/** The plain words of a box line: markdown bold marks removed. */
+function plainLine(line: string): string {
+  return line.replace(/\*\*/g, '');
 }
 
 export function renderLegalDocument(
@@ -214,9 +246,23 @@ export function renderLegalDocument(
   language: LegalLanguage,
   numbers: LegalNumbers,
   company: LegalCompanyDetails,
+  variant?: RenderVariant,
 ): RenderedLegalDocument {
-  const source = legalDocumentSource(key, language);
+  let source = legalDocumentSource(key, language);
+  const twoPart = variant?.twoPart === true;
+  let boxSource: PaymentBox | null = null;
+  if (twoPart && key === 'job_seeker_terms') {
+    source = jobSeekerTwoPartSource(source);
+    if (variant?.payment) boxSource = jobSeekerPaymentBox(variant.payment);
+  } else if (twoPart && key === 'business_agreement' && variant?.plan) {
+    source = businessTwoPartSource(source, variant.plan);
+    boxSource = businessPlanBox(variant.plan);
+  }
   const values = placeholderValues(numbers, company, language);
+  const box = boxSource ? { title: fillPlaceholders(boxSource.title, values), lines: boxSource.lines.map((line) => fillPlaceholders(line, values)) } : null;
+  const boxHtml = box
+    ? `<section class="lb-legal__payment"><h2>${renderInline(box.title)}</h2><ul>${box.lines.map((line) => `<li>${renderInline(line)}</li>`).join('')}</ul></section>`
+    : '';
   const version = LEGAL_DOCUMENT_VERSIONS[key];
   const summary = source.summary.map((line) => renderInline(fillPlaceholders(line, values)));
   const summaryHtml = `<section class="lb-legal__short"><h2>${escapeHtml(IN_SHORT[language])}</h2><ul>${summary.map((line) => `<li>${line}</li>`).join('')}</ul></section>`;
@@ -226,6 +272,7 @@ export function renderLegalDocument(
     `<article class="lb-legal" lang="${language}" data-document="${key}" data-template-version="${version}">` +
     `<header><h1>${escapeHtml(company.legalName)} — ${escapeHtml(title)}</h1><p class="lb-legal__version">${escapeHtml(VERSION_WORD[language])} ${escapeHtml(version)}</p></header>` +
     summaryHtml +
+    boxHtml +
     bodyHtml +
     '</article>';
   return {
@@ -238,6 +285,7 @@ export function renderLegalDocument(
     bodyHtml,
     html,
     hash: hashLegalText(html),
+    ...(box ? { box: { title: plainLine(box.title), lines: box.lines.map(plainLine) } } : {}),
   };
 }
 
