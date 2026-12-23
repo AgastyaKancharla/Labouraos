@@ -54,6 +54,7 @@ import { WebAppModule } from './modules/web-app/web-app.module';
 import { ScreensCallRegistrationModule } from './modules/screens-call-registration/screens-call-registration.module';
 import { FieldSellingModule } from './modules/field-selling/field-selling.module';
 import { CeoPortalModule } from './modules/ceo-portal/ceo-portal.module';
+import { ListGraphsModule } from './modules/list-graphs/list-graphs.module';
 import { CeoScoreboardModule } from './modules/ceo-scoreboard/ceo-scoreboard.module';
 import { DataRequestModule } from './modules/data-request/data-request.module';
 import { AreaModule } from './modules/area/area.module';
@@ -202,6 +203,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,
+    // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
+    ListGraphsModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.
