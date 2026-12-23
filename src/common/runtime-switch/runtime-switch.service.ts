@@ -107,8 +107,6 @@ export class RuntimeSwitchService {
       outcomeGate: await this.isOn('outcome_gate'),
       inboxScreen: await this.inboxScreenFor(staffCode),
       floodMode: await this.isOn('flood_mode'),
-      // 23 Dec 2026: the CEO's regrouped menu (the web shows it to the CEO only).
-      ceoNewMenu: await this.isOn('ceo_new_menu'),
     };
   }
 

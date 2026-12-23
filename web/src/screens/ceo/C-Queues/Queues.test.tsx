@@ -25,7 +25,7 @@ const summary = (over: Record<string, Partial<{ people: number; loggedIn: number
 });
 
 describe('C-Queues (owner decision 21 Dec 2026)', () => {
-  it('lists every agent with his queue, counts per queue, and shows in the CEO menu', async () => {
+  it('lists every agent with his queue, counts per queue, and is a tab under Staff and access in the CEO menu', async () => {
     signInAs('ceo');
     mockApi({
       'GET /staff/work-queues': {
@@ -43,8 +43,8 @@ describe('C-Queues (owner decision 21 Dec 2026)', () => {
     expect(screen.getAllByText('Short break').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('nobody-calls')).toBeNull();
     expect(document.querySelector('.lb-page')?.textContent).not.toMatch(/₹|rupee|salary/i);
-    const nav = screen.getAllByRole('navigation')[0];
-    expect(await within(nav).findByRole('link', { name: /Queues/ })).toHaveAttribute('href', '/ceo/queues');
+    const tabs = await screen.findByTestId('ceo-hub-tabs');
+    expect(within(tabs).getByRole('link', { name: 'Queues' })).toHaveAttribute('href', '/ceo/queues');
   });
 
   it('changing the dropdown saves at once with PUT and says so', async () => {

@@ -149,14 +149,6 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
-    key: 'ceo_new_menu',
-    label: 'CEO new menu (17 items in 7 groups)',
-    description: 'Regroups the CEO menu into 17 items in 7 groups (Today, People and jobs, Calls and chats, Team, Quality, Money, Setup), with the old pages as tabs. Nothing is removed and every old address still opens. Off: the menu you have now.',
-    allowed: ['on', 'off'],
-    default: 'off',
-    changeableBy: ['ceo'],
-  },
-  {
     key: 'pay_before_interview',
     label: 'Pay before interview',
     description: 'On: a job seeker who has not paid the first ₹99 (or the full ₹499) is still listed in Matches, marked Unpaid, but cannot be booked for an interview or shown to a business. The business name, address and contact person go to the job seeker only after the ₹400 balance (or the full ₹499) is received; until then that message is held and goes by itself once it is paid. Phone numbers are exchanged only when both sides have paid. Interviews already booked are not touched. Off: everything works as before.',

@@ -6,7 +6,7 @@ import { screenPath, type PortalDef } from '../portals';
 
 /**
  * The CEO's regrouped menu (owner, 23 Dec 2026): the tabs of the menu item you are on. One strip above the page, so
- * the old pages stay one tap away. Shown only with the switch ceo_new_menu on; no page was changed to make room for it.
+ * the old pages stay one tap away. Shown for the CEO only; no page was changed to make room for it.
  */
 export function CeoHubTabs({ portal }: { portal: PortalDef }) {
   const { pathname, search } = useLocation();

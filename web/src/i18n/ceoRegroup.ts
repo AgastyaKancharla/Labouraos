@@ -1,4 +1,4 @@
-/* The CEO's regrouped menu (owner, 23 Dec 2026): 17 items in 7 groups, behind the switch ceo_new_menu. */
+/* The CEO's regrouped menu (owner, 23 Dec 2026): 17 items in 7 groups. */
 export const ceoRegroupEn = {
   'navSection.ceoToday': 'Today',
   'navSection.ceoPeople': 'People and jobs',

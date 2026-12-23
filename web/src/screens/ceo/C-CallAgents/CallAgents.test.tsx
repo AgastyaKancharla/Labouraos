@@ -8,7 +8,7 @@ const SCREEN_ROW = { id: 'a1', callingPhone: '9812300001', agentId: '5003_333394
 const SERVER_ROW = { id: 'server:9812300002', callingPhone: '9812300002', agentId: '5004_33339475', source: 'server', staff: null, updatedAt: null };
 
 describe('C-CallAgents (10 Dec 2026)', () => {
-  it('lists the agents with who each phone is set for and where it is kept, and shows in the CEO menu', async () => {
+  it('lists the agents with who each phone is set for and where it is kept, and is a tab under Staff and access in the CEO menu', async () => {
     signInAs('ceo');
     mockApi({ 'GET /ceo/telecmi-agents': { rows: [SCREEN_ROW, SERVER_ROW], serverSettingRows: 1 } });
     renderScreen(<CallAgents />, { portal: 'ceo', path: '/ceo/call-agents' });
@@ -19,8 +19,8 @@ describe('C-CallAgents (10 Dec 2026)', () => {
     expect(screen.getAllByText('This screen').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Server setting').length).toBeGreaterThan(0);
     expect(screen.getByText(/1 still come from the server setting/)).toBeInTheDocument();
-    const nav = screen.getAllByRole('navigation')[0];
-    expect(await within(nav).findByRole('link', { name: /Calling agents/ })).toHaveAttribute('href', '/ceo/call-agents');
+    const tabs = await screen.findByTestId('ceo-hub-tabs');
+    expect(within(tabs).getByRole('link', { name: 'Calling agents' })).toHaveAttribute('href', '/ceo/call-agents');
   });
 
   it('adds an agent: Save stays off until the phone is 10 digits and the user id is valid, then posts both', async () => {

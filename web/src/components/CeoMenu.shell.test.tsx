@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../test/utils';
 
-/** CEO console regroup (owner, 23 Dec 2026): the switch ceo_new_menu decides which menu the CEO sees. */
+/** CEO console regroup (owner, 23 Dec 2026): the CEO always sees the regrouped menu (the switch was removed). */
 const MINE = { outcomeGate: true, inboxScreen: false, floodMode: false };
 
 function menuNames(): string[] {
@@ -13,20 +13,9 @@ function menuNames(): string[] {
 }
 
 describe('CEO menu in the shell', () => {
-  it('switch off: the menu from before, no tab strip, no bottom bar', async () => {
+  it('17 items in 7 groups and the Home / People / Calls / Team bottom bar', async () => {
     signInAs('ceo');
-    mockApi({ 'GET /runtime-switches/mine': { ...MINE, ceoNewMenu: false } });
-    renderScreen(<div>page</div>, { portal: 'ceo', path: '/ceo/payments' });
-    const names = menuNames();
-    expect(names.length).toBeGreaterThanOrEqual(42);
-    expect(names).toContain('Command Center');
-    expect(names).toContain('Refund Approvals');
-    expect(screen.queryByTestId('bottom-bar')).toBeNull();
-  });
-
-  it('switch on: 17 items in 7 groups and the Home / People / Calls / Team bottom bar', async () => {
-    signInAs('ceo');
-    mockApi({ 'GET /runtime-switches/mine': { ...MINE, ceoNewMenu: true } });
+    mockApi({ 'GET /runtime-switches/mine': { ...MINE } });
     renderScreen(<div>page</div>, { portal: 'ceo', path: '/ceo/payments' });
     expect(await screen.findByTestId('bottom-bar')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
@@ -41,9 +30,9 @@ describe('CEO menu in the shell', () => {
     expect(bar.getByRole('button', { name: /More/ })).toBeInTheDocument();
   });
 
-  it('switch on: only the Money item is lit on a Money page, and its tabs are one tap away', async () => {
+  it('only the Money item is lit on a Money page, and its tabs are one tap away', async () => {
     signInAs('ceo');
-    mockApi({ 'GET /runtime-switches/mine': { ...MINE, ceoNewMenu: true } });
+    mockApi({ 'GET /runtime-switches/mine': { ...MINE } });
     renderScreen(<div>page</div>, { portal: 'ceo', path: '/ceo/team/settlements' });
     const strip = await screen.findByTestId('ceo-hub-tabs');
     expect(within(strip).getAllByRole('link').map((a) => a.textContent)).toEqual(['Payments', 'Refund approvals', 'Expenses', 'Settlements', 'Month-end review']);
@@ -53,9 +42,9 @@ describe('CEO menu in the shell', () => {
     expect(lit).toEqual(['Money']);
   });
 
-  it('switch on: a manager is never given the CEO menu', async () => {
+  it('a manager is never given the CEO menu', async () => {
     signInAs('manager');
-    const mock = mockApi({ 'GET /runtime-switches/mine': { ...MINE, ceoNewMenu: true } });
+    const mock = mockApi({ 'GET /runtime-switches/mine': { ...MINE } });
     renderScreen(<div>page</div>, { portal: 'manager', path: '/manager/reports' });
     expect(screen.queryByTestId('bottom-bar')).toBeNull();
     expect(mock.calls('GET /runtime-switches/mine')).toHaveLength(0);

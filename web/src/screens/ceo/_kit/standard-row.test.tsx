@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastCallLine, lastChatLine, lastContactLines } from '../../../lib/lastContact';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { listPage, seeker } from '../../call-agent/_lists/fixtures';
@@ -33,6 +33,13 @@ describe('the last contact lines', () => {
 });
 
 describe('Job seekers, Businesses, Vacancies and Interviews show the standard row', () => {
+  // The cards read the real clock, and the fixtures are dated 23 Dec: pin it, or "Today" turns into a date after midnight IST.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('Job seekers (CEO): the card has last call and chat, the name opens the person page', async () => {
     const row = { id: 'js1', code: 'JS-00231', name: 'Ramesh Kumar', phone: '+919845012412', trade: 'Cook', salaryMinPaise: 1400000, salaryMaxPaise: 1600000, salaryPeriod: 'monthly', status: 'active', hits: 1, maxHits: 3, kyc: 'verified', paidAt: null, guaranteeDaysLeft: 4, registeredAt: '2026-12-01T06:00:00Z', registeredBy: 'Sneha', locality: 'Bommanahalli', pincode: '560068', lastContact: contact };
     mockApi({ ...common, 'GET /ceo/job-seekers': { rows: [row, { ...row, id: 'js2', code: 'JS-00232', name: 'Old Server', lastContact: undefined }], total: 2, page: 1, pageSize: 25, summary: {}, trades: [] } });

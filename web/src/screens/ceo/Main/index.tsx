@@ -16,11 +16,9 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
 import { MiniTile } from '../_kit/MiniTile';
-import { CeoToday, useCeoToday } from './CeoToday';
+import { useCeoToday } from './CeoToday';
 import { MatchingCard } from './MatchingCard';
 import { HomeEight } from './HomeEight';
-import { Scoreboard } from './Scoreboard';
-import { useCeoNewMenu } from '../../shared/useRuntimeSwitches';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
@@ -169,7 +167,6 @@ export default function CommandCenter() {
   const now = useNow(60_000);
   const { session } = useAuth();
   const to = useScreenPath();
-  const newMenu = useCeoNewMenu('ceo');
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
   const { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching } = useCommandCenter(period);
   // C-1: the "Today" row asks for two more things (HR today, complaints), shared with the CEO's bell, which now holds
@@ -209,17 +206,8 @@ export default function CommandCenter() {
       />
 
       {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
-      {newMenu ? (
-        /* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */
-        <HomeEight verticals={verticals} today={today} period={period} />
-      ) : (
-        <>
-          <Scoreboard />
-
-          {/* Today (C-1): four small tiles for today; "Needs you" is in the bell (18 Dec 2026) ---- */}
-          <CeoToday verticals={verticals} pipeline={pipeline} today={today} filledWhen={inPeriod} />
-        </>
-      )}
+      {/* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */}
+      <HomeEight verticals={verticals} today={today} period={period} />
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />

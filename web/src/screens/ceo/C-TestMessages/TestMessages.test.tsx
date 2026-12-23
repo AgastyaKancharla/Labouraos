@@ -14,7 +14,7 @@ const ROW = {
 };
 
 describe('C-TestMessages (test site only, 4 Dec 2026)', () => {
-  it('lists the messages newest first with "Open link", filters by template and record code, and shows in the CEO menu in test mode', async () => {
+  it('lists the messages newest first with "Open link", filters by template and record code, and is a tab under System in the CEO menu in test mode', async () => {
     signInAs('ceo');
     const api = mockApi({
       'GET /ceo/test-messages': { templates: ['interview_result_request', 'interview_offer'], rows: [ROW] },
@@ -29,8 +29,8 @@ describe('C-TestMessages (test site only, 4 Dec 2026)', () => {
     await waitFor(() => expect(api.calls('GET /ceo/test-messages').at(-1)!.query.get('template')).toBe('interview_offer'));
     await userEvent.type(screen.getByRole('textbox', { name: 'Record code' }), 'JS-00001');
     await waitFor(() => expect(api.calls('GET /ceo/test-messages').at(-1)!.query.get('code')).toBe('JS-00001'));
-    const nav = screen.getAllByRole('navigation')[0];
-    expect(await within(nav).findByRole('link', { name: /Test messages/ })).toHaveAttribute('href', '/ceo/test-messages');
+    const tabs = await screen.findByTestId('ceo-hub-tabs');
+    expect(await within(tabs).findByRole('link', { name: 'Test messages' })).toHaveAttribute('href', '/ceo/test-messages');
   });
 
   it('shows the safety list and marks a message it held back (5 Dec 2026)', async () => {
@@ -60,8 +60,8 @@ describe('C-TestMessages (test site only, 4 Dec 2026)', () => {
     });
     renderScreen(<TestMessages />, { portal: 'ceo', path: '/ceo/test-messages' });
     expect(await screen.findByTestId('not-test-mode')).toBeInTheDocument();
-    const nav = screen.getAllByRole('navigation')[0];
-    expect(within(nav).queryByRole('link', { name: /Test messages/ })).toBeNull();
+    const tabs = await screen.findByTestId('ceo-hub-tabs');
+    expect(within(tabs).queryByRole('link', { name: 'Test messages' })).toBeNull();
   });
 });
 

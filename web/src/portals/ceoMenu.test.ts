@@ -5,10 +5,10 @@ import { CEO_HUBS, ceoSidebarNew, hubForPath } from './ceoMenu';
 import { portalByKey, screenPath } from './index';
 import { ceoSidebar } from './sidebars';
 
-/** CEO console regroup (owner, 23 Dec 2026): 17 items in 7 groups behind the switch ceo_new_menu; nothing removed. */
+/** CEO console regroup (owner, 23 Dec 2026): 17 items in 7 groups (the switch ceo_new_menu was removed); nothing removed. */
 const ceo = portalByKey('ceo');
 
-// The CEO's menu as it was before the regroup (screen ids, in order). With the switch off this must not change.
+// The CEO's menu as it was before the regroup (screen ids, in order). Kept so the old menu definition cannot drift.
 const OLD_MENU: Array<[string, string[]]> = [
   ['navSection.overview', ['Main', 'C-Att-Live', 'Agent-Day', 'C-Reports']],
   ['navSection.pipeline', ['JobSeekers', 'C-Referrals', 'C-Businesses', 'C-AppSignups', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements']],
@@ -17,7 +17,7 @@ const OLD_MENU: Array<[string, string[]]> = [
   ['navSection.admin', ['C-Team', 'C-HrOpenings', 'C-HrJoiners', 'C-HrInsurance', 'C-LoginCodes', 'C-Queues', 'C-CallAgents', 'C-Audit-Flags', 'C-Complaints', 'CA-Playbook', 'CO-LeadsToday', 'IN-FloodBoard', 'C-QuickReplies', 'C-Privacy', 'C-HrLetters', 'C-System', 'C-TestMessages', 'C-Audit']],
 ];
 
-describe('CEO menu with the switch off', () => {
+describe('CEO menu as before the regroup (kept, no longer shown)', () => {
   it('is exactly the menu from before the regroup', () => {
     expect(ceo.sidebar).toBe(ceoSidebar);
     expect(ceoSidebar.sections.map((s) => [s.label, s.items.map((i) => i.screen)])).toEqual(OLD_MENU);
@@ -26,7 +26,7 @@ describe('CEO menu with the switch off', () => {
   });
 });
 
-describe('CEO menu with the switch on', () => {
+describe('CEO menu now', () => {
   const groups = ceoSidebarNew.sections.map((s) => ({ label: en[s.label], screens: s.items.map((i) => i.screen), names: s.items.map((i) => en[i.label]) }));
 
   it('has 7 groups in order', () => {

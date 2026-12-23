@@ -3,7 +3,7 @@ import type { SidebarConfig } from './types';
 
 /*
  * The CEO's regrouped menu (owner, 23 Dec 2026; plan "CEO console regroup"): 42 items became 17 in 7 groups.
- * Shown only while the runtime switch ceo_new_menu is on. Nothing is removed: every old page is a tab of one of the
+ * The CEO's menu (the switch for it was removed on 23 Dec 2026). Nothing is removed: every old page is a tab of one of the
  * 17 items, and every old address still opens (no screen or path changed).
  *
  * A "hub" is one menu item and the tabs behind it. A tab opens one screen (a ScreenDef id of the CEO portal), on one
