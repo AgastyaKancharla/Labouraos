@@ -11,7 +11,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { PayGateService } from '../pay-gates/pay-gate.service';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
@@ -145,6 +147,8 @@ export class FieldSellingService {
     @Inject(TELEPHONY_PROVIDER) private readonly telephony: TelephonyProvider,
     private readonly legal: LegalDocumentService,
     private readonly consents: ConsentService,
+    // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing is gated.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
 
   // ---------------------------------------------------------------- access
@@ -325,6 +329,8 @@ export class FieldSellingService {
     const job = await this.suitableJob(call.subjectId, vacancy.id);
     if (!job) throw new BadRequestException('This job seeker no longer suits the vacancy on every count');
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: call.subjectId } });
+    // A yes books him at the shop now: only a job seeker who paid at least the Rs 99 (switch pay_before_interview; off: nothing here).
+    if (answer === 'yes') await this.payGates?.assertBookable([seeker.id]);
 
     await this.calls.recordOutcome(actor, call.id, {
       agentOutcome: answer === 'yes' ? 'accepted_offer' : 'rejected_offer',
