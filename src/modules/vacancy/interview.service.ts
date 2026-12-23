@@ -50,6 +50,7 @@ import { joiningDateText } from '../placement/joining-text';
 import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
 import { PayGateService } from '../pay-gates/pay-gate.service';
 import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
+import { formatClock12IST, formatDateTime12IST } from '../../common/time/clock12';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 /** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
@@ -126,7 +127,7 @@ export function interviewOfferVariables(
   link: string,
 ) {
   const interviewDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }).format(startsAt);
-  const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short' }).format(startsAt);
+  const interviewTime = formatClock12IST(startsAt);
   const salaryMin = vacancy.salaryMinPaise;
   if (salaryMin === null) throw new BadRequestException('The vacancy must have a salary range before an offer is sent');
   const salaryMax = vacancy.salaryMaxPaise ?? salaryMin;
@@ -1431,7 +1432,7 @@ export class InterviewService {
     const contactPhone = branch?.contactPersonPhone ?? interview.business.phone;
     const token = await this.consentLinks.createInterviewActionToken(interview.id, 'owner_result', contactPhone, linkExpiresAt);
     const link = publicPageLink('interviewResult', token);
-    const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(interview.slotStartsAt);
+    const interviewTime = formatDateTime12IST(interview.slotStartsAt);
     await this.auditService.log({
       actorId: actor.id, action: 'interview.result_link_copied', entityType: 'Interview', entityCode: interview.code, city: interview.business.city,
       after: { linkExpiresAt: linkExpiresAt.toISOString() }, reason: 'Copy link to paste in the chat',
@@ -1499,9 +1500,7 @@ export class InterviewService {
       interview.id, 'owner_result', contactPhone, linkExpiresAt,
     );
     const link = publicPageLink('interviewResult', token);
-    const interviewTime = new Intl.DateTimeFormat('en-IN', {
-      timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
-    }).format(interview.slotStartsAt);
+    const interviewTime = formatDateTime12IST(interview.slotStartsAt);
     // WhatsApp first, SMS as backup (rev 211).
     return this.messagingService.sendPreferWhatsApp({
       template: 'interview_result_request', subjectType: 'business', subjectId: interview.businessId,
@@ -1824,9 +1823,7 @@ export class InterviewService {
     interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
     now: Date,
   ) {
-    const time = new Intl.DateTimeFormat('en-IN', {
-      timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
-    }).format(interview.slotStartsAt);
+    const time = formatDateTime12IST(interview.slotStartsAt);
     const branch = interview.vacancy.branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
       : null;

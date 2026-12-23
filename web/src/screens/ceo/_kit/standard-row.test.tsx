@@ -23,7 +23,7 @@ const contact = {
 
 describe('the last contact lines', () => {
   it('say who called, when, and the last chat line; an older answer shows nothing, no record says none', () => {
-    expect(lastCallLine(contact, NOW)).toBe('Last call: Today 11:10 · Sneha called, answered');
+    expect(lastCallLine(contact, NOW)).toBe('Last call: Today 11:10 AM · Sneha called, answered');
     expect(lastChatLine(contact, NOW)).toContain('Last chat: They · 22 Dec');
     expect(lastChatLine(contact, NOW)).toContain('Can I come tomorrow?');
     expect(lastContactLines(undefined)).toEqual([]);
@@ -39,7 +39,7 @@ describe('Job seekers, Businesses, Vacancies and Interviews show the standard ro
     signInAs('ceo');
     renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers', now: NOW });
     const [card, older] = await screen.findAllByTestId('record-card');
-    expect(card).toHaveTextContent('Last call: Today 11:10 · Sneha called, answered');
+    expect(card).toHaveTextContent('Last call: Today 11:10 AM · Sneha called, answered');
     expect(card).toHaveTextContent('Can I come tomorrow?');
     expect(older).not.toHaveTextContent('Last call');
     await userEvent.click(within(card!).getByRole('button', { name: /Ramesh Kumar/ }));
@@ -64,7 +64,7 @@ describe('Job seekers, Businesses, Vacancies and Interviews show the standard ro
     signInAs('manager');
     renderScreen(<BusinessesList />, { portal: 'manager', path: '/manager/businesses', now: NOW });
     const [card] = await screen.findAllByTestId('record-card');
-    expect(card).toHaveTextContent('Last call: Today 11:10');
+    expect(card).toHaveTextContent('Last call: Today 11:10 AM');
     expect(card).not.toHaveTextContent('₹');
     await userEvent.click(within(card!).getByRole('button', { name: /Sri Sai Tea Stall/ }));
     expect(within(await screen.findByTestId('record-panel')).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/manager/business-page/b1');
@@ -76,7 +76,7 @@ describe('Job seekers, Businesses, Vacancies and Interviews show the standard ro
     signInAs('ceo');
     renderScreen(<VacanciesList />, { portal: 'ceo', path: '/ceo/vacancies', now: NOW });
     const [card] = await screen.findAllByTestId('record-card');
-    expect(card).toHaveTextContent('Last call: Today 11:10');
+    expect(card).toHaveTextContent('Last call: Today 11:10 AM');
     expect(within(card!).getByTestId('vacancy-business-link')).toHaveAttribute('href', '/ceo/business-page/b1');
   });
 

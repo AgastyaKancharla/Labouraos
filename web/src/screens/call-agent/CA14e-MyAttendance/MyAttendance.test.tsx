@@ -29,7 +29,7 @@ describe('My attendance (CA14e)', () => {
 
     expect(await screen.findByText('Emergency leave · Fri 13 Nov')).toBeInTheDocument();
     expect(screen.getByText('Waiting for your Team Lead')).toHaveClass('ta');
-    expect(screen.getByText('Correction · Fri 6 Nov, 9:30–9:52')).toBeInTheDocument();
+    expect(screen.getByText('Correction · Fri 6 Nov, 9:30 AM–9:52 AM')).toBeInTheDocument();
     expect(screen.getByText('Approved by Ravi')).toHaveClass('tg');
     expect(screen.getByText('Casual leave · Thu 5 Nov')).toBeInTheDocument();
 

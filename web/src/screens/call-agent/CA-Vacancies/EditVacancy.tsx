@@ -76,7 +76,7 @@ export function EditVacancy({ v, onDone }: { v: BoardVacancy; onDone: (ownerMust
         <TextField label="Openings" value={headcount} onChange={setHeadcount} inputMode="numeric" maxLength={3} />
         <TextField label="Salary from (₹)" value={min} onChange={setMin} inputMode="numeric" maxLength={7} />
         <TextField label="Salary up to (₹)" value={max} onChange={setMax} inputMode="numeric" maxLength={7} />
-        <TextField label="Working hours" value={hours} onChange={setHours} placeholder="09:00–18:00" maxLength={40} />
+        <TextField label="Working hours" value={hours} onChange={setHours} placeholder="9:00 AM – 6:00 PM" maxLength={40} />
         <SelectField
           label="Weekly off"
           value={weeklyOff}

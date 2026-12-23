@@ -89,7 +89,7 @@ describe('FA04e My attendance', () => {
     await waitFor(() => expect(screen.getByTestId('fa04e-leave-left')).toHaveTextContent(/5 left.*Planned 2 · emergency 3.*This month: planned 1 · emergency 0 · unpaid 0/));
     await waitFor(() => screen.getByTestId('fa04e-request-lv-2'));
     expect(screen.getByTestId('fa04e-request-lv-2')).toHaveTextContent(/Emergency leave · Fri 13 Nov.*With your Team Lead/);
-    expect(screen.getByTestId('fa04e-request-co-1')).toHaveTextContent(/Correction · Fri 6 Nov, 09:30–09:52.*Approved by Ravi/);
+    expect(screen.getByTestId('fa04e-request-co-1')).toHaveTextContent(/Correction · Fri 6 Nov, 9:30 AM–9:52 AM.*Approved by Ravi/);
     expect(screen.getByTestId('fa04e-request-lv-1')).toHaveTextContent(/Planned leave · Mon 23 Nov – Fri 27 Nov.*Busy week.*3 of 5 days approved/);
     expect(screen.getByTestId('fa04e-day-2026-11-09')).toHaveTextContent(/9:31 AM – ….*in progress.*Today/);
     expect(screen.getByTestId('fa04e-day-2026-11-06')).toHaveTextContent(/9:52 AM – 6:31 PM · 7h 20m.*Full day.*Late 22 min.*40m short/);

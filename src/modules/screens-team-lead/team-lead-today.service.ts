@@ -15,6 +15,7 @@ import { WhatsAppInboxService } from '../whatsapp-inbox/whatsapp-inbox.service';
 import { pendingOutcomeCalls } from '../contact-outcome/pending-outcome';
 import { STUCK_STATUSES, TeamLeadChecksService } from './team-lead-checks.service';
 import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
+import { to12h } from '../../common/time/clock12';
 
 /** A chat is red on the Team Lead's screen after 5 working minutes (scorecard metric 7); the bell stays at 15. */
 export const CHAT_RED_MINUTES = 5;
@@ -205,7 +206,7 @@ export class TeamLeadTodayService {
         } else if (status === 'idle' && liveRow?.since && now.getTime() - new Date(liveRow.since).getTime() >= IDLE_AFTER_SECONDS * 1000) {
           rows.push({ key: `idle.${member.id}`, kind: 'agent_idle', tone: 'amber', minutes: Math.floor((now.getTime() - new Date(liveRow.since).getTime()) / 60_000), title: `${member.name} is idle`, detail: null, holder: null, ref: { staffId: member.id } });
         } else if (notLoggedInMinutes !== null) {
-          rows.push({ key: `login.${member.id}`, kind: 'agent_not_logged_in', tone: 'red', minutes: notLoggedInMinutes, title: `${member.name} has not logged in`, detail: `Shift started at ${shift.start}`, holder: null, ref: { staffId: member.id } });
+          rows.push({ key: `login.${member.id}`, kind: 'agent_not_logged_in', tone: 'red', minutes: notLoggedInMinutes, title: `${member.name} has not logged in`, detail: `Shift started at ${to12h(shift.start)}`, holder: null, ref: { staffId: member.id } });
         }
         if (member.role === 'call_agent') {
           const card = slow.cards.get(member.id) ?? null;

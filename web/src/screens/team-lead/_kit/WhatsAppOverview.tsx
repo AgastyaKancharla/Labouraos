@@ -7,6 +7,7 @@ import { StatusPill } from '../../../components/Badge';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
+import { formatDateTimeIST } from '../../../lib/format/date';
 import { isApiError } from '../../../lib/api/errors';
 
 /** GET /whatsapp/overview: the Team Lead's team and the unassigned ones (a Manager: their teams; the CEO: all). */
@@ -120,7 +121,7 @@ export function WhatsAppOverview() {
                   {tooLong.map((w) => (
                     <tr key={`${w.kind}-${w.id}`}>
                       <td>{w.name} <span className="tl-sub">{w.kind === 'referral_lead' ? '(partner lead)' : '(WhatsApp)'}</span></td>
-                      <td className="tl-sub">{new Date(w.waitingSince).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+                      <td className="tl-sub">{formatDateTimeIST(w.waitingSince)}</td>
                       <td className="tl-sub">{`${w.owner.code} ${w.owner.name}`.trim()}{w.owner.onShift ? '' : ' (off shift)'}</td>
                       <td>
                         <div className="lb-ca-actions">

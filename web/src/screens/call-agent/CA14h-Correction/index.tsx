@@ -12,7 +12,7 @@ import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
-import { istDateKey } from '../../../lib/format/date';
+import { hhmmTo12h, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import '../../../attendance/attendance.css';
@@ -86,7 +86,7 @@ export default function RequestCorrection() {
           {t('att.corr.title')}
         </h2>
         <div className="lb-att-ok" role="status">
-          {t('att.corr.sent', { date: dayLabel(r.date ?? date), from: r.startAt ? hhmm(r.startAt) : from, to: r.endAt ? hhmm(r.endAt) : until })}
+          {t('att.corr.sent', { date: dayLabel(r.date ?? date), from: r.startAt ? hhmm(r.startAt) : hhmmTo12h(from), to: r.endAt ? hhmm(r.endAt) : hhmmTo12h(until) })}
         </div>
         <p className="lb-att-muted" style={{ margin: 0 }}>
           {t(routedKey(r.routeReason, office))} {t('att.leave.smsNote')}

@@ -15,7 +15,7 @@ export function recordToCall(e: unknown): { subjectType: 'job_seeker' | 'busines
   return { subjectType: d.subjectType, subjectId: d.subjectId };
 }
 
-/** C2-25: today's messages show the time; older ones the date too ("1 Dec 00:15"). */
+/** C2-25: today's messages show the time; older ones the date too ("1 Dec 12:15 AM"). */
 export function chatTime(at: string, now: Date): string {
   return istDateKey(at) === istDateKey(now) ? formatTimeIST(at) : formatDateTimeIST(at);
 }
@@ -30,7 +30,7 @@ export function waitedText(since: string | null, now: Date): string | null {
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-/** The time on a list row: today "14:05", yesterday "Yesterday", this week the weekday, else "12 Dec". */
+/** The time on a list row: today "2:05 PM", yesterday "Yesterday", this week the weekday, else "12 Dec". */
 export function listTime(at: string, now: Date, yesterdayLabel: string): string {
   const key = istDateKey(at);
   const today = istDateKey(now);
@@ -58,7 +58,7 @@ export function initialsOf(name: string): string {
   return (words.length === 1 ? words[0]!.slice(0, 1) : words[0]!.slice(0, 1) + words[1]!.slice(0, 1)).toUpperCase();
 }
 
-/** "14:05 today", "10:30 tomorrow" or "20 Dec 10:30": when the free-reply window ends. */
+/** "2:05 PM today", "10:30 AM tomorrow" or "20 Dec 10:30 AM": when the free-reply window ends. */
 export function windowEndText(endsAt: string, now: Date, labels: { today: string; tomorrow: string }): string {
   const key = istDateKey(endsAt);
   const today = istDateKey(now);

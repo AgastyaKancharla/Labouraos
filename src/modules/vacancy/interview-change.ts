@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { localCalendarToUtc } from '../../common/time/period-boundary';
 import { parseClock } from '../call/call-window';
 import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from '../field-selling/in-person-window';
+import { to12h } from '../../common/time/clock12';
 
 /**
  * Changing the time of a booked interview, or cancelling it (owner request, 4 Dec 2026:
@@ -136,7 +137,7 @@ export function rescheduleSlot(
       const window = inPersonStartWindow(policy);
       throw new BadRequestException(
         window
-          ? `In-person interviews start between ${window.from} and ${window.to} (walk-in hours ${policy.walkInStart}–${policy.walkInEnd})`
+          ? `In-person interviews start between ${to12h(window.from)} and ${to12h(window.to)} (walk-in hours ${to12h(policy.walkInStart)}–${to12h(policy.walkInEnd)})`
           : 'The walk-in hours in Settings are not usable: ask the CEO to check them',
       );
     }
@@ -148,7 +149,7 @@ export function rescheduleSlot(
       const window = inPersonStartWindow(policy);
       throw new BadRequestException(
         window
-          ? `In-person interviews start between ${window.from} and ${window.to} (walk-in hours ${policy.walkInStart}–${policy.walkInEnd})`
+          ? `In-person interviews start between ${to12h(window.from)} and ${to12h(window.to)} (walk-in hours ${to12h(policy.walkInStart)}–${to12h(policy.walkInEnd)})`
           : 'The walk-in hours in Settings are not usable: ask the CEO to check them',
       );
     }
@@ -157,7 +158,7 @@ export function rescheduleSlot(
       const start = parseClock(PHONE_INTERVIEW_START) as number;
       const end = parseClock(PHONE_INTERVIEW_END) as number;
       if (minute < start || minute + PHONE_SLOT_MINUTES > end) {
-        throw new BadRequestException(`Phone interviews are between ${PHONE_INTERVIEW_START} and ${PHONE_INTERVIEW_END}`);
+        throw new BadRequestException(`Phone interviews are between ${to12h(PHONE_INTERVIEW_START)} and ${to12h(PHONE_INTERVIEW_END)}`);
       }
     }
     startsAt = istAt(date, time);

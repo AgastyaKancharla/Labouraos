@@ -80,7 +80,7 @@ export class BusinessShiftService {
     const { id: businessId, code } = await this.business(ref);
     // 20 Dec: the name is optional (the vacancy form sends only the times); the same times again return the shift the business has.
     const { value, errors } = readShiftInput(body, false, true);
-    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift its start and end as HH:MM', { fields: errors });
+    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift its start and end times, like 7:00 AM and 3:00 PM', { fields: errors });
     this.refuseTooLong(value.startTime!, value.endTime!);
     const sameTimes = await this.prisma.businessShift.findFirst({ where: { businessId, startTime: value.startTime!, endTime: value.endTime! }, orderBy: { createdAt: 'asc' } });
     if (sameTimes) return BusinessShiftService.view(sameTimes);
@@ -113,7 +113,7 @@ export class BusinessShiftService {
     const startTime = value.startTime ?? before.startTime;
     const endTime = value.endTime ?? before.endTime;
     if (startTime === endTime && !errors.includes('endTime')) errors.push('endTime');
-    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift a name and its start and end as HH:MM', { fields: errors });
+    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift a name and its start and end times, like 7:00 AM and 3:00 PM', { fields: errors });
     this.refuseTooLong(startTime, endTime);
     try {
       const row = await this.prisma.businessShift.update({
