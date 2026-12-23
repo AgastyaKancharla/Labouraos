@@ -31,6 +31,7 @@ import { contactSpans } from '../_kit/ContactLines';
 import type { LastContact } from '../../../lib/lastContact';
 import { lastCallLine, lastChatLine } from '../../../lib/lastContact';
 import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
+import { JobSeekerGraphs } from './JobSeekerGraphs';
 
 /**
  * CEO Job Seekers list — design JobSeekers.dc.html. Sorted by guarantee deadline.
@@ -219,6 +220,7 @@ export default function JobSeekersList() {
         }
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="job seekers" />}
+      <JobSeekerGraphs api={base} ceo={ceo} sections={sections} section={section} onPickTrade={setTrade} />
       <StatGrid>
         <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
