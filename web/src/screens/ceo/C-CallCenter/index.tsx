@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -49,7 +50,15 @@ export default function CallCenterScreen() {
   const to = useScreenPath();
   const now = useNow();
   const [period, setPeriod] = useState<Period>(() => periodFor('today', now));
-  const [tab, setTab] = useState<'missed' | 'recordings' | 'followups' | 'stuck'>('missed');
+  type ListTab = 'missed' | 'recordings' | 'followups' | 'stuck';
+  // 23 Dec 2026: the regrouped CEO menu opens a list by address (?tab=recordings); with no ?tab the page opens as before.
+  const [params] = useSearchParams();
+  const asked = params.get('tab');
+  const askedTab = (['missed', 'recordings', 'followups', 'stuck'] as const).find((k) => k === asked);
+  const [tab, setTab] = useState<ListTab>(askedTab ?? 'missed');
+  useEffect(() => {
+    if (askedTab) setTab(askedTab);
+  }, [askedTab]);
   const [scoring, setScoring] = useState<string | null>(null);
   const range = periodToUtcRange(period);
   const cc = useQuery({ queryKey: ['ceo', 'call-center', range], queryFn: () => api.get<CallCenter>('/ceo/call-center', { query: range }), refetchInterval: 15_000 });
