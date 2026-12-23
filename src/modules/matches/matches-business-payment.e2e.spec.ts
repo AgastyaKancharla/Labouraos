@@ -118,11 +118,16 @@ describe('Matches: business payment on top of each job', () => {
     // B: has paid nothing, one vacancy.
     await business('B');
     await vacancy('B1', 'B');
-    // C: paid the Rs 499 and has not chosen anyone yet; two vacancies. The Rs 499 is business-level.
+    // C: paid the Rs 499 and has not chosen anyone yet; two open vacancies. The Rs 499 goes to the oldest open one (C1).
     await business('C', { firstHirePaid: true });
     await vacancy('C1', 'C');
     await vacancy('C2', 'C');
     await payment('C', 'first_hire_fee', 49900);
+    // F: paid the Rs 499, no open vacancy (only a draft): the business is paid, no vacancy is marked.
+    await business('F', { firstHirePaid: true });
+    await vacancy('F1', 'F');
+    await prisma.vacancy.update({ where: { id: ids.F1 }, data: { status: 'draft' } });
+    await payment('F', 'first_hire_fee', 49900);
     // D: nothing is due before a hire ("15% at selection").
     await business('D', { plan: 'full_at_selection' });
     await vacancy('D1', 'D');
@@ -186,10 +191,34 @@ describe('Matches: business payment on top of each job', () => {
     expect(payOf(rows, ids.D1)).toMatchObject({ paid: false, paysAtSelection: true });
   });
 
-  it('the Rs 499 paid before anyone is chosen is business-level: the business is paid, no vacancy carries it yet', async () => {
-    const c = payOf((await today('ceo')).rows, ids.C1);
-    expect(c).toMatchObject({ paid: true, paidCount: 1, firstHirePaid: true, paidAmountPaise: 49900, paidVacancies: 0, notPaidVacancies: 2 });
-    expect(c.vacancies.every((v) => !v.paid && v.amountPaise === undefined)).toBe(true);
+  it('the Rs 499 paid before anyone is chosen belongs to the OLDEST open vacancy only; the others stay not paid', async () => {
+    const c = payOf((await today('ceo')).rows, ids.C2);
+    expect(c).toMatchObject({ paid: true, paidCount: 1, firstHirePaid: true, paidAmountPaise: 49900, paidVacancies: 1, notPaidVacancies: 1 });
+    expect(c.vacancies[0]).toMatchObject({ id: ids.C1, paid: true, amountPaise: 49900 });
+    expect(c.vacancies[1]).toMatchObject({ id: ids.C2, paid: false });
+    expect(c.vacancies[1]).not.toHaveProperty('amountPaise');
+    // The same for a call agent (own vacancy amount, no total).
+    const agent = payOf((await today('agentA')).rows, ids.C1);
+    expect(agent.vacancies[0]).toMatchObject({ id: ids.C1, paid: true, amountPaise: 49900 });
+    expect(agent).not.toHaveProperty('paidAmountPaise');
+  });
+
+  it('a Rs 499 already credited to a placement is not counted twice: the oldest-open rule does not apply to it', async () => {
+    // Business A: its Rs 499 is credited to the first person's placement on A1; A2 (open, newer) stays not paid.
+    const a = payOf((await today('ceo')).rows, ids.A1);
+    expect(a.vacancies).toEqual([
+      expect.objectContaining({ id: ids.A1, paid: true, amountPaise: 49900 }),
+      expect.objectContaining({ id: ids.A2, paid: false }),
+    ]);
+    // Business E: Rs 499 credited to E1, fee paid on E2; the oldest open vacancy gets nothing extra (E1 is 49900, not 99800).
+    const e = payOf((await today('ceo')).rows, ids.E3);
+    expect(e.vacancies.find((v) => v.id === ids.E1)).toMatchObject({ amountPaise: 49900 });
+  });
+
+  it('a Rs 499 and no open vacancy: the business is paid and no vacancy is marked', async () => {
+    const f = payOf((await byVacancy('ceo')).rows, ids.F1);
+    expect(f).toMatchObject({ paid: true, paidCount: 1, paidAmountPaise: 49900, paidVacancies: 0 });
+    expect(f.vacancies.every((v) => !v.paid)).toBe(true);
   });
 
   it('a hire fee ties to its vacancy through the placement; a ₹0 covered fee is not a payment; many vacancies keep their own amounts', async () => {
