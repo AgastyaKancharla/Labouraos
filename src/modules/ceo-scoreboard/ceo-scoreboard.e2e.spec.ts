@@ -36,6 +36,8 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
   const interviewIds: string[] = [];
   const slotIds: string[] = [];
   const outcomeIds: string[] = [];
+  const tradeIds: string[] = [];
+  const tradeName = `SB Trade ${tag}`;
   let ceoId = '';
 
   async function staff(key: string, role: string) {
@@ -48,10 +50,22 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
   }
   const get = (path: string, key: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${tokens[key]}`);
 
-  async function chat(p: string, day: string, hhmm: string) {
-    const c = await prisma.whatsAppConversation.create({ data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm) } });
+  async function chat(p: string, day: string, hhmm: string, botAnswers?: Record<string, string>) {
+    const c = await prisma.whatsAppConversation.create({ data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm), botAnswers } });
     convIds.push(c.id);
     await prisma.whatsAppMessage.create({ data: { conversationId: c.id, direction: 'in', kind: 'text', status: 'received', createdAt: at(day, hhmm), body: 'hi' } as never });
+    return c;
+  }
+  /** A message from the chat to the person: `staff` = an agent wrote it, else the software did (auto reply, bot). */
+  async function sent(conversationId: string, day: string, hhmm: string, who: 'staff' | 'software', status = 'sent') {
+    await prisma.whatsAppMessage.create({ data: { conversationId, direction: 'out', kind: who === 'staff' ? 'text' : 'auto', status, body: 'hello', sentByStaffId: who === 'staff' ? ceoId : null, createdAt: at(day, hhmm) } as never });
+  }
+  /** A call a staff member made to the number. */
+  async function outboundCall(p: string, day: string, hhmm: string) {
+    const c = await prisma.callRecord.create({
+      data: { code: `CR-SB-${tag}-${callIds.length}`, provider: 'mock_telephony', providerCallId: `sb_${tag}_${callIds.length}`, direction: 'outbound', staffId: ceoId, providerStatus: 'completed', answered: false, createdAt: at(day, hhmm), dialledPhoneEncrypted: encryptDialledNumber(p), dialledPhoneLast4: p.slice(-4) },
+    });
+    callIds.push(c.id);
     return c;
   }
   async function missed(p: string, day: string, hhmm: string) {
@@ -76,13 +90,13 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     paymentIds.push(p.id);
     return p;
   }
-  async function business(key: string) {
-    const b = await prisma.business.create({ data: { code: `BZ-SB-${tag}-${key}`, name: `Shop ${key}`, phone: phone(), ownerName: 'Owner', verificationStatus: 'verified' } });
+  async function business(key: string, ownPhone?: string) {
+    const b = await prisma.business.create({ data: { code: `BZ-SB-${tag}-${key}`, name: `Shop ${key}`, phone: ownPhone ?? phone(), ownerName: 'Owner', verificationStatus: 'verified' } });
     businessIds.push(b.id);
     return b;
   }
-  async function vacancy(businessId: string, key: string, confirmedAt: Date | null) {
-    const v = await prisma.vacancy.create({ data: { code: `VC-SB-${tag}-${key}`, businessId, tradeSkill: 'Cook', status: 'open', confirmedAt } });
+  async function vacancy(businessId: string, key: string, confirmedAt: Date | null, tradeSkill = 'Cook') {
+    const v = await prisma.vacancy.create({ data: { code: `VC-SB-${tag}-${key}`, businessId, tradeSkill, status: 'open', confirmedAt } });
     vacancyIds.push(v.id);
     return v;
   }
@@ -108,6 +122,32 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     await prisma.whatsAppMessage.create({ data: { conversationId: eConv.id, direction: 'in', kind: 'text', status: 'received', createdAt: at(DAY, '09:30'), body: 'again' } as never });
     await chat(F, DAY, '13:00');
     await chat(G, NEXT, '09:00');
+
+    // ---- touched or not (owner, 23 Dec 2026): A has a staff reply and a call; the rest is below ----
+    const aConv = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone: A } });
+    await sent(aConv.id, DAY, '10:30', 'staff');
+    // E: a staff message the day BEFORE the lead wrote again does not count; F: only the software wrote, and a staff message that failed.
+    await sent(eConv.id, '2031-04-14', '10:00', 'staff');
+    const fConv = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone: F } });
+    await sent(fConv.id, DAY, '13:05', 'software');
+    await sent(fConv.id, DAY, '13:06', 'staff', 'failed');
+
+    // ---- older and other leads, to test age, type and trade (a wider range) ----
+    const trade = await prisma.trade.create({ data: { name: tradeName, nameKey: `sb-${tag.toLowerCase()}`, salaryMinPaise: 1200000, salaryMaxPaise: 2000000 } });
+    tradeIds.push(trade.id);
+    const H = phone(), I = phone(), J = phone(), K = phone(), L = phone();
+    await missed(H, '2031-04-12', '10:00'); // H: missed call, called back by an agent
+    await outboundCall(H, '2031-04-12', '11:00');
+    const iSeeker = await seeker(I); // I: chat 13 days ago, a job seeker we know, trade Cook; nobody answered
+    await prisma.jobSeekerTrade.create({ data: { jobSeekerId: iSeeker.id, trade: 'Cook', isPrimary: true } });
+    await chat(I, '2031-04-03', '09:00');
+    const jConv = await chat(J, '2031-04-13', '10:00'); // J: a business of ours that wants an Electrician; an agent replied
+    await sent(jConv.id, '2031-04-13', '11:00', 'staff');
+    const jBiz = await business('J', J);
+    await vacancy(jBiz.id, 'J', null, 'Electrician');
+    const kConv = await chat(K, '2031-04-12', '09:00', { kind: 'staff' }); // K: the bot learned it is a business; only the software wrote back
+    await sent(kConv.id, '2031-04-12', '09:01', 'software');
+    await chat(L, '2031-04-14', '08:00', { kind: 'job', work: tradeName.toLowerCase() }); // L: job seeker by the bot, a listed trade
 
     // B said fee too high (agent outcome); E has no outcome.
     const o = await prisma.contactOutcome.create({ data: { channel: 'whatsapp', conversationId: bConv.id, staffId: ceoId, outcome: 'not_interested', reasons: ['fee_too_high'], createdAt: at(DAY, '15:00'), openedAt: at(DAY, '10:30') } });
@@ -150,6 +190,7 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
 
   afterAll(async () => {
     await prisma.interview.deleteMany({ where: { id: { in: interviewIds } } });
+    await prisma.trade.deleteMany({ where: { id: { in: tradeIds } } });
     await prisma.vacancyInterviewSlot.deleteMany({ where: { id: { in: slotIds } } });
     await prisma.placement.deleteMany({ where: { id: { in: placementIds } } });
     await prisma.payment.deleteMany({ where: { id: { in: paymentIds } } });
@@ -190,6 +231,79 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     const today = await get('/ceo/scoreboard', 'CEO');
     expect(today.body.date).toBe(NEXT);
     expect(today.body.leads).toBe(1);
+  });
+
+  /** Every split of a breakdown adds up to its total, exactly. */
+  function expectAddsUp(d: { total: number; touched: number; notTouched: number; needsUsNow: { count: number }; byAge: { total: number; touched: number; notTouched: number }[]; bySource: { count: number }[]; byType: { jobSeeker: number; business: number; notKnown: number }; byTrade: { trades: { count: number }[]; notKnown: number } }) {
+    expect(d.touched + d.notTouched).toBe(d.total);
+    expect(d.needsUsNow.count).toBe(d.notTouched);
+    expect(d.byAge).toHaveLength(4);
+    expect(d.byAge.reduce((n, a) => n + a.total, 0)).toBe(d.total);
+    for (const a of d.byAge) expect(a.touched + a.notTouched).toBe(a.total);
+    expect(d.byAge.reduce((n, a) => n + a.touched, 0)).toBe(d.touched);
+    expect(d.bySource.reduce((n, x) => n + x.count, 0)).toBe(d.total);
+    expect(d.byType.jobSeeker + d.byType.business + d.byType.notKnown).toBe(d.total);
+    expect(d.byTrade.trades.reduce((n, x) => n + x.count, 0) + d.byTrade.notKnown).toBe(d.total);
+  }
+
+  it('one day: who was touched (a staff reply, a call, an outcome) and who was not, and the splits add up', async () => {
+    const res = await get(`/ceo/scoreboard?date=${DAY}`, 'CEO');
+    const d = res.body.leadsDetail;
+    expect(res.body.from).toBe(DAY);
+    expect(res.body.to).toBe(DAY);
+    expectAddsUp(d);
+    expectAddsUp(res.body.couldNotCloseDetail);
+    expect(d.total).toBe(res.body.leads);
+    // A (staff reply + answered call), B (an outcome was recorded), D (answered call) are touched; C (missed call, nobody called back),
+    // E (a staff message from the day BEFORE does not count), F (only the software wrote; a staff message that failed) are not.
+    expect(d).toMatchObject({ total: 6, touched: 3, notTouched: 3, needsUsNow: { count: 3 } });
+    expect(d.needsUsNow.oldestWaitingSince).toBe(at(DAY, '09:30').toISOString()); // E, whose first contact in the range was 09:30
+    // The clock says it is the 16th: everyone first reached us yesterday.
+    expect(d.byAge).toEqual([
+      { group: 'today', total: 0, touched: 0, notTouched: 0 },
+      { group: 'yesterday', total: 6, touched: 3, notTouched: 3 },
+      { group: 'days_2_7', total: 0, touched: 0, notTouched: 0 },
+      { group: 'older', total: 0, touched: 0, notTouched: 0 },
+    ]);
+    expect(d.bySource).toEqual([{ source: 'chat', count: 4 }, { source: 'missed_call', count: 1 }, { source: 'answered_call', count: 1 }]); // A: its chat came first
+    expect(d.byType).toEqual({ jobSeeker: 1, business: 0, notKnown: 5 }); // F has a job seeker record
+    expect(d.byTrade).toEqual({ trades: [], notKnown: 6 });
+    // Could not close = everyone but F.
+    expect(res.body.couldNotCloseDetail).toMatchObject({ total: 5, touched: 3, notTouched: 2 });
+  });
+
+  it('a range: age groups, first way in, job seeker or business and the trade wanted, each adding up to the leads', async () => {
+    const res = await get(`/ceo/scoreboard?from=2031-04-01&to=${NEXT}`, 'CEO');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ date: '2031-04-01', from: '2031-04-01', to: NEXT, leads: 12, closed: 2, couldNotClose: 11 });
+    const d = res.body.leadsDetail;
+    expectAddsUp(d);
+    expectAddsUp(res.body.couldNotCloseDetail);
+    // Touched: A, B, D, H (an agent called), J (an agent replied), and E (in this wider range E's first contact is the 14th, so the agent's
+    // message of the 14th does count). Not: C, F, G, I, K (only the software wrote), L.
+    expect(d).toMatchObject({ total: 12, touched: 6, notTouched: 6, needsUsNow: { count: 6, oldestWaitingSince: at('2031-04-03', '09:00').toISOString() } });
+    expect(d.byAge).toEqual([
+      { group: 'today', total: 1, touched: 0, notTouched: 1 }, // G
+      { group: 'yesterday', total: 5, touched: 3, notTouched: 2 }, // A B C D F
+      { group: 'days_2_7', total: 5, touched: 3, notTouched: 2 }, // E H J K L
+      { group: 'older', total: 1, touched: 0, notTouched: 1 }, // I
+    ]);
+    expect(d.bySource).toEqual([{ source: 'chat', count: 9 }, { source: 'missed_call', count: 2 }, { source: 'answered_call', count: 1 }]);
+    expect(d.byType).toEqual({ jobSeeker: 3, business: 2, notKnown: 7 }); // F, I, L / J, K
+    expect(d.byTrade.trades).toEqual(expect.arrayContaining([{ trade: 'Cook', count: 1 }, { trade: 'Electrician', count: 1 }, { trade: tradeName, count: 1 }]));
+    expect(d.byTrade.trades).toHaveLength(3);
+    expect(d.byTrade.notKnown).toBe(9);
+    // Could not close leaves out F only (F paid on the 15th).
+    expect(res.body.couldNotCloseDetail).toMatchObject({ total: 11, touched: 6, notTouched: 5 });
+  });
+
+  it('a range of one day is the same as date, and a bad range is refused', async () => {
+    const one = await get(`/ceo/scoreboard?from=${DAY}&to=${DAY}`, 'CEO');
+    const date = await get(`/ceo/scoreboard?date=${DAY}`, 'CEO');
+    expect(one.body).toEqual(date.body);
+    expect((await get(`/ceo/scoreboard?from=${NEXT}&to=${DAY}`, 'CEO')).status).toBe(400);
+    expect((await get('/ceo/scoreboard?from=2029-01-01&to=2031-01-01', 'CEO')).status).toBe(400);
+    expect((await get('/ceo/scoreboard?from=2031-04-01&to=nope', 'CEO')).status).toBe(400);
   });
 
   it('rejects a bad date', async () => {

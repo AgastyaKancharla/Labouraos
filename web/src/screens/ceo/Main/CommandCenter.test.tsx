@@ -497,7 +497,9 @@ describe('CEO Home with the regrouped menu (switch ceo_new_menu, 23 Dec 2026)', 
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
     expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
-    expect(box.querySelectorAll('a.stage')).toHaveLength(8);
+    // Leads and Could not close open a detail box (buttons); the other six open their pages.
+    expect(box.querySelectorAll('a.stage')).toHaveLength(6);
+    expect(box.querySelectorAll('button.stage')).toHaveLength(2);
     expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
     expect(await within(box).findByTestId('h8-calls')).toHaveTextContent('63');
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
