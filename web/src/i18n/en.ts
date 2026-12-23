@@ -36,6 +36,7 @@ import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
+import { callRequestsEn } from './callRequests';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
@@ -873,6 +874,7 @@ export const en = {
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
+  ...callRequestsEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,

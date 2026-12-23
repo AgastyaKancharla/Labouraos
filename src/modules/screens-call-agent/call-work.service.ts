@@ -36,6 +36,7 @@ import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { CallWorkClock, DAY_MS, istDayStart, istMinuteOfDay } from './call-work-clock';
 import { joiningRemindersForCallAgent } from './joining-reminder';
+import { openCallRequests } from '../call-request/call-request.reach';
 import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, seesJobSeekerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
 import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
@@ -444,6 +445,29 @@ export class CallWorkService {
         relatedType: null,
         relatedId: null,
         detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length },
+      });
+    }
+    // 22 Dec 2026 ("Ask call team to ring"): people a chat handler handed to the call team are at the top of the pile for every
+    // call agent. One that was a new person when asked and has a record now (the chat got linked) is found through the chat.
+    const requests = await openCallRequests(this.prisma, ctx.now);
+    const unlinked = requests.filter((r) => !(r.subjectType && r.subjectId));
+    const relinked = unlinked.length
+      ? new Map((await this.prisma.whatsAppConversation.findMany({ where: { id: { in: unlinked.map((r) => r.conversationId) } }, select: { id: true, subjectType: true, subjectId: true } })).map((c) => [c.id, c]))
+      : new Map<string, { subjectType: string | null; subjectId: string | null }>();
+    for (const r of requests) {
+      const subjectType = r.subjectType ?? relinked.get(r.conversationId)?.subjectType ?? null;
+      const subjectId = r.subjectId ?? relinked.get(r.conversationId)?.subjectId ?? null;
+      if (!subjectType || !subjectId) continue;
+      raw.push({
+        kind: 'chat_request',
+        key: `chat_request:${r.id}`,
+        type: subjectType as SubjectType,
+        id: subjectId,
+        dueAt: r.requestedAt,
+        purpose: 'general',
+        relatedType: null,
+        relatedId: null,
+        detail: { callRequestId: r.id, note: r.note, rings: r.rings, requestedAt: r.requestedAt.toISOString() },
       });
     }
     const relatedInterviewIds = followUps.filter((f) => f.relatedType === 'interview' && f.relatedId).map((f) => f.relatedId!);

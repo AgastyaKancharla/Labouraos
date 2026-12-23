@@ -244,6 +244,8 @@ export const callAgentSidebar: SidebarConfig = {
         // 12 Dec 2026: the matchmaker's lists. Shown only on the matchmaker lane (the server refuses the supply lane, 403).
         { screen: 'CA20-Matchmaker', label: 'screen.CA20-Matchmaker', icon: 'interviews', onlyForLane: 'matchmaker' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
+        // 22 Dec 2026 (owner): people a chat handler asked the call team to ring.
+        { screen: 'CA-CallRequests', label: 'screen.CA-CallRequests', icon: 'callCenter' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
