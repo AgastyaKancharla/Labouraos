@@ -3,6 +3,7 @@ import { CallScorecardMetricsService } from './call-scorecard-metrics.service';
 import { ScorecardTargetService } from './scorecard-target.service';
 import { ScorecardService } from './scorecard.service';
 import { Module } from '@nestjs/common';
+import { MissedCallRuleModule } from '../missed-call-rule/missed-call-rule.module';
 import { TargetService } from './target.service';
 import { CallAgentMetricsService } from './call-agent-metrics.service';
 import { FieldAgentMetricsService } from './field-agent-metrics.service';
@@ -19,7 +20,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { BehindPaceBellsService } from './behind-pace-bells.service';
 
 @Module({
-  imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, WorkingDaysModule, NotificationModule],
+  imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, WorkingDaysModule, NotificationModule, MissedCallRuleModule],
   controllers: [TargetController, ScorecardController, ScorecardTargetController],
   providers: [
     TargetService,

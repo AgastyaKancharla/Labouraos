@@ -127,6 +127,8 @@ export interface RowDetail {
   kind: 'job_seeker' | 'business' | 'referral' | null;
   /** Registered at all (a job seeker past "lead", any business or partner record). */
   registered: boolean;
+  /** The job seeker's status word (lead, consented, active ...), null for anyone else. */
+  seekerStatus: string | null;
   /** Words only, never an amount of rupees collected. */
   payment: 'paid_499' | 'paid_99' | 'not_paid' | null;
   trade: string | null;
@@ -295,6 +297,7 @@ export class MissedCallInsight {
       details.set(ten, {
         kind: subject?.type ?? null,
         registered: seeker ? seeker.status !== 'lead' : Boolean(subject),
+        seekerStatus: seeker?.status ?? null,
         payment: seeker ? (seeker.paymentReceivedAt ? 'paid_499' : paid99.has(seeker.id) ? 'paid_99' : 'not_paid') : business ? (business.firstHirePaidAt || business.firstHirePaidOutside ? 'paid_499' : 'not_paid') : null,
         trade: seeker ? (seeker.trades[0]?.trade ?? null) : business ? (business.businessType === 'other' ? business.businessTypeOther : business.businessType) ?? null : null,
         area: seeker?.locality ?? business?.locality ?? null,
