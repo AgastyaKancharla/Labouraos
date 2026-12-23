@@ -125,6 +125,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'terms_two_part',
+    label: 'Terms and agreement match the payment taken',
+    description: 'On: the job seeker terms explain the ₹99 + ₹400 payment and show a "Your payment" box that matches the link sent (₹99, ₹499 or consent only); the business agreement shows a "Your plan" section that matches the plan chosen (₹499 starter, 15% guarantee, 15% at selection). Nobody who already accepted the terms is asked again. Off: the terms and the agreement read exactly as before. Keep it off until the lawyer has read the new wording.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'reach_rule',
     label: 'Missed call is done only when we reach the person',
     description: 'On: one person is one row however many times they rang. A missed call closes only when they pick up our call back, or reply on WhatsApp after a message from our staff (bot and automatic messages never count). An unanswered try stays "Tried, no answer"; a staff message with no reply is "Waiting for their reply" and comes back after 24 hours (9 AM next working day if that is outside office hours); three tries over two days with no answer closes it as "Could not reach" until they ring again. The pile is handed out by priority and score. Off: today\'s way, where any call back closes the missed call.',

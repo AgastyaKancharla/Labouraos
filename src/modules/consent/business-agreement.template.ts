@@ -35,13 +35,22 @@ export interface AgreementAcceptanceRecord {
   ticks: string[];
   onboardedBy: string | null;
   billingEmail: string | null;
+  /** Switch terms_two_part: the plan the "Your plan" section of the signed text was built from. Absent: no row. */
+  planLabel?: string | null;
 }
+
+/** Switch terms_two_part: the plan, in the words of the acceptance record. */
+export const PLAN_RECORD_LABELS: Record<string, string> = {
+  starter: 'Starter plan (first-hire payment now)',
+  guarantee: 'Percentage fee with the guarantee (first-hire payment credited)',
+  full_at_selection: 'Percentage fee at selection (nothing when signing)',
+};
 
 const RECORD_LABELS: Record<AgreementLanguage, Record<string, string>> = {
   en: {
     title: 'Acceptance record (filled in by the system)', business: 'Business', code: 'Laboura ID (BZ-)', branches: 'Branches covered', all: 'All branches',
     name: 'Contact person name', role: 'Role', mobile: 'Verified mobile', mobileProved: 'Mobile number', otp: 'OTP reference', proof: 'How the number was proved', at: 'Date and time (IST)', version: 'Agreement version',
-    language: 'Language', ticks: 'Ticks', onboarded: 'Onboarded by (field agent staff code)', billing: 'Billing email (copy sent to)',
+    language: 'Language', plan: 'Plan in the text above', ticks: 'Ticks', onboarded: 'Onboarded by (field agent staff code)', billing: 'Billing email (copy sent to)',
   },
 };
 
@@ -66,6 +75,7 @@ export function renderSignedAgreementDocument(termsHtml: string, record?: Agreem
     [l.at, record.signedAtIst],
     [l.version, record.version],
     [l.language, record.language],
+    ...(record.planLabel ? ([[l.plan, record.planLabel]] as [string, string][]) : []),
     [l.ticks, record.ticks.join(' · ')],
     [l.onboarded, record.onboardedBy ?? '—'],
     [l.billing, record.billingEmail ?? '—'],

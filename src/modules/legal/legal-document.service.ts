@@ -1,5 +1,7 @@
 import type { TickProof } from '../../common/page-gate/page-gate.service';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import type { BusinessPlanKey, JobSeekerPaymentKind } from './content/two-part-terms.en';
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -20,6 +22,8 @@ import {
 } from './legal-documents';
 import { LegalLanguage } from './legal-document.types';
 import { legalStatusOf, LegalStatus, LegalSubjectType } from './legal-status';
+
+export const TERMS_TWO_PART_SWITCH = 'terms_two_part';
 
 type Client = PrismaService | Prisma.TransactionClient;
 export type { LegalStatus, LegalSubjectType } from './legal-status';
@@ -133,7 +137,18 @@ export class LegalDocumentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
+
+  /** Switch terms_two_part (default off). A switch that cannot be read counts as off: the text stays as before. */
+  async twoPartOn(): Promise<boolean> {
+    if (!this.switches) return false;
+    try {
+      return await this.switches.isOn(TERMS_TWO_PART_SWITCH);
+    } catch {
+      return false;
+    }
+  }
 
   async company(): Promise<LegalCompanyDetails> {
     return legalCompanyFrom(await this.pricing.current());
@@ -170,9 +185,15 @@ export class LegalDocumentService {
     language: LegalLanguage,
     numbers: Partial<LegalNumbers> = {},
     policyRead?: Parameters<typeof legalNumbersFrom>[0] & Parameters<typeof legalCompanyFrom>[0],
+    /** Switch terms_two_part: the link's payment kind (job seeker) or plan (business), which puts the box in the text. Ignored while the switch is off. */
+    boxFor: { payment?: JobSeekerPaymentKind; plan?: BusinessPlanKey } = {},
   ): Promise<RenderedLegalDocument> {
     const policy = policyRead ?? (await this.pricing.current());
-    return renderLegalDocument(key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy));
+    const twoPart = await this.twoPartOn();
+    return renderLegalDocument(
+      key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy),
+      twoPart ? { twoPart: true, ...(boxFor.payment ? { payment: boxFor.payment } : {}), ...(boxFor.plan ? { plan: boxFor.plan } : {}) } : undefined,
+    );
   }
 
   /** The document plus, for job seekers and partners, the itemised ticks (consent-notices.ts). */

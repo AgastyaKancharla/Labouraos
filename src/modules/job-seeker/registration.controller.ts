@@ -27,7 +27,7 @@ import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { RegistrationJourneyService } from './registration-journey.service';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
-import { firstPaymentPaiseOf } from '../consent/first-payment';
+import { firstPaymentPaiseOf, registrationPaymentKindOf } from '../consent/first-payment';
 import { linkTakesPayment, publicLanguage, shortNameOf } from './registration-journey';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { CheckLinkBeforeUpload } from '../../common/public-link-upload.guard';
@@ -94,8 +94,10 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     const answer = await this.pageOpen(link, token, requestId, pageContextFrom(req));
     const status = await this.journey.status(link.subjectId, answer.open, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined });
+    // Switch terms_two_part (on): the "Your payment" box of this link, once the page is open. Off: nothing is added.
+    const yourPayment = answer.open ? await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)) : {};
     // NO_CODE_PROOF: the page also learns the gate's state (open, send_hi, too_many_browsers) and any new pass.
-    return answer.used ? Object.assign({}, status, { pageGate: pageGateAnswerBody(answer) }) : status;
+    return answer.used ? Object.assign({}, status, yourPayment, { pageGate: pageGateAnswerBody(answer) }) : Object.assign({}, status, yourPayment);
   }
 
   /** He types the code sent to his own number (P00); the answer is where he stands. */
@@ -104,7 +106,8 @@ export class RegistrationController {
   async verifyOtp(@Param('token') token: string, @Body() body: { requestId?: string; code?: string }) {
     const link = await this.requireRegistrationLink(token);
     await this.verifyCode(body, link.phone!, token);
-    return this.journey.status(link.subjectId, true, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined });
+    const status = await this.journey.status(link.subjectId, true, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined });
+    return Object.assign({}, status, await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)));
   }
 
   @Post(':token/selfie')
@@ -181,7 +184,7 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, requestId, req);
     this.refuseRegistrationOnly(link);
-    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined });
+    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentKind: registrationPaymentKindOf(link.metadata) });
   }
 
   @Post(':token/terms-and-payment')
@@ -208,6 +211,7 @@ export class RegistrationController {
       method: typeof issuedTo === 'string' && issuedTo.startsWith('customer:') ? 'in_app' : 'sms_link',
       selfieRequired: await this.selfieIdRequired(link),
       amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined,
+      paymentKind: registrationPaymentKindOf(link.metadata),
     });
   }
 

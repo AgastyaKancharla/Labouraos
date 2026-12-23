@@ -25,7 +25,7 @@ describe('Registration link endpoints for the public pages', () => {
     journey = { status: jest.fn().mockResolvedValue({ otpRequired: true }) };
     otherIds = { submitForJobSeeker: jest.fn().mockResolvedValue({ verificationId: 'v-1', method: 'pan', status: 'pending', idNumberLast4: '234F' }) };
     controller = new RegistrationController(
-      publicLinks as never, otp as never, {} as never, {} as never, {} as never, journey as never, limiter as never, {} as never, otherIds as never,
+      publicLinks as never, otp as never, { yourPaymentField: async () => ({}) } as never, {} as never, {} as never, journey as never, limiter as never, {} as never, otherIds as never,
     );
   });
 

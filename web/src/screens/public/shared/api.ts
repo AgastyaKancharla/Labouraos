@@ -48,6 +48,8 @@ export interface RegistrationLocked {
 
 export interface RegistrationOpen {
   otpRequired: false;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
   pageGate?: PageGate;
   maskedPhone: string;
   language: PublicLanguage | null;
@@ -109,6 +111,8 @@ export interface RegistrationTerms {
   termsAcceptedAt: string | null;
   /** The job seeker terms version shown with these numbers (rev 176). */
   termsVersion?: string;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
 }
 
 /** photo_expired: the photo of another ID card expired before a Team Lead checked it — take a new one (rev 169). */
@@ -474,6 +478,8 @@ export interface AgreementDetails {
   /** Business Hiring Agreement v1.1 (rev 176): "In short" and the full text. */
   agreementSummaryHtml?: string | null;
   agreementBodyHtml?: string | null;
+  /** Switch terms_two_part: the "Your plan" box of the plan this link was built for (absent while the switch is off). */
+  yourPlan?: { title: string; lines: string[] };
   version?: string;
   previousVersion?: string | null;
   ownerName: string | null;
