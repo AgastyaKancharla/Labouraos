@@ -30,8 +30,9 @@ import { TelephonyModule } from '../telephony/telephony.module';
 
 import { RegisterForAgentModule } from '../register-for-agent/register-for-agent.module';
 
+import { PayGateModule } from '../pay-gates/pay-gate.module';
 @Module({
-  imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule, NotificationModule, TelephonyModule, RegisterForAgentModule],
+  imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule, NotificationModule, TelephonyModule, RegisterForAgentModule, PayGateModule],
   controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController, InterviewChangeController],
   providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, InterviewStaffResultService, VacancyConfirmationService, InterviewChangeService],
   exports: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService, InterviewChangeService],

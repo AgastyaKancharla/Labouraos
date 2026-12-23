@@ -12,6 +12,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import './matches.css';
 import { TodaysMatches } from './TodaysMatches';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { NeedsAction, useNeedsActionCount } from './NeedsAction';
 import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
@@ -57,6 +58,8 @@ interface SeekerCard {
   maxSalaryPaise: number;
   salaryPeriod: string | null;
   paid: boolean;
+  /** Switch pay_before_interview: null while it is off. */
+  payGate?: PayGate | null;
   idVerified: boolean;
   readiness: Readiness;
 }
@@ -230,10 +233,12 @@ function SeekerFace({ s }: { s: SeekerCard }) {
 }
 
 /** Paid / ID checked / Ready, so nobody has to open the record to know what is left (owner, 20 Dec 2026). */
-function PersonChips({ p, fit }: { p: Pick<SeekerCard, 'paid' | 'idVerified' | 'readiness'>; fit?: Fit }) {
+function PersonChips({ p, fit }: { p: Pick<SeekerCard, 'paid' | 'idVerified' | 'readiness' | 'payGate'>; fit?: Fit }) {
   return (
     <span className="mt-chips">
-      <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>
+      {payBlocked(p.payGate)
+        ? <UnpaidChip gate={p.payGate} />
+        : <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>}
       <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>
       {p.readiness.key === 'ready' && (!fit || cleanFit(fit)) && <span className="mt-pill mt-good">Ready</span>}
     </span>
@@ -280,6 +285,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
             <ContactLines c={p.lastContact} />
           </div>
           <div className="mt-act">
+            <DisabledBook gate={p.payGate} />
             {p.bookable && links.boxOnly(Boolean(v.notFieldChecked)) ? (
               <button type="button" className="btn bp" aria-expanded={booking === p.id} onClick={() => setBooking(booking === p.id ? null : p.id)}>Book interview</button>
             ) : p.bookable && links.book ? (
@@ -318,6 +324,7 @@ function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string 
             <FitLine fit={j.fit} />
           </div>
           <div className="mt-act">
+            <DisabledBook gate={s.payGate} />
             {j.bookable && links.boxOnly(Boolean(j.notFieldChecked)) ? (
               <button type="button" className="btn bp" aria-expanded={booking === j.id} onClick={() => setBooking(booking === j.id ? null : j.id)}>Book interview</button>
             ) : j.bookable && links.book ? (

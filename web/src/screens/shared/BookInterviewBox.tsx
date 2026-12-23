@@ -7,6 +7,7 @@ import { api } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST } from '../../lib/format/date';
 import { useClock } from '../../lib/useNow';
+import { PayGate, payBlocked } from './payGate';
 
 /**
  * Book an interview from Matches (owner, 21 Dec 2026). Works for a call agent, a Team Lead, a Manager and the CEO: it reads
@@ -26,6 +27,8 @@ interface BookOptions {
   firstInterviewAtOffice: boolean;
   warning: { code: string; message: string } | null;
   canPickAgent: boolean;
+  /** Switch pay_before_interview: an unpaid job seeker cannot be booked (22 Dec 2026). */
+  payGate?: PayGate | null;
 }
 interface Agent {
   id: string;
@@ -85,7 +88,7 @@ function BookForm({ o, onClose }: { o: BookOptions; onClose: () => void }) {
   if (done) {
     return (
       <div className="mt-book mt-book--done" role="status">
-        <p><b>Offer sent to {o.jobSeeker.firstName}.</b> He gets the address and area in his confirmation message.</p>
+        <p><b>Offer sent to {o.jobSeeker.firstName}.</b> {o.payGate?.on ? 'He gets the shop address after he pays the Rs 400 balance.' : 'He gets the address and area in his confirmation message.'}</p>
         {o.canPickAgent && picked && <p className="sub">{picked.name} follows up with him.</p>}
         <button type="button" className="btn bs" onClick={onClose}>Close</button>
       </div>
@@ -94,13 +97,15 @@ function BookForm({ o, onClose }: { o: BookOptions; onClose: () => void }) {
   const noDay = open.length === 0 && walkInDays.length === 0;
   const needsAgent = o.canPickAgent && !agentId;
   const needsTick = Boolean(o.warning) && !sure;
-  const canSend = !noDay && !needsAgent && !needsTick && (open.length > 0 ? Boolean(slotId) : Boolean(walkInDate));
+  const unpaid = payBlocked(o.payGate);
+  const canSend = !unpaid && !noDay && !needsAgent && !needsTick && (open.length > 0 ? Boolean(slotId) : Boolean(walkInDate));
   return (
     <div className="mt-book" data-testid="book-box" role="group" aria-label={`Book interview for ${o.jobSeeker.firstName}`}>
       <p className="mt-book__title">
         <b>Book {o.jobSeeker.firstName}</b> for {o.vacancy.roleTitle || o.vacancy.trade} at {o.vacancy.business.name}
         <span className="sub"> · {o.vacancy.code}{o.vacancy.area ? ` · ${o.vacancy.area}` : ''}</span>
       </p>
+      {payBlocked(o.payGate) && <p className="vno" role="alert" data-testid="book-unpaid">{o.payGate.reason}</p>}
       {o.warning && (
         <div className="warn" role="alert" data-testid="book-warning">
           <b>Not field-checked yet.</b> {o.warning.message}
