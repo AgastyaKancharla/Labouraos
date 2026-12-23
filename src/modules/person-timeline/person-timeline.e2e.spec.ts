@@ -41,6 +41,7 @@ describe('Person page timeline (GET /person-timeline)', () => {
     prisma.callRecord.create({ data: { code: `CR-PT-${stamp}-${n}`, provider: 'mock', providerCallId: `pt-${stamp}-${n}`, direction: 'outbound', providerStatus: 'completed', answered: true, ...data } as never });
   const seeker = (code: string, name: string, number: string, by: string) =>
     prisma.jobSeeker.create({ data: { code: `${code}-${stamp}`, name, phone: number, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', registeredByStaffId: by, createdAt: at('09:00') } });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const events = (res: request.Response) => res.body.events as Array<Record<string, any>>;
 
   beforeAll(async () => {
