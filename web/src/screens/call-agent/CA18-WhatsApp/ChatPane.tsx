@@ -387,9 +387,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     }
   };
 
+  const latestText = useRef(text);
+  latestText.current = text;
+  const sendNext = useRef(false);
   const submit = () => {
-    const body = text.trim();
-    if (!body || reply.isPending) return;
+    const body = latestText.current.trim();
+    if (!body) return;
+    // Owner, 22 Dec 2026: Enter while the last reply was still going was lost without a word. It waits and goes right after.
+    if (reply.isPending) {
+      sendNext.current = true;
+      return;
+    }
     // "Confirm details" has blanks for what the bot did not ask; it never goes out half filled.
     if (body.includes(BLANK)) {
       toast.error(t('wa.fillBlanks'));
@@ -399,17 +407,29 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
       quote ? { text: body, replyToMessageId: quote.id } : { text: body },
       {
         onSuccess: () => {
-          setText('');
+          // Words typed while it was going stay in the box; only what went is cleared.
+          const rest = latestText.current.trim() === body ? '' : latestText.current;
+          setText(rest);
           setQuote(null);
           // The reply is the newest message: show it.
           if (jumped) goToLatest();
           atBottom.current = true;
           boxRef.current?.focus();
         },
-        onError: fail,
+        onError: (e) => {
+          sendNext.current = false;
+          fail(e);
+        },
       },
     );
   };
+  useEffect(() => {
+    if (reply.isPending || !sendNext.current) return;
+    sendNext.current = false;
+    submit();
+    // Runs only when a reply has finished going.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reply.isPending]);
 
   const slash = slashMatches(replies, text);
   // A pick only fills the composer: the agent checks the words and presses Send.

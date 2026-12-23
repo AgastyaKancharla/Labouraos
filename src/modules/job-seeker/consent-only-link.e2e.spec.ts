@@ -391,4 +391,41 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     await request(server()).post('/consent/links/copy').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'other' }).expect(400);
     await request(server()).post('/consent/links/copy').send({ jobSeekerId: id, kind: 'registration' }).expect(401);
   });
+
+  it('owner, 22 Dec 2026: a link sent with a button shows in the person\'s chat with the sender, and gets its ticks', async () => {
+    const id = await register();
+    const { phone } = await prisma.jobSeeker.findUniqueOrThrow({ where: { id }, select: { phone: true } });
+    const send = () => request(server()).post('/consent/links').set('Authorization', `Bearer ${callAgentToken}`).send({ jobSeekerId: id, kind: 'registration' }).expect(201);
+    // No chat yet: nothing is made up.
+    await send();
+    expect(await prisma.whatsAppConversation.count({ where: { phone } })).toBe(0);
+    const chat = await prisma.whatsAppConversation.create({ data: { phone, subjectType: 'job_seeker', subjectId: id, assignedStaffId: agentId } });
+    await send();
+    const lines = await prisma.whatsAppMessage.findMany({ where: { conversationId: chat.id } });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ direction: 'out', kind: 'template', templateName: 'consent_link', body: 'Registration link sent', status: 'sent', sentByStaffId: agentId });
+    // Never the link itself; Meta's id is the same as the message log's, so "delivered" and "read" reach this line.
+    expect(lines[0].body).not.toContain('http');
+    const log = await prisma.messageLog.findFirstOrThrow({ where: { subjectId: id, channel: 'whatsapp' }, orderBy: { createdAt: 'desc' } });
+    expect(lines[0].providerMessageId).toBe(log.providerMessageId);
+    expect((await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: chat.id } })).lastMessagePreview).toBe('Registration link sent');
+    // Who made the link is kept on it.
+    expect((await prisma.publicLink.findFirstOrThrow({ where: { subjectId: id }, orderBy: { createdAt: 'desc' } })).createdByStaffId).toBe(agentId);
+    await prisma.whatsAppConversation.delete({ where: { id: chat.id } });
+  });
+
+  it("owner, 22 Dec 2026: Copy link for a business gives the owner's link to paste, sends nothing and never uses up the sending limit", async () => {
+    const business = await prisma.business.create({ data: { code: `BZ-CP-${stamp}`, name: 'Copy Link Shop', phone: `+919${Math.floor(100000000 + Math.random() * 900000000)}`, ownerName: 'Owner', leadCreatedByStaffId: agentId } });
+    businessIds.push(business.id);
+    const copy = () => request(server()).post(`/businesses/${business.id}/agreement-links/copy`).set('Authorization', `Bearer ${callAgentToken}`);
+    for (let i = 0; i < 4; i += 1) {
+      const res = await copy().expect(201);
+      expect(res.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
+      expect(res.body.text).toContain(res.body.link);
+    }
+    expect(await prisma.messageLog.count({ where: { subjectId: business.id } })).toBe(0);
+    await links.assertAgreementLinkAllowed(business.id);
+    expect(await prisma.auditLog.count({ where: { action: 'business.link_copied', entityCode: business.id } })).toBe(4);
+    await request(server()).post(`/businesses/${business.id}/agreement-links/copy`).expect(401);
+  });
 });

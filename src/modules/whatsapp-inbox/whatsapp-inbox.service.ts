@@ -1695,7 +1695,15 @@ export class WhatsAppInboxService {
     const recipient = (await this.recordNumbers(subject.type, subject.id)).some((p) => mobileLookupValues(conversation.phone).includes(p))
       ? conversation.phone
       : undefined;
-    const sentBy = await this.sendLinkFor(kind as LinkKind, subject.id, actor.id, recipient);
+    const sentBy = await this.sendLinkFor(kind as LinkKind, subject.id, actor.id, recipient, false);
+    // Meta's id of what just went, so the line in the chat gets its ticks (owner, 22 Dec 2026).
+    const log = sentBy === 'whatsapp'
+      ? await this.prisma.messageLog.findFirst({
+          where: { subjectId: subject.id, channel: 'whatsapp', relatedType: LINK_SENT_BY_STAFF, relatedId: actor.id, status: { not: 'failed' } },
+          orderBy: { createdAt: 'desc' },
+          select: { providerMessageId: true },
+        })
+      : null;
     const now = this.clock.now();
     const label = kind === 'registration' ? 'Registration link' : kind === 'agreement' ? 'Agreement link' : 'Partner terms link';
     // The link itself is never stored here (it opens the person's page).
@@ -1707,6 +1715,7 @@ export class WhatsAppInboxService {
         body: `${label} sent${sentBy === 'sms' ? ' by SMS (WhatsApp did not take it)' : ''}`,
         templateName: kind === 'registration' ? 'consent_link' : kind === 'agreement' ? 'agreement_link' : 'referral_terms_link',
         status: sentBy ? 'sent' : 'failed',
+        providerMessageId: log?.providerMessageId ?? null,
         sentByStaffId: actor.id,
         createdAt: now,
       },
@@ -1718,7 +1727,7 @@ export class WhatsAppInboxService {
   }
 
   /** "Send on WhatsApp" for a record (next to Resend): WhatsApp first, SMS as fallback. */
-  async sendLinkFor(kind: LinkKind, subjectId: string, staffId: string, recipientPhone?: string): Promise<'whatsapp' | 'sms' | null> {
+  async sendLinkFor(kind: LinkKind, subjectId: string, staffId: string, recipientPhone?: string, chatNote = true): Promise<'whatsapp' | 'sms' | null> {
     // At most WHATSAPP_LINKS_PER_DAY links on WhatsApp for one person in 24 hours.
     const template = Object.keys(LINK_TEMPLATE_KIND).find((t) => LINK_TEMPLATE_KIND[t] === kind)!;
     const sentToday = await this.prisma.messageLog.count({
@@ -1727,7 +1736,7 @@ export class WhatsAppInboxService {
     if (sentToday >= WHATSAPP_LINKS_PER_DAY) {
       throw codedError(HttpStatus.TOO_MANY_REQUESTS, 'WHATSAPP_LINK_LIMIT', `At most ${WHATSAPP_LINKS_PER_DAY} links on WhatsApp a day for one person. Use Resend (SMS) or call them.`);
     }
-    const extras = { channel: 'whatsapp' as const, sentByStaffId: staffId, ...(recipientPhone ? { recipientPhone } : {}) };
+    const extras = { channel: 'whatsapp' as const, sentByStaffId: staffId, ...(recipientPhone ? { recipientPhone } : {}), ...(chatNote ? {} : { chatNote: false }) };
     // Owner, 20 Dec 2026: the call centre's registration link is free (no payment inside); "Send payment link" is separate.
     if (kind === 'registration') return (await this.consentLinks.createLink(subjectId, { ...extras, registrationOnly: true })).sentBy;
     if (kind === 'agreement') return (await this.consentLinks.createAgreementLink(subjectId, staffId, undefined, { ...extras, onboardingOnly: true })).sentBy;
