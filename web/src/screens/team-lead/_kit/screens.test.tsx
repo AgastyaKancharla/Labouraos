@@ -765,8 +765,8 @@ describe('Work list (T-Work): 18 Dec 2026', () => {
     });
     signInAs('team_lead');
     renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
-    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/job-seekers/j7');
-    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/job-seekers/j8');
+    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/person/j7');
+    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/person/j8');
     expect(screen.getByText('No interview 10+ days into the 30 days')).toBeInTheDocument();
     const n2Row = screen.getByRole('link', { name: 'JS-00008 · Prakash' }).closest('tr')!;
     await userEvent.click(within(n2Row).getByRole('button', { name: 'Remind the agent' }));
@@ -802,8 +802,8 @@ describe('Work list (T-Work): 5 Dec', () => {
     const stuckTile = screen.getByRole('button', { name: /Stuck registrations/ });
     expect(stuckTile).toHaveTextContent('1');
     await userEvent.click(screen.getByRole('button', { name: /Follow-ups overdue/ }));
-    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/job-seekers/j1');
-    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/businesses/b1');
+    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/person/j1');
+    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/business-page/b1');
     expect(screen.getAllByText('Refund-check call').length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole('button', { name: 'Remind the agent' })[0]!);
     await waitFor(() => expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j1' }));

@@ -116,7 +116,7 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
       {q.error && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {!d && !q.error && <SkeletonCard height={160} />}
       {d && d.rows.length === 0 && <p className="sub">No ready job has anyone who fits right now.</p>}
-      {d && d.rows.map((job) => <TodayJobCard key={job.id} job={job} callAgent={callAgent} portalKey={portalKey} onMore={() => setPerJob(Math.min(20, perJob + 3))} />)}
+      {d && d.rows.map((job) => <TodayJobCard key={job.id} job={job} callAgent={callAgent} onMore={() => setPerJob(Math.min(20, perJob + 3))} />)}
       {d && d.summary.jobsWithNobody > 0 && (
         <div className="mt-today__nobody">
           <button type="button" className="linkbtn" aria-expanded={showNobody} onClick={() => setShowNobody(!showNobody)}>
@@ -139,9 +139,9 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
   );
 }
 
-function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; callAgent: boolean; portalKey: string; onMore: () => void }) {
+function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: boolean; onMore: () => void }) {
   const to = useScreenPath();
-  const jobLink = callAgent ? to('CA04-Profile', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
+  const jobLink = callAgent ? to('PP-Business', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
   return (
     <article className="mt-job" aria-label={`${job.roleTitle || job.trade} at ${job.business.name}`}>
       <header className="mt-job__head">
@@ -155,7 +155,7 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
       <Grouped people={job.people}>
         {(p, i) => (
           <ol className="mt-job__people" start={i + 1}>
-            <TodayPersonRow rank={i + 1} p={p} job={job} callAgent={callAgent} portalKey={portalKey} />
+            <TodayPersonRow rank={i + 1} p={p} job={job} callAgent={callAgent} />
           </ol>
         )}
       </Grouped>
@@ -168,7 +168,7 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
   );
 }
 
-function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean; portalKey: string }) {
+function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean }) {
   const to = useScreenPath();
   const { call, placing } = useCallActions();
   // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
@@ -176,7 +176,7 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
   const callNumber = useNumberChoice('job_seeker', p.id, 'call', callAgent);
   const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
   const [booking, setBooking] = useState(false);
-  const seekerLink = portalKey === 'call-agent' ? to('CA04-Profile', { id: p.code }) : to('C-JobSeeker', { id: p.code });
+  const seekerLink = to('PP-Person', { id: p.code });
   const facts = [
     p.age !== null ? `${p.firstName}, ${p.age}` : p.firstName,
     p.code,

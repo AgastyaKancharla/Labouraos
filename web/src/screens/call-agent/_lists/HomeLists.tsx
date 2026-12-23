@@ -49,7 +49,7 @@ export function HomeStuckRows({ rows }: { rows: StuckListRow[] | undefined }) {
           <ListRow
             key={`${r.kind}-${r.id}`}
             testId="stuck-row"
-            to={to('CA04-Profile', { id: r.code })}
+            to={to(r.kind === 'job_seeker' ? 'PP-Person' : r.kind === 'business' ? 'PP-Business' : 'CA04-Profile', { id: r.code })}
             name={r.name}
             status={stuckStatusText(r, t)}
             tone={r.waitingForTeamLead ? 'amber' : r.step === 'payment' ? 'red' : 'ink'}
