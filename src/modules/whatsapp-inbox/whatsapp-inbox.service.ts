@@ -36,7 +36,7 @@ import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { takesChats } from '../staff/work-queue';
-import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, callAgentHolders, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { PricingService } from '../pricing/pricing.service';
@@ -403,7 +403,7 @@ export class WhatsAppInboxService {
   private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[]; /** A new message from the person just arrived. */ inbound?: boolean; /** The sweep, inside the morning share-out wait. */ morning?: boolean }) {
     const agents = options.agents ?? (await this.leadAgentsAt(now));
     const allTo = await this.switches?.allChatsTo();
-    if (allTo) return this.assignToChosen(conversation, allTo, now, Boolean(options.inbound));
+    if (allTo) return this.assignUnderSwitch(conversation, allTo, now, Boolean(options.inbound));
     const current = conversation.assignedStaffId ? agents.find((a) => a.id === conversation.assignedStaffId) : undefined;
     if (current?.onShift) {
       // A new message on a chat the agent already holds: their list refreshes at once too (review, 17 Dec 2026).
@@ -464,6 +464,38 @@ export class WhatsAppInboxService {
   }
 
   /**
+   * "All WhatsApp chats to", owner decision 23 Dec 2026: every chat goes to the chosen account EXCEPT a person a call agent is
+   * already handling (the agent owns the profile, or the chat is already theirs as own_agent; missed-call tasks do not count): that chat stays with, or goes to, that call agent. Nothing is sent to the person.
+   */
+  private async assignUnderSwitch(conversation: WhatsAppConversation, allTo: { staffIds: string[]; since: Date }, now: Date, inbound: boolean) {
+    if (this.keptByHand(conversation, allTo)) return this.assignToChosen(conversation, allTo, now, inbound);
+    const holder = (await callAgentHolders(this.prisma, [conversation])).get(conversation.id);
+    if (!holder) return this.assignToChosen(conversation, allTo, now, inbound);
+    if (conversation.assignedStaffId === holder) {
+      if (inbound) this.live?.publish(holder, 'work_assigned', { kind: 'whatsapp' });
+      return conversation;
+    }
+    const updated = await this.prisma.whatsAppConversation.update({
+      where: { id: conversation.id },
+      data: { assignedStaffId: holder, assignedAt: now, assignmentReason: 'own_agent', ownerWaitSeconds: 0, ownerWaitCountedAt: now, escalatedAt: null, escalatedFromStaffId: null },
+    });
+    this.live?.publish(holder, 'work_assigned', { kind: 'whatsapp' });
+    if (conversation.assignedStaffId) this.publishUpdate(conversation.assignedStaffId, conversation.id);
+    return updated;
+  }
+
+  /**
+   * A chat a senior handed to somebody else ("manual") or an agent took ("taken") after the switch was set stays put.
+   * "manual" with a chosen account is how the switch itself records its moves, so that one can still go to a call agent
+   * who holds the person.
+   */
+  private keptByHand(c: Pick<WhatsAppConversation, 'assignedStaffId' | 'assignmentReason' | 'assignedAt'>, allTo: { staffIds: string[]; since: Date }): boolean {
+    if (!c.assignedStaffId || !c.assignedAt || c.assignedAt < allTo.since) return false;
+    if (c.assignmentReason === 'taken') return true;
+    return c.assignmentReason === 'manual' && !allTo.staffIds.includes(c.assignedStaffId);
+  }
+
+  /**
    * "All WhatsApp chats to" (owner, 22 Dec 2026): a chat goes to one of the chosen call agents, the one holding the fewest
    * open chats (an owner account too, logged in or not). One of them already holding it keeps it. A chat a senior handed
    * to somebody else, or an agent took, after the switch was set stays there. Recorded as 'manual': the CEO chose it.
@@ -493,56 +525,74 @@ export class WhatsAppInboxService {
   }
 
   /**
-   * The sweep's part of "All WhatsApp chats to": moves every open chat (waiting or not) that is not with a chosen agent,
-   * shared equally. Nothing is sent to the people, and nobody's phone calls or records move. Returns how many moved.
+   * The sweep's part of "All WhatsApp chats to": every open chat goes to the chosen agents, shared equally, except
+   * (owner decision 23 Dec 2026) the chats of people a call agent already handles (profile owner or own_agent chat): those stay with, or go to, that agent
+   * (reason own_agent), even from a chosen account. A chat with an agent who does NOT handle the person moves to the
+   * chosen agents. Chats a senior or an agent set by hand after the switch stay. Nothing is sent to the people, and
+   * nobody's phone calls or records move. Returns how many moved.
    */
   private async moveAllChats(now: Date): Promise<number> {
     const allTo = await this.switches?.allChatsTo();
     if (!allTo) return 0;
-    const rows = await this.prisma.whatsAppConversation.findMany({
-      where: {
-        status: 'open',
-        OR: [
-          { assignedStaffId: null },
-          {
-            assignedStaffId: { notIn: allTo.staffIds },
-            OR: [{ assignmentReason: null }, { assignmentReason: { notIn: ['manual', 'taken'] } }, { assignedAt: null }, { assignedAt: { lt: allTo.since } }],
-          },
-        ],
-      },
-      select: { id: true, assignedStaffId: true },
+    const open = await this.prisma.whatsAppConversation.findMany({
+      where: { status: 'open' },
+      select: { id: true, phone: true, subjectType: true, subjectId: true, assignedStaffId: true, assignmentReason: true, assignedAt: true },
       orderBy: [{ lastInboundAt: 'desc' }, { id: 'asc' }],
     });
+    const movable = open.filter((c) => !this.keptByHand(c, allTo));
+    if (movable.length === 0) return 0;
+    const holders = await callAgentHolders(this.prisma, movable);
+    const toHolder = new Map<string, string[]>();
+    const rows: Array<{ id: string; assignedStaffId: string | null }> = [];
+    const leavingChosen = new Map<string, number>();
+    for (const c of movable) {
+      const holder = holders.get(c.id);
+      if (holder) {
+        if (c.assignedStaffId === holder) continue;
+        toHolder.set(holder, [...(toHolder.get(holder) ?? []), c.id]);
+        rows.push({ id: c.id, assignedStaffId: c.assignedStaffId });
+        if (c.assignedStaffId && allTo.staffIds.includes(c.assignedStaffId)) leavingChosen.set(c.assignedStaffId, (leavingChosen.get(c.assignedStaffId) ?? 0) + 1);
+      } else if (!c.assignedStaffId || !allTo.staffIds.includes(c.assignedStaffId)) {
+        rows.push({ id: c.id, assignedStaffId: c.assignedStaffId });
+      }
+    }
     if (rows.length === 0) return 0;
+    const handed = new Set([...toHolder.values()].flat());
     const targets = await this.fewestOpenFirst(allTo.staffIds);
+    for (const t of targets) t.open = Math.max(0, t.open - (leavingChosen.get(t.id) ?? 0));
     const given = new Map<string, string[]>(targets.map((t) => [t.id, []]));
     for (const row of rows) {
+      if (handed.has(row.id)) continue;
       const next = targets.reduce((least, t) => (t.open < least.open ? t : least));
       next.open += 1;
       given.get(next.id)!.push(row.id);
     }
     let moved = 0;
-    for (const [staffId, ids] of given) {
+    const move = async (staffId: string, ids: string[], reason: 'manual' | 'own_agent') => {
       for (let i = 0; i < ids.length; i += 200) {
         const done = await this.prisma.whatsAppConversation.updateMany({
           where: { id: { in: ids.slice(i, i + 200) }, status: 'open' },
-          data: { assignedStaffId: staffId, assignedAt: now, assignmentReason: 'manual', ownerWaitSeconds: 0, ownerWaitCountedAt: now, escalatedAt: null, escalatedFromStaffId: null },
+          data: { assignedStaffId: staffId, assignedAt: now, assignmentReason: reason, ownerWaitSeconds: 0, ownerWaitCountedAt: now, escalatedAt: null, escalatedFromStaffId: null },
         });
         moved += done.count;
       }
       if (ids.length > 0) this.live?.publish(staffId, 'work_assigned', { kind: 'whatsapp' });
-    }
+    };
+    for (const [staffId, ids] of given) await move(staffId, ids, 'manual');
+    for (const [staffId, ids] of toHolder) await move(staffId, ids, 'own_agent');
     // The agents who held them: their lists refresh once, not once per chat.
     for (const holder of new Set(rows.map((r) => r.assignedStaffId))) if (holder) this.live?.publish(holder, 'work_assigned', { kind: 'whatsapp' });
     const before: Record<string, number> = {};
     for (const r of rows) before[r.assignedStaffId ?? 'nobody'] = (before[r.assignedStaffId ?? 'nobody'] ?? 0) + 1;
+    const after: Record<string, number> = Object.fromEntries([...given].map(([id, ids]) => [id, ids.length]));
+    for (const [id, ids] of toHolder) after[id] = (after[id] ?? 0) + ids.length;
     await this.audit.log({
       actorId: allTo.setBy ?? 'system',
       action: 'whatsapp.all_chats_moved',
       entityType: 'runtime_switch',
       entityCode: 'all_chats_to',
       before,
-      after: Object.fromEntries([...given].map(([id, ids]) => [id, ids.length])),
+      after,
     });
     return moved;
   }
