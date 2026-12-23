@@ -60,6 +60,8 @@ function SwitchLine({ row }: { row: SwitchRow }) {
   const reason = { label: w.reasonLabel, required: true, validate: (t: string) => (t.trim().length < 3 ? w.reasonHint : null) };
   const isCodes = row.value !== 'off' && row.value !== 'on' && row.value !== 'shadow';
   const onValue = row.allowed.includes('shadow') ? 'shadow' : 'on';
+  // "All WhatsApp chats to" has no plain On: it always names the people.
+  const plainOn = row.allowed.includes(onValue);
   const current = isCodes ? row.value.split(',').join(', ') : word(row.value);
   const tone = row.value === 'off' ? 'muted' : 'good';
   return (
@@ -81,7 +83,7 @@ function SwitchLine({ row }: { row: SwitchRow }) {
         <StatusPill tone={tone}>{current}</StatusPill>
         {row.forcedOff && <div className="ceo-sub">{w.forcedOff}</div>}
         <div>
-          {row.value === 'off' || isCodes ? (
+          {plainOn && (row.value === 'off' || isCodes) ? (
             <ActionButton
               label={w.turnOn}
               variant="primary"
@@ -97,10 +99,10 @@ function SwitchLine({ row }: { row: SwitchRow }) {
         </div>
         {row.allowsCodes && (
           <div>
-            <TextField label={w.codesLabel} value={codes} onChange={setCodes} />
+            <TextField label={plainOn ? w.codesLabel : w.codesOnlyLabel} value={codes} onChange={setCodes} />
             <ActionButton
-              label={w.codesButton}
-              title={`${w.codesButton}: ${row.label}`}
+              label={plainOn ? w.codesButton : w.codesOnlyButton}
+              title={`${plainOn ? w.codesButton : w.codesOnlyButton}: ${row.label}`}
               reason={reason}
               disabled={!codes.trim()}
               run={({ reason: why }) => api.put(`/runtime-switches/${row.key}`, { value: codes.replace(/\s+/g, ''), reason: why })}

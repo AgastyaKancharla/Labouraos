@@ -161,9 +161,9 @@ describe('WhatsApp inbox v2 (18 Dec 2026): unread, newest first, ads, reactions,
     await deliver(ids.secondPhone, [text('I am looking for a car wash job', undefined, { referral })], [], 'Mohan').expect(200);
     const c = await conv(ids.secondPhone);
     ids.second = c.id;
-    expect(c).toMatchObject({ adSourceId: '120200000009', adHeadline: 'Car wash jobs', adBody: 'Join our car wash team', adCtwaClid: 'CLID123', botStep: 'trade', unreadCount: 1 });
+    expect(c).toMatchObject({ adSourceId: '120200000009', adHeadline: 'Car wash jobs', adBody: 'Join our car wash team', adCtwaClid: 'CLID123', botStep: 'job_details', unreadCount: 1 });
     expect(c.adAt?.toISOString()).toBe(clock.now().toISOString());
-    // Details bot v2 (owner, 18 Dec 2026): a job ad, and Car wash is not on the trade list, so the bot asks the kind of job.
+    // A job ad, and Car wash is not on the trade list, so the one details message asks which work.
     // A later message with another referral does not replace the first ad.
     await deliver(ids.secondPhone, [text('hello', undefined, { referral: { ...referral, source_id: 'other' } })], [], 'Mohan').expect(200);
     expect((await conv(ids.secondPhone)).adSourceId).toBe('120200000009');
