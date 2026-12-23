@@ -31,7 +31,7 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     expect(within(ravi).getByTestId('row-status')).toHaveTextContent('Registration link not sent');
     expect(within(ravi).getByText('JS-00101 · ******4321')).toBeInTheDocument();
     // Tapping the row opens CA04.
-    expect(within(ravi).getByRole('link')).toHaveAttribute('href', '/call-agent/people/JS-00101');
+    expect(within(ravi).getByRole('link')).toHaveAttribute('href', '/call-agent/person/JS-00101');
 
     const waiting = screen.getByTestId('seeker-row-JS-00103');
     expect(within(waiting).getByRole('img', { name: 'Photo of Waiting Wilson' })).toHaveAttribute('src', 'https://files.test/selfie.jpg');

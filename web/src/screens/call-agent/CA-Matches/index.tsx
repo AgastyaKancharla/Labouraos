@@ -240,8 +240,8 @@ function useRecordLinks(portalKey: string) {
   const to = useScreenPath();
   const callAgent = portalKey === 'call-agent';
   return {
-    seeker: (code: string) => (callAgent ? to('CA04-Profile', { id: code }) : to('C-JobSeeker', { id: code })),
-    vacancy: (code: string, businessCode: string) => (callAgent ? to('CA04-Profile', { id: businessCode }) : to('C-Vacancy', { id: code })),
+    seeker: (code: string) => to('PP-Person', { id: code }),
+    vacancy: (code: string, businessCode: string) => (callAgent ? to('PP-Business', { id: businessCode }) : to('C-Vacancy', { id: code })),
     // A call agent keeps the full booking screen. A senior, and any booking at a shop that is not field-checked yet (it needs
     // the warning and the tick), uses the Book interview box.
     book: callAgent ? (seekerCode: string, vacancyId: string) => `${to('CA06-BookInterview')}?person=${encodeURIComponent(seekerCode)}&vacancy=${encodeURIComponent(vacancyId)}` : null,

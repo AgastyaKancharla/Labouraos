@@ -186,7 +186,7 @@ export default function Interviews() {
   const loading = query.isPending;
   const flagsScreen = link('C-Audit-Flags') ?? link('MG-Flags');
   const who = (r: Row) => (
-    <Link to={to('C-JobSeeker', { id: r.jobSeeker.id })} onClick={(e) => e.stopPropagation()}>
+    <Link to={to('PP-Person', { id: r.jobSeeker.id })} onClick={(e) => e.stopPropagation()}>
       {r.jobSeeker.name}
     </Link>
   );
@@ -236,7 +236,7 @@ export default function Interviews() {
       key: 'business',
       header: 'Business',
       cell: (r) => (
-        <Link to={to('C-Business', { id: r.business.id })} onClick={(e) => e.stopPropagation()}>
+        <Link to={to('PP-Business', { id: r.business.id })} onClick={(e) => e.stopPropagation()}>
           {r.business.name}
         </Link>
       ),

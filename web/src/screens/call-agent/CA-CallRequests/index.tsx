@@ -90,7 +90,7 @@ export default function CallRequests() {
                   📞 {t('cr.call')}
                 </Button>
                 {r.code ? (
-                  <Link className="btn bs lb-btn" to={to('CA04-Profile', { id: personRef({ code: r.code, subjectId: r.subjectId ?? '' }) })}>
+                  <Link className="btn bs lb-btn" to={to(r.subjectType === 'business' ? 'PP-Business' : r.subjectType === 'job_seeker' ? 'PP-Person' : 'CA04-Profile', { id: personRef({ code: r.code, subjectId: r.subjectId ?? '' }) })}>
                     {t('cr.open')}
                   </Link>
                 ) : (

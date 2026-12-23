@@ -90,7 +90,7 @@ export default function TeamLeadWork({ show = 'all' }: { show?: 'all' | 'office'
       header: 'Who',
       cell: (r) =>
         r.subject.code ? (
-          <Link to={to(r.subject.type === 'business' ? 'C-Business' : 'C-JobSeeker', { id: r.subject.id })}>
+          <Link to={to(r.subject.type === 'business' ? 'PP-Business' : 'PP-Person', { id: r.subject.id })}>
             {r.subject.code} · {r.subject.name}
           </Link>
         ) : (
@@ -117,13 +117,13 @@ export default function TeamLeadWork({ show = 'all' }: { show?: 'all' | 'office'
 
   const refundColumns: Column<Refund['rows'][number]>[] = [
     // 18 Dec 2026: each job seeker opens his profile (before, plain text).
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.id })}>{r.code} · {firstName(r.name)}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('PP-Person', { id: r.id })}>{r.code} · {firstName(r.name)}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
     { key: 'due', header: 'Refund due in', cell: (r) => <StatusPill tone={r.daysLeft <= 5 ? 'danger' : r.daysLeft <= 10 ? 'warn' : 'info'}>{r.daysLeft} day{r.daysLeft === 1 ? '' : 's'}</StatusPill>, sortValue: (r) => r.daysLeft },
     { key: 'agent', header: 'Agent', cell: (r) => r.agent?.name ?? '—' },
     { key: 'act', header: '', cell: (r) => (r.agent ? <Remind staffId={r.agent.id} jobSeekerId={r.id} name={r.agent.name} /> : null) },
   ];
   const n2Columns: Column<N2['rows'][number]>[] = [
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.jobSeekerId })}>{r.code} · {r.firstName}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('PP-Person', { id: r.jobSeekerId })}>{r.code} · {r.firstName}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
     // 18 Dec 2026: the days count from the start of his 30 days (paid and ID checked), not from the payment.
     { key: 'days', header: 'Days into the 30', cell: (r) => `${r.daysSincePaid} days`, sortValue: (r) => r.daysSincePaid },
     { key: 'left', header: 'Guarantee left', cell: (r) => `${r.daysLeftOnGuarantee} days` },

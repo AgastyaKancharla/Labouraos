@@ -81,6 +81,7 @@ import { RegistrationDraftModule } from './modules/registration-draft/registrati
 import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module';
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { StaffDayModule } from './modules/staff-day/staff-day.module';
+import { PersonTimelineModule } from './modules/person-timeline/person-timeline.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -184,6 +185,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CallbackLeadModule,
     ProfileStuckModule,
     StaffDayModule,
+    PersonTimelineModule,
     RequestsModule,
     ComplaintsModule,
     PlaybookModule,

@@ -66,7 +66,7 @@ export function SeekerCard({ js }: { js: MySeeker }) {
   const to = useScreenPath();
   return (
     <RecordListCard
-      to={to('CA04-Profile', { id: js.code })}
+      to={to('PP-Person', { id: js.code })}
       leading={<Avatar name={js.name} photoUrl={js.photoUrl} />}
       name={js.name}
       status={seekerStatusText(js.row, t)}
@@ -86,7 +86,7 @@ export function BusinessCard({ b }: { b: MyBusiness }) {
   const hiring = b.vacancyTrades ? hiringText(b.vacancyTrades) : undefined;
   return (
     <RecordListCard
-      to={to('CA04-Profile', { id: b.code })}
+      to={to('PP-Business', { id: b.code })}
       name={b.name}
       status={businessStatusText(b.row, t)}
       tone={toneOf(b.row, ['suspended', 'agreement_expired'])}

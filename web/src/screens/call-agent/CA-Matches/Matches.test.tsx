@@ -59,7 +59,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     expect(mahesh).toHaveTextContent('Not paid');
     expect(mahesh).toHaveTextContent('ID left');
     expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
-    expect(screen.getByRole('link', { name: 'Send payment link' })).toHaveAttribute('href', '/call-agent/people/JS-00011');
+    expect(screen.getByRole('link', { name: 'Send payment link' })).toHaveAttribute('href', '/call-agent/person/JS-00011');
     expect(screen.getByText(/Missing: location/)).toBeInTheDocument();
     expect(screen.getByText('Pay ₹499 + ID check left')).toBeInTheDocument();
   });
@@ -159,7 +159,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(screen.getByRole('link', { name: 'Add vacancy' })).toHaveAttribute('href', '/call-agent/vacancies/new?business=BZ-00050');
       expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Location');
       expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Shift');
-      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/call-agent/people/JS-00050');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/call-agent/person/JS-00050');
     });
 
     it('the CEO opens the business and job seeker records', async () => {
@@ -168,7 +168,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
       fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action (2)' }));
       expect(await screen.findByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/ceo/businesses/BZ-00050');
-      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/ceo/job-seekers/JS-00050');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/ceo/person/JS-00050');
     });
 
     it('says so when nothing is waiting', async () => {

@@ -21,7 +21,7 @@ describe('Search (CA16)', () => {
     const api = mockApi({ 'GET /search': result });
     signInAs('call_agent');
     renderScreen(<Search />, { portal: 'call-agent', path: '/call-agent/search?q=Ramesh' });
-    expect(await screen.findByRole('link', { name: /Ramesh Gowda/ })).toHaveAttribute('href', '/call-agent/people/JS-00198');
+    expect(await screen.findByRole('link', { name: /Ramesh Gowda/ })).toHaveAttribute('href', '/call-agent/person/JS-00198');
     expect(screen.getByText(/Job seeker · JS-00198 · \*\*\*\*\*\*4412/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Job seekers 2' })).toBeInTheDocument();
     expect(screen.getByText('Verified · 1 open vacancies')).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('Search (CA16)', () => {
     mockApi({ 'GET /search': result });
     signInAs('ceo');
     renderScreen(<Search />, { portal: 'ceo', path: '/ceo/search?q=Ramesh' });
-    expect(await screen.findByRole('link', { name: /Ramesh Stores/ })).toHaveAttribute('href', '/ceo/businesses/BZ-00207');
+    expect(await screen.findByRole('link', { name: /Ramesh Stores/ })).toHaveAttribute('href', '/ceo/business-page/BZ-00207');
   });
 
   it('asks for more before searching', async () => {
