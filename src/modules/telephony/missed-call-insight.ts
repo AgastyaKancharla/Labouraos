@@ -24,6 +24,23 @@ export interface PersonFacts {
   chatAssignedStaffId: string | null;
 }
 
+/**
+ * 23 Dec 2026: every missed person is in exactly ONE stage for the day, so the five numbers add up to `people`.
+ * First match wins: reached, waiting, noReply24h, triedNoAnswer, notTouched.
+ */
+export interface DayStages {
+  /** Someone answered a call with them (ours or theirs), or they replied to a message a staff member sent. */
+  reached: number;
+  /** A staff message went less than 24 hours ago and they have not replied. */
+  waiting: number;
+  /** A staff message went 24 hours ago or more and they have not replied. */
+  noReply24h: number;
+  /** We rang, nobody picked up (and they were not reached and no staff message went). */
+  triedNoAnswer: number;
+  /** No call and no staff message from us since they first rang. */
+  notTouched: number;
+}
+
 export interface DayStrip {
   /** The IST day the phone rang, YYYY-MM-DD. */
   day: string;
@@ -40,6 +57,8 @@ export interface DayStrip {
   messagedNoReplyOver24h: number;
   /** Hours since the first ring of the person who has waited longest with nothing from us; null when nobody is untouched. */
   oldestUntouchedHours: number | null;
+  /** Exclusive stages: reached + waiting + noReply24h + triedNoAnswer + notTouched = people, always. The fields above overlap and keep their meaning. */
+  stages: DayStages;
 }
 
 export interface Ring {
@@ -59,6 +78,7 @@ export interface Ring {
  * - Waiting for their reply: a staff message after the first ring, no reply yet, newest one under 24 h old.
  * - Tried, no answer: we rang after the first ring, nobody picked up, and they were not reached by call.
  * - In chat, waiting for us: the person's last message is newer than our last staff message (any day).
+ * `stages` (23 Dec 2026) is the exclusive version of the same rules: one stage per person, summing to `people`.
  */
 export function buildDayStrip(day: string, rings: Ring[], facts: Map<string, PersonFacts>, now: Date): DayStrip {
   const first = new Map<string, Date>();
@@ -79,6 +99,7 @@ export function buildDayStrip(day: string, rings: Ring[], facts: Map<string, Per
     inChatWaitingForUs: 0,
     messagedNoReplyOver24h: 0,
     oldestUntouchedHours: null,
+    stages: { reached: 0, waiting: 0, noReply24h: 0, triedNoAnswer: 0, notTouched: 0 },
   };
   let oldestMs = -1;
   for (const [ten, ringAt] of first) {
@@ -104,6 +125,14 @@ export function buildDayStrip(day: string, rings: Ring[], facts: Map<string, Per
       strip.notTouchedYet += 1;
       oldestMs = Math.max(oldestMs, now.getTime() - ringAt.getTime());
     }
+    // The one stage of this person (first match wins). The existing flags above are reused as they are, never re-derived.
+    // "reached" covers both ways (call or WhatsApp). A person who was both called and messaged is counted once, in the highest stage.
+    // Anything that is none of the first four had no call and no staff message, which is exactly "not touched yet".
+    if (reachedByCall || reachedByWhatsApp) strip.stages.reached += 1;
+    else if (young) strip.stages.waiting += 1;
+    else if (noReply) strip.stages.noReply24h += 1;
+    else if (triedNoAnswer) strip.stages.triedNoAnswer += 1;
+    else strip.stages.notTouched += 1;
     if (f?.lastInboundAt && (!f.lastStaffMessageAt || f.lastInboundAt.getTime() > f.lastStaffMessageAt.getTime())) strip.inChatWaitingForUs += 1;
   }
   strip.oldestUntouchedHours = oldestMs >= 0 ? Math.round((Math.max(0, oldestMs) / HOUR_MS) * 10) / 10 : null;

@@ -156,6 +156,9 @@ describe('Missed calls summary strip and standard row', () => {
       inChatWaitingForUs: 1, // p4: they wrote last
       messagedNoReplyOver24h: 0,
     });
+    // The exclusive stages: one per person, adding up to the people (23 Dec 2026).
+    expect(s.today.stages).toEqual({ reached: 2, waiting: 1, noReply24h: 0, triedNoAnswer: 1, notTouched: 4 }); // reached = p1 (call) + p4 (WhatsApp)
+    expect(s.yesterday.stages).toEqual({ reached: 2, waiting: 0, noReply24h: 1, triedNoAnswer: 0, notTouched: 1 });
     // The longest wait: p9 rang 00:00 IST, 15.5 hours before NOW.
     expect(s.today.oldestUntouchedHours).toBe(15.5);
     expect(s.yesterday).toMatchObject({
@@ -184,6 +187,8 @@ describe('Missed calls summary strip and standard row', () => {
     expect(m.today.people).toBe(6); // only the numbers nobody holds
     const c = await telephony.missedCallSummary(actor(ceo), NOW);
     expect(c.today.people).toBe(8);
+    // In every scope and on both days the five stages add up to the people.
+    for (const r of [a, b, m, c]) for (const day of [r.today, r.yesterday]) expect((Object.values(day.stages) as number[]).reduce((x, y) => x + y, 0)).toBe(day.people);
   });
 
   it('HTTP: team lead, manager and CEO may read it, a call agent may not (like the missed-calls list), and it carries no phone number', async () => {
@@ -255,5 +260,41 @@ describe('Missed calls summary strip and standard row', () => {
     const row = list.body.rows.find((r: { detail: { chat: { id: string } | null } | null }) => r.detail?.chat?.id === c2.id);
     expect(row?.detail.chat.lastLine).toMatchObject({ from: 'agent', text: 'see you tomorrow' });
     expect(row?.count).toBe(2);
+  });
+  it('stages: a person who was both called and messaged is counted once, in the highest stage, and the stages always add up to the people', async () => {
+    const sum = (d: { stages: object }) => (Object.values(d.stages) as number[]).reduce((x, y) => x + y, 0);
+    const base = (await telephony.missedCallSummary(actor(ceo), NOW)).today;
+    expect(sum(base)).toBe(base.people);
+    // A: we wrote an hour ago (no reply yet) AND we called and they answered -> ONE person, in "reached" (not in waiting).
+    const a = newTen();
+    await ring(a, null, '2031-03-12T05:00:00Z');
+    const ca = await chat(a, null);
+    await msg(ca.id, 'out', '2031-03-12T09:00:00Z', { sentByStaffId: agentA.id });
+    await call({ staffId: agentA.id, direction: 'outbound', answered: true, startedAt: z('2031-03-12T09:30:00Z'), ...sealed(a) });
+    // B: we rang (nobody picked up) AND we wrote an hour ago (no reply) -> "waiting" (a message beats an unanswered call).
+    const b = newTen();
+    await ring(b, null, '2031-03-12T05:00:00Z');
+    const cb = await chat(b, null);
+    await msg(cb.id, 'out', '2031-03-12T09:00:00Z', { sentByStaffId: agentA.id });
+    await call({ staffId: agentA.id, direction: 'outbound', answered: false, providerStatus: 'no_answer', startedAt: z('2031-03-12T08:00:00Z'), ...sealed(b) });
+    // C: we rang twice, nobody picked up, no message -> "tried, no answer".
+    const c = newTen();
+    await ring(c, null, '2031-03-12T05:00:00Z');
+    await call({ staffId: agentA.id, direction: 'outbound', answered: false, providerStatus: 'no_answer', startedAt: z('2031-03-12T06:00:00Z'), ...sealed(c) });
+    await call({ staffId: agentA.id, direction: 'outbound', answered: false, providerStatus: 'no_answer', startedAt: z('2031-03-12T07:00:00Z'), ...sealed(c) });
+    const after = (await telephony.missedCallSummary(actor(ceo), NOW)).today;
+    expect(after.people).toBe(base.people + 3);
+    expect(sum(after)).toBe(after.people);
+    expect(after.stages.reached).toBe(base.stages.reached + 1);
+    expect(after.stages.waiting).toBe(base.stages.waiting + 1);
+    expect(after.stages.triedNoAnswer).toBe(base.stages.triedNoAnswer + 1);
+    expect(after.stages.notTouched).toBe(base.stages.notTouched);
+    expect(after.stages.noReply24h).toBe(base.stages.noReply24h);
+    // The older fields keep their meaning and still overlap: A counts in reachedByCall AND waitingForReply, B in waitingForReply AND triedNoAnswer.
+    expect(after.reachedByCall).toBe(base.reachedByCall + 1);
+    expect(after.waitingForReply).toBe(base.waitingForReply + 2); // A and B
+    expect(after.triedNoAnswer).toBe(base.triedNoAnswer + 2); // B and C
+    // Nothing in the answer is a phone number.
+    expect(JSON.stringify(after)).not.toMatch(/\d{10}/);
   });
 });

@@ -21,13 +21,14 @@ const day = (over: Partial<MissedSummary['today']>): MissedSummary['today'] => (
   inChatWaitingForUs: 0,
   messagedNoReplyOver24h: 0,
   oldestUntouchedHours: null,
+  stages: { reached: 0, waiting: 0, noReply24h: 0, triedNoAnswer: 0, notTouched: 0 },
   ...over,
 });
 const summary: MissedSummary = {
   now: NOW.toISOString(),
   officeHours: 'Mon–Sat, 9 AM–7 PM',
-  today: day({ people: 8, inOfficeHours: 5, outsideOfficeHours: 3, reachedByCall: 1, reachedByWhatsApp: 1, waitingForReply: 1, triedNoAnswer: 1, notTouchedYet: 4, inChatWaitingForUs: 1, oldestUntouchedHours: 15.5 }),
-  yesterday: day({ day: '2026-12-21', people: 4, inOfficeHours: 3, outsideOfficeHours: 1, reachedByCall: 2, messagedNoReplyOver24h: 1, notTouchedYet: 1, oldestUntouchedHours: 20 }),
+  today: day({ people: 8, inOfficeHours: 5, outsideOfficeHours: 3, reachedByCall: 1, reachedByWhatsApp: 1, waitingForReply: 1, triedNoAnswer: 1, notTouchedYet: 4, inChatWaitingForUs: 1, oldestUntouchedHours: 15.5, stages: { reached: 2, waiting: 1, noReply24h: 0, triedNoAnswer: 1, notTouched: 4 } }),
+  yesterday: day({ day: '2026-12-21', people: 4, inOfficeHours: 3, outsideOfficeHours: 1, reachedByCall: 2, messagedNoReplyOver24h: 1, notTouchedYet: 1, oldestUntouchedHours: 20, stages: { reached: 2, waiting: 0, noReply24h: 1, triedNoAnswer: 0, notTouched: 1 } }),
 };
 
 const detail: MissedRowDetail = {
@@ -74,24 +75,23 @@ const list = {
 };
 
 describe('Missed calls board: summary strip and standard row', () => {
-  it('the strip shows Today and Yesterday, one row per measure, with the oldest untouched in hours', async () => {
+  it('the summary shows Today and Yesterday as two cards: the big number, the five stages and the "Needs us now" box', async () => {
     mockApi({ 'GET /telephony/missed-calls/summary': summary, 'GET /telephony/missed-calls': list, 'GET /messages/health': { sent: 0, failed: 0 } });
     signInAs('team_lead');
     renderScreen(<MissedCallsBoard now={NOW} />, path);
     const strip = await screen.findByTestId('missed-summary');
-    expect(await within(strip).findByText('Today')).toBeInTheDocument();
-    expect(within(strip).getByText('Yesterday')).toBeInTheDocument();
-    const cells = (key: string) => within(screen.getByTestId(`strip-${key}`)).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells('people')).toEqual(['8', '4']);
-    expect(cells('inOffice')).toEqual(['5', '3']);
-    expect(cells('outOffice')).toEqual(['3', '1']);
-    expect(cells('byCall')).toEqual(['1', '2']);
-    expect(cells('byWa')).toEqual(['1', '0']);
-    expect(cells('waiting')).toEqual(['1', '0']);
-    expect(cells('tried')).toEqual(['1', '0']);
-    expect(cells('untouched')).toEqual(['4', '1']);
-    expect(cells('inChat')).toEqual(['1', '0']);
-    expect(cells('oldest')).toEqual(['15.5 h', '20 h']);
+    const today = await within(strip).findByTestId('strip-card-today');
+    const yesterday = within(strip).getByTestId('strip-card-yesterday');
+    expect(within(today).getByText('Today')).toBeInTheDocument();
+    expect(within(yesterday).getByText('Yesterday')).toBeInTheDocument();
+    expect(within(today).getByTestId('strip-people')).toHaveTextContent('8');
+    expect(within(yesterday).getByTestId('strip-people')).toHaveTextContent('4');
+    expect(within(today).getByTestId('strip-office')).toHaveTextContent('5 in office hours (Mon–Sat, 9 AM–7 PM), 3 outside');
+    expect(within(today).getByTestId('strip-stage-notTouched')).toHaveTextContent('4');
+    expect(within(today).getByTestId('strip-untouched')).toHaveTextContent('Not touched yet4');
+    expect(within(today).getByTestId('strip-inChat')).toHaveTextContent('1');
+    expect(within(today).getByTestId('strip-oldest')).toHaveTextContent('15.5 h');
+    expect(within(yesterday).getByTestId('strip-oldest')).toHaveTextContent('20 h');
     expect(strip.textContent).not.toMatch(/₹|\+91|\d{10}/);
   });
 
