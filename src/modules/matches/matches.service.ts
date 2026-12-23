@@ -17,6 +17,7 @@ import {
   POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
 import { PayGateService } from '../pay-gates/pay-gate.service';
+import { BusinessPaymentView, loadBusinessPayments } from './matches-business-payment';
 import { SeekerPayState, payGateView } from '../../common/money/pay-gates';
 
 /** Who may open the Matches tab (owner, 19 Dec 2026: "you take the decision"). Finance, HR and the Quality Auditor do not. */
@@ -106,7 +107,8 @@ export class MatchesService {
       .filter((r) => !this.wantsReady(q) || r.readiness.key === 'ready')
       .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - b.relatedCount - (a.fitCount - a.relatedCount)
         || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
-    return this.paged(filtered, q);
+    const page = this.paged(filtered, q);
+    return { ...page, rows: await this.withBusinessPayment(actor, page.rows, vacancies) };
   }
 
   /**
@@ -321,13 +323,26 @@ export class MatchesService {
     };
     const pagedJobs = this.paged(jobs, q);
     await this.withContact(actor, { people: pagedJobs.rows.flatMap((j) => j.people) });
+    const rows = await this.withBusinessPayment(actor, pagedJobs.rows, vacancies);
     return {
       updatedAt: now,
       perJob,
       summary,
       ...pagedJobs,
+      rows,
       noneFit: noneFit.slice(0, NONE_FIT_LIST),
     };
+  }
+
+  /**
+   * Business payment on top of each job (owner, 23 Dec 2026): paid or not, how many payments, and each of the business's
+   * vacancies with its own state. ONE batch for the page, whatever the number of jobs (matches-business-payment.ts).
+   */
+  private async withBusinessPayment<R extends { id: string; business: { id: string } }>(actor: JwtPayload, rows: R[], vacancies: Vacancy[]): Promise<Array<R & { businessPayment: BusinessPaymentView | null }>> {
+    const byBusiness = new Map(vacancies.map((v) => [v.business.id, { id: v.business.id, firstHirePaidAt: v.business.firstHirePaidAt ?? null, firstHirePlan: v.business.firstHirePlan ?? null }]));
+    const wanted = [...new Set(rows.map((r) => r.business.id))].flatMap((id) => byBusiness.get(id) ?? []);
+    const pay = await loadBusinessPayments(this.prisma, actor.role, wanted, rows.map((r) => r.id));
+    return rows.map((r) => ({ ...r, businessPayment: pay.get(r.business.id) ?? null }));
   }
 
   // ----- loading -----
