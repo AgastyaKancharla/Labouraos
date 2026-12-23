@@ -170,6 +170,43 @@ describe('Call tab (dial pad, recent calls, team)', () => {
       expect(theirs.body[0]).toMatchObject({ kind: 'missed' });
     });
 
+    it('23 Dec: 120 open missed people (many tasks each) are ALL reachable, one row per person, newest first, in pages; true total; others\' not shown', async () => {
+      const owner = await makeStaff('call_agent');
+      const other = await makeStaff('call_agent');
+      const base = Date.now() - 3_600_000;
+      const phones = Array.from({ length: 120 }, (_, i) => `+9170${stamp.slice(-4)}${String(i).padStart(4, '0')}`);
+      const rows = [];
+      let k = 0;
+      for (let i = 0; i < phones.length; i += 1) {
+        for (let j = 0; j < 3; j += 1) {
+          rows.push({ callId: `ct-${stamp}-bulk-${k += 1}`, phone: phones[i], status: 'assigned', assignedToStaffId: owner.id, assignedAt: new Date(), createdAt: new Date(base + i * 1000 + j) });
+        }
+      }
+      rows.push({ callId: `ct-${stamp}-bulk-done`, phone: newPhone(), status: 'completed', assignedToStaffId: owner.id, assignedAt: new Date(), createdAt: new Date(base) });
+      rows.push({ callId: `ct-${stamp}-bulk-other`, phone: newPhone(), status: 'assigned', assignedToStaffId: other.id, assignedAt: new Date(), createdAt: new Date(base) });
+      await prisma.callbackTask.createMany({ data: rows });
+      const page1 = await api().get('/call-tab/missed?offset=0&limit=50').set('Authorization', bearer(owner)).expect(200);
+      expect(page1.body.total).toBe(120);
+      expect(page1.body.rows).toHaveLength(50);
+      expect(page1.body.hasMore).toBe(true);
+      const page2 = await api().get('/call-tab/missed?offset=50&limit=50').set('Authorization', bearer(owner)).expect(200);
+      const page3 = await api().get('/call-tab/missed?offset=100&limit=50').set('Authorization', bearer(owner)).expect(200);
+      expect(page3.body.rows).toHaveLength(20);
+      expect(page3.body.hasMore).toBe(false);
+      const all = [...page1.body.rows, ...page2.body.rows, ...page3.body.rows] as { id: string; at: string }[];
+      expect(new Set(all.map((r) => r.id)).size).toBe(120);
+      const times = all.map((r) => Date.parse(r.at));
+      expect([...times].sort((a, b) => b - a)).toEqual(times);
+      expect(noTenDigits(all)).not.toMatch(/\d{10}/);
+      // the plain log still answers (first page of missed) and another agent sees only theirs
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(owner)).expect(200);
+      expect(log.body.filter((r: { kind: string }) => r.kind === 'missed')).toHaveLength(50);
+      const none = await api().get('/call-tab/recent?missed=none').set('Authorization', bearer(owner)).expect(200);
+      expect(none.body.filter((r: { kind: string }) => r.kind === 'missed')).toHaveLength(0);
+      const theirs = await api().get('/call-tab/missed').set('Authorization', bearer(other)).expect(200);
+      expect(theirs.body.total).toBe(1);
+    });
+
     it('answered incoming calls are "received"; an unanswered incoming record is not listed twice', async () => {
       await prisma.callRecord.create({
         data: { code: `CT-IN-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in1`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, agentOutcome: 'other', durationSec: 15, startedAt: new Date(), dialledPhoneLast4: '0878', dialledPhoneEncrypted: null },
