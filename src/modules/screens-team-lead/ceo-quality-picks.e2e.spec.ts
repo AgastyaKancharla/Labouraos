@@ -55,12 +55,12 @@ describe('CEO weekly quality picks', () => {
     seekerIds.push(row.id);
     return row.id;
   }
-  async function call(staff: Person, o: { durationSec?: number; outcome?: string; at?: Date; recorded?: boolean; answered?: boolean; subjectId?: string } = {}) {
+  async function call(staff: Person, o: { durationSec?: number; outcome?: string; at?: Date; recorded?: boolean; answered?: boolean; subjectId?: string; direction?: string } = {}) {
     n += 1;
     const at = o.at ?? shared.at;
     const row = await prisma.callRecord.create({
       data: {
-        code: `CR-CP-${stamp}-${n}`, provider: 'mock', providerCallId: `cp-${stamp}-${n}`, staffId: staff.id, direction: 'outbound', providerStatus: 'completed',
+        code: `CR-CP-${stamp}-${n}`, provider: 'mock', providerCallId: `cp-${stamp}-${n}`, staffId: staff.id, direction: o.direction ?? 'outbound', providerStatus: 'completed',
         answered: o.answered ?? true, durationSec: o.durationSec ?? 120, subjectType: 'job_seeker', subjectId: o.subjectId ?? (await seeker()),
         agentOutcome: o.outcome ?? null,
         recordingStoragePath: o.recorded === false ? null : `recordings/cp-${stamp}-${n}.mp3`, createdAt: at, startedAt: at,
@@ -172,5 +172,18 @@ describe('CEO weekly quality picks', () => {
     expect(after.picks.find((x: { callId: string }) => x.callId === target.callId).scored).toBe(true);
     const own = await call(ceo);
     expect((await post(ceo, `/ceo/quality/calls/${own.id}/audit`, { answers: allYes() })).status).toBe(403);
+  });
+
+  it('outgoing and incoming answered calls with a recording are picked alike; an incoming one without a recording is not', async () => {
+    const inc = await make('call_agent', 'CAINCP', lead.id);
+    const a = await call(inc, { direction: 'inbound', durationSec: 150 });
+    const b = await call(inc, { direction: 'inbound', durationSec: 140 });
+    const c = await call(inc, { direction: 'outbound', durationSec: 10 });
+    const unrecorded = await call(inc, { direction: 'inbound', durationSec: 300, recorded: false });
+    const res = await get(ceo, `/ceo/quality/picks/${inc.id}`);
+    const ids = res.body.agents[0].picks.map((p: { callId: string }) => p.callId);
+    expect(ids).toEqual(expect.arrayContaining([a.id, b.id, c.id]));
+    expect(ids).not.toContain(unrecorded.id);
+    expect(res.body.agents[0].available).toBe(3);
   });
 });

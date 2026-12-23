@@ -219,4 +219,41 @@ describe('Missed calls summary strip and standard row', () => {
     expect(paidRow.detail.payment).toBe('paid_499');
     expect(JSON.stringify(paidRow.detail)).not.toMatch(/₹|paise|amount/i);
   });
+
+  it('a missed caller who also wrote on WhatsApp: staff vs bot messages and number spellings (last 10 digits) in the strip and the row', async () => {
+    const ten = newTen();
+    const other = newTen();
+    // rang once as 91..., once as 0...: one person; their chat is saved as +91 and a second chat under the plain 10 digits.
+    await ring(ten, null, '2031-03-12T05:00:00Z');
+    await prisma.callbackTask.create({ data: { callId: `ms-${stamp}-sp${n}`, phone: `91${ten}`, status: 'pending', createdAt: z('2031-03-12T05:30:00Z') } });
+    const c1 = await chat(ten, null);
+    const c2 = await prisma.whatsAppConversation.create({ data: { phone: ten, lastMessageAt: z('2031-03-12T08:00:00Z') } });
+    convIds.push(c2.id);
+    // The bot wrote first, a person on staff answered, then THEY wrote last on the plain-digits chat: waiting for us.
+    await msg(c1.id, 'out', '2031-03-12T05:10:00Z', { kind: 'bot', sentByStaffId: null });
+    await msg(c1.id, 'out', '2031-03-12T06:00:00Z', { sentByStaffId: agentA.id });
+    await msg(c2.id, 'in', '2031-03-12T08:00:00Z', { body: 'I will come tomorrow' });
+    const base = (await telephony.missedCallSummary(actor(ceo), NOW)).today;
+    // Counted once, as one person, although they rang as two spellings and wrote on the other chat.
+    expect(base.reachedByWhatsApp).toBeGreaterThanOrEqual(2); // p4 and this person (staff wrote, they replied after)
+    await ring(other, null, '2031-03-12T05:00:00Z');
+    // The other person only got bot messages and wrote back: waiting for us too, never "reached" by a bot.
+    const c3 = await chat(other, null);
+    await msg(c3.id, 'out', '2031-03-12T05:10:00Z', { kind: 'bot', sentByStaffId: null });
+    await msg(c3.id, 'in', '2031-03-12T05:20:00Z');
+    const after = (await telephony.missedCallSummary(actor(ceo), NOW)).today;
+    expect(after.people).toBe(base.people + 1);
+    expect(after.inChatWaitingForUs).toBe(base.inChatWaitingForUs + 1);
+    expect(after.reachedByWhatsApp).toBe(base.reachedByWhatsApp); // the bot is not a touch
+    expect(after.notTouchedYet).toBe(base.notTouchedYet + 1);
+    // Our staff answers the first person on the plain-digits chat: no longer waiting for us.
+    const waitingNow = after.inChatWaitingForUs;
+    await msg(c2.id, 'out', '2031-03-12T09:00:00Z', { sentByStaffId: agentA.id, body: 'see you tomorrow' });
+    expect((await telephony.missedCallSummary(actor(ceo), NOW)).today.inChatWaitingForUs).toBe(waitingNow - 1);
+    // The row shows the newest chat line across both chats of the person: ours, from an agent.
+    const list = await request(app.getHttpServer()).get('/telephony/missed-calls?status=all&from=2031-03-12&to=2031-03-12').set('Authorization', bearer(ceo)).expect(200);
+    const row = list.body.rows.find((r: { detail: { chat: { id: string } | null } | null }) => r.detail?.chat?.id === c2.id);
+    expect(row?.detail.chat.lastLine).toMatchObject({ from: 'agent', text: 'see you tomorrow' });
+    expect(row?.count).toBe(2);
+  });
 });
