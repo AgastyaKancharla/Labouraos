@@ -8,6 +8,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
+import { hhmmTo12h } from '../../../lib/format/date';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import './matches.css';
 import { TodaysMatches } from './TodaysMatches';
@@ -199,7 +200,7 @@ export default function Matches() {
 }
 
 function shiftText(v: Pick<VacancyCard, 'shift' | 'shiftStartTime' | 'shiftEndTime'>) {
-  const times = v.shiftStartTime && v.shiftEndTime ? ` ${v.shiftStartTime}–${v.shiftEndTime}` : '';
+  const times = v.shiftStartTime && v.shiftEndTime ? ` ${hhmmTo12h(v.shiftStartTime)} – ${hhmmTo12h(v.shiftEndTime)}` : '';
   return v.shift ? `${v.shift} shift${times}` : times.trim() || null;
 }
 

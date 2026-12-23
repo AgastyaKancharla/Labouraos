@@ -45,7 +45,7 @@ whether tests pass.
    full address or the QR's raw text. This is a legal requirement, not a preference.
 4. **Every sensitive write is audit-logged** (see §7) with actor, timestamp,
    before-value and after-value.
-5. **All timestamps are stored in UTC.** Convert to IST (UTC+05:30) only for display.
+5. **All timestamps are stored in UTC.** Convert to IST (UTC+05:30) only for display. **Every time a person reads is a 12-hour clock with AM/PM in IST** (owner, 23 Dec 2026: "2:02 PM", "12:05 AM", "30 Oct 2:02 PM"; never "14:02"): web `formatTimeIST` / `formatDateTimeIST` / `hhmmTo12h` (`web/src/lib/format/date.ts`), server `formatClock12IST` / `to12h` (`src/common/time/clock12.ts`). Stored and API values (shift times, quiet hours, slots) stay "HH:MM" strings; only the text a person reads changes.
 6. **Never invent a business rule.** If a rule isn't written in §6 or in the
    current phase spec, stop and ask. Guessing a refund percentage is worse
    than not writing the code.

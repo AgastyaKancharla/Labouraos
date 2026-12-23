@@ -290,7 +290,7 @@ describe('Devices & logins', () => {
       'POST /staff/devices/d1/revoke': { ok: true },
     });
     render(<Devices />, '/ceo/team/devices');
-    expect(await screen.findByText('Today 09:31')).toBeInTheDocument();
+    expect(await screen.findByText('Today 9:31 AM')).toBeInTheDocument();
     expect(screen.getByText('Ravi Shankar → Deepa Nair')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: 'Remove Office PC 3' }));
@@ -861,7 +861,7 @@ describe('Audit, flags, privacy, system and notifications', () => {
     const api = mockApi({
       ...common,
       'GET /system/status/details': { status: 'degraded', timestamp: NOW.toISOString(), uptimeFormatted: '2d 3h', environment: 'production', version: '1.0.0', components: [{ name: 'Database', status: 'healthy', latencyMs: 4 }, { name: 'Redis', status: 'degraded', message: 'slow' }] },
-      'GET /ceo/system': { messages: { sent: 100, delivered: 97, failed: 3, byChannel: [], byTemplate: [] }, otps: { sent: 214, verified: 211 }, jobs: [{ key: 'followUp', label: 'Follow-up calls created', runsAt: '06:00', lastRunAt: null, result: null, runPath: '/jobs/follow-up/run' }], intervals: [] },
+      'GET /ceo/system': { messages: { sent: 100, delivered: 97, failed: 3, byChannel: [], byTemplate: [] }, otps: { sent: 214, verified: 211 }, jobs: [{ key: 'followUp', label: 'Follow-up calls created', runsAt: '6:00 AM', lastRunAt: null, result: null, runPath: '/jobs/follow-up/run' }], intervals: [] },
       'POST /jobs/follow-up/run': { ok: true },
     });
     render(<SystemScreen />, '/ceo/system');

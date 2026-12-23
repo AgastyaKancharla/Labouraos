@@ -91,7 +91,7 @@ describe('DataTable', () => {
     expect(screen.queryByRole('columnheader', { name: 'Raised' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Download/ }));
     expect(file).toContain('Business,Area,Amount,Raised');
-    expect(file).toContain('"05 Dec 2026, 00:14"');
+    expect(file).toContain('"05 Dec 2026, 12:14 AM"');
     click.mockRestore();
     vi.unstubAllGlobals();
     URL.createObjectURL = saved.create;

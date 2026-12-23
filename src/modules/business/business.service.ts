@@ -1420,7 +1420,7 @@ export class BusinessService {
   private assertOptionalTime(value: string | undefined, field: string) {
     if (!value?.trim()) return;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim())) {
-      throw new BadRequestException(`${field} must be HH:MM`);
+      throw new BadRequestException(`${field} must be a time of day, like 9:00 AM`);
     }
   }
 

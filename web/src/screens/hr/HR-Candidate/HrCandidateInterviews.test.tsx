@@ -45,7 +45,7 @@ describe('HR-Candidate interview rounds (India time, CEO as interviewer)', () =>
   it('shows the time in India time (12:30 UTC is 18:00) and names the CEO as the interviewer', async () => {
     open([row({})]);
     const table = await screen.findByRole('table', { name: 'Interview rounds' });
-    expect(await within(table).findByText('14 Dec 18:00')).toBeInTheDocument();
+    expect(await within(table).findByText('14 Dec 6:00 PM')).toBeInTheDocument();
     expect(within(table).getByText('Agastya')).toBeInTheDocument();
     expect(within(table).getByText('When (India time)')).toBeInTheDocument();
   });
@@ -53,7 +53,7 @@ describe('HR-Candidate interview rounds (India time, CEO as interviewer)', () =>
   it('shows the right day when UTC is still on the day before (20:00 UTC is 01:30 the next day)', async () => {
     open([row({ scheduledAt: '2026-12-14T20:00:00.000Z' })]);
     const table = await screen.findByRole('table', { name: 'Interview rounds' });
-    expect(await within(table).findByText('15 Dec 01:30')).toBeInTheDocument();
+    expect(await within(table).findByText('15 Dec 1:30 AM')).toBeInTheDocument();
   });
 
   it('offers the CEO in the interviewer list and sends 18:00 typed as 18:00 India time', async () => {

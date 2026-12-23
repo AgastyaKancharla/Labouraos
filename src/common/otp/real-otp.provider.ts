@@ -116,7 +116,7 @@ export class RealOtpProvider implements OtpProvider {
     // things the person just did are allowed in quiet hours).
     if (!isWithinTraiWindow(now) && !isPersonRequestedOtp(options?.purpose)) {
       throw new BadRequestException(
-        'TRAI compliance: Commercial/OTP messages cannot be transmitted outside 09:00–21:00 IST',
+        'TRAI compliance: Commercial/OTP messages cannot be transmitted outside 9:00 AM–9:00 PM IST',
       );
     }
 

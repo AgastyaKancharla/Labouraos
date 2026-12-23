@@ -83,10 +83,12 @@ export function dateRange(from: string, to: string): string {
 }
 
 const IST_OFFSET_MS = 330 * 60_000;
-/** "9:30" (24-hour, IST) from an ISO time. */
+/** "9:30 AM" (12-hour, IST) from an ISO time. */
 export function hhmmIst(iso: string | undefined): string {
   if (!iso) return '';
-  return new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
+  const ist = new Date(new Date(iso).getTime() + IST_OFFSET_MS);
+  const hour = ist.getUTCHours();
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${String(ist.getUTCMinutes()).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 /** Where a pending request is, or who decided it (CA14e "My requests" tags). */

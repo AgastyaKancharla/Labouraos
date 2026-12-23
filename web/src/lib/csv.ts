@@ -10,6 +10,7 @@
 import type { StaffRole } from '../auth/roles';
 import { sessionStore } from '../auth/session';
 import { api } from './api/client';
+import { clock12 } from './format/date';
 
 export function canExportLists(role: StaffRole | undefined): boolean {
   return role === 'ceo' || role === 'manager' || role === 'finance';
@@ -25,8 +26,8 @@ const ISO_UTC = /\b(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,9})?)?Z
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * Every UTC timestamp in a cell written as India time, "05 Dec 2026, 00:03", as on the screen and in
- * the PDFs. Downloads showed "2026-12-04T18:33:29.150Z" for a 00:03 IST login, a day early (Manager
+ * Every UTC timestamp in a cell written as India time, "05 Dec 2026, 12:03 AM", as on the screen and in
+ * the PDFs. Downloads showed "2026-12-04T18:33:29.150Z" for a 12:03 AM IST login, a day early (Manager
  * browser test B5, downloads check D6, 5 Dec); converting here covers every list's download at once.
  */
 export function istInCell(text: string): string {
@@ -35,7 +36,7 @@ export function istInCell(text: string): string {
     if (Number.isNaN(ms)) return iso;
     const d = new Date(ms + 330 * 60_000);
     const p = (n: number) => String(n).padStart(2, '0');
-    return `${p(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+    return `${p(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${clock12(d.getUTCHours(), d.getUTCMinutes())}`;
   });
 }
 
