@@ -1742,6 +1742,8 @@ model CallbackTask {
   completedAt         DateTime?
   /// 16 Dec 2026: when the "thank you for calling" WhatsApp message went for this missed call (missed_call_thanks / missed_call_closed); null = none sent. One per number per 12 hours.
   missedCallMessageAt DateTime?
+  /// 23 Dec 2026 (switch reach_rule): why it was closed by the reach rule (reached_call, reached_whatsapp, could_not_reach); null = closed the old way.
+  closedReason        String?
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 

@@ -32,6 +32,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { MissedCallAssigner } from './missed-call-assigner.service';
+import { ReachRuleService, byPriorityThenScore } from '../missed-call-rule/reach-rule.service';
 import { MissedCallInsight, buildStrip, triesSince } from './missed-call-insight';
 import { lastTen, missedDayWindows } from './missed-call-days';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
@@ -61,6 +62,8 @@ export class TelephonyService {
     @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
     // 21 Dec 2026: the outcome history; optional only for specs built by hand.
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
+    // 23 Dec 2026: the reach rule (open callers with score, bucket and priority); optional only for specs built by hand.
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
@@ -279,6 +282,57 @@ export class TelephonyService {
       truncated: all.length >= 2000,
       agents: agents.map((a) => ({ ...a, openItems: counts.get(a.id) ?? 0, onShift: onShift.includes(a.id) })),
     };
+  }
+
+  /**
+   * 23 Dec 2026 (reach rule, step 2): the open missed CALLERS, one row per person, with score, bucket and priority, best
+   * first. Scoped exactly like missedCallList (a Team Lead: their team's + nobody's; a Manager: their tree + nobody's;
+   * the CEO: all). Read-only and independent of the switch: it only reads, so the owner can look before turning the rule on.
+   * People are shown as their own state (open, tried, waiting) whatever the old list says; reached or closed people are not open.
+   */
+  async missedCallBacklog(actor: JwtPayload, now: Date = new Date()) {
+    if (!this.reach) return { now: now.toISOString(), rows: [], counts: { top: 0, normal: 0, low: 0 } };
+    let people: string[] | null = null;
+    if (actor.role === 'team_lead') people = [actor.sub, ...(await this.teamOf(actor.sub))];
+    else if (actor.role === 'manager') people = [actor.sub, ...(this.scope ? await this.scope.peopleUnder(actor.sub) : [])];
+    const open = await this.prisma.callbackTask.findMany({
+      where: {
+        status: { in: ['pending', 'assigned'] },
+        ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
+      },
+      select: { id: true, phone: true, createdAt: true, assignedToStaffId: true, assignedToStaff: { select: CALLBACK_STAFF_SELECT } },
+      orderBy: { createdAt: 'asc' },
+      take: 2000,
+    });
+    const views = await this.reach.viewPeople(open, now);
+    const holderOf = new Map<string, (typeof open)[number]['assignedToStaff']>();
+    for (const t of open) if (!holderOf.get(lastTen(t.phone)) && t.assignedToStaff) holderOf.set(lastTen(t.phone), t.assignedToStaff);
+    const rows = [...views.values()]
+      .filter((v) => v.state !== 'done' && v.state !== 'closed')
+      .sort(byPriorityThenScore)
+      .map((v) => ({
+        maskedPhone: shownNumber(v.ten),
+        rings: v.rings,
+        firstRangAt: v.firstRingAt?.toISOString() ?? null,
+        lastRangAt: v.lastRingAt?.toISOString() ?? null,
+        state: v.state,
+        tries: v.tries,
+        waitingSince: v.waitingSince?.toISOString() ?? null,
+        reopenAt: v.reopenAt?.toISOString() ?? null,
+        score: v.score,
+        bucket: v.bucket,
+        priority: v.effectivePriority,
+        arrivalPriority: v.priority,
+        kind: v.kind,
+        trade: v.trade,
+        wroteOnWhatsApp: v.wroteOnWhatsApp,
+        askedForCall: v.askedForCall,
+        inCallPile: v.inCallPile,
+        holder: holderOf.get(v.ten) ?? null,
+      }));
+    const counts = { top: 0, normal: 0, low: 0 };
+    for (const r of rows) counts[r.bucket] += 1;
+    return { now: now.toISOString(), rows, counts, truncated: open.length >= 2000 };
   }
 
   /**

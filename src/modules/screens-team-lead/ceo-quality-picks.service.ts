@@ -1,3 +1,4 @@
+import { isHoldingAccount } from '../missed-call-rule/holding-account';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -42,7 +43,8 @@ export class CeoQualityPicksService {
     const now = this.clock.now();
     const week = weekRange(raw ?? istDayKey(now));
     const { members } = await this.quality.scope(actor);
-    let agents = members.filter((m) => PICKED_ROLES.includes(m.role));
+    // CA-00005 holds all the chats and is not scored: no quality picks for it.
+    let agents = members.filter((m) => PICKED_ROLES.includes(m.role) && !isHoldingAccount(m));
     if (query.staffId) {
       agents = agents.filter((m) => m.id === query.staffId);
       if (!agents.length) throw new NotFoundException('Not a call agent or field agent');

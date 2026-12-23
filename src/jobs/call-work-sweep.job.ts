@@ -7,6 +7,7 @@ import { INTERVAL_JOB_MS } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
 import { MissedCallAssigner } from '../modules/telephony/missed-call-assigner.service';
 import { WorkHandoverService } from '../modules/follow-up/work-handover.service';
+import { ReachRuleService } from '../modules/missed-call-rule/reach-rule.service';
 import { MatchmakerChaseService } from '../modules/follow-up/matchmaker-chase.service';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
@@ -32,6 +33,8 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
     private readonly chases: MatchmakerChaseService,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
+    /** Switch reach_rule: closes the missed calls of people reached or not reachable (optional only for unit tests). */
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   getQueue(): Queue {
@@ -59,6 +62,8 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
   async process(now: Date = new Date()) {
     const leaves = await this.handover.sweepLeaves(now);
     const noShows = await this.handover.sweepNoShows(now);
+    // Before the hand-out, so a person reached by WhatsApp is closed and not given to an agent (switch reach_rule; off = nothing).
+    const reached = (await this.reach?.sweep(now)) ?? { reached: 0, couldNotReach: 0 };
     const missed = await this.missedCalls.sweep(now);
     const back = await this.handover.returnAfterLeave(now);
     // 12 Dec 2026: the matchmaker's result and fee chase tasks are made and closed here.
@@ -67,6 +72,8 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
       missedCallsAssigned: missed.assigned,
       missedCallsWaiting: missed.waiting,
       missedCallBells: missed.bells,
+      missedCallsReached: reached.reached,
+      missedCallsCouldNotReach: reached.couldNotReach,
       leaveAgents: leaves.agents,
       leaveItemsMoved: leaves.moved,
       noShowAgents: noShows.agents,

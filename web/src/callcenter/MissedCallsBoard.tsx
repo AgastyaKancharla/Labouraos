@@ -14,6 +14,7 @@ import { formatMobile } from '../lib/format/phone';
 import { ActionButton } from '../screens/ceo/_kit/actions';
 import { MessageHealthTile } from './MessageHealthTile';
 import { MissedSummaryStrip } from './MissedSummaryStrip';
+import { MissedBacklogPanel } from './MissedBacklogPanel';
 
 export type MissedState = 'nobody' | 'with_agent' | 'called_back';
 export type MissedStatusFilter = 'waiting' | MissedState | 'all';
@@ -185,6 +186,7 @@ export function MissedCallsBoard({ now, canAssign = true }: { now: Date; canAssi
     <div data-testid="missed-board">
       <MessageHealthTile />
       <MissedSummaryStrip />
+      <MissedBacklogPanel />
       <p className="ceo-sub" style={{ margin: '10px 0' }}>
         Someone rang the Laboura number and nobody picked up. Every number must be called back. Calling a number back once closes all its rings.
       </p>

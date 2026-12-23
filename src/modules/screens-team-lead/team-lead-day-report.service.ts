@@ -83,6 +83,8 @@ export class TeamLeadDayReportService {
         interviewsHeld: d?.interviewsHeld ?? 0,
         chatsIn5Percent: d?.chatsIn5Percent ?? null,
         missedCallsIn30Percent: d?.missedCallsIn30Percent ?? null,
+        missedPeopleReached: d?.missedPeopleReached ?? 0,
+        missedPeopleTotal: d?.missedPeopleTotal ?? 0,
         recordsCompletePercent: d?.recordsCompletePercent ?? null,
         stillOpen: { chatsWaiting: holding?.chatsWaiting ?? 0, missedCalls: holding?.missedCalls ?? 0, noOutcome: holding?.noOutcome ?? 0 },
       };

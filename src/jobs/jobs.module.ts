@@ -51,11 +51,12 @@ import { CustomerNotificationModule } from '../modules/customer-notification/cus
 import { SignupTrackerJob } from './signup-tracker.job';
 import { CallWorkSweepJob } from './call-work-sweep.job';
 import { TelephonyModule } from '../modules/telephony/telephony.module';
+import { MissedCallRuleModule } from '../modules/missed-call-rule/missed-call-rule.module';
 import { SignupTrackerModule } from '../modules/signup-tracker/signup-tracker.module';
 import { BusinessVerificationModule } from '../modules/business/business-verification.module';
 
 @Module({
-  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule, QualityFeedbackModule, HrReportsModule, FileBackupModule, BusinessVerificationModule, ContactOutcomeModule, InboxItemsModule],
+  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule, QualityFeedbackModule, HrReportsModule, FileBackupModule, BusinessVerificationModule, ContactOutcomeModule, InboxItemsModule, MissedCallRuleModule],
   controllers: [JobsController, JobRunNowController],
   providers: [NoPickupEvaluationJob, SweepMonitoringService, InterviewReplyJob, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, WorkerHeartbeatService, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, JobQueueLifecycle, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob, InboxProjectJob],
   exports: [NoPickupEvaluationJob, SweepMonitoringService, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob, InboxProjectJob],

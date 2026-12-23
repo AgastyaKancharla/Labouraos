@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CallRecord, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -13,6 +13,7 @@ import { isMatchmakerChaseKind } from '../follow-up/follow-up.constants';
 import { messagesBlocked } from './contact-block';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 /** Purposes whose call belongs to a follow-up task (retried the next day, Team Lead told after 3). */
 const FOLLOW_UP_PURPOSES = ['follow_up', 'check_in', 'refund_check', 'exit_call'];
@@ -58,6 +59,8 @@ export class CallFollowThroughService {
     private readonly messaging: MessagingService,
     private readonly reviewFlags: ReviewFlagService,
     private readonly live: LiveEventsService,
+    // 23 Dec 2026: switch reach_rule; optional only for specs built by hand (absent = the old behaviour).
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   async onStatusChanged(before: { answered: boolean } | null, call: CallRecord): Promise<void> {
@@ -117,6 +120,7 @@ export class CallFollowThroughService {
    * The agent called the person back (answered or not): his open missed calls
    * are done — the first try is recorded (target: within 30 minutes) and an
    * unanswered one carries on as an ordinary retry, with the 3-try limit.
+   * With the switch reach_rule on, only an ANSWERED call closes them (closeMissedCalls).
    */
   private async closeCalledBackMissedCalls(call: CallRecord): Promise<void> {
     const phone = await this.subjectPhone(call.subjectType!, call.subjectId!);
@@ -155,6 +159,18 @@ export class CallFollowThroughService {
       where: { status: { in: ['pending', 'assigned'] }, createdAt: created, firstAttemptAt: null, OR: or },
       data: { firstAttemptAt: at },
     });
+    // Switch reach_rule (owner, 23 Dec 2026): a missed call is done only when we REACHED the person. An unanswered try still
+    // stamped the first-try time above (scorecard metric 8, "called back within 30 minutes", reads it) but closes nothing.
+    // "Busy" and "switched off" said by the agent on a call the phone system saw as answered are not reached either.
+    if (this.switches && (await this.switches.isOn('reach_rule'))) {
+      const reached = call.answered && !(call.agentOutcome && NO_ANSWER_OUTCOMES.includes(call.agentOutcome));
+      if (!reached) return;
+      await this.prisma.callbackTask.updateMany({
+        where: { status: { in: ['pending', 'assigned'] }, createdAt: created, OR: or },
+        data: { status: 'completed', completedAt: ended, closedReason: 'reached_call' },
+      });
+      return;
+    }
     await this.prisma.callbackTask.updateMany({
       where: { status: { in: ['pending', 'assigned'] }, createdAt: created, OR: or },
       data: { status: 'completed', completedAt: ended },

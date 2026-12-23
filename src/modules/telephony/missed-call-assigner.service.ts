@@ -12,6 +12,8 @@ import { MORNING_SHARE_WAIT_MINUTES, morningShare } from '../whatsapp-inbox/lead
 import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { LiveEventsService } from '../../common/live/live-events.service';
+import { ReachRuleService } from '../missed-call-rule/reach-rule.service';
+import { isHoldingAccount } from '../missed-call-rule/holding-account';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
 export const MISSED_CALL_TL_BELL_MINUTES = 15;
@@ -72,6 +74,8 @@ export class MissedCallAssigner {
     private readonly notifications: NotificationService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly live?: LiveEventsService,
+    // 23 Dec 2026: the reach rule (switch reach_rule); optional only for specs built by hand.
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   /**
@@ -149,17 +153,33 @@ export class MissedCallAssigner {
 
   /** Gives every unassigned missed call to a call agent working now; with nobody working they wait. Returns how many were given out. */
   async assignWaiting(now: Date): Promise<number> {
-    const unassigned = await this.prisma.callbackTask.findMany({
+    let unassigned = await this.prisma.callbackTask.findMany({
       where: { status: 'pending', assignedToStaffId: null },
       orderBy: { createdAt: 'asc' },
       take: BATCH,
     });
     if (unassigned.length === 0) return 0;
+    // Switch reach_rule (default off = exactly the order above): the pile goes out by priority then score, people reached,
+    // closed or held by a live chat are skipped, and whoever first spoke to a person keeps them.
+    const reachOn = Boolean(this.reach && (await this.reach.isOn()));
+    let sticky = new Map<string, string>();
+    if (reachOn && this.reach) {
+      const ranked = await this.reach.rankPile(unassigned, now);
+      unassigned = ranked.ordered;
+      sticky = ranked.sticky;
+      if (unassigned.length === 0) return 0;
+    }
     // Owner, 20 Dec 2026 (replaces 17 Dec "with nobody logged in, still in turn to an active call agent"): only agents
     // working now; nobody working → the missed calls wait in the pile for the morning.
     const policy = await this.pricing.current();
     // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
-    const onShift = await withoutPendingOutcome(this.prisma, await workingCallAgents(this.prisma, now, policy, { ready: true }));
+    let onShift = await withoutPendingOutcome(this.prisma, await workingCallAgents(this.prisma, now, policy, { ready: true }));
+    // CA-00005 holds all the chats; it gets no missed-call hand-out while the reach rule is on.
+    if (reachOn && onShift.length > 0) {
+      const holding = await this.prisma.staff.findMany({ where: { id: { in: onShift } }, select: { id: true, code: true } });
+      const skip = new Set(holding.filter((h) => isHoldingAccount(h)).map((h) => h.id));
+      onShift = onShift.filter((id) => !skip.has(id));
+    }
     if (onShift.length === 0) return 0;
     // The morning share-out: until the company shift start + 45 minutes, each agent takes at most his share.
     const morning = now.getTime() < shiftStartOn(now, shiftFor(null, policy)).getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
@@ -195,6 +215,8 @@ export class MissedCallAssigner {
         });
         if (sibling?.assignedToStaffId) pick = { staffId: sibling.assignedToStaffId, reason: 'same_caller' };
       }
+      const keeper = sticky.get(task.id);
+      if (!pick && keeper && onShift.includes(keeper)) pick = { staffId: keeper, reason: 'same_caller' };
       if (!pick && caller?.ownerStaffId && onShift.includes(caller.ownerStaffId)) {
         pick = { staffId: caller.ownerStaffId, reason: 'own_agent' };
       }

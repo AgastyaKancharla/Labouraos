@@ -116,6 +116,22 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'reach_rule',
+    label: 'Missed call is done only when we reach the person',
+    description: 'On: one person is one row however many times they rang. A missed call closes only when they pick up our call back, or reply on WhatsApp after a message from our staff (bot and automatic messages never count). An unanswered try stays "Tried, no answer"; a staff message with no reply is "Waiting for their reply" and comes back after 24 hours (9 AM next working day if that is outside office hours); three tries over two days with no answer closes it as "Could not reach" until they ring again. The pile is handed out by priority and score. Off: today\'s way, where any call back closes the missed call.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'night_reply',
+    label: 'One reply at night',
+    description: 'On: when a person writes to us on WhatsApp outside office hours (Mon-Sat 9 AM-7 PM), they get ONE plain message that night saying our hours and that we will call back. Never a template, never more than one per person per night, never to someone who only rang. Off: no night reply.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));
