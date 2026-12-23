@@ -203,7 +203,7 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
 
   it('the Rs 99 receipt names the amount really paid', () => {
     const base = { paymentCode: 'PAY-1', type: 'activation', status: 'succeeded', confirmedAt: new Date() };
-    expect(renderReceiptPage({ ...base, amountPaise: 9900 })).toContain('Laboura registration · ₹99 · no GST added');
+    expect(renderReceiptPage({ ...base, amountPaise: 9900 })).toContain('Laboura registration · first payment ₹99 · no GST added');
     expect(renderReceiptPage({ ...base, amountPaise: 49900 })).toContain('Laboura registration · ₹499 · no GST added');
   });
 });
