@@ -239,7 +239,7 @@ describe('GraphStrip', () => {
     expect(screen.getByText('right now')).toBeInTheDocument();
     expect(screen.getByText('1 of 3')).toBeInTheDocument();
     expect(screen.getByText('All job seekers you can see.')).toBeInTheDocument();
-    expect(screen.getByText('As of 19:42.')).toBeInTheDocument();
+    expect(screen.getByText('As of 7:42 PM.')).toBeInTheDocument();
   });
 
   it('calls onDays from the 14 | 30 toggle', async () => {
