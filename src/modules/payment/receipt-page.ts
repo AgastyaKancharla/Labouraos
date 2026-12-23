@@ -49,6 +49,16 @@ const WHAT_LABEL: Record<string, string> = {
 };
 
 /**
+ * What the receipt says the money was for. The registration line follows the amount really paid: the Rs 499 as before, the Rs 99
+ * first payment, and the Rs 400 balance (owner, 22 Dec 2026), so a Rs 99 receipt never says Rs 499.
+ */
+export function whatFor(type: string, amountPaise: number): string {
+  if (type === 'activation_balance') return `Laboura registration · balance ${formatINR(amountPaise)} · no GST added`;
+  if (type === 'activation' && amountPaise !== 49900) return `Laboura registration · first payment ${formatINR(amountPaise)} · no GST added`;
+  return WHAT_LABEL[type] ?? 'Laboura payment';
+}
+
+/**
  * What the payer sees when the receipt link opens in a browser: a proper receipt (receipt number, date and
  * time, who paid, what for, how, Laboura's company details) with "Print or save as PDF" (the phone's own
  * print dialog saves the PDF). It shows "received" only for money confirmed in Laboura's bank.
@@ -59,7 +69,7 @@ export function renderReceiptPage(receipt: ReceiptInput): string {
   const when = receipt.confirmedAt
     ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(receipt.confirmedAt)
     : '';
-  const what = WHAT_LABEL[receipt.type] ?? 'Laboura payment';
+  const what = whatFor(receipt.type, receipt.amountPaise);
   const row = (label: string, valueHtml: string) => `<div class="row"><span>${escapeHtml(label)}</span>${valueHtml}</div>`;
   const rows: string[] = [
     row('Receipt no.', `<strong>${escapeHtml(receipt.paymentCode)}</strong>`),

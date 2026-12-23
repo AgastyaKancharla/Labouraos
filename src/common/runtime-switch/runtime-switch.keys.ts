@@ -116,6 +116,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'two_part_fee',
+    label: 'Job seeker fee in two parts (₹99 now, ₹400 later)',
+    description: 'On: the ₹499 is taken in two parts. ₹99 up front, and ₹400 later when the job is finalised, which the agent sends with the "₹400 balance" button. The 30 days start on the day the ₹99 is received and the ₹400 never restarts them. A refund gives back only what the person paid. Off: the ₹400 button is hidden and refused, and everything works as before.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

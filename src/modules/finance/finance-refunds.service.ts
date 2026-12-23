@@ -603,7 +603,7 @@ export class FinanceRefundsService {
             { ok: true, text: 'Raised by the system when the second payment arrived; Finance pays it back' },
           ]
         : [
-        { ok: Boolean(seeker.paymentReceivedAt), text: seeker.paymentReceivedAt ? `Paid ${this.rupees(policy.activationFeePaise)} on ${seeker.paymentReceivedAt.toISOString().slice(0, 10)}` : 'No registration payment found' },
+        { ok: Boolean(seeker.paymentReceivedAt), text: seeker.paymentReceivedAt ? `Paid ${this.rupees(amount)} on ${seeker.paymentReceivedAt.toISOString().slice(0, 10)}` : 'No registration payment found' },
         { ok: Boolean(ends && ends <= now), text: ends ? `${policy.jobSeekerGuaranteeDays} days ended on ${ends.toISOString().slice(0, 10)}` : 'Guarantee not started (ID check not passed)' },
         { ok: forfeiting === 0, text: forfeiting ? `${forfeiting} suitable offer${forfeiting === 1 ? '' : 's'} turned down or missed` : 'No suitable offer turned down' },
         { ok: hits.length < policy.maxHits && seeker.status !== 'deactivated', text: `Not deactivated (${hits.length} of ${policy.maxHits} hits)` },

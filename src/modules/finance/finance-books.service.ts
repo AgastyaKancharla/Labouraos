@@ -107,7 +107,7 @@ export class FinanceBooksService {
         where: {
           confirmedBy: 'gateway',
           status: { in: RECEIVED_STATUSES },
-          type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
+          type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
           confirmedAt: { gte: range.from, lte: range.to },
           ...(filters.search ? { OR: [{ code: contains(filters.search) }, { gatewayReference: contains(filters.search) }, { invoiceCode: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { business: { name: contains(filters.search) } }, { placement: { invoiceCode: contains(filters.search) } }] } : {}),
         },
@@ -234,7 +234,7 @@ export class FinanceBooksService {
       // S7 (5 Dec 2026): the business's ₹499 first hire and a guarantee added later.
       if (filters.type === 'first_hire_fee' && r.for?.type !== 'first_hire_fee') return false;
       if (filters.type === 'guarantee_upgrade' && r.for?.type !== 'guarantee_upgrade') return false;
-      if (filters.type === 'activation' && !['activation', 'reactivation'].includes(r.for?.type ?? '')) return false;
+      if (filters.type === 'activation' && !['activation', 'reactivation', 'activation_balance'].includes(r.for?.type ?? '')) return false;
       if (!filters.status) return true;
       if (filters.status === 'needs') return MONEY_IN_NEEDS_YOU.includes(r.status);
       if (filters.status === 'matched') return ['matched_auto', 'matched_finance', 'tds_recorded'].includes(r.status);
@@ -267,7 +267,7 @@ export class FinanceBooksService {
       ? await this.prisma.payment.findMany({
           where: {
             status: 'pending',
-            type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
+            type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
             // S1 (5 Dec 2026): a credit with a date only is matched to a request made any time that day.
             createdAt: { gte: since, lte: matchWindowEnd(credit) },
             OR: [{ amount: { gte: credit.amountPaise } }, { expectedAmountPaise: { gte: credit.amountPaise } }],
@@ -824,7 +824,7 @@ export class FinanceBooksService {
         ? Promise.resolve([])
         : this.prisma.payment.findMany({
             where: {
-              type: { in: ['activation', 'reactivation'] },
+              type: { in: ['activation', 'reactivation', 'activation_balance'] },
               status: { in: RECEIVED_STATUSES },
               OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }],
               ...(s ? { AND: [{ OR: [{ code: contains(s) }, { jobSeeker: { name: contains(s) } }, { jobSeeker: { code: contains(s) } }] }] } : {}),
@@ -972,7 +972,7 @@ export class FinanceBooksService {
         kind: 'receipt' as const,
         number: p.code,
         to: p.jobSeeker ? { code: p.jobSeeker.code, name: p.jobSeeker.name } : null,
-        forWhat: { type: 'activation', placementCode: null, placementId: null },
+        forWhat: { type: p.type === 'activation_balance' ? 'activation_balance' : 'activation', placementCode: null, placementId: null },
         feePaise: p.amount,
         gstPaise: 0,
         totalPaise: p.amount,

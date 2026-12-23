@@ -17,7 +17,7 @@ export const CA_PACK_MAX_INVOICES = 3000;
 export const CA_PACK_AUDIT_ACTION = 'finance.ca_pack_downloaded';
 export const CA_PACK_AUDIT_ENTITY = 'ca_pack';
 
-const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
+const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
 const REFUND_TYPES = ['refund', 'duplicate_refund'];
 const PAYOUT_TYPES = ['referral_payout'];
 const SAC_ON_INVOICE = '9985';
@@ -224,7 +224,7 @@ export class CaPackService {
       }),
     ]);
     const header = ['Date', 'Receipt / payment code', 'What', 'Party', 'Invoice number', 'Amount received (Rs)', 'Paid by', 'Confirmed by', 'Bank credit UTR', 'Bank credit date', 'Bank credit amount (Rs)', 'Bank payer name', 'Credit less payment (Rs)', 'TDS deducted by payer (Rs)', 'Match'];
-    const what = (type: string) => ({ activation: 'Registration fee', reactivation: 'Registration fee (again)', placement_fee: 'Placement fee', replacement_upgrade: 'Replacement salary difference', first_hire_fee: 'First hire (business)', guarantee_upgrade: 'First hire guarantee added', bypass_charge: 'No-bypass charge' })[type] ?? type;
+    const what = (type: string) => ({ activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee balance', placement_fee: 'Placement fee', replacement_upgrade: 'Replacement salary difference', first_hire_fee: 'First hire (business)', guarantee_upgrade: 'First hire guarantee added', bypass_charge: 'No-bypass charge' })[type] ?? type;
     type Row = { at: Date; cells: CsvValue[] };
     const lines: Row[] = payments.map((p) => {
       const at = p.confirmedAt ?? p.paidAt!;

@@ -154,7 +154,7 @@ export class FinanceTaxService {
       this.invoicesIn(month),
       this.bypassInvoicesIn(month),
       this.invoiceRefundsIn(month),
-      this.prisma.payment.count({ where: { type: { in: ['activation', 'reactivation'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] } }),
+      this.prisma.payment.count({ where: { type: { in: ['activation', 'reactivation', 'activation_balance'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] } }),
       this.prisma.tdsReceivable.findMany({
         where: { OR: [{ recordedAt: { gte: from, lte: to } }, { status: 'certificate_due', recordedAt: { lte: to } }] },
         select: { id: true, amountPaise: true, sectionNote: true, status: true, recordedAt: true, placement: { select: { code: true, invoiceCode: true, business: { select: { name: true } } } } },
@@ -314,7 +314,7 @@ export class FinanceTaxService {
     const { from, to } = monthBounds(month);
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
-        where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
+        where: { type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
         select: { code: true, type: true, amount: true, confirmedAt: true, confirmedBy: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
