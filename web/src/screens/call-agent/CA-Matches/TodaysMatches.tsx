@@ -10,6 +10,7 @@ import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { useNumberChoice } from '../../shared/NumberPicker';
 import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
@@ -36,6 +37,8 @@ export interface TodayPerson {
   fit: Fit;
   group?: MatchGroup;
   paid: boolean;
+  /** Switch pay_before_interview: null while it is off. */
+  payGate?: PayGate | null;
   idVerified?: boolean;
   bookable: boolean;
 }
@@ -185,14 +188,15 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
     `wants ${money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}`,
   ].filter(Boolean).join(' · ');
   // Not paid: the next step is a link, never a booking (owner, 19 and 20 Dec 2026).
-  const linkKind = !p.paid ? (p.readiness.key === 'consent_left' ? 'registration' : 'payment') : null;
+  const unpaidGate = payBlocked(p.payGate);
+  const linkKind = !p.paid || unpaidGate ? (p.readiness.key === 'consent_left' ? 'registration' : 'payment') : null;
   return (
     <li className={`mt-person${p.bookable ? ' mt-person--ready' : ''}`} data-testid="today-person">
       <span className="mt-person__rank">{rank}</span>
       <span className="mt-person__main">
         <span>
           <Link to={seekerLink}><b>{facts}</b></Link>{' '}
-          <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>{' '}
+          {unpaidGate ? <UnpaidChip gate={p.payGate} /> : <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>}{' '}
           <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>{' '}
           {!p.bookable && p.readiness.key !== 'ready' && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
@@ -205,6 +209,7 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
             <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
               ☎ Call
             </button>
+            {unpaidGate && <DisabledBook gate={p.payGate} />}
             {p.bookable && job.notFieldChecked ? (
               <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
             ) : p.bookable ? (
@@ -236,6 +241,7 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
           </>
         ) : (
           <>
+            {unpaidGate && <DisabledBook gate={p.payGate} />}
             {p.bookable && (
               <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
             )}

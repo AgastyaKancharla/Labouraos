@@ -16,10 +16,11 @@ import { FieldSellingController } from './field-selling.controller';
 import { FieldSellingService } from './field-selling.service';
 import { FieldSellingScreensService } from './field-selling-screens.service';
 
+import { PayGateModule } from '../pay-gates/pay-gate.module';
 @Module({
   imports: [
     PrismaModule, IdModule, AuditModule, ConsentModule, PricingModule, CallModule, JobSeekerModule,
-    MessageModule, ReviewFlagModule, TelephonyModule, VacancyModule, FieldVisitModule, LegalModule,
+    MessageModule, ReviewFlagModule, TelephonyModule, VacancyModule, FieldVisitModule, LegalModule, PayGateModule,
   ],
   controllers: [FieldSellingController],
   providers: [FieldSellingService, FieldSellingScreensService],

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -15,6 +15,8 @@ import {
   assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
   POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
+import { PayGateService } from '../pay-gates/pay-gate.service';
+import { SeekerPayState, payGateView } from '../../common/money/pay-gates';
 
 /** Who may open the Matches tab (owner, 19 Dec 2026: "you take the decision"). Finance, HR and the Quality Auditor do not. */
 export const MATCHES_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
@@ -40,7 +42,8 @@ const PER_JOB_DEFAULT = 3;
 const PER_JOB_MAX = 20;
 const NONE_FIT_LIST = 20;
 
-type Seeker = Omit<PreviewSeeker, 'trades'> & { code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
+/** payState is set only while the switch pay_before_interview is on (paid / unpaid words, never an amount). */
+type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
 type Vacancy = PreviewVacancy & {
   code: string;
   roleTitle: string | null;
@@ -70,7 +73,14 @@ export class MatchesService {
     private readonly scope: ReportingScopeService,
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
+    // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing changes.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
+
+  /** The booking rule of the tab, plus (switch on) the pay rule: an unpaid job seeker is listed but never bookable. */
+  private canBook(seeker: Seeker, base: boolean): boolean {
+    return base && seeker.payState !== 'unpaid';
+  }
 
   async vacancies(actor: JwtPayload, q: MatchesQuery) {
     const { seekers, vacancies, policy, now, resolver } = await this.load(actor, q);
@@ -86,7 +96,7 @@ export class MatchesService {
           fitCount: fits.length,
           relatedCount: fits.filter((f) => f.fit.tier === 'related').length,
           readyCount: fits.filter((f) => matchGroup(f.readiness, f.fit) === 'ready').length,
-          bookableCount: fits.filter((f) => bookable(f.readiness, vr, f.fit)).length,
+          bookableCount: fits.filter((f) => this.canBook(f.seeker, bookable(f.readiness, vr, f.fit))).length,
           /** Nobody at all: why, as counts. */
           nobody: fits.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
         };
@@ -129,7 +139,7 @@ export class MatchesService {
           fitCount: fits.length,
           relatedCount: fits.filter((f) => f.fit.tier === 'related').length,
           readyCount: fits.filter((f) => f.readiness === 'ready' && clean(f.fit)).length,
-          bookableCount: fits.filter((f) => bookable(sr, f.readiness, f.fit)).length,
+          bookableCount: fits.filter((f) => this.canBook(s, bookable(sr, f.readiness, f.fit))).length,
         };
       });
     const filtered = rows
@@ -152,7 +162,7 @@ export class MatchesService {
         fit,
         group: matchGroup(readiness, fit),
         paid: PAID_READINESS.includes(readiness),
-        bookable: bookable(readiness, vr, fit),
+        bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
       }))
       .sort(byGroup);
     return {
@@ -171,7 +181,7 @@ export class MatchesService {
     const sr = seekerReadiness(s);
     const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies, resolver), policy, now, resolver);
     const jobs = fits
-      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, group: matchGroup(sr, fit), bookable: bookable(sr, readiness, fit) }))
+      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, group: matchGroup(sr, fit), bookable: this.canBook(s, bookable(sr, readiness, fit)) }))
       .sort((a, b) => Number(b.bookable) - Number(a.bookable) || Number(!clean(a.fit)) - Number(!clean(b.fit))
         || Number(a.fit.rankLast) - Number(b.fit.rankLast) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
     return { jobSeeker: this.seekerCard(s, sr, now), total: jobs.length, jobs };
@@ -271,7 +281,7 @@ export class MatchesService {
           fit,
           group: matchGroup(readiness, fit),
           paid: PAID_READINESS.includes(readiness),
-          bookable: bookable(readiness, vr, fit),
+          bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
         }))
         .sort(byGroup);
       const card = this.vacancyCard(v, vr);
@@ -402,6 +412,11 @@ export class MatchesService {
         liveOffers: interviews.filter((i) => i.status === 'offered' || i.status === 'confirmed').length,
         rejectedByBusinessIds: [...interviews.filter((i) => i.result === 'not_selected').map((i) => i.businessId), ...placements.map((p) => p.businessId)],
       }));
+    // Switch pay_before_interview on: who has paid at least the first Rs 99 (one read for the whole list).
+    if (this.payGates && (await this.payGates.on())) {
+      const states = await this.payGates.states(seekers.map((x) => x.id));
+      for (const x of seekers) x.payState = states.get(x.id) ?? 'unpaid';
+    }
     // Full vacancies (every opening taken) are not shown.
     const taken = vacancyRows.length
       ? await this.prisma.placement.groupBy({
@@ -509,6 +524,8 @@ export class MatchesService {
       salaryPeriod: s.salaryPeriod,
       /** The ₹499 is in (bank-confirmed): active or paid-waiting-for-ID, as in guarantee-start.ts. */
       paid: s.status === 'active' || s.status === 'paid_waiting_id',
+      /** Switch pay_before_interview: the Unpaid chip and the reason on the disabled Book button (null while the switch is off). */
+      payGate: s.payState ? payGateView(true, s.payState) : null,
       idVerified: s.idVerified,
       readiness: readinessOf(readiness, SEEKER_LABEL),
       createdAt: s.createdAt,

@@ -94,3 +94,5 @@
 .mt-fit { display: grid; gap: 3px; margin-top: 3px; }
 .mt-ask { display: block; font-size: 13px; color: #1f4fd1; }
 .mt-nobody { display: block; font-size: 13px; color: #8a5a00; }
+.mt-paygate { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-end; max-width: 260px; }
+.mt-paygate .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
