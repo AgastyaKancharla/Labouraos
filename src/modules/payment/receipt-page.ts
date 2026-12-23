@@ -43,7 +43,6 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 const WHAT_LABEL: Record<string, string> = {
-  activation: 'Laboura registration · ₹499 · no GST added',
   first_hire_fee: 'Laboura first hire',
   guarantee_upgrade: 'Laboura guarantee for your first hire',
 };
@@ -59,7 +58,8 @@ export function renderReceiptPage(receipt: ReceiptInput): string {
   const when = receipt.confirmedAt
     ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(receipt.confirmedAt)
     : '';
-  const what = WHAT_LABEL[receipt.type] ?? 'Laboura payment';
+  // 23 Dec 2026: the registration receipt names the amount really paid (the Rs 99 first payment is not Rs 499).
+  const what = receipt.type === 'activation' ? `Laboura registration · ${formatINR(receipt.amountPaise)} · no GST added` : WHAT_LABEL[receipt.type] ?? 'Laboura payment';
   const row = (label: string, valueHtml: string) => `<div class="row"><span>${escapeHtml(label)}</span>${valueHtml}</div>`;
   const rows: string[] = [
     row('Receipt no.', `<strong>${escapeHtml(receipt.paymentCode)}</strong>`),

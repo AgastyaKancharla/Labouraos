@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { BadRequestException, ForbiddenException, HttpStatus, Injectable, Logger, NotFoundException, OnApplicationBootstrap, Optional } from '@nestjs/common';
@@ -526,6 +527,37 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
   /** M2: after a details change, no earlier link confirms the vacancy (earlier codes die with the round). */
   async revokeLiveConfirmations(vacancyId: string, now: Date = new Date()): Promise<void> {
     await this.publicLinks.revokeActive('vacancy_confirm', 'vacancy', vacancyId, now);
+  }
+
+  /**
+   * "Copy link" beside "Send confirmation link" (23 Dec 2026): the same 48-hour link, sent to nobody; the agent pastes the text in
+   * the contact person's chat. Same checks as sending; the link sent earlier keeps working; audited.
+   */
+  async copyLink(vacancyRef: string, actor: ConfirmationActor) {
+    const vacancy = await this.loadForConfirmation(vacancyRef);
+    if (vacancy.status !== 'awaiting_confirmation') {
+      throw new BadRequestException(`Only a vacancy awaiting confirmation can be sent a link (this one is ${vacancy.status})`);
+    }
+    const contact = this.contactOf(vacancy);
+    const linkPhone = await this.linkPhoneFor(vacancy, contact);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + LINK_VALID_HOURS * 60 * 60 * 1000);
+    const { token } = await this.publicLinks.create({
+      purpose: 'vacancy_confirm',
+      subjectType: 'vacancy',
+      subjectId: vacancy.id,
+      phone: linkPhone,
+      language: contact.language,
+      expiresAt,
+      createdByStaffId: actor.id,
+      metadata: { round: await this.currentRound(vacancy.id), issuedTo: 'copied' },
+    });
+    const link = publicPageLink('vacancyConfirm', token);
+    await this.auditService.log({
+      actorId: actor.id, action: 'vacancy.link_copied', entityType: 'vacancy', entityCode: vacancy.code,
+      after: { kind: 'vacancy_confirmation', expiresAt: expiresAt.toISOString() }, reason: 'Copy link to paste in the chat', city: vacancy.city,
+    });
+    return { link, text: renderTemplate('vacancy_confirm_link', { link, ...this.messageDetailsFor(vacancy) }), expiresAt };
   }
 
   /** Sends a 48-hour link so the contact person can confirm later; the vacancy stays awaiting confirmation. */

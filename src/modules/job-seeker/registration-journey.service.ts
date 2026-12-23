@@ -23,6 +23,10 @@ export interface JourneyLocked {
   paymentConfirmed: boolean;
   /** Refunded or banned: nothing is left to do on this link; the page says so (never why). */
   registrationClosed: boolean;
+  /** Only on the Rs 99 payment link: the amount of its payment step (so the opening page does not say Rs 499). */
+  firstPaymentPaise?: number;
+  /** True on a payment link an agent sent (the page says plainly that it is a payment link). */
+  paymentLink?: boolean;
   /** 3 Dec (bug 5 of 2 Dec): he agreed to older terms; the page says "updated terms" before the code. */
   termsUpdateDue: boolean;
   /** 7 Dec: which of the four steps are done, shown before the code. Nothing else about him. */
@@ -48,7 +52,7 @@ export class RegistrationJourneyService {
     @Optional() private readonly legal?: LegalDocumentService,
   ) {}
 
-  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean; selfieIdRequired?: boolean; amountPaise?: number } = {}): Promise<JourneyResponse> {
+  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean; selfieIdRequired?: boolean; amountPaise?: number; paymentLink?: boolean } = {}): Promise<JourneyResponse> {
     const paymentOnLink = options.paymentOnLink !== false;
     const selfieIdRequired = options.selfieIdRequired !== false;
     const seeker = await this.prisma.jobSeeker.findUnique({
@@ -82,6 +86,9 @@ export class RegistrationJourneyService {
         paymentOnLink: locked.paymentOnLink,
         selfieIdRequired: locked.selfieIdRequired,
         registered: locked.registered,
+        // 23 Dec 2026: only the Rs 99 link names its amount here (the opening page's "Pay Rs 99" step); no other link does.
+        ...(options.amountPaise ? { firstPaymentPaise: options.amountPaise } : {}),
+        ...(options.paymentLink ? { paymentLink: true } : {}),
       };
     }
     const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
@@ -97,6 +104,7 @@ export class RegistrationJourneyService {
         ? await ensurePayPageToken(this.prisma, latestPayment.id)
         : null,
       reconsent: legalStatus?.needsReconsent ? legalStatus : null,
+      ...(options.paymentLink ? { paymentLink: true } : {}),
     };
   }
 

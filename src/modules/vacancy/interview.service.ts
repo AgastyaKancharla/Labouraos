@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -1382,6 +1383,45 @@ export class InterviewService {
       linkExpiresAt: linkExpiresAt.toISOString(),
       nextAllowedAt: new Date(now.getTime() + windowMs).toISOString(),
     };
+  }
+
+  /**
+   * "Copy link" beside "Resend the result link" (23 Dec 2026): the same owner_result link, sent to nobody. Same scope and the same
+   * "still waiting / window open / not blocked" checks as the resend; no resend limit (nothing is sent); audited.
+   */
+  async copyOwnerResultLink(interviewId: string, actor: { id: string; role: string }, now: Date = this.clock.now()) {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { business: true, jobSeeker: true, vacancy: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    await this.assertCanResendResultLink(interview, actor);
+    if (interview.status !== 'confirmed' || interview.resultRecordedAt || interview.result) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_NOT_AWAITED', 'This interview is no longer waiting for the owner\'s result');
+    }
+    if (!interview.resultRequestSentAt) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_REQUEST_NOT_SENT', 'The result link goes to the owner when the interview time is over');
+    }
+    const policy = await this.pricingService.current();
+    const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000);
+    if (linkExpiresAt.getTime() <= now.getTime()) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_WINDOW_CLOSED', 'The owner\'s result window has closed; record the result with the owner instead');
+    }
+    if (await this.messagingService.messagingBlocked('business', interview.businessId, 'interview_result_request')) {
+      throw codedError(HttpStatus.CONFLICT, 'OWNER_MESSAGES_BLOCKED', 'The owner\'s number has a do-not-call or wrong-number block: no link was made');
+    }
+    const branch = interview.vacancy.branchId
+      ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
+      : null;
+    const contactPhone = branch?.contactPersonPhone ?? interview.business.phone;
+    const token = await this.consentLinks.createInterviewActionToken(interview.id, 'owner_result', contactPhone, linkExpiresAt);
+    const link = publicPageLink('interviewResult', token);
+    const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(interview.slotStartsAt);
+    await this.auditService.log({
+      actorId: actor.id, action: 'interview.result_link_copied', entityType: 'Interview', entityCode: interview.code, city: interview.business.city,
+      after: { linkExpiresAt: linkExpiresAt.toISOString() }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('interview_result_request', { link, interviewTime }), expiresAt: linkExpiresAt };
   }
 
   /** Who may act on this interview's result: call agents and the CEO any; a field agent his own; a Team Lead his team's; a Manager his tree's (else 404). */

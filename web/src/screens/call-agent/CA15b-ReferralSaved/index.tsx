@@ -1,4 +1,5 @@
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ButtonLink } from '../../../components/Button';
@@ -92,7 +93,10 @@ export default function ReferralSaved() {
         </ul>
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {status.data?.currentStep !== 'complete' && (
-            <SendLinkButtons label={t('reg.ref.resend')} run={sendTerms} onSent={afterSend} disabled={!referralId} />
+            <>
+              <SendLinkButtons label={t('reg.ref.resend')} run={sendTerms} onSent={afterSend} disabled={!referralId} />
+              <CopyLinkButton copyPath={`/referrals/${encodeURIComponent(referralId ?? '')}/terms-links/copy`} disabled={!referralId} testId="partner-copy-link" />
+            </>
           )}
           <ButtonLink to={home}>{t('reg.backHome')}</ButtonLink>
         </div>

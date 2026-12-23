@@ -74,6 +74,14 @@ export class FirstHireController {
     return this.firstHire.requestPayment(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
   }
 
+  /** "Copy link" beside the ₹499 send button (23 Dec 2026): same roles and checks as sending; sends nothing. */
+  @Post('businesses/:id/first-hire/payment-request/copy')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
+  @RequirePermission('business', 'read')
+  copyPaymentRequest(@Param('id') id: string, @Req() req: Req_) {
+    return this.firstHire.copyPaymentLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
   /** Finance or the CEO: the ₹499 was paid before the software asked (owner decision, 1 Dec). */
   @Post('businesses/:id/first-hire/paid-outside')
   @RequireRoles('finance', 'ceo')
@@ -90,5 +98,13 @@ export class FirstHireController {
   @RequirePermission('placement', 'read')
   requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
     return this.firstHire.requestUpgrade(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
+  }
+
+  /** "Copy link" beside the guarantee upgrade send button (23 Dec 2026): same roles and checks; sends nothing. */
+  @Post('placements/:id/guarantee-upgrade/copy')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
+  @RequirePermission('placement', 'read')
+  copyUpgrade(@Param('id') id: string, @Req() req: Req_) {
+    return this.firstHire.copyUpgradeLink(id, { id: req.user.sub, role: req.user.role });
   }
 }

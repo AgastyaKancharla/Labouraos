@@ -1,4 +1,5 @@
 import { SendLinkButtons, type SendChannel } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -752,7 +753,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                   <span className="sub">{t('vacProof.needCall')}</span>
                 </div>
                 <div className="reg-actions">
-                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
                 </div>
               </div>
             ) : !request ? (
@@ -760,7 +761,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                   {t('reg.vac.sendCode')}
                 </Button>
-                {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
               </div>
             ) : (
               <div className="sec">
@@ -788,7 +789,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                   )}
                 </div>
                 <div className="reg-actions">
-                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
                 </div>
               </div>
             )}

@@ -2,7 +2,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { ACTION } from '../../shared/StuckBox';
+import { ACTION, copyButtonFor } from '../../shared/StuckBox';
 import type { StuckListRow } from '../../shared/StuckList';
 import './lists.css';
 import { DoneMark, ListRow, RowAction, WaitingMark } from './parts';
@@ -58,7 +58,7 @@ export function HomeStuckRows({ rows }: { rows: StuckListRow[] | undefined }) {
               r.waitingForTeamLead ? (
                 <WaitingMark />
               ) : action ? (
-                <RowAction name={r.name} label={t(ACTION[action].label)} send={(channel) => ACTION[action].run(r.id, channel)} />
+                <RowAction name={r.name} label={t(ACTION[action].label)} send={(channel) => ACTION[action].run(r.id, channel)} copy={copyButtonFor(action, r.id, true)} />
               ) : null
             }
           />
