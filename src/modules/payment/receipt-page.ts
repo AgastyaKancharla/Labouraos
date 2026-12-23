@@ -1,3 +1,4 @@
+import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { formatINR } from '../../common/money/money';
 import { printButtonHtml } from '../../common/printable-page';
 
@@ -43,7 +44,6 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 const WHAT_LABEL: Record<string, string> = {
-  activation: 'Laboura registration · ₹499 · no GST added',
   first_hire_fee: 'Laboura first hire',
   guarantee_upgrade: 'Laboura guarantee for your first hire',
 };
@@ -54,7 +54,8 @@ const WHAT_LABEL: Record<string, string> = {
  */
 export function whatFor(type: string, amountPaise: number): string {
   if (type === 'activation_balance') return `Laboura registration · balance ${formatINR(amountPaise)} · no GST added`;
-  if (type === 'activation' && amountPaise !== 49900) return `Laboura registration · first payment ${formatINR(amountPaise)} · no GST added`;
+  if (type === 'activation' && amountPaise === FIRST_PAYMENT_PAISE) return `Laboura registration · first payment ${formatINR(amountPaise)} · no GST added`;
+  if (type === 'activation') return `Laboura registration · ${formatINR(amountPaise)} · no GST added`;
   return WHAT_LABEL[type] ?? 'Laboura payment';
 }
 
