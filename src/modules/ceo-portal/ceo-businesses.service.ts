@@ -1,3 +1,4 @@
+import { attachLastContact, contactKey, loadLastContact, type LastContact } from '../../common/last-contact/last-contact';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { loadTradeResolver, TradeResolver } from '../trade/related-trades';
 import { businessAreaFacets, businessAreaWhere } from '../area/area-filter';
@@ -49,6 +50,8 @@ export interface ListQuery {
   vacancyScope?: Prisma.VacancyWhereInput;
   /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
   phoneContains?: boolean;
+  /** Standard row (23 Dec 2026): whose chats the viewer may read in the "last chat" line; absent = every chat (CEO). */
+  chatPeople?: string[] | null;
 }
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
@@ -252,8 +255,9 @@ export class CeoBusinessesService {
     const withPlacements = all.filter((b) => b.placements.length > 0).length;
     const revisitBefore = new Date(now.getTime() - 30 * DAY_MS + 7 * DAY_MS);
     const agentNames = await this.staffNames(all.map((b) => b.accountAgentId));
+    const listed = await attachLastContact(this.prisma, rows, (r) => ({ type: 'business', id: r.id }), { chatPeople: q.chatPeople });
     return {
-      rows,
+      rows: listed,
       total,
       page: q.page.page,
       pageSize: q.page.pageSize,
@@ -762,8 +766,11 @@ export class CeoBusinessesService {
       select: { business: { select: { name: true } } },
     });
     const slowOwners = countBy(overdueResults, (i) => i.business.name);
+    // Standard row: the last call and chat line of the vacancy's business.
+    const contact = await loadLastContact(this.prisma, [...new Set(rows.map((r) => r.business.id))].map((id) => ({ type: 'business' as const, id })), { chatPeople: q.chatPeople });
+    const listedVacancies = rows.map((r) => ({ ...r, lastContact: contact.get(contactKey('business', r.business.id)) ?? null }));
     return {
-      rows,
+      rows: listedVacancies,
       total,
       page: q.page.page,
       pageSize: q.page.pageSize,
@@ -882,7 +889,7 @@ export class CeoBusinessesService {
 
   // ---------------------------------------------------------------- interviews
 
-  async interviews(range: DateRange, now: Date = new Date(), scope?: Prisma.InterviewWhereInput) {
+  async interviews(range: DateRange, now: Date = new Date(), scope?: Prisma.InterviewWhereInput, chatPeople?: string[] | null) {
     const scoped = (where: Prisma.InterviewWhereInput): Prisma.InterviewWhereInput => (scope ? { AND: [where, scope] } : where);
     const include = {
       jobSeeker: { select: { id: true, code: true, name: true } },
@@ -924,7 +931,11 @@ export class CeoBusinessesService {
     const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled', 'declined'] } }) });
     // 12 Dec 2026: resultDueAt is the next morning's chase time, so today's chase list is the ones whose chase falls today.
     const dueToday = resultsPending.filter((i) => i.resultDueAt >= todayStart && i.resultDueAt <= todayEnd).length;
+    // Standard row: the candidate's last call and chat line (words and times only).
+    const seekerIds = [...new Set([...inRange, ...resultsPending, ...mismatches, ...awaiting].map((i) => i.jobSeeker.id))];
+    const contacts = await loadLastContact(this.prisma, seekerIds.map((id) => ({ type: 'job_seeker' as const, id })), { chatPeople });
     const map = (i: (typeof inRange)[number]) => ({
+      lastContact: (contacts.get(contactKey('job_seeker', i.jobSeeker.id)) ?? null) as LastContact | null,
       id: i.id,
       code: i.code,
       slotStartsAt: i.slotStartsAt.toISOString(),

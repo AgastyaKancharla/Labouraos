@@ -15,6 +15,8 @@ import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } 
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
+import { contactSpans } from '../_kit/ContactLines';
+import { lastCallLine, lastChatLine, type LastContact } from '../../../lib/lastContact';
 import { hiringText, LocationLine, PanelFacts, type HiringTrade, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
@@ -44,6 +46,8 @@ interface Row {
   pincode?: string | null;
   city?: string | null;
   vacancyTrades?: HiringTrade[];
+  /** Standard row (23 Dec 2026): the last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 
 /** Live vacancies of a row; an older answer without them counts the open ones only. */
@@ -167,6 +171,7 @@ export default function BusinessesList() {
       lines: [
         <span key="h"><b>Hiring:</b> {hiring ?? 'nothing open'}</span>,
         v.count > 0 ? <span key="c" className="ceo-cell-sub">{[`${v.count} ${v.count === 1 ? 'vacancy' : 'vacancies'} · ${v.positions} ${v.positions === 1 ? 'position' : 'positions'}`, waiting].filter(Boolean).join(' · ')}</span> : null,
+        ...contactSpans(r.lastContact),
       ],
       foot: [`Agent: ${r.accountAgent ?? 'not assigned'}`, r.lastVisitAt ? `Last visit ${dateOrDash(r.lastVisitAt)}` : null, `${r.placements} ${r.placements === 1 ? 'placement' : 'placements'}`, ceo ? `${formatINR(r.feesPaidPaise)} paid` : null].filter(Boolean).join(' · '),
       action: assignAction(r),
@@ -178,6 +183,8 @@ export default function BusinessesList() {
             ['Hiring', hiringText(r.vacancyTrades, { all: true }) ?? 'Nothing open'],
             ['Vacancies', v.count > 0 ? [vacancyCountText(v), waiting].filter(Boolean).join(' · ') : '—'],
             ['Account agent', r.accountAgent ?? 'Not assigned'],
+            ['Last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
+            ['Last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Last visit', dateOrDash(r.lastVisitAt)],
             ['Placements', r.placements],
             ...(ceo ? [['Fees paid', formatINR(r.feesPaidPaise)] as [string, string]] : []),

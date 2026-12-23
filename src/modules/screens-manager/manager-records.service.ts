@@ -49,6 +49,8 @@ export interface ManagerListQuery {
   checks?: string;
   /** Job seekers: 'paid' puts the date range on the payment day. */
   dateField?: string;
+  /** Standard row: the staff whose chats the viewer may read (the section's people); absent = all. */
+  chatPeople?: string[] | null;
 }
 
 /**
@@ -103,7 +105,7 @@ export class ManagerRecordsService {
   // Job seekers ------------------------------------------------------------
 
   async jobSeekersIn(scope: Prisma.JobSeekerWhereInput, q: ManagerListQuery) {
-    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, areas: q.areas, scope, dateField: q.dateField });
+    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, areas: q.areas, scope, dateField: q.dateField, chatPeople: q.chatPeople });
     // Whether a refund is still being paid is a payment fact (5 Dec 2026): CEO and Finance only.
     dropInRows(answer, 'rows', ['refundBeingPaid']);
     return answer;
@@ -125,7 +127,7 @@ export class ManagerRecordsService {
   // Businesses, vacancies, interviews ---------------------------------------
 
   async businessListIn(businessScope: Prisma.BusinessWhereInput, q: ManagerListQuery) {
-    return this.businesses.listBusinesses({ range: q.range, page: q.page, search: q.search, status: q.status, agent: q.agent, area: q.area, areas: q.areas, type: q.type, businessScope });
+    return this.businesses.listBusinesses({ range: q.range, page: q.page, search: q.search, status: q.status, agent: q.agent, area: q.area, areas: q.areas, type: q.type, businessScope, chatPeople: q.chatPeople });
   }
 
   businessAreasIn(scope: Prisma.BusinessWhereInput) {
@@ -142,7 +144,7 @@ export class ManagerRecordsService {
 
   async vacanciesIn(vacancyScope: Prisma.VacancyWhereInput, q: ManagerListQuery) {
     // No status (or "all") means every vacancy, as on the Manager's list (the CEO service's own default is open).
-    return this.businesses.listVacancies({ range: q.range, page: q.page, search: q.search, status: q.status ?? 'all', trade: q.trade, area: q.area, age: q.age, vacancyScope });
+    return this.businesses.listVacancies({ range: q.range, page: q.page, search: q.search, status: q.status ?? 'all', trade: q.trade, area: q.area, age: q.age, vacancyScope, chatPeople: q.chatPeople });
   }
 
   async vacancyIn(scope: Prisma.VacancyWhereInput, id: string) {
@@ -150,8 +152,8 @@ export class ManagerRecordsService {
     return this.businesses.vacancyDetail(id);
   }
 
-  async interviewsIn(scope: Prisma.InterviewWhereInput, range: DateRange, now: Date) {
-    return this.businesses.interviews(range, now, scope);
+  async interviewsIn(scope: Prisma.InterviewWhereInput, range: DateRange, now: Date, chatPeople?: string[] | null) {
+    return this.businesses.interviews(range, now, scope, chatPeople);
   }
 
   // Placements -------------------------------------------------------------

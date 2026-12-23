@@ -94,3 +94,7 @@
 .mt-fit { display: grid; gap: 3px; margin-top: 3px; }
 .mt-ask { display: block; font-size: 13px; color: #1f4fd1; }
 .mt-nobody { display: block; font-size: 13px; color: #8a5a00; }
+
+/* Standard row (23 Dec 2026): last call and last chat lines under a person, stacked, wrapping at 375 px. */
+.mt-contact { display: grid; flex-basis: 100%; gap: 1px; font-size: 12.5px; min-width: 0; }
+.mt-contact__line { overflow-wrap: anywhere; }

@@ -5,6 +5,7 @@ import { parseAreas } from '../area/area-filter';
 import { callLaneOf, seesJobSeekerLists } from './call-lane-scope';
 import { agentOwnedWheres } from '../profile-stuck/profile-stuck.service';
 import { FieldPeopleService, ListGroup } from '../screens-field/field-people.service';
+import { attachLastContact } from '../../common/last-contact/last-contact';
 import { vacancyTrades } from '../ceo-portal/ceo-businesses.service';
 import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 
@@ -51,7 +52,13 @@ export class CallPeopleService {
     if (!seesJobSeekerLists(await callLaneOf(this.prisma, user.sub))) return page({ query: query.q ?? '', results: [] }, query);
     const owned = agentOwnedWheres(user.sub);
     const list = await this.people.jobSeekers({ sub: user.sub, role: user.role }, query.q, { viewer: 'call_agent', seekers: owned.seeker, take: CAP, areas: parseAreas(query.areas) });
-    return page(list, query);
+    return this.withLastContact(page(list, query), 'job_seeker', user.sub);
+  }
+
+  /** Standard row (23 Dec 2026): the last call and last chat line of the rows on this page; he reads chats that are his or nobody's. */
+  private async withLastContact<P extends { results: Array<{ id: string }> }>(answer: P, type: 'job_seeker' | 'business', staffId: string): Promise<P> {
+    const results = await attachLastContact(this.prisma, answer.results, (r) => ({ type, id: r.id }), { chatPeople: [staffId] });
+    return { ...answer, results };
   }
 
   /** The Area filter's choices for My job seekers: only his own people count (the lane rule of the list applies). */
@@ -78,7 +85,7 @@ export class CallPeopleService {
       : [];
     const byBusiness = new Map<string, typeof vacancies>();
     for (const v of vacancies) byBusiness.set(v.businessId!, [...(byBusiness.get(v.businessId!) ?? []), v]);
-    return page({ ...list, results: list.results.map((b) => ({ ...b, vacancyTrades: vacancyTrades(byBusiness.get(b.id) ?? []) })) }, query);
+    return this.withLastContact(page({ ...list, results: list.results.map((b) => ({ ...b, vacancyTrades: vacancyTrades(byBusiness.get(b.id) ?? []) })) }, query), 'business', user.sub);
   }
 
   async referrals(user: JwtPayload, query: ListQuery) {
