@@ -18,6 +18,7 @@ import {
   MinimumWagePolicy,
   MinimumWageZone,
 } from './minimum-wage';
+import { loadTradeResolver } from './related-trades';
 
 type GuaranteeFloorChange = {
   id: string;
@@ -353,6 +354,13 @@ export class TradeService {
     const normalizedName = normalizeTradeName(typedName);
     if (!normalizedName) return;
     const nameKey = tradeNameKey(normalizedName);
+    // Owner, 22 Dec 2026: another name for a listed trade ("security", "Account") is that trade. The record just saved
+    // takes the listed name, so no second trade is made.
+    const meant = (await loadTradeResolver(tx)).resolve(normalizedName);
+    if (tradeNameKey(meant) !== nameKey) {
+      await this.useListedName(tx, normalizedName, meant, typedByStaffId ?? 'system', subjectType, subjectId);
+      return;
+    }
     const listed = await tx.trade.findUnique({ where: { nameKey } });
     if (listed?.active) return;
 
@@ -381,6 +389,35 @@ export class TradeService {
       create: { tradeSuggestionId: suggestion.id, subjectType, subjectId },
       update: {},
     });
+  }
+
+  private async useListedName(
+    tx: Prisma.TransactionClient,
+    typedName: string,
+    listedName: string,
+    actorId: string,
+    subjectType: 'job_seeker' | 'vacancy',
+    subjectId: string,
+  ): Promise<void> {
+    if (subjectType === 'vacancy') {
+      const where = { id: subjectId, tradeSkill: { equals: typedName, mode: 'insensitive' as const } };
+      // The words typed are kept as the job title (when it has none), so everyone still reads "Sales Associate".
+      await tx.vacancy.updateMany({ where: { ...where, OR: [{ roleTitle: null }, { roleTitle: '' }] }, data: { roleTitle: typedName } });
+      await tx.vacancy.updateMany({ where, data: { tradeSkill: listedName } });
+      return;
+    }
+    // He already has the listed trade too: keep both rows (one trade per name), matching treats them as one.
+    const already = await tx.jobSeekerTrade.findFirst({
+      where: { jobSeekerId: subjectId, trade: { equals: listedName, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (already) return;
+    await tx.jobSeekerTrade.updateMany({
+      where: { jobSeekerId: subjectId, trade: { equals: typedName, mode: 'insensitive' } },
+      data: { trade: listedName },
+    });
+    const trade = await tx.trade.findUnique({ where: { nameKey: tradeNameKey(listedName) } });
+    if (trade) await this.auditTradeFloorChanges(actorId, await this.recalculatePrimaryFloors(tx, trade.name, trade.salaryMaxPaise, subjectId));
   }
 
   /** The monthly range a form gives a new trade, or null when the form has no salary. */
@@ -456,10 +493,12 @@ export class TradeService {
     tx: Prisma.TransactionClient,
     tradeName: string,
     salaryMaxPaise: number | null,
+    onlySeekerId?: string,
   ): Promise<GuaranteeFloorChange[]> {
     const policy = await this.pricingService.current();
     const seekers = await tx.jobSeeker.findMany({
       where: {
+        ...(onlySeekerId ? { id: onlySeekerId } : {}),
         paymentReceivedAt: null,
         trades: { some: { trade: { equals: tradeName, mode: 'insensitive' }, isPrimary: true } },
       },

@@ -179,4 +179,28 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument();
     });
   });
+
+  it('owner, 22 Dec 2026: related work and gaps come under their own heading with the question to ask, and are not bookable', async () => {
+    const fit = (over: Record<string, unknown>) => ({ why: ['Same work', 'Salary fits'], missing: [], salaryNearMiss: false, distanceKm: 2, tier: 'same', ask: [], farAway: false, salaryGap: false, ...over });
+    mockApi({
+      'GET /matches/today': emptyToday,
+      'GET /matches/vacancies': { page: 1, pageSize: 50, total: 2, rows: [{ ...vacancy, fitCount: 2, relatedCount: 1, readyCount: 0, bookableCount: 0 }, { ...vacancy, id: 'v2', code: 'VC-00009', fitCount: 0, relatedCount: 0, readyCount: 0, bookableCount: 0, nobody: ['Live too far 3', 'Want much more salary 1'] }] },
+      'GET /matches/vacancies/v1/job-seekers': {
+        vacancy, total: 2,
+        people: [
+          { ...seeker('s1', 'JS-00063', 'Hema', 'ready', 'Ready', 'Book interview'), group: 'related', bookable: false, fit: fit({ tier: 'related', why: ['Related work, ask first', 'Salary fits'], ask: ['Do you have experience caring for patients or elders?'] }) },
+          { ...seeker('s2', 'JS-00088', 'Yash', 'ready', 'Ready', 'Book interview'), group: 'short', bookable: false, fit: fit({ salaryGap: true, ask: ['Salary gap ₹1,000'] }) },
+        ],
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+    expect(await screen.findByText('1 related, ask first')).toBeInTheDocument();
+    expect(screen.getAllByTestId('match-card')[1]).toHaveTextContent('Nobody yet · Live too far 3 · Want much more salary 1');
+    fireEvent.click(screen.getByRole('button', { name: 'See people (2)' }));
+    expect(await screen.findByRole('region', { name: 'Related: ask first' })).toHaveTextContent('Ask: Do you have experience caring for patients or elders?');
+    expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Salary gap ₹1,000');
+    expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Ask the business to raise the pay');
+    expect(screen.queryByRole('button', { name: /Book/ })).toBeNull();
+  });
 });

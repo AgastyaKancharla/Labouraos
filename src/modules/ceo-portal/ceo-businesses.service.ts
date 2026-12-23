@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { loadTradeResolver, TradeResolver } from '../trade/related-trades';
 import { businessAreaFacets, businessAreaWhere } from '../area/area-filter';
 import { effectiveResultSource, RESULT_SOURCE_AGENT_CALL } from '../vacancy/interview-result-source';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
@@ -699,7 +700,8 @@ export class CeoBusinessesService {
         },
       }),
     ]);
-    const pool = await this.poolByTrade();
+    const trades = await loadTradeResolver(this.prisma);
+    const pool = await this.poolByTrade(trades);
     const filledRows = vacancies.length
       ? await this.prisma.placement.groupBy({ by: ['vacancyId'], where: { vacancyId: { in: vacancies.map((v) => v.id) }, ...FILLS_A_SEAT }, _count: { _all: true } })
       : [];
@@ -729,7 +731,7 @@ export class CeoBusinessesService {
       replacement: Boolean(v.replacementForPlacementId),
       openDays: daysSince(v.createdAt, now),
       // Active, paid job seekers in the same trade (the matching page narrows by distance, salary and shift).
-      matches: pool.get(v.tradeSkill.toLowerCase()) ?? 0,
+      matches: pool.get(trades.key(v.tradeSkill)) ?? 0,
       shown: shownBy.get(v.id) ?? 0,
       interviews: v._count.interviews,
       status: v.status,
@@ -781,13 +783,14 @@ export class CeoBusinessesService {
   }
 
   /** Job seekers in the pool (paid, active, not placed; inPool) by trade (lower-cased), any of their trades. */
-  async poolByTrade(): Promise<Map<string, number>> {
+  /** Paid, active job seekers per trade, keyed by the listed trade's name (same work counts as one). */
+  async poolByTrade(resolver: TradeResolver): Promise<Map<string, number>> {
     const trades = await this.prisma.jobSeekerTrade.findMany({
       where: { jobSeeker: { ...inPool(), anonymisedAt: null } },
       select: { trade: true },
     });
     const map = new Map<string, number>();
-    for (const t of trades) map.set(t.trade.toLowerCase(), (map.get(t.trade.toLowerCase()) ?? 0) + 1);
+    for (const t of trades) map.set(resolver.key(t.trade), (map.get(resolver.key(t.trade)) ?? 0) + 1);
     return map;
   }
 
@@ -807,7 +810,8 @@ export class CeoBusinessesService {
     });
     if (!v) throw new NotFoundException(`Vacancy '${id}' not found`);
     const filled = await this.prisma.placement.count({ where: { vacancyId: v.id, ...FILLS_A_SEAT } });
-    const pool = await this.poolByTrade();
+    const trades = await loadTradeResolver(this.prisma);
+    const pool = await this.poolByTrade(trades);
     const history = await this.prisma.statusHistory.findMany({
       where: { subjectType: 'vacancy', subjectId: v.id },
       orderBy: { changedAt: 'desc' },
@@ -865,7 +869,7 @@ export class CeoBusinessesService {
       openDays: daysSince(v.createdAt, now),
       createdAt: v.createdAt.toISOString(),
       tiles: {
-        matching: pool.get(v.tradeSkill.toLowerCase()) ?? 0,
+        matching: pool.get(trades.key(v.tradeSkill)) ?? 0,
         shown: new Set(v.candidateIntroductions.map((c) => c.jobSeekerId)).size,
         interviews: v.interviews.length,
         openDays: daysSince(v.createdAt, now),

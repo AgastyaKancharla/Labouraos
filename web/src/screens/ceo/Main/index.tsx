@@ -17,6 +17,7 @@ import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
 import { MiniTile } from '../_kit/MiniTile';
 import { CeoToday, useCeoToday } from './CeoToday';
+import { MatchingCard } from './MatchingCard';
 import { Scoreboard } from './Scoreboard';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
@@ -167,11 +168,11 @@ export default function CommandCenter() {
   const { session } = useAuth();
   const to = useScreenPath();
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
-  const { money, pipeline, verticals, insights, guarantee, firstInterview, health } = useCommandCenter(period);
+  const { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching } = useCommandCenter(period);
   // C-1: the "Today" row asks for two more things (HR today, complaints), shared with the CEO's bell, which now holds
   // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
-  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, today.hr, today.complaints];
+  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, matching, today.hr, today.complaints];
   const refreshAll = () => all.forEach((q) => void q.refetch());
   const refreshing = all.some((q) => q.isFetching);
 
@@ -212,6 +213,9 @@ export default function CommandCenter() {
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />
+
+      {/* Matching (owner, 22 Dec 2026) ------------------------------------ */}
+      <MatchingCard query={matching} />
 
       {/* Money ------------------------------------------------------------ */}
       <section className="lb-section" aria-labelledby="cc-money">

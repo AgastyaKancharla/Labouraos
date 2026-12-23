@@ -438,7 +438,7 @@ export interface TodayMatchPerson {
   yearsExperience: number | null;
   area: string | null;
   readiness: { key: string; label: string; next: string };
-  fit: { why: string[]; missing: string[]; salaryNearMiss: boolean; distanceKm: number | null };
+  fit: { why: string[]; missing: string[]; salaryNearMiss: boolean; distanceKm: number | null; ask?: string[] };
   paid: boolean;
   bookable: boolean;
 }
