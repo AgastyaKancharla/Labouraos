@@ -1,4 +1,5 @@
 import { NIGHT_REPLY_TEMPLATE_NAME, NIGHT_REPLY_TEXT, nightStartOf } from '../missed-call-rule/night-reply';
+import { notBannedChat } from '../../common/banned/banned-callers';
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { CONTACT_OUTCOME_CODES, OutcomeInput, outcomeOptions, isContactOutcome, mapOldOutcome, validateOutcome } from '../contact-outcome/contact-outcomes';
@@ -535,7 +536,7 @@ export class WhatsAppInboxService {
     const allTo = await this.switches?.allChatsTo();
     if (!allTo) return 0;
     const open = await this.prisma.whatsAppConversation.findMany({
-      where: { status: 'open' },
+      where: { AND: [{ status: 'open' }, await notBannedChat(this.prisma)] },
       select: { id: true, phone: true, subjectType: true, subjectId: true, assignedStaffId: true, assignmentReason: true, assignedAt: true },
       orderBy: [{ lastInboundAt: 'desc' }, { id: 'asc' }],
     });
@@ -614,7 +615,7 @@ export class WhatsAppInboxService {
       return { morning, refresh: () => undefined };
     }
     const [waiting, given] = await Promise.all([
-      this.prisma.whatsAppConversation.count({ where: { status: 'open', assignedStaffId: null } }),
+      this.prisma.whatsAppConversation.count({ where: { AND: [{ status: 'open', assignedStaffId: null }, await notBannedChat(this.prisma)] } }),
       this.prisma.whatsAppConversation.groupBy({ by: ['assignedStaffId'], where: { assignmentReason: 'morning_share', assignedAt: { gte: dayStart } }, _count: { _all: true } }),
     ]);
     for (const a of agents) a.morningGiven = given.find((g) => g.assignedStaffId === a.id)?._count._all ?? 0;
@@ -719,8 +720,9 @@ export class WhatsAppInboxService {
     let managerBells = 0;
     let escalated = 0;
 
+    // 23 Dec 2026: a banned person's chat is handed to no agent.
     const open = await this.prisma.whatsAppConversation.findMany({
-      where: { status: 'open' },
+      where: { AND: [{ status: 'open' }, await notBannedChat(this.prisma)] },
       orderBy: [{ waitingSince: 'asc' }, { openedAt: 'asc' }],
       take: 500,
     });
@@ -1061,12 +1063,14 @@ export class WhatsAppInboxService {
   }
 
   private async visibleWhere(actor: InboxActor): Promise<Prisma.WhatsAppConversationWhereInput> {
+    // 23 Dec 2026: the chats of a banned person are in no list, count or hand-out (notBannedChat).
+    const hidden = await notBannedChat(this.prisma);
     // A call agent sees his own and the unassigned ones (to take one); never another agent's.
-    if (actor.role === 'call_agent') return { OR: [{ assignedStaffId: actor.id }, { assignedStaffId: null }] };
+    if (actor.role === 'call_agent') return { AND: [{ OR: [{ assignedStaffId: actor.id }, { assignedStaffId: null }] }, hidden] };
     if (!OFFICE_ROLES.has(actor.role)) throw new ForbiddenException('Not allowed');
     const team = await this.teamIds(actor);
-    if (!team) return {};
-    return { OR: [{ assignedStaffId: null }, { assignedStaffId: { in: team } }] };
+    if (!team) return hidden;
+    return { AND: [{ OR: [{ assignedStaffId: null }, { assignedStaffId: { in: team } }] }, hidden] };
   }
 
   private async load(actor: InboxActor, id: string): Promise<WhatsAppConversation> {

@@ -1,4 +1,5 @@
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
+import { BANNED_STATUS } from '../../common/banned/not-banned';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -603,6 +604,10 @@ export class CallService {
 
     const subject = await this.loadSubject(subjectType, subjectId);
     if (!subject) {
+      throw new NotFoundException('The person or business to call was not found');
+    }
+    // 23 Dec 2026: a banned job seeker is called by nobody (he is in no list; this stops a call placed by id or code).
+    if (subjectType === 'job_seeker' && (await this.prisma.jobSeeker.count({ where: { id: subject.id, status: BANNED_STATUS } })) > 0) {
       throw new NotFoundException('The person or business to call was not found');
     }
     // 21 Nov fixes: "do not call" blocks every call until a Team Lead lifts it.

@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -27,7 +28,7 @@ export class MatchesNeedsActionService {
   async list(actor: JwtPayload) {
     if (!(MATCHES_ROLES as readonly string[]).includes(actor.role)) throw new ForbiddenException('The Matches tab is for agents, Team Leads, Managers and the CEO');
     const businessWhere: Prisma.BusinessWhereInput[] = [{ firstHirePaidAt: { not: null }, anonymisedAt: null, verificationStatus: { not: 'rejected' } }];
-    const seekerWhere: Prisma.JobSeekerWhereInput[] = [{
+    const seekerWhere: Prisma.JobSeekerWhereInput[] = [NOT_BANNED_SEEKER, {
       status: { in: PAID_SEEKER_STATUSES },
       anonymisedAt: null,
       OR: [

@@ -1,4 +1,5 @@
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { OutcomeInput } from '../contact-outcome/contact-outcomes';
 import {
   BadRequestException,
@@ -173,6 +174,8 @@ export class TelephonyService {
       where.OR = [{ assignedToStaffId: null }, { assignedToStaffId: { in: mine } }];
     }
 
+    // 23 Dec 2026: a banned person's missed calls are in no queue.
+    where.AND = [await notBannedCaller(this.prisma)];
     return this.prisma.callbackTask.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -205,6 +208,8 @@ export class TelephonyService {
       ...(filtered ? { status: { in: ['pending', 'assigned', 'completed'] } } : {}),
       ...(range ? { createdAt: range } : {}),
       ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
+      // 23 Dec 2026: a banned person's missed calls are in no list.
+      ...(await notBannedCaller(this.prisma)),
     };
     const all = await this.prisma.callbackTask.findMany({
       where,
@@ -299,6 +304,7 @@ export class TelephonyService {
       where: {
         status: { in: ['pending', 'assigned'] },
         ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
+        ...(await notBannedCaller(this.prisma)),
       },
       select: { id: true, phone: true, createdAt: true, assignedToStaffId: true, assignedToStaff: { select: CALLBACK_STAFF_SELECT } },
       orderBy: { createdAt: 'asc' },
@@ -349,6 +355,7 @@ export class TelephonyService {
       where: {
         createdAt: { gte: w.yesterdayStart, lt: w.tomorrowStart },
         ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
+        ...(await notBannedCaller(this.prisma)),
       },
       select: { phone: true, createdAt: true },
       take: 5000,

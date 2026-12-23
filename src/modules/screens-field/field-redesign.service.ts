@@ -1,4 +1,6 @@
 import { findFieldVisitProof } from '../business/business-field-proof';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { linkChannel } from '../message/link-channel';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -521,12 +523,13 @@ export class FieldRedesignService {
     }
 
     // Follow-up tasks due by tomorrow.
-    const tasks = await this.prisma.followUpTask.findMany({
+    // 23 Dec 2026: a follow-up about a banned person is not offered.
+    const tasks = await hideBannedSubjects(this.prisma, await this.prisma.followUpTask.findMany({
       where: { assignedStaffId: staffId, status: 'pending', dueAt: { lt: tomorrowEnd } },
       orderBy: { dueAt: 'asc' },
       take: 50,
       select: { id: true, code: true, kind: true, dueAt: true, subjectType: true, subjectId: true, relatedType: true, relatedId: true },
-    });
+    }));
     const seekerIds = tasks.filter((t) => t.subjectType === 'job_seeker').map((t) => t.subjectId);
     const bizIds = tasks.filter((t) => t.subjectType === 'business').map((t) => t.subjectId);
     const [seekers, bizNames] = await Promise.all([
@@ -597,7 +600,7 @@ export class FieldRedesignService {
         select: { id: true, name: true, locality: true, verificationStatus: true, createdAt: true },
       }),
       this.prisma.jobSeeker.findMany({
-        where: { registeredByStaffId: staffId, createdAt: window, anonymisedAt: null },
+        where: { registeredByStaffId: staffId, createdAt: window, anonymisedAt: null, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, locality: true, status: true, createdAt: true },
       }),
       this.prisma.referral.findMany({
@@ -1408,7 +1411,8 @@ export class FieldRedesignService {
   async myJobSeekers(actor: Actor, q?: string, owned?: Prisma.JobSeekerWhereInput, take: number = LIST_LIMIT, areaWhere?: Prisma.JobSeekerWhereInput) {
     const query = (q ?? '').trim();
     // His own: registered by him, or assigned to him by his Team Lead (peopleOwnedBy, rev 194).
-    const filters: Prisma.JobSeekerWhereInput[] = [owned ?? peopleOwnedBy([actor.sub]), { anonymisedAt: null }];
+    // 23 Dec 2026: a banned person is in no agent's list (field agent's Job seekers tab and the call agent's "My job seekers").
+    const filters: Prisma.JobSeekerWhereInput[] = [owned ?? peopleOwnedBy([actor.sub]), { anonymisedAt: null }, NOT_BANNED_SEEKER];
     // Owner, 21 Dec 2026: the Area filter (home area or a preferred work area) works together with the search.
     if (areaWhere) filters.push(areaWhere);
     if (query) {

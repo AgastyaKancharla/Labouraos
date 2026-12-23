@@ -1,4 +1,5 @@
 import { paidAndIdCheckedBy, registeredBy } from '../target/work-credit';
+import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { leaveHalvesOf } from '../attendance/leave-units';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -78,10 +79,10 @@ export class ManagerOpsService {
         select: { tradeSkill: true, capturedByStaffId: true, business: { select: { accountAgentId: true } } },
       }),
       this.prisma.interview.findMany({
-        where: { proposedByStaffId: { in: ids }, resultDueAt: { lt: now }, resultRecordedAt: null, status: { in: ['confirmed', 'completed', 'no_result'] } },
+        where: { proposedByStaffId: { in: ids }, resultDueAt: { lt: now }, resultRecordedAt: null, status: { in: ['confirmed', 'completed', 'no_result'] }, ...SEEKER_NOT_BANNED },
         select: { proposedByStaffId: true },
       }),
-      this.prisma.interview.findMany({ where: { proposedByStaffId: { in: ids }, status: 'offered', replyDueAt: { gt: now } }, select: { proposedByStaffId: true, offerSentAt: true } }),
+      this.prisma.interview.findMany({ where: { proposedByStaffId: { in: ids }, status: 'offered', replyDueAt: { gt: now }, ...SEEKER_NOT_BANNED }, select: { proposedByStaffId: true, offerSentAt: true } }),
       this.prisma.business.findMany({
         where: { accountAgentId: { in: ids }, agreements: { some: {} }, vacancies: { none: {} }, anonymisedAt: null },
         select: { accountAgentId: true },

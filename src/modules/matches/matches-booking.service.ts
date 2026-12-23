@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -40,7 +41,8 @@ export class MatchesBookingService {
   async bookOptions(actor: JwtPayload, vacancyRef: string, seekerRef: string) {
     if (!(MATCHES_ROLES as readonly string[]).includes(actor.role)) throw new ForbiddenException('The Matches tab is for agents, Team Leads, Managers and the CEO');
     const vacancyWhere: Prisma.VacancyWhereInput[] = [vacancyRef.startsWith('VC-') ? { code: vacancyRef } : { id: vacancyRef }];
-    const seekerWhere: Prisma.JobSeekerWhereInput[] = [seekerRef.startsWith('JS-') ? { code: seekerRef } : { id: seekerRef }];
+    // 23 Dec 2026: a banned person cannot be booked (he is not found).
+    const seekerWhere: Prisma.JobSeekerWhereInput[] = [seekerRef.startsWith('JS-') ? { code: seekerRef } : { id: seekerRef }, NOT_BANNED_SEEKER];
     if (actor.role === 'team_lead') {
       const team = await new OwnTeam(this.prisma).memberIds(actor.sub);
       vacancyWhere.push({ OR: [{ capturedByStaffId: { in: team } }, { business: businessesOwnedBy(team) }] });

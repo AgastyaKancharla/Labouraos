@@ -1,4 +1,6 @@
 import { queueOf } from '../staff/work-queue';
+import { NOT_BANNED_SEEKER, isBanned } from '../../common/banned/not-banned';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { payWarning } from '../job-seeker/pay-warning';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { candidateAge } from '../vacancy/interview-result-window';
@@ -177,7 +179,8 @@ export class CallWorkService {
   private async loadSeekers(ids: string[]): Promise<Map<string, SeekerSummary>> {
     if (ids.length === 0) return new Map();
     const rows = await this.prisma.jobSeeker.findMany({
-      where: { id: { in: [...new Set(ids)] } },
+      // 23 Dec 2026: the one place every queue row, follow-up and "done today" line finds its person: a banned one is not found.
+      where: { id: { in: [...new Set(ids)] }, ...NOT_BANNED_SEEKER },
       select: {
         id: true,
         code: true,
@@ -335,7 +338,8 @@ export class CallWorkService {
         orderBy: { dueAt: 'asc' },
       }),
       this.prisma.callbackTask.findMany({
-        where: { assignedToStaffId: staffId, status: 'assigned' },
+        // 23 Dec 2026: a banned person's callbacks are never offered.
+        where: { assignedToStaffId: staffId, status: 'assigned', ...(await notBannedCaller(this.prisma)) },
         orderBy: { createdAt: 'asc' },
         take: 100,
       }),
@@ -423,6 +427,8 @@ export class CallWorkService {
       let ref: { type: SubjectType; id: string } | null = first.jobSeekerId ? { type: 'job_seeker', id: first.jobSeekerId } : null;
       if (!ref) {
         const who = await this.router.identify(first.phone);
+        // 23 Dec 2026: a banned caller is neither a row nor a "new caller".
+        if (who?.banned) continue;
         if (who) ref = { type: who.type, id: who.id };
       }
       if (!ref) {
@@ -977,7 +983,7 @@ export class CallWorkService {
     const since = ctx.todayStart;
     const [regs, interviews, vacancies, outcomes, businessRegs, partnerRegs] = await Promise.all([
       this.prisma.jobSeeker.findMany({
-        where: { registeredByStaffId: staffId, createdAt: { gte: since } },
+        where: { registeredByStaffId: staffId, createdAt: { gte: since }, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, status: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 10,
@@ -1083,8 +1089,8 @@ export class CallWorkService {
     const value = ref.trim();
     const upper = value.toUpperCase();
     if (upper.startsWith('JS-')) {
-      const row = await this.prisma.jobSeeker.findUnique({ where: { code: upper }, select: { id: true } });
-      if (row) return { type: 'job_seeker', id: row.id };
+      const row = await this.prisma.jobSeeker.findUnique({ where: { code: upper }, select: { id: true, status: true } });
+      if (row && !isBanned(row)) return { type: 'job_seeker', id: row.id };
     } else if (upper.startsWith('BZ-')) {
       const row = await this.prisma.business.findUnique({ where: { code: upper }, select: { id: true } });
       if (row) return { type: 'business', id: row.id };
@@ -1093,11 +1099,11 @@ export class CallWorkService {
       if (row) return { type: 'referral', id: row.id };
     } else {
       const [js, bz, rf] = await Promise.all([
-        this.prisma.jobSeeker.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
+        this.prisma.jobSeeker.findUnique({ where: { id: value }, select: { id: true, status: true } }).catch(() => null),
         this.prisma.business.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
         this.prisma.referral.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
       ]);
-      if (js) return { type: 'job_seeker', id: js.id };
+      if (js && !isBanned(js)) return { type: 'job_seeker', id: js.id };
       if (bz) return { type: 'business', id: bz.id };
       if (rf) return { type: 'referral', id: rf.id };
     }
@@ -1673,7 +1679,7 @@ export class CallWorkService {
       after: { last4: tenDigits(task.phone).slice(-4), screen: 'incoming_call_card' },
       reason: 'Caller number shown to the agent the call was handed to (owner decision, 17 Dec 2026)',
     });
-    if (!caller) return { ...base, caller: null };
+    if (!caller || caller.banned) return { ...base, caller: null, known: false };
     const ctx = await this.context();
     const lastCall = await this.prisma.callRecord.findFirst({
       where: { subjectType: caller.type, subjectId: caller.id, OR: [{ answered: true }, { agentOutcome: { not: null } }] },

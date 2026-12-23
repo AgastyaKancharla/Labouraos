@@ -30,12 +30,14 @@ import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { isTestSetup } from '../../common/customer-auth/customer-otp-test-mode';
 import { jobSeekerNameCorrected } from './audit-history';
 import { CLOCK_RUNNING, NO_CLOCK_STATUSES, soonestFirstPages } from './job-seeker-clock';
+import { BANNED_STATUS, NOT_BANNED_SEEKER, ONLY_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { liveBanInfoOf } from '../../common/banned/ban-info';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
 /** Statuses of a job seeker who registered but has not paid yet. */
 export const NOT_PAID_STATUSES = ['lead', 'consented', 'pending_activation'];
-/** Statuses that end the job seeker's journey (no more matching). */
-export const ENDED_STATUSES = ['placed', 'deactivated', 'closed'];
+/** Statuses that end the job seeker's journey (no more matching). A permanently banned person is ended too (23 Dec 2026). */
+export const ENDED_STATUSES = ['placed', 'deactivated', 'closed', BANNED_STATUS];
 /** An interview row that counts as an offer made to him (anything but a cancelled booking). */
 /** Placement statuses of someone already selected or working (not in the pool to match). */
 export const SELECTED_OR_WORKING_PLACEMENT = ['awaiting_payment', 'confirmed', 'active'];
@@ -83,6 +85,12 @@ export interface JobSeekerListQuery {
   scope?: Prisma.JobSeekerWhereInput;
   /** 'paid': the date range is when they paid, not when they registered (T-Home "Paid" number). */
   dateField?: string;
+  /**
+   * 23 Dec 2026: the viewer may use the "Banned" chip (`status=banned`: ONLY the banned people, with their ban). The CEO
+   * and the Manager pass true; nobody else does, and for them `status=banned` finds no one. Without the chip a
+   * banned person is in no list at all (`common/banned/not-banned.ts`).
+   */
+  includeBanned?: boolean;
   /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
   phoneContains?: boolean;
   /** Standard row (23 Dec 2026): whose chats the viewer may read in the "last chat" line; absent = every chat (CEO). */
@@ -114,6 +122,8 @@ export interface JobSeekerRow {
   registeredBy: string | null;
   locality: string | null;
   pincode: string | null;
+  /** The "Banned" chip's rows only: the live ban's category and date, and whether the profile was already removed. */
+  ban?: { category: string; bannedAt: string; profileRemoved: boolean } | null;
 }
 
 export interface JobSeekerListSummary {
@@ -125,6 +135,8 @@ export interface JobSeekerListSummary {
   deactivatedThisMonth: number;
   /** Rev 211: paid, waiting for the ID check (not active, no clock). */
   paidWaitingForId: number;
+  /** 23 Dec 2026: the "Banned (N)" chip. Counted for the CEO and the Manager only (0 for everyone else). */
+  banned: number;
 }
 
 export interface NearRefundRow {
@@ -165,7 +177,10 @@ export class CeoJobSeekersService {
     tiles: { maxHits: number; deactivatedThisMonthIds?: string[] },
     areaWhere?: Prisma.JobSeekerWhereInput,
   ): Prisma.JobSeekerWhereInput {
-    const and: Prisma.JobSeekerWhereInput[] = [{ anonymisedAt: null }];
+    // 23 Dec 2026: the "Banned" chip shows only banned people (and keeps the ones whose profile was removed, as a
+    // name-less row); every other view leaves them out.
+    const bannedOnly = query.status === 'banned' && query.includeBanned === true;
+    const and: Prisma.JobSeekerWhereInput[] = bannedOnly ? [ONLY_BANNED_SEEKER] : [{ anonymisedAt: null }, NOT_BANNED_SEEKER];
     if (query.scope) and.push(query.scope);
     const created = dateFilter(query.range);
     if (created) and.push(query.dateField === 'paid' ? { paymentReceivedAt: created } : { createdAt: created });
@@ -216,6 +231,10 @@ export class CeoJobSeekersService {
       case 'deactivated_this_month':
         and.push({ id: { in: tiles.deactivatedThisMonthIds ?? [] } });
         break;
+      // The banned chip: handled above (only for the CEO and the Manager); for anyone else it finds no one.
+      case 'banned':
+        if (!bannedOnly) and.push({ id: { in: [] } });
+        break;
       default:
         break;
     }
@@ -264,11 +283,13 @@ export class CeoJobSeekersService {
           _count: { select: { hits: { where: { reversedAt: null, supersededAt: null } } } },
         },
       }),
-      this.summary(now, policy.jobSeekerGuaranteeDays, policy.maxHits, query.scope),
+      this.summary(now, policy.jobSeekerGuaranteeDays, policy.maxHits, query.scope, query.includeBanned === true),
       this.prisma.trade.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } }),
     ]);
 
     const ordered = pageIds ? [...seekers].sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id)) : seekers;
+    // The "Banned" chip's rows carry the ban's category and date (and whether the profile was already removed).
+    const bans = query.status === 'banned' && query.includeBanned === true ? await liveBanInfoOf(this.prisma, ordered.map((s) => s.id)) : null;
     const rows: JobSeekerRow[] = ordered.map((s) => {
       // Rev 211: the 30 days count from guaranteeStartsAt (paid AND ID passed); none once ended, refunded or banned.
       const counting = s.guaranteeStartsAt && !NO_CLOCK_STATUSES.includes(s.status);
@@ -296,6 +317,7 @@ export class CeoJobSeekersService {
         locality: s.locality,
         // Owner, 20 Dec 2026 (cards): the PIN beside the area.
         pincode: s.pincode,
+        ...(bans ? { ban: { category: bans.get(s.id)?.category ?? 'unknown', bannedAt: (bans.get(s.id)?.bannedAt ?? s.createdAt).toISOString(), profileRemoved: s.anonymisedAt !== null } } : {}),
       };
     });
     // Standard row: the last call and the last chat line of each person (words and times only).
@@ -326,11 +348,12 @@ export class CeoJobSeekersService {
   }
 
   /** The six tiles on the Job Seekers list ("right now", not filtered). */
-  async summary(now: Date, guaranteeDays: number, maxHits: number, scope?: Prisma.JobSeekerWhereInput): Promise<JobSeekerListSummary> {
-    const base: Prisma.JobSeekerWhereInput = scope ? { anonymisedAt: null, AND: [scope] } : { anonymisedAt: null };
+  async summary(now: Date, guaranteeDays: number, maxHits: number, scope?: Prisma.JobSeekerWhereInput, includeBanned = false): Promise<JobSeekerListSummary> {
+    // 23 Dec 2026: a banned person is in no tile.
+    const base: Prisma.JobSeekerWhereInput = scope ? { anonymisedAt: null, AND: [NOT_BANNED_SEEKER, scope] } : { anonymisedAt: null, AND: [NOT_BANNED_SEEKER] };
     const fiveDayStart = new Date(now.getTime() - (guaranteeDays - 5) * DAY_MS);
     const guaranteeStart = new Date(now.getTime() - guaranteeDays * DAY_MS);
-    const [activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId] =
+    const [activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId, banned] =
       await Promise.all([
         this.prisma.jobSeeker.count({ where: { ...base, ...inPool() } }),
         this.prisma.jobSeeker.count({ where: { ...base, status: { in: NOT_PAID_STATUSES } } }),
@@ -349,19 +372,17 @@ export class CeoJobSeekersService {
           },
         }),
         this.prisma.jobSeeker.count({ where: { ...base, status: { notIn: ENDED_STATUSES }, hitCount: Math.max(0, maxHits - 1) } }),
-        scope
-          ? this.prisma.statusHistory
-              .findMany({
-                where: { subjectType: 'job_seeker', toStatus: 'deactivated', changedAt: { gte: istStartOfMonth(now), lte: now } },
-                select: { subjectId: true },
-              })
-              .then((rows) => this.prisma.jobSeeker.count({ where: { AND: [{ id: { in: rows.map((r) => r.subjectId) } }, scope] } }))
-          : this.prisma.statusHistory.count({
-              where: { subjectType: 'job_seeker', toStatus: 'deactivated', changedAt: { gte: istStartOfMonth(now), lte: now } },
-            }),
+        this.prisma.statusHistory
+          .findMany({
+            where: { subjectType: 'job_seeker', toStatus: 'deactivated', changedAt: { gte: istStartOfMonth(now), lte: now } },
+            select: { subjectId: true },
+          })
+          .then((rows) => this.prisma.jobSeeker.count({ where: { AND: [{ id: { in: rows.map((r) => r.subjectId) } }, NOT_BANNED_SEEKER, ...(scope ? [scope] : [])] } })),
         this.prisma.jobSeeker.count({ where: { ...base, status: PAID_WAITING_ID } }),
+        // The chip's number: everyone banned in the viewer's scope, also those whose profile was removed.
+        includeBanned ? this.prisma.jobSeeker.count({ where: scope ? { AND: [ONLY_BANNED_SEEKER, scope] } : ONLY_BANNED_SEEKER }) : Promise.resolve(0),
       ]);
-    return { activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId };
+    return { activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId, banned };
   }
 
   /** Everything the CEO's job seeker page shows, with its history. */

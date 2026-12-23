@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DateRange, PageRequest } from '../ceo-portal/ceo-common';
 import { CeoBusinessesService } from '../ceo-portal/ceo-businesses.service';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { CeoJobSeekersService } from '../ceo-portal/ceo-job-seekers.service';
 import { CeoMoneyService } from '../ceo-portal/ceo-money.service';
 import { CeoPlacementsService } from '../ceo-portal/ceo-placements.service';
@@ -51,6 +52,8 @@ export interface ManagerListQuery {
   dateField?: string;
   /** Standard row: the staff whose chats the viewer may read (the section's people); absent = all. */
   chatPeople?: string[] | null;
+  /** 23 Dec 2026: the viewer may use the job seekers' "Banned" chip (Manager yes, Team Lead no). */
+  includeBanned?: boolean;
 }
 
 /**
@@ -105,7 +108,7 @@ export class ManagerRecordsService {
   // Job seekers ------------------------------------------------------------
 
   async jobSeekersIn(scope: Prisma.JobSeekerWhereInput, q: ManagerListQuery) {
-    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, areas: q.areas, scope, dateField: q.dateField, chatPeople: q.chatPeople });
+    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, areas: q.areas, scope, dateField: q.dateField, chatPeople: q.chatPeople, includeBanned: q.includeBanned === true });
     // Whether a refund is still being paid is a payment fact (5 Dec 2026): CEO and Finance only.
     dropInRows(answer, 'rows', ['refundBeingPaid']);
     return answer;
@@ -116,8 +119,9 @@ export class ManagerRecordsService {
     return this.seekers.areaFacets(scope);
   }
 
-  async jobSeekerIn(scope: Prisma.JobSeekerWhereInput, id: string) {
-    await this.assertFound(this.prisma.jobSeeker.count({ where: { AND: [{ OR: [{ id }, { code: id }] }, scope] } }), 'Job seeker', id);
+  async jobSeekerIn(scope: Prisma.JobSeekerWhereInput, id: string, canSeeBanned = false) {
+    // 23 Dec 2026: a banned person's profile opens only for the Manager (from the "Banned" chip); for a Team Lead it is not found.
+    await this.assertFound(this.prisma.jobSeeker.count({ where: { AND: [{ OR: [{ id }, { code: id }] }, scope, ...(canSeeBanned ? [] : [NOT_BANNED_SEEKER])] } }), 'Job seeker', id);
     const detail = await this.seekers.detail(id);
     drop(detail, ['activation', 'refunds', 'refundBeingPaid']);
     detail.history = detail.history.filter((e) => !e.kind.startsWith('payment_'));
