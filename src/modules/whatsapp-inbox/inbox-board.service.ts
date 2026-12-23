@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { notBannedChat } from '../../common/banned/banned-callers';
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -116,10 +117,17 @@ export class InboxBoardService {
   private async build(actor: { id: string; role: string }, now: Date): Promise<FloodBoard> {
     const chatPeople = await this.chatPeople(actor);
     const missedPeople = await this.missedPeople(actor);
-    const chatScope: Prisma.WhatsAppConversationWhereInput = chatPeople ? { OR: [{ assignedStaffId: null }, { assignedStaffId: { in: chatPeople } }] } : {};
+    // 23 Dec 2026: the chats of a banned person are not counted.
+    const hiddenChats = await notBannedChat(this.prisma);
+    const chatScope: Prisma.WhatsAppConversationWhereInput = { AND: [chatPeople ? { OR: [{ assignedStaffId: null }, { assignedStaffId: { in: chatPeople } }] } : {}, hiddenChats] };
     const waitingWhere: Prisma.WhatsAppConversationWhereInput = { AND: [{ status: 'open', waitingSince: { not: null } }, chatScope] };
     const chatSql = chatPeople ? Prisma.sql`(c."assignedStaffId" IS NULL OR c."assignedStaffId" IN (${Prisma.join(chatPeople)}))` : Prisma.sql`TRUE`;
-    const missedSql = missedPeople ? Prisma.sql`(t."assignedToStaffId" IS NULL OR t."assignedToStaffId" IN (${Prisma.join(missedPeople)}))` : Prisma.sql`TRUE`;
+    // 23 Dec 2026: a banned person's missed calls are not counted (tied to him by id, or only by his number).
+    const notBannedSql = Prisma.sql`(t."jobSeekerId" IS NULL OR t."jobSeekerId" NOT IN (SELECT j."id" FROM "JobSeeker" j WHERE j."status" = 'banned'))
+      AND right(regexp_replace(t."phone", '[^0-9]', '', 'g'), 10) NOT IN (SELECT right(regexp_replace(j."phone", '[^0-9]', '', 'g'), 10) FROM "JobSeeker" j WHERE j."status" = 'banned' AND j."anonymisedAt" IS NULL)`;
+    const missedSql = missedPeople
+      ? Prisma.sql`(t."assignedToStaffId" IS NULL OR t."assignedToStaffId" IN (${Prisma.join(missedPeople)})) AND ${notBannedSql}`
+      : notBannedSql;
 
     const [chatWaiting, chatUnassigned, chatOldest, chatOpenByAgent, chatWaitingByAgent, missedRows, missedByAgent] = await Promise.all([
       this.prisma.whatsAppConversation.count({ where: waitingWhere }),

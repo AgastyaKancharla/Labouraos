@@ -1,4 +1,5 @@
 import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -353,7 +354,8 @@ export class MatchesService {
     const policy = await this.pricing.current();
     const resolver = await loadTradeResolver(this.prisma);
     const statuses: string[] = [...POOL_SEEKER_STATUSES, ...(q.showPast === 'true' ? PAST_SEEKER_STATUSES : [])];
-    const seekerWhere: Prisma.JobSeekerWhereInput[] = [{ status: { in: statuses }, anonymisedAt: null }];
+    // 23 Dec 2026: a banned person is in no Matches view (also if a status list is ever widened).
+    const seekerWhere: Prisma.JobSeekerWhereInput[] = [{ status: { in: statuses }, anonymisedAt: null }, NOT_BANNED_SEEKER];
     const vacancyWhere: Prisma.VacancyWhereInput[] = [{ status: { in: [...POOL_VACANCY_STATUSES] }, business: { anonymisedAt: null } }];
     if (actor.role === 'team_lead') {
       const team = await new OwnTeam(this.prisma).memberIds(actor.sub);

@@ -1,4 +1,5 @@
 import { numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { Prisma } from '@prisma/client';
 import { isTestSetup } from '../../common/customer-auth/customer-otp-test-mode';
 import { DateRange, percent } from './ceo-common';
@@ -20,6 +21,8 @@ type FunnelDb = {
 export function funnelCohort(range: DateRange, env: NodeJS.ProcessEnv = process.env): Prisma.JobSeekerWhereInput {
   return {
     createdAt: { gte: range.from, lte: range.to },
+    // 23 Dec 2026: a banned person is in no count (a status asked for later, e.g. "not paid yet", narrows this further).
+    ...NOT_BANNED_SEEKER,
     // Owner, 18 Dec 2026: "Registered in December, job seeker 0 … but I see 21 names". With NUMBER_CHECK=off no number is
     // ever marked verified, so every saved job seeker counts; with the check on, only a verified number counts (as before).
     ...(numberCheckOff(env) ? {} : { phoneVerified: true }),

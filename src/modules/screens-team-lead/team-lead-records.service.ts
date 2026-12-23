@@ -1,4 +1,5 @@
 import { numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -95,13 +96,13 @@ export class TeamLeadRecordsService {
       partnersPaid,
       partnersNotPaid,
     ] = await Promise.all([
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, ...verifiedIfChecked() }] } }),
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, status: { in: NOT_PAID_STATUSES } }] } }),
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { paymentReceivedAt: r }] } }),
-      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, { createdAt: r, ...verifiedIfChecked(), paymentReceivedAt: { not: null } }] } }),
-      this.prisma.interview.findMany({ where: { AND: [w.interview, { slotStartsAt: r, status: { in: ['completed', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.findMany({ where: { AND: [w.interview, { offerSentAt: r, status: { in: OFFER_STATUSES } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.findMany({ where: { AND: [w.interview, { offerSentAt: r, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, NOT_BANNED_SEEKER, { createdAt: r, ...verifiedIfChecked() }] } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, NOT_BANNED_SEEKER, { createdAt: r, status: { in: NOT_PAID_STATUSES } }] } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, NOT_BANNED_SEEKER, { paymentReceivedAt: r }] } }),
+      this.prisma.jobSeeker.count({ where: { AND: [w.seeker, NOT_BANNED_SEEKER, { createdAt: r, ...verifiedIfChecked(), paymentReceivedAt: { not: null } }] } }),
+      this.prisma.interview.findMany({ where: { AND: [w.interview, SEEKER_NOT_BANNED, { slotStartsAt: r, status: { in: ['completed', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+      this.prisma.interview.findMany({ where: { AND: [w.interview, SEEKER_NOT_BANNED, { offerSentAt: r, status: { in: OFFER_STATUSES } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+      this.prisma.interview.findMany({ where: { AND: [w.interview, SEEKER_NOT_BANNED, { offerSentAt: r, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }] }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
       this.prisma.placement.count({ where: { AND: [w.placement, { joinedDate: r }] } }),
       this.prisma.businessVisit.count({ where: { staffId: { in: staffIds }, visitedAt: r } }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: r, business: w.business }, distinct: ['businessId'], select: { businessId: true } }),
@@ -110,8 +111,8 @@ export class TeamLeadRecordsService {
       this.prisma.placement.count({ where: { AND: [w.placement, { paidAt: r, status: { in: LIVE_PLACEMENT } }] } }),
       this.prisma.replacementClaim.count({ where: { reportedAt: r, placement: w.placement } }),
       this.prisma.referral.count({ where: { AND: [w.referral, { createdAt: r, anonymisedAt: null }] } }),
-      this.prisma.jobSeeker.count({ where: { createdAt: r, referredBy: w.referral } }),
-      this.prisma.jobSeeker.count({ where: { createdAt: r, referredBy: w.referral, paymentReceivedAt: { not: null } } }),
+      this.prisma.jobSeeker.count({ where: { createdAt: r, referredBy: w.referral, ...NOT_BANNED_SEEKER } }),
+      this.prisma.jobSeeker.count({ where: { createdAt: r, referredBy: w.referral, paymentReceivedAt: { not: null }, ...NOT_BANNED_SEEKER } }),
       this.prisma.referral.count({
         where: { AND: [w.referral, { payments: { some: { type: 'referral_payout', status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: r }, { paidAt: r }] } } }] },
       }),

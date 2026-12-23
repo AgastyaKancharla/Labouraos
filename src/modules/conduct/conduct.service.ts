@@ -9,6 +9,7 @@ import { pauseClaimClocks, resumeClaimClocks } from '../placement/claim-clock';
 import { AuditService } from '../../common/audit/audit.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { ConsentClock } from '../consent/consent-clock';
+import { AnonymisationService } from '../../common/anonymisation/anonymisation.service';
 import { isBusinessSuspended } from '../business/business-candidate-access';
 import {
   aadhaarFingerprint,
@@ -92,6 +93,7 @@ export class ConductService {
     @Optional() private readonly messaging?: MessagingService,
     @Optional() private readonly customerNotifications?: CustomerNotificationService,
     @Optional() private readonly flags?: ReviewFlagService,
+    @Optional() private readonly anonymiser?: AnonymisationService,
   ) {
     // Fail closed on start: ban hashes need their key (PERMANENT_BAN_HASH_KEY).
     getBanHashKey();
@@ -427,6 +429,62 @@ export class ConductService {
   }
 
   /**
+   * "Remove profile completely" (owner, 23 Dec 2026): the CEO wipes the name, number and ID of a BANNED job seeker.
+   * It is the existing erase (`AnonymisationService.anonymise`, nothing weakened): payments, receipts and invoices stay for the
+   * books, and the ban row (its phone and ID hashes) stays, so the same phone or ID still cannot register again. CEO only,
+   * after a confirm and a written reason; audited. A profile already removed answers "already removed" and changes nothing.
+   * On top of the erase, his missed calls and WhatsApp chats that were only tied to him by his number are tied to the profile
+   * and lose the number and name, so the number is not left behind on a call list or in a chat.
+   */
+  async removeBannedProfile(ref: string, actorId: string, body: { reason?: unknown; confirm?: unknown }) {
+    const actor = await this.actor(actorId);
+    if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO removes a banned profile completely');
+    if (body?.confirm !== true) throw new BadRequestException('Confirm that you want to remove this profile for good');
+    const reason = this.reasonOf(body.reason);
+    const key = typeof ref === 'string' ? ref.trim() : '';
+    if (!key || key.length > 64) throw new NotFoundException('Job seeker not found');
+    const seeker = await this.prisma.jobSeeker.findFirst({
+      where: { OR: [{ id: key }, { code: key.toUpperCase() }] },
+      select: { id: true, code: true, status: true, city: true, phone: true, whatsappPhone: true, anonymisedAt: true },
+    });
+    if (!seeker) throw new NotFoundException('Job seeker not found');
+    if (seeker.anonymisedAt) {
+      return { removed: false, alreadyRemoved: true, code: seeker.code, removedAt: seeker.anonymisedAt, message: `${seeker.code} was already removed. Nothing more to do.` };
+    }
+    if (seeker.status !== 'banned' || !(await this.liveBanFor(this.prisma, 'job_seeker', seeker.id))) {
+      throw new ConflictException('Only a permanently banned profile can be removed this way');
+    }
+    if (!this.anonymiser) throw new ConflictException('Removing a profile is not available right now');
+    // The number is needed before the erase wipes it: calls and chats that came on it, before he was matched, join the profile.
+    const numbers = [...new Set([seeker.phone, seeker.whatsappPhone ?? ''].map((n) => n.replace(/\D/g, '').slice(-10)).filter((n) => n.length === 10))];
+    if (numbers.length) {
+      await this.prisma.callbackTask.updateMany({
+        where: { jobSeekerId: null, OR: numbers.map((n) => ({ phone: { endsWith: n } })) },
+        data: { jobSeekerId: seeker.id },
+      });
+      await this.prisma.whatsAppConversation.updateMany({
+        where: { subjectId: null, OR: numbers.map((n) => ({ phone: { endsWith: n } })) },
+        data: { subjectType: 'job_seeker', subjectId: seeker.id },
+      });
+    }
+    // The existing erase: refuses (400) with its own words while a claim, a bypass flag or unpaid money is open.
+    const done = await this.anonymiser.anonymise('job_seeker', seeker.id, `Banned profile removed: ${reason}`, actor.id);
+    await this.prisma.callbackTask.updateMany({ where: { jobSeekerId: seeker.id }, data: { phone: `+91000${seeker.code.replace(/\D/g, '').padStart(7, '0')}`, callerName: null } });
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'permanent_ban.profile_removed',
+      entityType: 'job_seeker',
+      entityCode: seeker.code,
+      before: { profileRemoved: false },
+      after: { profileRemoved: true, banKept: true },
+      changedFields: ['name', 'phone', 'idDetails'],
+      reason,
+      city: seeker.city,
+    });
+    return { removed: true, alreadyRemoved: false, code: seeker.code, removedAt: done.anonymisedAt, message: `${seeker.code}: name, number and ID wiped. Payments and receipts stay. The ban stays.` };
+  }
+
+  /**
    * M7 (rev 178): only the CEO lifts a ban, with a written reason. Every
    * profile it covered goes back to what it was before the ban (a job seeker
    * whose earlier status was not kept is paused for review). The ban row stays,
@@ -488,8 +546,10 @@ export class ConductService {
     if (await this.liveBanFor(tx, profile.subjectType, profile.subjectId)) return 'still_banned';
     const before = profile.before ?? {};
     if (profile.subjectType === 'job_seeker') {
-      const seeker = await tx.jobSeeker.findUnique({ where: { id: profile.subjectId }, select: { status: true } });
+      const seeker = await tx.jobSeeker.findUnique({ where: { id: profile.subjectId }, select: { status: true, anonymisedAt: true } });
       if (!seeker || seeker.status !== 'banned') return seeker?.status ?? 'missing';
+      // 23 Dec 2026: a profile the CEO removed (name, number and ID wiped) is never brought back: it stays banned and empty.
+      if (seeker.anonymisedAt) return 'profile_removed';
       // Back to active, paused or inactive only; anything else (placed, an unknown or unkept status) is paused
       // so a person reviews him before he is matched again.
       const kept = typeof before.status === 'string' ? before.status : null;

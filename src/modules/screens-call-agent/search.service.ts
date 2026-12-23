@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy, peopleOwnedBy } from '../../common/rbac/own-team';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { AgentViewer, agentViewerFor, heldByAgent } from '../business/business-agent-view';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -174,7 +175,7 @@ export class SearchService {
           : { name: { contains: q.name!, mode: 'insensitive' } };
     const where: Prisma.JobSeekerWhereInput = {
       // A Team Lead's own team: registered by it or assigned to it (own-team.ts personOwners, rev 194).
-      AND: [match, { anonymisedAt: null }, ...(team ? [peopleOwnedBy(team)] : []), ...(mgr ? [mgr.seeker] : [])],
+      AND: [match, { anonymisedAt: null }, NOT_BANNED_SEEKER, ...(team ? [peopleOwnedBy(team)] : []), ...(mgr ? [mgr.seeker] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.jobSeeker.findMany({

@@ -122,6 +122,8 @@ export class CeoPortalController {
       sort: cleanOption(q.sort),
       areas: parseAreas(q.areas),
       phoneContains: true,
+      // 23 Dec 2026: the "Banned" chip (only the CEO and the Manager have it).
+      includeBanned: true,
       // ?dateField=paid: the period is the payment day, so unpaid people drop out (CEO browser test 5 Dec, NB-04).
       dateField: q.dateField === 'paid' ? 'paid' : undefined,
     });

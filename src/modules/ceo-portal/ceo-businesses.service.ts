@@ -1,4 +1,5 @@
 import { attachLastContact, contactKey, loadLastContact, type LastContact } from '../../common/last-contact/last-contact';
+import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { loadTradeResolver, TradeResolver } from '../trade/related-trades';
 import { businessAreaFacets, businessAreaWhere } from '../area/area-filter';
@@ -890,7 +891,8 @@ export class CeoBusinessesService {
   // ---------------------------------------------------------------- interviews
 
   async interviews(range: DateRange, now: Date = new Date(), scope?: Prisma.InterviewWhereInput, chatPeople?: string[] | null) {
-    const scoped = (where: Prisma.InterviewWhereInput): Prisma.InterviewWhereInput => (scope ? { AND: [where, scope] } : where);
+    // 23 Dec 2026: an interview of a banned job seeker is in none of these lists or counts.
+    const scoped = (where: Prisma.InterviewWhereInput): Prisma.InterviewWhereInput => ({ AND: [where, SEEKER_NOT_BANNED, ...(scope ? [scope] : [])] });
     const include = {
       jobSeeker: { select: { id: true, code: true, name: true } },
       business: { select: { id: true, code: true, name: true, ownerName: true } },
