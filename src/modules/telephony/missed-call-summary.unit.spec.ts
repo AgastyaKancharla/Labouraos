@@ -119,3 +119,66 @@ describe('buildStrip', () => {
     expect(s).toMatchObject({ triedNoAnswer: 1, reachedByCall: 1, notTouchedYet: 0 });
   });
 });
+
+describe('stages: one per person, adding up to the people', () => {
+  const NOW = at('2026-12-22T10:00:00Z');
+  const ring0 = at('2026-12-22T05:00:00Z');
+  const sum = (d: { stages: object }) => (Object.values(d.stages) as number[]).reduce((x, y) => x + y, 0);
+
+  it('an empty day has all zeros', () => {
+    const s = buildDayStrip('2026-12-22', [], new Map(), NOW);
+    expect(s.people).toBe(0);
+    expect(s.stages).toEqual({ reached: 0, waiting: 0, noReply24h: 0, triedNoAnswer: 0, notTouched: 0 });
+  });
+
+  it('first match wins: reached, then waiting, then no reply after 24 h, then tried, then not touched', () => {
+    const facts = new Map<string, PersonFacts>();
+    const set = (ten: string, f: Partial<PersonFacts>) => facts.set(ten, { ...blank(), ...f });
+    set('9000000001', { calls: [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: true }] }); // reached by call
+    set('9000000002', { staffMessages: [at('2026-12-22T06:00:00Z')], inbound: [at('2026-12-22T07:00:00Z')] }); // reached by WhatsApp
+    set('9000000003', { // called (answered) AND wrote, no reply: reached, once
+      calls: [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: true }],
+      staffMessages: [at('2026-12-22T08:00:00Z')],
+    });
+    set('9000000004', { staffMessages: [at('2026-12-22T08:00:00Z')] }); // waiting
+    set('9000000005', { // rang without answer AND wrote an hour ago: waiting beats tried
+      calls: [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: false }],
+      staffMessages: [at('2026-12-22T09:00:00Z')],
+    });
+    set('9000000007', { calls: [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: false }] }); // tried
+    // 9000000008 has no facts at all: not touched
+    const rings = ['1', '2', '3', '4', '5', '7', '8'].map((n) => ({ ten: `900000000${n}`, at: ring0 }));
+    const s = buildDayStrip('2026-12-22', rings, facts, NOW);
+    expect(s.people).toBe(7);
+    expect(s.stages).toEqual({ reached: 3, waiting: 2, noReply24h: 0, triedNoAnswer: 1, notTouched: 1 });
+    expect(sum(s)).toBe(s.people);
+    // The older fields keep their meaning and overlap: 9000000003 is reached by call and also waiting.
+    expect(s).toMatchObject({ reachedByCall: 2, reachedByWhatsApp: 1, waitingForReply: 3, triedNoAnswer: 2, notTouchedYet: 1 });
+    expect(s.stages.notTouched).toBe(s.notTouchedYet);
+  });
+
+  it('a staff message 24 h ago or more with no reply is "no reply after 24 hours"', () => {
+    const f = blank();
+    f.staffMessages = [at('2026-12-21T09:00:00Z')];
+    const s = buildDayStrip('2026-12-21', [{ ten: '9000000001', at: at('2026-12-21T04:00:00Z') }], new Map([['9000000001', f]]), NOW);
+    expect(s.stages).toEqual({ reached: 0, waiting: 0, noReply24h: 1, triedNoAnswer: 0, notTouched: 0 });
+  });
+
+  it('adds up for any mix of facts (every combination of call, message and reply)', () => {
+    const calls = [[], [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: false }], [{ at: at('2026-12-22T06:00:00Z'), outbound: true, answered: true }], [{ at: at('2026-12-22T06:00:00Z'), outbound: false, answered: true }]];
+    const staff = [[], [at('2026-12-22T09:00:00Z')], [at('2026-12-20T09:00:00Z')]];
+    const inbound = [[], [at('2026-12-22T09:30:00Z')], [at('2026-12-20T09:30:00Z')]];
+    const facts = new Map<string, PersonFacts>();
+    const rings: Array<{ ten: string; at: Date }> = [];
+    let i = 0;
+    for (const c of calls) for (const st of staff) for (const inb of inbound) {
+      const ten = `90000${String((i += 1)).padStart(5, '0')}`;
+      facts.set(ten, { ...blank(), calls: c, staffMessages: st, inbound: inb });
+      rings.push({ ten, at: ring0 });
+    }
+    const s = buildDayStrip('2026-12-22', rings, facts, NOW);
+    expect(s.people).toBe(36);
+    expect(sum(s)).toBe(36);
+    expect(s.stages.notTouched).toBe(s.notTouchedYet);
+  });
+});
