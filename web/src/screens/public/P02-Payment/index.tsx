@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileField } from '../../../components/fields/MobileField';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { useLegalDocument } from '../shared/legal';
+import { useLegalDocument, YourPaymentBox } from '../shared/legal';
 import type { MessageKey } from '../../../i18n/en';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { paymentApi, registrationApi } from '../shared/api';
@@ -162,6 +162,7 @@ export default function Payment() {
       </div>
       {/* 14 Dec (owner): the full terms were already shown and agreed to on the consent step —
           only the version he is agreeing to again here, not the whole text a second time. */}
+      <YourPaymentBox box={terms.data.yourPayment} />
       {legal.data?.version && <Muted>{t('legal.version', { version: legal.data.version })}</Muted>}
       <Choice
         checked={accepted}

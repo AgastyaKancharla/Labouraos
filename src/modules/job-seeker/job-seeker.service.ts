@@ -1,4 +1,4 @@
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
@@ -646,7 +646,7 @@ export class JobSeekerService {
    * trade, distance, shift and the salary floor. Refused until consent and selfie are done (rev 211: the
    * ID check comes after the payment), under 18, and while his only trade is an unlisted Other (no floor yet).
    */
-  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean; amountPaise?: number } = {}) {
+  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean; amountPaise?: number; paymentKind?: RegistrationPaymentKind } = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       include: { trades: true },
@@ -677,24 +677,34 @@ export class JobSeekerService {
       /** Job seeker terms version shown with these numbers (rev 176) and the one he accepted, if any. */
       termsVersion: LEGAL_DOCUMENT_VERSIONS.job_seeker_terms,
       termsAcceptedVersion: seeker.termsAcceptedVersion ?? null,
+      // Switch terms_two_part (on): the "Your payment" box for the link he opened. Off: no key, the answer is as before.
+      ...(await this.yourPaymentField(options.paymentKind)),
     };
+  }
+
+  /** Switch terms_two_part: the "Your payment" box of a link kind as `{ yourPayment }`, or nothing while the switch is off. */
+  async yourPaymentField(kind: RegistrationPaymentKind | undefined): Promise<{ yourPayment?: { title: string; lines: string[] } }> {
+    if (!kind || !this.legalDocuments) return {};
+    const rendered = await this.legalDocuments.render('job_seeker_terms', productLanguage(undefined), {}, undefined, { payment: kind });
+    return rendered.box ? { yourPayment: rendered.box } : {};
   }
 
   /** He ticks to agree to the terms shown; the ₹499 payment request is then created (or the open one returned). */
   async acceptTermsAndCreatePayment(
     jobSeekerId: string,
     acceptTerms: unknown,
-    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean; amountPaise?: number } = {},
+    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean; amountPaise?: number; paymentKind?: RegistrationPaymentKind } = {},
   ) {
     if (acceptTerms !== true) throw new BadRequestException('Tick to agree to the terms before paying');
     await this.assertTermsCurrent(jobSeekerId);
-    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired, amountPaise: options.amountPaise });
+    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired, amountPaise: options.amountPaise, paymentKind: options.paymentKind });
     const now = this.consentClock?.now() ?? new Date();
     // Terms versioning (rev 176): the version, language and sha256 of the exact text shown. A guarantee
     // already paid keeps the version it was paid under, so nothing changes once the ₹499 is in; coming
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language) : null;
+    // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {
@@ -720,6 +730,7 @@ export class JobSeekerService {
       after: {
         termsAcceptedAt: now.toISOString(), guaranteeFloorPaise: terms.guaranteeFloorPaise,
         termsVersion: rendered?.version ?? null, termsLanguage: rendered ? language : null, termsHash: rendered?.hash ?? null,
+        ...(rendered?.box ? { paymentBox: rendered.box.lines } : {}),
       },
       changedFields: ['termsAcceptedAt', 'termsAcceptedFloorPaise', 'termsAcceptedVersion', 'termsAcceptedLanguage', 'termsAcceptedHash'],
       city: seeker.city,

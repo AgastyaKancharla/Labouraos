@@ -60,3 +60,27 @@ describe('Kannada key points of the legal texts (no Kannada legal text exists; E
     expect(kannadaTickGist('job_seeker_terms', 'unknown')).toBeNull();
   });
 });
+
+describe('terms_two_part: the Kannada key points still render with the two-part English', () => {
+  const TWO_PART = plain(JOB_SEEKER)
+    .replace('You pay ₹499 once to register.', 'You pay ₹499 to register: all at once, or ₹99 now and ₹400 only when your job is finalised.')
+    .replace("your ₹499 in Laboura's bank", "your first payment in Laboura's bank")
+    .replace('or you get the full ₹499 back', 'or you get back everything you paid')
+    .replace('you can ask for the full ₹499 back', 'you can ask for everything you paid back');
+
+  it('all nine points are there, with ₹499, ₹99 and ₹400 from the English, and no unfilled {name}', () => {
+    const lines = kannadaTermsLines('job_seeker_terms', TWO_PART, '1.4');
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toContain('₹499');
+    expect(lines[0]).toContain('₹99');
+    expect(lines[0]).toContain('₹400');
+    expect(lines.join(' ')).not.toMatch(/\{\w+\}/);
+    expect(lines[1]).not.toContain('ಪೂರ್ತಿ ₹499');
+  });
+
+  it('the normal English still gives the normal Kannada lines', () => {
+    const lines = kannadaTermsLines('job_seeker_terms', plain(JOB_SEEKER), '1.4');
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toContain('ಒಂದೇ ಸಲ');
+  });
+});

@@ -29,6 +29,7 @@ import {
   AgreementLanguage,
   AgreementTermsNumbers,
   maskAgreementPhone,
+  PLAN_RECORD_LABELS,
   renderSignedAgreementDocument,
 } from './business-agreement.template';
 import { LegalDocumentService, LegalStatus } from '../legal/legal-document.service';
@@ -140,6 +141,10 @@ export type ConsentLinkTokenRecord = ConsentLinkTokenBase & (
         /** 1 Dec 2026: the ₹499 first-hire figures frozen with the text (links sent before have none). */
         firstHireFeePaise?: number;
         firstHireRefundDays?: number;
+        /** Switch terms_two_part: the first-hire plan the frozen text's "Your plan" section was built from (links made while it was off have none). */
+        planKey?: BusinessPlanKey;
+        /** Switch terms_two_part: the "Your plan" box as plain lines, for the page (the same words are inside termsHtml). */
+        planBox?: { title: string; lines: string[] };
       };
     }
   | {
@@ -192,6 +197,8 @@ export type ConsentLinkDetails =
       /** v1.1: the "In short" box and the full text shown under "Read the full terms". */
       agreementSummaryHtml: string | null;
       agreementBodyHtml: string | null;
+      /** Switch terms_two_part: the "Your plan" box (title and plain lines) of the plan this link was built for. Absent while the switch is off. */
+      yourPlan?: { title: string; lines: string[] };
       version: string;
       /** The version this business accepted before (re-signing a newer version), if any. */
       previousVersion: string | null;
@@ -301,6 +308,8 @@ export const LINK_SENT_BY_STAFF = 'sent_by_staff';
 export const COPIED_LINK = 'copied';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
+import { firstHireChoice } from '../first-hire/first-hire-choice';
+import type { BusinessPlanKey } from '../legal/content/two-part-terms.en';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
 import { FIRST_PAYMENT_PAISE } from './first-payment';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
@@ -722,13 +731,15 @@ export class ConsentLinkService {
       gstPercent: policy.gstPercent,
     };
     const agreementLanguage: AgreementLanguage = language;
+    // Switch terms_two_part (on): the "Your plan" section is built from the plan the agent set; off: no plan, the text is as before.
+    const planKey: BusinessPlanKey | undefined = (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
     // The FULL v1.1 agreement (S1), with the numbers frozen as of today.
     const rendered = await this.legal.render('business_agreement', agreementLanguage, {
       placementFeePercent: numbers.feePercent,
       gstPercent: numbers.gstPercent,
       noBypassMonths: numbers.noBypassMonths,
       noBypassPenaltyPercent: numbers.noBypassPenaltyPercent,
-    }, policy);
+    }, policy, planKey ? { plan: planKey } : {});
     const termsHtml = rendered.html;
     const termsHash = rendered.hash;
     const now = this.clock.now();
@@ -750,6 +761,8 @@ export class ConsentLinkService {
         // The first-hire figures the rendered text shows, so the page's cards never differ from it.
         firstHireFeePaise: policy.firstHireFeePaise,
         firstHireRefundDays: policy.firstHireRefundDays,
+        ...(planKey ? { planKey } : {}),
+        ...(rendered.box ? { planBox: rendered.box } : {}),
       } },
     });
 
@@ -771,6 +784,33 @@ export class ConsentLinkService {
       await this.prisma.publicLink.updateMany({ where: { id: linkId, usedAt: null }, data: { revokedAt: now } });
     }
     return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
+  }
+
+  /**
+   * Switch terms_two_part: the agreement text is frozen when the link is made, but its "Your plan" section must match the plan
+   * the agent has set NOW. A link built with a plan (planKey) whose plan was changed afterwards is rebuilt once, with the
+   * numbers it was frozen with, before the owner reads or signs it. A link without a planKey (made while the switch was
+   * off) and a switch that is off leave the frozen text exactly as it is.
+   */
+  private async agreementFollowingPlan(linkId: string, metadata: Record<string, unknown>, businessId: string): Promise<Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement']> {
+    const frozen = metadata.agreement as Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement'];
+    if (!frozen?.planKey || !(await this.legal.twoPartOn())) return frozen;
+    const policy = await this.pricingService.current();
+    const now = (await firstHireChoice(this.prisma, policy, businessId))?.plan;
+    if (!now || now === frozen.planKey) return frozen;
+    const numbers: Record<string, number> = {
+      placementFeePercent: frozen.feePercent,
+      gstPercent: frozen.gstPercent,
+      noBypassMonths: frozen.noBypassMonths,
+      noBypassPenaltyPercent: frozen.noBypassPenaltyPercent,
+    };
+    if (frozen.firstHireFeePaise !== undefined) numbers.firstHireFeePaise = frozen.firstHireFeePaise;
+    if (frozen.firstHireRefundDays !== undefined) numbers.firstHireRefundDays = frozen.firstHireRefundDays;
+    const rendered = await this.legal.render('business_agreement', frozen.language, numbers, policy, { plan: now });
+    const rebuilt = { ...frozen, termsHtml: rendered.html, termsHash: rendered.hash, summaryHtml: rendered.summaryHtml, bodyHtml: rendered.bodyHtml, planKey: now, ...(rendered.box ? { planBox: rendered.box } : {}) };
+    const nextMetadata = Object.assign({}, metadata, { agreement: rebuilt });
+    await this.prisma.publicLink.update({ where: { id: linkId }, data: { metadata: nextMetadata as never } });
+    return rebuilt;
   }
 
   /** The business's agreement links that count towards the limit (newest first). */
@@ -951,10 +991,11 @@ export class ConsentLinkService {
       throw new BadRequestException('Invalid link token');
     }
     if (row.purpose === 'business_agreement') {
+      const agreement = await this.agreementFollowingPlan(row.id, metadata, row.subjectId);
       return { ...base, subjectType: 'business', subjectId: row.subjectId, businessId: row.subjectId,
         businessPhone: row.phone!, createdByStaffId: row.createdByStaffId ?? '',
         onboardingOnly: isOnboardingOnlyLink(metadata),
-        agreement: metadata.agreement as Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement'] };
+        agreement };
     }
     if (row.purpose === 'referral_registration') {
       return { ...base, subjectType: 'referral', subjectId: row.subjectId, referralId: row.subjectId,
@@ -1019,6 +1060,7 @@ export class ConsentLinkService {
         agreementTermsHtml: record.agreement.termsHtml,
         agreementSummaryHtml: record.agreement.summaryHtml ?? null,
         agreementBodyHtml: record.agreement.bodyHtml ?? null,
+        ...(record.agreement.planBox ? { yourPlan: record.agreement.planBox } : {}),
         version: record.agreement.version,
         previousVersion: previous?.version ?? null,
         // 22 Nov (owner testing): the contact person (who the link was sent to) — registration keeps
@@ -1383,6 +1425,7 @@ export class ConsentLinkService {
       ticks: signedTicks,
       onboardedBy,
       billingEmail: business.billingEmail ?? null,
+      planLabel: record.agreement.planKey ? PLAN_RECORD_LABELS[record.agreement.planKey] ?? null : null,
     });
     const documentBytes = Buffer.from(document, 'utf8');
     await this.agreementStorage.put(documentStoragePath, documentBytes, 'text/html; charset=utf-8');
