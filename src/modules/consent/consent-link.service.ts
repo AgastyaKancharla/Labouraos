@@ -311,7 +311,7 @@ import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 import { firstHireChoice } from '../first-hire/first-hire-choice';
 import type { BusinessPlanKey } from '../legal/content/two-part-terms.en';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
-import { FIRST_PAYMENT_PAISE } from './first-payment';
+import { FIRST_PAYMENT_PAISE, firstPaymentPaiseOf } from './first-payment';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
@@ -508,6 +508,20 @@ export class ConsentLinkService {
     return latest ? !linkTakesPayment(latest.metadata) : true;
   }
 
+  /**
+   * 23 Dec 2026: a reminder or fresh link keeps the kind of the person's latest link, the Rs 99 payment link included
+   * (it used to come back as the Rs 499 link with the selfie and ID steps). No earlier link: the free registration link.
+   */
+  async latestLinkKind(jobSeekerId: string): Promise<{ registrationOnly: boolean; firstPayment: boolean }> {
+    const latest = await this.prisma.publicLink.findFirst({
+      where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: jobSeekerId },
+      orderBy: { createdAt: 'desc' },
+      select: { metadata: true },
+    });
+    if (!latest) return { registrationOnly: true, firstPayment: false };
+    return { registrationOnly: !linkTakesPayment(latest.metadata), firstPayment: firstPaymentPaiseOf(latest.metadata) !== null };
+  }
+
   /** Owner, 20 Dec 2026: the kind of a business's latest agreement link (onboarding only, or with the payment inside). */
   async latestAgreementLinkIsOnboardingOnly(businessId: string): Promise<boolean> {
     const latest = await this.prisma.publicLink.findFirst({
@@ -592,6 +606,22 @@ export class ConsentLinkService {
       after: { kind: 'agreement' }, reason: 'Copy link to paste in the chat',
     });
     return { link, text: renderTemplate('agreement_link', { link }), expiresAt: created.expiresAt };
+  }
+
+  /**
+   * 23 Dec 2026: "Copy link" beside "Send terms link" on a referral partner: a fresh terms link, sent to nobody, to paste in the
+   * partner's WhatsApp chat. Refused for a "do not call" or a wrong number. Audited. Links already sent keep working.
+   */
+  async copyableReferralTermsLink(referralId: string, staff: { id: string; role: string }) {
+    await this.refuseBlocked('referral', referralId);
+    const created = await this.createReferralTermsLink(referralId, staff.id, undefined, { sms: false, revokeOthers: false, issuedTo: COPIED_LINK, sentByStaffId: staff.id });
+    const link = publicPageLink('referralRegistration', created.token);
+    const referral = await this.prisma.referral.findUnique({ where: { id: referralId }, select: { code: true } });
+    await this.auditService.log({
+      actorId: staff.id, action: 'referral.link_copied', entityType: 'referral', entityCode: referral?.code ?? referralId,
+      after: { kind: 'referral_terms' }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('referral_terms_link', { link, referralCode: referral?.code ?? '' }), expiresAt: created.expiresAt };
   }
 
   /**

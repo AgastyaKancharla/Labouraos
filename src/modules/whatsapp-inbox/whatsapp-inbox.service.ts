@@ -88,6 +88,7 @@ export const TYPING_GAP_MS = 20_000;
 /** Link templates "Send on WhatsApp" uses, and which link each is. */
 const LINK_TEMPLATE_KIND: Record<string, LinkKind> = {
   consent_link: 'registration',
+  first_payment_link: 'registration',
   agreement_link: 'agreement',
   referral_terms_link: 'referral_terms',
 };
@@ -1818,7 +1819,8 @@ export class WhatsAppInboxService {
       let sms: 'sms' | 'whatsapp' | null = null;
       if (kind === 'registration') {
         // The SMS carries the same kind of link as the WhatsApp that failed: registration only, or with the payment.
-        sms = (await this.consentLinks.createLink(row.subjectId, { ...fallback, registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(row.subjectId) })).sentBy;
+        const linkKind = await this.consentLinks.latestLinkKind(row.subjectId);
+        sms = (await this.consentLinks.createLink(row.subjectId, { ...fallback, registrationOnly: linkKind.registrationOnly, firstPayment: linkKind.firstPayment })).sentBy;
       }
       else if (kind === 'agreement') sms = (await this.consentLinks.createAgreementLink(row.subjectId, staffId, undefined, { contactAttempt: false, channel: 'sms', onboardingOnly: await this.consentLinks.latestAgreementLinkIsOnboardingOnly(row.subjectId) })).sentBy;
       else sms = (await this.consentLinks.createReferralTermsLink(row.subjectId, staffId, undefined, fallback)).sentBy;

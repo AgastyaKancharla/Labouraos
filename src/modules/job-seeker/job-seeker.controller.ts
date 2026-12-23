@@ -135,6 +135,27 @@ export class JobSeekerController {
     return this.jobSeekerService.getRegistrationStatus(id);
   }
 
+  /** "Copy link" beside "Resend payment" (23 Dec 2026): same roles and checks; sends nothing. */
+  @Post(':id/resend-payment/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('job_seeker', 'write')
+  async copyResendPayment(@Param('id') id: string, @Req() req: Request & { user?: JwtPayload }) {
+    return this.jobSeekerService.createActivationPayment(id, req.user?.sub, undefined, undefined, true);
+  }
+
+  /** "Copy link" beside "Send payment-only link" (23 Dec 2026): same roles and checks; sends nothing. */
+  @Post(':id/payment-only-link/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('job_seeker', 'write')
+  async copyPaymentOnlyLink(
+    @Param('id') id: string,
+    @Body('phone') phone: string,
+    @Req() req: Request & { user: JwtPayload },
+    @Body('relation') relation?: string,
+  ) {
+    return this.jobSeekerService.createPaymentOnlyLink(id, phone, req.user.sub, relation, undefined, req.user.role !== 'field_agent', true);
+  }
+
   @Post(':id/payment-only-link')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write')

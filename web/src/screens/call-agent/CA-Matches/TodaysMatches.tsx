@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
@@ -224,6 +225,7 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
                       : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind === 'payment' ? 'first_payment' : linkKind })}
                   memoryKey={`${linkKind}:${p.id}`}
                 />
+                <CopyLinkButton jobSeekerId={p.id} kind={linkKind === 'payment' ? 'first_payment' : 'registration'} testId={`copy-${linkKind}-${p.code}`} />
                 </>
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>

@@ -169,6 +169,14 @@ export class InterviewController {
     return this.interviews.resendOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
   }
 
+  /** "Copy link" beside "Resend the result link" (23 Dec 2026): same roles and scope; sends nothing. */
+  @Post(':id/resend-result-link/copy')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  copyResultLink(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.interviews.copyOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
   /**
    * 12 Dec 2026 (matchmaker console): sends the owner his code for the result an office agent is about to record.
    * Same flow and the same approved text as the field agent's in-shop code. Scope: InterviewService.assertCanResendResultLink.

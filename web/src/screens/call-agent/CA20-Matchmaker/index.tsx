@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
@@ -135,6 +136,7 @@ function FeeRow({ r, ago, lines, onMark }: {
           run={(channel) => api.post(`/placements/${encodeURIComponent(r.placementId)}/resend-payment`, { channel })}
           onSent={() => { toast.success(t('mm.fee.resent')); void qc.invalidateQueries({ queryKey: matchmakerKeys.lists }); }}
         />
+        <CopyLinkButton quiet copyPath={`/placements/${encodeURIComponent(r.placementId)}/resend-payment/copy`} testId={`mm-copy-${r.placementCode}`} />
         {r.task && <Button size="compact" variant="secondary" onClick={() => onMark(r.task)}>{t('mm.row.mark')}</Button>}
       </div>
     </div>

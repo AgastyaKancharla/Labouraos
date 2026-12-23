@@ -77,6 +77,7 @@ export default function Consent() {
     <>
       <StepsBar current={1} total={stepTotal(status)} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
+      {status.paymentLink && <p className="sub" data-testid="payment-link-heading"><strong>{t('pub.consent.paymentLinkHeading')}</strong></p>}
       <Muted>{t('pub.consent.intro')}</Muted>
       <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
       <YourPaymentBox box={status.yourPayment} />

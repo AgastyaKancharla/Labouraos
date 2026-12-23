@@ -349,6 +349,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: '// POST /payments/:id/resend: agents (city-wide) and the CEO only; a Team Lead is refused (403)',
   },
+  'PaymentController.copyResendLink': {
+    reason: 'Same rule as the resend (23 Dec 2026): agents only for an account they hold (assertAccountAgentForPayment), Finance any.',
+    test: 'modules/consent/copy-links-everywhere.e2e.spec.ts',
+    proof: '// POST /payments/:id/resend/copy: an agent who does not hold the account is refused (403)',
+  },
   'PayrollSelfController.one': {
     reason: "The parameter is a month: the caller's own payslip only.",
     test: 'modules/finance/finance-b.e2e.spec.ts',
@@ -473,6 +478,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "4 Dec 2026: a field agent only for his own account business or an interview he booked, a Team Lead only for his own team's, a Manager inside his tree (else 404), call agents and the CEO any (InterviewService.resendOwnerResultLink).",
     test: 'modules/vacancy/interview-resend-result.spec.ts',
     proof: "// resend result link: another agent's business is refused (403)",
+  },
+  'InterviewController.copyResultLink': {
+    reason: 'Same scope as the resend (23 Dec 2026): InterviewService.copyOwnerResultLink asks assertCanResendResultLink.',
+    test: 'modules/vacancy/interview-resend-result.spec.ts',
+    proof: "// copy result link: another agent's business is refused (403), nothing is sent",
   },
   'CallWorkController.markChasing': {
     reason: "12 Dec 2026 (matchmaker console): MatchmakerService.markChasing lets a call agent mark only his OWN chase task (403 for another agent's); an unassigned one is claimed by the first matchmaker or no-lane agent; the supply lane is refused (403); a task that is not a chase is 404.",
@@ -657,6 +667,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "Only the field agent's own business (fieldAgentCanAct); another agent's is 403 NOT_YOUR_BUSINESS.",
     test: 'modules/screens-field/field-redesign.spec.ts',
     proof: '// POST /field-work/businesses/:ref/agreement-link: another field agent is refused (403)',
+  },
+  'ScreensFieldController.copyAgreement': {
+    reason: "Same rule as the resend (23 Dec 2026): only the field agent's own business (ownBusiness); another agent's is 403.",
+    test: 'modules/screens-field/field-redesign.spec.ts',
+    proof: '// POST /field-work/businesses/:ref/agreement-link/copy: another field agent is refused (403)',
   },
   'ScreensFieldController.jobSeekerPage': {
     reason: "Only the field agent's own job seekers (registered by him or assigned to him, peopleOwnedBy); anyone else's is 404; other roles 403.",

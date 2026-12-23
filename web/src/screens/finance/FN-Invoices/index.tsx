@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Card } from '../../../components/Card';
@@ -99,6 +100,9 @@ function Actions({ r }: { r: Row }) {
           run={() => api.post(`/payments/${r.paymentId}/resend`)}
           success="Reminder sent"
         />
+      )}
+      {['waiting', 'overdue', 'less'].includes(r.status) && r.paymentId && (
+        <CopyLinkButton quiet copyPath={`/payments/${r.paymentId}/resend/copy`} testId="finance-copy-reminder" />
       )}
       {r.status === 'overdue' && r.kind === 'invoice' && r.paymentId && (
         <FormAction

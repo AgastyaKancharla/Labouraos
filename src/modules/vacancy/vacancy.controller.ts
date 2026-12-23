@@ -158,6 +158,14 @@ export class VacancyController {
     return this.confirmationService.sendLink(id, { id: req.user.sub, role: req.user.role }, linkChannel(channel));
   }
 
+  /** "Copy link" beside "Send confirmation link" (23 Dec 2026): same roles and checks; sends nothing. */
+  @Post(':id/confirmation-link/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('vacancy', 'write')
+  async copyConfirmationLink(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.confirmationService.copyLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
   @Get(':id/candidates')
   @RequireRoles('field_agent', 'call_agent', 'manager', 'ceo', 'finance', 'team_lead')
   @RequirePermission('vacancy', 'read')

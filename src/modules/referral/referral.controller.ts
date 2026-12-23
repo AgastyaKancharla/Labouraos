@@ -54,6 +54,14 @@ export class ReferralController {
     ));
   }
 
+  /** "Copy link" beside "Send terms link" (23 Dec 2026): same roles and permission; sends nothing. */
+  @Post(':id/terms-links/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('referral', 'write')
+  copyTermsLink(@Param('id') referralId: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.consentLinkService.copyableReferralTermsLink(referralId, { id: req.user.sub, role: req.user.role });
+  }
+
   @Post()
   @RequireRoles('call_agent', 'manager', 'ceo', 'field_agent', 'team_lead')
   @RequirePermission('referral', 'write')

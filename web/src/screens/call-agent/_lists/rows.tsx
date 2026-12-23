@@ -5,6 +5,7 @@ import { formatDayMonthIST, formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { businessTypeLabel } from '../_registration/businessTypes';
 import type { BusinessRowState, MyBusiness, MyPartner, MySeeker, PartnerRowState, SeekerRowState } from './api';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { Avatar, ListRow, maskedLast4, RowAction, RowEnd, toneOf } from './parts';
 
 type T = ReturnType<typeof useT>;
@@ -64,13 +65,14 @@ export function SeekerButton({ js }: { js: MySeeker }) {
           name={js.name}
           label={row.status === 'link_not_sent' ? t('cl.js.action.sendLink') : t('cl.js.action.registration_link')}
           send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })}
+          copy={<CopyLinkButton quiet jobSeekerId={js.id} kind="registration" testId={`copy-registration-${js.code}`} />}
         />
       );
     case 'terms_link':
       // 2 Dec 2026: his link opens on "We've updated our terms"; bookings wait until he accepts.
-      return <RowAction name={js.name} label={t('cl.js.action.terms_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })} />;
+      return <RowAction name={js.name} label={t('cl.js.action.terms_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })} copy={<CopyLinkButton quiet jobSeekerId={js.id} kind="registration" testId={`copy-terms-${js.code}`} />} />;
     case 'payment_link':
-      return <RowAction name={js.name} label={t('cl.js.action.payment_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel, kind: 'first_payment' })} />;
+      return <RowAction name={js.name} label={t('cl.js.action.payment_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel, kind: 'first_payment' })} copy={<CopyLinkButton quiet jobSeekerId={js.id} kind="first_payment" testId={`copy-payment-${js.code}`} />} />;
     case 'book_interview':
       return row.vacancyId ? (
         <RowAction name={js.name} label={t('cl.js.action.book_interview')} to={`${to('CA06-BookInterview')}?person=${enc(js.code)}&vacancy=${enc(row.vacancyId)}`} />
@@ -135,16 +137,16 @@ export function BusinessButton({ b }: { b: MyBusiness }) {
     case 'agreement_link':
       // One link for the whole onboarding: the one "Resend link" works for any step the owner is on.
       return row.status === 'owner_journey'
-        ? <RowAction name={b.name} label={t('cl.biz.action.resend_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/journey/resend`, { channel })} />
-        : <RowAction name={b.name} label={t('cl.biz.action.agreement_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/agreement-links`, { channel })} />;
+        ? <RowAction name={b.name} label={t('cl.biz.action.resend_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/journey/resend`, { channel })} copy={<CopyLinkButton quiet copyPath={`/businesses/${enc(b.id)}/journey/copy`} testId={`copy-journey-${b.code}`} />} />
+        : <RowAction name={b.name} label={t('cl.biz.action.agreement_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/agreement-links`, { channel })} copy={<CopyLinkButton quiet businessId={b.id} testId={`copy-agreement-${b.code}`} />} />;
     case 'first_hire_link':
-      return <RowAction name={b.name} label={t('cl.biz.action.first_hire_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/first-hire/payment-request`, { channel })} />;
+      return <RowAction name={b.name} label={t('cl.biz.action.first_hire_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/first-hire/payment-request`, { channel })} copy={<CopyLinkButton quiet copyPath={`/businesses/${enc(b.id)}/first-hire/payment-request/copy`} testId={`copy-first-hire-${b.code}`} />} />;
     case 'confirm_vacancy':
       if (!row.vacancyId) return null;
       return row.status === 'vacancy_to_send' ? (
         <RowAction name={b.name} label={t('cl.biz.action.finishVacancy')} to={`${to('CA09-AddVacancy')}?draft=${enc(row.vacancyId)}`} />
       ) : (
-        <RowAction name={b.name} label={t('cl.biz.action.resendVacancy')} send={(channel) => api.post(`/vacancies/${enc(row.vacancyId!)}/confirmation-link`, { channel })} />
+        <RowAction name={b.name} label={t('cl.biz.action.resendVacancy')} send={(channel) => api.post(`/vacancies/${enc(row.vacancyId!)}/confirmation-link`, { channel })} copy={<CopyLinkButton quiet copyPath={`/vacancies/${enc(row.vacancyId!)}/confirmation-link/copy`} testId={`copy-vacancy-${b.code}`} />} />
       );
     case 'add_vacancy':
     case 'add_shifts':
@@ -181,6 +183,6 @@ export function PartnerRow({ p }: { p: MyPartner }) {
 export function PartnerButton({ p }: { p: MyPartner }) {
   const t = useT();
   return p.row.action === 'partner_terms_link' ? (
-    <RowAction name={p.name} label={t('cl.ref.action.partner_terms_link')} send={(channel) => api.post(`/referrals/${enc(p.id)}/terms-links`, { channel })} />
+    <RowAction name={p.name} label={t('cl.ref.action.partner_terms_link')} send={(channel) => api.post(`/referrals/${enc(p.id)}/terms-links`, { channel })} copy={<CopyLinkButton quiet copyPath={`/referrals/${enc(p.id)}/terms-links/copy`} testId={`copy-partner-${p.code}`} />} />
   ) : null;
 }

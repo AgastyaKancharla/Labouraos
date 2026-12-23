@@ -142,7 +142,8 @@ export class JobSeekerFlowService implements OnModuleInit {
   /** A fresh registration link that resumes at his first unfinished step (the earlier one keeps working). */
   private async continueLink(jobSeekerId: string, issuedTo: string): Promise<string | null> {
     if (!this.consentLinks) return null;
-    const issued = await this.consentLinks.createLink(jobSeekerId, { sms: false, revokeOthers: false, issuedTo, registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(jobSeekerId) });
+    const kind = await this.consentLinks.latestLinkKind(jobSeekerId);
+    const issued = await this.consentLinks.createLink(jobSeekerId, { sms: false, revokeOthers: false, issuedTo, registrationOnly: kind.registrationOnly, firstPayment: kind.firstPayment });
     return publicPageLink('registration', issued.token);
   }
 
@@ -455,7 +456,8 @@ export class JobSeekerFlowService implements OnModuleInit {
     let reason: string | null = 'no_link_service';
     if (this.consentLinks) {
       try {
-        const sent = await this.consentLinks.createLink(event.subjectId, { issuedTo: 'another_id_requested', channel: 'whatsapp', registrationOnly: await this.consentLinks.latestLinkIsRegistrationOnly(event.subjectId) });
+        const kind = await this.consentLinks.latestLinkKind(event.subjectId);
+        const sent = await this.consentLinks.createLink(event.subjectId, { issuedTo: 'another_id_requested', channel: 'whatsapp', registrationOnly: kind.registrationOnly, firstPayment: kind.firstPayment });
         status = sent.sentBy ? 'sent' : 'skipped';
         reason = sent.sentBy ? 'registration_link' : 'not_sent';
       } catch (error) {

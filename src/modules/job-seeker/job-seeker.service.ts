@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
@@ -570,7 +571,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number) {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, noSend = false) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -612,8 +613,16 @@ export class JobSeekerService {
       notifySubjectType: 'job_seeker',
       notifySubjectId: jobSeeker.id,
       notifyChannel: channel,
+      ...(noSend ? { noSend: true } : {}),
     });
+    if (noSend && actorId) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: jobSeeker.code,
+        after: { kind: 'resend_payment', paymentCode: upiRequest.paymentCode }, reason: 'Copy link to paste in the chat', city: jobSeeker.city,
+      });
+    }
     return {
+      ...(noSend ? { link: upiRequest.paymentLink, text: upiRequest.text } : {}),
       sentBy: upiRequest.sentBy ?? null,
       paymentId: upiRequest.paymentId,
       paymentCode: upiRequest.paymentCode,
@@ -1954,7 +1963,7 @@ export class JobSeekerService {
     };
   }
 
-  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false) {
+  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false, noSend = false) {
     if (!this.publicLinks || !this.messagingService) throw new BadRequestException('Payment-only links are not configured');
     if (relation !== undefined && relation !== null && !(PAYMENT_PAYER_RELATIONS as readonly string[]).includes(relation)) {
       throw new BadRequestException(`relation must be one of: ${PAYMENT_PAYER_RELATIONS.join(', ')}`);
@@ -2004,19 +2013,30 @@ export class JobSeekerService {
       createdByStaffId: actorId,
       metadata: { paymentId: payment.id, ...(relation ? { relation } : {}) },
     });
+    const link = publicPageLink('paymentOnly', token);
+    const variables = {
+      link,
+      firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
+      code: seeker.code,
+      amountPaise: String(payment.expectedAmountPaise),
+      amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
+    };
+    // "Copy link" (23 Dec 2026): the same link, sent to nobody; the agent pastes the text in the payer's chat.
+    if (noSend) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code,
+        after: { kind: 'payment_only', expiresAt: expiresAt.toISOString(), ...(relation ? { relation } : {}) },
+        reason: 'Copy link to paste in the chat', city: seeker.city,
+      });
+      return { success: true, expiresAt, validMinutes, sentBy: null, link, text: renderTemplate('payment_only_link', variables) };
+    }
     // "Send on WhatsApp" (SMS as backup) or "Send by SMS" (rev 211).
     const sent = await this.messagingService.sendOn(channel, {
       template: 'payment_only_link',
       subjectType: 'job_seeker',
       subjectId: seeker.id,
       recipientPhone: phone,
-      variables: {
-        link: publicPageLink('paymentOnly', token),
-        firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
-        code: seeker.code,
-        amountPaise: String(payment.expectedAmountPaise),
-        amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
-      },
+      variables,
     });
     await this.auditService.log({
       actorId,
