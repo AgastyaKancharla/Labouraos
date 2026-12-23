@@ -1,4 +1,6 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ReachRuleService } from '../missed-call-rule/reach-rule.service';
+import { isHoldingAccount } from '../missed-call-rule/holding-account';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { DEFAULT_BUSINESS_TIMEZONE, getCalendarPartsInTimezone, getPeriodBoundaries } from '../../common/time/period-boundary';
@@ -168,6 +170,9 @@ export interface CallDayCounts {
   interviewsHeld: number;
   chatsIn5Percent: number | null;
   missedCallsIn30Percent: number | null;
+  /** 23 Dec 2026: people reached of the people whose missed calls were handed to the agent today (beside the 30-minute first-try gate). */
+  missedPeopleReached: number;
+  missedPeopleTotal: number;
   recordsCompletePercent: number | null;
   /** Answered calls and chat rounds of the day with no outcome recorded yet. */
   recordsOpen: number;
@@ -262,6 +267,7 @@ export class ScorecardService {
     private readonly fieldMetrics: FieldAgentMetricsService,
     private readonly callMetrics: CallScorecardMetricsService,
     private readonly targetService: ScorecardTargetService,
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   async forViewer(actor: JwtPayload, query: { month?: string; week?: string; staffId?: string }, now: Date = new Date()): Promise<ScorecardAnswer> {
@@ -310,7 +316,7 @@ export class ScorecardService {
       orderBy: { code: 'asc' },
     });
 
-    const callStaff = staff.filter((s) => s.role === 'call_agent');
+    const callStaff = staff.filter((s) => s.role === 'call_agent' && !isHoldingAccount(s));
     const cards: AgentScorecard[] = [];
     const calendarWeek = { startYmd: mondayOf(weekDate), endYmd: addDays(mondayOf(weekDate), 5) };
     if (callStaff.length) {
@@ -430,10 +436,12 @@ export class ScorecardService {
       },
     };
     const days = new Map<string, CallDayCounts>();
-    const callStaff = staff.filter((s) => s.role === 'call_agent');
+    // Account CA-00005 holds all the chats; it is not scored.
+    const callStaff = staff.filter((s) => s.role === 'call_agent' && !isHoldingAccount(s));
     if (callStaff.length === 0) return { clock, days };
     const targets = await this.targetService.load('call_agent');
     const raws = await this.callMetrics.compute(callStaff.map((s) => s.id), { start: dayStart, end: dayEnd }, clock);
+    const people = this.reach ? await this.reach.reachedOfPeople(callStaff, { start: dayStart, end: dayEnd }, now) : new Map<string, { reached: number; total: number }>();
     for (const s of callStaff) {
       const raw = raws.get(s.id)!;
       const cur = probationWeekOn(this.joinedYmd(s), todayYmd);
@@ -447,6 +455,8 @@ export class ScorecardService {
         interviewsHeld: raw.interviewsHeld,
         chatsIn5Percent: pct(raw.chatsFast, raw.chatsTotal),
         missedCallsIn30Percent: pct(raw.missedFast, raw.missedTotal),
+        missedPeopleReached: people.get(s.id)?.reached ?? 0,
+        missedPeopleTotal: people.get(s.id)?.total ?? 0,
         recordsCompletePercent: pct(raw.recordsDone, raw.recordsTotal),
         recordsOpen: Math.max(0, raw.recordsTotal - raw.recordsDone),
         perDayTarget: row && (row.min !== null || row.max !== null) ? { min: row.min ?? row.max ?? 0, max: row.max ?? row.min ?? 0 } : null,

@@ -1,3 +1,4 @@
+import { NIGHT_REPLY_TEMPLATE_NAME, NIGHT_REPLY_TEXT, nightStartOf } from '../missed-call-rule/night-reply';
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { CONTACT_OUTCOME_CODES, OutcomeInput, outcomeOptions, isContactOutcome, mapOldOutcome, validateOutcome } from '../contact-outcome/contact-outcomes';
@@ -284,7 +285,9 @@ export class WhatsAppInboxService {
       now,
       { ad: updated.adSourceId ? { sourceId: updated.adSourceId, headline: updated.adHeadline, body: updated.adBody } : null },
     );
-    const assigned = await this.assign(updated, now, { allowAutoReply: !botHandled, inbound: true });
+    // Switch night_reply (default off): outside office hours ONE plain-text reply with our hours; it stands in for the off-shift reply.
+    const nightReplied = !botHandled && (await this.maybeNightReply(updated, now));
+    const assigned = await this.assign(updated, now, { allowAutoReply: !botHandled && !nightReplied, inbound: true });
     await this.publishIncoming(assigned, message, now);
     return true;
   }
@@ -571,6 +574,49 @@ export class WhatsAppInboxService {
     };
     refresh();
     return { morning, refresh };
+  }
+
+  /**
+   * Switch night_reply: a person who WROTE to us outside office hours (Mon-Sat 9 AM-7 PM IST) gets one plain-text message
+   * saying our hours and that we will call back. Never a template (it needs the free-text path, which is open because they
+   * just wrote); at most one per person per night; never to a number with a messaging block; and none when automatic
+   * messages are switched off. Returns true when the message went (so the off-shift reply is not sent as well).
+   */
+  private async maybeNightReply(conversation: WhatsAppConversation, now: Date): Promise<boolean> {
+    try {
+      if (!this.switches || !(await this.switches.isOn('night_reply')) || !(await this.switches.isOn('auto_messages'))) return false;
+      const nightStart = nightStartOf(now);
+      if (!nightStart || !this.provider.sendTextMessage) return false;
+      if (await this.messaging.messagingBlocked(conversation.subjectType, conversation.subjectId)) return false;
+      if (await this.leadCalls.messagesBlockedOnNumber(conversation.phone)) return false;
+      const already = await this.prisma.whatsAppMessage.findFirst({
+        where: { conversationId: conversation.id, direction: 'out', templateName: NIGHT_REPLY_TEMPLATE_NAME, createdAt: { gte: nightStart } },
+        select: { id: true },
+      });
+      if (already) return false;
+      const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () => this.provider.sendTextMessage!(conversation.phone, NIGHT_REPLY_TEXT));
+      await this.prisma.whatsAppMessage.create({
+        data: {
+          conversationId: conversation.id,
+          direction: 'out',
+          kind: 'auto',
+          body: NIGHT_REPLY_TEXT,
+          templateName: NIGHT_REPLY_TEMPLATE_NAME,
+          providerMessageId: result.status === 'sent' && result.messageId ? result.messageId : null,
+          status: result.status,
+          errorCode: result.status === 'failed' ? result.errorCode ?? null : null,
+          createdAt: now,
+        },
+      });
+      await this.prisma.whatsAppConversation.update({
+        where: { id: conversation.id },
+        data: { autoReplyAt: now, lastOutboundAt: result.status === 'sent' ? now : conversation.lastOutboundAt, lastMessageAt: now, lastMessagePreview: previewOf(NIGHT_REPLY_TEXT) },
+      });
+      return result.status === 'sent';
+    } catch (error) {
+      this.logger.warn(`Night reply for ${conversation.id} did not go: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
   }
 
   /** The off-shift reply ("…an agent will call you when our next shift starts"). Free text inside the window (they just wrote), the template otherwise. */

@@ -80,6 +80,14 @@ export class TelephonyController {
     return this.telephonyService.missedCallSummary(req.user);
   }
 
+  /** 23 Dec 2026 (reach rule): the open missed callers, one row per person, with score, bucket and priority. Same roles and scope as the list. Read-only. */
+  @Get('missed-calls/backlog')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('team_lead', 'manager', 'ceo')
+  async missedCallsBacklog(@Req() req: Request & { user: JwtPayload }) {
+    return this.telephonyService.missedCallBacklog(req.user);
+  }
+
   @Post('callbacks/:id/assign')
   @UseGuards(JwtAuthGuard, RbacGuard)
   // The id is a missed call, not a job seeker: TelephonyService applies the
