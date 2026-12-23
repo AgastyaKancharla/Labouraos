@@ -14,6 +14,12 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Ask call team to ring (22 Dec 2026)
+  'CallRequestController.call': {
+    reason: "CallRequestService looks the request up only inside the viewer's own list (agents: the shared pile; Team Lead: own team's chats and askers; Manager: tree + owner accounts; CEO: all): anything else is 404 before a call is placed. The call itself goes through the dial pad's rules (do not call, recorded-call notice, Available, outcome owed).",
+    test: 'modules/call-request/call-request.e2e.spec.ts',
+    proof: "// call request call: a request outside the viewer's list is 404",
+  },
   // ---------------------------------------------------------------- Matches tab (19 Dec 2026)
   'MatchesController.seekersForVacancy': {
     reason: "MatchesService loads only the viewer's records (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7) and looks the vacancy up inside them: another team's vacancy is 404. Read-only.",
@@ -343,6 +349,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: '// POST /payments/:id/resend: agents (city-wide) and the CEO only; a Team Lead is refused (403)',
   },
+  'PaymentController.copyResendLink': {
+    reason: 'Same rule as the resend (23 Dec 2026): agents only for an account they hold (assertAccountAgentForPayment), Finance any.',
+    test: 'modules/consent/copy-links-everywhere.e2e.spec.ts',
+    proof: '// POST /payments/:id/resend/copy: an agent who does not hold the account is refused (403)',
+  },
   'PayrollSelfController.one': {
     reason: "The parameter is a month: the caller's own payslip only.",
     test: 'modules/finance/finance-b.e2e.spec.ts',
@@ -467,6 +478,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "4 Dec 2026: a field agent only for his own account business or an interview he booked, a Team Lead only for his own team's, a Manager inside his tree (else 404), call agents and the CEO any (InterviewService.resendOwnerResultLink).",
     test: 'modules/vacancy/interview-resend-result.spec.ts',
     proof: "// resend result link: another agent's business is refused (403)",
+  },
+  'InterviewController.copyResultLink': {
+    reason: 'Same scope as the resend (23 Dec 2026): InterviewService.copyOwnerResultLink asks assertCanResendResultLink.',
+    test: 'modules/vacancy/interview-resend-result.spec.ts',
+    proof: "// copy result link: another agent's business is refused (403), nothing is sent",
   },
   'CallWorkController.markChasing': {
     reason: "12 Dec 2026 (matchmaker console): MatchmakerService.markChasing lets a call agent mark only his OWN chase task (403 for another agent's); an unassigned one is claimed by the first matchmaker or no-lane agent; the supply lane is refused (403); a task that is not a chase is 404.",
@@ -652,6 +668,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/screens-field/field-redesign.spec.ts',
     proof: '// POST /field-work/businesses/:ref/agreement-link: another field agent is refused (403)',
   },
+  'ScreensFieldController.copyAgreement': {
+    reason: "Same rule as the resend (23 Dec 2026): only the field agent's own business (ownBusiness); another agent's is 403.",
+    test: 'modules/screens-field/field-redesign.spec.ts',
+    proof: '// POST /field-work/businesses/:ref/agreement-link/copy: another field agent is refused (403)',
+  },
   'ScreensFieldController.jobSeekerPage': {
     reason: "Only the field agent's own job seekers (registered by him or assigned to him, peopleOwnedBy); anyone else's is 404; other roles 403.",
     test: 'modules/screens-field/field-people.spec.ts',
@@ -700,6 +721,17 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)',
   },
 
+  // ---------------------------------------------------------------- Person page (23 Dec 2026)
+  'PersonTimelineController.jobSeeker': {
+    reason: "PersonTimelineService.mayOpen: a call agent opens every job seeker unless he is in the matchmaker lane (403), a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise, the profile's own section filter), the CEO everyone. Chat text only for the chat's agent and his seniors. A rupee amount only for the CEO.",
+    test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team',
+  },
+  'PersonTimelineController.business': {
+    reason: "PersonTimelineService.mayOpen: a call agent opens every business, a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise, the profile's own section filter), the CEO everyone. Chat text only for the chat's agent and his seniors. A rupee amount only for the CEO.",
+    test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team business',
+  },
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
   'StaffDayController.day': {
     reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
@@ -913,6 +945,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  // 22 Dec 2026: "Ask call team to ring". The chat id is opened with the same sight as opening the chat.
+  'CallRequestController.ask body:conversationId': {
+    reason: "CallRequestService opens the chat through WhatsAppInboxService.visibleConversation: a call agent only his own or an unassigned chat, a Team Lead his team's, a Manager his tree's, the CEO any; another agent's chat is 404 before anything is written. Nothing is sent to the person.",
+    test: 'modules/call-request/call-request.e2e.spec.ts',
+    proof: "// call request ask: another agent's chat is 404",
+  },
   // 21 Dec 2026: the "same person" strip. The id only picks the number; the answer is cut to what the viewer may see.
   'ContactSummaryController.get query:conversationId': {
     reason: "ContactSummaryService answers 404 for a chat held by someone outside the viewer's scope (agent: own + nobody's; Team Lead: team; Manager: tree; CEO: all) and never returns a number or money.",

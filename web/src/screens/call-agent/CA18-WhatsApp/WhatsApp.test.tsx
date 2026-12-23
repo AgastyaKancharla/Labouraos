@@ -496,4 +496,28 @@ describe('C2-25: chat dates and waiting time (CEO check 5 Dec 2026)', () => {
     expect(waitedText('2026-12-05T06:55:00Z', now)).toBe('3 h 5 min');
     expect(waitedText(null, now)).toBeNull();
   });
+
+  it('owner, 22 Dec 2026: a second reply typed while the first is still going is not lost: it goes right after', async () => {
+    const waiting: Array<(v: unknown) => void> = [];
+    const api = mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread(),
+      'POST /whatsapp/conversations/w1/reply': () => new Promise((done) => { waiting.push(done); }),
+      'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
+    });
+    signInAs('call_agent');
+    render('/call-agent/whatsapp?c=w1');
+    const box = await screen.findByLabelText('Your reply');
+    await userEvent.type(box, 'First{Enter}');
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Second{Enter}');
+    expect(waiting).toHaveLength(1);
+    waiting[0]({ sent: true });
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    expect(api.calls('POST /whatsapp/conversations/w1/reply').map((c) => (c.body as { text: string }).text)).toEqual(['First', 'Second']);
+    waiting[1]({ sent: true });
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(waiting).toHaveLength(2);
+  });
 });

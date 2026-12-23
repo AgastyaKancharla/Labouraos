@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { CallPlaceGuard } from '../call/call-access.guard';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
@@ -26,8 +26,14 @@ export class CallTabController {
   }
 
   @Get('recent')
-  recent(@Req() req: AuthRequest) {
-    return this.tab.recent(actorOf(req));
+  recent(@Req() req: AuthRequest, @Query('missed') missed?: string) {
+    return this.tab.recent(actorOf(req), { withMissed: missed !== 'none' });
+  }
+
+  /** Every open missed call of the signed-in agent, one row per person, newest first, paged (`offset`, `limit` ≤ 100, default 50). */
+  @Get('missed')
+  missedList(@Req() req: AuthRequest, @Query('offset') offset?: string, @Query('limit') limit?: string) {
+    return this.tab.missedPeople(actorOf(req), Number(offset) || 0, Number(limit) || 50);
   }
 
   /** "Call again" on a call-log row that is a number with no record: the server looks the number up; only the owner of the row. */

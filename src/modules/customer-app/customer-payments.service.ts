@@ -14,7 +14,7 @@ const DUE_STATUSES = ['pending'];
 const REFUND_DROPPED = ['rejected', 'cancelled', 'reversed', 'failed'];
 
 /** Money in from a job seeker (his ₹499). */
-const JOB_SEEKER_FEE_TYPES = ['activation', 'reactivation'];
+const JOB_SEEKER_FEE_TYPES = ['activation', 'reactivation', 'activation_balance'];
 /** Money in from a business. */
 const BUSINESS_FEE_TYPES = ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade'];
 /** Fees billed on a placement (its invoice copy). */

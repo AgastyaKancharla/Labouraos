@@ -221,4 +221,35 @@ describe('Call tab', () => {
     await user.click(within(row).getByRole('button', { name: 'Hide the 4 calls' }));
     expect(screen.queryByTestId('call-group-list')).toBeNull();
   });
+
+  it('23 Dec: the Missed chip shows the TRUE number of people and "Show more" loads the next page', async () => {
+    const mk = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `mm${from + i}`, kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: new Date(Date.UTC(2026, 11, 6, 5, 0) - (from + i) * 60_000).toISOString(), subjectType: null, subjectId: null, name: `Caller ${from + i}`, personCode: null, outcome: null, last4: String(1000 + from + i), phone: `+9199000${String(10000 + from + i)}`, canRedial: true, canRegister: true }));
+    const api = mockApi({
+      'GET /call-tab/recent': RECENT.filter((r) => r.kind !== 'missed'),
+      'GET /call-tab/missed': ({ url }: { url: URL }) => {
+        const offset = Number(url.searchParams.get('offset'));
+        return { rows: mk(offset, offset === 0 ? 50 : 50), total: 512, hasMore: offset + 50 < 512 };
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'Missed (512)' })).toBeInTheDocument();
+    // dialled/received are below the cap of 80: no "+"
+    expect(screen.getByRole('button', { name: 'Dialled (2)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Missed (512)' }));
+    expect(await screen.findByText('Caller 0')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Show more missed calls \(462 more people\)/ }));
+    expect(await screen.findByText('Caller 99')).toBeInTheDocument();
+    expect(api.calls('GET /call-tab/missed').map((c) => c.query.get('offset'))).toContain('50');
+  });
+
+  it('the Dialled chip says 80+ only when the 80-call cap is reached', async () => {
+    const many = Array.from({ length: 80 }, (_, i) => ({ ...RECENT[0]!, id: `d${i}`, subjectId: `js${i}`, at: new Date(Date.UTC(2026, 11, 7, 10, 0) - i * 60_000).toISOString() }));
+    mockApi({ 'GET /call-tab/recent': many });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByRole('button', { name: 'Dialled (80+)' })).toBeInTheDocument();
+  });
 });

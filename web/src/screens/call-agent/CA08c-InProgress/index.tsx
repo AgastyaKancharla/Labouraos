@@ -145,7 +145,8 @@ export default function RegistrationProgress() {
         </div>
       ) : linkLiveUntil ? (
         <div className="ok" role="status">
-          ✓ {t('reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(linkLiveUntil) })}
+          {/* 23 Dec 2026: the line says which link is live: a payment link is not a "registration link". */}
+          ✓ {t(!sent && s.latestLink?.kind === 'payment' ? 'reg.status.paymentLinkSent' : 'reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(linkLiveUntil) })}
         </div>
       ) : (
         <div className="ok" role="status">

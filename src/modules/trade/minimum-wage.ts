@@ -143,6 +143,13 @@ export const ZONE_2_CITY_NAMES: readonly string[] = [
   'hosapete', 'hospet', 'doddaballapura', 'doddaballapur', 'devanahalli',
 ];
 
+/**
+ * Other spellings of the places above that people type (22 Dec 2026: "Udipi" was read as Bengaluru, so its legal minimum was
+ * the city's). Kept apart: the list above is the one the first migration used.
+ */
+export const ZONE_2_SPELLINGS: readonly string[] = ['udipi', 'mangaluru city', 'shivamoga', 'shivmoga', 'tumkuru', 'chickballapur', 'chickaballapur', 'dhavangere', 'davangare', 'bijapura', 'hubballi dharwad'];
+const ZONE_2_NAMES: readonly string[] = [...ZONE_2_CITY_NAMES, ...ZONE_2_SPELLINGS];
+
 /** Lower case, punctuation other than "-" removed, spaces collapsed. */
 export function normalisePlaceName(value: string | null | undefined): string {
   return (value ?? '')
@@ -187,10 +194,10 @@ export function zoneForAddress(source: ZoneSource): ZoneGuess {
   const pin = (source.pincode ?? '').replace(/\D/g, '');
   if (/^560\d{3}$/.test(pin)) return { zone: 1, reason: 'bengaluru_pincode' };
   const city = normalisePlaceName(source.city);
-  if (city && ZONE_2_CITY_NAMES.includes(city)) return { zone: 2, reason: 'zone2_city' };
+  if (city && ZONE_2_NAMES.includes(city)) return { zone: 2, reason: 'zone2_city' };
   const lines = (source.addressLines ?? []).map(normalisePlaceName).filter(Boolean).join(' ');
   const outsideBengaluruPin = /^\d{6}$/.test(pin);
-  if (outsideBengaluruPin && lines && containsPlace(lines, ZONE_2_CITY_NAMES) && !containsPlace(lines, ZONE_1_CITY_NAMES)) {
+  if (outsideBengaluruPin && lines && containsPlace(lines, ZONE_2_NAMES) && !containsPlace(lines, ZONE_1_CITY_NAMES)) {
     return { zone: 2, reason: 'zone2_city' };
   }
   if (ZONE_1_CITY_NAMES.includes(city) || containsPlace(lines, ZONE_1_CITY_NAMES)) return { zone: 1, reason: 'bengaluru_city' };

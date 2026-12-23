@@ -1,4 +1,5 @@
 import { SendLinkButtons, sentResultKey, type SendChannel } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -75,6 +76,7 @@ export default function OtherPayer() {
       )}
       <div className="reg-actions">
         <SendLinkButtons label={t('reg.payer.send')} run={send} onSent={afterSend} disabled={!s || !reached || !isValidMobile(mobile)} />
+        <CopyLinkButton copyPath={`/job-seekers/${s?.id ?? ''}/payment-only-link/copy`} copyBody={{ phone: mobile, ...(relation ? { relation } : {}) }} disabled={!s || !reached || !isValidMobile(mobile)} testId="payer-copy-link" />
         <Button onClick={() => setPreview(true)}>{t('reg.payer.see')}</Button>
         <ButtonLink to={to('CA08c-InProgress', { id })}>{t('common.cancel')}</ButtonLink>
       </div>

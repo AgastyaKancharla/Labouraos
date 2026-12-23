@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { loadTradeResolver } from '../trade/related-trades';
 import { placeCoordinates } from '../../common/geo/pincode-place';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
@@ -952,13 +953,15 @@ export class VacancyService {
 
     // A Team Lead sees only their own team's job seekers (owner decision, 14 Nov; OwnTeam).
     const team = staff.role === 'team_lead' ? await new OwnTeam(this.prisma).memberIds(staff.id) : null;
+    // The vacancy's trade and its other names (same work).
+    const tradeNames = (await loadTradeResolver(this.prisma)).namesFor(vacancy.tradeSkill);
     return this.prisma.jobSeeker.findMany({
       where: {
         id: { in: consentedJobSeekerIds },
         ...(team ? { registeredByStaffId: { in: team } } : {}),
         city: vacancy.city,
         status: 'active',
-        trades: { some: { trade: { equals: vacancy.tradeSkill, mode: 'insensitive' } } },
+        AND: [{ OR: tradeNames.map((name) => ({ trades: { some: { trade: { equals: name, mode: 'insensitive' as const } } } })) }],
         minSalary: { lte: vacancy.salaryMinPaise },
         maxSalary: { gte: vacancy.salaryMinPaise },
       },

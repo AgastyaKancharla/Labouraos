@@ -76,6 +76,8 @@ describe('legal minimum wage by zone and skill level (rev 193)', () => {
         expect(zoneForAddress({ pincode: '570001', city }).zone).toBe(2);
       }
       expect(zoneForAddress({ city: 'Shimoga' }).zone).toBe(2);
+      // 22 Dec 2026: "Udipi" with Udupi's pin code was taken as Bengaluru.
+      expect(zoneForAddress({ pincode: '576101', city: 'Bengaluru', addressLines: ['Udipi'] })).toEqual({ zone: 2, reason: 'zone2_city' });
     });
 
     it('a non-Bengaluru pin code with such a city in the address is Zone 2, even when the city field kept the launch city', () => {

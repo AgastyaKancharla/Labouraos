@@ -44,11 +44,17 @@ export interface RegistrationLocked {
   selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
+  /** 23 Dec 2026: set only on the Rs 99 payment link: the amount its payment step asks (the opening page names it). */
+  firstPaymentPaise?: number;
 }
 
 export interface RegistrationOpen {
   otpRequired: false;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
   pageGate?: PageGate;
+  /** 23 Dec 2026: true when this is the payment link an agent sent: the consent page says so in one line. */
+  paymentLink?: boolean;
   maskedPhone: string;
   language: PublicLanguage | null;
   firstName: string;
@@ -109,6 +115,8 @@ export interface RegistrationTerms {
   termsAcceptedAt: string | null;
   /** The job seeker terms version shown with these numbers (rev 176). */
   termsVersion?: string;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
 }
 
 /** photo_expired: the photo of another ID card expired before a Team Lead checked it — take a new one (rev 169). */
@@ -474,6 +482,8 @@ export interface AgreementDetails {
   /** Business Hiring Agreement v1.1 (rev 176): "In short" and the full text. */
   agreementSummaryHtml?: string | null;
   agreementBodyHtml?: string | null;
+  /** Switch terms_two_part: the "Your plan" box of the plan this link was built for (absent while the switch is off). */
+  yourPlan?: { title: string; lines: string[] };
   version?: string;
   previousVersion?: string | null;
   ownerName: string | null;

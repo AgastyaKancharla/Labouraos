@@ -29,6 +29,7 @@ import { TelephonyModule } from './modules/telephony/telephony.module';
 import { CallModule } from './modules/call/call.module';
 import { MessageModule } from './modules/message/message.module';
 import { WhatsAppInboxModule } from './modules/whatsapp-inbox/whatsapp-inbox.module';
+import { CallRequestModule } from './modules/call-request/call-request.module';
 import { InboxItemsModule } from './modules/inbox-items/inbox-items.module';
 import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
@@ -80,6 +81,7 @@ import { RegistrationDraftModule } from './modules/registration-draft/registrati
 import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module';
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { StaffDayModule } from './modules/staff-day/staff-day.module';
+import { PersonTimelineModule } from './modules/person-timeline/person-timeline.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -149,6 +151,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CallModule,
     MessageModule,
     WhatsAppInboxModule,
+    CallRequestModule,
     InboxItemsModule,
     StaffModule,
     // After StaffModule: HR's exit close uses StaffService, and Nest registers routes in this order
@@ -182,6 +185,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CallbackLeadModule,
     ProfileStuckModule,
     StaffDayModule,
+    PersonTimelineModule,
     RequestsModule,
     ComplaintsModule,
     PlaybookModule,

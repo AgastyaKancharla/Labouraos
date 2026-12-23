@@ -34,7 +34,7 @@ describe('Team Lead candidate lists: own team only', () => {
       const jobSeekerFindMany = jest.fn(async () => []);
       const prisma = {
         vacancy: { findFirst: jest.fn(async () => vacancy) },
-        trade: { findFirst: jest.fn(async () => ({ id: 'trade-1' })) },
+        trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn(async () => ({ id: 'trade-1' })) },
         jobSeeker: { findMany: jobSeekerFindMany },
         consent: { findMany: jest.fn(async () => []) },
         placement: { findMany: jest.fn(async () => []) },
@@ -66,7 +66,8 @@ describe('Team Lead candidate lists: own team only', () => {
     function build() {
       const jobSeekerFindMany = jest.fn(async () => []);
       const prisma = {
-        vacancy: { findFirst: jest.fn(async () => vacancy) },
+        trade: { findMany: jest.fn(async () => []) },
+      vacancy: { findFirst: jest.fn(async () => vacancy) },
         consent: { findMany: jest.fn(async () => [{ subjectId: 'js-a' }, { subjectId: 'js-b' }]) },
         jobSeeker: { findMany: jobSeekerFindMany },
         staff,

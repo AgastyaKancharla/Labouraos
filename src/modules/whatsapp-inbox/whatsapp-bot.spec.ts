@@ -43,7 +43,8 @@ const text = (body: string, interactiveId?: string): BotInput => ({ kind: 'text'
 const voice: BotInput = { kind: 'other', body: '🎤 Voice message', mediaType: 'audio' };
 const photo: BotInput = { kind: 'other', body: '📷 Photo', mediaType: 'image' };
 const say = (w: Words) => render(w);
-const QUESTIONS: Record<BotStep, Words> = {
+type OneQuestion = Exclude<BotStep, 'job_details' | 'staff_details'>;
+const QUESTIONS: Record<OneQuestion, Words> = {
   kind: BOT_WORDS.welcome,
   trade: BOT_WORDS.askTrade,
   name: BOT_WORDS.askName,
@@ -56,7 +57,7 @@ const QUESTIONS: Record<BotStep, Words> = {
   biz_area: BOT_WORDS.askBizArea,
   owner_name: BOT_WORDS.askOwnerName,
 };
-const ask = (step: BotStep, opening?: Words) => render(opening ? joinWords(opening, QUESTIONS[step]) : QUESTIONS[step]);
+const ask = (step: OneQuestion, opening?: Words) => render(opening ? joinWords(opening, QUESTIONS[step]) : QUESTIONS[step]);
 const KIND_BUTTONS = BOT_BUTTONS.kind.map((b) => ({ id: b.id, title: b.both }));
 const START_BUTTONS = BOT_BUTTONS.start.map((b) => ({ id: b.id, title: b.both }));
 

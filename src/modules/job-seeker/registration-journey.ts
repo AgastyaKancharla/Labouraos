@@ -28,6 +28,11 @@ export type RegistrationStep = 'consent' | 'selfie' | 'payment' | 'id_check' | '
  * Owner, 21 Dec 2026: the payment link may go before consent and the selfie are done (both links side
  * by side); it then opens at consent, then the selfie, then the ₹499 — consent always comes first.
  */
+/** 23 Dec 2026: a link an agent sent as "payment link" (issuedTo payment_link, the Rs 99 one too): the page says so. */
+export function isPaymentLink(metadata: unknown): boolean {
+  return Boolean(metadata && typeof metadata === 'object' && (metadata as { issuedTo?: unknown }).issuedTo === 'payment_link');
+}
+
 export function linkTakesPayment(metadata: unknown): boolean {
   return !(metadata && typeof metadata === 'object' && (metadata as { registrationOnly?: unknown }).registrationOnly === true);
 }

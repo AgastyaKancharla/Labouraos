@@ -56,7 +56,7 @@ export class RecordSectionsService {
   // Lists and profiles ------------------------------------------------------
 
   async jobSeekers(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, q)));
+    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, { ...q, chatPeople: s.staffIds })));
   }
 
   async jobSeekerAreas(s: SectionScope, section: RecordSection) {
@@ -84,7 +84,7 @@ export class RecordSectionsService {
   }
 
   async businessList(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return this.markLeft(s, 'business', stripMoney(await this.records.businessListIn(this.pick(s, section).business, q)));
+    return this.markLeft(s, 'business', stripMoney(await this.records.businessListIn(this.pick(s, section).business, { ...q, chatPeople: s.staffIds })));
   }
 
   async business(s: SectionScope, id: string) {
@@ -93,7 +93,7 @@ export class RecordSectionsService {
   }
 
   async vacancies(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return stripMoney(await this.records.vacanciesIn(this.pick(s, section).vacancy, q));
+    return stripMoney(await this.records.vacanciesIn(this.pick(s, section).vacancy, { ...q, chatPeople: s.staffIds }));
   }
 
   async vacancy(s: SectionScope, id: string) {
@@ -101,7 +101,7 @@ export class RecordSectionsService {
   }
 
   async interviews(s: SectionScope, section: RecordSection, range: DateRange, now: Date) {
-    return stripMoney(await this.records.interviewsIn(this.pick(s, section).interview, range, now));
+    return stripMoney(await this.records.interviewsIn(this.pick(s, section).interview, range, now, s.staffIds));
   }
 
   async placementList(s: SectionScope, section: RecordSection, q: ManagerListQuery) {

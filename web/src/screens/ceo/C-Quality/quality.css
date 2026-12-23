@@ -1,0 +1,19 @@
+.cq-week { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 12px; }
+.cq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.cq-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cq-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.cq-name { font-weight: 600; }
+.cq-count { font-weight: 600; white-space: nowrap; }
+.cq-bar { height: 8px; border-radius: 4px; background: rgba(120, 120, 120, 0.2); overflow: hidden; }
+.cq-bar__fill { height: 100%; background: #e8590c; transition: width 0.2s; }
+.cq-bar__fill[data-complete='true'] { background: #2f9e44; }
+.cq-picks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cq-pick { border: 1px solid rgba(120, 120, 120, 0.25); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cq-pick__top { display: flex; gap: 6px; flex-wrap: wrap; }
+.cq-pick__line { font-size: 13px; }
+.cq-pick__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cq-pick__actions audio { width: 100%; }
+@media (max-width: 760px) {
+  .cq-grid { grid-template-columns: 1fr; }
+  .cq-pick__actions > * { flex: 1 1 100%; }
+}

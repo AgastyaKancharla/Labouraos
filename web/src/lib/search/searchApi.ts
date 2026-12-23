@@ -50,8 +50,9 @@ export function useSearch(q: string, type?: SearchType | null) {
  * (CA04), or the portal's own detail screen for that kind of record.
  */
 const DETAIL_SCREENS: Record<SearchType, string[]> = {
-  job_seeker: ['CA04-Profile', 'C-JobSeeker'],
-  business: ['CA04-Profile', 'C-Business'],
+  // 23 Dec 2026 (owner): a job seeker or business opens the one person page (with the timeline) wherever the portal has it.
+  job_seeker: ['PP-Person', 'CA04-Profile', 'C-JobSeeker'],
+  business: ['PP-Business', 'CA04-Profile', 'C-Business'],
   referral: ['CA04-Profile', 'C-Partner'],
   vacancy: ['CA04-Profile', 'C-Vacancy'],
   placement: ['CA04-Profile', 'C-Placement'],
@@ -60,7 +61,7 @@ const DETAIL_SCREENS: Record<SearchType, string[]> = {
 export function resultPath(portal: PortalDef, row: SearchRow): string | null {
   for (const id of DETAIL_SCREENS[row.type]) {
     if (!portal.screens.some((s) => s.id === id)) continue;
-    const ownScreen = id.startsWith('C-');
+    const ownScreen = id.startsWith('C-') || id.startsWith('PP-');
     return screenPath(portal, id, { id: ownScreen ? row.code : row.openRef });
   }
   return null;

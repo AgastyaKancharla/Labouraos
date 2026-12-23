@@ -63,7 +63,7 @@ const REASON: Record<string, string> = {
 };
 
 const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business: 'Business', referral: 'Partner' };
-const CALLER_SCREEN = { job_seeker: 'C-JobSeeker', business: 'C-Business', referral: 'C-Partner' } as const;
+const CALLER_SCREEN = { job_seeker: 'PP-Person', business: 'PP-Business', referral: 'C-Partner' } as const;
 
 /**
  * T-MissedCalls (21 Nov fixes, Master Guide rev 202): every missed call of

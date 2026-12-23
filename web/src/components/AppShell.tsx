@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSweepBeforeLogout } from "../screens/shared/ContactOutcome/EndOfDaySweep";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api/client";
@@ -32,6 +32,9 @@ import { StatusMenu } from "../attendance/StatusMenu";
 import type { PortalKey } from "../portals";
 import { WhatsAppAlerts } from "../whatsapp-alerts/WhatsAppAlerts";
 import { WhatsAppAlertsBar } from "../whatsapp-alerts/WhatsAppAlertsBar";
+import { ceoSidebarNew } from "../portals/ceoMenu";
+import { CeoHubTabs } from "./CeoHubTabs";
+import { useCeoNewMenu } from "../screens/shared/useRuntimeSwitches";
 
 /**
  * Portals whose people mark attendance in the web app: call agents, and Team
@@ -177,6 +180,8 @@ function Sidebar({
                   const other = fixed ? `${portal.root}/${fixed}` : portal.root;
                   return pathname === other || pathname.startsWith(`${other}/`);
                 });
+                // The CEO's regrouped menu names the lit item itself, so one page never lights two items.
+                const resolved = portal.sidebar?.resolveActive ? portal.sidebar.resolveActive(pathname) : undefined;
                 const count = item.badge
                   ? counts[item.badge.source]
                   : undefined;
@@ -186,7 +191,7 @@ function Sidebar({
                     to={to}
                     end={to === portal.root}
                     className={({ isActive }) =>
-                      isActive || alsoActive ? "nav-item active" : "nav-item"
+                      (resolved !== undefined ? resolved === item.screen : isActive || alsoActive) ? "nav-item active" : "nav-item"
                     }
                     onClick={onNavigate}
                   >
@@ -385,6 +390,8 @@ function PortalShell({
           <TestSiteStrip portal={portal.key} />
           {OFFICE_ATTENDANCE_PORTALS.includes(portal.key) && <StatusBanner />}
           <WhatsAppAlertsBar />
+          {/* 23 Dec 2026: the tabs of the CEO's regrouped menu item (only with that menu on). */}
+          {portal.sidebar === ceoSidebarNew && <CeoHubTabs portal={portal} />}
           {children}
         </div>
       </main>
@@ -530,6 +537,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   let body: ReactNode;
+  // 23 Dec 2026: the CEO's regrouped menu, only while the switch ceo_new_menu is on; off, the menu is exactly as before.
+  const newCeoMenu = useCeoNewMenu(portal.key);
+  const shellPortal = useMemo(() => (newCeoMenu ? { ...portal, sidebar: ceoSidebarNew } : portal), [newCeoMenu, portal]);
   if (portal.key === "public") body = <PublicShell>{children}</PublicShell>;
   else if (portal.family === "console")
     body = (
@@ -546,7 +556,7 @@ export function AppShell({
         <PortalShell portal={portal}>{children}</PortalShell>
       </AttendanceProvider>
     );
-  else body = <PortalShell portal={portal}>{children}</PortalShell>;
+  else body = <PortalShell portal={shellPortal}>{children}</PortalShell>;
   return (
     <PortalContext.Provider value={portal}>
       <FamilyContext.Provider value={portal.family}>

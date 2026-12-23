@@ -26,6 +26,12 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       refundExposure: { owedNowPaise: 849900, owedNowCount: 2, atRiskPaise: 249500, totalPaise: 1099400 },
       payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, failedCount: 1 },
     },
+    'GET /matches/overview': {
+      openVacancies: 10, sameWork: { none: 6, oneOrTwo: 3, threeOrMore: 1 }, withRelated: { none: 2, oneOrTwo: 3, threeOrMore: 5 },
+      stuck: { ownerNotConfirmed: { vacancies: 3, oldestDays: 6 }, businessCheckOrPayment: { vacancies: 10, oldestDays: 4 } },
+      peopleWithoutVacancy: [{ trade: 'Security guard', people: 13 }], recruitFor: [{ trade: 'Waiter', openings: 7, people: 0 }],
+      askToRaise: { businesses: 2, gapFromPaise: 100000, gapToPaise: 500000 },
+    },
     'GET /ceo/command-center/pipeline': {
       jobSeekers: { registered: 412, stuckBeforePaying: 92, paid: 320, paidPercent: 78, offered: 96, accepted: 52, declined: 44, acceptedPercent: 54, joined: 40, joinedPercent: 77, closeToRefund: near(23, 1147700) },
       businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
@@ -468,5 +474,46 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
     mockApi(todayRoutes({ 'GET /attendance/live': apiError(500, 'Internal server error', 'req-88') }));
     renderCC();
     expect(await within(await screen.findByTestId('ceo-who')).findByText('Reference: req-88', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('Matching (owner, 22 Dec 2026): where vacancies and people are not meeting, each line opening its list', async () => {
+    mockApi(ccRoutes());
+    signInAs('ceo');
+    renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
+    expect(await screen.findByText('2 with nobody · 3 with 1–2 · 5 with 3 or more')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Stuck: owner not confirmed/ })).toHaveTextContent('3 · longest 6 days');
+    expect(screen.getByRole('link', { name: /People but no vacancy/ })).toHaveTextContent('Security guard 13');
+    expect(screen.getByRole('link', { name: /Recruit for/ })).toHaveTextContent('Waiter 0/7');
+    expect(screen.getByRole('link', { name: /raise the pay/ })).toHaveTextContent('2 businesses · gap ₹1,000 to ₹5,000');
+  });
+});
+
+describe('CEO Home with the regrouped menu (switch ceo_new_menu, 23 Dec 2026)', () => {
+  const board = { date: '2026-11-11', leads: 12, newLeads: 9, closed: 3, closedDefinition: 'job_seeker_paid_499', couldNotClose: 9, couldNotCloseReasons: [], couldNotCloseNoReason: 0, businessesOnboarded: 2, businessesStaffed: 1, revenueTodayPaise: 149700 };
+  const mine = (ceoNewMenu: boolean) => ({ outcomeGate: true, inboxScreen: false, floodMode: false, ceoNewMenu });
+
+  it('switch on: eight numbers, each opening its page, in place of the scoreboard and the four Today tiles', async () => {
+    mockApi(todayRoutes({ 'GET /runtime-switches/mine': mine(true), 'GET /ceo/scoreboard': board }));
+    renderCC();
+    const box = await screen.findByTestId('ceo-home-eight');
+    expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
+    expect(box.querySelectorAll('a.stage')).toHaveLength(8);
+    expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
+    expect(await within(box).findByTestId('h8-calls')).toHaveTextContent('63');
+    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
+    expect(within(box).getByTestId('h8-calls')).toHaveAttribute('href', '/ceo/call-center');
+    expect(within(box).getByTestId('h8-staff')).toHaveAttribute('href', '/ceo/attendance/live');
+    expect(screen.queryByTestId('ceo-scoreboard')).toBeNull();
+    expect(screen.queryByTestId('ceo-today')).toBeNull();
+    // Nothing else on Home was removed.
+    expect(await screen.findByTestId('cc-net')).toBeInTheDocument();
+  });
+
+  it('switch off: Home is as before (scoreboard and Today tiles, no eight numbers)', async () => {
+    mockApi(todayRoutes({ 'GET /runtime-switches/mine': mine(false), 'GET /ceo/scoreboard': board }));
+    renderCC();
+    expect(await screen.findByTestId('ceo-scoreboard')).toBeInTheDocument();
+    expect(await screen.findByTestId('ceo-today')).toBeInTheDocument();
+    expect(screen.queryByTestId('ceo-home-eight')).toBeNull();
   });
 });

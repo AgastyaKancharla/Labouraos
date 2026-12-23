@@ -10,6 +10,7 @@ import { PricingPolicy, PricingService } from '../pricing/pricing.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
+import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
@@ -199,8 +200,10 @@ export class MatchingService {
           : 'Candidates are hidden until the business is verified');
     }
 
+    // Owner, 22 Dec 2026: another name for the same work counts as that trade. Related work never does (not here).
+    const trades = await loadTradeResolver(this.prisma);
     const listedTrade = await this.prisma.trade.findFirst({
-      where: { active: true, nameKey: tradeKey(vacancy.tradeSkill) },
+      where: { active: true, nameKey: trades.key(vacancy.tradeSkill) },
       select: { id: true },
     });
     const full = (await this.fullVacancyIds([vacancy])).has(vacancy.id);
@@ -226,7 +229,7 @@ export class MatchingService {
     const consentOnly = new Set(await this.consentOnlyIds());
     const poolWhere = await this.matchablePoolWhere(teamWhere);
     const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id)));
-    const { matches, nearMisses, leftOut } = this.evaluate(vacancy, pool, policy, weights, now, options.allowPaidNotFieldChecked);
+    const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
     const byId = new Map(pool.map((seeker) => [seeker.id, seeker]));
@@ -308,18 +311,19 @@ export class MatchingService {
     const now = this.clock.now();
     const pool = await this.loadCandidatePool(seekerWhere ?? (await this.matchablePoolWhere()));
     const full = await this.fullVacancyIds(vacancies);
+    const trades = await loadTradeResolver(this.prisma);
     for (const vacancy of vacancies) {
       if (
         full.has(vacancy.id) ||
         isUnconfirmedVacancyStatus(vacancy.status) ||
         isVacancyWaitingForTeamLead(vacancy.status) ||
         !businessCandidateAccess(vacancy.business).allowed ||
-        !listedTrades.has(tradeKey(vacancy.tradeSkill))
+        !listedTrades.has(trades.key(vacancy.tradeSkill))
       ) {
         result.set(vacancy.id, null);
         continue;
       }
-      const { matches } = this.evaluate(vacancy, pool, policy, weights, now);
+      const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now);
       result.set(vacancy.id, matches.map((match) => match.jobSeekerId));
     }
     return result;
@@ -362,8 +366,9 @@ export class MatchingService {
     const vacancyMax = vacancy.salaryMinPaise === null
       ? 0
       : monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise, vacancy.salaryPeriod, policy.salaryDaysPerMonth);
+    const wantedTrade = (await loadTradeResolver(this.prisma)).resolve(vacancy.tradeSkill);
     for (const seeker of pool) {
-      if (!jobSeekerHasTrade(seeker, vacancy.tradeSkill)) continue;
+      if (!jobSeekerHasTrade(seeker, wantedTrade)) continue;
       const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
       if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) continue;
       if (vacancy.latitude === null || vacancy.longitude === null) continue;
@@ -388,7 +393,7 @@ export class MatchingService {
         availableLater += 1;
         continue;
       }
-      if (!this.passesBeforeDistanceRules(seeker, vacancy) || !this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) {
+      if (!this.passesBeforeDistanceRules(seeker, { ...vacancy, tradeSkill: wantedTrade }) || !this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) {
         otherRules += 1;
       }
     }
@@ -430,7 +435,8 @@ export class MatchingService {
     const listedTrades = new Set(
       (await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey),
     );
-    const seekerTrades = seeker.trades.map((t) => tradeKey(t.trade)).filter((key) => listedTrades.has(key));
+    const trades = await loadTradeResolver(this.prisma);
+    const seekerTrades = seeker.trades.map((t) => trades.key(t.trade)).filter((key) => listedTrades.has(key));
     if (seekerTrades.length === 0) return empty('no_listed_trade');
 
     const weights = this.readWeights(policy.matchingWeights);
@@ -452,9 +458,9 @@ export class MatchingService {
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
       const vacancy = row as unknown as VacancyForMatching;
-      if (!seekerTrades.includes(tradeKey(vacancy.tradeSkill))) continue;
+      if (!seekerTrades.includes(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
-      const { matches } = this.evaluate(vacancy, [seeker], policy, weights, now);
+      const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
       if (matches.length === 0) continue;
       // Owner, 21 Dec 2026: the smallest distance from his home or any preferred work area.
       const nearest = nearestTravelOrigin(seekerOrigins, vacancy.latitude!, vacancy.longitude!);
@@ -536,8 +542,11 @@ export class MatchingService {
     }
     // Owner, 21 Dec 2026: the centres of his preferred work areas, from our Area list (one query for the whole pool).
     const centres = await loadPreferredAreaCentres(this.prisma, seekers);
+    // His trades under their listed names (in memory only; nothing is written).
+    const trades = await loadTradeResolver(this.prisma);
     return seekers.map((seeker) => ({
       ...seeker,
+      trades: (seeker.trades ?? []).map((row) => ({ ...row, trade: trades.resolve(row.trade) })),
       consents: consentsBySeeker.get(seeker.id) ?? [],
       preferredAreaCentres: preferredCentresOf(seeker.preferredLocalities, centres),
     }));

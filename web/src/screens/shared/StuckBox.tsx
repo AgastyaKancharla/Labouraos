@@ -1,3 +1,4 @@
+import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
@@ -74,6 +75,17 @@ export const ACTION: Record<Exclude<StuckAction, 'someone_else_pays'>, { label: 
   partner_terms_link: { label: 'stuck.action.partner_terms_link', run: (id, channel) => api.post(`/referrals/${encodeURIComponent(id)}/terms-links`, { channel }) },
 };
 
+/** The copy route that sits next to each send route (23 Dec 2026): the same link, sent to nobody. */
+export function copyButtonFor(action: Exclude<StuckAction, 'someone_else_pays'>, id: string, quiet = false) {
+  const testId = `stuck-copy-${action}`;
+  switch (action) {
+    case 'registration_link': return <CopyLinkButton quiet={quiet} jobSeekerId={id} kind="registration" testId={testId} />;
+    case 'payment_link': return <CopyLinkButton quiet={quiet} jobSeekerId={id} kind="first_payment" testId={testId} />;
+    case 'agreement_link': return <CopyLinkButton quiet={quiet} businessId={id} testId={testId} />;
+    case 'partner_terms_link': return <CopyLinkButton quiet={quiet} copyPath={`/referrals/${encodeURIComponent(id)}/terms-links/copy`} testId={testId} />;
+  }
+}
+
 export function stuckQueryKey(kind: StuckKind, id: string) {
   return ['profile-stuck', kind, id] as const;
 }
@@ -146,6 +158,7 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
             ) : (
               <span key={action} className="lb-stuck__pair">
                 <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => runAction(action, s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${s.id}`} />
+                {copyButtonFor(action, s.id)}
               </span>
             ),
           )}
@@ -168,6 +181,12 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
             }
             onSent={refresh}
             testId="stuck-send-other-payer"
+          />
+          <CopyLinkButton
+            copyPath={`/job-seekers/${encodeURIComponent(s.id)}/payment-only-link/copy`}
+            copyBody={{ phone: `+91${otherPhone}`, ...(relation ? { relation } : {}) }}
+            disabled={otherPhone.length !== 10}
+            testId="stuck-copy-other-payer"
           />
         </div>
       )}

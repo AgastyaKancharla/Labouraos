@@ -35,6 +35,7 @@ describe('C-Vacancy: openings filled', () => {
           candidateIntroductions: [], interviews: [], placements: [{ id: 'pl2', code: 'PL-00002', status: 'confirmed', paidAt: new Date(), jobSeeker: { name: 'R' } }],
         }),
       },
+      trade: { findMany: jest.fn().mockResolvedValue([]) },
       jobSeekerTrade: { findMany: jest.fn().mockResolvedValue([]) },
       statusHistory: { findMany: jest.fn().mockResolvedValue([]) },
       placement: { count: jest.fn().mockResolvedValue(1) },

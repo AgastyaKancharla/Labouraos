@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -8,13 +9,15 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
-import { tradeKey } from '../vacancy/matching.service';
+import { loadTradeResolver, relatedSources, relatedTargets, TradeResolver } from '../trade/related-trades';
 import { loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
-  bookable, Fit, PAST_SEEKER_STATUSES, POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit,
-  SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
+  assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
+  POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
+import { PayGateService } from '../pay-gates/pay-gate.service';
+import { SeekerPayState, payGateView } from '../../common/money/pay-gates';
 
 /** Who may open the Matches tab (owner, 19 Dec 2026: "you take the decision"). Finance, HR and the Quality Auditor do not. */
 export const MATCHES_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
@@ -40,7 +43,8 @@ const PER_JOB_DEFAULT = 3;
 const PER_JOB_MAX = 20;
 const NONE_FIT_LIST = 20;
 
-type Seeker = Omit<PreviewSeeker, 'trades'> & { code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
+/** payState is set only while the switch pay_before_interview is on (paid / unpaid words, never an amount). */
+type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
 type Vacancy = PreviewVacancy & {
   code: string;
   roleTitle: string | null;
@@ -60,7 +64,8 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
  * Scope: call agents and field agents city-wide (they read all job seekers and vacancies, AGENTS.md §7); a Team Lead his
  * own team's records; a Manager his tree plus records with no owner; the CEO everything.
  *
- * Speed: one slim load of each side, then pairs are compared only inside the same trade (no seeker × vacancy loop).
+ * Speed: one slim load of each side, then pairs are compared only inside the same or related trades (no seeker × vacancy
+ * loop).
  */
 @Injectable()
 export class MatchesService {
@@ -69,87 +74,194 @@ export class MatchesService {
     private readonly scope: ReportingScopeService,
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
+    // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing changes.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
 
+  /** The booking rule of the tab, plus (switch on) the pay rule: an unpaid job seeker is listed but never bookable. */
+  private canBook(seeker: Seeker, base: boolean): boolean {
+    return base && seeker.payState !== 'unpaid';
+  }
+
   async vacancies(actor: JwtPayload, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now } = await this.load(actor, q);
-    const bySeekerTrade = this.bucketSeekers(seekers);
-    const rows = vacancies.map((v) => {
-      const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now);
-      const vr = vacancyReadiness(v, now);
-      return {
-        ...this.vacancyCard(v, vr),
-        fitCount: fits.length,
-        readyCount: fits.filter((f) => f.readiness === 'ready').length,
-        bookableCount: fits.filter((f) => bookable(f.readiness, vr)).length,
-      };
-    });
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, q);
+    const bySeekerTrade = this.bucketSeekers(seekers, resolver);
+    const trade = q.trade?.trim();
+    const rows = vacancies
+      .filter((v) => !trade || resolver.key(v.tradeSkill) === resolver.key(trade))
+      .map((v) => {
+        const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver);
+        const vr = vacancyReadiness(v, now);
+        return {
+          ...this.vacancyCard(v, vr),
+          fitCount: fits.length,
+          relatedCount: fits.filter((f) => f.fit.tier === 'related').length,
+          readyCount: fits.filter((f) => matchGroup(f.readiness, f.fit) === 'ready').length,
+          bookableCount: fits.filter((f) => this.canBook(f.seeker, bookable(f.readiness, vr, f.fit))).length,
+          /** Nobody at all: why, as counts. */
+          nobody: fits.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
+        };
+      });
     const filtered = rows
       .filter((r) => !this.wantsReady(q) || r.readiness.key === 'ready')
-      .filter((r) => q.hasMatches === 'false' || r.fitCount > 0)
-      .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
+      .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - b.relatedCount - (a.fitCount - a.relatedCount)
+        || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
     return this.paged(filtered, q);
   }
 
   /**
    * Owner, 20 Dec 2026 ("the vacancy should update with what we do"): how many job seekers fit each of these vacancies,
-   * by the same rules as the Matches tab (paid or not, same trade, previewFit). Vacancies outside the viewer's Matches
-   * scope, or a role without the Matches tab, get no count (absent from the map).
+   * by the same rules as the Matches tab (paid or not, same work, nothing to ask first). Vacancies outside the viewer's
+   * Matches scope, or a role without the Matches tab, get no count (absent from the map).
    */
   async fitCounts(actor: JwtPayload, vacancyIds: string[]): Promise<Map<string, number>> {
     const out = new Map<string, number>();
     if (!vacancyIds.length || !(MATCHES_ROLES as readonly string[]).includes(actor.role)) return out;
-    const { seekers, vacancies, policy, now } = await this.load(actor, {});
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, {});
     const wanted = new Set(vacancyIds);
-    const bySeekerTrade = this.bucketSeekers(seekers);
-    for (const v of vacancies) if (wanted.has(v.id)) out.set(v.id, this.fitsForVacancy(v, bySeekerTrade, policy, now).length);
+    const bySeekerTrade = this.bucketSeekers(seekers, resolver);
+    for (const v of vacancies) {
+      if (wanted.has(v.id)) out.set(v.id, this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver).filter((f) => clean(f.fit)).length);
+    }
     return out;
   }
 
   async seekers(actor: JwtPayload, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now } = await this.load(actor, q);
-    const byVacancyTrade = this.bucketVacancies(vacancies);
-    const rows = seekers.map((s) => {
-      const fits = this.fitsForSeeker(s, byVacancyTrade, policy, now);
-      const sr = seekerReadiness(s);
-      return {
-        ...this.seekerCard(s, sr, now),
-        fitCount: fits.length,
-        readyCount: fits.filter((f) => f.readiness === 'ready').length,
-        bookableCount: fits.filter((f) => bookable(sr, f.readiness)).length,
-      };
-    });
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, q);
+    const byVacancyTrade = this.bucketVacancies(vacancies, resolver);
+    const trade = q.trade?.trim();
+    const rows = seekers
+      .filter((s) => !trade || s.trades.some((t) => resolver.key(t.trade) === resolver.key(trade)))
+      .map((s) => {
+        const fits = this.fitsForSeeker(s, byVacancyTrade, policy, now, resolver);
+        const sr = seekerReadiness(s);
+        return {
+          ...this.seekerCard(s, sr, now),
+          fitCount: fits.length,
+          relatedCount: fits.filter((f) => f.fit.tier === 'related').length,
+          readyCount: fits.filter((f) => f.readiness === 'ready' && clean(f.fit)).length,
+          bookableCount: fits.filter((f) => this.canBook(s, bookable(sr, f.readiness, f.fit))).length,
+        };
+      });
     const filtered = rows
       .filter((r) => !this.wantsReady(q) || r.readiness.key === 'ready')
       .filter((r) => q.hasMatches === 'false' || r.fitCount > 0)
       .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
-    return this.paged(filtered, q);
+    return this.withContact(actor, this.paged(filtered, q));
   }
 
-  /** The people who fit one vacancy (inside the viewer's scope). */
+  /** Standard row (23 Dec 2026): `lastContact` on the job seekers of one answer (their rows, or a job's people); chats only where the viewer may read them. */
+  private async withContact<A extends { rows?: Array<{ id: string }>; people?: Array<{ id: string }> }>(actor: JwtPayload, answer: A): Promise<A> {
+    const lists = [answer.rows, answer.people].filter((l): l is Array<{ id: string }> => Array.isArray(l));
+    const ids = [...new Set(lists.flatMap((l) => l.map((p) => p.id)))];
+    const map = await loadLastContact(this.prisma, ids.map((id) => ({ type: 'job_seeker' as const, id })), { chatPeople: await chatPeopleFor(this.prisma, actor) });
+    for (const l of lists) for (const p of l) Object.assign(p, { lastContact: map.get(contactKey('job_seeker', p.id)) ?? null });
+    return answer;
+  }
+
+  /** The people who fit one vacancy (inside the viewer's scope), in their groups. */
   async seekersForVacancy(actor: JwtPayload, vacancyId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const v = vacancies.find((x) => x.id === vacancyId || x.code === vacancyId);
     if (!v) throw new NotFoundException('Vacancy not found');
     const vr = vacancyReadiness(v, now);
-    const fits = this.fitsForVacancy(v, this.bucketSeekers(seekers), policy, now);
-    const people = fits
-      .map(({ seeker, fit, readiness }) => ({ ...this.seekerCard(seeker, readiness, now), fit, bookable: bookable(readiness, vr) }))
-      .sort((a, b) => Number(b.bookable) - Number(a.bookable) || rank(a.readiness.key) - rank(b.readiness.key) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
-    return { vacancy: this.vacancyCard(v, vr), total: people.length, people };
+    const bySeekerTrade = this.bucketSeekers(seekers, resolver);
+    const people = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver)
+      .map(({ seeker, fit, readiness }) => ({
+        ...this.seekerCard(seeker, readiness, now),
+        fit,
+        group: matchGroup(readiness, fit),
+        paid: PAID_READINESS.includes(readiness),
+        bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
+      }))
+      .sort(byGroup);
+    return this.withContact(actor, {
+      vacancy: this.vacancyCard(v, vr),
+      total: people.length,
+      people,
+      nobody: people.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
+    });
   }
 
   /** The vacancies that fit one job seeker (inside the viewer's scope). Staff see the business name (owner, 19 Dec 2026). */
   async vacanciesForSeeker(actor: JwtPayload, seekerId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const s = seekers.find((x) => x.id === seekerId || x.code === seekerId);
     if (!s) throw new NotFoundException('Job seeker not found');
     const sr = seekerReadiness(s);
-    const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies), policy, now);
+    const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies, resolver), policy, now, resolver);
     const jobs = fits
-      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, bookable: bookable(sr, readiness) }))
-      .sort((a, b) => Number(b.bookable) - Number(a.bookable) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
+      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, group: matchGroup(sr, fit), bookable: this.canBook(s, bookable(sr, readiness, fit)) }))
+      .sort((a, b) => Number(b.bookable) - Number(a.bookable) || Number(!clean(a.fit)) - Number(!clean(b.fit))
+        || Number(a.fit.rankLast) - Number(b.fit.rankLast) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
     return { jobSeeker: this.seekerCard(s, sr, now), total: jobs.length, jobs };
+  }
+
+  /**
+   * The CEO Command Center's "Matching" card (owner, 22 Dec 2026). Counts only; the salary gap is a job's pay, not
+   * company money. People = those the Matches tab would list today (no one with a live offer or a closed record).
+   */
+  async overview(actor: JwtPayload) {
+    if (actor.role !== 'ceo') throw new ForbiddenException('The matching overview is for the CEO');
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, {});
+    const bySeekerTrade = this.bucketSeekers(seekers, resolver);
+    const buckets = () => ({ none: 0, oneOrTwo: 0, threeOrMore: 0 });
+    const sameWork = buckets();
+    const withRelated = buckets();
+    const count = (into: ReturnType<typeof buckets>, n: number) => {
+      into[n === 0 ? 'none' : n < 3 ? 'oneOrTwo' : 'threeOrMore'] += 1;
+    };
+    const stuck = { ownerNotConfirmed: { vacancies: 0, oldestDays: 0 }, businessCheckOrPayment: { vacancies: 0, oldestDays: 0 } };
+    const recruit = new Map<string, { trade: string; openings: number; people: Set<string> }>();
+    const raise = new Map<string, number>();
+    const vacancyTrades = new Set<string>();
+    for (const v of vacancies) {
+      const vr = vacancyReadiness(v, now);
+      const key = resolver.key(v.tradeSkill);
+      vacancyTrades.add(key);
+      const waiting = vr === 'owner_not_confirmed' || vr === 'team_lead_check' ? stuck.ownerNotConfirmed
+        : vr === 'business_check_left' || vr === 'business_499_left' ? stuck.businessCheckOrPayment : null;
+      if (waiting) {
+        waiting.vacancies += 1;
+        waiting.oldestDays = Math.max(waiting.oldestDays, Math.floor((now.getTime() - v.createdAt.getTime()) / 86_400_000));
+      }
+      if (v.status !== 'open') continue;
+      const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver).filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness));
+      const same = fits.filter((f) => clean(f.fit));
+      count(sameWork, same.length);
+      count(withRelated, fits.length);
+      const need = recruit.get(key) ?? { trade: resolver.resolve(v.tradeSkill), openings: 0, people: new Set<string>() };
+      need.openings += Math.max(1, v.headcount);
+      for (const f of same) need.people.add(f.seeker.id);
+      recruit.set(key, need);
+      // A person for whom the pay is the only thing in the way.
+      const gaps = fits.filter((f) => f.fit.tier === 'same' && f.fit.ask.length === 1 && f.fit.salaryGapPaise !== null).map((f) => f.fit.salaryGapPaise!);
+      if (gaps.length) raise.set(v.businessId, Math.min(raise.get(v.businessId) ?? Infinity, ...gaps));
+    }
+    const idle = new Map<string, { trade: string; people: number }>();
+    for (const s of seekers) {
+      if (!TODAY_SEEKER_READINESS.includes(seekerReadiness(s))) continue;
+      for (const [key, name] of new Map(s.trades.map((t) => [resolver.key(t.trade), resolver.resolve(t.trade)]))) {
+        if (vacancyTrades.has(key)) continue;
+        const row = idle.get(key) ?? { trade: name, people: 0 };
+        row.people += 1;
+        idle.set(key, row);
+      }
+    }
+    const gaps = [...raise.values()];
+    return {
+      openVacancies: sameWork.none + sameWork.oneOrTwo + sameWork.threeOrMore,
+      sameWork,
+      withRelated,
+      stuck,
+      peopleWithoutVacancy: [...idle.values()].sort((a, b) => b.people - a.people || a.trade.localeCompare(b.trade)).slice(0, 5),
+      recruitFor: [...recruit.values()]
+        .map((r) => ({ trade: r.trade, openings: r.openings, people: r.people.size }))
+        .filter((r) => r.people < r.openings)
+        .sort((a, b) => b.openings - b.people - (a.openings - a.people) || a.trade.localeCompare(b.trade))
+        .slice(0, 5),
+      askToRaise: { businesses: gaps.length, gapFromPaise: gaps.length ? Math.min(...gaps) : null, gapToPaise: gaps.length ? Math.max(...gaps) : null },
+    };
   }
 
   /**
@@ -164,29 +276,27 @@ export class MatchesService {
   async today(actor: JwtPayload, q: MatchesQuery) {
     const perJob = q.perJob === undefined ? PER_JOB_DEFAULT : Number(q.perJob);
     if (!Number.isInteger(perJob) || perJob < 1 || perJob > PER_JOB_MAX) throw new BadRequestException(`perJob must be 1 to ${PER_JOB_MAX}`);
-    const { seekers, vacancies, policy, now } = await this.load(actor, { ...q, showPast: undefined });
-    const bySeekerTrade = this.bucketSeekers(seekers);
+    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, showPast: undefined });
+    const bySeekerTrade = this.bucketSeekers(seekers, resolver);
+    const trade = q.trade?.trim();
     const jobs: Array<ReturnType<MatchesService['vacancyCard']> & { people: TodayPerson[]; total: number; bookableCount: number; notPaidCount: number; moreCount: number }> = [];
-    const noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null }> = [];
+    const noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null; why: string[] }> = [];
     for (const v of vacancies) {
       const vr = vacancyReadiness(v, now);
-      if (vr !== 'ready') continue;
-      const people: TodayPerson[] = this.fitsForVacancy(v, bySeekerTrade, policy, now)
+      if (vr !== 'ready' || (trade && resolver.key(v.tradeSkill) !== resolver.key(trade))) continue;
+      const people: TodayPerson[] = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver)
         .filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness))
         .map(({ seeker, fit, readiness }) => ({
           ...this.seekerCard(seeker, readiness, now),
           fit,
+          group: matchGroup(readiness, fit),
           paid: PAID_READINESS.includes(readiness),
-          bookable: bookable(readiness, vr),
+          bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
         }))
-        .sort((a, b) =>
-          Number(b.bookable) - Number(a.bookable) ||
-          rank(a.readiness.key) - rank(b.readiness.key) ||
-          Number(a.fit.salaryNearMiss) - Number(b.fit.salaryNearMiss) ||
-          (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
+        .sort(byGroup);
       const card = this.vacancyCard(v, vr);
       if (people.length === 0) {
-        noneFit.push({ id: card.id, code: card.code, trade: card.trade, roleTitle: card.roleTitle, business: card.business, area: card.area });
+        noneFit.push({ id: card.id, code: card.code, trade: card.trade, roleTitle: card.roleTitle, business: card.business, area: card.area, why: this.whyNobody(v, bySeekerTrade, policy, now, resolver) });
         continue;
       }
       jobs.push({
@@ -209,11 +319,13 @@ export class MatchesService {
       bookable: [...everyone.values()].filter((p) => p.bookable).length,
       jobsWithNobody: noneFit.length,
     };
+    const pagedJobs = this.paged(jobs, q);
+    await this.withContact(actor, { people: pagedJobs.rows.flatMap((j) => j.people) });
     return {
       updatedAt: now,
       perJob,
       summary,
-      ...this.paged(jobs, q),
+      ...pagedJobs,
       noneFit: noneFit.slice(0, NONE_FIT_LIST),
     };
   }
@@ -224,6 +336,7 @@ export class MatchesService {
     if (!(MATCHES_ROLES as readonly string[]).includes(actor.role)) throw new ForbiddenException('The Matches tab is for agents, Team Leads, Managers and the CEO');
     const now = this.clock.now();
     const policy = await this.pricing.current();
+    const resolver = await loadTradeResolver(this.prisma);
     const statuses: string[] = [...POOL_SEEKER_STATUSES, ...(q.showPast === 'true' ? PAST_SEEKER_STATUSES : [])];
     const seekerWhere: Prisma.JobSeekerWhereInput[] = [{ status: { in: statuses }, anonymisedAt: null }];
     const vacancyWhere: Prisma.VacancyWhereInput[] = [{ status: { in: [...POOL_VACANCY_STATUSES] }, business: { anonymisedAt: null } }];
@@ -242,8 +355,13 @@ export class MatchesService {
     const trade = q.trade?.trim();
     if (trade) {
       if (trade.length > 80) throw new BadRequestException('trade is too long');
-      seekerWhere.push({ trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } });
-      vacancyWhere.push({ tradeSkill: { equals: trade, mode: 'insensitive' } });
+      // The trade asked for, its other names, and the related work on the other side (the rows are narrowed again).
+      const names = (keys: string[]) => [...new Set(keys.flatMap((k) => resolver.namesFor(k)))];
+      const wanted = resolver.resolve(trade);
+      const theirs = names([trade, ...relatedSources(wanted)]);
+      const jobs = names([trade, ...relatedTargets(wanted)]);
+      seekerWhere.push({ OR: theirs.map((name) => ({ trades: { some: { trade: { equals: name, mode: 'insensitive' } } } })) });
+      vacancyWhere.push({ OR: jobs.map((name) => ({ tradeSkill: { equals: name, mode: 'insensitive' } })) });
     }
     const area = q.area?.trim();
     if (area) {
@@ -261,7 +379,7 @@ export class MatchesService {
         select: {
           id: true, code: true, name: true, status: true, minSalary: true, maxSalary: true, salaryPeriod: true, guaranteeFloorPaise: true,
           latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, pincode: true, locality: true, dateOfBirth: true, gender: true,
-          shiftPreference: true, drivingLicenceType: true, certificates: true, createdAt: true,
+          shiftPreference: true, drivingLicenceType: true, certificates: true, createdAt: true, willingToRelocate: true, needsAccommodation: true,
           trades: { select: { trade: true, isPrimary: true, yearsExperience: true } },
           languages: { select: { language: true, speaks: true } },
           interviews: { where: { OR: [{ status: { in: ['offered', 'confirmed'] } }, { result: 'not_selected' }] }, select: { status: true, businessId: true, result: true } },
@@ -276,7 +394,7 @@ export class MatchesService {
           id: true, code: true, status: true, businessId: true, tradeSkill: true, roleTitle: true, headcount: true, createdAt: true,
           salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, latitude: true, longitude: true, locality: true,
           ageMin: true, ageMax: true, genderRequirement: true, languagesRequired: true, licencesRequired: true,
-          shift: true, shiftStartTime: true, shiftEndTime: true,
+          shift: true, shiftStartTime: true, shiftEndTime: true, extras: true,
           business: {
             select: {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
@@ -306,6 +424,11 @@ export class MatchesService {
         liveOffers: interviews.filter((i) => i.status === 'offered' || i.status === 'confirmed').length,
         rejectedByBusinessIds: [...interviews.filter((i) => i.result === 'not_selected').map((i) => i.businessId), ...placements.map((p) => p.businessId)],
       }));
+    // Switch pay_before_interview on: who has paid at least the first Rs 99 (one read for the whole list).
+    if (this.payGates && (await this.payGates.on())) {
+      const states = await this.payGates.states(seekers.map((x) => x.id));
+      for (const x of seekers) x.payState = states.get(x.id) ?? 'unpaid';
+    }
     // Full vacancies (every opening taken) are not shown.
     const taken = vacancyRows.length
       ? await this.prisma.placement.groupBy({
@@ -316,44 +439,59 @@ export class MatchesService {
       : [];
     const takenBy = new Map(taken.map((t) => [t.vacancyId, t._count._all]));
     const vacancies: Vacancy[] = vacancyRows.filter((v) => (takenBy.get(v.id) ?? 0) < Math.max(1, v.headcount));
-    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now };
+    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now, resolver };
   }
 
-  // ----- matching inside a trade -----
+  // ----- matching inside the same and related trades -----
 
-  private bucketSeekers(seekers: Seeker[]) {
+  private bucketSeekers(seekers: Seeker[], resolver: TradeResolver) {
     const map = new Map<string, Seeker[]>();
-    for (const s of seekers) for (const key of new Set(s.trades.map((t) => tradeKey(t.trade)))) map.set(key, [...(map.get(key) ?? []), s]);
+    for (const s of seekers) for (const key of new Set(s.trades.map((t) => resolver.key(t.trade)))) map.set(key, [...(map.get(key) ?? []), s]);
     return map;
   }
 
-  private bucketVacancies(vacancies: Vacancy[]) {
+  private bucketVacancies(vacancies: Vacancy[], resolver: TradeResolver) {
     const map = new Map<string, Vacancy[]>();
-    for (const v of vacancies) map.set(tradeKey(v.tradeSkill), [...(map.get(tradeKey(v.tradeSkill)) ?? []), v]);
+    for (const v of vacancies) map.set(resolver.key(v.tradeSkill), [...(map.get(resolver.key(v.tradeSkill)) ?? []), v]);
     return map;
   }
 
-  private fitsForVacancy(v: Vacancy, bucket: Map<string, Seeker[]>, policy: { salaryDaysPerMonth: number; adultMinimumAge: number }, now: Date) {
+  /** Everyone whose work is the same as or related to the vacancy's, once each. */
+  private candidates(v: Vacancy, bucket: Map<string, Seeker[]>, resolver: TradeResolver): Set<Seeker> {
+    const keys = [resolver.key(v.tradeSkill), ...relatedSources(resolver.resolve(v.tradeSkill))];
+    return new Set(keys.flatMap((key) => bucket.get(key) ?? []));
+  }
+
+  private fitsForVacancy(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver) {
     const out: Array<{ seeker: Seeker; fit: Fit; readiness: SeekerReadiness }> = [];
-    for (const seeker of bucket.get(tradeKey(v.tradeSkill)) ?? []) {
-      const fit = previewFit(seeker, v, policy, now);
+    for (const seeker of this.candidates(v, bucket, resolver)) {
+      const fit = previewFit(seeker, v, policy, now, resolver);
       if (fit) out.push({ seeker, fit, readiness: seekerReadiness(seeker) });
     }
     return out;
   }
 
-  private fitsForSeeker(s: Seeker, bucket: Map<string, Vacancy[]>, policy: { salaryDaysPerMonth: number; adultMinimumAge: number }, now: Date) {
+  private fitsForSeeker(s: Seeker, bucket: Map<string, Vacancy[]>, policy: Policy, now: Date, resolver: TradeResolver) {
+    const keys = s.trades.flatMap((t) => [resolver.key(t.trade), ...relatedTargets(resolver.resolve(t.trade))]);
     const out: Array<{ vacancy: Vacancy; fit: Fit; readiness: VacancyReadiness }> = [];
-    const seen = new Set<string>();
-    for (const key of new Set(s.trades.map((t) => tradeKey(t.trade)))) {
-      for (const vacancy of bucket.get(key) ?? []) {
-        if (seen.has(vacancy.id)) continue;
-        seen.add(vacancy.id);
-        const fit = previewFit(s, vacancy, policy, now);
-        if (fit) out.push({ vacancy, fit, readiness: vacancyReadiness(vacancy, now) });
-      }
+    for (const vacancy of new Set([...new Set(keys)].flatMap((key) => bucket.get(key) ?? []))) {
+      const fit = previewFit(s, vacancy, policy, now, resolver);
+      if (fit) out.push({ vacancy, fit, readiness: vacancyReadiness(vacancy, now) });
     }
     return out;
+  }
+
+  /** "Nobody yet": why, as counts over the people with the same or related work. */
+  private whyNobody(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver): string[] {
+    const counts = new Map<string, number>();
+    for (const seeker of this.candidates(v, bucket, resolver)) {
+      const result = assessFit(seeker, v, policy, now, resolver);
+      if (!result) continue;
+      const label = 'reason' in result ? NO_FIT_LABEL[result.reason as NoFitReason] : SEEKER_LABEL[seekerReadiness(seeker)].label;
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    if (counts.size === 0) return ['No one is registered for this work or related work'];
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, n]) => `${label}: ${n}`);
   }
 
   // ----- what a row shows (no phone, no fee) -----
@@ -398,6 +536,8 @@ export class MatchesService {
       salaryPeriod: s.salaryPeriod,
       /** The ₹499 is in (bank-confirmed): active or paid-waiting-for-ID, as in guarantee-start.ts. */
       paid: s.status === 'active' || s.status === 'paid_waiting_id',
+      /** Switch pay_before_interview: the Unpaid chip and the reason on the disabled Book button (null while the switch is off). */
+      payGate: s.payState ? payGateView(true, s.payState) : null,
       idVerified: s.idVerified,
       readiness: readinessOf(readiness, SEEKER_LABEL),
       createdAt: s.createdAt,
@@ -415,7 +555,23 @@ export class MatchesService {
   }
 }
 
-type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; paid: boolean; bookable: boolean };
+type Policy = { salaryDaysPerMonth: number; adultMinimumAge: number };
+type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; group: MatchGroup; paid: boolean; bookable: boolean };
+
+/** Same work with nothing to ask first. */
+function clean(fit: Fit): boolean {
+  return fit.tier === 'same' && fit.ask.length === 0;
+}
+
+/** Same work and paid, same work not paid, related (no recorded experience last), then the gaps. */
+function byGroup(a: TodayPerson, b: TodayPerson): number {
+  return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) ||
+    Number(b.bookable) - Number(a.bookable) ||
+    Number(a.fit.rankLast) - Number(b.fit.rankLast) ||
+    rank(a.readiness.key) - rank(b.readiness.key) ||
+    Number(a.fit.salaryNearMiss) - Number(b.fit.salaryNearMiss) ||
+    (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999);
+}
 
 function rank(key: string): number {
   return ['ready', 'id_left', 'pay_and_id_left', 'consent_left', 'has_offer', 'past'].indexOf(key);

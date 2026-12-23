@@ -1,4 +1,4 @@
-import { tradeKey } from '../vacancy/matching.service';
+import { TradeResolver, tradeTier } from '../trade/related-trades';
 import { distanceLabel, nearestTravelOrigin, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
@@ -12,6 +12,9 @@ import { businessCandidateAccess, BusinessCandidateAccessInput } from '../busine
  * MatchingService (the only gate for offers, AGENTS.md §6) and the existing booking routes. The filters are the engine's
  * (trade, salary, travel distance, shift, age, gender, languages, licences); a missing detail is shown as "Missing: …"
  * instead of hiding the person, so an agent can fill it in. No score (AGENTS.md §1).
+ *
+ * Owner, 22 Dec 2026: related work (`related-trades.ts`) and a few close misses are shown too, each with a short
+ * question to ask (`ask`). Such a pair is never "ready" and never bookable from here; the engine stays strict.
  */
 
 export type SeekerReadiness = 'ready' | 'id_left' | 'pay_and_id_left' | 'consent_left' | 'has_offer' | 'past';
@@ -20,10 +23,10 @@ export type VacancyReadiness = 'ready' | 'business_499_left' | 'business_check_l
 export const SEEKER_LABEL: Record<SeekerReadiness, { label: string; next: string }> = {
   ready: { label: 'Ready', next: 'Book interview' },
   id_left: { label: 'Paid · ID check left', next: 'Resend ID check link' },
-  pay_and_id_left: { label: 'Pay ₹499 + ID check left', next: 'Send payment link' },
-  consent_left: { label: 'Consent, ₹499 and ID left', next: 'Send registration link' },
+  pay_and_id_left: { label: 'Pay ₹99 left', next: 'Send payment link' },
+  consent_left: { label: 'Consent and ₹99 left', next: 'Send registration link' },
   has_offer: { label: 'Already has an offer', next: 'Wait for his answer' },
-  past: { label: 'Can come back: pay ₹499 again', next: 'Ask him to pay again' },
+  past: { label: 'Can come back: pay again', next: 'Ask him to pay again' },
 };
 
 export const VACANCY_LABEL: Record<VacancyReadiness, { label: string; next: string }> = {
@@ -60,7 +63,9 @@ export interface PreviewSeeker {
   shiftPreference: string | null;
   drivingLicenceType: string | null;
   certificates: string[];
-  trades: Array<{ trade: string }>;
+  trades: Array<{ trade: string; yearsExperience?: number | null }>;
+  willingToRelocate?: boolean | null;
+  needsAccommodation?: boolean | null;
   languages: Array<{ language: string; speaks: boolean }>;
   /** Offered or confirmed interviews right now. */
   liveOffers: number;
@@ -87,6 +92,8 @@ export interface PreviewVacancy {
   shift: string | null;
   shiftStartTime?: string | null;
   shiftEndTime?: string | null;
+  /** The vacancy's extras ('accommodation' = stay is given). */
+  extras?: string[];
   business: BusinessCandidateAccessInput & { pincode: string | null; locality: string | null };
 }
 
@@ -100,7 +107,40 @@ export interface Fit {
   distanceKm: number | null;
   /** Set when a preferred work area is the nearest place (home otherwise). */
   distanceFromArea?: string | null;
+  /** 'related' = close work, not the same trade: ask first. */
+  tier: 'same' | 'related';
+  /** Short plain questions and gaps to ask about. Empty = nothing is in the way. */
+  ask: string[];
+  /** Flags for the screen's chips. */
+  farAway: boolean;
+  salaryGap: boolean;
+  salaryGapPaise: number | null;
+  /** Related work whose experience is not recorded: listed last. */
+  rankLast: boolean;
 }
+
+/** Why a person with the same or related work does not fit (counted for "Nobody yet"). */
+export type NoFitReason =
+  | 'turned_down' | 'no_salary_on_job' | 'salary' | 'distance' | 'shift' | 'age' | 'gender' | 'language' | 'licence';
+export const NO_FIT_LABEL: Record<NoFitReason, string> = {
+  turned_down: 'Already turned down by this business',
+  no_salary_on_job: 'Salary is not set on this vacancy',
+  salary: 'Want much more salary',
+  distance: 'Live too far',
+  shift: 'Want another shift',
+  age: 'Outside the age asked',
+  gender: 'Not the gender asked',
+  language: 'Missing a language needed',
+  licence: 'Missing a licence needed',
+};
+
+/** How far over his travel distance is still worth asking about: 1.5 times the limit, or 3 km more. */
+const FAR_TIMES = 1.5;
+const FAR_EXTRA_KM = 3;
+/** How far below his ask is still worth asking about (10% is the near miss; up to this, ask the business to raise). */
+const RAISE_FLOOR = 0.7;
+
+const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 
 export function seekerReadiness(s: Pick<PreviewSeeker, 'status' | 'liveOffers'>): SeekerReadiness {
   if ((PAST_SEEKER_STATUSES as readonly string[]).includes(s.status)) return 'past';
@@ -138,40 +178,59 @@ function age(dob: Date, now: Date): number {
   return years;
 }
 
-/** Does this person fit this vacancy? Null = no. Trade and salary are always required. */
-export function previewFit(
+type Policy = { salaryDaysPerMonth: number; adultMinimumAge: number };
+
+/**
+ * Does this person fit this vacancy? Null = their work is neither the same nor related. Otherwise the fit, or the
+ * first reason it fails.
+ */
+export function assessFit(
   s: PreviewSeeker,
   v: PreviewVacancy,
-  policy: { salaryDaysPerMonth: number; adultMinimumAge: number },
+  policy: Policy,
   now: Date,
-): Fit | null {
-  const key = tradeKey(v.tradeSkill);
-  if (!s.trades.some((t) => tradeKey(t.trade) === key)) return null;
-  if (s.rejectedByBusinessIds.includes(v.businessId)) return null;
-  const why: string[] = ['Same trade'];
+  resolver: TradeResolver,
+): { fit: Fit } | { reason: NoFitReason } | null {
+  const trade = tradeTier(s.trades, v.tradeSkill, resolver);
+  if (!trade) return null;
+  if (s.rejectedByBusinessIds.includes(v.businessId)) return { reason: 'turned_down' };
+  const why: string[] = [trade.tier === 'same' ? 'Same work' : 'Related work, ask first'];
   const missing: string[] = [];
+  const ask: string[] = trade.tier === 'related' ? [trade.ask] : [];
 
   // Salary: as the engine (the vacancy's top against his floor; within 10% is a near miss, "ask him").
-  if (v.salaryMinPaise === null) return null;
+  if (v.salaryMinPaise === null) return { reason: 'no_salary_on_job' };
   const top = monthly(v.salaryMaxPaise ?? v.salaryMinPaise, v.salaryPeriod, policy.salaryDaysPerMonth);
   const floor = s.guaranteeFloorPaise ?? monthly(s.minSalary, s.salaryPeriod, policy.salaryDaysPerMonth);
   let salaryNearMiss = false;
+  let salaryGapPaise: number | null = null;
   if (top >= floor) why.push('Salary fits');
   else if (top >= Math.ceil(floor * 0.9)) {
     salaryNearMiss = true;
     why.push('Salary a little low: ask him');
-  } else return null;
+  } else if (top >= Math.ceil(floor * RAISE_FLOOR)) {
+    salaryGapPaise = floor - top;
+    ask.push(`Salary gap ${rupees(salaryGapPaise)}`);
+  } else return { reason: 'salary' };
 
   // Distance: within his travel distance when both places are known; else the same PIN or area; else "Missing".
   let distanceKm: number | null = null;
   let distanceFromArea: string | null = null;
+  let farAway = false;
   const origins = travelOrigins(s, s.preferredAreas);
   const nearest = v.latitude !== null && v.longitude !== null ? nearestTravelOrigin(origins, v.latitude, v.longitude) : null;
   if (nearest) {
     distanceKm = Math.round(nearest.distanceKm * 10) / 10;
-    if (s.travelDistanceKm !== null) {
-      if (distanceKm > s.travelDistanceKm) return null;
-    } else missing.push('travel distance');
+    const limit = s.travelDistanceKm;
+    if (limit === null) missing.push('travel distance');
+    else if (distanceKm > limit) {
+      if (v.extras?.includes('accommodation') && (s.willingToRelocate || s.needsAccommodation)) {
+        ask.push('Outstation with stay, will you move?');
+      } else if (distanceKm <= Math.max(limit * FAR_TIMES, limit + FAR_EXTRA_KM)) {
+        farAway = true;
+        ask.push(`A bit far: ${distanceKm} km, limit ${limit} km`);
+      } else return { reason: 'distance' };
+    }
     distanceFromArea = nearest.origin.kind === 'preferred' ? nearest.origin.area : null;
     why.push(distanceLabel(distanceKm, nearest.origin));
   } else if (s.pincode && v.business.pincode && s.pincode === v.business.pincode) {
@@ -180,40 +239,65 @@ export function previewFit(
     why.push('Same area');
   } else missing.push('location');
 
-  // Shift.
+  // Shift. A day-shift person may still take a rotational job: ask.
   const category = vacancyShiftCategory(v);
-  if (!s.shiftPreference) missing.push('shift');
-  else if (s.shiftPreference !== 'any' && category && s.shiftPreference.toLowerCase() !== category) return null;
-  else if (category) why.push(`${category[0].toUpperCase()}${category.slice(1)} shift`);
+  const preference = s.shiftPreference?.toLowerCase();
+  if (!preference) missing.push('shift');
+  else if (preference !== 'any' && category && preference !== category) {
+    if (category === 'rotational' && preference === 'day') ask.push('Rotational shift, is that OK?');
+    else return { reason: 'shift' };
+  } else if (category) why.push(`${category[0].toUpperCase()}${category.slice(1)} shift`);
 
   // Age (18+ always) and the vacancy's age range.
   if (!s.dateOfBirth) missing.push('date of birth');
   else {
     const years = age(s.dateOfBirth, now);
-    if (years < policy.adultMinimumAge) return null;
-    if ((v.ageMin !== null && years < v.ageMin) || (v.ageMax !== null && years > v.ageMax)) return null;
+    if (years < policy.adultMinimumAge) return { reason: 'age' };
+    if ((v.ageMin !== null && years < v.ageMin) || (v.ageMax !== null && years > v.ageMax)) return { reason: 'age' };
   }
 
   // Gender, when the vacancy asks for one.
   if (v.genderRequirement && !['none', 'any'].includes(v.genderRequirement.toLowerCase())) {
     if (!s.gender) missing.push('gender');
-    else if (s.gender.toLowerCase() !== v.genderRequirement.toLowerCase()) return null;
+    else if (s.gender.toLowerCase() !== v.genderRequirement.toLowerCase()) return { reason: 'gender' };
   }
 
   // Languages and licences the vacancy needs.
   if (v.languagesRequired.length > 0) {
     const spoken = s.languages.filter((l) => l.speaks).map((l) => l.language.toLowerCase());
     if (spoken.length === 0) missing.push('languages');
-    else if (v.languagesRequired.some((l) => !spoken.includes(l.toLowerCase()))) return null;
+    else if (v.languagesRequired.some((l) => !spoken.includes(l.toLowerCase()))) return { reason: 'language' };
   }
   if (v.licencesRequired.length > 0) {
     const held = [s.drivingLicenceType, ...s.certificates].filter((x): x is string => !!x).map((x) => x.toLowerCase());
-    if (v.licencesRequired.some((l) => !held.includes(l.toLowerCase()))) return null;
+    if (v.licencesRequired.some((l) => !held.includes(l.toLowerCase()))) return { reason: 'licence' };
   }
-  return { why, missing, salaryNearMiss, distanceKm, distanceFromArea };
+  return {
+    fit: {
+      why, missing, salaryNearMiss, distanceKm, distanceFromArea, tier: trade.tier, ask, farAway,
+      salaryGap: salaryGapPaise !== null, salaryGapPaise, rankLast: trade.tier === 'related' && trade.needsExperience,
+    },
+  };
 }
 
-/** Both sides ready: the only pair an agent can book from the tab (through the existing booking). */
-export function bookable(seeker: SeekerReadiness, vacancy: VacancyReadiness): boolean {
-  return seeker === 'ready' && vacancy === 'ready';
+/** `assessFit` without the reason: the fit, or null. */
+export function previewFit(s: PreviewSeeker, v: PreviewVacancy, policy: Policy, now: Date, resolver: TradeResolver): Fit | null {
+  const result = assessFit(s, v, policy, now, resolver);
+  return result && 'fit' in result ? result.fit : null;
+}
+
+/** The group a person is listed under for one vacancy, in the order shown. */
+export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short';
+export const GROUP_ORDER: readonly MatchGroup[] = ['ready', 'not_paid', 'related', 'short'];
+
+export function matchGroup(seeker: SeekerReadiness, fit: Pick<Fit, 'tier' | 'ask'>): MatchGroup {
+  if (fit.tier === 'related') return 'related';
+  if (fit.ask.length > 0) return 'short';
+  if (seeker === 'ready') return 'ready';
+  return seeker === 'pay_and_id_left' || seeker === 'consent_left' ? 'not_paid' : 'short';
+}
+
+/** Both sides ready, same work and nothing to ask: the only pair an agent can book from the tab (existing booking). */
+export function bookable(seeker: SeekerReadiness, vacancy: VacancyReadiness, fit: Pick<Fit, 'tier' | 'ask'>): boolean {
+  return seeker === 'ready' && vacancy === 'ready' && fit.tier === 'same' && fit.ask.length === 0;
 }

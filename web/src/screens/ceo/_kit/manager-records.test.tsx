@@ -41,7 +41,7 @@ describe('Manager portal: pipeline lists and profiles', () => {
     expect(screen.queryByText(/₹499/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Registered, not paid/ }));
     await waitFor(() => expect(api.calls('GET /manager/job-seekers').at(-1)!.query.get('status')).toBe('not_paid'));
-    expect(screen.getByRole('link', { name: 'Open →' })).toHaveAttribute('href', '/manager/job-seekers/js1');
+    expect(screen.getByRole('link', { name: 'Open →' })).toHaveAttribute('href', '/manager/person/js1');
   });
 
   it('keeps a leaver\'s job seeker in "My team", marked "Agent has left", with Reassign (4 Dec 2026)', async () => {

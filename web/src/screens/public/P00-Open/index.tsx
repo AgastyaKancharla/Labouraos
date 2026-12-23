@@ -72,12 +72,16 @@ export default function RegistrationOpen() {
   const free = data.otpRequired && data.paymentOnLink === false;
   // Owner, 21 Dec 2026: with the selfie and ID check off the link shows only the terms (and the ₹499 on a payment link).
   const consentOnly = data.otpRequired && data.selfieIdRequired === false;
+  // 23 Dec 2026: the Rs 99 link says Pay Rs 99, not Pay Rs 499 (its own amount; every other link keeps its words).
+  const amount = data.otpRequired && data.firstPaymentPaise ? String(Math.round(data.firstPaymentPaise / 100)) : null;
+  const payStep2 = amount ? t('pub.open.step2PayAmt', { amount }) : t('pub.open.step2Pay');
+  const payStep3 = amount ? t('pub.open.step3PayAmt', { amount }) : t('pub.open.step3');
   const steps: [string, string][] = consentOnly
     ? free
       ? [[t('pub.open.step1'), t('pub.open.min1')]]
       : [
           [t('pub.open.step1'), t('pub.open.min1')],
-          [t('pub.open.step2Pay'), t('pub.open.min2')],
+          [payStep2, t('pub.open.min2')],
         ]
     : free
     ? [
@@ -88,7 +92,7 @@ export default function RegistrationOpen() {
     : [
         [t('pub.open.step1'), t('pub.open.min1')],
         [t('pub.open.step2'), t('pub.open.sec30')],
-        [t('pub.open.step3'), t('pub.open.min2')],
+        [payStep3, t('pub.open.min2')],
         [t('pub.open.step4'), t('pub.open.min1')],
       ];
 

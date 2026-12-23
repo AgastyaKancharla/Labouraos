@@ -28,7 +28,7 @@ describe('Leads today', () => {
     expect(screen.getByText('55')).toBeInTheDocument();
     expect(screen.getByLabelText('Why they said no')).toHaveTextContent('Fee too high · 8');
     expect(screen.getByText('CA-00001 Deepa')).toBeInTheDocument();
-    expect(screen.getByText('Paid ₹499')).toBeInTheDocument();
+    expect(screen.getByText('Paid (Rs 99 now + Rs 400 later)')).toBeInTheDocument();
     const q = api.calls('GET /reports/contact-outcomes')[0]!.query;
     expect(q.get('groupBy')).toBe('agent');
     expect(q.get('from')).toBe(q.get('to'));

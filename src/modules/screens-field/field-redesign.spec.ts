@@ -482,6 +482,8 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     expect((await get(otherAgent, `/field-work/businesses/${shop.id}/agreement`).expect(403)).body.code).toBe('NOT_YOUR_BUSINESS');
     // POST /field-work/businesses/:ref/agreement-link: another field agent is refused (403)
     expect((await post(otherAgent, `/field-work/businesses/${shop.id}/agreement-link`).expect(403)).body.code).toBe('NOT_YOUR_BUSINESS');
+    // POST /field-work/businesses/:ref/agreement-link/copy: another field agent is refused (403)
+    expect((await post(otherAgent, `/field-work/businesses/${shop.id}/agreement-link/copy`).expect(403)).body.code).toBe('NOT_YOUR_BUSINESS');
     expect((await get(agent, `/field-work/businesses/${shop.id}/agreement`).expect(200)).body).toMatchObject({ state: 'not_sent', canResend: true });
 
     const sent = await post(agent, `/field-work/businesses/${shop.code}/agreement-link`, { language: 'en' }).expect(201);

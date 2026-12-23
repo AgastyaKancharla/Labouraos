@@ -135,6 +135,13 @@ export class ScreensFieldController {
     return this.redesign.resendAgreement(req.user, ref, body ?? {});
   }
 
+  /** "Copy link" beside "Resend agreement link" (23 Dec 2026; server only, the Field app screen comes later): own business only; sends nothing. */
+  @Post('businesses/:ref/agreement-link/copy')
+  @RequireRoles('field_agent')
+  copyAgreement(@Req() req: Authed, @Param('ref') ref: string) {
+    return this.redesign.copyAgreement(req.user, ref);
+  }
+
   /** Job seekers tab: the job seekers I registered and where each stands. */
   @Get('job-seekers')
   @RequireRoles('field_agent')

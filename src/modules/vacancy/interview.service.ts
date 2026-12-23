@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -46,11 +47,14 @@ import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
 import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
 import { joiningDateText } from '../placement/joining-text';
 import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
+import { PayGateService } from '../pay-gates/pay-gate.service';
 import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 /** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
 const CONFIRMATION_TEMPLATES = ['interview_booked', 'interview_candidate_for_owner'] as const;
+/** What the offer page shows in place of the shop's name while the details are held until the job seeker pays (switch pay_before_interview). */
+export const DETAILS_HELD_PAGE_TEXT = 'Shown after you pay the Rs 400 balance';
 /** How many failed sends of those messages a confirmed interview gets before the sweep stops trying (5 Dec 2026). */
 export const CONFIRMATION_DETAILS_MAX_TRIES = 10;
 
@@ -212,6 +216,8 @@ export class InterviewService {
     @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
     // Required (no @Optional): the re-consent guard never fails open.
     private readonly legal?: LegalDocumentService,
+    // 22 Dec 2026: the pay gates (switch pay_before_interview). Absent in older specs: then nothing is gated.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
 
   /** Review H3: no booking or accepted offer while he must accept the updated terms (RECONSENT_REQUIRED). */
@@ -315,6 +321,8 @@ export class InterviewService {
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${dto.jobSeekerId}' not found`);
     await this.assertTermsCurrent(seeker.id, true);
+    // 22 Dec 2026 (switch pay_before_interview): only a job seeker who paid at least the Rs 99 can be booked. Off: nothing here.
+    await this.payGates?.assertBookable([seeker.id]);
 
     // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
     // rules pass, so a refused booking never leaves a slot behind.
@@ -582,7 +590,13 @@ export class InterviewService {
       },
       orderBy: { slotStartsAt: 'desc' },
     });
+    // 22 Dec 2026 (switch pay_before_interview): paid / unpaid words only (never an amount). Empty when the switch is off.
+    const payGateRows = (await this.payGates?.numbersHeldFor(rows.map((r) => ({ jobSeekerId: r.jobSeekerId, businessId: r.businessId })))) ?? new Map();
     return Promise.all(rows.map(async (interview) => {
+      const gate = payGateRows.get(`${interview.jobSeekerId}:${interview.businessId}`);
+      const payGate = gate
+        ? { seeker: gate.seeker, detailsSent: Boolean(interview.businessDetailsSentAt), numbersMayBeShared: gate.reason === null, numbersReason: gate.reason }
+        : null;
       const answeredOfferCall = interview.status === 'offered'
         ? await this.prisma.callRecord.findFirst({
           where: {
@@ -595,7 +609,7 @@ export class InterviewService {
           orderBy: { createdAt: 'desc' }, select: { id: true },
         })
         : null;
-      return { ...interview, answeredOfferCallId: answeredOfferCall?.id ?? null };
+      return { ...interview, answeredOfferCallId: answeredOfferCall?.id ?? null, ...(payGate ? { payGate } : {}) };
     }));
   }
 
@@ -1384,6 +1398,45 @@ export class InterviewService {
     };
   }
 
+  /**
+   * "Copy link" beside "Resend the result link" (23 Dec 2026): the same owner_result link, sent to nobody. Same scope and the same
+   * "still waiting / window open / not blocked" checks as the resend; no resend limit (nothing is sent); audited.
+   */
+  async copyOwnerResultLink(interviewId: string, actor: { id: string; role: string }, now: Date = this.clock.now()) {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { business: true, jobSeeker: true, vacancy: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    await this.assertCanResendResultLink(interview, actor);
+    if (interview.status !== 'confirmed' || interview.resultRecordedAt || interview.result) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_NOT_AWAITED', 'This interview is no longer waiting for the owner\'s result');
+    }
+    if (!interview.resultRequestSentAt) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_REQUEST_NOT_SENT', 'The result link goes to the owner when the interview time is over');
+    }
+    const policy = await this.pricingService.current();
+    const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000);
+    if (linkExpiresAt.getTime() <= now.getTime()) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_WINDOW_CLOSED', 'The owner\'s result window has closed; record the result with the owner instead');
+    }
+    if (await this.messagingService.messagingBlocked('business', interview.businessId, 'interview_result_request')) {
+      throw codedError(HttpStatus.CONFLICT, 'OWNER_MESSAGES_BLOCKED', 'The owner\'s number has a do-not-call or wrong-number block: no link was made');
+    }
+    const branch = interview.vacancy.branchId
+      ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
+      : null;
+    const contactPhone = branch?.contactPersonPhone ?? interview.business.phone;
+    const token = await this.consentLinks.createInterviewActionToken(interview.id, 'owner_result', contactPhone, linkExpiresAt);
+    const link = publicPageLink('interviewResult', token);
+    const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(interview.slotStartsAt);
+    await this.auditService.log({
+      actorId: actor.id, action: 'interview.result_link_copied', entityType: 'Interview', entityCode: interview.code, city: interview.business.city,
+      after: { linkExpiresAt: linkExpiresAt.toISOString() }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('interview_result_request', { link, interviewTime }), expiresAt: linkExpiresAt };
+  }
+
   /** Who may act on this interview's result: call agents and the CEO any; a field agent his own; a Team Lead his team's; a Manager his tree's (else 404). */
   async assertCanResendResultLink(
     interview: { id: string; proposedByStaffId: string; business: { accountAgentId: string | null; leadCreatedByStaffId: string | null } },
@@ -1623,7 +1676,19 @@ export class InterviewService {
     const branch = interview.vacancy.branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
       : null;
-    // Only now, after he said yes, does he get the business name and address (P03b).
+    // Only now, after he said yes, does he get the business name and address (P03b). Switch pay_before_interview: not before he
+    // paid the Rs 400 (or the full Rs 499); the page gets the time and a line saying when the shop's details follow.
+    if (await this.payGates?.detailsHeld(interview)) {
+      return {
+        id: interview.id,
+        status,
+        detailsHeld: true,
+        booked: {
+          businessName: DETAILS_HELD_PAGE_TEXT, address: '', area: '',
+          slotStartsAt: interview.slotStartsAt, slotEndsAt: interview.slotEndsAt, contactPerson: '',
+        },
+      };
+    }
     return {
       id: interview.id,
       status,
@@ -1766,8 +1831,12 @@ export class InterviewService {
     const contactPerson = branch?.contactPersonName || interview.business.additionalContactName || interview.business.ownerName || '';
     // 5 Dec 2026: a retry (processUnsentConfirmationDetails) sends only the side not reached yet.
     const reached = await this.confirmationMessagesReached(interview.id);
+    // 22 Dec 2026 (switch pay_before_interview): the business name, address and contact person go to the job seeker only after he
+    // paid the Rs 400 (or the full Rs 499). Until then his message is HELD (not sent, businessDetailsSentAt stays empty, no failure
+    // is counted) and the sweep sends it by itself once he has paid. An interview booked before the switch was turned on is not held.
+    const held = !reached.has('interview_booked') && Boolean(await this.payGates?.detailsHeld(interview));
     // WhatsApp first, SMS as backup (rev 211).
-    const candidateMessage = reached.has('interview_booked') ? { status: 'sent' } : await this.messagingService.sendPreferWhatsApp({
+    const candidateMessage = reached.has('interview_booked') || held ? { status: 'sent' } : await this.messagingService.sendPreferWhatsApp({
       template: 'interview_booked', subjectType: 'job_seeker', subjectId: interview.jobSeekerId,
       relatedType: 'interview', relatedId: interview.id,
       variables: {
@@ -1789,6 +1858,7 @@ export class InterviewService {
     if ([candidateMessage, ownerMessage].some((message) => message.status === 'failed')) {
       throw new ServiceUnavailableException('Interview confirmation details could not be delivered');
     }
+    if (held) return;
     await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
   }
 
@@ -1813,12 +1883,18 @@ export class InterviewService {
       where: { status: 'confirmed', businessDetailsSentAt: null, candidateRespondedAt: { not: null }, needsNewTimeAt: null, slotEndsAt: { gt: now } },
       include: { business: true, jobSeeker: true, vacancy: true },
       orderBy: { slotStartsAt: 'asc' },
-      take: 50,
+      // Interviews whose details are held until the job seeker pays (pay_before_interview) must not crowd the others out.
+      take: 200,
     });
     let sent = 0;
     let failed = 0;
     let gaveUp = 0;
+    let tried = 0;
     for (const interview of due) {
+      if (tried >= 50) break;
+      // Held for payment: nothing to send unless the owner's own message still has to go (it is not held).
+      if (await this.payGates?.detailsHeld(interview) && (await this.confirmationMessagesReached(interview.id)).has('interview_candidate_for_owner')) continue;
+      tried += 1;
       const failures = await this.prisma.messageLog.count({
         where: { relatedType: 'interview', relatedId: interview.id, template: { in: [...CONFIRMATION_TEMPLATES] }, status: 'failed' },
       });

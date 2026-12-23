@@ -63,6 +63,19 @@ export const CHAT_ONLY_LINK_TEMPLATES: ReadonlySet<string> = new Set([
   'consent_link', 'first_payment_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
 ]);
 
+/**
+ * The messages the software sends by itself, with no one pressing a button (owner, 22 Dec 2026): stopped as a group by the
+ * switch `auto_messages`. Not here: links an agent sends, chat replies, receipts, interview and joining messages, verification
+ * codes, and the first message of a chat an agent starts (laboura_reach_out).
+ */
+export const AUTOMATIC_TEMPLATES: ReadonlySet<string> = new Set([
+  'missed_call_thanks', 'missed_call_closed', 'call_attempt_notice',
+  'registration_stopped', 'payment_stuck', 'details_saved_pay_next', 'payment_received_id_left', 'id_check_reminder',
+  'js_steps_left_details', 'js_steps_left_pay', 'biz_steps_left_agreement', 'biz_steps_left_pay',
+  'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
+  'future_follow_up',
+]);
+
 const PERSON_SUBJECTS = new Set(['job_seeker', 'business', 'referral']);
 
 /** WhatsApp first, SMS when WhatsApp is not available or fails (21 Nov, rev 202). */
@@ -233,6 +246,11 @@ export class MessagingService {
    * The both-channel exceptions (BOTH_CHANNEL_TEMPLATES) use sendBoth instead.
    */
   async sendPreferWhatsApp(input: Omit<SendMessageInput, 'channel'>, now: Date = new Date()): Promise<PreferWhatsAppResult> {
+    if (await this.automaticStopped(input)) {
+      // Switch off: one 'blocked' row (so a reminder is not tried again and again), nothing sent, no SMS.
+      const row = await this.send({ ...input, channel: 'whatsapp' });
+      return { channel: null, status: 'blocked', whatsappMessageId: row?.id ?? null, smsMessageId: null, id: row?.id ?? null };
+    }
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
     }
@@ -346,10 +364,16 @@ export class MessagingService {
     return (await this.deliver(input)).row;
   }
 
+  /** True when the switch `auto_messages` is off and this is one of the messages the software sends by itself. */
+  async automaticStopped(input: { template: string; agentReply?: boolean }): Promise<boolean> {
+    if (input.agentReply || !AUTOMATIC_TEMPLATES.has(input.template) || !this.switches) return false;
+    return !(await this.switches.isOn('auto_messages'));
+  }
+
   /** One message on one channel, with Meta's error code when WhatsApp refused it. */
   private async deliver(input: SendMessageInput): Promise<{ row: ReturnType<MessagingService['toPublic']>; errorCode: string | null }> {
     // Wrong number / do not call (rev 202): no automatic message reaches the person.
-    if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
+    if ((await this.automaticStopped(input)) || (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template)))) {
       const blocked = await this.prisma.messageLog.create({
         data: {
           channel: input.channel,

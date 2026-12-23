@@ -15,6 +15,7 @@ import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { ReportingScopeModule } from '../staff/reporting-scope.module';
 import { TargetModule } from '../target/target.module';
 import { TeamLeadChecksService } from './team-lead-checks.service';
+import { CeoQualityPicksService } from './ceo-quality-picks.service';
 import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadController } from './team-lead.controller';
 import { CeoQualityByTypeController, ManagerQualityController } from './manager-quality.controller';
@@ -43,6 +44,7 @@ import { PasswordResetModule } from '../password-reset/password-reset.module';
     TeamLeadScreensService,
     TeamLeadChecksService,
     TeamLeadQualityService,
+    CeoQualityPicksService,
     TeamLeadRecordsService,
     // ManagerTreeService comes from ScreensManagerModule (its work counts back the targets' "done").
     TeamLeadTargetsService,

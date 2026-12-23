@@ -1,0 +1,47 @@
+import { TRADE_CATALOGUE } from './trade-catalogue';
+import { makeTradeResolver, relatedRule, relatedSources, relatedTargets, tradeTier } from './related-trades';
+
+const names = TRADE_CATALOGUE.map((t) => t.name);
+const resolver = makeTradeResolver([
+  ...TRADE_CATALOGUE.map((t) => ({ name: t.name, alsoCalled: t.alsoCalled, category: t.category })),
+  // Trades people typed: active, no category, no other names.
+  ...['Security', 'Account', 'Washerman', 'Saloan', 'Nurshing home helper', 'Tattoo artist'].map((name) => ({ name, alsoCalled: [], category: null })),
+]);
+
+/** One name per trade, and related work (owner, 22 Dec 2026: "nanny or patient care taker … think in this way for all trades"). */
+describe('related trades', () => {
+  it('another name for the same work is that trade, in any spelling', () => {
+    const same: Array<[string, string]> = [['Security', 'Security guard'], [' account ', 'Accountant'], ['WASHERMAN', 'Laundry / ironing'], ['Saloan', 'Hair stylist / barber'], ['Nurshing home helper', 'Ward boy / aaya (GDA)']];
+    for (const [typed, listed] of same) expect([typed, resolver.resolve(typed)]).toEqual([typed, listed]);
+    expect(resolver.namesFor('Security guard')).toEqual(expect.arrayContaining(['security', 'security guard']));
+    // Nothing on the list means it: it stays as typed.
+    expect(resolver.resolve('Tattoo artist')).toBe('Tattoo artist');
+    for (const name of names) expect(resolver.resolve(name)).toBe(name);
+  });
+
+  it('every related trade is a trade on the list, so no rule is dead', () => {
+    // Two more are on the live list because people typed them (22 Dec 2026).
+    const listed = new Set([...names, 'Food packing staff', 'Warden'].map((n) => n.toLowerCase()));
+    const used = names.flatMap((n) => [...relatedSources(n), ...relatedTargets(n)]);
+    expect(used.length).toBeGreaterThan(60);
+    expect(used.filter((n) => !listed.has(n))).toEqual([]);
+    // Written with the exact catalogue name: both directions agree.
+    for (const to of names) for (const from of relatedSources(to)) expect(relatedRule(from, to)).not.toBeNull();
+  });
+
+  it('nanny and patient care are linked with a question; one-way links stay one way; links never chain', () => {
+    expect(relatedRule('Caretaker / nanny', 'Patient care attendant')?.ask).toBe('Do you have experience caring for patients or elders?');
+    expect(relatedRule('Patient care attendant', 'Caretaker / nanny')?.ask).toBe('Do you have experience looking after children or elders?');
+    expect(relatedRule('Cook', 'Head chef')).not.toBeNull();
+    expect(relatedRule('Head chef', 'Cook')).toBeNull();
+    // House maid → nanny and housekeeping, but never → ward boy through them.
+    expect(relatedRule('House maid', 'Ward boy / aaya (GDA)')).toBeNull();
+  });
+
+  it('says same, related (and whether experience is missing) or nothing', () => {
+    expect(tradeTier([{ trade: 'Security' }], 'Security guard', resolver)).toEqual({ tier: 'same' });
+    expect(tradeTier([{ trade: 'Cook', yearsExperience: 2 }], 'Head chef', resolver)).toMatchObject({ tier: 'related', needsExperience: true });
+    expect(tradeTier([{ trade: 'Cook', yearsExperience: 6 }], 'Head chef', resolver)).toMatchObject({ tier: 'related', needsExperience: false });
+    expect(tradeTier([{ trade: 'Plumber' }], 'Head chef', resolver)).toBeNull();
+  });
+});

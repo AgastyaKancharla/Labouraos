@@ -20,12 +20,39 @@ export function ProfileLinkButtons({ jobSeekerId }: { jobSeekerId: string }) {
     enabled: Boolean(jobSeekerId),
     retry: false,
   });
+  // Owner, 22 Dec 2026 (two-part fee): once the ₹99 is paid, the ₹499 button becomes "₹400 balance" (shown only while it is due).
+  const balance = useQuery({
+    queryKey: ['two-part-fee', 'balance', jobSeekerId],
+    queryFn: () => api.get<{ balanceDue: boolean }>('/two-part-fee/balance', { query: { jobSeekerId } }),
+    enabled: Boolean(jobSeekerId),
+    retry: false,
+  });
   if (stuck.isLoading) return null;
   const step = stuck.data?.step;
+  const balanceBox = balance.data?.balanceDue ? (
+    <div className="reg-links__one" data-testid="profile-balance">
+      <p className="sub">{t('reg.balance.hint')}</p>
+      <SendLinkButtons
+        testId="profile-send-balance-link"
+        label={t('reg.status.sendBalanceLink')}
+        run={(channel) => api.post('/two-part-fee/balance-link', { jobSeekerId, channel })}
+        onSent={() => void queryClient.invalidateQueries({ queryKey: ['two-part-fee', 'balance', jobSeekerId] })}
+        memoryKey={`profile-balance:${jobSeekerId}`}
+      />
+      <CopyLinkButton jobSeekerId={jobSeekerId} kind="balance" testId="profile-copy-balance-link" />
+    </div>
+  ) : null;
   const send = (kind: 'registration' | 'first_payment') => (channel: 'whatsapp' | 'sms') => api.post('/consent/links', { jobSeekerId, channel, kind });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: stuckQueryKey('job_seeker', jobSeekerId) });
   if (step === 'closed') return null;
-  if (step === 'complete') return <p className="sub" data-testid="profile-links-done">{t('reg.links.done')}</p>;
+  if (step === 'complete') {
+    return (
+      <>
+        <p className="sub" data-testid="profile-links-done">{t('reg.links.done')}</p>
+        {balanceBox}
+      </>
+    );
+  }
   // An answer that did not come (or a step this screen does not know) shows both: the server refuses what does not fit.
   const consentOpen = step !== 'payment';
   const paymentOpen = step !== 'id_check';
@@ -43,6 +70,7 @@ export function ProfileLinkButtons({ jobSeekerId }: { jobSeekerId: string }) {
           <CopyLinkButton jobSeekerId={jobSeekerId} kind="first_payment" testId="profile-copy-first-payment-link" />
         </div>
       )}
+      {balanceBox}
     </div>
   );
 }

@@ -8,6 +8,10 @@ import type { ScreenDef } from './types';
  */
 
 export const ceoScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'Main', path: '', title: 'screen.Main' },
   { id: 'C-Reports', path: 'reports', title: 'screen.C-Reports' },
   { id: 'C-Complaints', path: 'complaints', title: 'screen.C-Complaints' },
@@ -84,6 +88,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
   // 21 Dec 2026 (owner): who takes chats, calls or outbound work. Also in the Manager's menu (own team only).
   { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
+  // 22 Dec 2026 (owner): this week's 5 call picks per agent for the CEO to score.
+  { id: 'C-Quality', path: 'quality', title: 'screen.C-Quality' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
@@ -108,6 +114,10 @@ export const ceoScreens: readonly ScreenDef[] = [
 ];
 
 export const managerScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'MG-Home', path: '', title: 'screen.MG-Home' },
   { id: 'MG-Plan', path: 'plan', title: 'screen.MG-Plan' },
   { id: 'MG-Reports', path: 'reports', title: 'screen.MG-Reports' },
@@ -200,6 +210,10 @@ export const qualityScreens: readonly ScreenDef[] = [
 ];
 
 export const teamLeadScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   // Team Lead redesign (owner, 21 Dec 2026): 9 menu items. Today, Approvals, Team, Coaching (T-Quality), Field,
   // WhatsApp, Call, Records and Day report (T-Reports). Every older address below still opens: it redirects to its
   // new home (`redirectTo`), query string kept, so bookmarks and bell links do not break.
@@ -340,8 +354,14 @@ export const financeScreens: readonly ScreenDef[] = [
 ];
 
 export const callAgentScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'CA03-Home', path: '', title: 'screen.CA03-Home', variants: ["CallAgentConsole"] },
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
+  // 22 Dec 2026 (owner): people a chat handler asked the call team to ring ("Ask call team to ring").
+  { id: 'CA-CallRequests', path: 'call-requests', title: 'screen.CA-CallRequests' },
   { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).

@@ -14,7 +14,7 @@ describe('CEO browser test fixes (5 Dec)', () => {
     const seekers = { list } as never;
     const controller = new CeoPortalController(
       undefined as never, seekers, undefined as never, undefined as never, undefined as never, undefined as never, undefined as never,
-      undefined as never, undefined as never, undefined as never, undefined as never, undefined as never, undefined as never,
+      undefined as never, undefined as never, undefined as never, undefined as never, undefined as never, undefined as never, undefined as never,
     );
     void controller.jobSeekers({ dateField: 'paid', fromDate: '2026-11-30T18:30:00.000Z', toDate: '2026-12-05T18:29:59.999Z' });
     expect(list.mock.calls[0][0]).toMatchObject({ dateField: 'paid' });

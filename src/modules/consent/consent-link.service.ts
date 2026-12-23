@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -28,6 +29,7 @@ import {
   AgreementLanguage,
   AgreementTermsNumbers,
   maskAgreementPhone,
+  PLAN_RECORD_LABELS,
   renderSignedAgreementDocument,
 } from './business-agreement.template';
 import { LegalDocumentService, LegalStatus } from '../legal/legal-document.service';
@@ -139,6 +141,10 @@ export type ConsentLinkTokenRecord = ConsentLinkTokenBase & (
         /** 1 Dec 2026: the ₹499 first-hire figures frozen with the text (links sent before have none). */
         firstHireFeePaise?: number;
         firstHireRefundDays?: number;
+        /** Switch terms_two_part: the first-hire plan the frozen text's "Your plan" section was built from (links made while it was off have none). */
+        planKey?: BusinessPlanKey;
+        /** Switch terms_two_part: the "Your plan" box as plain lines, for the page (the same words are inside termsHtml). */
+        planBox?: { title: string; lines: string[] };
       };
     }
   | {
@@ -191,6 +197,8 @@ export type ConsentLinkDetails =
       /** v1.1: the "In short" box and the full text shown under "Read the full terms". */
       agreementSummaryHtml: string | null;
       agreementBodyHtml: string | null;
+      /** Switch terms_two_part: the "Your plan" box (title and plain lines) of the plan this link was built for. Absent while the switch is off. */
+      yourPlan?: { title: string; lines: string[] };
       version: string;
       /** The version this business accepted before (re-signing a newer version), if any. */
       previousVersion: string | null;
@@ -282,17 +290,32 @@ export interface LinkSendExtras {
    * WhatsApp link that failed later). The WhatsApp branch never counts.
    */
   contactAttempt?: boolean;
+  /** false: the caller writes the line in the person's chat itself (the chat's own "send link" button). */
+  chatNote?: boolean;
 }
+
+/** What a sent link is called in the chat (the link itself is never stored: it opens the person's page). */
+export const LINK_CHAT_LABEL: Record<string, string> = {
+  consent_link: 'Registration link',
+  first_payment_link: 'Payment link',
+  agreement_link: 'Agreement link',
+  referral_terms_link: 'Partner terms link',
+};
 
 /** MessageLog.relatedType of a link an agent sent on WhatsApp: relatedId is the agent. */
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
+/** metadata.issuedTo of a link made with "Copy link": sent to nobody by us, so it never uses up the sending limit. */
+export const COPIED_LINK = 'copied';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
+import { firstHireChoice } from '../first-hire/first-hire-choice';
+import type { BusinessPlanKey } from '../legal/content/two-part-terms.en';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
-import { FIRST_PAYMENT_PAISE } from './first-payment';
+import { FIRST_PAYMENT_PAISE, firstPaymentPaiseOf } from './first-payment';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
+  private readonly logger = new Logger(ConsentLinkService.name);
   private readonly processingTokens = new Set<string>();
   private ttlMs = 24 * 60 * 60 * 1000; // 24 hours
   /** Set only by setTtlMs (tests); otherwise Settings → registrationLinkValidHours decides. */
@@ -445,7 +468,7 @@ export class ConsentLinkService {
     const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
+      phone: dest.phone, createdByStaffId: options.sentByStaffId, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
@@ -483,6 +506,20 @@ export class ConsentLinkService {
       select: { metadata: true },
     });
     return latest ? !linkTakesPayment(latest.metadata) : true;
+  }
+
+  /**
+   * 23 Dec 2026: a reminder or fresh link keeps the kind of the person's latest link, the Rs 99 payment link included
+   * (it used to come back as the Rs 499 link with the selfie and ID steps). No earlier link: the free registration link.
+   */
+  async latestLinkKind(jobSeekerId: string): Promise<{ registrationOnly: boolean; firstPayment: boolean }> {
+    const latest = await this.prisma.publicLink.findFirst({
+      where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: jobSeekerId },
+      orderBy: { createdAt: 'desc' },
+      select: { metadata: true },
+    });
+    if (!latest) return { registrationOnly: true, firstPayment: false };
+    return { registrationOnly: !linkTakesPayment(latest.metadata), firstPayment: firstPaymentPaiseOf(latest.metadata) !== null };
   }
 
   /** Owner, 20 Dec 2026: the kind of a business's latest agreement link (onboarding only, or with the payment inside). */
@@ -551,6 +588,40 @@ export class ConsentLinkService {
       ? `Your Laboura payment link: ${link} It continues from the step you stopped at and ends with the payment.`
       : renderTemplate('consent_link', { link });
     return { link, text, expiresAt: created.expiresAt };
+  }
+
+  /**
+   * Owner, 22 Dec 2026: "Copy link" for a business too. The owner's one link (sign, ID and proofs, vacancies; the same kind as
+   * his latest link), made fresh and sent to nobody: the text is pasted in his WhatsApp chat. Refused for a "do not call" or
+   * a wrong number. Audited. Links already sent keep working.
+   */
+  async copyableAgreementLink(businessId: string, staff: { id: string; role: string }) {
+    await this.refuseBlocked('business', businessId);
+    const earlier = await this.prisma.publicLink.count({ where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId } });
+    const onboardingOnly = earlier > 0 ? await this.latestAgreementLinkIsOnboardingOnly(businessId) : staff.role !== 'field_agent';
+    const created = await this.createAgreementLink(businessId, staff.id, undefined, { sms: false, issuedTo: COPIED_LINK, sentByStaffId: staff.id, onboardingOnly });
+    const link = publicPageLink('businessAgreement', created.token);
+    await this.auditService.log({
+      actorId: staff.id, action: 'business.link_copied', entityType: 'business', entityCode: businessId,
+      after: { kind: 'agreement' }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('agreement_link', { link }), expiresAt: created.expiresAt };
+  }
+
+  /**
+   * 23 Dec 2026: "Copy link" beside "Send terms link" on a referral partner: a fresh terms link, sent to nobody, to paste in the
+   * partner's WhatsApp chat. Refused for a "do not call" or a wrong number. Audited. Links already sent keep working.
+   */
+  async copyableReferralTermsLink(referralId: string, staff: { id: string; role: string }) {
+    await this.refuseBlocked('referral', referralId);
+    const created = await this.createReferralTermsLink(referralId, staff.id, undefined, { sms: false, revokeOthers: false, issuedTo: COPIED_LINK, sentByStaffId: staff.id });
+    const link = publicPageLink('referralRegistration', created.token);
+    const referral = await this.prisma.referral.findUnique({ where: { id: referralId }, select: { code: true } });
+    await this.auditService.log({
+      actorId: staff.id, action: 'referral.link_copied', entityType: 'referral', entityCode: referral?.code ?? referralId,
+      after: { kind: 'referral_terms' }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('referral_terms_link', { link, referralCode: referral?.code ?? '' }), expiresAt: created.expiresAt };
   }
 
   /**
@@ -626,6 +697,7 @@ export class ConsentLinkService {
         ...(extras.recipientPhone ? { recipientPhone: extras.recipientPhone } : {}),
         ...(extras.sentByStaffId ? { relatedType: LINK_SENT_BY_STAFF, relatedId: extras.sentByStaffId } : {}),
       });
+      if (extras.sentByStaffId && extras.chatNote !== false) await this.noteLinkInChat(message, extras, result.whatsappMessageId ?? null, result.channel);
       return result.channel;
     }
     const row = await this.messagingService.send({
@@ -637,6 +709,36 @@ export class ConsentLinkService {
     // A test double may answer nothing (treated as sent); failed or blocked (wrong number / do not call) is not sent.
     if (!row) return 'sms';
     return row.status === 'failed' || row.status === 'blocked' ? null : 'sms';
+  }
+
+  /**
+   * Owner, 22 Dec 2026: a link sent with a button on a profile left no trace in the person's chat, so nobody could see it
+   * went or whether it arrived. One line in the chat, with the sender and Meta's id, so it gets its ticks. Only when the
+   * person already has a chat. A problem here never undoes the send.
+   */
+  private async noteLinkInChat(message: { template: string; subjectType: string; subjectId: string }, extras: LinkSendExtras, messageLogId: string | null, channel: 'sms' | 'whatsapp' | null): Promise<void> {
+    const label = LINK_CHAT_LABEL[message.template];
+    if (!label) return;
+    try {
+      const chat = await this.prisma.whatsAppConversation.findFirst({
+        where: extras.recipientPhone ? { phone: extras.recipientPhone } : { subjectType: message.subjectType, subjectId: message.subjectId },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true },
+      });
+      if (!chat) return;
+      const log = messageLogId ? await this.prisma.messageLog.findUnique({ where: { id: messageLogId }, select: { providerMessageId: true, errorCode: true } }) : null;
+      const now = this.clock.now();
+      const body = channel === 'whatsapp' ? `${label} sent` : channel === 'sms' ? `${label} sent by SMS (WhatsApp did not take it)` : `${label} did not go`;
+      await this.prisma.whatsAppMessage.create({
+        data: {
+          conversationId: chat.id, direction: 'out', kind: 'template', body, templateName: message.template, status: channel ? 'sent' : 'failed',
+          providerMessageId: channel === 'whatsapp' ? log?.providerMessageId ?? null : null, errorCode: channel ? null : log?.errorCode ?? null, sentByStaffId: extras.sentByStaffId ?? null, createdAt: now,
+        },
+      });
+      await this.prisma.whatsAppConversation.update({ where: { id: chat.id }, data: { lastMessageAt: now, lastMessagePreview: body } });
+    } catch (error) {
+      this.logger.warn(`The chat line for a sent link was not saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /** The agreement link, in English (rev 193; a language an older client sends is ignored). */
@@ -659,13 +761,15 @@ export class ConsentLinkService {
       gstPercent: policy.gstPercent,
     };
     const agreementLanguage: AgreementLanguage = language;
+    // Switch terms_two_part (on): the "Your plan" section is built from the plan the agent set; off: no plan, the text is as before.
+    const planKey: BusinessPlanKey | undefined = (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
     // The FULL v1.1 agreement (S1), with the numbers frozen as of today.
     const rendered = await this.legal.render('business_agreement', agreementLanguage, {
       placementFeePercent: numbers.feePercent,
       gstPercent: numbers.gstPercent,
       noBypassMonths: numbers.noBypassMonths,
       noBypassPenaltyPercent: numbers.noBypassPenaltyPercent,
-    }, policy);
+    }, policy, planKey ? { plan: planKey } : {});
     const termsHtml = rendered.html;
     const termsHash = rendered.hash;
     const now = this.clock.now();
@@ -687,6 +791,8 @@ export class ConsentLinkService {
         // The first-hire figures the rendered text shows, so the page's cards never differ from it.
         firstHireFeePaise: policy.firstHireFeePaise,
         firstHireRefundDays: policy.firstHireRefundDays,
+        ...(planKey ? { planKey } : {}),
+        ...(rendered.box ? { planBox: rendered.box } : {}),
       } },
     });
 
@@ -710,6 +816,33 @@ export class ConsentLinkService {
     return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
+  /**
+   * Switch terms_two_part: the agreement text is frozen when the link is made, but its "Your plan" section must match the plan
+   * the agent has set NOW. A link built with a plan (planKey) whose plan was changed afterwards is rebuilt once, with the
+   * numbers it was frozen with, before the owner reads or signs it. A link without a planKey (made while the switch was
+   * off) and a switch that is off leave the frozen text exactly as it is.
+   */
+  private async agreementFollowingPlan(linkId: string, metadata: Record<string, unknown>, businessId: string): Promise<Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement']> {
+    const frozen = metadata.agreement as Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement'];
+    if (!frozen?.planKey || !(await this.legal.twoPartOn())) return frozen;
+    const policy = await this.pricingService.current();
+    const now = (await firstHireChoice(this.prisma, policy, businessId))?.plan;
+    if (!now || now === frozen.planKey) return frozen;
+    const numbers: Record<string, number> = {
+      placementFeePercent: frozen.feePercent,
+      gstPercent: frozen.gstPercent,
+      noBypassMonths: frozen.noBypassMonths,
+      noBypassPenaltyPercent: frozen.noBypassPenaltyPercent,
+    };
+    if (frozen.firstHireFeePaise !== undefined) numbers.firstHireFeePaise = frozen.firstHireFeePaise;
+    if (frozen.firstHireRefundDays !== undefined) numbers.firstHireRefundDays = frozen.firstHireRefundDays;
+    const rendered = await this.legal.render('business_agreement', frozen.language, numbers, policy, { plan: now });
+    const rebuilt = { ...frozen, termsHtml: rendered.html, termsHash: rendered.hash, summaryHtml: rendered.summaryHtml, bodyHtml: rendered.bodyHtml, planKey: now, ...(rendered.box ? { planBox: rendered.box } : {}) };
+    const nextMetadata = Object.assign({}, metadata, { agreement: rebuilt });
+    await this.prisma.publicLink.update({ where: { id: linkId }, data: { metadata: nextMetadata as never } });
+    return rebuilt;
+  }
+
   /** The business's agreement links that count towards the limit (newest first). */
   async recentAgreementLinks(businessId: string, now: Date): Promise<Date[]> {
     const rows = await this.prisma.publicLink.findMany({
@@ -721,9 +854,9 @@ export class ConsentLinkService {
         createdAt: { gt: new Date(now.getTime() - AGREEMENT_LINK_WINDOW_MS) },
       },
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
+      select: { createdAt: true, metadata: true },
     });
-    return rows.map((r) => r.createdAt);
+    return rows.filter((r) => (r.metadata as { issuedTo?: string } | null)?.issuedTo !== COPIED_LINK).map((r) => r.createdAt);
   }
 
   /** Rev 192 fix S2: the shared per-business limit, checked before any agreement link is sent by SMS. */
@@ -888,10 +1021,11 @@ export class ConsentLinkService {
       throw new BadRequestException('Invalid link token');
     }
     if (row.purpose === 'business_agreement') {
+      const agreement = await this.agreementFollowingPlan(row.id, metadata, row.subjectId);
       return { ...base, subjectType: 'business', subjectId: row.subjectId, businessId: row.subjectId,
         businessPhone: row.phone!, createdByStaffId: row.createdByStaffId ?? '',
         onboardingOnly: isOnboardingOnlyLink(metadata),
-        agreement: metadata.agreement as Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>['agreement'] };
+        agreement };
     }
     if (row.purpose === 'referral_registration') {
       return { ...base, subjectType: 'referral', subjectId: row.subjectId, referralId: row.subjectId,
@@ -956,6 +1090,7 @@ export class ConsentLinkService {
         agreementTermsHtml: record.agreement.termsHtml,
         agreementSummaryHtml: record.agreement.summaryHtml ?? null,
         agreementBodyHtml: record.agreement.bodyHtml ?? null,
+        ...(record.agreement.planBox ? { yourPlan: record.agreement.planBox } : {}),
         version: record.agreement.version,
         previousVersion: previous?.version ?? null,
         // 22 Nov (owner testing): the contact person (who the link was sent to) — registration keeps
@@ -1320,6 +1455,7 @@ export class ConsentLinkService {
       ticks: signedTicks,
       onboardedBy,
       billingEmail: business.billingEmail ?? null,
+      planLabel: record.agreement.planKey ? PLAN_RECORD_LABELS[record.agreement.planKey] ?? null : null,
     });
     const documentBytes = Buffer.from(document, 'utf8');
     await this.agreementStorage.put(documentStoragePath, documentBytes, 'text/html; charset=utf-8');

@@ -27,6 +27,9 @@ import {
   useDebounced,
   type ListPeriod,
 } from '../_kit/kit';
+import { contactSpans } from '../_kit/ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
+import { lastCallLine, lastChatLine } from '../../../lib/lastContact';
 import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /**
@@ -56,6 +59,8 @@ export interface JobSeekerRow {
   /** Owner, 20 Dec 2026 (cards): where he lives. Older servers leave the PIN out. */
   locality?: string | null;
   pincode?: string | null;
+  /** Standard row (23 Dec 2026): the last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 interface Summary {
   activeInPool: number;
@@ -141,7 +146,7 @@ export default function JobSeekersList() {
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
     { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
-    { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-JobSeeker', { id: r.id })} /> },
+    { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Person', { id: r.id })} /> },
   ];
 
   const phoneText = (r: JobSeekerRow) => (r.phone.includes('*') ? r.phone : formatMobile(r.phone.replace(/^\+91/, '')));
@@ -167,6 +172,7 @@ export default function JobSeekersList() {
         <span key="t">{r.trade ?? 'Trade not set'}</span>,
         <span key="s">Wants {salary(r)} {r.salaryPeriod === 'daily' ? 'a day' : 'a month'}</span>,
         <span key="h">Hits <Hits count={r.hits} max={r.maxHits} /></span>,
+        ...contactSpans(r.lastContact),
       ],
       foot: `Registered ${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`,
       action: sections && section === 'unassigned' ? <AssignButton kind="job_seeker" id={r.id} name={r.name} /> : sections && r.ownerLeft ? <AgentLeftCell left={r.ownerLeft} kind="job_seeker" id={r.id} name={r.name} /> : undefined,
@@ -180,12 +186,14 @@ export default function JobSeekersList() {
             ['ID check', KYC[r.kyc].label],
             ['Refund guarantee', guaranteeText(r)],
             ['Hits', `${r.hits} of ${r.maxHits}`],
+            ['Last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
+            ['Last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Paid', r.paidAt ? dateOrDash(r.paidAt) : 'Not paid'],
             ['Registered', `${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`],
           ]}
         />
       ),
-      fullPage: to('C-JobSeeker', { id: r.id }),
+      fullPage: to('PP-Person', { id: r.id }),
     };
   };
 
@@ -279,7 +287,7 @@ export default function JobSeekersList() {
         rowKey={(r) => r.id}
         caption="Job seekers"
         download="job-seekers"
-        onOpen={(r) => navigate(to('C-JobSeeker', { id: r.id }))}
+        onOpen={(r) => navigate(to('PP-Person', { id: r.id }))}
         card={card}
         note={
           ceo

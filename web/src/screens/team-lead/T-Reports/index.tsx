@@ -30,6 +30,9 @@ interface AgentDay {
   interviewsHeld: number;
   chatsIn5Percent: number | null;
   missedCallsIn30Percent: number | null;
+  /** Reached x of y people (a person is one, however many times they rang). */
+  missedPeopleReached?: number;
+  missedPeopleTotal?: number;
   recordsCompletePercent: number | null;
   stillOpen: { chatsWaiting: number; missedCalls: number; noOutcome: number };
 }
@@ -153,6 +156,7 @@ function Today() {
                 <div className="tl-fcard__line">
                   <span>Chats in 5 min: {pct(a.chatsIn5Percent)}</span>
                   <span>Missed calls in 30 min: {pct(a.missedCallsIn30Percent)}</span>
+                  {(a.missedPeopleTotal ?? 0) > 0 && <span>Reached {a.missedPeopleReached ?? 0} of {a.missedPeopleTotal} people</span>}
                 </div>
                 <div className="tl-fcard__line">
                   <span className={a.stillOpen.chatsWaiting ? 'is-red' : undefined}>{a.stillOpen.chatsWaiting} chats waiting</span>

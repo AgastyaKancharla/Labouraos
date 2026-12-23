@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi } from '../shared/api';
-import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument } from '../shared/legal';
+import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument, YourPaymentBox } from '../shared/legal';
 import { STEP_SCREEN, stepTotal, targetStep, useStepGuard } from '../shared/registration';
 import type { RegistrationOpen } from '../shared/api';
 import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, StepsBar, Warn } from '../shared/ui';
@@ -77,8 +77,10 @@ export default function Consent() {
     <>
       <StepsBar current={1} total={stepTotal(status)} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
+      {status.paymentLink && <p className="sub" data-testid="payment-link-heading"><strong>{t('pub.consent.paymentLinkHeading')}</strong></p>}
       <Muted>{t('pub.consent.intro')}</Muted>
       <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
+      <YourPaymentBox box={status.yourPayment} />
       {doc.data.consentNotice && <ConsentNotice text={doc.data.consentNotice} />}
       {someGiven && <Muted>{t('pub.consent.givenNote')}</Muted>}
       {PURPOSES.map((p) =>

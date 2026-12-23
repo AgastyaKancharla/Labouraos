@@ -32,9 +32,13 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
 import { workQueuesEn } from './workQueues';
+import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
+import { callRequestsEn } from './callRequests';
+import { personPageEn } from './personPage';
+import { ceoRegroupEn } from './ceoRegroup';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
@@ -868,9 +872,13 @@ export const en = {
   ...waFirst25En,
   ...contactOutcomesEn,
   ...workQueuesEn,
+  ...ceoQualityEn,
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
+  ...callRequestsEn,
+  ...personPageEn,
+  ...ceoRegroupEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,

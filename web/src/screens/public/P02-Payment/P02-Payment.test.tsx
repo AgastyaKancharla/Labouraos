@@ -159,4 +159,22 @@ describe('P02-Payment', () => {
       vi.useRealTimers();
     }
   });
+
+  it('terms_two_part: the "Your payment" box of this link shows when the server sends it, and not otherwise', async () => {
+    verifiedInThisTab();
+    const mk = (extra: object) =>
+      mockApi({
+        [`GET /registration/${TOKEN}/status`]: () => openStatus({ currentStep: 'payment', steps, termsAcceptedAt: null, payPageToken: null, payment: { state: 'not_started', amountPaise: 9900, upiReference: null, confirmedAt: null, guaranteeEndsAt: null, payment: null } as never }),
+        [`GET /registration/${TOKEN}/terms`]: { ...terms, amountPaise: 9900, ...extra },
+      });
+    mk({ yourPayment: { title: 'Your payment', lines: ['₹99 now.', '₹400 only when your job is finalised (the interview is done and you and the business both agree).', 'If we find you no job, you get back what you paid.'] } });
+    const first = render();
+    expect(await screen.findByTestId('your-payment-box')).toHaveTextContent('₹99 now.');
+    expect(screen.getByTestId('your-payment-box')).toHaveTextContent('you get back what you paid');
+    first.unmount();
+    mk({});
+    render();
+    expect(await screen.findByText(/Finding a job yourself ends it too/)).toBeInTheDocument();
+    expect(screen.queryByTestId('your-payment-box')).not.toBeInTheDocument();
+  });
 });

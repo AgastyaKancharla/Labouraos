@@ -16,6 +16,7 @@ import { ReportingScopeModule } from '../staff/reporting-scope.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { NotificationModule } from '../notification/notification.module';
 import { MessageModule } from '../message/message.module';
+import { MissedCallRuleModule } from '../missed-call-rule/missed-call-rule.module';
 import { MissedCallAssigner } from './missed-call-assigner.service';
 import { TeleCmiTelephonyProvider } from './telecmi';
 import { TeleCmiAgentsController } from './telecmi-agents.controller';
@@ -29,7 +30,7 @@ function gated(real: TelephonyProvider, prisma: PrismaService): TelephonyProvide
 }
 
 @Module({
-  imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule, MessageModule, ContactOutcomeModule],
+  imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule, MessageModule, ContactOutcomeModule, MissedCallRuleModule],
   controllers: [TelephonyController, TeleCmiAgentsController],
   providers: [
     {

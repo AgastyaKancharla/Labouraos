@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -11,6 +11,8 @@ import { NOT_FIELD_CHECKED_WARNING, businessCandidateAccess } from '../business/
 import { FollowUpAgent, SENIOR_BOOKING_ROLES, followUpAgentsFor } from '../vacancy/interview-follow-up-agent';
 import { INTERVIEW_NOT_HAPPENING } from '../vacancy/interview-change';
 import { MATCHES_ROLES } from './matches.service';
+import { PayGateService } from '../pay-gates/pay-gate.service';
+import { payGateView } from '../../common/money/pay-gates';
 
 /**
  * The Book interview box on the Matches screen (owner, 21 Dec 2026): everything the box needs in one answer, so it never
@@ -25,6 +27,8 @@ export class MatchesBookingService {
     private readonly scope: ReportingScopeService,
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
+    // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing changes.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
 
   /** The agents a senior may pick (empty for an agent: he books for himself). */
@@ -78,7 +82,11 @@ export class MatchesBookingService {
     const earlier = vacancy.business.runsFromHome
       ? await this.prisma.interview.count({ where: { businessId: vacancy.business.id, status: { notIn: [...INTERVIEW_NOT_HAPPENING] } } })
       : 0;
+    // Switch on: the box shows the reason and its Book button stays disabled for an unpaid job seeker (the booking itself refuses too).
+    const payOn = Boolean(this.payGates && (await this.payGates.on()));
+    const payGate = payGateView(payOn, payOn ? await this.payGates!.state(seeker.id) : 'full');
     return {
+      payGate,
       vacancy: { id: vacancy.id, code: vacancy.code, trade: vacancy.tradeSkill, roleTitle: vacancy.roleTitle, area: vacancy.locality ?? vacancy.business.locality, business: { name: vacancy.business.name, code: vacancy.business.code } },
       jobSeeker: { id: seeker.id, code: seeker.code, firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name },
       interviewType: vacancy.interviewType ?? 'walk_in',

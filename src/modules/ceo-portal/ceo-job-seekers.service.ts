@@ -1,4 +1,6 @@
+import { attachLastContact } from '../../common/last-contact/last-contact';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
+import { paidInTotalPaise } from '../../common/money/two-part-fee';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
 import { Prisma } from '@prisma/client';
@@ -83,6 +85,8 @@ export interface JobSeekerListQuery {
   dateField?: string;
   /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
   phoneContains?: boolean;
+  /** Standard row (23 Dec 2026): whose chats the viewer may read in the "last chat" line; absent = every chat (CEO). */
+  chatPeople?: string[] | null;
 }
 
 export interface JobSeekerRow {
@@ -294,7 +298,9 @@ export class CeoJobSeekersService {
         pincode: s.pincode,
       };
     });
-    return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
+    // Standard row: the last call and the last chat line of each person (words and times only).
+    const withContact = await attachLastContact(this.prisma, rows, (r) => ({ type: 'job_seeker', id: r.id }), { chatPeople: query.chatPeople });
+    return { rows: withContact, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
   }
 
   /** The area picker of the list (owner, 21 Dec 2026): home and preferred work areas, with counts, of the people `scope` allows. */
@@ -566,7 +572,7 @@ export class CeoJobSeekersService {
         : null,
       refunds: refunds.map((r) => ({ id: r.id, code: r.code, amountPaise: r.amount, status: r.status, at: r.createdAt.toISOString() })),
       profile: {
-        trades: seeker.trades.map((t) => ({ trade: t.trade, years: t.yearsExperience, primary: t.isPrimary })),
+        trades: seeker.trades.map((t) => ({ trade: t.trade, typedAs: t.typedAs ?? null, years: t.yearsExperience, primary: t.isPrimary })),
         locality: seeker.locality,
         pincode: seeker.pincode,
         travelDistanceKm: seeker.travelDistanceKm,
@@ -628,7 +634,7 @@ export class CeoJobSeekersService {
         registeredBy: { select: { id: true, name: true } },
         interviews: { select: { status: true, offerSentAt: true, slotStartsAt: true } },
         hits: { where: { reversedAt: null, supersededAt: null, reason: { in: [...REFUND_FORFEITING_HIT_REASONS] } }, select: { id: true } },
-        payments: { where: { type: { in: ['activation', 'reactivation', 'refund'] } }, select: { type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+        payments: { where: { type: { in: ['activation', 'reactivation', 'activation_balance', 'refund'] } }, select: { type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
       },
     });
 
@@ -661,7 +667,7 @@ export class CeoJobSeekersService {
           replacementsRejected: 0,
         },
         agent: s.registeredBy,
-        atStakePaise: activation?.amount ?? policy.activationFeePaise,
+        atStakePaise: activation ? paidInTotalPaise(activation, s.payments) : policy.activationFeePaise,
         recordId: s.id,
         businessName: null,
       });
