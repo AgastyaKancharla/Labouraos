@@ -166,7 +166,9 @@ describe('the service reads the switch', () => {
   it('the switch is listed: off by default, the CEO changes it', () => {
     const def = RUNTIME_SWITCHES.find((s) => s.key === 'terms_two_part');
     expect(def).toMatchObject({ default: 'off', allowed: ['on', 'off'], changeableBy: ['ceo'] });
-    expect(RUNTIME_SWITCHES[RUNTIME_SWITCHES.length - 1].key).toBe('terms_two_part');
+    // New keys go at the END of the list, so it must come after the older ones (later switches may follow it).
+    const keys = RUNTIME_SWITCHES.map((s) => s.key);
+    expect(keys.indexOf('terms_two_part')).toBeGreaterThan(keys.indexOf('all_chats_to'));
   });
 });
 
