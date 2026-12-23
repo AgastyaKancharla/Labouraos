@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { hiringText, StatusLine } from '../../../components/RecordCards';
 import type { StatusTone as CardTone } from '../../../components/Badge';
+import { lastContactLines } from '../../../lib/lastContact';
 import { useT } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import type { MyBusiness, MyPartner, MySeeker } from './api';
@@ -71,7 +72,7 @@ export function SeekerCard({ js }: { js: MySeeker }) {
       name={js.name}
       status={seekerStatusText(js.row, t)}
       tone={toneOf(js.row, ['stuck_payment', 'id_stopped', 'closed'])}
-      lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t)]}
+      lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t), ...lastContactLines(js.lastContact)]}
       foot={[js.code, js.phone ?? maskedLast4(js.phoneLast4)].filter(Boolean).join(' · ')}
       trailing={<RowEnd row={js.row} button={<SeekerButton js={js} />} />}
       testId={`seeker-row-${js.code}`}
@@ -94,6 +95,7 @@ export function BusinessCard({ b }: { b: MyBusiness }) {
         businessTypeLine(b),
         b.vacancyTrades ? t('cl.biz.hiring', { what: hiring ?? t('cl.biz.hiringNone') }) : null,
         businessNumbersLine(b, t),
+        ...lastContactLines(b.lastContact),
       ]}
       foot={b.code}
       trailing={<RowEnd row={b.row} button={<BusinessButton b={b} />} />}

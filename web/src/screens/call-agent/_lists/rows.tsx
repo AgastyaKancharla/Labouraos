@@ -1,3 +1,4 @@
+import { lastContactLines } from '../../../lib/lastContact';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
@@ -43,7 +44,7 @@ export function SeekerRow({ js }: { js: MySeeker }) {
       name={js.name}
       status={seekerStatusText(js.row, t)}
       tone={toneOf(js.row, ['stuck_payment', 'id_stopped', 'closed'])}
-      lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t)]}
+      lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t), ...lastContactLines(js.lastContact)]}
       small={[js.code, js.phone ?? maskedLast4(js.phoneLast4)].filter(Boolean).join(' · ')}
       trailing={<RowEnd row={js.row} button={<SeekerButton js={js} />} />}
       testId={`seeker-row-${js.code}`}
@@ -115,6 +116,7 @@ export function BusinessRow({ b }: { b: MyBusiness }) {
       lines={[
         businessTypeLine(b),
         businessNumbersLine(b, t),
+        ...lastContactLines(b.lastContact),
       ]}
       small={b.code}
       trailing={<RowEnd row={b.row} button={<BusinessButton b={b} />} />}

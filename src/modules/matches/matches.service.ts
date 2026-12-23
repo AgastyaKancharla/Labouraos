@@ -1,3 +1,4 @@
+import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -136,7 +137,16 @@ export class MatchesService {
       .filter((r) => !this.wantsReady(q) || r.readiness.key === 'ready')
       .filter((r) => q.hasMatches === 'false' || r.fitCount > 0)
       .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
-    return this.paged(filtered, q);
+    return this.withContact(actor, this.paged(filtered, q));
+  }
+
+  /** Standard row (23 Dec 2026): `lastContact` on the job seekers of one answer (their rows, or a job's people); chats only where the viewer may read them. */
+  private async withContact<A extends { rows?: Array<{ id: string }>; people?: Array<{ id: string }> }>(actor: JwtPayload, answer: A): Promise<A> {
+    const lists = [answer.rows, answer.people].filter((l): l is Array<{ id: string }> => Array.isArray(l));
+    const ids = [...new Set(lists.flatMap((l) => l.map((p) => p.id)))];
+    const map = await loadLastContact(this.prisma, ids.map((id) => ({ type: 'job_seeker' as const, id })), { chatPeople: await chatPeopleFor(this.prisma, actor) });
+    for (const l of lists) for (const p of l) Object.assign(p, { lastContact: map.get(contactKey('job_seeker', p.id)) ?? null });
+    return answer;
   }
 
   /** The people who fit one vacancy (inside the viewer's scope), in their groups. */
@@ -155,12 +165,12 @@ export class MatchesService {
         bookable: bookable(readiness, vr, fit),
       }))
       .sort(byGroup);
-    return {
+    return this.withContact(actor, {
       vacancy: this.vacancyCard(v, vr),
       total: people.length,
       people,
       nobody: people.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
-    };
+    });
   }
 
   /** The vacancies that fit one job seeker (inside the viewer's scope). Staff see the business name (owner, 19 Dec 2026). */
@@ -299,11 +309,13 @@ export class MatchesService {
       bookable: [...everyone.values()].filter((p) => p.bookable).length,
       jobsWithNobody: noneFit.length,
     };
+    const pagedJobs = this.paged(jobs, q);
+    await this.withContact(actor, { people: pagedJobs.rows.flatMap((j) => j.people) });
     return {
       updatedAt: now,
       perJob,
       summary,
-      ...this.paged(jobs, q),
+      ...pagedJobs,
       noneFit: noneFit.slice(0, NONE_FIT_LIST),
     };
   }

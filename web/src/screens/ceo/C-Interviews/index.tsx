@@ -10,6 +10,8 @@ import { api } from '../../../lib/api/client';
 import { formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
+import { contactSpans } from '../_kit/ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
 import { OpenLink, humanize } from '../_kit/kit';
 import { homeBack, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
@@ -19,6 +21,8 @@ import { sourceLabel } from '../../shared/MatchmakerOversight';
 
 /** Interviews — design C-Interviews.dc.html. */
 interface Row {
+  /** Standard row (23 Dec 2026): the candidate's last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
   id: string;
   code: string;
   slotStartsAt: string;
@@ -228,6 +232,7 @@ export default function Interviews() {
           <div className="ceo-cell-sub">
             {r.jobSeeker.code} · {r.trade}
           </div>
+          {contactSpans(r.lastContact).map((span, i) => <div key={i}>{span}</div>)}
         </div>
       ),
       csv: (r) => `${r.jobSeeker.code} ${r.jobSeeker.name}`,

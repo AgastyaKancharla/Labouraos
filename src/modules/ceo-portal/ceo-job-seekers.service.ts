@@ -1,3 +1,4 @@
+import { attachLastContact } from '../../common/last-contact/last-contact';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
@@ -83,6 +84,8 @@ export interface JobSeekerListQuery {
   dateField?: string;
   /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
   phoneContains?: boolean;
+  /** Standard row (23 Dec 2026): whose chats the viewer may read in the "last chat" line; absent = every chat (CEO). */
+  chatPeople?: string[] | null;
 }
 
 export interface JobSeekerRow {
@@ -294,7 +297,9 @@ export class CeoJobSeekersService {
         pincode: s.pincode,
       };
     });
-    return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
+    // Standard row: the last call and the last chat line of each person (words and times only).
+    const withContact = await attachLastContact(this.prisma, rows, (r) => ({ type: 'job_seeker', id: r.id }), { chatPeople: query.chatPeople });
+    return { rows: withContact, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
   }
 
   /** The area picker of the list (owner, 21 Dec 2026): home and preferred work areas, with counts, of the people `scope` allows. */

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ContactLines } from './ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { TopBar } from '../../../components/TopBar';
@@ -41,6 +43,8 @@ interface VacancyCard {
   notFieldChecked?: boolean;
 }
 interface SeekerCard {
+  /** Standard row (23 Dec 2026): last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
   id: string;
   code: string;
   firstName: string;
@@ -220,6 +224,7 @@ function SeekerFace({ s }: { s: SeekerCard }) {
       <p className="mt-card__line">₹ wants {money(s.minSalaryPaise, s.maxSalaryPaise, s.salaryPeriod)}</p>
       <PersonChips p={s} />
       <Pill r={s.readiness} />
+      <ContactLines c={s.lastContact} />
     </div>
   );
 }
@@ -272,6 +277,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
             <PersonChips p={p} fit={p.fit} />
             {(p.readiness.key !== 'ready' || cleanFit(p.fit)) && <Pill r={p.readiness} />}
             <FitLine fit={p.fit} />
+            <ContactLines c={p.lastContact} />
           </div>
           <div className="mt-act">
             {p.bookable && links.boxOnly(Boolean(v.notFieldChecked)) ? (
