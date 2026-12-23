@@ -141,6 +141,7 @@ export default function PaymentsIn() {
             { value: '', label: 'All money in' },
             { value: 'activation', label: '₹499 registration' },
             { value: 'reactivation', label: '₹499 re-registration' },
+            { value: 'activation_balance', label: '₹400 balance' },
             { value: 'placement_fee', label: 'Placement fee' },
             { value: 'first_hire_fee', label: '₹499 first hire (business)' },
             { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },

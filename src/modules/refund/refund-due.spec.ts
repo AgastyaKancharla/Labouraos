@@ -643,4 +643,33 @@ describe('Phase 6.5 Task 9: Refund-Due Listing & Shared Eligibility', () => {
       expect(byCode.get('JS-OLD')).toBe(49900);
     });
   });
+
+  describe('7. Two-part fee (owner, 22 Dec 2026): the refund is what was really paid', () => {
+    it('lists Rs 99 when only the Rs 99 was paid, Rs 499 when the Rs 400 balance was paid too; a balance of an older cycle never counts', async () => {
+      const paidAt = new Date(serverNow.getTime() - 40 * 24 * 60 * 60 * 1000);
+      const seeker = (id: string) => ({ id, code: id.toUpperCase(), city: 'Bengaluru', name: id, phone: '9876543210', tradeSkill: 'cook', paymentReceivedAt: paidAt, guaranteeStartsAt: paidAt, status: 'active' });
+      mockPrisma.jobSeeker.findMany.mockResolvedValue([seeker('js-first'), seeker('js-both'), seeker('js-old-cycle'), seeker('js-pending')]);
+      const day = (n: number) => new Date(paidAt.getTime() + n * 24 * 60 * 60 * 1000);
+      mockPrisma.payment.findMany.mockResolvedValue([
+        // newest first, as the query orders them
+        { id: 'b-both', jobSeekerId: 'js-both', type: 'activation_balance', status: 'succeeded', amount: 40000, createdAt: day(10) },
+        { id: 'a-both', jobSeekerId: 'js-both', type: 'activation', status: 'succeeded', amount: 9900, createdAt: day(0) },
+        { id: 'a-first', jobSeekerId: 'js-first', type: 'activation', status: 'succeeded', amount: 9900, createdAt: day(0) },
+        // a balance asked for but not paid yet adds nothing
+        { id: 'b-pending', jobSeekerId: 'js-pending', type: 'activation_balance', status: 'pending', amount: 40000, createdAt: day(12) },
+        { id: 'a-pending', jobSeekerId: 'js-pending', type: 'activation', status: 'succeeded', amount: 9900, createdAt: day(0) },
+        // the balance of an earlier guarantee (before his latest Rs 99) is not part of this one
+        { id: 'a-old-cycle', jobSeekerId: 'js-old-cycle', type: 'activation', status: 'succeeded', amount: 9900, createdAt: day(0) },
+        { id: 'b-old-cycle', jobSeekerId: 'js-old-cycle', type: 'activation_balance', status: 'succeeded', amount: 40000, createdAt: new Date(paidAt.getTime() - 20 * 24 * 60 * 60 * 1000) },
+      ]);
+      mockPrisma.placement.findMany.mockResolvedValue([]);
+
+      const rows = await refundService.getRefundsDue('ceo-1', serverNow);
+      const byCode = new Map(rows.map((row) => [row.code, row.amount]));
+      expect(byCode.get('JS-FIRST')).toBe(9900);
+      expect(byCode.get('JS-BOTH')).toBe(49900);
+      expect(byCode.get('JS-PENDING')).toBe(9900);
+      expect(byCode.get('JS-OLD-CYCLE')).toBe(9900);
+    });
+  });
 });

@@ -15,6 +15,8 @@ export const splitLinksEn = {
   'reg.status.sendPaymentLink': 'Send payment link',
   'reg.links.done': 'Paid. No link to send.',
   'reg.status.sendFirstPaymentLink': 'Send ₹99 payment link',
+  'reg.status.sendBalanceLink': '₹400 balance',
+  'reg.balance.hint': 'He paid the ₹99. Send the ₹400 balance when the job is finalised: the interview is done and both sides agree.',
   'reg.copyLink': 'Copy link',
   'reg.copyLink.copied': 'Link copied',
   'reg.copyLink.hint': 'Ask them to send "Hi" on WhatsApp, then paste this in the chat.',

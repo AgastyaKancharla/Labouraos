@@ -1,4 +1,5 @@
 import { productLanguage } from '../../common/language/english-only';
+import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { cardPaymentsEnabled } from './card-payments';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -142,6 +143,22 @@ export class UpiCollectionService {
       return this.createRequestRecord(tx, input);
     });
     return this.deliverRequest(payment, input);
+  }
+
+  /**
+   * A payment request made and saved but sent to nobody ("Copy link", owner 22 Dec 2026): the agent pastes the link in the
+   * person's own WhatsApp chat. Reuses a pending request for the same amount, like createRequest.
+   */
+  async prepareRequest(input: CreateUpiRequestInput) {
+    this.getConfiguration();
+    this.assertAmount(input.amountPaise);
+    const lockKey = `payment:${input.type}:${input.subjectType}:${input.subjectId}`;
+    const payment = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      return this.createRequestRecord(tx, input);
+    });
+    const { payeeName } = this.buildUpiUri({ code: payment.code, upiReference: payment.upiReference!, expectedAmountPaise: payment.expectedAmountPaise! });
+    return { payment, link: publicPageLink('payment', await this.payPageToken(payment.id)), payeeName };
   }
 
   private assertAmount(amountPaise: number) {
@@ -397,7 +414,7 @@ export class UpiCollectionService {
       : []).filter((method) => cardPayments || method.kind !== 'card');
     return {
       type: payment.type,
-      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
+      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === BALANCE_PAYMENT_TYPE ? 'Job seeker registration balance' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
       amountPaise: payment.expectedAmountPaise,
       amount: amountInRupees(payment.expectedAmountPaise),
       payeeName,
@@ -433,7 +450,7 @@ export class UpiCollectionService {
         },
       },
     });
-    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
+    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', BALANCE_PAYMENT_TYPE, 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
       throw new NotFoundException('Payment request not found');
     }
     // INF-1: a paid page closes PAY_PAGE_DAYS_AFTER_PAYMENT days after the bank confirmed it.
@@ -477,14 +494,14 @@ export class UpiCollectionService {
       firstHire,
       coveredByFirstHire,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
-      type: (payment.type === 'activation' ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
+      type: (payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
       upgrade: payment.type === 'replacement_upgrade',
       state,
       amountPaise: payment.expectedAmountPaise,
       upiReference: payment.upiReference,
       confirmedAt: state === 'received' ? payment.confirmedAt : null,
       language: publicLanguageOf(placement?.business.contactLanguage ?? forBusiness?.contactLanguage ?? payment.jobSeeker?.messageLanguage),
-      jobSeeker: payment.type === 'activation' && payment.jobSeeker
+      jobSeeker: (payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE) && payment.jobSeeker
         ? { firstName: firstName(payment.jobSeeker.name), code: payment.jobSeeker.code }
         : null,
       placement: placement
