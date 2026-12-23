@@ -1,3 +1,5 @@
+import { ContactLines } from './ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
 import { useState } from 'react';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { Link } from 'react-router-dom';
@@ -22,6 +24,8 @@ import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from
  */
 type Readiness = { key: string; label: string; next: string };
 export interface TodayPerson {
+  /** Standard row (23 Dec 2026): last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
   id: string;
   code: string;
   firstName: string;
@@ -198,6 +202,7 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
           {!p.bookable && p.readiness.key !== 'ready' && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
         <FitLine fit={p.fit} />
+        <ContactLines c={p.lastContact} />
       </span>
       <span className="mt-person__act">
         {callAgent ? (

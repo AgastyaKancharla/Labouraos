@@ -1,3 +1,4 @@
+import { lastContactLines } from '../../../lib/lastContact';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink } from '../../../components/Button';
@@ -256,11 +257,12 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
             <div className="sub">{t('vb.panel.business')}</div>
             <b>{v.business.name}</b>
             <div className="sub">{[v.business.code, typeText(v), v.branchName].filter(Boolean).join(' · ')}</div>
+            {lastContactLines(v.lastContact).map((line, i) => <div key={i} className="sub" data-testid="last-contact-line">{line}</div>)}
           </div>
           <span className="lb-vb-panel__links">
             {/* Team Lead and CEO: their own vacancy and business pages; the call agent: the business profile (CA04). */}
             {!callAgent && <ButtonLink variant="secondary" to={to('C-Vacancy', { id: v.id })}>{t('vb.panel.openVacancy')}</ButtonLink>}
-            <ButtonLink variant="secondary" to={callAgent ? to('CA04-Profile', { id: v.business.code }) : to('C-Business', { id: v.business.id })}>{t('vb.panel.openBusiness')}</ButtonLink>
+            <ButtonLink variant="secondary" to={to('PP-Business', { id: callAgent ? v.business.code : v.business.id })}>{t('vb.panel.openBusiness')}</ButtonLink>
           </span>
         </div>
         <p className="sub lb-vb-panel__note">{t('vb.panel.hideName')}</p>

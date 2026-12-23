@@ -27,6 +27,9 @@ import {
   useDebounced,
   type ListPeriod,
 } from '../_kit/kit';
+import { contactSpans } from '../_kit/ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
+import { lastCallLine, lastChatLine } from '../../../lib/lastContact';
 import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /**
@@ -56,6 +59,8 @@ export interface JobSeekerRow {
   /** Owner, 20 Dec 2026 (cards): where he lives. Older servers leave the PIN out. */
   locality?: string | null;
   pincode?: string | null;
+  /** Standard row (23 Dec 2026): the last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 interface Summary {
   activeInPool: number;
@@ -167,6 +172,7 @@ export default function JobSeekersList() {
         <span key="t">{r.trade ?? 'Trade not set'}</span>,
         <span key="s">Wants {salary(r)} {r.salaryPeriod === 'daily' ? 'a day' : 'a month'}</span>,
         <span key="h">Hits <Hits count={r.hits} max={r.maxHits} /></span>,
+        ...contactSpans(r.lastContact),
       ],
       foot: `Registered ${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`,
       action: sections && section === 'unassigned' ? <AssignButton kind="job_seeker" id={r.id} name={r.name} /> : sections && r.ownerLeft ? <AgentLeftCell left={r.ownerLeft} kind="job_seeker" id={r.id} name={r.name} /> : undefined,
@@ -180,6 +186,8 @@ export default function JobSeekersList() {
             ['ID check', KYC[r.kyc].label],
             ['Refund guarantee', guaranteeText(r)],
             ['Hits', `${r.hits} of ${r.maxHits}`],
+            ['Last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
+            ['Last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Paid', r.paidAt ? dateOrDash(r.paidAt) : 'Not paid'],
             ['Registered', `${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`],
           ]}
