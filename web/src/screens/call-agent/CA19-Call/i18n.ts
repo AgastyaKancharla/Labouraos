@@ -34,6 +34,8 @@ export const callTabEn = {
   'call.filter.dialled': 'Dialled',
   'call.filter.received': 'Received',
   'call.filter.missed': 'Missed',
+  'call.recent.showMore': 'Show more missed calls ({left} more people)',
+  'call.recent.loadingMore': 'Loading…',
   'call.recent.in': 'Received',
   'call.recent.out': 'Dialled',
   'call.recent.answered': 'Answered · {len}',
