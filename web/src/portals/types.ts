@@ -55,6 +55,8 @@ export interface SidebarConfig {
   personal?: Array<{ screen: string; label: MessageKey }>;
   /** Phone only: the items of the bottom bar (the last button, "More", opens the full menu). */
   bottomBar?: Array<{ screen: string; label: MessageKey; icon: NavIconName; badge?: BadgeSource }>;
+  /** The CEO's regrouped menu: which item (a screen id) lights for this address, so one page never lights two items. */
+  resolveActive?: (pathname: string) => string | null;
 }
 
 export interface ScreenDef {

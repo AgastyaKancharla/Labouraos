@@ -148,6 +148,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'ceo_new_menu',
+    label: 'CEO new menu (17 items in 7 groups)',
+    description: 'Regroups the CEO menu into 17 items in 7 groups (Today, People and jobs, Calls and chats, Team, Quality, Money, Setup), with the old pages as tabs. Nothing is removed and every old address still opens. Off: the menu you have now.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

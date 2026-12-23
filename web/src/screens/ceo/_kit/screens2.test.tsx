@@ -705,6 +705,22 @@ describe('Call center and field ops', () => {
     expect(screen.queryByText('Numbers not called back')).toBeNull();
   });
 
+  it('23 Dec 2026: ?tab= in the address opens that list (the regrouped menu\'s Calls tabs); no ?tab opens Missed calls as before', async () => {
+    const answer = {
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': {
+        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 0, missedNotReturnedToday: 0, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        rows: [], missed: [], recordings: [], followUps: [], stuck: [{ id: 'js185', code: 'JS-00185', name: 'Pooja Nair', step: 'payment', reason: null, since: '2026-11-09T06:00:00Z', days: 2 }], agents: [],
+      },
+      'GET /telephony/missed-calls': { now: '2026-11-11T06:40:00Z', rows: [], counts: { nobody: 0, with_agent: 0, called_back: 0 }, rings: { nobody: 0, with_agent: 0, called_back: 0 }, agents: [] },
+    };
+    mockApi(answer);
+    render(<CallCenter />, '/ceo/call-center?tab=stuck', '/ceo/call-center');
+    expect(await screen.findByText(/Pooja Nair/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Stuck registrations/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('19 Dec 2026: returned missed calls say who called back; a recording opens to listen and score', async () => {
     mockApi({
       ...common,
