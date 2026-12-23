@@ -57,7 +57,7 @@ export const contactOutcomesEn = {
   'co.leads.registered': 'Registered',
   'co.leads.linkOpened': 'Link opened',
   'co.leads.done': 'Registration done',
-  'co.leads.paid': 'Paid ₹499',
+  'co.leads.paid': 'Paid (Rs 99 now + Rs 400 later)',
   'co.leads.home': 'Your leads today',
   'co.leads.homeOpen': 'Open Leads today',
   'co.leads.who': 'Who',

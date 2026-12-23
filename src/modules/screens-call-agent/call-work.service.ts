@@ -1,4 +1,5 @@
 import { queueOf } from '../staff/work-queue';
+import { payWarning } from '../job-seeker/pay-warning';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
@@ -1229,9 +1230,9 @@ export class CallWorkService {
       status: s.status,
       trades: s.trades
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
-        .map((t) => ({ trade: t.trade, years: t.yearsExperience, primary: t.isPrimary })),
+        .map((t) => ({ trade: t.trade, typedAs: t.typedAs ?? null, years: t.yearsExperience, primary: t.isPrimary })),
       languages: s.languages.filter((l) => l.speaks).map((l) => l.language),
-      salary: { minPaise: s.minSalary, maxPaise: s.maxSalary, period: s.salaryPeriod ?? 'monthly' },
+      salary: { minPaise: s.minSalary, maxPaise: s.maxSalary, period: s.salaryPeriod ?? 'monthly', warning: payWarning(s.minSalary, s.maxSalary, s.salaryPeriod) },
       locality: s.locality,
       travelDistanceKm: s.travelDistanceKm,
       shiftPreference: s.shiftPreference,

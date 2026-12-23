@@ -104,7 +104,7 @@ describe('Missed calls board: summary strip and standard row', () => {
     const first = within(rows[0]!);
     expect(first.getByText('Ravi Painter · JS-1')).toBeInTheDocument();
     expect(first.getByTestId('row-who').textContent).toBe('Job seeker · Painter · JP Nagar');
-    expect(first.getByTestId('row-status').textContent).toBe('Registered · ₹99 paid, ₹499 not paid yet');
+    expect(first.getByTestId('row-status').textContent).toBe('Registered · ₹99 paid, ₹400 not paid yet');
     expect(first.getByText(/2 times/)).toBeInTheDocument();
     expect(first.getByTestId('row-chat').textContent).toContain('They');
     expect(first.getByTestId('row-chat').textContent).toContain('Sir when can I come for the interview');
@@ -137,8 +137,8 @@ describe('Missed calls board: summary strip and standard row', () => {
 
   it('the wording helpers: words only, never an amount', () => {
     expect(whoLine({ ...detail, kind: 'business', trade: 'Restaurant', area: null })).toBe('Business · Restaurant');
-    expect(statusLine({ ...detail, payment: 'paid_499' })).toBe('Registered · ₹499 paid');
-    expect(statusLine({ ...detail, payment: 'not_paid', registered: false })).toBe('Not registered yet · not paid (₹99 / ₹499)');
+    expect(statusLine({ ...detail, payment: 'paid_499' })).toBe('Registered · fully paid');
+    expect(statusLine({ ...detail, payment: 'not_paid', registered: false })).toBe('Not registered yet · not paid (₹99 now + ₹400 later)');
     expect(statusLine({ ...detail, kind: 'referral', payment: null })).toBe('Registered');
     expect(statusLine(null)).toBe('Not registered');
   });

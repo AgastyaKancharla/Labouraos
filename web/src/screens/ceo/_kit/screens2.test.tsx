@@ -572,7 +572,7 @@ describe('Targets and leaderboard', () => {
     expect(screen.getAllByText('Manager: Priya Sharma')).toHaveLength(2);
     expect(screen.getByText('Adds up')).toBeInTheDocument();
     expect(screen.getByText('5 not split')).toBeInTheDocument();
-    expect(screen.getByLabelText('Plan: Paid ₹499')).toHaveValue('320');
+    expect(screen.getByLabelText('Plan: Paid (Rs 99 now + Rs 400 later)')).toHaveValue('320');
     const placed = screen.getByLabelText('Plan: Placements');
     await userEvent.clear(placed);
     await userEvent.type(placed, '40');
