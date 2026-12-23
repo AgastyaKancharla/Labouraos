@@ -758,7 +758,9 @@ export class PlacementService {
     const branch = branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: branchId } })
       : null;
-    return this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel, noSend);
+    return noSend
+      ? this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel, true)
+      : this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel);
   }
 
   async recordJoined(id: string, _dto?: RecordJoinedDto, actorId?: string, now = new Date()) {
