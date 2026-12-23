@@ -1,4 +1,5 @@
 import { CALL_TAKING_QUEUES, takesInboundCalls } from '../staff/work-queue';
+import { isBanned } from '../../common/banned/not-banned';
 import { agentsWithPendingOutcome, withoutPendingOutcome } from '../contact-outcome/pending-outcome';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AttendanceClock } from '../attendance/attendance-clock';
@@ -22,6 +23,8 @@ export interface IdentifiedCaller {
   name: string;
   /** Who looks after this person: the agent assigned to him (else who registered him), or the business's account agent. */
   ownerStaffId: string | null;
+  /** 23 Dec 2026: a permanently banned job seeker. His missed calls and callbacks are never offered to an agent. */
+  banned?: boolean;
 }
 
 export interface InboundRouting {
@@ -76,11 +79,11 @@ export class InboundCallRouter {
     if (digits.length < 10) return null;
     const seeker = await this.prisma.jobSeeker.findFirst({
       where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
-      select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
+      select: { id: true, code: true, name: true, status: true, registeredByStaffId: true, assignedStaffId: true },
     });
     if (seeker) {
       // A Team Lead's Assign wins over who registered him (21 Nov fixes).
-      return { type: 'job_seeker', id: seeker.id, code: seeker.code, name: seeker.name, ownerStaffId: seeker.assignedStaffId ?? seeker.registeredByStaffId };
+      return { type: 'job_seeker', id: seeker.id, code: seeker.code, name: seeker.name, ownerStaffId: seeker.assignedStaffId ?? seeker.registeredByStaffId, banned: isBanned(seeker) };
     }
     const business = await this.prisma.business.findFirst({
       where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
@@ -108,9 +111,9 @@ export class InboundCallRouter {
       if (owner.subjectType === 'job_seeker') {
         const row = await this.prisma.jobSeeker.findFirst({
           where: { id: owner.subjectId, anonymisedAt: null },
-          select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
+          select: { id: true, code: true, name: true, status: true, registeredByStaffId: true, assignedStaffId: true },
         });
-        if (row) return { type: 'job_seeker', id: row.id, code: row.code, name: row.name, ownerStaffId: row.assignedStaffId ?? row.registeredByStaffId };
+        if (row) return { type: 'job_seeker', id: row.id, code: row.code, name: row.name, ownerStaffId: row.assignedStaffId ?? row.registeredByStaffId, banned: isBanned(row) };
       } else {
         const row = await this.prisma.business.findFirst({
           where: { id: owner.subjectId, anonymisedAt: null },
@@ -253,7 +256,8 @@ export class InboundCallRouter {
     payload: Record<string, unknown>,
   ): Promise<InboundRouting> {
     const caller = await this.identify(callerPhone);
-    const staffId = await this.pickAgent(payload, caller, callerPhone);
+    // 23 Dec 2026: a banned person's call is handed to no agent and pops up nowhere (the task keeps his id so lists leave it out).
+    const staffId = caller?.banned ? null : await this.pickAgent(payload, caller, callerPhone);
     await this.prisma.callbackTask.updateMany({
       where: { id: callbackTaskId, assignedToStaffId: null },
       data: {

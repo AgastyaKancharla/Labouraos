@@ -56,7 +56,7 @@ export class RecordSectionsService {
   // Lists and profiles ------------------------------------------------------
 
   async jobSeekers(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, { ...q, chatPeople: s.staffIds })));
+    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, { ...q, chatPeople: s.staffIds, includeBanned: s.viewer.role === 'manager' })));
   }
 
   async jobSeekerAreas(s: SectionScope, section: RecordSection) {
@@ -68,7 +68,7 @@ export class RecordSectionsService {
   }
 
   async jobSeeker(s: SectionScope, id: string) {
-    const detail = stripMoney(await this.records.jobSeekerIn(this.viewable(s).seeker, id));
+    const detail = stripMoney(await this.records.jobSeekerIn(this.viewable(s).seeker, id, s.viewer.role === 'manager'));
     return { ...detail, assignment: await this.assignmentOf(s, 'job_seeker', id) };
   }
 

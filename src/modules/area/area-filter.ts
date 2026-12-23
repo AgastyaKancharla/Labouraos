@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import type { PrismaService } from '../../common/prisma/prisma.service';
 import { areaNameKey } from './area.service';
 
@@ -102,7 +103,7 @@ async function listSpellings(prisma: Pick<PrismaService, 'area'>): Promise<Map<s
 /** The area picker of a job seeker list: home area and preferred work areas of the people in `scope`. */
 export async function jobSeekerAreaFacets(prisma: AreaDb, scope: Prisma.JobSeekerWhereInput): Promise<{ areas: AreaFacet[] }> {
   const [rows, names] = await Promise.all([
-    prisma.jobSeeker.findMany({ where: { AND: [{ anonymisedAt: null }, scope] }, select: { locality: true, preferredLocalities: true } }),
+    prisma.jobSeeker.findMany({ where: { AND: [{ anonymisedAt: null }, NOT_BANNED_SEEKER, scope] }, select: { locality: true, preferredLocalities: true } }),
     listSpellings(prisma),
   ]);
   return { areas: tallyAreas(rows.map((r) => [r.locality, ...r.preferredLocalities]), names) };

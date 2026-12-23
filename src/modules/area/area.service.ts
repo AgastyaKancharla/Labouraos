@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { Area, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -90,7 +91,7 @@ export class AreaService {
     const [areas, businesses, seekers, vacancies] = await Promise.all([
       this.prisma.area.findMany({ where, orderBy: { name: 'asc' } }),
       this.prisma.business.groupBy({ by: ['locality'], where: { anonymisedAt: null }, _count: { _all: true } }),
-      this.prisma.jobSeeker.groupBy({ by: ['locality'], where: { anonymisedAt: null }, _count: { _all: true } }),
+      this.prisma.jobSeeker.groupBy({ by: ['locality'], where: { anonymisedAt: null, ...NOT_BANNED_SEEKER }, _count: { _all: true } }),
       this.prisma.vacancy.groupBy({ by: ['locality'], where: { status: 'open' }, _count: { _all: true } }),
     ]);
     const tally = (groups: { locality: string | null; _count: { _all: number } }[]) => {

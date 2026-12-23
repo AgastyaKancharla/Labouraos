@@ -1,4 +1,6 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { AuditService } from '../../common/audit/audit.service';
 import { callsBlocked } from '../call/contact-block';
 import { ConsentService } from '../consent/consent.service';
@@ -60,7 +62,7 @@ export class CallTabService {
     let entityCode: string;
     if (subjectType === 'job_seeker') {
       const seeker = await this.prisma.jobSeeker.findFirst({
-        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null },
+        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, phone: true },
       });
       if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -222,7 +224,8 @@ export class CallTabService {
    */
   async missedPeople(actor: LeadCallActor, offset = 0, limit = MISSED_PAGE) {
     const tasks = await this.prisma.callbackTask.findMany({
-      where: { assignedToStaffId: actor.id, status: { not: 'completed' } },
+      // 23 Dec 2026: a banned person's missed calls are not listed.
+      where: { assignedToStaffId: actor.id, status: { not: 'completed' }, ...(await notBannedCaller(this.prisma)) },
       orderBy: { createdAt: 'desc' },
       select: { id: true, phone: true, createdAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
     });

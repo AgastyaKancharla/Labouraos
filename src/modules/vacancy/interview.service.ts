@@ -1,4 +1,5 @@
 import { renderTemplate } from '../message/whatsapp-templates';
+import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -579,7 +580,8 @@ export class InterviewService {
     }
 
     const rows = await this.prisma.interview.findMany({
-      where,
+      // 23 Dec 2026: an interview of a banned job seeker is not listed.
+      where: { AND: [where, SEEKER_NOT_BANNED] },
       include: {
         jobSeeker: { select: { id: true, code: true, name: true } },
         vacancy: { select: { id: true, code: true, tradeSkill: true, roleTitle: true } },

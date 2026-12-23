@@ -1,4 +1,5 @@
 import { OwnTeam } from '../../common/rbac/own-team';
+import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { businessCandidateAccess } from '../business/business-candidate-access';
 import { agentSeesFullBusiness, agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -150,12 +151,13 @@ export class ScreensFieldService {
       },
       take: 20,
     });
-    const checkIns = await this.prisma.followUpTask.findMany({
+    // 23 Dec 2026: a follow-up about a banned person is not offered.
+    const checkIns = await hideBannedSubjects(this.prisma, await this.prisma.followUpTask.findMany({
       where: { assignedStaffId: staffId, status: 'pending', dueAt: { lt: tomorrowEnd } },
       orderBy: { dueAt: 'asc' },
       take: 20,
       select: { id: true, code: true, kind: true, dueAt: true, subjectType: true, subjectId: true, relatedType: true, relatedId: true },
-    });
+    }));
     const seekerIds = checkIns.filter((c) => c.subjectType === 'job_seeker').map((c) => c.subjectId);
     const seekers = seekerIds.length
       ? await this.prisma.jobSeeker.findMany({ where: { id: { in: seekerIds } }, select: { id: true, name: true } })

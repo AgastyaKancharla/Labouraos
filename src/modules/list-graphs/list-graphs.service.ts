@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { isTestSetup } from '../../common/customer-auth/customer-otp-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RECEIVED_STATUSES, istDayKey } from '../ceo-portal/ceo-common';
@@ -76,7 +77,7 @@ export class ListGraphsService {
   // ----- who is left out (plan 1.2) ------------------------------------------------------------------------------
 
   private seekerBase(scope: Prisma.JobSeekerWhereInput | null, leaveOut: string[]): Prisma.JobSeekerWhereInput {
-    const and: Prisma.JobSeekerWhereInput[] = [{ anonymisedAt: null, status: { not: 'banned' } }];
+    const and: Prisma.JobSeekerWhereInput[] = [{ anonymisedAt: null }, NOT_BANNED_SEEKER];
     if (!isTestSetup()) and.push({ NOT: { code: { startsWith: TEST_SEEKER_CODE_PREFIX } } });
     if (leaveOut.length) and.push({ phone: { notIn: leaveOut } });
     if (scope) and.push(scope);

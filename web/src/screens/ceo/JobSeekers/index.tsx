@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
 import { useNavigate } from 'react-router-dom';
-import { ButtonLink } from '../../../components/Button';
+import { Button, ButtonLink } from '../../../components/Button';
+import { RemoveProfileButton } from './BannedRemove';
 import { AreaPicker, areasParam, useAreaFacets } from '../../../components/AreaPicker';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
@@ -62,7 +63,12 @@ export interface JobSeekerRow {
   pincode?: string | null;
   /** Standard row (23 Dec 2026): the last call and last chat line; older servers leave it out. */
   lastContact?: LastContact | null;
+  /** The "Banned" chip's rows only (23 Dec 2026): why and when, and whether the profile was already removed. */
+  ban?: { category: string; bannedAt: string; profileRemoved: boolean } | null;
 }
+/** The ban categories as the owner reads them (the four permanent-ban categories). */
+const BAN_WORDS: Record<string, string> = { forged_id: 'Forged ID', fraud: 'Fraud', theft: 'Theft', violence: 'Violence' };
+const banWord = (c: string) => BAN_WORDS[c] ?? c.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
 interface Summary {
   activeInPool: number;
   registeredNotPaid: number;
@@ -72,6 +78,8 @@ interface Summary {
   deactivatedThisMonth: number;
   /** Rev 211: paid, waiting for the ID check (older servers leave it out). */
   paidWaitingForId?: number;
+  /** 23 Dec 2026: the "Banned (N)" chip. Older servers leave it out; the Team Lead gets none. */
+  banned?: number;
 }
 
 const KYC: Record<JobSeekerRow['kyc'], { label: string; tone: StatusTone }> = {
@@ -104,6 +112,9 @@ export default function JobSeekersList() {
   const list = useCeoList<JobSeekerRow, { trades: string[] }, Summary>(`${base}/job-seekers`, { search: q, status, trade, kyc, areas: areasParam(areas), sort, ...rangeQuery(period), ...(dateField ? { dateField } : {}), ...sectionQuery(sections, section) });
   const areaFacets = useAreaFacets(`${base}/job-seekers/areas`, sectionQuery(sections, section));
   const s = list.query.data?.summary;
+  /** The Banned chip (23 Dec 2026): the CEO and the Manager; never the Team Lead. Banned people are in no other view. */
+  const showBannedChip = !teamLead && s?.banned !== undefined;
+  const bannedOnly = status === 'banned' && showBannedChip;
   const loading = list.query.isPending;
   /** A tile sets the Status filter to its own rows (click it again to show all). */
   const tile = (value: string) => () => setStatus((current) => (current === value ? '' : value));
@@ -149,6 +160,51 @@ export default function JobSeekersList() {
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Person', { id: r.id })} /> },
   ];
+
+  // Banned view: code, trade, why and when, and the CEO's "Remove profile completely". No name or number of a removed person.
+  const bannedColumns: Column<JobSeekerRow>[] = [
+    { key: 'code', header: 'Code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code },
+    {
+      key: 'name',
+      header: 'Name',
+      cell: (r) =>
+        r.ban?.profileRemoved ? (
+          <StatusPill tone="muted">Profile removed</StatusPill>
+        ) : (
+          <div>
+            <div style={{ fontWeight: 600 }}>{r.name}</div>
+            <div className="ceo-cell-sub">{r.phone.includes('*') ? r.phone : formatMobile(r.phone.replace(/^\+91/, ''))}</div>
+          </div>
+        ),
+      csv: (r) => (r.ban?.profileRemoved ? 'Profile removed' : `${r.name} · ${r.phone}`),
+    },
+    { key: 'trade', header: 'Trade', cell: (r) => r.trade ?? '—', csv: (r) => r.trade },
+    { key: 'category', header: 'Ban reason', cell: (r) => <StatusPill tone="danger">{r.ban ? banWord(r.ban.category) : 'Banned'}</StatusPill>, csv: (r) => (r.ban ? banWord(r.ban.category) : 'Banned') },
+    { key: 'bannedAt', header: 'Banned on', cell: (r) => (r.ban ? dateOrDash(r.ban.bannedAt) : '—'), csv: (r) => (r.ban ? dateOrDash(r.ban.bannedAt) : '') },
+    { key: 'remove', header: '', cell: (r) => (r.ban?.profileRemoved ? null : <RemoveProfileButton code={r.code} id={r.id} />) },
+    { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Person', { id: r.id })} /> },
+  ];
+  const bannedCard = (r: JobSeekerRow): RecordCardSpec => ({
+    label: `${r.code}, banned`,
+    title: r.ban?.profileRemoved ? 'Profile removed' : r.name,
+    sub: r.ban?.profileRemoved ? r.code : [r.code, phoneText(r)].join(' · '),
+    status: { tone: 'danger', label: r.ban ? banWord(r.ban.category) : 'Banned' },
+    lines: [<span key="t">{r.trade ?? 'Trade not set'}</span>, <span key="b">Banned on {r.ban ? dateOrDash(r.ban.bannedAt) : '—'}</span>],
+    foot: `Registered ${dateOrDash(r.registeredAt)}`,
+    action: r.ban?.profileRemoved ? undefined : <RemoveProfileButton code={r.code} id={r.id} />,
+    panelTitle: `${r.code} · banned`,
+    panel: (
+      <PanelFacts
+        rows={[
+          ['Trade', r.trade ?? '—'],
+          ['Ban reason', r.ban ? banWord(r.ban.category) : 'Banned'],
+          ['Banned on', r.ban ? dateOrDash(r.ban.bannedAt) : '—'],
+          ['Profile', r.ban?.profileRemoved ? 'Removed' : 'Kept'],
+        ]}
+      />
+    ),
+    fullPage: to('PP-Person', { id: r.id }),
+  });
 
   const phoneText = (r: JobSeekerRow) => (r.phone.includes('*') ? r.phone : formatMobile(r.phone.replace(/^\+91/, '')));
   const guaranteeText = (r: JobSeekerRow) =>
@@ -220,8 +276,24 @@ export default function JobSeekersList() {
         }
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="job seekers" />}
-      <JobSeekerGraphs api={base} ceo={ceo} sections={sections} section={section} onPickTrade={setTrade} />
-      <StatGrid>
+      {!bannedOnly && <JobSeekerGraphs api={base} ceo={ceo} sections={sections} section={section} onPickTrade={setTrade} />}
+      {showBannedChip && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }}>
+          <Button
+            variant={bannedOnly ? 'primary' : 'secondary'}
+            aria-pressed={bannedOnly}
+            onClick={() => setStatus((current) => (current === 'banned' ? '' : 'banned'))}
+          >
+            {`Banned (${s?.banned ?? 0})`}
+          </Button>
+        </div>
+      )}
+      {bannedOnly && (
+        <p className="ceo-sub" style={{ margin: '0 0 8px' }}>
+          Only banned people are shown here. They are in no other list, match or call list. {ceo ? 'Remove profile completely wipes the name, number and ID; the ban stays.' : 'Only the CEO can remove a profile.'}
+        </p>
+      )}
+      {!bannedOnly && <StatGrid>
         <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
         <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
@@ -237,10 +309,10 @@ export default function JobSeekersList() {
           onClick={tile('deactivated_this_month')}
           active={status === 'deactivated_this_month'}
         />
-      </StatGrid>
+      </StatGrid>}
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Name, phone or JS- code" />
-        <SelectFilter
+        {!bannedOnly && <SelectFilter
           label="Status"
           value={status}
           onChange={setStatus}
@@ -258,7 +330,7 @@ export default function JobSeekersList() {
             { value: 'closed', label: 'Closed' },
             { value: 'refunded', label: 'Refunded' },
           ]}
-        />
+        />}
         <AreaPicker areas={areaFacets.data?.areas} value={areas} onChange={setAreas} />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', list.query.data?.trades)} />
         <SelectFilter
@@ -285,12 +357,12 @@ export default function JobSeekersList() {
       </FilterPanel>
       <PagedTable
         list={list}
-        columns={columns}
+        columns={bannedOnly ? bannedColumns : columns}
         rowKey={(r) => r.id}
         caption="Job seekers"
         download="job-seekers"
         onOpen={(r) => navigate(to('PP-Person', { id: r.id }))}
-        card={card}
+        card={bannedOnly ? bannedCard : card}
         note={
           ceo
             ? 'Full phone numbers are shown only to the CEO; every view is logged.'

@@ -39,6 +39,16 @@ export class ConductController {
     return this.conduct.liftBan(subjectType, subjectId, req.user.sub, body ?? {});
   }
 
+  /**
+   * "Remove profile completely" (owner, 23 Dec 2026): CEO only; the profile must be banned. Wipes name, number and ID (the existing
+   * erase); payments and receipts stay; the ban stays. Body: { confirm: true, reason }.
+   */
+  @Post('permanent-bans/job_seeker/:ref/remove-profile')
+  @RequireRoles('ceo')
+  removeBannedProfile(@Param('ref') ref: string, @Body() body: { reason?: string; confirm?: boolean }, @Req() req: AuthedRequest) {
+    return this.conduct.removeBannedProfile(ref, req.user.sub, body ?? {});
+  }
+
   /** H2 (rev 181): "possibly the same person as a banned person" — Manager or CEO decides, with a reason. */
   @Post('permanent-bans/possible-matches/:flagId/confirm')
   @RequireRoles('manager', 'ceo')
