@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
@@ -463,6 +464,7 @@ function SendTermsLinkBox({ jobSeekerId, firstName, terms }: { jobSeekerId: stri
         <Button size="compact" disabled={busy} onClick={() => void send('sms')}>
           Send by SMS
         </Button>
+        <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="ceo-terms-copy-link" />
       </div>
     </div>
   );

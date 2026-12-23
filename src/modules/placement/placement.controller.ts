@@ -163,6 +163,14 @@ export class PlacementController {
     return this.placementService.resendPaymentLink(id, linkChannel(channel));
   }
 
+  /** "Copy link" beside "Resend payment link" (23 Dec 2026): same roles and permission; sends nothing. */
+  @Post(':id/resend-payment/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('placement', 'write')
+  async copyPayment(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.placementService.copyPaymentLink(id, req.user.sub);
+  }
+
   @Post(':id/refund')
   @RequireRoles('ceo', 'finance')
   @RequirePermission('payment', 'write')

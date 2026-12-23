@@ -1280,6 +1280,16 @@ export class FieldRedesignService {
     };
   }
 
+  /** "Copy link" (23 Dec 2026): the same checks as the resend (own business, the owner still has steps to do), a link sent to nobody. */
+  async copyAgreement(actor: Actor, ref: string) {
+    const business = await this.ownBusiness(actor, ref);
+    const journey = await this.journey.agentView(business.id);
+    if (!journey.canResend) {
+      throw codedError(HttpStatus.CONFLICT, 'AGREEMENT_ALREADY_SIGNED', 'The owner has already finished every step on his link');
+    }
+    return this.consentLinks.copyableAgreementLink(business.id, { id: actor.sub, role: 'field_agent' });
+  }
+
   private signedCurrentVersion(agreement: AgreementInfo): boolean {
     return agreement.state === 'signed' && agreement.signedVersion === LEGAL_DOCUMENT_VERSIONS.business_agreement;
   }

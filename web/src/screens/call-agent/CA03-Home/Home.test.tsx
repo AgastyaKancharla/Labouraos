@@ -68,8 +68,8 @@ describe('Call agent Home (CA03)', () => {
     expect(within(stuck).getByRole('link', { name: /Pooja Nair/ })).toHaveAttribute('href', '/call-agent/people/JS-00301');
     expect(within(stuck).getByTestId('row-status')).toHaveTextContent('Stuck at payment');
     expect(stuck).toHaveTextContent('Job seeker · JS-00301');
-    // One link button (WhatsApp first) and its small "Send by SMS" (rev 211).
-    expect(within(stuck).getAllByRole('button')).toHaveLength(2);
+    // One link button (WhatsApp first), its small "Send by SMS" (rare) and "Copy link" (23 Dec 2026).
+    expect(within(stuck).getAllByRole('button')).toHaveLength(3);
     expect(screen.getByText('1 of your people are near day 30 · no suitable offer yet')).toBeInTheDocument();
     expect(screen.queryByText(/₹1,497/)).not.toBeInTheDocument();
     const done = screen.getByTestId('done-row');

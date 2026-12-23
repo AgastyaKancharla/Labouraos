@@ -168,6 +168,17 @@ export class PaymentController {
     return this.upiCollectionService.resendRequest(id, undefined, undefined, undefined, linkChannel(channel));
   }
 
+  /** "Copy link" beside "Send reminder" (23 Dec 2026): same roles and account rule as the resend; sends nothing. */
+  @Post(':id/resend/copy')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'finance')
+  async copyResendLink(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    if (req.user.role === 'call_agent' || req.user.role === 'field_agent') {
+      await this.upiCollectionService.assertAccountAgentForPayment(id, req.user.sub);
+    }
+    return this.upiCollectionService.copyRequestLink(id, req.user.sub);
+  }
+
   /** Owner, 19 Dec 2026: kept for pages still open; the plan is the agent's, so only the plan already set is accepted (else 409). */
   @Post('request/:token/first-hire-plan')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')

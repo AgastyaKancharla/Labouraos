@@ -264,6 +264,9 @@ export const knJobSeeker = {
   'pub.open.introConsentPay': '2 ಚಿಕ್ಕ ಹೆಜ್ಜೆಗಳು.', // KN: needs native review
   'pub.open.progressIntroConsentOnly': '{total} ರಲ್ಲಿ {done} ಹೆಜ್ಜೆ ಆಗಿದೆ. ಅವನ್ನು ಮತ್ತೆ ಕೇಳುವುದಿಲ್ಲ.', // KN: needs native review
   'pub.open.step2Pay': '2. ₹499 ಕಟ್ಟಿ', // KN: needs native review
+  'pub.consent.paymentLinkHeading': 'ಇದು ನಿಮ್ಮ Laboura ಪಾವತಿ ಲಿಂಕ್.', // KN: needs native review
+  'pub.open.step2PayAmt': '2. ₹{amount} ಕಟ್ಟಿ', // KN: needs native review
+  'pub.open.step3PayAmt': '3. ₹{amount} ಕಟ್ಟಿ', // KN: needs native review
   'pub.consentOnly.title': 'ಧನ್ಯವಾದಗಳು. ನೀವು ನೋಂದಣಿಯಾಗಿದ್ದೀರಿ.', // KN: needs native review
   'pub.consentOnly.body': 'ನಮ್ಮ ತಂಡ ನಿಮಗೆ WhatsApp ನಲ್ಲಿ ಪಾವತಿ ಲಿಂಕ್ ಕಳುಹಿಸುತ್ತದೆ.', // KN: needs native review
   'pub.consentOnly.help': 'ಏನಾದರೂ ಸಂದೇಹ ಇದೆಯೇ ಅಥವಾ ಅಪ್‌ಡೇಟ್ ಬೇಕೇ? ನಮ್ಮ WhatsApp ಮೆಸೇಜ್‌ಗೆ ಉತ್ತರಿಸಿ.', // KN: needs native review

@@ -72,7 +72,7 @@ export function WaitingMark() {
  * WhatsApp first (SMS as backup) and the small "by SMS" under it sends by SMS only; the toast
  * says which channel carried it. `run` is a plain action.
  */
-export function RowAction({ label, name, run, send, to, testId }: { label: string; name: string; run?: () => Promise<unknown>; send?: (channel: SendChannel) => Promise<unknown>; to?: string; testId?: string }) {
+export function RowAction({ label, name, run, send, to, testId, copy }: { label: string; name: string; run?: () => Promise<unknown>; send?: (channel: SendChannel) => Promise<unknown>; to?: string; testId?: string; /** 23 Dec 2026: a "Copy link" button (CopyLinkButton) beside the send buttons. */ copy?: ReactNode }) {
   const t = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -132,6 +132,7 @@ export function RowAction({ label, name, run, send, to, testId }: { label: strin
           {t('send.bySms')}
         </button>
       )}
+      {send && copy}
       {action.isError && (
         <span className="lb-cl-error" role="alert">
           {isApiError(action.error) ? action.error.message : t('error.server')}

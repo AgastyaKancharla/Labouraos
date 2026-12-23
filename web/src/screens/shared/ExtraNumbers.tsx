@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
@@ -426,6 +427,14 @@ export function SendToOtherNumberDialog({
               <Button onClick={onClose}>Cancel</Button>
               <Button variant="primary" onClick={() => void send()} loading={busy} disabled={!ready || busy}>Send {what}</Button>
             </div>
+            {/* 23 Dec 2026: the same link to copy and paste in that person's chat (nothing is sent). */}
+            {subjectType === 'job_seeker' ? (
+              <CopyLinkButton jobSeekerId={subjectId} kind={purpose === 'payment' ? 'first_payment' : 'registration'} testId="send-other-copy" />
+            ) : purpose === 'payment' ? (
+              <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(subjectId)}/first-hire/payment-request/copy`} testId="send-other-copy" />
+            ) : (
+              <CopyLinkButton businessId={subjectId} testId="send-other-copy" />
+            )}
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/Toast';
@@ -106,14 +107,21 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
                   </Button>
                 )}
                 {(['registration', 'agreement', 'referral_terms'] as const).filter((k) => c.links[k]).map((k) => (
-                  <Button
-                    key={k}
-                    className="lb-ca-small"
-                    loading={sendLink.isPending}
-                    onClick={() => sendLinkTo(k)}
-                  >
-                    {t(`wa.sendLink.${k}` as MessageKey)}
-                  </Button>
+                  <span key={k} style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    <Button
+                      className="lb-ca-small"
+                      loading={sendLink.isPending}
+                      onClick={() => sendLinkTo(k)}
+                    >
+                      {t(`wa.sendLink.${k}` as MessageKey)}
+                    </Button>
+                    {/* 23 Dec 2026: Meta caps the template messages: copy the same link and paste it in this chat (nothing is sent). */}
+                    {c.person ? (
+                      k === 'registration' ? <CopyLinkButton quiet jobSeekerId={c.person.id} kind="registration" testId="drawer-copy-registration" />
+                      : k === 'agreement' ? <CopyLinkButton quiet businessId={c.person.id} testId="drawer-copy-agreement" />
+                      : <CopyLinkButton quiet copyPath={`/referrals/${encodeURIComponent(c.person.id)}/terms-links/copy`} testId="drawer-copy-referral_terms" />
+                    ) : null}
+                  </span>
                 ))}
               </div>
               {!c.person && (

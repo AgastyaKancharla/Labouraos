@@ -44,11 +44,15 @@ export interface RegistrationLocked {
   selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
+  /** 23 Dec 2026: set only on the Rs 99 payment link: the amount its payment step asks (the opening page names it). */
+  firstPaymentPaise?: number;
 }
 
 export interface RegistrationOpen {
   otpRequired: false;
   pageGate?: PageGate;
+  /** 23 Dec 2026: true when this is the payment link an agent sent: the consent page says so in one line. */
+  paymentLink?: boolean;
   maskedPhone: string;
   language: PublicLanguage | null;
   firstName: string;
