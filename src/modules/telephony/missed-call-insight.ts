@@ -223,19 +223,23 @@ export class MissedCallInsight {
     // --- chat: the one WhatsApp conversation of each number
     const convs = await this.prisma.whatsAppConversation.findMany({
       where: { phone: { in: allValues } },
-      select: { id: true, phone: true, assignedStaffId: true, lastMessagePreview: true },
+      select: { id: true, phone: true, assignedStaffId: true, lastMessagePreview: true, lastMessageAt: true },
+      orderBy: { lastMessageAt: { sort: 'asc', nulls: 'first' } },
     });
+    // The same person may have more than one conversation if the number was ever saved in another spelling (23 Dec 2026):
+    // every one of them counts for the person (messages), and the newest one is the row's chat.
     const convByTen = new Map<string, (typeof convs)[number]>();
+    const tenOfConv = new Map<string, string>();
     for (const c of convs) {
       const ten = lastTen(c.phone);
       if (!wanted.has(ten)) continue;
+      tenOfConv.set(c.id, ten);
       convByTen.set(ten, c);
       const f = facts.get(ten)!;
       f.chatId = c.id;
       f.chatAssignedStaffId = c.assignedStaffId;
     }
-    const convIds = [...convByTen.values()].map((c) => c.id);
-    const tenOfConv = new Map([...convByTen].map(([ten, c]) => [c.id, ten]));
+    const convIds = [...tenOfConv.keys()];
     if (convIds.length) {
       const staffSent = { direction: 'out', sentByStaffId: { not: null }, status: { not: 'failed' } } as const;
       const [recent, lastStaff, lastIn] = await Promise.all([
@@ -256,11 +260,11 @@ export class MissedCallInsight {
       }
       for (const g of lastStaff) {
         const f = facts.get(tenOfConv.get(g.conversationId) ?? '');
-        if (f) f.lastStaffMessageAt = g._max.createdAt;
+        if (f && g._max.createdAt && (!f.lastStaffMessageAt || g._max.createdAt > f.lastStaffMessageAt)) f.lastStaffMessageAt = g._max.createdAt;
       }
       for (const g of lastIn) {
         const f = facts.get(tenOfConv.get(g.conversationId) ?? '');
-        if (f) f.lastInboundAt = g._max.createdAt;
+        if (f && g._max.createdAt && (!f.lastInboundAt || g._max.createdAt > f.lastInboundAt)) f.lastInboundAt = g._max.createdAt;
       }
     }
     if (!withDetail) return { facts, details };
@@ -282,14 +286,20 @@ export class MissedCallInsight {
           select: { conversationId: true, direction: true, sentByStaffId: true, body: true, kind: true, mediaType: true, createdAt: true },
         })
       : [];
-    const lineOf = new Map(lines.map((l) => [l.conversationId, l]));
+    // The newest line across all of a person's conversations.
+    const lineOfTen = new Map<string, (typeof lines)[number]>();
+    for (const l of lines) {
+      const t = tenOfConv.get(l.conversationId);
+      const seen = t ? lineOfTen.get(t) : undefined;
+      if (t && (!seen || l.createdAt > seen.createdAt)) lineOfTen.set(t, l);
+    }
     const mediaWord = (t: string | null) => (t === 'image' ? 'Photo' : t === 'audio' ? 'Voice note' : t === 'video' ? 'Video' : t === 'document' ? 'Document' : 'Message');
     for (const ten of tens) {
       const subject = subjectsByTen.get(ten)?.[0] ?? null;
       const seeker = subject?.type === 'job_seeker' ? seekers.find((s) => s.id === subject.id) : undefined;
       const business = subject?.type === 'business' ? businesses.find((b) => b.id === subject.id) : undefined;
       const conv = convByTen.get(ten);
-      const line = conv ? lineOf.get(conv.id) : undefined;
+      const line = conv ? lineOfTen.get(ten) : undefined;
       const visible = Boolean(conv && canSeeChat(conv.assignedStaffId));
       const tries = Math.min(TRIES_CAP, (facts.get(ten)?.calls ?? []).filter((c) => c.outbound).length);
       details.set(ten, {

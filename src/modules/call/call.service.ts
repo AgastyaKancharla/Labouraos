@@ -357,9 +357,13 @@ export class CallService {
     const { event } = report;
     const existing = await this.prisma.callRecord.findUnique({
       where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
-      select: { id: true, code: true },
+      select: { id: true, code: true, recordingStoragePath: true },
     });
-    if (existing) return { id: existing.id, code: existing.code, unchanged: true };
+    if (existing) {
+      // A repeated report (or one that brings the file name later) still gets its recording copied, once.
+      if (!existing.recordingStoragePath) await this.copyIfCompleted(existing.id, event);
+      return { id: existing.id, code: existing.code, unchanged: true };
+    }
     const staffId = await this.staffForTeleCmiAgent(report.agentId);
     const caller = report.otherPhone && this.inboundRouter ? await this.inboundRouter.identify(report.otherPhone) : null;
     // Only a caller with no record: a known person's number stays on his record.
@@ -386,6 +390,9 @@ export class CallService {
           dialledPhoneLast4: callerNumber ? phoneLast4(callerNumber) : null,
         },
       });
+      // 23 Dec 2026: incoming answered calls are recorded like outgoing ones: same copy, same storage, same retention.
+      // (Before, only the outgoing path copied the file, so 0 of 29 incoming calls had a recording.)
+      await this.copyIfCompleted(created.id, event);
       return { id: created.id, code: created.code, unchanged: false };
     } catch (err) {
       if ((err as { code?: string })?.code !== 'P2002') throw err;
