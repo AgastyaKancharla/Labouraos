@@ -1315,7 +1315,7 @@ export class AttendanceRequestsService {
   private timeOn(date: Date, value: string | undefined, field: string): Date {
     const match = /^(\d{2}):(\d{2})$/.exec(String(value ?? ''));
     if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
-      throw new BadRequestException(`"${field}" must look like 09:30`);
+      throw new BadRequestException(`"${field}" must be a time of day like 9:30 AM`);
     }
     return localCalendarToUtc(
       date.getUTCFullYear(),

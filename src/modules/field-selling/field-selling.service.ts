@@ -45,6 +45,7 @@ import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
 import { joiningDateText } from '../placement/joining-text';
 import { RESULT_SOURCE_FIELD_OTP } from '../vacancy/interview-result-source';
+import { to12h } from '../../common/time/clock12';
 
 export interface SellingActor {
   id: string;
@@ -656,7 +657,7 @@ export class FieldSellingService {
       const window = inPersonStartWindow(policy);
       throw new BadRequestException(
         window
-          ? `In-person interviews start between ${window.from} and ${window.to} (walk-in hours ${policy.walkInStart}–${policy.walkInEnd})`
+          ? `In-person interviews start between ${to12h(window.from)} and ${to12h(window.to)} (walk-in hours ${to12h(policy.walkInStart)}–${to12h(policy.walkInEnd)})`
           : 'The walk-in hours in Settings are not usable: ask the CEO to check them',
       );
     }
@@ -665,7 +666,7 @@ export class FieldSellingService {
       const start = parseClock(PHONE_INTERVIEW_START)!;
       const end = parseClock(PHONE_INTERVIEW_END)!;
       if (minute === null || minute < start || minute + PHONE_SLOT_MINUTES > end) {
-        throw new BadRequestException(`Phone interviews are between ${PHONE_INTERVIEW_START} and ${PHONE_INTERVIEW_END}`);
+        throw new BadRequestException(`Phone interviews are between ${to12h(PHONE_INTERVIEW_START)} and ${to12h(PHONE_INTERVIEW_END)}`);
       }
     }
     return { type, startsAt, endsAt };

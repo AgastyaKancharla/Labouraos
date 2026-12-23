@@ -117,7 +117,7 @@ describe('Phase 7 Task 1: Real OTP/SMS Vendor Provider & TRAI DLT Compliance', (
       }) as unknown as typeof fetch;
     });
 
-    it('rejects sending OTP when outside 09:00–21:00 IST per TRAI compliance', async () => {
+    it('rejects sending OTP when outside 9:00 AM–9:00 PM IST per TRAI compliance', async () => {
       const provider = new RealOtpProvider({
         fetchFn: mockFetch,
         timeProvider: () => new Date('2026-10-25T02:00:00.000Z'), // 07:30 IST
@@ -128,7 +128,7 @@ describe('Phase 7 Task 1: Real OTP/SMS Vendor Provider & TRAI DLT Compliance', (
         BadRequestException,
       );
       await expect(provider.sendOtp('9876543210')).rejects.toThrow(
-        /TRAI compliance: Commercial\/OTP messages cannot be transmitted outside 09:00–21:00 IST/,
+        /TRAI compliance: Commercial\/OTP messages cannot be transmitted outside 9:00 AM–9:00 PM IST/,
       );
       expect(capturedRequests).toHaveLength(0);
     });

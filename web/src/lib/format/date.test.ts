@@ -5,6 +5,10 @@ import {
   formatDateIST,
   formatDateTimeIST,
   formatLongDateIST,
+  formatTimeIST,
+  hhmmTo12h,
+  hoursTextTo12h,
+  istMinutesOfDay,
   istDateKey,
   istEndOfDay,
   istLocalInputToIso,
@@ -18,7 +22,7 @@ describe('IST date helpers', () => {
     const d = new Date('2026-10-29T20:00:00Z');
     expect(istDateKey(d)).toBe('2026-10-30');
     expect(formatDateIST(d)).toBe('30 Oct 2026');
-    expect(formatDateTimeIST(d)).toBe('30 Oct 01:30');
+    expect(formatDateTimeIST(d)).toBe('30 Oct 1:30 AM');
     expect(formatLongDateIST(d)).toBe('Friday, 30 Oct 2026');
   });
 
@@ -48,19 +52,19 @@ describe('IST date helpers', () => {
     // 18:00 in India is 12:30 UTC, and it shows back as 18:00 (the live test showed 12:30)
     const iso = istLocalInputToIso('2026-12-14T18:00');
     expect(iso).toBe('2026-12-14T12:30:00.000Z');
-    expect(formatDateTimeIST(iso)).toBe('14 Dec 18:00');
+    expect(formatDateTimeIST(iso)).toBe('14 Dec 6:00 PM');
   });
 
   it('keeps the IST day when the time crosses midnight in UTC', () => {
     // 01:30 IST on 15 Dec is 20:00 UTC on 14 Dec: UTC shows the wrong day, IST must not
     const early = istLocalInputToIso('2026-12-15T01:30');
     expect(early).toBe('2026-12-14T20:00:00.000Z');
-    expect(formatDateTimeIST(early)).toBe('15 Dec 01:30');
+    expect(formatDateTimeIST(early)).toBe('15 Dec 1:30 AM');
     expect(istDateKey(early)).toBe('2026-12-15');
     // 23:59 IST is 18:29 UTC the same day; 00:00 IST is 18:30 UTC the day before
-    expect(formatDateTimeIST(istLocalInputToIso('2026-12-31T23:59'))).toBe('31 Dec 23:59');
+    expect(formatDateTimeIST(istLocalInputToIso('2026-12-31T23:59'))).toBe('31 Dec 11:59 PM');
     expect(istLocalInputToIso('2027-01-01T00:00')).toBe('2026-12-31T18:30:00.000Z');
-    expect(formatDateTimeIST('2026-12-31T18:30:00.000Z')).toBe('1 Jan 00:00');
+    expect(formatDateTimeIST('2026-12-31T18:30:00.000Z')).toBe('1 Jan 12:00 AM');
   });
 
   it('gives nothing for a time that is not typed yet or not real', () => {
@@ -68,5 +72,35 @@ describe('IST date helpers', () => {
     expect(istLocalInputToIso('2026-12-14')).toBe('');
     expect(istLocalInputToIso('2026-12-14T24:00')).toBe('');
     expect(istLocalInputToIso('2026-02-31T10:00')).toBe('');
+  });
+
+  it('writes every time on a 12-hour clock with AM/PM (23 Dec 2026: no 24-hour times anywhere)', () => {
+    expect(formatTimeIST('2026-12-04T08:32:00Z')).toBe('2:02 PM');
+    expect(formatTimeIST('2026-12-04T18:35:00Z')).toBe('12:05 AM');
+    expect(formatTimeIST('2026-12-04T06:30:00Z')).toBe('12:00 PM');
+    expect(formatTimeIST('2026-12-04T04:30:00Z')).toBe('10:00 AM');
+    expect(formatDateTimeIST('2026-10-30T08:32:00Z')).toBe('30 Oct 2:02 PM');
+  });
+
+  it('reads a stored HH:MM as a 12-hour time', () => {
+    expect(hhmmTo12h('14:30')).toBe('2:30 PM');
+    expect(hhmmTo12h('09:00')).toBe('9:00 AM');
+    expect(hhmmTo12h('00:00')).toBe('12:00 AM');
+    expect(hhmmTo12h('')).toBe('');
+    expect(hhmmTo12h(null)).toBe('');
+    expect(hhmmTo12h('later')).toBe('later');
+  });
+
+  it('turns working hours text into 12-hour times', () => {
+    expect(hoursTextTo12h('09:00–18:00')).toBe('9:00 AM – 6:00 PM');
+    expect(hoursTextTo12h('Morning 07:00-15:00')).toBe('Morning 7:00 AM – 3:00 PM');
+    expect(hoursTextTo12h('10:30 AM – 6 PM')).toBe('10:30 AM – 6 PM');
+    expect(hoursTextTo12h('9 to 6')).toBe('9 to 6');
+    expect(hoursTextTo12h(null)).toBe('');
+  });
+
+  it('gives the minute of the IST day for comparing with a stored HH:MM', () => {
+    expect(istMinutesOfDay('2026-12-04T08:32:00Z')).toBe(14 * 60 + 2);
+    expect(istMinutesOfDay('2026-12-04T18:35:00Z')).toBe(5);
   });
 });

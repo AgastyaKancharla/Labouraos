@@ -69,7 +69,7 @@ describe('PIN errors in the person’s words', () => {
   it('wrong PIN with and without tries left, locked, already set, needs help, codes off', () => {
     expect(errorText(t, err({ code: 'PIN_INVALID', attemptsLeft: 2 }))).toBe('Wrong PIN. 2 tries left.');
     expect(errorText(t, err({ code: 'PIN_INVALID' }))).toBe('Wrong number or PIN.');
-    expect(errorText(t, err({ code: 'PIN_LOCKED', lockedUntil: '2026-12-11T10:15:00.000Z' }))).toMatch(/^Too many wrong PINs\. Try again after \d\d:\d\d\.$/);
+    expect(errorText(t, err({ code: 'PIN_LOCKED', lockedUntil: '2026-12-11T10:15:00.000Z' }))).toMatch(/^Too many wrong PINs\. Try again after 3:45 PM\.$/);
     expect(errorText(t, err({ code: 'PIN_ALREADY_SET' }))).toBe(en['pin.alreadySet']);
     expect(errorText(t, err({ code: 'PIN_NEEDS_HELP' }))).toBe(en['pin.needsHelp']);
     expect(errorText(t, err({ code: 'SIGN_IN_BY_PIN' }))).toBe(en['pin.signInByPin']);

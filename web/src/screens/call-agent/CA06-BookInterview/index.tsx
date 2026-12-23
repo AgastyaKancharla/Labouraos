@@ -8,7 +8,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDayMonthIST } from '../../../lib/format/date';
+import { formatDayMonthIST, hhmmTo12h, hoursTextTo12h, istMinutesOfDay } from '../../../lib/format/date';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, useProfile, type JobMatch, type SeekerProfile } from '../_lib/api';
@@ -107,7 +107,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
           <p className="sub">
             {[
               t('ca.book.perMonth', { salary: salaryRange(job.salaryMinPaise, job.salaryMaxPaise) }),
-              job.shift ? `${job.shift}${job.workingHours ? `, ${job.workingHours}` : ''}` : job.workingHours,
+              job.shift ? `${job.shift}${job.workingHours ? `, ${hoursTextTo12h(job.workingHours)}` : ''}` : job.workingHours ? hoursTextTo12h(job.workingHours) : job.workingHours,
               job.weeklyOff ? t('ca.book.weeklyOff', { day: job.weeklyOff }) : null,
               ...job.extras,
               t('ca.book.fromHim', { km: job.distanceKm, name: first }),
@@ -184,8 +184,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
 
 /** "18:00" → "6:00 PM". */
 function clock12(clock: string): string {
-  const [h, m] = clock.split(':').map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return hhmmTo12h(clock);
 }
 
 /**
@@ -194,8 +193,8 @@ function clock12(clock: string): string {
  */
 function nextWalkInDays(start: string, now: Date): Array<{ key: string; label: string }> {
   const ist = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-  const first = clock < start ? 0 : 1;
+  const [startH = 0, startM = 0] = start.split(':').map(Number);
+  const first = istMinutesOfDay(now) < startH * 60 + startM ? 0 : 1;
   const days: Array<{ key: string; label: string }> = [];
   for (let i = first; i < first + 7; i++) {
     const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);

@@ -998,7 +998,7 @@ export class VacancyService {
 
   private istDateTime(day: string, time: string): Date {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) {
-      throw new BadRequestException('walkInDate must be YYYY-MM-DD and policy times must be HH:mm');
+      throw new BadRequestException('walkInDate must be YYYY-MM-DD and the walk-in hours in Settings must be times of day, like 10:30 AM');
     }
     const value = new Date(`${day}T${time}:00+05:30`);
     if (Number.isNaN(value.getTime())) {

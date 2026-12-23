@@ -52,6 +52,7 @@ import { FollowUpHandoverService, type HandoverChoice } from '../follow-up/follo
 import { WorkHandoverService } from '../follow-up/work-handover.service';
 import { assertPayrollCanCorrect, monthOfDay } from '../finance/payroll-window';
 import { MENSTRUAL_LEAVE_KIND, PAID_OTHER_LEAVE_KIND, shownLeaveKind, shownLeaveReason } from '../attendance/leave-kind-visibility';
+import { formatClock12IST } from '../../common/time/clock12';
 
 export interface Actor {
   id: string;
@@ -1091,7 +1092,7 @@ export class RequestsService {
       title = 'Attendance correction';
       const from = row.startAt ? new Date(row.startAt) : null;
       const to = row.endAt ? new Date(row.endAt) : null;
-      const hhmm = (d: Date | null) => (d ? new Date(d.getTime() + 5.5 * HOUR_MS).toISOString().slice(11, 16) : '');
+      const hhmm = (d: Date | null) => (d ? formatClock12IST(d) : '');
       summary = `${dayLabel(row.date ?? '')} · ${hhmm(from)}–${hhmm(to)}`;
       if ((row.monthNumber ?? 0) >= 3) alert = `${ordinal(row.monthNumber as number)} correction this month`;
       Object.assign(details, { date: row.date, startAt: row.startAt, endAt: row.endAt, segmentStatus: row.segmentStatus, monthNumber: row.monthNumber });
