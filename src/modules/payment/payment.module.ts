@@ -1,6 +1,8 @@
 import { BANK_COLLECTION_PROVIDER, NoBankApiProvider } from './bank-collection-provider';
 import { Module } from '@nestjs/common';
 import { PaymentController } from './payment.controller';
+import { TwoPartFeeController } from './two-part-fee.controller';
+import { TwoPartFeeService } from './two-part-fee.service';
 import { PaymentService } from './payment.service';
 import { BankStatementImportService } from './bank-statement-import.service';
 import { PAYMENT_PROVIDER } from './payment-provider.interface';
@@ -18,6 +20,7 @@ import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { UpiCollectionService } from './upi-collection.service';
 import { PaymentSucceededHooks } from './payment-succeeded-hooks';
 import { paymentProviderMode } from './payment-mode';
+import { RuntimeSwitchModule } from '../../common/runtime-switch/runtime-switch.module';
 import { MonthLockModule } from '../month-lock/month-lock.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 
@@ -32,9 +35,11 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
     ReviewFlagModule,
     MonthLockModule,
     CustomerNotificationModule,
+    RuntimeSwitchModule,
   ],
-  controllers: [PaymentController],
+  controllers: [PaymentController, TwoPartFeeController],
   providers: [
+    TwoPartFeeService,
     BankStatementImportService,
     {
       provide: PAYMENT_PROVIDER,
@@ -65,6 +70,6 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
     UpiCollectionService,
     PaymentSucceededHooks,
   ],
-  exports: [PaymentService, PAYMENT_PROVIDER, BANK_FEED_PROVIDER, BANK_COLLECTION_PROVIDER, UpiCollectionService, PaymentSucceededHooks],
+  exports: [TwoPartFeeService, PaymentService, PAYMENT_PROVIDER, BANK_FEED_PROVIDER, BANK_COLLECTION_PROVIDER, UpiCollectionService, PaymentSucceededHooks],
 })
 export class PaymentModule {}

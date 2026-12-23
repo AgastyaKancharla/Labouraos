@@ -1,4 +1,5 @@
 import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
@@ -1215,6 +1216,8 @@ export class JobSeekerService {
       assertRejectionOverride(rejected, actor, { overrideRejection: dto?.overrideRejection, reason: note });
     }
 
+    // Owner, 22 Dec 2026 (two-part fee): the refund is what he really paid: the Rs 99, plus the Rs 400 when that was paid too.
+    const paidTotal = activationPayment ? await paidInTotalFor(this.prisma, jobSeeker.id, activationPayment) : undefined;
     const eligibilityResult = goodwill
       ? null
       : evaluateJobSeekerRefundEligibility(
@@ -1225,7 +1228,7 @@ export class JobSeekerService {
             status: jobSeeker.status,
             hasOfferRejectedHit: guards.hasOfferRejectedHit,
             hasExistingRefund: Boolean(existingRefund),
-            activationPaymentPaise: activationPayment?.amount,
+            activationPaymentPaise: paidTotal,
             guaranteeDays: policy.jobSeekerGuaranteeDays,
             hasWithdrawnEssentialConsent: Boolean(withdrawnConsent),
             hasOpenBypassFlag: Boolean(openBypassFlag),
@@ -1241,7 +1244,7 @@ export class JobSeekerService {
       throw new BadRequestException(eligibilityResult.ineligibleReason!);
     }
     // The stored ₹499 he paid (old records never change), under the rules or as goodwill.
-    const refundAmount = eligibilityResult ? eligibilityResult.amountPaise : activationPayment!.amount;
+    const refundAmount = eligibilityResult ? eligibilityResult.amountPaise : (paidTotal ?? activationPayment!.amount);
 
     const paymentCode = await this.idService.generateCode('payment');
     // H2: one refund per ₹499 even when Approve is tapped twice or retried. The lock
@@ -1366,7 +1369,7 @@ export class JobSeekerService {
       status: jobSeeker.status,
       paymentReceivedAt: jobSeeker.paymentReceivedAt,
       guaranteeStartsAt: jobSeeker.guaranteeStartsAt,
-      activationPaymentPaise: activationPayment?.amount ?? null,
+      activationPaymentPaise: activationPayment ? await paidInTotalFor(this.prisma, jobSeeker.id, activationPayment) : null,
       hasExistingRefund: Boolean(existingRefund),
       ...forged,
     });

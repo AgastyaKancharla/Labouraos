@@ -1,4 +1,5 @@
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
+import { paidInTotalPaise } from '../../common/money/two-part-fee';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
 import { Prisma } from '@prisma/client';
@@ -628,7 +629,7 @@ export class CeoJobSeekersService {
         registeredBy: { select: { id: true, name: true } },
         interviews: { select: { status: true, offerSentAt: true, slotStartsAt: true } },
         hits: { where: { reversedAt: null, supersededAt: null, reason: { in: [...REFUND_FORFEITING_HIT_REASONS] } }, select: { id: true } },
-        payments: { where: { type: { in: ['activation', 'reactivation', 'refund'] } }, select: { type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+        payments: { where: { type: { in: ['activation', 'reactivation', 'activation_balance', 'refund'] } }, select: { type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
       },
     });
 
@@ -661,7 +662,7 @@ export class CeoJobSeekersService {
           replacementsRejected: 0,
         },
         agent: s.registeredBy,
-        atStakePaise: activation?.amount ?? policy.activationFeePaise,
+        atStakePaise: activation ? paidInTotalPaise(activation, s.payments) : policy.activationFeePaise,
         recordId: s.id,
         businessName: null,
       });

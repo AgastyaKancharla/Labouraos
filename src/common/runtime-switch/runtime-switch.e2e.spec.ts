@@ -74,7 +74,7 @@ describe('Runtime switches', () => {
   it('lists every switch with its default for the CEO and a Manager; others are refused', async () => {
     const ceo = await get('/runtime-switches', 'CEO').expect(200);
     const keys = ceo.body.switches.map((s: { key: string }) => s.key);
-    expect(keys).toEqual(['outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to']);
+    expect(keys).toEqual(['outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to', 'two_part_fee']);
     const gate = ceo.body.switches.find((s: { key: string }) => s.key === 'outcome_gate');
     expect(gate).toMatchObject({ value: 'on', default: 'on', changedAt: null, changedBy: null });
     await get('/runtime-switches', 'MGR').expect(200);
