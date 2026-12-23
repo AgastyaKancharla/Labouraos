@@ -100,3 +100,10 @@
 .mt-contact__line { overflow-wrap: anywhere; }
 .mt-paygate { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-end; max-width: 260px; }
 .mt-paygate .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* Business payment on top of each job (owner, 23 Dec 2026): one line for the business, then a short list of its vacancies. */
+.mt-pay { display: grid; gap: 4px; margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; background: #f7f8fb; justify-items: start; }
+.mt-pay__top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.mt-pay__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.mt-pay__list li { overflow-wrap: anywhere; }
+.mt-pay__this { font-weight: 600; }

@@ -15,6 +15,7 @@ import { useCallActions } from '../_lib/useCallActions';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { useNumberChoice } from '../../shared/NumberPicker';
+import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
 import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
 /**
@@ -62,6 +63,8 @@ export interface TodayJob {
   openings: number;
   /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
   notFieldChecked?: boolean;
+  /** Owner, 23 Dec 2026: did the business pay, and each of its vacancies; older servers leave it out. */
+  businessPayment?: BusinessPayment | null;
   people: TodayPerson[];
   total: number;
   bookableCount: number;
@@ -152,6 +155,7 @@ function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: bo
   const jobLink = callAgent ? to('PP-Business', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
   return (
     <article className="mt-job" aria-label={`${job.roleTitle || job.trade} at ${job.business.name}`}>
+      <BusinessPaymentBlock pay={job.businessPayment} currentId={job.id} />
       <header className="mt-job__head">
         <span>
           <b>{job.roleTitle || job.trade}{job.openings > 1 ? ` × ${job.openings}` : ''}</b> · {job.business.name}

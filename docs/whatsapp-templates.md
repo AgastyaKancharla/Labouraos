@@ -400,7 +400,7 @@ Laboura job offer: an interview for {{job_type}} in {{area}}, salary {{salary_ra
 | `{{salary_range}}` | ₹15,000–₹18,000 |
 | `{{shift}}` | day |
 | `{{interview_day}}` | 26 Nov 2026 |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
 ## interview_booked
@@ -421,7 +421,7 @@ Your Laboura interview is confirmed: {{business_name}}, {{address}}, {{area}}, o
 | `{{business_name}}` | Sri Ganesh Hotel |
 | `{{address}}` | 12, 15th Cross, JP Nagar |
 | `{{area}}` | JP Nagar |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{contact_person}}` | Mr Prakash |
 
 ## interview_candidate_for_owner
@@ -440,7 +440,7 @@ Laboura candidate for your interview: {{first_name}} will come on {{interview_ti
 | Variable | Sample value |
 | --- | --- |
 | `{{first_name}}` | Ravi |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{photo_link}}` | https://app.laboura.com/photo/k7m4q2px |
 
 ## interview_result_request
@@ -458,7 +458,7 @@ Laboura: please record the result of the interview on {{interview_time}} here: {
 
 | Variable | Sample value |
 | --- | --- |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
 ## candidate_offer_check

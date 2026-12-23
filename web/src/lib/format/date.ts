@@ -59,13 +59,47 @@ export function formatDayMonthIST(value: DateInput): string {
   return `${p.day} ${MONTHS[p.month]}`;
 }
 
-/** "14:02" (24-hour, as in the designs' tables) */
-export function formatTimeIST(value: DateInput): string {
-  const p = parts(value);
-  return `${pad(p.hour)}:${pad(p.minute)}`;
+/** The 12-hour clock for an hour (0-23) and minute: "2:02 PM", "12:05 AM", "12:00 PM". No leading zero on the hour. */
+export function clock12(hour: number, minute: number): string {
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "30 Oct 14:02" */
+/** Minutes since midnight IST (0-1439), for comparing a moment with a stored "HH:MM" without printing any clock. */
+export function istMinutesOfDay(value: DateInput): number {
+  const p = parts(value);
+  return p.hour * 60 + p.minute;
+}
+
+/** "2:02 PM" (12-hour clock, IST — the owner's rule of 23 Dec 2026: no 24-hour times anywhere) */
+export function formatTimeIST(value: DateInput): string {
+  const p = parts(value);
+  return clock12(p.hour, p.minute);
+}
+
+/** A stored "HH:MM" (24-hour) string as people read it: "14:30" → "2:30 PM". Anything else comes back unchanged. */
+export function hhmmTo12h(hhmm: string | null | undefined): string {
+  if (!hhmm) return '';
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(hhmm.trim());
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return hhmm;
+  return clock12(h, min);
+}
+
+/**
+ * Free text that holds 24-hour clock times, shown the 12-hour way: "09:00–18:00" → "9:00 AM – 6:00 PM",
+ * "Morning 07:00-15:00" → "Morning 7:00 AM – 3:00 PM". Times already followed by AM/PM, and text with no
+ * "hh:mm" in it ("9 to 6", "Flexible"), come back unchanged.
+ */
+export function hoursTextTo12h(text: string | null | undefined): string {
+  if (!text) return '';
+  const converted = text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*[AaPp][Mm])/g, (_m, h: string, mm: string) => clock12(Number(h), Number(mm)));
+  return converted === text ? text : converted.replace(/(\b(?:AM|PM))\s*[–-]\s*(?=\d)/g, '$1 – ');
+}
+
+/** "30 Oct 2:02 PM" */
 export function formatDateTimeIST(value: DateInput): string {
   return `${formatDayMonthIST(value)} ${formatTimeIST(value)}`;
 }

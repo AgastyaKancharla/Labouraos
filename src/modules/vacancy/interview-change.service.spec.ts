@@ -309,7 +309,7 @@ describe('the new time follows the booking rules (rescheduleSlot)', () => {
     expect(rescheduleSlot({ date: '2026-11-07', time: '14:15', type: 'walk_in' }, POLICY, now).startsAt).toEqual(new Date('2026-11-07T08:45:00.000Z'));
     // A picked walk-in time is an in-person start: 10:30 AM–5:00 PM (an hour before the walk-in end).
     expect(rescheduleSlot({ date: '2026-11-07', time: '17:00', type: 'walk_in' }, POLICY, now).startsAt).toEqual(new Date('2026-11-07T11:30:00.000Z'));
-    expect(() => rescheduleSlot({ date: '2026-11-07', time: '17:15', type: 'walk_in' }, POLICY, now)).toThrow('In-person interviews start between 10:30 and 17:00');
+    expect(() => rescheduleSlot({ date: '2026-11-07', time: '17:15', type: 'walk_in' }, POLICY, now)).toThrow('In-person interviews start between 10:30 AM and 5:00 PM');
     expect(() => rescheduleSlot({ date: '2026-11-07', time: '10:15', type: 'walk_in' }, POLICY, now)).toThrow('In-person interviews start between');
   });
   it('phone: inside the calling hours; in person: the hour ends inside the walk-in hours; 15-minute steps; 14 days at most', () => {

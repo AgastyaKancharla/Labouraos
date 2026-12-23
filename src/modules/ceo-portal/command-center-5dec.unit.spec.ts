@@ -62,8 +62,8 @@ describe('CEO Command Center, 5 Dec 2026 check', () => {
     const range = { from: new Date('2026-11-30T18:30:00Z'), to: new Date('2026-12-31T18:29:59Z') };
     await service.pipeline(range as never, new Date('2026-12-05T06:00:00Z'));
     // C2-34 (phase 2): paid = a received ₹499 row; each later step counts the paid people of the
-    // cohort; TEST records (JS-T…) are left out off the test site.
-    const cohort = { createdAt: { gte: range.from, lte: range.to }, phoneVerified: true, NOT: { code: { startsWith: 'JS-T' } } };
+    // cohort; TEST records (JS-T…) are left out off the test site. 23 Dec 2026: a banned person is in no count.
+    const cohort = { createdAt: { gte: range.from, lte: range.to }, phoneVerified: true, status: { not: 'banned' }, NOT: { code: { startsWith: 'JS-T' } } };
     const paid = { ...cohort, payments: { some: { type: { in: ['activation', 'reactivation'] }, status: { in: ['succeeded', 'completed'] } } } };
     expect(calls['jobSeeker.count']).toContainEqual({ where: paid });
     // Offers and acceptances: the cohort's, whenever the offer was sent (no one registered in November).

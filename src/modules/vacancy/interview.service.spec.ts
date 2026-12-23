@@ -740,7 +740,8 @@ describe('InterviewService booking', () => {
     const rows = await service.list('call-1', { vacancyId: 'VC-00001' });
 
     expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { proposedByStaffId: 'call-1', vacancyId: 'vacancy-id' },
+      // 23 Dec 2026: and never an interview of a banned job seeker.
+      where: { AND: [{ proposedByStaffId: 'call-1', vacancyId: 'vacancy-id' }, { jobSeeker: { is: { status: { not: 'banned' } } } }] },
     }));
     expect(prisma.callRecord.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ purpose: 'offer', answered: true, subjectId: 'seeker-id' }),
@@ -755,7 +756,7 @@ describe('InterviewService booking', () => {
 
     await service.list('lead-1');
     expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { proposedByStaffId: { in: ['lead-1', 'agent-1'] } },
+      where: { AND: [{ proposedByStaffId: { in: ['lead-1', 'agent-1'] } }, { jobSeeker: { is: { status: { not: 'banned' } } } }] },
     }));
     await expect(service.list('lead-1', { agentId: 'outside-agent' })).rejects.toThrow('your team');
   });

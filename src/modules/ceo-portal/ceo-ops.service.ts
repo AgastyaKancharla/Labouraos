@@ -1,4 +1,5 @@
 import { dayTally, leaveHalvesOf } from '../attendance/leave-units';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -200,10 +201,12 @@ export class CeoOpsService {
     // 22 Dec 2026: two clocks made one number look wrong (the tile counted all days, the list opened on Today). The tile now
     // says "all days" and a second figure counts only the numbers that rang today (IST day), the same as the list's Today.
     const notCalledBack = notCalledBackWhere(now);
+    // 23 Dec 2026: a banned person's missed calls are in none of these numbers or lists.
+    const bannedCallers = await notBannedCaller(this.prisma);
     const [waitingNumbers, waitingTodayNumbers, returnedNumbers] = await Promise.all([
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: notCalledBack.allDays }),
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: notCalledBack.today }),
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: 'completed', completedAt: { gte: range.from, lte: range.to } } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.allDays, bannedCallers] } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.today, bannedCallers] } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [{ status: 'completed', completedAt: { gte: range.from, lte: range.to } }, bannedCallers] } }),
     ]);
     const [live, calls, registered, interviews, missed, openCalls, recordings, followUps] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
@@ -215,7 +218,8 @@ export class CeoOpsService {
       this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       // 19 Dec 2026 (owner): waiting ones AND the ones returned in this period (who called back, when).
       this.prisma.callbackTask.findMany({
-        where: { OR: [{ status: { in: ['pending', 'assigned'] } }, { status: 'completed', completedAt: { gte: range.from, lte: range.to } }] },
+        // 23 Dec 2026: a banned person's missed calls are not listed.
+        where: { AND: [{ OR: [{ status: { in: ['pending', 'assigned'] } }, { status: 'completed', completedAt: { gte: range.from, lte: range.to } }] }, bannedCallers] },
         include: { jobSeeker: { select: { id: true, code: true, name: true } }, assignedToStaff: { select: { id: true, name: true } } },
         orderBy: { createdAt: 'desc' },
         take: 100,

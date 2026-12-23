@@ -17,7 +17,7 @@ export function breakClock(today: AttendanceToday, status: AttendanceStatus, now
   return { left: Math.max(0, allowance - used), over: Math.max(0, used - allowance) };
 }
 
-/** What the chip says: "Available · 11:20", "Short break · 08:40 left", "Not logged in". */
+/** What the chip says: "Available · 11:20 AM", "Short break · 08:40 left", "Not logged in". */
 export function chipText(t: Translate, audience: AttendanceAudience, today: AttendanceToday | undefined, status: AttendanceStatus | null, nowMs: number): { text: string; dot: string; over: boolean } {
   if (!today) return { text: t('att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
   if (today.loginAt && today.logoutAt) return { text: t('att.status.ended'), dot: NOT_STARTED_DOT, over: false };

@@ -5,7 +5,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { SkeletonCard } from '../../components/Skeleton';
 import { api } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
-import { formatDayMonthIST, formatTimeIST } from '../../lib/format/date';
+import { formatDayMonthIST, formatTimeIST, hhmmTo12h, istMinutesOfDay } from '../../lib/format/date';
 import { useClock } from '../../lib/useNow';
 import { PayGate, payBlocked } from './payGate';
 
@@ -171,15 +171,14 @@ function BookForm({ o, onClose }: { o: BookOptions; onClose: () => void }) {
 
 /** "18:00" → "6:00 PM". */
 function clock12(clock: string): string {
-  const [h, m] = clock.split(':').map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return hhmmTo12h(clock);
 }
 
 /** The next 7 walk-in days in India time: today only while today's walk-in has not started (the server refuses a started day). */
 function nextWalkInDays(start: string, now: Date): Array<{ key: string; label: string }> {
   const ist = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-  const first = clock < start ? 0 : 1;
+  const [startH = 0, startM = 0] = start.split(':').map(Number);
+  const first = istMinutesOfDay(now) < startH * 60 + startM ? 0 : 1;
   const days: Array<{ key: string; label: string }> = [];
   for (let i = first; i < first + 7; i++) {
     const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);

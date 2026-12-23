@@ -1,6 +1,7 @@
 import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { formatINR } from '../../common/money/money';
 import { printButtonHtml } from '../../common/printable-page';
+import { formatDateTime12IST } from '../../common/time/clock12';
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({
@@ -68,7 +69,7 @@ export function whatFor(type: string, amountPaise: number): string {
 export function renderReceiptPage(receipt: ReceiptInput): string {
   const received = ['succeeded', 'completed'].includes(receipt.status) && receipt.confirmedAt;
   const when = receipt.confirmedAt
-    ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(receipt.confirmedAt)
+    ? formatDateTime12IST(receipt.confirmedAt)
     : '';
   const what = whatFor(receipt.type, receipt.amountPaise);
   const row = (label: string, valueHtml: string) => `<div class="row"><span>${escapeHtml(label)}</span>${valueHtml}</div>`;

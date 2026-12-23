@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { buildRegistrationsReport, RegistrationRow, RegistrationsReport } from './registrations-report';
 import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
@@ -10,7 +11,7 @@ export class CeoRegistrationsReportService {
 
   async report(range: { from: Date; to: Date }, granularity: 'day' | 'week'): Promise<RegistrationsReport> {
     const seekers = await this.prisma.jobSeeker.findMany({
-      where: { createdAt: { gte: range.from, lte: range.to }, anonymisedAt: null },
+      where: { createdAt: { gte: range.from, lte: range.to }, anonymisedAt: null, ...NOT_BANNED_SEEKER },
       select: {
         id: true,
         createdAt: true,

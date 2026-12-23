@@ -515,7 +515,7 @@ export const SAMPLE_VALUES: Record<string, string> = {
   salary: '₹15,000–₹18,000 a month',
   shift: 'day',
   interviewDay: '26 Nov 2026',
-  interviewTime: '26 Nov 2026, 11:00 am',
+  interviewTime: '26 Nov 2026, 11:00 AM',
   contactPerson: 'Mr Prakash',
   joiningDate: '1 Dec 2026',
   headcount: '2',

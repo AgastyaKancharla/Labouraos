@@ -14,6 +14,7 @@ import { isLegalDocumentKey } from './legal-documents';
 import { isLegalLanguage, LegalLanguage } from './legal-document.types';
 import { LegalDocumentService, LegalSubjectType } from './legal-document.service';
 import { latestAcceptances } from './acceptance-list';
+import { formatDateTime12IST } from '../../common/time/clock12';
 
 function languageOf(value: string | undefined): LegalLanguage {
   return isLegalLanguage(value) ? value : 'en';
@@ -84,7 +85,7 @@ export class LegalController {
       res.status(410).type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link ended</title></head><body style="font:16px system-ui,sans-serif;padding:24px;color:#0B1E4A"><h1 style="font-size:20px">This link has ended</h1><p>Open your signed copy again from the Laboura app, or ask Laboura for a new link.</p></body></html>');
       return;
     }
-    const when = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(found.acceptedAt);
+    const when = formatDateTime12IST(found.acceptedAt);
     res.setHeader('Content-Security-Policy', PRINTABLE_PAGE_CSP);
     res.type('html').send(printableCopyPage({
       title: 'Your signed copy · Laboura',

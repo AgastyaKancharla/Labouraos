@@ -32,11 +32,13 @@ const CODE_KEYS: Record<string, MessageKey> = {
   SIGN_IN_BY_PIN: 'pin.signInByPin',
 };
 
-/** "14:05" for a PIN lock's end; the server sends an ISO time. */
+/** "2:05 PM" (12-hour, India time) for a PIN lock's end; the server sends an ISO time. */
 function lockTime(iso: string | undefined): string {
   const when = iso ? new Date(iso) : null;
   if (!when || Number.isNaN(when.getTime())) return '';
-  return `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+  const ist = new Date(when.getTime() + 330 * 60_000);
+  const hour = ist.getUTCHours();
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${String(ist.getUTCMinutes()).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 /**

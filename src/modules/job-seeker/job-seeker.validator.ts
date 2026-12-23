@@ -196,7 +196,7 @@ export function validateCallWindow(start: string, end: string): void {
 
   const timeRegex = /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/;
   if (!timeRegex.test(start) || !timeRegex.test(end)) {
-    throw new BadRequestException('Call window times must be in HH:mm 24-hour format');
+    throw new BadRequestException('Call window times must be times of day, like 9:00 AM');
   }
 
   const [startH, startM] = start.split(':').map(Number);

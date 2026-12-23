@@ -1,4 +1,5 @@
 import { withoutPendingOutcome } from '../contact-outcome/pending-outcome';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -154,7 +155,8 @@ export class MissedCallAssigner {
   /** Gives every unassigned missed call to a call agent working now; with nobody working they wait. Returns how many were given out. */
   async assignWaiting(now: Date): Promise<number> {
     let unassigned = await this.prisma.callbackTask.findMany({
-      where: { status: 'pending', assignedToStaffId: null },
+      // 23 Dec 2026: a banned person's missed call is never handed out (and never fills the batch).
+      where: { status: 'pending', assignedToStaffId: null, ...(await notBannedCaller(this.prisma)) },
       orderBy: { createdAt: 'asc' },
       take: BATCH,
     });
@@ -205,6 +207,8 @@ export class MissedCallAssigner {
     const handed: Array<{ callbackTaskId: string; to: string; reason: string }> = [];
     for (const task of unassigned) {
       const caller = await this.router.identify(task.phone);
+      // 23 Dec 2026: a banned person's missed call is handed to no agent.
+      if (caller?.banned) continue;
       let pick: { staffId: string; reason: string } | null = null;
       const digits = tenDigits(task.phone);
       if (digits.length === 10) {
@@ -270,7 +274,7 @@ export class MissedCallAssigner {
    */
   async ringBells(now: Date, dayStartsAt: Date): Promise<{ waiting: number; bells: number }> {
     const open = await this.prisma.callbackTask.findMany({
-      where: { status: { in: ['pending', 'assigned'] }, firstAttemptAt: null },
+      where: { status: { in: ['pending', 'assigned'] }, firstAttemptAt: null, ...(await notBannedCaller(this.prisma)) },
       orderBy: { createdAt: 'asc' },
       take: 500,
       select: { id: true, phone: true, createdAt: true, assignedToStaffId: true, callerName: true },

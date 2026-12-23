@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { gateText } from '../../../i18n/outcomeGate';
 import { api } from '../../../lib/api/client';
+import { formatTimeIST } from '../../../lib/format/date';
 import { outcomeGateStore, type CallIntent } from '../../../phone/outcomeOwed';
 import { usePhone } from '../../../phone/PhoneProvider';
 import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
@@ -158,7 +159,7 @@ function Box({ pending, onSaved }: { pending: PendingOutcome; onSaved: () => voi
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref);
   const name = pending.name ?? gateText('og.unknown');
-  const ended = useMemo(() => (pending.endedAt ? new Date(pending.endedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null), [pending.endedAt]);
+  const ended = useMemo(() => (pending.endedAt ? formatTimeIST(pending.endedAt) : null), [pending.endedAt]);
   return (
     <div ref={ref} style={overlay} data-testid="outcome-gate">
       <div role="dialog" aria-modal="true" aria-labelledby="og-title" className="card" style={{ width: 'min(640px, 100%)', display: 'flex', flexDirection: 'column', gap: 12 }}>

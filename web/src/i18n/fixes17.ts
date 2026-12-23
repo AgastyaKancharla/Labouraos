@@ -7,7 +7,7 @@ export const fixes17En = {
   'reg.vac.shiftPick': 'Shift (one of this business’s shifts)',
   'reg.vac.shiftPickFirst': 'Pick the business first',
   'reg.vac.shiftAddOption': '+ Add a shift for this business',
-  'reg.vac.shiftNone': 'This business has no shifts yet. Add the shift this vacancy works, e.g. Morning 07:00–15:00.',
+  'reg.vac.shiftNone': 'This business has no shifts yet. Add the shift this vacancy works, e.g. Morning 7:00 AM–3:00 PM.',
   'reg.vac.shiftName': 'Shift name',
   'reg.vac.shiftSave': 'Save shift',
   'reg.vac.shiftStarts': 'Shift starts',

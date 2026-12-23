@@ -1,4 +1,5 @@
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { businessAreaFacets, businessAreaWhere, jobSeekerAreaFacets, jobSeekerAreaWhere } from '../area/area-filter';
 import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -522,7 +523,7 @@ export class FieldPeopleService {
     const key = String(ref ?? '').trim();
     if (!key || key.length > 64) throw new NotFoundException('Job seeker not found');
     const seeker = await this.prisma.jobSeeker.findFirst({
-      where: { AND: [peopleOwnedBy([actor.sub]), { anonymisedAt: null }, { OR: [{ id: key }, { code: key.toUpperCase() }] }] },
+      where: { AND: [peopleOwnedBy([actor.sub]), { anonymisedAt: null }, NOT_BANNED_SEEKER, { OR: [{ id: key }, { code: key.toUpperCase() }] }] },
       select: {
         id: true, code: true, name: true, phone: true, status: true, createdAt: true, paymentReceivedAt: true, guaranteeStartsAt: true, hitCount: true,
         photoStoragePath: true, locality: true, gender: true, dateOfBirth: true, shiftPreference: true, jobType: true, travelDistanceKm: true,

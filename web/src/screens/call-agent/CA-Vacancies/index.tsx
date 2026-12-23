@@ -9,7 +9,7 @@ import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT, type Translate } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
-import { formatDayMonthIST } from '../../../lib/format/date';
+import { formatDayMonthIST, hoursTextTo12h } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { salaryRange } from '../_lib/format';
@@ -231,7 +231,7 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
     ['vb.panel.salary', salaryText(v, t)],
     ['vb.panel.openings', t('vb.panel.openingsValue', { left: v.openingsLeft, total: v.headcount })],
     ['vb.panel.shift', v.shift],
-    ['vb.panel.hours', v.workingHours],
+    ['vb.panel.hours', v.workingHours ? hoursTextTo12h(v.workingHours) : null],
     ['vb.panel.weeklyOff', v.weeklyOff ? weeklyOffText(v.weeklyOff, t) : null],
     ['vb.panel.needs', needsText(v, t) || null],
     ['vb.panel.extras', v.extras.length ? extrasText(v.extras, t) : null],

@@ -22,7 +22,7 @@ function setup(j: unknown, f: unknown, showMoney = true, now = new Date('2026-12
 describe('BusinessSteps', () => {
   it('link sent, not opened: every dot empty; rows only for the steps the link has', async () => {
     setup(journey(), firstHire());
-    expect(await screen.findByText(/Sent 10:42 · Not opened yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Sent 10:42 AM · Not opened yet/)).toBeInTheDocument();
     expect(screen.getByText('1 · Sign the agreement')).toBeInTheDocument();
     expect(screen.getByText('2 · Owner ID and proofs')).toBeInTheDocument();
     expect(screen.getByText('3 · Confirm vacancies')).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe('BusinessSteps', () => {
 
   it('opened: link done, the step he is on is half green, on the page now when seen in the last 3 minutes', async () => {
     setup(journey({ current: 'proofs', linkOpenedAt: '2026-12-20T05:15:00Z', linkLastSeenAt: '2026-12-20T05:29:00Z', steps: [{ key: 'sign', done: true }, { key: 'proofs', done: false }] }), firstHire({ agreementSigned: true }));
-    expect(await screen.findByText(/Opened 10:45 · On the page now/)).toBeInTheDocument();
+    expect(await screen.findByText(/Opened 10:45 AM · On the page now/)).toBeInTheDocument();
     expect(dots().slice(0, 3)).toEqual(['g', 'g', 'h']);
     expect(screen.getByText('Signed')).toBeInTheDocument();
     expect(screen.queryByText(/Confirm vacancies/)).not.toBeInTheDocument();

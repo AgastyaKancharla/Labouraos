@@ -1,4 +1,5 @@
 import { canChange } from '../vacancy/interview-change';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { agentNoShowsToReview, interviewsOfPeople, placementsOfPeople, recentResults } from '../vacancy/matchmaker-oversight';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
@@ -324,13 +325,14 @@ export class TeamLeadChecksService {
     const appAgents = await this.appSignupAgents(people);
     const [recent, waiting, referrals] = await Promise.all([
       this.prisma.jobSeeker.findMany({
-        where: { ...this.registeredOrAssigned(people, appAgents), createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) }, anonymisedAt: null, status: { notIn: ['lead'] } },
+        where: { ...this.registeredOrAssigned(people, appAgents), createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) }, anonymisedAt: null, status: { notIn: ['lead', 'banned'] } },
         select: seekerSelect,
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),
       this.prisma.jobSeeker.findMany({
-        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
+        // 23 Dec 2026: a banned person is not in any check list.
+        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, ...NOT_BANNED_SEEKER, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
         select: seekerSelect,
         orderBy: { createdAt: 'desc' },
         take: 50,
@@ -356,7 +358,7 @@ export class TeamLeadChecksService {
     const crossSeekerIds = [...new Set([...crossTeam.filter((c) => c.subjectType === 'job_seeker').map((c) => c.id), ...crossRecent])].filter((id) => !ownSeekerIds.has(id));
     const crossReferralIds = crossTeam.filter((c) => c.subjectType === 'referral' && !ownReferralIds.has(c.id)).map((c) => c.id);
     const [crossSeekers, crossReferrals] = await Promise.all([
-      crossSeekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: crossSeekerIds } }, select: seekerSelect }) : Promise.resolve([]),
+      crossSeekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: crossSeekerIds }, ...NOT_BANNED_SEEKER }, select: seekerSelect }) : Promise.resolve([]),
       crossReferralIds.length
         ? this.prisma.referral.findMany({
           where: { id: { in: crossReferralIds } },

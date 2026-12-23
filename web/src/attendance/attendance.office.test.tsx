@@ -17,7 +17,7 @@ describe('header status menu (Team Lead, Manager, Finance)', () => {
     });
     signInAs('team_lead');
     renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead', now: ATT_NOW });
-    await userEvent.click(await screen.findByRole('button', { name: 'My status: Active · 11:20. Change it' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'My status: Active · 11:20 AM. Change it' }));
     const menu = screen.getByRole('menu');
     expect(within(menu).queryByRole('menuitemradio', { name: /On call/ })).not.toBeInTheDocument();
     expect(within(menu).getByRole('menuitemradio', { name: 'One-to-one' })).toBeInTheDocument();

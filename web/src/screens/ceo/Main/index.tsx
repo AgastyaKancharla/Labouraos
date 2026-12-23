@@ -207,7 +207,7 @@ export default function CommandCenter() {
 
       {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
       {/* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */}
-      <HomeEight verticals={verticals} today={today} />
+      <HomeEight verticals={verticals} today={today} period={period} />
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />

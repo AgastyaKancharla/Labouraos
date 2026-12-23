@@ -48,8 +48,8 @@ describe('Day timeline (owner decision 29 Nov)', () => {
     expect(call.query.get('to')).toBe('2026-11-29');
     const rows = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
     expect(rows).toHaveLength(4);
-    expect(rows[1]).toMatch(/10:02.*10:10/);
-    expect(rows[2]).toMatch(/10:10.*10:30.*20m/);
+    expect(rows[1]).toMatch(/10:02 AM.*10:10 AM/);
+    expect(rows[2]).toMatch(/10:10 AM.*10:30 AM.*20m/);
     expect(rows[3]).toMatch(/now$/);
   });
 
@@ -67,7 +67,7 @@ describe('Day timeline (owner decision 29 Nov)', () => {
     });
     signInAs('team_lead');
     renderScreen(<StaffTimelineScreen />, { portal: 'team-lead', path: '/team-lead/agents/staff-ca/timeline', route: '/team-lead/agents/:staffId/timeline', now: NOW });
-    expect(await screen.findByText(/in Start of day since 00:03; time before the shift starts is not counted/i)).toBeInTheDocument();
+    expect(await screen.findByText(/in Start of day since 12:03 AM; time before the shift starts is not counted/i)).toBeInTheDocument();
     const closed = screen.getByText(/no log out, the day was closed by itself at midnight/);
     expect(closed.textContent).not.toMatch(/\(\s*closed|\)\)/);
   });

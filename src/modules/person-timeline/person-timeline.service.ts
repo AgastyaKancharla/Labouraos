@@ -16,6 +16,7 @@ import { sectionScope } from '../screens-manager/record-section-scope';
 import { callLaneOf, seesJobSeekerLists } from '../screens-call-agent/call-lane-scope';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { TimelineActor, TimelineEvent, TimelineFilter, TimelineHeader, TimelinePage, TIMELINE_FILTERS, LinkState } from './person-timeline.types';
+import { to12h } from '../../common/time/clock12';
 
 export const PAGE = 40;
 const TEXT_MAX = 120;
@@ -428,7 +429,7 @@ export class PersonTimelineService {
       add('Trades', r?.trades.map((t) => (t.yearsExperience > 0 ? `${t.trade} (${t.yearsExperience} y)` : t.trade)).join(', '));
       add('Speaks', r?.languages.map((l) => l.language).join(', '));
       add('Area', s.area);
-      add('Best time to call', r ? `${r.preferredCallWindowStart} to ${r.preferredCallWindowEnd}` : null);
+      add('Best time to call', r ? `${to12h(r.preferredCallWindowStart)} to ${to12h(r.preferredCallWindowEnd)}` : null);
       add('Heard from', r?.heardFrom ? prettify(r.heardFrom) : null);
     } else {
       const r = await this.prisma.business.findUnique({

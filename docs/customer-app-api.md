@@ -926,7 +926,7 @@ recorded with method `in_app`.
 | `DELETE /me/profiles/:profileId/shifts/:shiftId` | 🔒 → `204` |
 
 The owner's own business only. Body `{ "name": "Morning", "startTime": "07:00", "endTime": "15:00" }`
-(IST, 24-hour; an end before the start runs past midnight) → `{ id, name, startTime, endTime, label: "Morning 07:00–15:00", category: "day" | "night" }`;
+(IST, 24-hour; an end before the start runs past midnight) → `{ id, name, startTime, endTime, label: "Morning 7:00 AM–3:00 PM", category: "day" | "night" }`;
 `GET` → `{ "shifts": [ … ] }`. Errors: `400 VALIDATION_FAILED` with `field` (and `fields`), `409 VALIDATION_FAILED` (`field: "name"`, a shift
 with that name exists), `409 LIMIT_REACHED` (12 shifts), `404 VALIDATION_FAILED` (`field: "shiftId"`). A vacancy draft's form takes
 `businessShiftId` (one of these shifts); the posted vacancy keeps the shift's label and times even if the shift is later changed or removed.

@@ -1,4 +1,5 @@
 import { ODD_HOUR_END_IST, ODD_HOUR_START_IST } from '../login-code/login-code.crypto';
+import { formatClock12IST } from '../../common/time/clock12';
 
 /**
  * Plain words for a review flag (TL / Manager test, 5 Dec 2026): who the flag is about (the job
@@ -53,8 +54,8 @@ export function flagPlainText(kind: string, details: Record<string, unknown>, ab
       return `${who ? `${who}: ` : ''}${parts.join('. ')}.`;
     }
     case 'odd_hour_login': {
-      const time = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(raisedAt);
-      return `Signed in at ${time.toUpperCase()}, outside the normal hours (between ${hourWords(ODD_HOUR_START_IST)} and ${hourWords(ODD_HOUR_END_IST)}).`;
+      const time = formatClock12IST(raisedAt);
+      return `Signed in at ${time}, outside the normal hours (between ${hourWords(ODD_HOUR_START_IST)} and ${hourWords(ODD_HOUR_END_IST)}).`;
     }
     default:
       return null;

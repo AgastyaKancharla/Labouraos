@@ -8,12 +8,14 @@ import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
+import { hhmmTo12h } from '../../../lib/format/date';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import './matches.css';
 import { TodaysMatches } from './TodaysMatches';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { NeedsAction, useNeedsActionCount } from './NeedsAction';
+import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
 import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
 /**
@@ -42,6 +44,8 @@ interface VacancyCard {
   readiness: Readiness;
   /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
   notFieldChecked?: boolean;
+  /** Owner, 23 Dec 2026: did the business pay, and each of its vacancies; older servers leave it out. */
+  businessPayment?: BusinessPayment | null;
 }
 interface SeekerCard {
   /** Standard row (23 Dec 2026): last call and last chat line; older servers leave it out. */
@@ -199,7 +203,7 @@ export default function Matches() {
 }
 
 function shiftText(v: Pick<VacancyCard, 'shift' | 'shiftStartTime' | 'shiftEndTime'>) {
-  const times = v.shiftStartTime && v.shiftEndTime ? ` ${v.shiftStartTime}–${v.shiftEndTime}` : '';
+  const times = v.shiftStartTime && v.shiftEndTime ? ` ${hhmmTo12h(v.shiftStartTime)} – ${hhmmTo12h(v.shiftEndTime)}` : '';
   return v.shift ? `${v.shift} shift${times}` : times.trim() || null;
 }
 
@@ -207,6 +211,7 @@ function VacancyFace({ v }: { v: VacancyCard }) {
   const shift = shiftText(v);
   return (
     <div className="mt-card__top">
+      <BusinessPaymentBlock pay={v.businessPayment} currentId={v.id} />
       <h3 className="mt-card__title">{v.roleTitle || v.trade}{v.openings > 1 ? ` × ${v.openings}` : ''}</h3>
       <p className="mt-card__biz">{v.business.name} <span className="sub">· {v.code}</span></p>
       <p className="mt-card__line">📍 {[v.area, v.pincode].filter(Boolean).join(' ') || 'Area not set'}</p>
