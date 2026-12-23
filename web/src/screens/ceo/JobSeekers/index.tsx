@@ -32,6 +32,7 @@ import { contactSpans } from '../_kit/ContactLines';
 import type { LastContact } from '../../../lib/lastContact';
 import { lastCallLine, lastChatLine } from '../../../lib/lastContact';
 import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
+import { JobSeekerGraphs } from './JobSeekerGraphs';
 
 /**
  * CEO Job Seekers list — design JobSeekers.dc.html. Sorted by guarantee deadline.
@@ -275,6 +276,7 @@ export default function JobSeekersList() {
         }
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="job seekers" />}
+      {!bannedOnly && <JobSeekerGraphs api={base} ceo={ceo} sections={sections} section={section} onPickTrade={setTrade} />}
       {showBannedChip && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }}>
           <Button

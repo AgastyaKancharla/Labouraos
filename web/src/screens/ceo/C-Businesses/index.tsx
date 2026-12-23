@@ -15,6 +15,7 @@ import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } 
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
+import BusinessGraphs from './BusinessGraphs';
 import { contactSpans } from '../_kit/ContactLines';
 import { lastCallLine, lastChatLine, type LastContact } from '../../../lib/lastContact';
 import { hiringText, LocationLine, PanelFacts, type HiringTrade, type RecordCardSpec } from '../../../components/RecordCards';
@@ -206,6 +207,7 @@ export default function BusinessesList() {
       />
       {ceo && <BusinessTabs />}
       {sections && <SectionSwitch value={section} onChange={setSection} noun="businesses" />}
+      <BusinessGraphs api={base} ceo={ceo} sections={sections} section={section} />
       <StatGrid>
         <StatTile label="Active businesses" value={s?.active ?? '—'} tone="royal" loading={loading} onClick={tile('verified')} active={status === 'verified'} />
         <StatTile label="Signed this month" value={s?.signedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('signed_this_month')} active={status === 'signed_this_month'} />
