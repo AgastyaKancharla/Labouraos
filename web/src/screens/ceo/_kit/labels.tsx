@@ -124,8 +124,8 @@ export const PAYMENT_STATUS: Record<string, { label: string; tone: StatusTone }>
 };
 
 export const PAYMENT_TYPE: Record<string, string> = {
-  activation: '₹499 registration',
-  reactivation: '₹499 re-registration',
+  activation: 'Registration (Rs 99 now + Rs 400 later)',
+  reactivation: 'Re-registration (Rs 99 now + Rs 400 later)',
   placement_fee: 'Placement fee',
   first_hire_fee: '₹499 first hire (business)',
   guarantee_upgrade: 'Guarantee added (business)',

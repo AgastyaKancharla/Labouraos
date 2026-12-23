@@ -14,7 +14,7 @@ type Values = Record<Key, number | null>;
 const INPUT = { width: 68, padding: '7px 10px', border: '1px solid var(--line-strong, #c3ceea)', borderRadius: 8, font: 'inherit', fontSize: 13, background: 'var(--panel)', color: 'var(--text)' } as const;
 const LABEL: Record<Key, string> = {
   registered: 'Registrations',
-  paid: 'Paid ₹499',
+  paid: 'Paid (Rs 99 now + Rs 400 later)',
   businessesSignedUp: 'Businesses',
   vacancies: 'Vacancies',
   interviewsDone: 'Interviews',
@@ -155,7 +155,7 @@ export function CompanyPlan({ month, editable }: { month: string; editable: bool
           </tbody>
         </table>
       </div>
-      <div className="ceo-note">You set the month's totals · they are split automatically to each Manager and team by the number of agents · only Paid ₹499 and Vacancies go on to call agents (Paid ₹499 is their "activated" target: paid and ID checked), and Placements and Repeat businesses to field agents · Registrations, Businesses, Interviews and Left in 30 days stay team targets only: no agent carries them · a Manager or Team Lead can change their own numbers · empty means no number for that one</div>
+      <div className="ceo-note">You set the month's totals · they are split automatically to each Manager and team by the number of agents · only Paid (Rs 99 now + Rs 400 later) and Vacancies go on to call agents (Paid (Rs 99 now + Rs 400 later) is their "activated" target: paid and ID checked), and Placements and Repeat businesses to field agents · Registrations, Businesses, Interviews and Left in 30 days stay team targets only: no agent carries them · a Manager or Team Lead can change their own numbers · empty means no number for that one</div>
       {editable && (
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>

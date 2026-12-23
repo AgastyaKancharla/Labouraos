@@ -68,9 +68,9 @@ export function statusLine(d: MissedRowDetail | null | undefined): string {
   if (!d?.kind) return 'Not registered';
   const reg = d.registered ? 'Registered' : 'Not registered yet';
   if (d.kind === 'referral' || d.payment === null) return reg;
-  if (d.payment === 'paid_499') return `${reg} · ₹499 paid`;
-  if (d.payment === 'paid_99') return `${reg} · ₹99 paid, ₹499 not paid yet`;
-  return `${reg} · not paid (₹99 / ₹499)`;
+  if (d.payment === 'paid_499') return `${reg} · fully paid`;
+  if (d.payment === 'paid_99') return `${reg} · ₹99 paid, ₹400 not paid yet`;
+  return `${reg} · not paid (₹99 now + ₹400 later)`;
 }
 
 /** "Call" on a row: the same request as Call on a profile (a person on a record), or "Call again" on a missed call. */

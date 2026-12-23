@@ -223,9 +223,9 @@ export interface SeekerAbout {
 export interface SeekerProfile extends ProfileBase {
   type: 'job_seeker';
   status: string;
-  trades: Array<{ trade: string; years: number; primary: boolean }>;
+  trades: Array<{ trade: string; typedAs?: string | null; years: number; primary: boolean }>;
   languages: string[];
-  salary: { minPaise: number; maxPaise: number; period: string };
+  salary: { minPaise: number; maxPaise: number; period: string; warning?: 'check_this_pay' | null };
   locality: string | null;
   travelDistanceKm: number | null;
   shiftPreference: string | null;

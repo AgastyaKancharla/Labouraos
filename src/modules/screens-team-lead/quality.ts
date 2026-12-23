@@ -13,7 +13,7 @@
 export const QUALITY_CHECKLIST = [
   'Said their name and Laboura at the start',
   'Asked for and recorded call-recording consent',
-  'Explained the ₹499 fee and the 30-day guarantee correctly',
+  'Explained the fee (Rs 99 now + Rs 400 later) and the 30-day guarantee correctly',
   'Picked the right trade and checked the salary against the market range',
   'Never promised a job or a salary',
   'Booked a follow-up or closed politely',

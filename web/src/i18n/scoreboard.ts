@@ -12,7 +12,7 @@ export const scoreboardEn = {
   'sb.leads': 'Leads',
   'sb.leadsFoot': '{new} new · one number counts once',
   'sb.closed': 'Closed',
-  'sb.closedFoot': 'Paid the ₹499 that day',
+  'sb.closedFoot': 'Paid the fee (Rs 99 now + Rs 400 later) that day',
   'sb.couldNotClose': 'Could not close',
   'sb.couldNotCloseFoot': 'Contacted us, did not pay',
   'sb.onboarded': 'Businesses onboarded',

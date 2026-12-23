@@ -249,6 +249,8 @@ model JobSeekerTrade {
   jobSeekerId     String
   jobSeeker       JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
   trade           String
+  /// The person's own words ("any work", "Saloan") kept beside the listed trade they were mapped to; null when typed as listed.
+  typedAs         String?
   yearsExperience Int       @default(0)
   isPrimary       Boolean   @default(false)
   createdAt       DateTime  @default(now())

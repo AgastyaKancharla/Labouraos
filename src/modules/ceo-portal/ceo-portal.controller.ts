@@ -19,6 +19,7 @@ import { CeoBreachService } from './ceo-breach.service';
 import { parseAreas } from '../area/area-filter';
 import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } from './ceo-common';
 import { RecordPhotosService } from './record-photos.service';
+import { CeoRegistrationsReportService } from './ceo-registrations-report.service';
 import { BusinessChecksService } from './business-checks.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
@@ -50,6 +51,7 @@ export class CeoPortalController {
     private readonly recordPhotos: RecordPhotosService,
     private readonly checkQueue: BusinessChecksService,
     private readonly auditLog: AuditService,
+    private readonly registrationsReport: CeoRegistrationsReportService,
   ) {}
 
   // Command Center and reports ------------------------------------------
@@ -87,6 +89,15 @@ export class CeoPortalController {
   ccInsights(@Query() q: Q) {
     const now = new Date();
     return this.commandCenter.insights(parseRange(q.fromDate, q.toDate, now), now);
+  }
+
+  /** Registrations report (a tab on Reports): how many registered, how, how long it took. Counts and minutes only. */
+  @Get('reports/registrations')
+  @RequireRoles('ceo')
+  registrations(@Query() q: Q) {
+    const now = new Date();
+    const range = parseRange(q.fromDate, q.toDate, now);
+    return this.registrationsReport.report(range, q.by === 'week' ? 'week' : 'day');
   }
 
   @Get('reports')
