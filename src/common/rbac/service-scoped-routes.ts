@@ -706,6 +706,17 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)',
   },
 
+  // ---------------------------------------------------------------- Person page (23 Dec 2026)
+  'PersonTimelineController.jobSeeker': {
+    reason: "PersonTimelineService.mayOpen: a call agent opens every job seeker unless he is in the matchmaker lane (403), a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise, the profile's own section filter), the CEO everyone. Chat text only for the chat's agent and his seniors. A rupee amount only for the CEO.",
+    test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team',
+  },
+  'PersonTimelineController.business': {
+    reason: "PersonTimelineService.mayOpen: a call agent opens every business, a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise, the profile's own section filter), the CEO everyone. Chat text only for the chat's agent and his seniors. A rupee amount only for the CEO.",
+    test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team business',
+  },
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
   'StaffDayController.day': {
     reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
