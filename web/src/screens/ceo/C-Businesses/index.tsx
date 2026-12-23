@@ -145,7 +145,7 @@ export default function BusinessesList() {
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
-    { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Business', { id: r.id })} /> },
+    { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Business', { id: r.id })} /> },
   ];
 
   const assignAction = (r: Row) =>
@@ -185,7 +185,7 @@ export default function BusinessesList() {
           ]}
         />
       ),
-      fullPage: to('C-Business', { id: r.id }),
+      fullPage: to('PP-Business', { id: r.id }),
     };
   };
 
@@ -230,7 +230,7 @@ export default function BusinessesList() {
         <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: businessTypeWords(a) }))]} />
         <DateFilter label="Registered" value={period} onChange={setPeriod} />
       </FilterPanel>
-      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('C-Business', { id: r.id }))} card={card} />
+      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('PP-Business', { id: r.id }))} card={card} />
       <div className="three-col">
         <Card title="By type">
           {(d?.byType ?? []).map((t) => (

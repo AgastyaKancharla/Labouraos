@@ -141,7 +141,7 @@ export default function JobSeekersList() {
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
     { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
-    { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-JobSeeker', { id: r.id })} /> },
+    { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Person', { id: r.id })} /> },
   ];
 
   const phoneText = (r: JobSeekerRow) => (r.phone.includes('*') ? r.phone : formatMobile(r.phone.replace(/^\+91/, '')));
@@ -185,7 +185,7 @@ export default function JobSeekersList() {
           ]}
         />
       ),
-      fullPage: to('C-JobSeeker', { id: r.id }),
+      fullPage: to('PP-Person', { id: r.id }),
     };
   };
 
@@ -279,7 +279,7 @@ export default function JobSeekersList() {
         rowKey={(r) => r.id}
         caption="Job seekers"
         download="job-seekers"
-        onOpen={(r) => navigate(to('C-JobSeeker', { id: r.id }))}
+        onOpen={(r) => navigate(to('PP-Person', { id: r.id }))}
         card={card}
         note={
           ceo

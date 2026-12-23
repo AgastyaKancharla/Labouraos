@@ -3,7 +3,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import type { HomeData, WaitingRow, WorkItem } from '../_lib/api';
-import { personRef, whenShort } from '../_lib/format';
+import { personPageScreen, personRef, whenShort } from '../_lib/format';
 
 /** Rows shown in each section before "and N more" (the full list is in My work today and the WhatsApp tab). */
 const SHOWN = 5;
@@ -43,7 +43,7 @@ export function HomeSections({ data }: { data: HomeData }) {
 
   // A compact row (name, trade · phone, due time); the full row with its reason is in My work today below.
   const itemRow = (item: WorkItem) => (
-    <Link key={item.key} className="qc" to={to('CA04-Profile', { id: personRef(item) })} data-testid="section-row">
+    <Link key={item.key} className="qc" to={to(personPageScreen(item) ?? 'CA04-Profile', { id: personRef(item) })} data-testid="section-row">
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="nm">{item.name}</div>
         <div className="sub">{[item.trade, item.maskedPhone].filter(Boolean).join(' · ')}</div>

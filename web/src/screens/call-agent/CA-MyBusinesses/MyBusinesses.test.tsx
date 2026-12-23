@@ -30,7 +30,7 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
     expect(within(busy).getByTestId('row-status')).toHaveTextContent('Candidates shown');
     expect(within(busy).getByText('3 vacancies · 7 candidates shown · 2 interviews today')).toBeInTheDocument();
     expect(within(busy).queryByRole('button')).toBeNull();
-    expect(within(busy).getByRole('link')).toHaveAttribute('href', '/call-agent/people/BZ-00206');
+    expect(within(busy).getByRole('link')).toHaveAttribute('href', '/call-agent/business-page/BZ-00206');
     const first = screen.getByTestId('business-row-BZ-00201');
     expect(within(first).getByText(/· Bellandur$/)).toBeInTheDocument();
     expect(within(first).getByTestId('row-status')).toHaveTextContent('Agreement not signed · link not sent');
@@ -91,7 +91,7 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
     expect(within(screen.getByTestId('business-row-BZ-00203')).queryByText(/^Hiring:/)).toBeNull();
     // The card opens the profile; the button is a sibling of that link, never inside it.
     const link = within(card).getByRole('link');
-    expect(link).toHaveAttribute('href', '/call-agent/people/BZ-00201');
+    expect(link).toHaveAttribute('href', '/call-agent/business-page/BZ-00201');
     const button = within(card).getByRole('button', { name: 'Send agreement link' });
     expect(link.contains(button)).toBe(false);
   });

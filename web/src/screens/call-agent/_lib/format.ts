@@ -161,6 +161,16 @@ export function personRef(item: { code: string | null; subjectId: string }): str
   return item.code ?? item.subjectId;
 }
 
+/**
+ * The person page or business page for a missed call, a callback or a chat request (owner, 23 Dec 2026: every list opens the
+ * one page with the timeline). The other work (follow-ups, offers, stuck registrations) keeps opening the profile, whose call
+ * carries that work's own purpose. Null = open the profile.
+ */
+export function personPageScreen(item: { kind: string; subjectType: string }): 'PP-Person' | 'PP-Business' | null {
+  if (item.kind !== 'missed_call' && item.kind !== 'callback' && item.kind !== 'chat_request') return null;
+  return item.subjectType === 'job_seeker' ? 'PP-Person' : item.subjectType === 'business' ? 'PP-Business' : null;
+}
+
 /** "Why he is on your list: …" (CA04). */
 export function whyText(item: WorkItem, t: Translate): string {
   const d = item.detail;

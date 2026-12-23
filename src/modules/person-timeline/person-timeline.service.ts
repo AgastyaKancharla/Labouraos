@@ -139,26 +139,26 @@ export class PersonTimelineService {
 
   private async subjectOf(kind: 'job_seeker' | 'business', id: string): Promise<Subject> {
     if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new NotFoundException('Not found');
-    const extras = () => this.prisma.extraContactNumber.findMany({ where: { subjectType: kind, subjectId: id }, select: { phone: true } });
+    const extras = (subjectId: string) => this.prisma.extraContactNumber.findMany({ where: { subjectType: kind, subjectId }, select: { phone: true } });
     if (kind === 'job_seeker') {
       const r = await this.prisma.jobSeeker.findFirst({
-        where: { id, anonymisedAt: null },
+        where: { OR: [{ id }, { code: id.toUpperCase() }], anonymisedAt: null },
         select: { id: true, code: true, name: true, status: true, phone: true, whatsappPhone: true, locality: true, trades: { select: { trade: true, isPrimary: true } }, registeredByStaffId: true, assignedStaffId: true, createdAt: true, paymentReceivedAt: true },
       });
       if (!r) throw new NotFoundException('Not found');
       const trade = (r.trades.find((t) => t.isPrimary) ?? r.trades[0])?.trade ?? null;
       return {
-        kind, id: r.id, code: r.code, name: r.name, status: r.status, phones: canonical([r.phone, r.whatsappPhone, ...(await extras()).map((e) => e.phone)]),
+        kind, id: r.id, code: r.code, name: r.name, status: r.status, phones: canonical([r.phone, r.whatsappPhone, ...(await extras(r.id)).map((e) => e.phone)]),
         trade, area: r.locality, ownerId: r.assignedStaffId ?? r.registeredByStaffId, registeredAt: r.createdAt, registeredBy: r.registeredByStaffId, paid499At: r.paymentReceivedAt,
       };
     }
     const b = await this.prisma.business.findFirst({
-      where: { id, anonymisedAt: null },
+      where: { OR: [{ id }, { code: id.toUpperCase() }], anonymisedAt: null },
       select: { id: true, code: true, name: true, verificationStatus: true, phone: true, contactWhatsAppPhone: true, additionalContactPhone: true, locality: true, staffNeeded: true, businessType: true, accountAgentId: true, leadCreatedByStaffId: true, createdAt: true },
     });
     if (!b) throw new NotFoundException('Not found');
     return {
-      kind, id: b.id, code: b.code, name: b.name, status: b.verificationStatus, phones: canonical([b.phone, b.contactWhatsAppPhone, b.additionalContactPhone, ...(await extras()).map((e) => e.phone)]),
+      kind, id: b.id, code: b.code, name: b.name, status: b.verificationStatus, phones: canonical([b.phone, b.contactWhatsAppPhone, b.additionalContactPhone, ...(await extras(b.id)).map((e) => e.phone)]),
       trade: b.staffNeeded[0] ?? b.businessType ?? null, area: b.locality, ownerId: b.accountAgentId ?? b.leadCreatedByStaffId, registeredAt: b.createdAt, registeredBy: b.leadCreatedByStaffId, paid499At: null,
     };
   }
@@ -176,8 +176,8 @@ export class PersonTimelineService {
     const filter = this.filterOf(q.filter);
     const cursor = decodeCursor(q.cursor);
     const chatStaff = await this.chatStaff(actor);
-    if (!(await this.mayOpen(actor, kind, id))) throw new NotFoundException('Not found');
     const subject = await this.subjectOf(kind, id);
+    if (!(await this.mayOpen(actor, kind, subject.id))) throw new NotFoundException('Not found');
     return this.build(actor, chatStaff, { subject, phones: subject.phones }, filter, cursor);
   }
 
@@ -407,8 +407,45 @@ export class PersonTimelineService {
       // The chat's id goes to anyone who may open it in the inbox; the text follows the same rule on the timeline.
       chat: chat ? { id: readable ? chat.id : null, with: chat.assignedStaffId ? nameOf(chat.assignedStaffId) : null, readable } : null,
       registeredAs: null,
+      details: subject ? await this.details(subject, nameOf) : [],
       seesMoney: money,
     };
+  }
+
+  /** The short read-only list: what an agent wants at a glance. Nothing from an ID, nothing about health, religion or caste. */
+  private async details(s: Subject, nameOf: (id: string | null | undefined) => string | null): Promise<Array<{ label: string; value: string }>> {
+    const out: Array<{ label: string; value: string }> = [];
+    const add = (label: string, value: string | null | undefined) => {
+      if (value && value.trim()) out.push({ label, value: value.trim() });
+    };
+    const extras = await this.prisma.extraContactNumber.findMany({ where: { subjectType: s.kind, subjectId: s.id }, select: { name: true, relation: true, phone: true }, orderBy: { createdAt: 'asc' } });
+    if (s.kind === 'job_seeker') {
+      const r = await this.prisma.jobSeeker.findUnique({
+        where: { id: s.id },
+        select: { dateOfBirth: true, heardFrom: true, preferredCallWindowStart: true, preferredCallWindowEnd: true, trades: { select: { trade: true, yearsExperience: true, isPrimary: true }, orderBy: { isPrimary: 'desc' } }, languages: { where: { speaks: true }, select: { language: true } } },
+      });
+      if (r?.dateOfBirth) add('Age', String(Math.floor((Date.now() - r.dateOfBirth.getTime()) / (365.25 * 24 * 3600 * 1000))));
+      add('Trades', r?.trades.map((t) => (t.yearsExperience > 0 ? `${t.trade} (${t.yearsExperience} y)` : t.trade)).join(', '));
+      add('Speaks', r?.languages.map((l) => l.language).join(', '));
+      add('Area', s.area);
+      add('Best time to call', r ? `${r.preferredCallWindowStart} to ${r.preferredCallWindowEnd}` : null);
+      add('Heard from', r?.heardFrom ? prettify(r.heardFrom) : null);
+    } else {
+      const r = await this.prisma.business.findUnique({
+        where: { id: s.id },
+        select: { ownerName: true, contactRole: true, businessType: true, staffNeeded: true, shopNumber: true, street: true, landmark: true, openingTime: true, closingTime: true },
+      });
+      add('Owner', r?.ownerName);
+      add('Contact role', r?.contactRole);
+      add('Type', r?.businessType ? prettify(r.businessType) : null);
+      add('Staff needed', r?.staffNeeded.join(', '));
+      add('Address', [r?.shopNumber, r?.street, r?.landmark, s.area].filter(Boolean).join(', '));
+      add('Open', r?.openingTime && r.closingTime ? `${r.openingTime} to ${r.closingTime}` : null);
+    }
+    for (const e of extras) add(`Other number (${e.relation})`, `${e.name}, ${shownNumber(e.phone)}`);
+    add('Registered by', nameOf(s.registeredBy));
+    add('Registered on', s.registeredAt.toISOString().slice(0, 10));
+    return out;
   }
 
   /** Stage in words, from the real records: consent given, the ₹99 and ₹499 received, the agreement signed. */

@@ -66,7 +66,7 @@ export function NeedsAction({ portalKey }: { portalKey: string }) {
                 <b>{s.firstName}</b> <span className="sub">· {s.code}{s.trade ? ` · ${s.trade}` : ''}{s.area ? ` · ${s.area}` : ''}</span>{' '}
                 {s.needs.map((n) => <span key={n} className="mt-pill mt-warn">Missing: {n}</span>)}
               </span>
-              <Link className="btn bp" to={callAgent ? to('CA04-Profile', { id: s.code }) : to('C-JobSeeker', { id: s.code })}>{s.nextStep}</Link>
+              <Link className="btn bp" to={to('PP-Person', { id: s.code })}>{s.nextStep}</Link>
             </div>
           ))}
         </section>

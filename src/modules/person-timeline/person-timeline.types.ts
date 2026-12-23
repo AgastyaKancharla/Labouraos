@@ -60,6 +60,8 @@ export interface TimelineHeader {
   chat: { id: string | null; with: string | null; readable: boolean } | null;
   /** Another saved person this number belongs to (a phone page for a number that is registered now). */
   registeredAs: { kind: 'job_seeker' | 'business'; id: string; code: string; name: string } | null;
+  /** The short read-only "Details" list (editing stays on the profile). No ID, no health, no religion, no caste, no amount. */
+  details: Array<{ label: string; value: string }>;
   /** The money-seeing roles only; everyone else gets no figure at all. */
   seesMoney: boolean;
 }

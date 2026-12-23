@@ -65,7 +65,7 @@ describe('Call agent Home (CA03)', () => {
     expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
     // 23 Nov: the row style of the console lists — bold name, status line, one button; tapping opens CA04.
     const stuck = screen.getByTestId('stuck-row');
-    expect(within(stuck).getByRole('link', { name: /Pooja Nair/ })).toHaveAttribute('href', '/call-agent/people/JS-00301');
+    expect(within(stuck).getByRole('link', { name: /Pooja Nair/ })).toHaveAttribute('href', '/call-agent/person/JS-00301');
     expect(within(stuck).getByTestId('row-status')).toHaveTextContent('Stuck at payment');
     expect(stuck).toHaveTextContent('Job seeker · JS-00301');
     // One link button (WhatsApp first) and its small "Send by SMS" (rev 211).
@@ -199,7 +199,7 @@ describe('Call agent Home (CA03)', () => {
     expect(within(biz!).getByText('Zoom food court')).toBeInTheDocument();
     expect(biz).toHaveTextContent('Business · BZ-00005');
     expect(within(biz!).getByTestId('row-status')).toHaveTextContent('Agreement not signed');
-    expect(within(biz!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/people/BZ-00005');
+    expect(within(biz!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/business-page/BZ-00005');
     expect(partner).toHaveTextContent('Referral partner · RF-00044');
     expect(within(partner!).getByTestId('row-status')).toHaveTextContent('Stuck at the selfie');
     await userEvent.click(within(biz!).getByRole('button', { name: 'Send agreement link' }));

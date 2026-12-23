@@ -154,6 +154,16 @@ describe('Person page timeline (GET /person-timeline)', () => {
     expect(list.find((e) => e.kind === 'call' && e.answered === false)).toMatchObject({ staffName: 'SAHANAPT Person', recording: false });
   });
 
+  it('opens by code as well as by id, with a short read-only Details list', async () => {
+    const res = await get(sathya, `/job-seekers/JS-PT-${stamp}`);
+    expect(res.status).toBe(200);
+    expect(res.body.header.id).toBe(seekerId);
+    const details = Object.fromEntries((res.body.header.details as Array<{ label: string; value: string }>).map((d) => [d.label, d.value]));
+    expect(details).toMatchObject({ Trades: 'cook', 'Registered by': 'SATHYAPT Person' });
+    expect(JSON.stringify(res.body.header.details)).not.toMatch(/aadhaar|religion|caste|health/i);
+    expect((await get(sathya, `/businesses/BZ-PT-${stamp}`)).status).toBe(200);
+  });
+
   it('shows who sent each chat message, 120 characters, the template name and the delivery', async () => {
     const msgs = events(await get(sathya, `/job-seekers/${seekerId}?filter=chats`));
     expect(msgs.map((m) => m.kind)).toEqual(['message', 'message', 'message', 'message']);
