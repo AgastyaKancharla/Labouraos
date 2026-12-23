@@ -10,6 +10,7 @@ import { FIELD_WORK_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { teamLabel } from './ceo-team.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
+import { notCalledBackWhere } from '../telephony/missed-call-days';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 function dbDate(instant: Date): Date {
@@ -196,8 +197,12 @@ export class CeoOpsService {
     const agents = (await this.people()).filter((p) => p.role === 'call_agent');
     const ids = agents.map((a) => a.id);
     // Owner, 20 Dec 2026: the real count of numbers waiting for a call back (the list below stops at 100 rings).
-    const [waitingNumbers, returnedNumbers] = await Promise.all([
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: { in: ['pending', 'assigned'] } } }),
+    // 22 Dec 2026: two clocks made one number look wrong (the tile counted all days, the list opened on Today). The tile now
+    // says "all days" and a second figure counts only the numbers that rang today (IST day), the same as the list's Today.
+    const notCalledBack = notCalledBackWhere(now);
+    const [waitingNumbers, waitingTodayNumbers, returnedNumbers] = await Promise.all([
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: notCalledBack.allDays }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: notCalledBack.today }),
       this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: 'completed', completedAt: { gte: range.from, lte: range.to } } }),
     ]);
     const [live, calls, registered, interviews, missed, openCalls, recordings, followUps] = await Promise.all([
@@ -280,6 +285,7 @@ export class CeoOpsService {
         missedToReturn: missed.filter((m) => m.status === 'pending').length,
         // 19 Dec 2026: every missed call not called back yet (nobody has it + an agent has it), and the ones returned.
         missedNotReturned: new Set(waitingNumbers.map((g) => tenDigitsOf(g.phone))).size,
+        missedNotReturnedToday: new Set(waitingTodayNumbers.map((g) => tenDigitsOf(g.phone))).size,
         missedReturned: new Set(returnedNumbers.map((g) => tenDigitsOf(g.phone))).size,
         linesInUse: openCalls,
         lineCapacity: capacity,

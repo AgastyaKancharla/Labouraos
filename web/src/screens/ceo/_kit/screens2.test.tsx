@@ -689,6 +689,22 @@ describe('Call center and field ops', () => {
     expect(screen.queryByRole('button', { name: /Send on WhatsApp|Send by SMS/ })).toBeNull();
   });
 
+  it('22 Dec 2026: the two clocks are named: "Not called back, all days" and "Not called back, today"', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': {
+        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 9, missedNotReturnedToday: 3, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        rows: [], missed: [], recordings: [], followUps: [], stuck: [], agents: [],
+      },
+    });
+    render(<CallCenter />, '/ceo/call-center');
+    await screen.findByText('Not called back, all days');
+    await waitFor(() => expect(screen.getByText('Not called back, all days').closest('div')?.textContent).toContain('9'));
+    expect(screen.getByText('Not called back, today').closest('div')?.textContent).toContain('3');
+    expect(screen.queryByText('Numbers not called back')).toBeNull();
+  });
+
   it('19 Dec 2026: returned missed calls say who called back; a recording opens to listen and score', async () => {
     mockApi({
       ...common,

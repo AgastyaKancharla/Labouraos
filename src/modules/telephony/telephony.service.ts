@@ -32,6 +32,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { MissedCallAssigner } from './missed-call-assigner.service';
+import { MissedCallInsight, buildStrip, triesSince } from './missed-call-insight';
+import { lastTen, missedDayWindows } from './missed-call-days';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { shownNumber } from '../../common/phone/shown-number';
 
@@ -218,7 +220,7 @@ export class TelephonyService {
     }
     const numbers = { nobody: 0, with_agent: 0, called_back: 0 };
     const rings = { nobody: 0, with_agent: 0, called_back: 0 };
-    const rows = [];
+    const baseRows = [];
     for (const tasks of groups.values()) {
       const first = tasks[0];
       const last = tasks[tasks.length - 1];
@@ -229,7 +231,7 @@ export class TelephonyService {
       if (!wanted) continue;
       const caller = this.router ? await this.router.identify(first.phone) : null;
       const completedAt = tasks.map((t) => t.completedAt?.getTime() ?? 0).reduce((m, v) => Math.max(m, v), 0);
-      rows.push({
+      baseRows.push({
         id: first.id,
         ids: tasks.map((t) => t.id),
         count: tasks.length,
@@ -247,6 +249,17 @@ export class TelephonyService {
         waitingMinutes: Math.max(0, Math.floor((now.getTime() - first.createdAt.getTime()) / 60_000)),
       });
     }
+    // 22 Dec 2026 (standard row): who the number is, its chat line and how many tries, read-only from existing data.
+    const phoneOf = new Map(all.map((t) => [t.id, lastTen(t.phone)]));
+    const rowTens = [...new Set(baseRows.map((r) => phoneOf.get(r.id) ?? '').filter((t) => t.length === 10))];
+    const sinceRows = baseRows.reduce((m, r) => Math.min(m, new Date(r.firstCalledAt).getTime()), now.getTime());
+    const seeChat = (assigned: string | null) => people === null || assigned === null || people.includes(assigned);
+    const { facts: rowFacts, details: rowDetails } = await new MissedCallInsight(this.prisma).facts(rowTens, new Date(sinceRows), true, seeChat);
+    const rows = baseRows.map((r) => {
+      const ten = phoneOf.get(r.id) ?? '';
+      const d = rowDetails.get(ten);
+      return { ...r, detail: d ? { ...d, tries: triesSince(rowFacts.get(ten), new Date(r.firstCalledAt)) } : null };
+    });
     // Filtered lists of finished calls show the newest first; every list of calls still waiting (with or without a date
     // filter) puts the longest-waiting first (21 Dec 2026, flood board), so nobody sinks in a flood.
     if (filtered && (status === 'called_back' || status === 'all')) rows.sort((x, y) => y.lastCalledAt.localeCompare(x.lastCalledAt));
@@ -266,6 +279,29 @@ export class TelephonyService {
       truncated: all.length >= 2000,
       agents: agents.map((a) => ({ ...a, openItems: counts.get(a.id) ?? 0, onShift: onShift.includes(a.id) })),
     };
+  }
+
+  /**
+   * 22 Dec 2026: the summary strip on top of the Missed calls board, Today | Yesterday, one count per PERSON (last 10 digits),
+   * counted by the IST day the phone rang. Scoped exactly like missedCallList (a Team Lead: their team's + nobody's; a Manager:
+   * their tree + nobody's; the CEO: all). Read-only: nothing here closes or changes a missed call.
+   */
+  async missedCallSummary(actor: JwtPayload, now: Date = new Date()) {
+    let people: string[] | null = null;
+    if (actor.role === 'team_lead') people = [actor.sub, ...(await this.teamOf(actor.sub))];
+    else if (actor.role === 'manager') people = [actor.sub, ...(this.scope ? await this.scope.peopleUnder(actor.sub) : [])];
+    const w = missedDayWindows(now);
+    const tasks = await this.prisma.callbackTask.findMany({
+      where: {
+        createdAt: { gte: w.yesterdayStart, lt: w.tomorrowStart },
+        ...(people ? { OR: [{ assignedToStaffId: null }, { assignedToStaffId: { in: people } }] } : {}),
+      },
+      select: { phone: true, createdAt: true },
+      take: 5000,
+    });
+    const rings = tasks.map((t) => ({ ten: lastTen(t.phone), at: t.createdAt })).filter((r) => r.ten.length === 10);
+    const { facts } = await new MissedCallInsight(this.prisma).facts([...new Set(rings.map((r) => r.ten))], w.yesterdayStart);
+    return buildStrip(rings, facts, now);
   }
 
   /** A Team Lead's own team (the one shared definition, OwnTeam). */
