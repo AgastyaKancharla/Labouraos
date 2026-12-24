@@ -110,7 +110,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'all_chats_to',
     label: 'All WhatsApp chats to',
-    description: 'Type the staff codes of call agents (for example CA-00005, or CA-00005,CA-00006). Every open chat, old and new, goes to them, shared equally, within about 3 minutes. A chat you hand to someone else by hand after that stays there. Off: new chats are shared among the agents as usual; chats already moved stay where they are.',
+    description: 'Type the staff codes of call agents (for example CA-00005, or CA-00005,CA-00006). A chat from a number a call agent has called stays with / goes to that agent (latest caller). Everything else goes to the chosen accounts, shared equally, within about 3 minutes, old chats too. A chat you hand to someone else by hand after that stays there. Off: new chats are shared among the agents as usual; chats already moved stay where they are.',
     allowed: ['off'],
     allowsCodes: true,
     default: 'off',

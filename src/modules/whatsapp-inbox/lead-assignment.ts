@@ -1,4 +1,5 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
 import { takesChats, takesInboundCalls } from '../staff/work-queue';
@@ -219,11 +220,15 @@ export interface ChatHolderInput {
 }
 
 /**
- * The call agent already handling a person (owner decision 23 Dec 2026, "all chats to"): for each chat, the active call
- * agent (not an owner account) who
- *   (c) already holds the chat with reason own_agent, else
- *   (b) owns the person's profile (job seeker's assigned agent, business's account agent).
- * Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04). A chat with nobody handling the person is left out of the map.
+ * The call agent a chat belongs to under "all chats to". A chat from a number a call agent has called stays with / goes to
+ * that agent (latest caller). Everything else goes to the chosen accounts. For each chat, the active call agent (not an
+ * owner account)
+ *   (a) who most recently placed an outbound call to the chat's number, or on the record the chat is linked to, answered or
+ *       not (owner, 24 Dec 2026), else
+ *   (c) who already holds the chat with reason own_agent, else
+ *   (b) who owns the person's profile (job seeker's assigned agent, business's account agent) (owner, 23 Dec 2026).
+ * Calls by anyone else (CEO, Team Lead, owner account, inactive) are ignored. Open call-back (missed-call) tasks do NOT
+ * count (owner, 23 Dec 10:04). A chat with nobody handling the person is left out of the map.
  */
 export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderInput[]): Promise<Map<string, string>> {
   const holders = new Map<string, string>();
@@ -244,10 +249,66 @@ export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderI
     for (const r of rows) if (r.accountAgentId) owners.set(`business:${r.id}`, r.accountAgentId);
   }
 
+  const callers = await latestCallers(prisma, chats, [...valid]);
+
   for (const chat of chats) {
+    const caller = callers.get(chat.id);
     const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' && valid.has(chat.assignedStaffId) ? chat.assignedStaffId : null;
-    const found = current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
+    const found = caller ?? current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
     if (found) holders.set(chat.id, found);
   }
   return holders;
+}
+
+/** The number's keyed hash, or null when it cannot be made (no key): that chat is then matched by its record only. */
+function hashOrNull(phone: string): string | null {
+  try {
+    return phoneProofHash(phone);
+  } catch {
+    return null;
+  }
+}
+
+/** Per chat, which of `staffIds` placed the latest outbound call to its number or on its linked record. Batched: the sweep passes every open chat. */
+async function latestCallers(prisma: PrismaService, chats: ChatHolderInput[], staffIds: string[]): Promise<Map<string, string>> {
+  const hashOf = new Map<string, string>();
+  for (const chat of chats) {
+    const hash = hashOrNull(chat.phone);
+    if (hash) hashOf.set(chat.id, hash);
+  }
+  const hashes = [...new Set(hashOf.values())];
+  const subjectIds = [...new Set(chats.filter((c) => c.subjectType && c.subjectId).map((c) => c.subjectId as string))];
+  const wheres = [];
+  for (let i = 0; i < hashes.length; i += 1000) wheres.push({ customerPhoneHash: { in: hashes.slice(i, i + 1000) } });
+  for (let i = 0; i < subjectIds.length; i += 1000) wheres.push({ subjectId: { in: subjectIds.slice(i, i + 1000) } });
+
+  type Call = { staffId: string; at: number };
+  const byHash = new Map<string, Call>();
+  const bySubject = new Map<string, Call>();
+  const keep = (map: Map<string, Call>, key: string, call: Call) => {
+    const before = map.get(key);
+    if (!before || call.at > before.at) map.set(key, call);
+  };
+  for (const where of wheres) {
+    const rows = await prisma.callRecord.findMany({
+      where: { ...where, direction: 'outbound', staffId: { in: staffIds } },
+      select: { staffId: true, createdAt: true, customerPhoneHash: true, subjectType: true, subjectId: true },
+    });
+    for (const r of rows) {
+      if (!r.staffId) continue;
+      const call = { staffId: r.staffId, at: r.createdAt.getTime() };
+      if (r.customerPhoneHash) keep(byHash, r.customerPhoneHash, call);
+      if (r.subjectType && r.subjectId) keep(bySubject, `${r.subjectType}:${r.subjectId}`, call);
+    }
+  }
+
+  const callers = new Map<string, string>();
+  for (const chat of chats) {
+    const hash = hashOf.get(chat.id);
+    const onNumber = hash ? byHash.get(hash) : undefined;
+    const onRecord = chat.subjectType && chat.subjectId ? bySubject.get(`${chat.subjectType}:${chat.subjectId}`) : undefined;
+    const latest = onNumber && onRecord ? (onRecord.at > onNumber.at ? onRecord : onNumber) : onNumber ?? onRecord;
+    if (latest) callers.set(chat.id, latest.staffId);
+  }
+  return callers;
 }
