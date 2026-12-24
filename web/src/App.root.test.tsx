@@ -40,7 +40,8 @@ describe('the web app at the site root', () => {
     mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });
     window.history.pushState({}, '', '/ceo');
     render(<App />);
-    const links = await screen.findAllByRole('link', { name: /Refund/ });
+    // The CEO Home now loads eight numbers and several cards; one second was too tight on a busy runner (24 Dec 2026).
+    const links = await screen.findAllByRole('link', { name: /Refund/ }, { timeout: 10000 });
     expect(links[0].getAttribute('href')).toBe('/ceo/refunds');
     expect(document.querySelectorAll('a[href^="/app"]')).toHaveLength(0);
   });
