@@ -1,0 +1,283 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fonts } from '@/theme';
+import { useNav, useParams, type V2Route } from '../nav';
+import { useV2 } from '../store';
+import { Btn, C, Card, Col, Grid, Header, Icon, Input, Row, Screen, Tile, Toggle, Txt, ic, tileFg } from '../ui';
+
+type Role = 'job' | 'biz' | 'ref';
+
+interface RoleCardData {
+  key: Role;
+  t: string;
+  s: string;
+  tag: string;
+  bg: string;
+  ink: string;
+  icon: string;
+}
+
+const ROLE_CARDS: readonly RoleCardData[] = [
+  {
+    key: 'job',
+    t: 'I want a job',
+    s: 'Cook, helper, waiter, driver, cleaner and more',
+    tag: 'Free to join',
+    bg: C.blue,
+    ink: C.blue,
+    icon: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
+  },
+  {
+    key: 'biz',
+    t: 'I need staff',
+    s: 'For your shop, hotel, restaurant or office',
+    tag: 'Verified people',
+    bg: '#E85D00',
+    ink: '#C24E00',
+    icon: 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5',
+  },
+  {
+    key: 'ref',
+    t: 'I want to refer people',
+    s: 'Bring people who need work',
+    tag: 'Earn ₹150 each',
+    bg: '#0E7A55',
+    ink: '#0E7A55',
+    icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
+  },
+];
+
+const TARGET: Record<Role, V2Route> = { job: 'J1Register', biz: 'B1Register', ref: 'R1Register' };
+
+const TITLES = ['What are you looking for?', 'Your mobile number', 'Create a PIN'] as const;
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+
+const FINGERPRINT = 'M7 11a5 5 0 0 1 10 0v2M12 11v5M9.5 13.5c0 3 .7 5.2 2 6.5M14.5 14c0 2.5-.4 4.3-1.2 5.6M4.5 9a8 8 0 0 1 15 0';
+const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
+const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
+
+/** `.rolecard`: one big coloured choice of "What are you looking for?". */
+function RoleCard({ card, onPress }: { card: RoleCardData; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${card.t}. ${card.s}. ${card.tag}`}
+      testID={`s2-role-${card.key}`}
+      style={({ pressed }) => [styles.role, { backgroundColor: card.bg, shadowColor: card.bg, opacity: pressed ? 0.9 : 1 }]}
+    >
+      <View style={styles.bubbleA} />
+      <View style={styles.bubbleB} />
+      <View style={styles.roleIcon}>
+        <Icon d={card.icon} size={36} color={card.ink} sw={2} />
+      </View>
+      <Col grow gap={4}>
+        <Text style={styles.roleT}>{card.t}</Text>
+        <Text style={styles.roleS}>{card.s}</Text>
+        <View style={styles.roleTag}>
+          <Text style={styles.roleTagT}>{card.tag}</Text>
+        </View>
+      </Col>
+      <View style={styles.roleGo}>
+        <Icon d={ic.chev} size={20} color={card.ink} sw={2.8} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Sign-up start (what are you looking for, mobile number, create a PIN) and the next-time log-in with PIN. */
+export default function S2Login() {
+  const nav = useNav();
+  const p = useParams();
+  const { set } = useV2();
+  const startStep = Number(p.step ?? 0);
+  const [step, setStep] = useState(startStep === 1 || startStep === 2 ? startStep : 0);
+  const [role, setRole] = useState<Role>('job');
+  const [pin, setPin] = useState('');
+  const [bio, setBio] = useState(true);
+  const [phone, setPhone] = useState('83284 44057');
+
+  const returning = (p.mode ?? 'New user') === 'Returning user';
+  const s = returning ? 2 : step;
+
+  const pick = (next: Role) => {
+    setRole(next);
+    set({ role: next });
+    setStep(1);
+  };
+  const next = () => setStep(Math.min(2, s + 1));
+  const back = () => {
+    if (returning || s === 0) nav.back();
+    else setStep(s - 1);
+  };
+  const tap = (key: string) => {
+    if (key === 'del') setPin(pin.slice(0, -1));
+    else if (key && pin.length < 4) setPin(pin + key);
+  };
+
+  return (
+    <Screen
+      testID="s2-login"
+      header={
+        <Header back onBack={back} kicker={returning ? '+91 83284 44057' : `Step ${s + 1} of 3`} title={returning ? 'Welcome back, Ravi' : (TITLES[s] ?? TITLES[0])}>
+          {returning ? null : (
+            <Row gap={6} style={styles.dots}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={[styles.dot, i <= s ? { backgroundColor: C.white } : null]} />
+              ))}
+            </Row>
+          )}
+        </Header>
+      }
+    >
+      {s === 0 ? (
+        <>
+          <Txt muted>Tap one. You can add another later from Me.</Txt>
+          {ROLE_CARDS.map((card) => (
+            <RoleCard key={card.key} card={card} onPress={() => pick(card.key)} />
+          ))}
+          <Txt v="link" center onPress={() => nav.open('S2e_Return')} testID="s2-have-account" style={styles.link}>
+            I already have an account · Log in
+          </Txt>
+        </>
+      ) : null}
+
+      {s === 1 ? (
+        <>
+          <Txt v="big">Use your WhatsApp mobile number</Txt>
+          <Input label="Mobile number" prefix="+91" value={phone} onChangeText={setPhone} keyboardType="number-pad" testID="s2-phone" />
+          <Row align="flex-start">
+            <Tile small tone="green">
+              <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
+            </Tile>
+            <Txt v="note" style={styles.grow}>
+              {'We send interview times, replies and receipts on WhatsApp. We save your answers so you can finish later, and may call or WhatsApp you to help. '}
+              <Txt v="link" onPress={() => nav.open('X4Privacy')} testID="s2-privacy">
+                Read the privacy policy
+              </Txt>
+              .
+            </Txt>
+          </Row>
+          <Btn label="Continue" onPress={next} testID="s2-next" />
+        </>
+      ) : null}
+
+      {s === 2 ? (
+        <>
+          <Col gap={4}>
+            <Txt v="h2" center>
+              {returning ? 'Enter your PIN' : 'Create a 4-digit PIN'}
+            </Txt>
+            <Txt v="small" muted center>
+              {returning ? 'Or use your fingerprint' : 'You will use it to open the app. Keep it secret.'}
+            </Txt>
+          </Col>
+          <Row gap={12} style={styles.pins}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={[styles.pin, i === pin.length ? { borderColor: C.blue } : null]}>
+                <Text style={styles.pinCh}>{i < pin.length ? '•' : ''}</Text>
+              </View>
+            ))}
+          </Row>
+          <Grid cols={3} gap={10}>
+            {KEYS.map((key) =>
+              key === '' ? (
+                <View key="blank" style={styles.keyBlank} />
+              ) : (
+                <Pressable
+                  key={key}
+                  onPress={() => tap(key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={key === 'del' ? 'Delete' : key}
+                  testID={`s2-key-${key}`}
+                  style={({ pressed }) => [styles.key, pressed ? { backgroundColor: C.blue100 } : null]}
+                >
+                  {key === 'del' ? <Icon d={BACKSPACE} size={24} color={C.navy} sw={2} /> : <Text style={styles.keyT}>{key}</Text>}
+                </Pressable>
+              ),
+            )}
+          </Grid>
+          {returning ? (
+            <>
+              <Btn label="Log in" to="J2Home" testID="s2-log-in" />
+              <Btn label="Use fingerprint" variant="line" d={FINGERPRINT} />
+              <Txt v="link" center onPress={() => nav.open('X2Help')} testID="s2-forgot" style={styles.link}>
+                Forgot PIN? Get help
+              </Txt>
+              <Txt v="tiny" muted center>
+                5 wrong PINs lock the app for 30 minutes.
+              </Txt>
+            </>
+          ) : (
+            <>
+              <Card row>
+                <Tile small tone="blue">
+                  <Icon d={FINGERPRINT} size={20} color={tileFg('blue')} sw={1.8} />
+                </Tile>
+                <Col grow>
+                  <Txt v="small" w={700}>
+                    Open with fingerprint or face
+                  </Txt>
+                  <Txt v="tiny" muted>
+                    Faster next time. Optional.
+                  </Txt>
+                </Col>
+                <Toggle on={bio} onChange={setBio} label="Fingerprint login" />
+              </Card>
+              <Btn label="Continue" to={TARGET[role]} testID="s2-pin-continue" />
+            </>
+          )}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  link: { paddingVertical: 10 },
+  dots: { marginTop: 16 },
+  dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+
+  role: {
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 152,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    shadowOpacity: 0.35,
+    shadowRadius: 11,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 5,
+  },
+  bubbleA: { position: 'absolute', right: -34, top: -34, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.14)' },
+  bubbleB: { position: 'absolute', right: 36, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.10)' },
+  roleIcon: { width: 68, height: 68, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  roleT: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 27, color: C.white },
+  roleS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.white, opacity: 0.95 },
+  roleTag: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
+  roleTagT: { fontFamily: fonts.body700, fontSize: 13, color: C.white },
+  roleGo: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+
+  pins: { justifyContent: 'center' },
+  pin: { width: 58, height: 62, borderRadius: 14, backgroundColor: C.white, borderWidth: 2, borderColor: C.inputLine, alignItems: 'center', justifyContent: 'center' },
+  pinCh: { fontFamily: fonts.display700, fontSize: 30, lineHeight: 36, color: C.navy },
+  key: {
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: C.navy,
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  keyBlank: { height: 56 },
+  keyT: { fontFamily: fonts.display600, fontSize: 22, color: C.navy },
+});

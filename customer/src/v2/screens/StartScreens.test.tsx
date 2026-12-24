@@ -1,0 +1,174 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router, searchParams } from '@/test/expo-router-mock';
+import Q2Problems from './Q2Problems';
+import S1Welcome from './S1Welcome';
+import S2Login from './S2Login';
+import X4Privacy from './X4Privacy';
+
+jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+describe('v2 start screens', () => {
+  beforeEach(() => {
+    searchParams.current = {};
+    router.push.mockClear();
+    router.replace.mockClear();
+    router.back.mockClear();
+  });
+
+  // ------------------------------------------------------------ S1Welcome
+
+  it('welcome: starts on the language picker', async () => {
+    await render(<S1Welcome />);
+    expect(screen.getByText('Choose your language')).toBeTruthy();
+    expect(screen.getByText('All other languages coming soon.')).toBeTruthy();
+    expect(screen.queryByText('Get started')).toBeNull();
+  });
+
+  it('welcome: picking a language then Continue shows the welcome screen', async () => {
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-lang-English'));
+    expect(screen.getByText('Continue in English')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('s1-continue'));
+    expect(screen.getByText('For businesses that need staff, and for people who want work.')).toBeTruthy();
+    expect(screen.getByText('In English')).toBeTruthy();
+    expect(screen.queryByText('Choose your language')).toBeNull();
+  });
+
+  it('welcome: the welcome artboard shows the three promises', async () => {
+    searchParams.current = { step: 'welcome' };
+    await render(<S1Welcome />);
+    expect(screen.getByText('Free to join and look around')).toBeTruthy();
+    expect(screen.getByText('Everyone is checked')).toBeTruthy();
+    expect(screen.getByText('Never pay anyone outside the app')).toBeTruthy();
+  });
+
+  it('welcome: Get started opens the sign-up', async () => {
+    searchParams.current = { step: 'welcome' };
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-start'));
+    expect(router.push).toHaveBeenCalledWith('/v2/S2Login');
+  });
+
+  it('welcome: the privacy link opens the privacy page', async () => {
+    searchParams.current = { step: 'welcome' };
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-privacy'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X4Privacy');
+  });
+
+  it('welcome: the language line goes back to the language picker', async () => {
+    searchParams.current = { step: 'welcome' };
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-change-lang'));
+    expect(screen.getByText('Choose your language')).toBeTruthy();
+  });
+
+  // ------------------------------------------------------------ S2Login
+
+  it('login: starts by asking what the person is looking for', async () => {
+    await render(<S2Login />);
+    expect(screen.getByText('What are you looking for?')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
+    expect(screen.getByText('I need staff')).toBeTruthy();
+    expect(screen.getByText('I want to refer people')).toBeTruthy();
+  });
+
+  it('login: picking "I want a job" moves to the number step', async () => {
+    await render(<S2Login />);
+    await fireEvent.press(screen.getByTestId('s2-role-job'));
+    expect(screen.getByText('Use your WhatsApp mobile number')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+    expect(screen.queryByText('I need staff')).toBeNull();
+  });
+
+  it('login: the number step goes on to the PIN step', async () => {
+    searchParams.current = { step: '1' };
+    await render(<S2Login />);
+    expect(screen.getByText('Your mobile number')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+  });
+
+  it('login: typing 4 keypad digits fills the PIN, a fifth is ignored, Delete removes one', async () => {
+    searchParams.current = { step: '2' };
+    await render(<S2Login />);
+    expect(screen.getByText('Create a PIN')).toBeTruthy();
+    expect(screen.queryAllByText('•').length).toBe(0);
+    await fireEvent.press(screen.getByTestId('s2-key-1'));
+    await fireEvent.press(screen.getByTestId('s2-key-2'));
+    await fireEvent.press(screen.getByTestId('s2-key-3'));
+    await fireEvent.press(screen.getByTestId('s2-key-4'));
+    expect(screen.getAllByText('•').length).toBe(4);
+    await fireEvent.press(screen.getByTestId('s2-key-5'));
+    expect(screen.getAllByText('•').length).toBe(4);
+    await fireEvent.press(screen.getByTestId('s2-key-del'));
+    expect(screen.getAllByText('•').length).toBe(3);
+  });
+
+  it('login: a business goes on to the business sign-up after the PIN', async () => {
+    await render(<S2Login />);
+    await fireEvent.press(screen.getByTestId('s2-role-biz'));
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    await fireEvent.press(screen.getByTestId('s2-pin-continue'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B1Register');
+  });
+
+  it('login: a returning person is asked for the PIN', async () => {
+    searchParams.current = { mode: 'Returning user' };
+    await render(<S2Login />);
+    expect(screen.getByText('Welcome back, Ravi')).toBeTruthy();
+    expect(screen.getByText('Enter your PIN')).toBeTruthy();
+    expect(screen.getByText('5 wrong PINs lock the app for 30 minutes.')).toBeTruthy();
+    expect(screen.queryByText('Step 3 of 3')).toBeNull();
+    await fireEvent.press(screen.getByTestId('s2-log-in'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J2Home');
+  });
+
+  // ------------------------------------------------------------ X4Privacy
+
+  it('privacy: shows the company and its choices', async () => {
+    await render(<X4Privacy />);
+    expect(screen.getByText('LABOURA PRIVATE LIMITED')).toBeTruthy();
+    expect(screen.getByText('Privacy and terms')).toBeTruthy();
+    expect(screen.getByText('Grievance Officer')).toBeTruthy();
+  });
+
+  it('privacy: Delete my account opens the delete page', async () => {
+    await render(<X4Privacy />);
+    await fireEvent.press(screen.getByTestId('x4-delete'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X3Delete');
+  });
+
+  // ------------------------------------------------------------ Q2Problems
+
+  it('problems: the default case is No network', async () => {
+    await render(<Q2Problems />);
+    expect(screen.getByText('No internet right now')).toBeTruthy();
+    expect(screen.getByText('You are offline')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  it('problems: Account stopped lists the three missed interviews', async () => {
+    searchParams.current = { problem: 'Account stopped' };
+    await render(<Q2Problems />);
+    expect(screen.getByText('Your job search is stopped')).toBeTruthy();
+    expect(screen.getByText('Missed interview on 22 Dec')).toBeTruthy();
+    expect(screen.getByText('Appeal')).toBeTruthy();
+  });
+
+  it('problems: Under 18 has no main button, only Talk to Laboura', async () => {
+    searchParams.current = { problem: 'Under 18' };
+    await render(<Q2Problems />);
+    expect(screen.getByText('You must be 18 to use Laboura')).toBeTruthy();
+    expect(screen.queryByTestId('q2-main')).toBeNull();
+    await fireEvent.press(screen.getByTestId('q2-second'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
+  });
+
+  it('problems: Selfie rejected has its own words', async () => {
+    searchParams.current = { problem: 'Selfie rejected' };
+    await render(<Q2Problems />);
+    expect(screen.getByText('Please take the selfie again')).toBeTruthy();
+    expect(screen.getByText('Need help?')).toBeTruthy();
+  });
+});
