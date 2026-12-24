@@ -14,10 +14,15 @@ import { isSampleBuild } from '@/v2/sampleBuild';
  * otherwise Home.
  */
 export default function Start() {
+  // 25 Dec: the sample build shows only the remade screens, with made-up data (no sign-in, no server).
+  // It is decided when the app is built, so the sign-in below is never even started there.
+  if (isSampleBuild()) return <Redirect href="/v2" />;
+  return <LiveStart />;
+}
+
+function LiveStart() {
   const { status, account, accountError, refreshAccount } = useAuth();
   const { chosen } = useI18n();
-  // 25 Dec: the sample build shows only the remade screens, with made-up data (no sign-in, no server).
-  if (isSampleBuild()) return <Redirect href="/v2" />;
   // 1 Dec: the very first screen is the language choice (once; changed later in Settings).
   if (chosen === null || status === 'loading') return <LoadingState />;
   if (!chosen) return <Redirect href={routes.language} />;
