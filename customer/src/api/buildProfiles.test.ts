@@ -29,6 +29,17 @@ describe('build profiles: which server the app talks to', () => {
     expect((eas.build['production-apk'] as { android?: { buildType?: string } }).android?.buildType).toBe('apk');
   });
 
+  it('the sample build (sample-apk: the remade screens with made-up data) never names the test server and has its own update channel', () => {
+    expect(envOf('sample-apk').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.in');
+    expect(envOf('sample-apk').EXPO_PUBLIC_SAMPLE_BUILD).toBe('1');
+    const profile = eas.build['sample-apk'] as { android?: { buildType?: string }; channel?: string };
+    expect(profile.android?.buildType).toBe('apk');
+    // Its own channel: an update published for the real app must never replace the sample screens.
+    expect(profile.channel).toBe('sample');
+    // No other build is a sample build.
+    for (const name of ['production', 'production-apk', 'preview', 'development']) expect(envOf(name).EXPO_PUBLIC_SAMPLE_BUILD).toBeUndefined();
+  });
+
   it('the test builds (preview, development) stay on the test server', () => {
     expect(envOf('base').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.com');
     expect(envOf('preview').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.com');

@@ -54,7 +54,8 @@ const CAMERA_REASON = 'Laboura uses the camera for your live selfie and to scan 
 const LOCATION_REASON = 'Laboura uses your location only when you tap "Locate me" to place your shop or home on the map.';
 
 module.exports = () => ({
-  name: 'Laboura',
+  // The sample build (eas.json `sample-apk`) carries its own name, so it is never taken for the real app.
+  name: process.env.EXPO_PUBLIC_SAMPLE_BUILD === '1' ? 'Laboura Sample' : 'Laboura',
   slug: 'laboura',
   owner: EAS_OWNER,
   scheme: 'laboura',
