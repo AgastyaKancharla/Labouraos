@@ -5611,6 +5611,8 @@ model AppChatMessage {
   createdAt      DateTime            @default(now())
 
   @@index([conversationId, createdAt])
+}
+
 /// Extra numbers (owner, 21 Dec 2026: "businesses give other people's numbers too"): up to 3 more numbers for a business
 /// (manager, partner, staff, other) or a job seeker (family, friend, other), each with a name. The record's main phone and
 /// WhatsApp number are unchanged. A call or chat from one of these numbers is recognised as that record. Rows are deleted
