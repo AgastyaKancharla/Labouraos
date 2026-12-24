@@ -41,9 +41,9 @@ function Probe({ screenId, from }: { screenId: string; from: string }) {
 }
 
 describe('Team Lead menu', () => {
-  it('has 9 items, in the order a Team Lead works', () => {
+  it('has 10 items, in the order a Team Lead works', () => {
     const items = teamLeadSidebar.sections.flatMap((s) => s.items).map((i) => i.screen);
-    expect(items).toEqual(['T-Home', 'T-Approvals', 'T-Team', 'T-Quality', 'T-Field', 'CA18-WhatsApp', 'CA19-Call', 'T-Records', 'T-Reports']);
+    expect(items).toEqual(['T-Home', 'T-Approvals', 'T-Team', 'T-Quality', 'T-Field', 'CA18-WhatsApp', 'CA21-AppChat', 'CA19-Call', 'T-Records', 'T-Reports']);
     // His own pages moved out of the menu, but are still one tap away.
     expect(teamLeadSidebar.personal?.map((i) => i.screen)).toEqual(['CA-MyQuality', 'CA-Playbook', 'CA14b-AttendanceActive', 'CA14g-Payslip']);
     // The phone bottom bar: Today, Approvals, Team, WhatsApp (More opens the menu).
@@ -64,7 +64,7 @@ describe('Team Lead menu', () => {
     signInAs('team_lead');
     renderScreen(<div>page</div>, { portal: 'team-lead', path: '/team-lead/approvals' });
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+.*$/, '').trim())).toEqual(['Today', 'Approvals', 'Team', 'Coaching', 'Field', 'WhatsApp', 'Call', 'Records', 'Day report']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+.*$/, '').trim())).toEqual(['Today', 'Approvals', 'Team', 'Coaching', 'Field', 'WhatsApp', 'App chats', 'Call', 'Records', 'Day report']);
     const approvals = within(nav).getByRole('link', { name: /Approvals/ });
     expect(approvals).toHaveClass('active');
     // Requests 2 + ID checks 1 + visit proof 1 + login codes 1 + flags 0.
