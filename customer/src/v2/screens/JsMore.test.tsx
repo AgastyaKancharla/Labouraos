@@ -22,7 +22,7 @@ function StoreProbe() {
 /** Catches the "Not in this sample yet" notice, so a test can see that a button answered. */
 const catchNotice = () => jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 /** Catches a link handed to the phone (dialler, mail app), so nothing is really opened. */
-const catchOpenURL = () => jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+const catchOpenURL = () => jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 
 describe('v2 job seeker app, part 2, and shared screens', () => {
   let notice: ReturnType<typeof catchNotice>;
