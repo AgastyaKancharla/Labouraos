@@ -1,4 +1,7 @@
+import { ContactLines } from './ContactLines';
+import type { LastContact } from '../../../lib/lastContact';
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
@@ -9,6 +12,11 @@ import { formatINR } from '../../../lib/format/money';
 import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
+import { BookInterviewBox } from '../../shared/BookInterviewBox';
+import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
+import { useNumberChoice } from '../../shared/NumberPicker';
+import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
+import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -17,13 +25,9 @@ import { useCallActions } from '../_lib/useCallActions';
  * same list and open the record. Live: worked out when the page opens and every minute (GET /matches/today).
  */
 type Readiness = { key: string; label: string; next: string };
-interface Fit {
-  why: string[];
-  missing: string[];
-  salaryNearMiss: boolean;
-  distanceKm: number | null;
-}
 export interface TodayPerson {
+  /** Standard row (23 Dec 2026): last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
   id: string;
   code: string;
   firstName: string;
@@ -37,7 +41,10 @@ export interface TodayPerson {
   salaryPeriod: string | null;
   readiness: Readiness;
   fit: Fit;
+  group?: MatchGroup;
   paid: boolean;
+  /** Switch pay_before_interview: null while it is off. */
+  payGate?: PayGate | null;
   idVerified?: boolean;
   bookable: boolean;
 }
@@ -54,6 +61,10 @@ export interface TodayJob {
   salaryPeriod: string | null;
   shift: string | null;
   openings: number;
+  /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
+  notFieldChecked?: boolean;
+  /** Owner, 23 Dec 2026: did the business pay, and each of its vacancies; older servers leave it out. */
+  businessPayment?: BusinessPayment | null;
   people: TodayPerson[];
   total: number;
   bookableCount: number;
@@ -68,7 +79,7 @@ export interface TodayAnswer {
   pageSize: number;
   total: number;
   rows: TodayJob[];
-  noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null }>;
+  noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null; why?: string[] }>;
 }
 
 function money(min: number | null, max: number | null, period: string | null) {
@@ -112,11 +123,11 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
           <button type="button" className="btn bs" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label="Refresh Today's matches">⟳</button>
         </span>
       </div>
-      <p className="sub mt-today__legend">Jobs ready to fill now, with everyone who fits. Green = can be booked now. Not paid = send the payment link first.</p>
+      <p className="sub mt-today__legend">Jobs ready to fill now, with everyone who fits. Green = can be booked now. Not paid yet = send the payment link first. Related work = ask first.</p>
       {q.error && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {!d && !q.error && <SkeletonCard height={160} />}
       {d && d.rows.length === 0 && <p className="sub">No ready job has anyone who fits right now.</p>}
-      {d && d.rows.map((job) => <TodayJobCard key={job.id} job={job} callAgent={callAgent} portalKey={portalKey} onMore={() => setPerJob(Math.min(20, perJob + 3))} />)}
+      {d && d.rows.map((job) => <TodayJobCard key={job.id} job={job} callAgent={callAgent} onMore={() => setPerJob(Math.min(20, perJob + 3))} />)}
       {d && d.summary.jobsWithNobody > 0 && (
         <div className="mt-today__nobody">
           <button type="button" className="linkbtn" aria-expanded={showNobody} onClick={() => setShowNobody(!showNobody)}>
@@ -125,7 +136,11 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
           {showNobody && (
             <ul className="mt-today__nobody-list">
               {d.noneFit.map((v) => (
-                <li key={v.id}>{v.roleTitle || v.trade} · {v.business.name}{v.area ? ` · ${v.area}` : ''} · {v.code}</li>
+                <li key={v.id}>
+                  {v.roleTitle || v.trade} · {v.business.name}{v.area ? ` · ${v.area}` : ''} · {v.code}
+                  <br />
+                  <NobodyYet why={v.why} />
+                </li>
               ))}
             </ul>
           )}
@@ -135,23 +150,27 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
   );
 }
 
-function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; callAgent: boolean; portalKey: string; onMore: () => void }) {
+function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: boolean; onMore: () => void }) {
   const to = useScreenPath();
-  const jobLink = callAgent ? to('CA04-Profile', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
+  const jobLink = callAgent ? to('PP-Business', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
   return (
     <article className="mt-job" aria-label={`${job.roleTitle || job.trade} at ${job.business.name}`}>
+      <BusinessPaymentBlock pay={job.businessPayment} currentId={job.id} />
       <header className="mt-job__head">
         <span>
           <b>{job.roleTitle || job.trade}{job.openings > 1 ? ` × ${job.openings}` : ''}</b> · {job.business.name}
           <span className="sub"> · 📍 {[job.area, job.pincode].filter(Boolean).join(' · ') || 'Area not set'} · {money(job.salaryMinPaise, job.salaryMaxPaise, job.salaryPeriod)}{job.shift ? ` · ${job.shift}` : ''} · {job.code}</span>
         </span>
+        {job.notFieldChecked && <span className="mt-pill mt-warn">Not field-checked yet</span>}
         <Link to={jobLink} className="sub">Open job →</Link>
       </header>
-      <ol className="mt-job__people">
-        {job.people.map((p, i) => (
-          <TodayPersonRow key={p.id} rank={i + 1} p={p} job={job} callAgent={callAgent} portalKey={portalKey} />
-        ))}
-      </ol>
+      <Grouped people={job.people}>
+        {(p, i) => (
+          <ol className="mt-job__people" start={i + 1}>
+            <TodayPersonRow rank={i + 1} p={p} job={job} callAgent={callAgent} />
+          </ol>
+        )}
+      </Grouped>
       {job.moreCount > 0 && (
         <button type="button" className="linkbtn mt-job__more" onClick={onMore}>
           Show more ({job.moreCount} more fit)
@@ -161,11 +180,15 @@ function TodayJobCard({ job, callAgent, portalKey, onMore }: { job: TodayJob; ca
   );
 }
 
-function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean; portalKey: string }) {
+function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean }) {
   const to = useScreenPath();
   const { call, placing } = useCallActions();
+  // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
   const [sending, setSending] = useState(false);
-  const seekerLink = portalKey === 'call-agent' ? to('CA04-Profile', { id: p.code }) : to('C-JobSeeker', { id: p.code });
+  const callNumber = useNumberChoice('job_seeker', p.id, 'call', callAgent);
+  const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
+  const [booking, setBooking] = useState(false);
+  const seekerLink = to('PP-Person', { id: p.code });
   const facts = [
     p.age !== null ? `${p.firstName}, ${p.age}` : p.firstName,
     p.code,
@@ -174,53 +197,74 @@ function TodayPersonRow({ rank, p, job, callAgent, portalKey }: { rank: number; 
     `wants ${money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}`,
   ].filter(Boolean).join(' · ');
   // Not paid: the next step is a link, never a booking (owner, 19 and 20 Dec 2026).
-  const linkKind = !p.paid ? (p.readiness.key === 'consent_left' ? 'registration' : 'payment') : null;
+  const unpaidGate = payBlocked(p.payGate);
+  const linkKind = !p.paid || unpaidGate ? (p.readiness.key === 'consent_left' ? 'registration' : 'payment') : null;
   return (
     <li className={`mt-person${p.bookable ? ' mt-person--ready' : ''}`} data-testid="today-person">
       <span className="mt-person__rank">{rank}</span>
       <span className="mt-person__main">
         <span>
           <Link to={seekerLink}><b>{facts}</b></Link>{' '}
-          <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid'}</span>{' '}
+          {unpaidGate ? <UnpaidChip gate={p.payGate} /> : <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>}{' '}
           <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>{' '}
-          {!p.bookable && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
+          {!p.bookable && p.readiness.key !== 'ready' && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
-        <span className="mt-why">
-          {p.fit.why.join(' · ')}
-          {p.fit.salaryNearMiss && <span className="mt-missing"> · Salary a little low: ask him</span>}
-          {p.fit.missing.length > 0 && <span className="mt-missing"> · Missing: {p.fit.missing.join(', ')}</span>}
-        </span>
+        <FitLine fit={p.fit} />
+        <ContactLines c={p.lastContact} />
       </span>
       <span className="mt-person__act">
         {callAgent ? (
           <>
-            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general' })}>
+            {callNumber.picker}
+            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
               ☎ Call
             </button>
-            {p.bookable ? (
+            {unpaidGate && <DisabledBook gate={p.payGate} />}
+            {p.bookable && job.notFieldChecked ? (
+              <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
+            ) : p.bookable ? (
               <Link className="btn bp" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(p.code)}&vacancy=${encodeURIComponent(job.id)}`}>
                 Book interview
               </Link>
             ) : linkKind ? (
               sending ? (
+                <>
+                {waNumber.picker}
                 <SendLinkButtons
-                  label={linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
-                  run={(channel) => api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind })}
+                  label={linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
+                  run={(channel) =>
+                    waNumber.extraNumberId
+                      ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
+                        api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
+                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind === 'payment' ? 'first_payment' : linkKind })}
                   memoryKey={`${linkKind}:${p.id}`}
                 />
+                <CopyLinkButton jobSeekerId={p.id} kind={linkKind === 'payment' ? 'first_payment' : 'registration'} testId={`copy-${linkKind}-${p.code}`} />
+                </>
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
-                  {linkKind === 'payment' ? 'Send payment link' : 'Send registration link'}
+                  {linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
                 </button>
               )
             ) : (
-              <Link className="btn bs" to={seekerLink}>{p.readiness.next}</Link>
+              <Link className="btn bs" to={seekerLink}>{p.readiness.key === 'ready' && !cleanFit(p.fit) ? 'Open and ask' : p.readiness.next}</Link>
             )}
           </>
         ) : (
-          <Link className="btn bs" to={seekerLink}>Open</Link>
+          <>
+            {unpaidGate && <DisabledBook gate={p.payGate} />}
+            {p.bookable && (
+              <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
+            )}
+            <Link className="btn bs" to={seekerLink}>Open</Link>
+          </>
         )}
       </span>
+      {booking && p.bookable && (
+        <span className="mt-person__book">
+          <BookInterviewBox vacancyId={job.id} jobSeekerId={p.code} onClose={() => setBooking(false)} />
+        </span>
+      )}
     </li>
   );
 }

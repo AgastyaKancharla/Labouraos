@@ -15,6 +15,7 @@ import { financialYear, payoutState, tdsWarning } from './finance-rules';
 import { refundWhy } from './finance-refunds.service';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { SELF_REFERRAL_FLAG } from '../payment/self-referral';
+import { formatDayTime12IST } from '../../common/time/clock12';
 
 export const PAYOUT_LIST_TYPES = ['referral_payout', 'refund', 'duplicate_refund'];
 const OPEN_STATUSES = ['pending', 'approved', 'processing', 'failed'];
@@ -35,9 +36,9 @@ export interface PayInput {
   paidOn?: unknown;
 }
 
-/** "7 Dec, 10:00 am" in India time, for messages (never a raw UTC time). */
+/** "7 Dec, 10:00 AM" in India time, for messages (never a raw UTC time). */
 function istWhen(at: Date): string {
-  return at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  return formatDayTime12IST(at);
 }
 
 /** Who receives a payout, as recordPayout resolves it. */

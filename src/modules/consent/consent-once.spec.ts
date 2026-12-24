@@ -14,6 +14,8 @@ import { LegalDocumentService } from '../legal/legal-document.service';
 import { ConsentClock } from './consent-clock';
 import { ConsentService } from './consent.service';
 import { DEFAULT_NOTICE_VERSION } from './consent.constants';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
+import { registrationStepsStub } from '../../test-support/registration-steps';
 
 // Times relative to today: the link the test sends must not have expired by the real clock.
 const DAY = 24 * 60 * 60 * 1000;
@@ -43,7 +45,10 @@ describe('Consent once per item, resume on a new link (17 Nov)', () => {
 
   beforeAll(async () => {
     process.env.PUBLIC_APP_URL = 'https://app.laboura.in';
-    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ConsentClock).useValue(clock).compile();
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ConsentClock).useValue(clock)
+      // Owner, 21 Dec 2026: this spec is about the old order (consent → selfie …); the selfie and ID check switch is ON here.
+      .overrideProvider(RegistrationStepsPolicy).useValue(registrationStepsStub(true))
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);

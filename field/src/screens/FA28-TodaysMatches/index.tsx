@@ -45,6 +45,10 @@ function JobCard({ job }: { job: TodayMatchJob }) {
             <StatusChip label={p.paid ? t('tm.paid') : t('tm.notPaid')} tone={p.paid ? 'green' : 'amber'} />
           </View>
           <Text variant="muted">{[p.trade && p.yearsExperience !== null ? `${p.trade} ${p.yearsExperience} yrs` : p.trade, ...p.fit.why].filter(Boolean).join(' · ')}</Text>
+          {/* Owner, 22 Dec 2026: what to ask before suggesting him (related work, or something short). */}
+          {p.fit.ask?.map((question) => (
+            <Text key={question} variant="muted">❓ {question}</Text>
+          ))}
         </View>
       ))}
       {job.moreCount > 0 ? <Text variant="muted">{t('tm.more', { count: job.moreCount })}</Text> : null}

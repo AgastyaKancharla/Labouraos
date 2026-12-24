@@ -7,6 +7,7 @@ import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
+import { RowStrip } from '../../../components/SamePersonStrip';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
@@ -14,6 +15,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
+import { MessageHealthTile } from '../../../callcenter/MessageHealthTile';
 
 export interface MissedCallRow {
   id: string;
@@ -54,10 +56,14 @@ const REASON: Record<string, string> = {
   manual: 'given by hand',
   handover: 'leave handover',
   no_show: 'not logged in',
+  // 17-20 Dec 2026: the hand-out reasons the software gives now (they showed as blank).
+  in_turn: 'in turn',
+  morning_share: 'morning share',
+  in_turn_nobody_logged_in: 'in turn (nobody was logged in)',
 };
 
 const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business: 'Business', referral: 'Partner' };
-const CALLER_SCREEN = { job_seeker: 'C-JobSeeker', business: 'C-Business', referral: 'C-Partner' } as const;
+const CALLER_SCREEN = { job_seeker: 'PP-Person', business: 'PP-Business', referral: 'C-Partner' } as const;
 
 /**
  * T-MissedCalls (21 Nov fixes, Master Guide rev 202): every missed call of
@@ -112,6 +118,8 @@ export default function TeamLeadMissedCalls() {
       filter: 'select',
       filterValue: (r) => r.holder?.name ?? 'Nobody yet',
     },
+    // 21 Dec 2026 (same person): chat, calls and who has it for this number, with Open chat.
+    { key: 'person', header: 'Same person', cell: (r) => <RowStrip source={{ callbackTaskId: r.id }} /> },
     { key: 'give', header: '', cell: (r) => <Give row={r} agents={d?.agents ?? []} /> },
   ];
 
@@ -119,10 +127,11 @@ export default function TeamLeadMissedCalls() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'My team' }}
+        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'Today' }}
         title="Missed calls"
         subtitle={`Calls nobody answered. The software gives each one out; aim for the first call back within ${target} minutes.`}
       />
+      <MessageHealthTile />
       <StatGrid>
         <StatTile label="Waiting" value={d?.rows.length ?? '—'} tone="royal" loading={q.isPending} />
         <StatTile label="Nobody holds it" value={d ? unassigned : '—'} tone="orange" loading={q.isPending} />

@@ -74,8 +74,18 @@ describe('one link on save: every staff entry point that creates a business', ()
 
   it.each(['field_agent', 'call_agent', 'team_lead', 'manager', 'ceo'])('%s: saving a business sends the one link to the owner and starts the journey', async (role) => {
     const token = await staffToken(role);
+    // 21 Dec 2026: a senior's save names the call agent who handles the business.
+    let extra: Record<string, unknown> = {};
+    if (['team_lead', 'manager', 'ceo'].includes(role)) {
+      const senior = await prisma.staff.findFirstOrThrow({ where: { code: `${role.slice(0, 2).toUpperCase()}-E-${suffix}` } });
+      const agent = await prisma.staff.create({
+        data: { code: `AG-${role.slice(0, 2).toUpperCase()}-${suffix}`, name: `Entry agent ${role}`, email: `entry_agent_${role}_${suffix.toLowerCase()}@laboura.local`, passwordHash: 'unused-in-test', role: 'call_agent', status: 'active', city: 'Bengaluru', reportsToId: senior.id, ...(role === 'team_lead' ? { teamLeadId: senior.id } : {}) },
+      });
+      staffIds.push(agent.id);
+      extra = { forStaffId: agent.id };
+    }
     const before = send.mock.calls.length;
-    const res = await save(token);
+    const res = await save(token, extra);
     expect(res.status).toBe(201);
     expect(res.body.agreementLink).toMatchObject({ sent: true, error: null });
     expect(JSON.stringify(res.body)).not.toMatch(/\/p\/agreement\//);

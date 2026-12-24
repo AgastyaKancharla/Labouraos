@@ -28,6 +28,8 @@ import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
 import { MyWorkTodayButton } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
+import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
+import { ProfileLinkButtons } from '../_lib/ProfileLinkButtons';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
@@ -116,9 +118,10 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
               <div key={kind} className="warn" role="status">{t(`ca.block.${kind}`)}</div>
             ))}
             <SignupHelpBox item={profile.onList} />
-            <StuckBox kind={profile.type} id={profile.id} />
+            <StuckBox kind={profile.type} id={profile.id} linksBelow={profile.type === 'job_seeker'} />
             {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
             {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
+            {profile.type === 'job_seeker' && <ProfileLinkButtons jobSeekerId={profile.id} />}
             <NoWhatsAppToggle kind={profile.type} id={profile.id} />
           </>
         }
@@ -174,6 +177,15 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
           </div>
         )}
         {profile.type === 'referral' && <ReferralDetails profile={profile} />}
+        {/* Owner, 21 Dec 2026: up to 3 extra numbers (manager, partner, family…), each with a Call through the calling system. */}
+        {profile.type !== 'referral' && (
+          <ExtraNumbersSection
+            subjectType={profile.type}
+            subjectId={profile.id}
+            callBlocked={blocked}
+            onCall={(extraNumberId) => call({ subjectType: profile.type, subjectId: profile.id, purpose: 'general', extraNumberId })}
+          />
+        )}
         {/* Owner, 18 Dec 2026: what the CEO's profile shows about registration, now as compact checks (the steps are in the tracker above). */}
         {profile.type !== 'referral' && <AgentChecksSection refId={profile.id} title={profile.type === 'business' ? t('profile.sec.checks') : t('profile.sec.consentId')} />}
         <History rows={profile.history} />
@@ -190,9 +202,9 @@ function factsOf(profile: Profile, t: ReturnType<typeof useT>, feePlan: string |
     return [
       { label: t('profile.fact.phone'), value: profile.maskedPhone },
       { label: t('profile.fact.age'), value: profile.about?.age != null ? `${profile.about.age}${profile.about.gender ? ` · ${profile.about.gender}` : ''}` : null },
-      { label: t('profile.fact.trade'), value: profile.trades.map((tr) => `${tr.trade} · ${t('ca.years', { count: tr.years })}`).join(', ') },
+      { label: t('profile.fact.trade'), value: profile.trades.map((tr) => `${tr.trade}${tr.typedAs ? ` (said “${tr.typedAs}”)` : ''} · ${t('ca.years', { count: tr.years })}`).join(', ') },
       { label: t('profile.fact.area'), value: [profile.locality, profile.about?.pincode].filter(Boolean).join(' · ') },
-      { label: t('profile.fact.salary'), value: `${salaryRange(profile.salary.minPaise, profile.salary.maxPaise)}${period}` },
+      { label: t('profile.fact.salary'), value: `${salaryRange(profile.salary.minPaise, profile.salary.maxPaise)}${period}${profile.salary.warning ? ' · Check this pay' : ''}` },
       { label: t('profile.fact.languages'), value: profile.languages.join(', ') },
       { label: t('profile.fact.guarantee'), value: <span className={`tag ${g.paid ? (g.priority ? 'tr' : 'tg') : 'tn'}`}>{feeLabel(profile, t)}</span> },
       { label: t('profile.fact.hits'), value: <span className={`tag ${g.hits >= g.maxHits - 1 && g.hits > 0 ? 'tr' : 'tn'}`}>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</span> },
@@ -231,7 +243,7 @@ function AboutRows({ profile }: { profile: SeekerProfile }) {
   const rupees = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatINR(v));
   const period = profile.salary.period === 'daily' ? 'a day' : 'a month';
   const rows: Array<[string, string]> = [
-    ['Expected salary', `${formatINR(profile.salary.minPaise)} – ${formatINR(profile.salary.maxPaise)} ${period}`],
+    ['Expected salary', `${formatINR(profile.salary.minPaise)} – ${formatINR(profile.salary.maxPaise)} ${period}${profile.salary.warning ? ' · Check this pay' : ''}`],
     ['Languages', list(profile.languages)],
   ];
   if (a) {
@@ -242,7 +254,7 @@ function AboutRows({ profile }: { profile: SeekerProfile }) {
       ['Area', [profile.locality, a.city].filter(Boolean).join(', ') || '—'],
       ['PIN code', a.pincode ?? '—'],
       ['Other areas he would work in', list(a.preferredLocalities)],
-      ['Will move for a job', yesNo(a.willingToRelocate)],
+      ['Will move for a job', a.willingToRelocate === null || a.willingToRelocate === undefined ? 'Ask' : yesNo(a.willingToRelocate)],
       ['Needs a place to stay', yesNo(a.needsAccommodation)],
       ['Job type', a.jobType ?? '—'],
       ['Looking for work since', a.lookingSince ? formatDateIST(a.lookingSince) : '—'],

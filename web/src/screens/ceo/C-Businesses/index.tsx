@@ -2,17 +2,22 @@ import { useState } from 'react';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
 import { useNavigate } from 'react-router-dom';
+import { AreaPicker, areasParam, useAreaFacets } from '../../../components/AreaPicker';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
+import BusinessGraphs from './BusinessGraphs';
+import { contactSpans } from '../_kit/ContactLines';
+import { lastCallLine, lastChatLine, type LastContact } from '../../../lib/lastContact';
 import { hiringText, LocationLine, PanelFacts, type HiringTrade, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
@@ -42,6 +47,8 @@ interface Row {
   pincode?: string | null;
   city?: string | null;
   vacancyTrades?: HiringTrade[];
+  /** Standard row (23 Dec 2026): the last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 
 /** Live vacancies of a row; an older answer without them counts the open ones only. */
@@ -71,11 +78,13 @@ export default function BusinessesList() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(useInitialParam('status'));
   const [agent, setAgent] = useState('');
-  const [area, setArea] = useState('');
+  // Owner, 21 Dec 2026: pick one or several of the areas we have registered (with counts); the shop's own area.
+  const [areas, setAreas] = useState<string[]>([]);
   const [type, setType] = useState('');
   const [period, setPeriod] = useState<ListPeriod>(useInitialPeriod());
   const q = useDebounced(search);
-  const list = useCeoList<Row, Extra, Summary>(`${base}/businesses`, { search: q, status, agent, area, type, ...rangeQuery(period), ...sectionQuery(sections, section) });
+  const list = useCeoList<Row, Extra, Summary>(`${base}/businesses`, { search: q, status, agent, areas: areasParam(areas), type, ...rangeQuery(period), ...sectionQuery(sections, section) });
+  const areaFacets = useAreaFacets(`${base}/businesses/areas`, sectionQuery(sections, section));
   const d = list.query.data;
   const s = d?.summary;
   const loading = list.query.isPending;
@@ -86,6 +95,7 @@ export default function BusinessesList() {
   const appLabels = useAppLabels('business', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<Row>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
+    ...(ceo ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} label="Assign" /> } satisfies Column<Row>] : []),
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} /> } satisfies Column<Row>]
       : sections
@@ -140,7 +150,7 @@ export default function BusinessesList() {
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
-    { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Business', { id: r.id })} /> },
+    { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Business', { id: r.id })} /> },
   ];
 
   const assignAction = (r: Row) =>
@@ -162,6 +172,7 @@ export default function BusinessesList() {
       lines: [
         <span key="h"><b>Hiring:</b> {hiring ?? 'nothing open'}</span>,
         v.count > 0 ? <span key="c" className="ceo-cell-sub">{[`${v.count} ${v.count === 1 ? 'vacancy' : 'vacancies'} · ${v.positions} ${v.positions === 1 ? 'position' : 'positions'}`, waiting].filter(Boolean).join(' · ')}</span> : null,
+        ...contactSpans(r.lastContact),
       ],
       foot: [`Agent: ${r.accountAgent ?? 'not assigned'}`, r.lastVisitAt ? `Last visit ${dateOrDash(r.lastVisitAt)}` : null, `${r.placements} ${r.placements === 1 ? 'placement' : 'placements'}`, ceo ? `${formatINR(r.feesPaidPaise)} paid` : null].filter(Boolean).join(' · '),
       action: assignAction(r),
@@ -173,6 +184,8 @@ export default function BusinessesList() {
             ['Hiring', hiringText(r.vacancyTrades, { all: true }) ?? 'Nothing open'],
             ['Vacancies', v.count > 0 ? [vacancyCountText(v), waiting].filter(Boolean).join(' · ') : '—'],
             ['Account agent', r.accountAgent ?? 'Not assigned'],
+            ['Last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
+            ['Last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Last visit', dateOrDash(r.lastVisitAt)],
             ['Placements', r.placements],
             ...(ceo ? [['Fees paid', formatINR(r.feesPaidPaise)] as [string, string]] : []),
@@ -180,7 +193,7 @@ export default function BusinessesList() {
           ]}
         />
       ),
-      fullPage: to('C-Business', { id: r.id }),
+      fullPage: to('PP-Business', { id: r.id }),
     };
   };
 
@@ -189,10 +202,12 @@ export default function BusinessesList() {
       <TopBar
         back={homeBack(link)}
         title="Businesses"
+        actions={link('CA13-BusinessLead') ? <ButtonLink to={link('CA13-BusinessLead')!} variant="primary">+ Register business</ButtonLink> : undefined}
         subtitle={ceo ? 'Every business, its account agent, what it has paid and anything that needs a look.' : 'Your teams’ businesses, their account agents and anything that needs a look.'}
       />
       {ceo && <BusinessTabs />}
       {sections && <SectionSwitch value={section} onChange={setSection} noun="businesses" />}
+      <BusinessGraphs api={base} ceo={ceo} sections={sections} section={section} />
       <StatGrid>
         <StatTile label="Active businesses" value={s?.active ?? '—'} tone="royal" loading={loading} onClick={tile('verified')} active={status === 'verified'} />
         <StatTile label="Signed this month" value={s?.signedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('signed_this_month')} active={status === 'signed_this_month'} />
@@ -220,11 +235,11 @@ export default function BusinessesList() {
           ]}
         />
         <SelectFilter label="Account agent" value={agent} onChange={setAgent} options={[{ value: '', label: 'Everyone' }, ...(d?.facets.agents ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
-        <SelectFilter label="Area" value={area} onChange={setArea} options={[{ value: '', label: 'All areas' }, ...(d?.facets.areas ?? []).map((a) => ({ value: a, label: a }))]} />
+        <AreaPicker areas={areaFacets.data?.areas} value={areas} onChange={setAreas} />
         <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: businessTypeWords(a) }))]} />
         <DateFilter label="Registered" value={period} onChange={setPeriod} />
       </FilterPanel>
-      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('C-Business', { id: r.id }))} card={card} />
+      <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('PP-Business', { id: r.id }))} card={card} />
       <div className="three-col">
         <Card title="By type">
           {(d?.byType ?? []).map((t) => (

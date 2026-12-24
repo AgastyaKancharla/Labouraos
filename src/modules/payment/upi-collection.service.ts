@@ -1,10 +1,12 @@
 import { productLanguage } from '../../common/language/english-only';
+import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { cardPaymentsEnabled } from './card-payments';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Payment, Prisma } from '@prisma/client';
 import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
@@ -41,6 +43,8 @@ export interface CreateUpiRequestInput {
   /** "Send by SMS" picked by the agent; otherwise WhatsApp first with SMS as backup (rev 211). */
   notifyChannel?: 'whatsapp' | 'sms';
   reactivation?: boolean;
+  /** "Copy link" (23 Dec 2026): the request and its link are made, nothing is sent; the answer carries the text to paste. */
+  noSend?: boolean;
 }
 
 export interface QrMatrix {
@@ -145,6 +149,22 @@ export class UpiCollectionService {
     return this.deliverRequest(payment, input);
   }
 
+  /**
+   * A payment request made and saved but sent to nobody ("Copy link", owner 22 Dec 2026): the agent pastes the link in the
+   * person's own WhatsApp chat. Reuses a pending request for the same amount, like createRequest.
+   */
+  async prepareRequest(input: CreateUpiRequestInput) {
+    this.getConfiguration();
+    this.assertAmount(input.amountPaise);
+    const lockKey = `payment:${input.type}:${input.subjectType}:${input.subjectId}`;
+    const payment = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      return this.createRequestRecord(tx, input);
+    });
+    const { payeeName } = this.buildUpiUri({ code: payment.code, upiReference: payment.upiReference!, expectedAmountPaise: payment.expectedAmountPaise! });
+    return { payment, link: publicPageLink('payment', await this.payPageToken(payment.id)), payeeName };
+  }
+
   private assertAmount(amountPaise: number) {
     if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
       throw new BadRequestException('amountPaise must be a positive integer');
@@ -173,7 +193,16 @@ export class UpiCollectionService {
         reactivation: input.reactivation ?? false,
       },
     });
-    if (existing) return existing;
+    if (existing && existing.expectedAmountPaise === input.amountPaise) return existing;
+    // Owner, 22 Dec 2026: the Rs 99 link and the Rs 499 link ask for different amounts. An open request for another amount is
+    // closed (nothing was paid on it) and a new one is made, so the page and the QR always show the amount of the link opened.
+    if (existing) {
+      await tx.payment.update({ where: { id: existing.id }, data: { status: 'failed' } });
+      await recordStatusChange(tx, {
+        subjectType: 'payment', subjectId: existing.id, fromStatus: 'pending', toStatus: 'failed',
+        reason: 'replaced_by_other_amount',
+      });
+    }
 
     const code = await this.idService.generateCode('payment');
     const upiReference = `${code}-${randomBytes(4).toString('hex')}`;
@@ -220,10 +249,11 @@ export class UpiCollectionService {
     const notifySubjectType = input.notifySubjectType ?? (input.subjectType === 'job_seeker' ? 'job_seeker' : undefined);
     const notifySubjectId = input.notifySubjectId ?? (input.subjectType === 'job_seeker' ? input.subjectId : undefined);
     let sentBy: 'whatsapp' | 'sms' | null = null;
-    if (notifySubjectType && notifySubjectId) {
+    if (!input.noSend && notifySubjectType && notifySubjectId) {
       sentBy = await this.sendPaymentLink(payment, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
     }
     return {
+      ...(input.noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName) } : {}),
       sentBy,
       paymentId: payment.id,
       paymentCode: payment.code,
@@ -260,7 +290,22 @@ export class UpiCollectionService {
     }
   }
 
-  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms') {
+  /** The words a pasted payment link carries: the same text the payment_request message sends. */
+  paymentLinkText(link: string, amountPaise: number | null, payeeName: string): string {
+    return renderTemplate('payment_request', { link, amount: amountInRupees(amountPaise ?? 0), payeeName });
+  }
+
+  /** "Copy link" for a pending request: the same gates and the same link as resendRequest, nothing sent. */
+  async copyRequestLink(paymentId: string, actorId: string) {
+    const answer = await this.resendRequest(paymentId, undefined, undefined, undefined, undefined, true);
+    await this.audit?.log({
+      actorId, action: 'payment.link_copied', entityType: 'payment', entityCode: answer.paymentCode!,
+      after: { paymentId: answer.paymentId }, reason: 'Copy link to paste in the chat',
+    });
+    return { link: answer.paymentLink, text: answer.text!, paymentId: answer.paymentId };
+  }
+
+  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms', noSend = false) {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.method !== 'upi_direct' || payment.gatewayReference !== null || payment.status !== 'pending' || !payment.upiReference || payment.expectedAmountPaise === null) {
       throw new NotFoundException('Pending UPI payment request not found');
@@ -299,10 +344,10 @@ export class UpiCollectionService {
       }
     }
     let sentBy: 'whatsapp' | 'sms' | null = null;
-    if (subjectType && subjectId) {
+    if (!noSend && subjectType && subjectId) {
       sentBy = await this.sendPaymentLink(payment, subjectType, subjectId, link, payeeName, recipientPhone, channel);
     }
-    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, sentBy };
+    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, sentBy, ...(noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName), paymentCode: payment.code } : {}) };
   }
 
   private async sendPaymentLink(
@@ -389,7 +434,7 @@ export class UpiCollectionService {
       : []).filter((method) => cardPayments || method.kind !== 'card');
     return {
       type: payment.type,
-      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
+      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === BALANCE_PAYMENT_TYPE ? 'Job seeker registration balance' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
       amountPaise: payment.expectedAmountPaise,
       amount: amountInRupees(payment.expectedAmountPaise),
       payeeName,
@@ -425,7 +470,7 @@ export class UpiCollectionService {
         },
       },
     });
-    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
+    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', BALANCE_PAYMENT_TYPE, 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
       throw new NotFoundException('Payment request not found');
     }
     // INF-1: a paid page closes PAY_PAGE_DAYS_AFTER_PAYMENT days after the bank confirmed it.
@@ -469,14 +514,14 @@ export class UpiCollectionService {
       firstHire,
       coveredByFirstHire,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
-      type: (payment.type === 'activation' ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
+      type: (payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
       upgrade: payment.type === 'replacement_upgrade',
       state,
       amountPaise: payment.expectedAmountPaise,
       upiReference: payment.upiReference,
       confirmedAt: state === 'received' ? payment.confirmedAt : null,
       language: publicLanguageOf(placement?.business.contactLanguage ?? forBusiness?.contactLanguage ?? payment.jobSeeker?.messageLanguage),
-      jobSeeker: payment.type === 'activation' && payment.jobSeeker
+      jobSeeker: (payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE) && payment.jobSeeker
         ? { firstName: firstName(payment.jobSeeker.name), code: payment.jobSeeker.code }
         : null,
       placement: placement

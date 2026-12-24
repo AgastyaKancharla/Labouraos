@@ -40,7 +40,7 @@ describe('Record cards (owner, 20 Dec 2026)', () => {
     expect(cards[1]).toHaveTextContent('Hiring: nothing open');
     await userEvent.click(within(cards[0]!).getByRole('button', { name: /Sri Sai Tea Stall/ }));
     const panel = await screen.findByTestId('record-panel');
-    expect(within(panel).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/ceo/businesses/b1');
+    expect(within(panel).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/ceo/business-page/b1');
     // Table: today's table, unchanged.
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByRole('button', { name: '☰ Table' }));
@@ -79,7 +79,7 @@ describe('Record cards (owner, 20 Dec 2026)', () => {
     expect(cards[0]).toHaveTextContent('Registered');
     expect(cards[1]).toHaveTextContent('📍 Area not set');
     await userEvent.click(within(cards[0]!).getByRole('button', { name: /Ramesh Kumar/ }));
-    expect(within(await screen.findByTestId('record-panel')).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/ceo/job-seekers/js1');
+    expect(within(await screen.findByTestId('record-panel')).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/ceo/person/js1');
   });
 
   it('Vacancies: the card shows the funnel (in trade → shown → interviews → filled)', async () => {

@@ -76,6 +76,30 @@ export function useLegalDocument(key: LegalDocumentKey, enabled = true) {
   });
 }
 
+/** Switch terms_two_part: the "Your payment" (job seeker) or "Your plan" (business) box the server built for this link. */
+export interface YourPaymentBoxData {
+  title: string;
+  lines: string[];
+}
+
+/**
+ * The server's words for what THIS link takes (job seeker: ₹99, ₹499 or nothing yet; business: the plan). Shown only when the
+ * server sends it (the switch is on); the same words are saved with the tick. Nothing is shown otherwise.
+ */
+export function YourPaymentBox({ box }: { box?: YourPaymentBoxData | null }) {
+  if (!box) return null;
+  return (
+    <div className="card lb-legal-short" data-testid="your-payment-box">
+      <strong>{box.title}</strong>
+      <ul>
+        {box.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The "In short" box and the full terms.
  * 7 Dec (owner): where the page has boxes to tick, it passes `onRead`: the full terms then show open in a

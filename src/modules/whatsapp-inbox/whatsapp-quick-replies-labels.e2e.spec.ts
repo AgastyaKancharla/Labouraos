@@ -145,8 +145,14 @@ describe('WhatsApp quick replies and chat labels (owner, 18 Dec 2026)', () => {
         expect(r.active).toBe(true);
       }
       // No amount but the ₹499 of the Master Guide in the starter texts.
-      const amounts = res.body.rows.flatMap((r: { text: string }) => r.text.match(/₹\s*\d+/g) ?? []);
+      const starters = res.body.rows.filter((x: { shortcut: string }) => ['video', 'paid', 'vacancy', 'call', 'link', 'staff'].includes(x.shortcut));
+      const amounts = starters.flatMap((r: { text: string }) => r.text.match(/₹\s*\d+/g) ?? []);
       expect(new Set(amounts)).toEqual(new Set(['₹499']));
+      // Owner, 22 Dec 2026: the process for a business and a job seeker, and the business fee as in the signed agreement.
+      const textOf = (shortcut: string) => (res.body.rows as Array<{ shortcut: string; text: string }>).find((r) => r.shortcut === shortcut)?.text ?? '';
+      expect(textOf('bizprocess')).toMatch(/Laboura ID[\s\S]*vacancy[\s\S]*agreement[\s\S]*payment/);
+      expect(textOf('jobprocess')).toMatch(/Laboura ID[\s\S]*consent link[\s\S]*payment link/);
+      for (const part of ['first person is ₹499', 'no replacement or refund', 'within 15 days', "15% of the first month's salary", '60-day guarantee', '2 free replacements']) expect(textOf('fees')).toContain(part);
     });
 
     it('only the CEO and the Manager manage them: every other role is refused (403) and nothing is written', async () => {
@@ -350,6 +356,24 @@ describe('WhatsApp quick replies and chat labels (owner, 18 Dec 2026)', () => {
       expect(paged).toEqual(ceoPaid.body.rows.map((r: { id: string }) => r.id));
 
       await api().get('/whatsapp/conversations').query({ label: 'vip' }).set('Authorization', bearer(agentA)).expect(400);
+    });
+
+    it('22 Dec 2026: a business chat carries its vacancies that are not closed, with the pay; another chat carries none', async () => {
+      const id = await makeChat(agentA);
+      expect((await api().get(`/whatsapp/conversations/${id}`).set('Authorization', bearer(agentA)).expect(200)).body.vacancies).toBeNull();
+      const business = await prisma.business.create({ data: { code: `BZ-V${short}${Date.now() % 1000}`, name: 'Vacancy Cafe', phone: `+9166${short}99`, locality: 'JP Nagar', city: 'Bengaluru' } });
+      try {
+        const make = (n: number, status: string) => prisma.vacancy.create({ data: { code: `VC-V${short}${n}${Date.now() % 1000}`, businessId: business.id, tradeSkill: `Cook ${n}`, headcount: n, salaryMinPaise: 2500000, salaryMaxPaise: 3500000, salaryPeriod: 'monthly', status } });
+        await make(1, 'open');
+        await make(2, 'closed');
+        await prisma.whatsAppConversation.update({ where: { id }, data: { subjectType: 'business', subjectId: business.id } });
+        const res = await api().get(`/whatsapp/conversations/${id}`).set('Authorization', bearer(agentA)).expect(200);
+        expect(res.body.vacancies).toEqual([expect.objectContaining({ tradeSkill: 'Cook 1', headcount: 1, salaryMinPaise: 2500000, salaryMaxPaise: 3500000, salaryPeriod: 'monthly', status: 'open' })]);
+      } finally {
+        await prisma.whatsAppConversation.update({ where: { id }, data: { subjectType: null, subjectId: null } });
+        await prisma.vacancy.deleteMany({ where: { businessId: business.id } });
+        await prisma.business.delete({ where: { id: business.id } });
+      }
     });
 
     it('the chat shows its labels and who may change them', async () => {

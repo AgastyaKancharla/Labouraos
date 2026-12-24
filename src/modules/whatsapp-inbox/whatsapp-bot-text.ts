@@ -166,6 +166,11 @@ export const BOT_WORDS = {
     kn: 'ಕ್ಷಮಿಸಿ, ಅರ್ಥ ಆಗಲಿಲ್ಲ. ಯಾವಾಗಿಂದ ಕೆಲಸಕ್ಕೆ ಬರಬಹುದು?',
     en: 'Sorry, we did not understand. When can you start?',
   },
+  /** The one details message (owner, 22 Dec 2026): this line, then the numbered items still needed. */
+  sendTogether: {
+    kn: 'ದಯವಿಟ್ಟು ಇವೆಲ್ಲಾ ಒಂದೇ ಮೆಸೇಜ್‌ನಲ್ಲಿ ಕಳಿಸಿ:',
+    en: 'Please send these in one message:',
+  },
   /** The end for a job seeker (and for someone who never said job or staff). */
   thanksJob: (firstName: string | null, officeOpen: boolean): Words =>
     lines(hello(firstName), officeOpen ? WE_WILL_CALL : WE_ARE_CLOSED, KEEP_MESSAGING),
@@ -210,12 +215,52 @@ export const BOT_WORDS = {
     kn: 'ನಮಸ್ಕಾರ, ನಿಮ್ಮ ಉತ್ತರಕ್ಕೆ ಕಾಯ್ತಾ ಇದ್ದೀವಿ.',
     en: 'Hello, we are waiting for your answer.',
   },
+  /** The nudge of the one details message: this line, then only the items still missing. */
+  nudgeMissing: {
+    kn: 'ಇವಿಷ್ಟು ವಿವರ ಇನ್ನೂ ಬೇಕು. ಒಂದೇ ಮೆಸೇಜ್‌ನಲ್ಲಿ ಕಳಿಸಿ:',
+    en: 'We still need these. Please send them in one message:',
+  },
   /** Only when the provider cannot send buttons: the numbered choices go as text, then this line. */
   replyWithNumber: (numbers: string): Words => ({
     kn: `ಉತ್ತರಕ್ಕೆ ನಂಬರ್ ಕಳಿಸಿ: ${numbers}`,
     en: `Reply ${numbers}`,
   }),
 } as const;
+
+/** The items of the one details message, by the field each one fills. The order is chosen in whatsapp-bot.ts. */
+export const BOT_ITEMS = {
+  job: {
+    name: { kn: 'ನಿಮ್ಮ ಹೆಸರು', en: 'Name' },
+    work: { kn: 'ಯಾವ ಕೆಲಸ ಬೇಕು', en: 'Which work you want' },
+    age: { kn: 'ವಯಸ್ಸು', en: 'Age' },
+    stayArea: { kn: 'ನೀವು ಇರೋ ಏರಿಯಾ', en: 'Area you stay in' },
+    workArea: { kn: 'ಕೆಲಸ ಮಾಡೋಕೆ ಇಷ್ಟ ಇರೋ ಏರಿಯಾ', en: 'Area you want to work in' },
+    start: { kn: 'ಯಾವಾಗಿಂದ ಕೆಲಸಕ್ಕೆ ಬರಬಹುದು', en: 'When you can start' },
+  },
+  staff: {
+    businessName: { kn: 'ಬಿಸಿನೆಸ್ / ಅಂಗಡಿ ಹೆಸರು', en: 'Business name' },
+    staffNeeded: { kn: 'ಯಾವ ಸ್ಟಾಫ್ ಬೇಕು, ಎಷ್ಟು ಜನ', en: 'Which staff and how many' },
+    area: { kn: 'ಬಿಸಿನೆಸ್ ಇರೋ ಏರಿಯಾ', en: 'Area of the business' },
+    name: { kn: 'ನಿಮ್ಮ ಹೆಸರು', en: 'Your name' },
+  },
+} as const satisfies Record<string, Record<string, Words>>;
+
+/** A heading (one or two messages' worth of words) and a numbered list under it, each language keeping its own. */
+export function numberedList(heading: Words, items: readonly Words[]): Words {
+  const list = (l: BotLanguage) => items.map((item, i) => `${i + 1}. ${item[l]}`).join('\n');
+  return { kn: `${heading.kn}\n${list('kn')}`, en: `${heading.en}\n${list('en')}` };
+}
+
+/** The opening lines say "a few quick questions": true when the bot asks one by one, wrong above the one list. */
+const FEW_QUESTIONS: Words = { kn: ' ಕೆಲವು ಚಿಕ್ಕ ಪ್ರಶ್ನೆ ಕೇಳ್ತೀವಿ.', en: ' A few quick questions.' };
+
+/** The opening line over the one list, with an empty line between them (owner, 22 Dec 2026: clean, spaced messages). */
+export function stackWords(first: Words, second: Words): Words {
+  return {
+    kn: `${first.kn.replace(FEW_QUESTIONS.kn, '')}\n\n${second.kn}`,
+    en: `${first.en.replace(FEW_QUESTIONS.en, '')}\n\n${second.en}`,
+  };
+}
 
 export const BOT_BUTTONS = {
   /** The welcome's two buttons. */

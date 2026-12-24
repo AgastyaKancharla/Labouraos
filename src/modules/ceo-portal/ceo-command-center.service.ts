@@ -1,6 +1,7 @@
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
 import { averageDaysToFill } from './days-to-fill';
+import { loadTradeResolver } from '../trade/related-trades';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -245,6 +246,7 @@ export class CeoCommandCenterService {
     const policy = await this.pricing.current();
     const today = { gte: istStartOfDay(istDayKey(now)), lte: now };
     const sixWeeksAgo = weeks[0].from;
+    const trades = await loadTradeResolver(this.prisma);
     const [receivedRows, refunds, joined, poolTrades, openVac, calls, fieldVacancies, activity] = await Promise.all([
       this.prisma.payment.findMany({
         where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, OR: [{ confirmedAt: { gte: sixWeeksAgo, lte: range.to } }, { confirmedAt: null, paidAt: { gte: sixWeeksAgo, lte: range.to } }] },
@@ -252,7 +254,7 @@ export class CeoCommandCenterService {
       }),
       this.prisma.payment.findMany({ where: { type: 'refund', status: { in: RECEIVED_STATUSES }, paidAt: { gte: sixWeeksAgo, lte: range.to } }, select: { amount: true, paidAt: true } }),
       this.prisma.placement.findMany({ where: { joinedDate: { gte: sixWeeksAgo, lte: range.to } }, select: { joinedDate: true } }),
-      this.businesses.poolByTrade(),
+      this.businesses.poolByTrade(trades),
       this.prisma.vacancy.findMany({ where: { status: 'open' }, select: { tradeSkill: true, headcount: true, locality: true, business: { select: { locality: true } } } }),
       this.prisma.callRecord.findMany({ where: { createdAt: today, staff: { role: 'call_agent' } }, select: { answered: true, staffId: true, staff: { select: { name: true } } } }),
       this.prisma.vacancy.findMany({
@@ -274,14 +276,14 @@ export class CeoCommandCenterService {
 
     const openByTrade = new Map<string, { trade: string; open: number }>();
     for (const v of openVac) {
-      const key = v.tradeSkill.toLowerCase();
-      const entry = openByTrade.get(key) ?? { trade: v.tradeSkill, open: 0 };
+      const key = trades.key(v.tradeSkill);
+      const entry = openByTrade.get(key) ?? { trade: trades.resolve(v.tradeSkill), open: 0 };
       entry.open += v.headcount;
       openByTrade.set(key, entry);
     }
     const tradeKeys = new Set([...poolTrades.keys(), ...openByTrade.keys()]);
     const supplyDemand = [...tradeKeys]
-      .map((k) => ({ trade: openByTrade.get(k)?.trade ?? k.replace(/\b\w/g, (c) => c.toUpperCase()), pool: poolTrades.get(k) ?? 0, open: openByTrade.get(k)?.open ?? 0 }))
+      .map((k) => ({ trade: openByTrade.get(k)?.trade ?? (trades.resolve(k) === k ? k.replace(/\b\w/g, (c) => c.toUpperCase()) : trades.resolve(k)), pool: poolTrades.get(k) ?? 0, open: openByTrade.get(k)?.open ?? 0 }))
       .sort((a, b) => b.pool + b.open - (a.pool + a.open))
       .slice(0, 6);
     const short = supplyDemand.filter((t) => t.open > 0 && t.pool < t.open * 2).map((t) => t.trade);
@@ -344,6 +346,7 @@ export class CeoCommandCenterService {
     const policy = await this.pricing.current();
     const r = { gte: range.from, lte: range.to };
     const months = monthBuckets(range.to, 5);
+    const trades = await loadTradeResolver(this.prisma);
     const [totals, before, staffCount, filledInRange, closedInRange, funnel, reached60, still60, monthly, sources, placementsInRange, poolTrades, openVac] =
       await Promise.all([
         this.money.totals(range),
@@ -358,7 +361,7 @@ export class CeoCommandCenterService {
         Promise.all(months.map((m) => this.money.totals({ from: m.from, to: m.to }).then((t) => ({ month: m.month, netPaise: t.netPaise })))),
         this.prisma.jobSeeker.findMany({ where: { createdAt: r }, select: { heardFrom: true, paymentReceivedAt: true, placements: { select: { placementFee: true, paidAt: true } } } }),
         this.prisma.placement.findMany({ where: { paidAt: r }, select: { placementFee: true, business: { select: { locality: true } } } }),
-        this.businesses.poolByTrade(),
+        this.businesses.poolByTrade(trades),
         this.prisma.vacancy.findMany({ where: { status: 'open' }, select: { tradeSkill: true, headcount: true } }),
       ]);
     const sourceMap = new Map<string, { source: string; registered: number; paid: number; placed: number; revenuePaise: number }>();
@@ -381,9 +384,9 @@ export class CeoCommandCenterService {
       areaMap.set(area, entry);
     }
     const openByTrade = new Map<string, number>();
-    for (const v of openVac) openByTrade.set(v.tradeSkill, (openByTrade.get(v.tradeSkill) ?? 0) + v.headcount);
+    for (const v of openVac) openByTrade.set(trades.resolve(v.tradeSkill), (openByTrade.get(trades.resolve(v.tradeSkill)) ?? 0) + v.headcount);
     const tradesToRecruit = [...openByTrade.entries()]
-      .map(([trade, open]) => ({ trade, open, pool: poolTrades.get(trade.toLowerCase()) ?? 0 }))
+      .map(([trade, open]) => ({ trade, open, pool: poolTrades.get(trades.key(trade)) ?? 0 }))
       .sort((a, b) => b.open - b.pool - (a.open - a.pool))
       .slice(0, 5);
 

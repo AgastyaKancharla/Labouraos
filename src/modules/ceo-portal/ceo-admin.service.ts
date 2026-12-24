@@ -8,6 +8,7 @@ import { DAILY_JOB_PATTERNS } from '../../jobs/job-schedules';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 import { DateRange, PageRequest, Paged, contains, dateFilter, istDayKey, istStartOfDay, istStartOfMonth } from './ceo-common';
 import { JOB_CATALOG, jobAuditCode } from '../../jobs/job-catalog';
+import { clock12 } from '../../common/time/clock12';
 
 export type AuditType = 'money' | 'corrections' | 'policy' | 'logins' | 'records';
 
@@ -105,7 +106,7 @@ const NIGHTLY_RUN_NAMES: string[] = Object.keys(DAILY_JOB_PATTERNS).flatMap((key
 
 function cronTime(pattern: string): string {
   const [m, h] = pattern.split(' ');
-  return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
+  return clock12(Number(h), Number(m));
 }
 
 /**
@@ -439,7 +440,7 @@ export class CeoAdminService {
       intervals: [
         { key: 'interviewReply', label: 'Offer reply deadlines', every: 'Every minute', runPath: RUNNABLE.interviewReply },
         { key: 'notificationSweep', label: JOB_LABELS.notificationSweep, every: 'Every 5 minutes', runPath: RUNNABLE.notificationSweep },
-        { key: 'weeklyReport', label: JOB_LABELS.weeklyReport, every: 'Mondays at 09:00', runPath: RUNNABLE.weeklyReport },
+        { key: 'weeklyReport', label: JOB_LABELS.weeklyReport, every: 'Mondays at 9:00 AM', runPath: RUNNABLE.weeklyReport },
         { key: 'customerPush', label: JOB_LABELS.customerPush, every: 'Every minute', runPath: RUNNABLE.customerPush },
       ],
     };

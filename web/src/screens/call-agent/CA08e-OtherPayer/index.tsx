@@ -1,4 +1,5 @@
 import { SendLinkButtons, sentResultKey, type SendChannel } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,8 @@ export default function OtherPayer() {
   const first = s?.name.split(/\s+/)[0] ?? '';
   const minutes = s?.paymentOnlyLinkMinutes ?? 15;
   // Rev 211: Consent → Selfie → Payment → ID check — someone else can pay once consent and selfie are done.
-  const reached = s ? [s.steps.consent, s.steps.selfie].every((step) => step.state === 'done') : true;
+  // Owner, 21 Dec 2026: on a consent-only link the selfie is not asked, so consent alone is enough.
+  const reached = s ? [s.steps.consent, ...(s.selfieIdRequired === false ? [] : [s.steps.selfie])].every((step) => step.state === 'done') : true;
 
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the toast says which carried it.
   const send = (channel: SendChannel) =>
@@ -74,6 +76,7 @@ export default function OtherPayer() {
       )}
       <div className="reg-actions">
         <SendLinkButtons label={t('reg.payer.send')} run={send} onSent={afterSend} disabled={!s || !reached || !isValidMobile(mobile)} />
+        <CopyLinkButton copyPath={`/job-seekers/${s?.id ?? ''}/payment-only-link/copy`} copyBody={{ phone: mobile, ...(relation ? { relation } : {}) }} disabled={!s || !reached || !isValidMobile(mobile)} testId="payer-copy-link" />
         <Button onClick={() => setPreview(true)}>{t('reg.payer.see')}</Button>
         <ButtonLink to={to('CA08c-InProgress', { id })}>{t('common.cancel')}</ButtonLink>
       </div>

@@ -45,7 +45,7 @@ export const TARGET_METRICS = [
 export type TargetMetric = (typeof TARGET_METRICS)[number];
 
 export const TARGET_METRIC_LABEL: Record<TargetMetric, string> = {
-  candidatesActivated: 'Paid the ₹499 fee',
+  candidatesActivated: 'Paid the fee (Rs 99 now + Rs 400 later)',
   vacanciesCaptured: 'Vacancies added',
   placementsClosed: 'People placed',
   replacementsInside15Days: 'Replacements in 15 days',

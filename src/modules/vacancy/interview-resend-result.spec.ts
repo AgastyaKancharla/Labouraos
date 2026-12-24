@@ -142,6 +142,9 @@ describe('Resend the result link to the owner', () => {
     // resend result link: another agent's business is refused (403)
     const error = await errorOf(service.resendOwnerResultLink('iv-1', { id: 'someone-else', role: 'field_agent' }));
     expect(error.getStatus()).toBe(403);
+    // copy result link: another agent's business is refused (403), nothing is sent
+    const copyError = await errorOf(service.copyOwnerResultLink('iv-1', { id: 'someone-else', role: 'field_agent' }));
+    expect(copyError.getStatus()).toBe(403);
   });
 
   it("a Team Lead only for his own team's interview; a Manager only inside his tree; Finance never", async () => {

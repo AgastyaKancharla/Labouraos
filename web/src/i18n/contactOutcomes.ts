@@ -57,7 +57,7 @@ export const contactOutcomesEn = {
   'co.leads.registered': 'Registered',
   'co.leads.linkOpened': 'Link opened',
   'co.leads.done': 'Registration done',
-  'co.leads.paid': 'Paid ₹499',
+  'co.leads.paid': 'Paid (Rs 99 now + Rs 400 later)',
   'co.leads.home': 'Your leads today',
   'co.leads.homeOpen': 'Open Leads today',
   'co.leads.who': 'Who',
@@ -76,5 +76,8 @@ export const contactOutcomesEn = {
   'co.chips.label': 'Outcome of this chat',
   'co.chips.saved': 'Outcome saved. The chat stays open.',
   'co.chips.set': 'Outcome saved: {label}',
+  'co.chips.change': 'Change',
+  'co.chips.keep': 'Keep it',
+  'co.chips.changed': 'Outcome changed.',
   'screen.CO-LeadsToday': 'Leads today',
 } as const;

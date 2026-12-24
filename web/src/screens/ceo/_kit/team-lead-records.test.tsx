@@ -43,7 +43,8 @@ describe('Team Lead portal: pipeline lists with My team / Not assigned and Assig
     expect(within(tabs).getByRole('tab', { name: 'My team' })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(api.calls('GET /team-lead/job-seekers')[0].query.get('section')).toBe('team'));
     expect(api.calls('GET /ceo/job-seekers')).toHaveLength(0);
-    expect(screen.queryByRole('link', { name: '+ Register job seeker' })).toBeNull();
+    // 21 Dec 2026: the Team Lead registers for an agent too ("Who will handle this?").
+    expect(screen.getByRole('link', { name: '+ Register job seeker' })).toBeInTheDocument();
 
     await userEvent.click(within(tabs).getByRole('tab', { name: 'Not assigned' }));
     expect(await screen.findByText('Manju Gowda')).toBeInTheDocument();
@@ -92,13 +93,13 @@ describe('Team Lead portal: pipeline lists with My team / Not assigned and Assig
     expect(await screen.findByRole('button', { name: 'Assign Manju Gowda' })).toBeInTheDocument();
   });
 
-  it('the CEO list has no sections and no Assign', async () => {
+  it('the CEO list has no sections, but has an Assign button on every row (21 Dec 2026)', async () => {
     signInAs('ceo');
     const api = mockApi({ 'GET /ceo/job-seekers': { rows: [seekerRow], total: 1, page: 1, pageSize: 25, trades: [], summary }, 'POST /app-signups/labels': {} });
     renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
     expect(await screen.findByText('Manju Gowda')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Not assigned' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Assign/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Assign Manju Gowda' })).toBeInTheDocument();
     expect(api.calls('GET /ceo/job-seekers')[0].query.get('section')).toBeNull();
   });
 });
@@ -183,7 +184,8 @@ describe('Profiles: Assign and real photos', () => {
     // A clean initials placeholder when the photo is no longer kept (rev 198).
     const gone = await screen.findByRole('img', { name: 'Live selfie of Manju Gowda: Photo no longer kept' });
     expect(gone).toHaveTextContent('MG');
-    expect(screen.queryByTestId('assignment')).toBeNull();
+    // 21 Dec 2026: the CEO has no section line, only the Assign button.
+    expect(screen.getByRole('button', { name: 'Assign Manju Gowda' })).toBeInTheDocument();
   });
 
   it('C-Business shows each visit\'s name-board photo and selfie with alt text', async () => {

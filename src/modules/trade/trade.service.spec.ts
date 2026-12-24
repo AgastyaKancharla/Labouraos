@@ -10,7 +10,7 @@ describe('TradeService', () => {
     const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-1' });
     const upsert = jest.fn().mockResolvedValue({});
     const tx = {
-      trade: { findUnique: jest.fn().mockResolvedValue(null) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findUnique: jest.fn().mockResolvedValue(null) },
       vacancy: { findUnique: jest.fn().mockResolvedValue(null) },
       tradeSuggestion: { upsert: upsertSuggestion },
@@ -35,7 +35,7 @@ describe('TradeService', () => {
     const createTrade = jest.fn().mockResolvedValue(created);
     const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-9' });
     const tx = {
-      trade: { findUnique: jest.fn().mockResolvedValue(null), create: createTrade },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null), create: createTrade },
       jobSeeker: { findUnique: jest.fn().mockResolvedValue({ minSalary: 80000, maxSalary: 100000, salaryPeriod: 'daily' }), findMany: jest.fn().mockResolvedValue([]) },
       tradeSuggestion: { upsert: upsertSuggestion },
       tradeSuggestionSubject: { upsert: jest.fn().mockResolvedValue({}) },
@@ -78,7 +78,7 @@ describe('TradeService', () => {
     const result = await service.mapSuggestion('suggestion-1', 'trade-1', 'manager-1');
 
     expect(updateManySeekers).toHaveBeenCalledWith({
-      where: { trade: { equals: 'Special Cook', mode: 'insensitive' } }, data: { trade: 'Cook' },
+      where: { trade: { equals: 'Special Cook', mode: 'insensitive' } }, data: { trade: 'Cook', typedAs: 'Special Cook' },
     });
     expect(updateManyVacancies).toHaveBeenCalledWith({
       where: { tradeSkill: { equals: 'Special Cook', mode: 'insensitive' } }, data: { tradeSkill: 'Cook' },
@@ -143,5 +143,41 @@ describe('TradeService', () => {
     expect(electrician).toMatchObject({ hintMinPaise: 2100000, hintMaxPaise: 3200000, salaryMinPaise: 2100000, salaryMaxPaise: 3200000, legalMinimumPaise: 2828500 });
     // A whole market range under the legal minimum still shows the market range (owner, 21 Dec 2026).
     expect(helper).toMatchObject({ hintMinPaise: 1200000, hintMaxPaise: 1400000, salaryMinPaise: 1200000, salaryMaxPaise: 1400000 });
+  });
+
+  it('owner, 23 Dec 2026: merging keeps one name, keeps the old names as search names and keeps the typed words', async () => {
+    const from = { id: 'a', name: 'Security', alsoCalled: ['watchman'], active: true };
+    const into = { id: 'b', name: 'Security guard', alsoCalled: ['guard'], active: true, salaryMaxPaise: 2400000 };
+    const rows = [
+      { id: 'r1', jobSeekerId: 's1', trade: 'Security', yearsExperience: 1, isPrimary: true, typedAs: null },
+      { id: 'r2', jobSeekerId: 's2', trade: 'Security', yearsExperience: 4, isPrimary: false, typedAs: null },
+    ];
+    const rowUpdate = jest.fn().mockResolvedValue({});
+    const rowDelete = jest.fn().mockResolvedValue({});
+    const tradeUpdate = jest.fn().mockImplementation(({ where, data }) => Promise.resolve({ ...(where.id === 'b' ? into : from), ...data }));
+    const tx = {
+      jobSeekerTrade: {
+        findMany: jest.fn().mockResolvedValue(rows),
+        findFirst: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'twin', yearsExperience: 2, isPrimary: true, typedAs: null }),
+        update: rowUpdate,
+        delete: rowDelete,
+      },
+      vacancy: { updateMany: jest.fn().mockResolvedValue({ count: 3 }) },
+      trade: { update: tradeUpdate },
+      jobSeeker: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const prisma = {
+      trade: { findUnique: jest.fn().mockImplementation(({ where }) => Promise.resolve(where.id === 'a' ? from : into)) },
+      $transaction: jest.fn().mockImplementation((fn) => fn(tx)),
+    } as unknown as PrismaService;
+    const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
+    const out = await new TradeService(prisma, audit, pricing).mergeTrades('a', 'b', 'ceo-1');
+    expect(rowUpdate).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { trade: 'Security guard', typedAs: 'Security' } });
+    expect(rowUpdate).toHaveBeenCalledWith({ where: { id: 'twin' }, data: { yearsExperience: 4, isPrimary: true, typedAs: 'Security' } });
+    expect(rowDelete).toHaveBeenCalledWith({ where: { id: 'r2' } });
+    expect(tradeUpdate).toHaveBeenCalledWith({ where: { id: 'b' }, data: { alsoCalled: ['guard', 'security', 'watchman'] } });
+    expect(tradeUpdate).toHaveBeenCalledWith({ where: { id: 'a' }, data: { active: false } });
+    expect(out.vacanciesMoved).toBe(3);
+    await expect(new TradeService(prisma, audit, pricing).mergeTrades('a', 'a', 'x')).rejects.toThrow('different');
   });
 });

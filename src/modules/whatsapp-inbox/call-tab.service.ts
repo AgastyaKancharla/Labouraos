@@ -1,4 +1,6 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { AuditService } from '../../common/audit/audit.service';
 import { callsBlocked } from '../call/contact-block';
 import { ConsentService } from '../consent/consent.service';
@@ -14,6 +16,11 @@ import { LeadCallActor, LeadCallService } from './lead-call.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { shownNumber } from '../../common/phone/shown-number';
 import { pendingOutcomeCalls } from '../contact-outcome/pending-outcome';
+
+/** Dialled/received calls kept in the list (last 14 days); the filter chips say "80+" when this is reached. */
+export const RECENT_CALLS_CAP = 80;
+/** People per page of missed calls. */
+export const MISSED_PAGE = 50;
 
 /** The 10 digits of a stored calling phone (same rule as the TELECMI_AGENTS map). */
 const tenDigits = (phone: string): string => phone.replace(/\D/g, '').slice(-10);
@@ -55,7 +62,7 @@ export class CallTabService {
     let entityCode: string;
     if (subjectType === 'job_seeker') {
       const seeker = await this.prisma.jobSeeker.findFirst({
-        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null },
+        where: { OR: [{ id: subjectId }, { code: subjectId }], anonymisedAt: null, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, phone: true },
       });
       if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -117,9 +124,10 @@ export class CallTabService {
    * A person on a record comes back with the name; any other number comes back as its last 4 digits only. The full number
    * never leaves the server: "Call again" and "Register" go through the routes below, which look it up here.
    */
-  async recent(actor: LeadCallActor) {
+  async recent(actor: LeadCallActor, opts: { withMissed?: boolean } = {}) {
+    const withMissed = opts.withMissed !== false;
     const since = new Date(this.clock.now().getTime() - 14 * 24 * 60 * 60_000);
-    const [rows, missed] = await Promise.all([
+    const [rows, missedPage] = await Promise.all([
       this.prisma.callRecord.findMany({
         where: {
           staffId: actor.id,
@@ -129,19 +137,14 @@ export class CallTabService {
           OR: [{ direction: { not: 'inbound' } }, { direction: null }, { answered: true }],
         },
         orderBy: { createdAt: 'desc' },
-        take: 80,
+        take: RECENT_CALLS_CAP,
         select: {
           id: true, code: true, direction: true, providerStatus: true, answered: true, durationSec: true,
           startedAt: true, createdAt: true, subjectType: true, subjectId: true, agentOutcome: true,
           dialledPhoneEncrypted: true, dialledPhoneLast4: true, recordingStoragePath: true, recordingDeletedAt: true,
         },
       }),
-      this.prisma.callbackTask.findMany({
-        where: { assignedToStaffId: actor.id, createdAt: { gte: since } },
-        orderBy: { createdAt: 'desc' },
-        take: 80,
-        select: { id: true, phone: true, callerName: true, createdAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
-      }),
+      withMissed ? this.missedPeople(actor, 0, MISSED_PAGE) : Promise.resolve({ rows: [], total: 0, hasMore: false }),
     ]);
     // Owner, 21 Dec 2026: answered calls that still owe an outcome get an "Add outcome" button in the history, so an agent who
     // missed the outcome box can save it later (the same rule as the next-call block, so the button clears the block).
@@ -209,15 +212,43 @@ export class CallTabService {
         needsOutcome: owed.has(r.id),
       };
     }));
+    return [...calls, ...missedPage.rows]
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, RECENT_CALLS_CAP + MISSED_PAGE);
+  }
+
+  /**
+   * 23 Dec 2026: every open missed call handed to this person, ONE row per person (last 10 digits of the number), newest ring
+   * first, in pages. The Call page used to cut the whole list at 80 calls, hiding hundreds of people. `total` is the true
+   * number of people, for the filter chip. Own tasks only (`assignedToStaffId`); finished ones are not listed.
+   */
+  async missedPeople(actor: LeadCallActor, offset = 0, limit = MISSED_PAGE) {
+    const tasks = await this.prisma.callbackTask.findMany({
+      // 23 Dec 2026: a banned person's missed calls are not listed.
+      where: { assignedToStaffId: actor.id, status: { not: 'completed' }, ...(await notBannedCaller(this.prisma)) },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, phone: true, createdAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
+    });
+    const seen = new Set<string>();
+    const people = [];
+    for (const m of tasks) {
+      const key = tenDigits(m.phone) || m.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      people.push(m);
+    }
+    const start = Math.max(0, Math.floor(offset) || 0);
+    const size = Math.min(Math.max(1, Math.floor(limit) || MISSED_PAGE), 100);
+    const page = people.slice(start, start + size);
     const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();
-    const missedRows = [];
-    for (const m of missed) {
+    const rows = [];
+    for (const m of page) {
       if (!callers.has(m.phone)) callers.set(m.phone, await this.router.identify(m.phone));
       let caller: { type: string; id: string; code: string; name: string } | null = callers.get(m.phone) ?? null;
       // The same phone fields "Register" checks (phone and WhatsApp number), so a row is never offered Register for a known person.
       if (!caller && !m.jobSeeker) caller = await this.leadCalls.personOnNumber(m.phone);
       const name = caller?.name ?? m.jobSeeker?.name ?? null;
-      missedRows.push({
+      rows.push({
         id: m.id,
         kind: 'missed' as const,
         code: null as string | null,
@@ -238,9 +269,7 @@ export class CallTabService {
         hasRecording: false,
       });
     }
-    return [...calls, ...missedRows]
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-      .slice(0, 80);
+    return { rows, total: people.length, hasMore: start + size < people.length };
   }
 
   /** The call-log row's number, only for the person who owns the call (anyone else gets 404, as for a row that does not exist). */

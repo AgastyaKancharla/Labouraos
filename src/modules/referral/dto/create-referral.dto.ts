@@ -3,6 +3,8 @@ export interface CreateReferralDto {
   phone?: string;
   mobileNumber?: string;
   type: 'individual' | 'business';
+  /** Owner, 21 Dec 2026: required from the CEO, a Manager or a Team Lead (the agent who handles it); refused from an agent. */
+  forStaffId?: string;
   /** Required, except when a form opened from a call says `whatsappSameAsPhone`. */
   whatsappPhone?: string;
   /** NO_CODE_PROOF=on: a form opened from a call sends the server's 30-minute reference instead of `phone`. */

@@ -29,8 +29,11 @@ const IOS_SCHEME: Partial<Record<UpiApp, string>> = {
   paytm: 'paytmmp://pay',
 };
 
-/** Only the UPI fields of the request's link, in a fixed order (nothing else is passed on). */
-const FIELDS = ['pa', 'pn', 'am', 'tn', 'tr', 'cu'] as const;
+/**
+ * Only the UPI fields of the request's link, in a fixed order (nothing else is passed on). `ver`, `mode` and `mc` come with a
+ * merchant UPI ID (18 Dec 2026): without `mc` PhonePe refuses it ("The receiver is not accepting payments on this UPI ID").
+ */
+const FIELDS = ['ver', 'mode', 'pa', 'pn', 'am', 'tn', 'tr', 'cu', 'mc'] as const;
 
 /** The query of a upi://pay link ("pa=…&pn=…"), or null when it is not one. */
 export function upiQuery(upiUri: string): string | null {

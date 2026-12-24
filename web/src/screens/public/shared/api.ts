@@ -40,13 +40,21 @@ export interface RegistrationLocked {
   progress?: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
   /** false: the free registration link (owner, 20 Dec 2026) — three steps, no payment. Absent from older servers: true. */
   paymentOnLink?: boolean;
+  /** false: a consent-only call-centre link (owner, 21 Dec 2026): no selfie, no ID check. Absent from older servers: true. */
+  selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
+  /** 23 Dec 2026: set only on the Rs 99 payment link: the amount its payment step asks (the opening page names it). */
+  firstPaymentPaise?: number;
 }
 
 export interface RegistrationOpen {
   otpRequired: false;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
   pageGate?: PageGate;
+  /** 23 Dec 2026: true when this is the payment link an agent sent: the consent page says so in one line. */
+  paymentLink?: boolean;
   maskedPhone: string;
   language: PublicLanguage | null;
   firstName: string;
@@ -55,6 +63,8 @@ export interface RegistrationOpen {
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
   /** false: the free registration link (owner, 20 Dec 2026) — consent, selfie, ID check, no payment. */
   paymentOnLink?: boolean;
+  /** false: a consent-only call-centre link (owner, 21 Dec 2026): no selfie, no ID check. Absent from older servers: true. */
+  selfieIdRequired?: boolean;
   /** Consent, selfie and ID check are done (paid or not). */
   registered?: boolean;
   /** Consent items already given and not withdrawn: not asked again (17 Nov). */
@@ -105,6 +115,8 @@ export interface RegistrationTerms {
   termsAcceptedAt: string | null;
   /** The job seeker terms version shown with these numbers (rev 176). */
   termsVersion?: string;
+  /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
+  yourPayment?: { title: string; lines: string[] };
 }
 
 /** photo_expired: the photo of another ID card expired before a Team Lead checked it — take a new one (rev 169). */
@@ -474,6 +486,8 @@ export interface AgreementDetails {
   /** Business Hiring Agreement v1.1 (rev 176): "In short" and the full text. */
   agreementSummaryHtml?: string | null;
   agreementBodyHtml?: string | null;
+  /** Switch terms_two_part: the "Your plan" box of the plan this link was built for (absent while the switch is off). */
+  yourPlan?: { title: string; lines: string[] };
   version?: string;
   previousVersion?: string | null;
   ownerName: string | null;
@@ -482,7 +496,9 @@ export interface AgreementDetails {
   /** 1 Dec 2026: the ₹499 first hire (agreement 1.3 and later); null on earlier versions. */
   firstHire?: { feePaise: number; refundDays: number } | null;
   /** 25 Nov (rev 211–212): the owner's live photos taken so far; signing waits for both. */
-  ownerPhotos?: OwnerPhotoState;
+  /** null: a call-centre agreement link while the selfie/ID switch is off (owner, 21 Dec 2026): no owner photos before signing. */
+  ownerPhotos?: OwnerPhotoState | null;
+  ownerPhotosRequired?: boolean;
 }
 
 export type ShopPhotoKind = 'shop_board' | 'fssai_with_owner' | 'workspace';

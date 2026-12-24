@@ -1,3 +1,5 @@
+import { CALL_TAKING_QUEUES, takesInboundCalls } from '../staff/work-queue';
+import { isBanned } from '../../common/banned/not-banned';
 import { agentsWithPendingOutcome, withoutPendingOutcome } from '../contact-outcome/pending-outcome';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AttendanceClock } from '../attendance/attendance-clock';
@@ -9,6 +11,8 @@ import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isIndianMobile, nationalMobileDigits } from '../../common/phone/indian-mobile';
 import { fewestOpen, openItemCounts } from './call-agent-load';
 import { shownNumber } from '../../common/phone/shown-number';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
+import { phoneMatchWhere } from './phone-match';
 
 export type CallerType = 'job_seeker' | 'business' | 'referral';
 
@@ -19,6 +23,8 @@ export interface IdentifiedCaller {
   name: string;
   /** Who looks after this person: the agent assigned to him (else who registered him), or the business's account agent. */
   ownerStaffId: string | null;
+  /** 23 Dec 2026: a permanently banned job seeker. His missed calls and callbacks are never offered to an agent. */
+  banned?: boolean;
 }
 
 export interface InboundRouting {
@@ -72,15 +78,15 @@ export class InboundCallRouter {
     const digits = tenDigits(callerPhone);
     if (digits.length < 10) return null;
     const seeker = await this.prisma.jobSeeker.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
-      select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
+      select: { id: true, code: true, name: true, status: true, registeredByStaffId: true, assignedStaffId: true },
     });
     if (seeker) {
       // A Team Lead's Assign wins over who registered him (21 Nov fixes).
-      return { type: 'job_seeker', id: seeker.id, code: seeker.code, name: seeker.name, ownerStaffId: seeker.assignedStaffId ?? seeker.registeredByStaffId };
+      return { type: 'job_seeker', id: seeker.id, code: seeker.code, name: seeker.name, ownerStaffId: seeker.assignedStaffId ?? seeker.registeredByStaffId, banned: isBanned(seeker) };
     }
     const business = await this.prisma.business.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
       select: { id: true, code: true, name: true, accountAgentId: true, leadCreatedByStaffId: true },
     });
     if (business) {
@@ -93,11 +99,28 @@ export class InboundCallRouter {
       };
     }
     const referral = await this.prisma.referral.findFirst({
-      where: { phone: { endsWith: digits }, anonymisedAt: null },
+      where: { phone: phoneMatchWhere(callerPhone), anonymisedAt: null },
       select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
     });
     if (referral) {
       return { type: 'referral', id: referral.id, code: referral.code, name: referral.name, ownerStaffId: referral.assignedStaffId ?? referral.registeredByStaffId };
+    }
+    // Owner, 21 Dec 2026: a business's or job seeker's saved extra number (manager, partner, family) is that record too.
+    // Main phones win: an extra number is looked at only when no record has it as its own phone.
+    for (const owner of await extraNumberOwners(this.prisma, callerPhone)) {
+      if (owner.subjectType === 'job_seeker') {
+        const row = await this.prisma.jobSeeker.findFirst({
+          where: { id: owner.subjectId, anonymisedAt: null },
+          select: { id: true, code: true, name: true, status: true, registeredByStaffId: true, assignedStaffId: true },
+        });
+        if (row) return { type: 'job_seeker', id: row.id, code: row.code, name: row.name, ownerStaffId: row.assignedStaffId ?? row.registeredByStaffId, banned: isBanned(row) };
+      } else {
+        const row = await this.prisma.business.findFirst({
+          where: { id: owner.subjectId, anonymisedAt: null },
+          select: { id: true, code: true, name: true, accountAgentId: true, leadCreatedByStaffId: true },
+        });
+        if (row) return { type: 'business', id: row.id, code: row.code, name: row.name, ownerStaffId: row.accountAgentId ?? row.leadCreatedByStaffId };
+      }
     }
     return null;
   }
@@ -166,9 +189,11 @@ export class InboundCallRouter {
 
   private async availableCallAgent(staffId: string | null | undefined, callerDigits = ''): Promise<string | null> {
     if (!staffId) return null;
-    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true, isOwnerAccount: true } });
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { role: true, status: true, isOwnerAccount: true, workQueue: true } });
     // Owner, 18 Dec 2026: an owner account (no calling phone) is never rung by our routing.
     if (!staff || staff.status !== 'active' || staff.role !== 'call_agent' || staff.isOwnerAccount) return null;
+    // Work queues (21 Dec 2026): a Chats or Outbound person is never handed a call, even his own caller's.
+    if (!takesInboundCalls(staff.workQueue)) return null;
     if (!(await this.attendance.isAvailable(staffId))) return null;
     if (!(await this.inOwnShift(staffId))) return null;
     // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
@@ -182,7 +207,7 @@ export class InboundCallRouter {
    */
   private async freeCallAgentWithFewestItems(callerDigits = ''): Promise<string | null> {
     const agents = await this.prisma.staff.findMany({
-      where: { role: 'call_agent', status: 'active', isOwnerAccount: false },
+      where: { role: 'call_agent', status: 'active', isOwnerAccount: false, workQueue: { in: CALL_TAKING_QUEUES } },
       select: { id: true },
       orderBy: { code: 'asc' },
     });
@@ -231,7 +256,8 @@ export class InboundCallRouter {
     payload: Record<string, unknown>,
   ): Promise<InboundRouting> {
     const caller = await this.identify(callerPhone);
-    const staffId = await this.pickAgent(payload, caller, callerPhone);
+    // 23 Dec 2026: a banned person's call is handed to no agent and pops up nowhere (the task keeps his id so lists leave it out).
+    const staffId = caller?.banned ? null : await this.pickAgent(payload, caller, callerPhone);
     await this.prisma.callbackTask.updateMany({
       where: { id: callbackTaskId, assignedToStaffId: null },
       data: {

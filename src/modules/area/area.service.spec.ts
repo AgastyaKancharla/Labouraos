@@ -101,7 +101,8 @@ describe('AreaService', () => {
     const { service } = makeService(prisma);
     await service.manage();
     expect(prisma.business.groupBy.mock.calls[0][0].where).toEqual({ anonymisedAt: null });
-    expect(prisma.jobSeeker.groupBy.mock.calls[0][0].where).toEqual({ anonymisedAt: null });
+    // 23 Dec 2026: a banned person is in no area count either.
+    expect(prisma.jobSeeker.groupBy.mock.calls[0][0].where).toEqual({ anonymisedAt: null, status: { not: 'banned' } });
   });
 
   it('adds an area with a Bengaluru pincode and centre point, and logs it', async () => {

@@ -19,6 +19,7 @@ import { FileBackupJob } from './file-backup.job';
 import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
+import { InboxProjectJob } from './inbox-project.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
 import { QualitySummaryJob } from './quality-summary.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
@@ -127,6 +128,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     qualitySummary: QualitySummaryJob,
     hrRetention: HrRetentionJob,
     fileBackup: FileBackupJob,
+    inboxProject: InboxProjectJob,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly alerts?: AlertService,
   ) {
@@ -154,6 +156,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       // Run now follows HR_RETENTION_DRY_RUN like the scheduled run (counts only until it is set to 0).
       hrRetention: { schedule: () => hrRetention.schedule(), run: () => hrRetention.process() },
       fileBackup: { schedule: () => fileBackup.schedule(), run: () => fileBackup.process() },
+      inboxProject: { schedule: () => inboxProject.schedule(), run: () => inboxProject.process() },
     };
   }
 

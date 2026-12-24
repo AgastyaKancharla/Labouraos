@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -34,7 +35,7 @@ interface AgentRow {
   audits?: number;
 }
 interface CallCenter {
-  summary: { calls: number; connectPercent: number; missedToReturn: number; missedNotReturned?: number; missedReturned?: number; linesInUse: number; lineCapacity: number; averageTalkSeconds: number | null; agentsIdleNow: number };
+  summary: { calls: number; connectPercent: number; missedToReturn: number; missedNotReturned?: number; missedNotReturnedToday?: number; missedReturned?: number; linesInUse: number; lineCapacity: number; averageTalkSeconds: number | null; agentsIdleNow: number };
   rows: AgentRow[];
   missed: { id: string; at: string; phone: string; callerName: string | null; jobSeeker: { id: string; code: string; name: string } | null; status: string; assignedTo: { id: string; name: string } | null; assignedAt?: string | null; firstAttemptAt?: string | null; completedAt?: string | null }[];
   recordings: { id: string; code: string; at: string; purpose: string | null; direction: string | null; durationSec: number | null; agent: { id: string; name: string } | null; audits?: { score: number; criticalFail: boolean; byMe: boolean }[] }[];
@@ -49,7 +50,15 @@ export default function CallCenterScreen() {
   const to = useScreenPath();
   const now = useNow();
   const [period, setPeriod] = useState<Period>(() => periodFor('today', now));
-  const [tab, setTab] = useState<'missed' | 'recordings' | 'followups' | 'stuck'>('missed');
+  type ListTab = 'missed' | 'recordings' | 'followups' | 'stuck';
+  // 23 Dec 2026: the regrouped CEO menu opens a list by address (?tab=recordings); with no ?tab the page opens as before.
+  const [params] = useSearchParams();
+  const asked = params.get('tab');
+  const askedTab = (['missed', 'recordings', 'followups', 'stuck'] as const).find((k) => k === asked);
+  const [tab, setTab] = useState<ListTab>(askedTab ?? 'missed');
+  useEffect(() => {
+    if (askedTab) setTab(askedTab);
+  }, [askedTab]);
   const [scoring, setScoring] = useState<string | null>(null);
   const range = periodToUtcRange(period);
   const cc = useQuery({ queryKey: ['ceo', 'call-center', range], queryFn: () => api.get<CallCenter>('/ceo/call-center', { query: range }), refetchInterval: 15_000 });
@@ -87,7 +96,8 @@ export default function CallCenterScreen() {
       <StatGrid>
         <StatTile label={today ? 'Calls today' : 'Calls'} value={s?.calls ?? '—'} tone="navy" loading={cc.isPending} />
         <StatTile label="Connect rate" value={s ? `${s.connectPercent}%` : '—'} tone="cyan" loading={cc.isPending} />
-        <StatTile label="Numbers not called back" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} />
+        <StatTile label="Not called back, all days" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} />
+        <StatTile label="Not called back, today" value={s?.missedNotReturnedToday ?? '—'} tone="gold" loading={cc.isPending} />
         <StatTile label="Lines in use" value={s ? `${s.linesInUse} / ${s.lineCapacity}` : '—'} tone="navy" loading={cc.isPending} />
         <StatTile label="Average talk time" value={s ? ms(s.averageTalkSeconds) : '—'} tone="good" loading={cc.isPending} />
         <StatTile label="Agent idle now" value={s?.agentsIdleNow ?? '—'} tone="red" loading={cc.isPending} to={to('C-Att-Live')} />

@@ -25,7 +25,9 @@ export type BadgeSource =
   | 'expenses-to-approve'
   | 'whatsapp-waiting'
   | 'app-chat-unread'
-  | 'my-quality-new';
+  | 'my-quality-new'
+  // Team Lead redesign (owner, 21 Dec 2026): everything waiting for the Team Lead's decision, added up.
+  | 'tl-approvals';
 
 export interface NavItemDef {
   /** Design id of the screen the item opens (a ScreenDef id in the same portal). */
@@ -50,6 +52,12 @@ export interface NavSectionDef {
 export interface SidebarConfig {
   subtitle: MessageKey;
   sections: NavSectionDef[];
+  /** Small links above the signed-in person's name (their own pages: My quality, Playbook, attendance, payslip). */
+  personal?: Array<{ screen: string; label: MessageKey }>;
+  /** Phone only: the items of the bottom bar (the last button, "More", opens the full menu). */
+  bottomBar?: Array<{ screen: string; label: MessageKey; icon: NavIconName; badge?: BadgeSource }>;
+  /** The CEO's regrouped menu: which item (a screen id) lights for this address, so one page never lights two items. */
+  resolveActive?: (pathname: string) => string | null;
 }
 
 export interface ScreenDef {
@@ -60,4 +68,9 @@ export interface ScreenDef {
   title: MessageKey;
   /** Other designs of the same screen in other states. */
   variants?: readonly string[];
+  /**
+   * The page moved: this address now opens another screen (optionally on one of its tabs), keeping the query string,
+   * so old bookmarks, bell links and `screenPath(…)` links still work (Team Lead redesign, 21 Dec 2026).
+   */
+  redirectTo?: { screen: string; tab?: string };
 }

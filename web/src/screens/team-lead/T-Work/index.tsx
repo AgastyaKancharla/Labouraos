@@ -66,7 +66,13 @@ interface Shortage {
   title: string;
 }
 
-export default function TeamLeadWork() {
+/**
+ * `show` (Team Lead redesign, 21 Dec 2026): 'office' = everything but the field jobs (Team › Open work); 'field' =
+ * shortage tasks and "Move a business" (Field). With no `show` it is the whole page as before.
+ */
+export default function TeamLeadWork({ show = 'all' }: { show?: 'all' | 'office' | 'field' } = {}) {
+  const office = show !== 'field';
+  const field = show !== 'office';
   const to = useScreenPath();
   const now = useNow();
   const team = useTeam();
@@ -84,7 +90,7 @@ export default function TeamLeadWork() {
       header: 'Who',
       cell: (r) =>
         r.subject.code ? (
-          <Link to={to(r.subject.type === 'business' ? 'C-Business' : 'C-JobSeeker', { id: r.subject.id })}>
+          <Link to={to(r.subject.type === 'business' ? 'PP-Business' : 'PP-Person', { id: r.subject.id })}>
             {r.subject.code} · {r.subject.name}
           </Link>
         ) : (
@@ -111,13 +117,13 @@ export default function TeamLeadWork() {
 
   const refundColumns: Column<Refund['rows'][number]>[] = [
     // 18 Dec 2026: each job seeker opens his profile (before, plain text).
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.id })}>{r.code} · {firstName(r.name)}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('PP-Person', { id: r.id })}>{r.code} · {firstName(r.name)}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
     { key: 'due', header: 'Refund due in', cell: (r) => <StatusPill tone={r.daysLeft <= 5 ? 'danger' : r.daysLeft <= 10 ? 'warn' : 'info'}>{r.daysLeft} day{r.daysLeft === 1 ? '' : 's'}</StatusPill>, sortValue: (r) => r.daysLeft },
     { key: 'agent', header: 'Agent', cell: (r) => r.agent?.name ?? '—' },
     { key: 'act', header: '', cell: (r) => (r.agent ? <Remind staffId={r.agent.id} jobSeekerId={r.id} name={r.agent.name} /> : null) },
   ];
   const n2Columns: Column<N2['rows'][number]>[] = [
-    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('C-JobSeeker', { id: r.jobSeekerId })}>{r.code} · {r.firstName}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
+    { key: 'js', header: 'Job seeker', cell: (r) => <div><div className="tl-strong"><Link to={to('PP-Person', { id: r.jobSeekerId })}>{r.code} · {r.firstName}</Link></div><div className="tl-sub">{r.trade ?? ''}</div></div> },
     // 18 Dec 2026: the days count from the start of his 30 days (paid and ID checked), not from the payment.
     { key: 'days', header: 'Days into the 30', cell: (r) => `${r.daysSincePaid} days`, sortValue: (r) => r.daysSincePaid },
     { key: 'left', header: 'Guarantee left', cell: (r) => `${r.daysLeftOnGuarantee} days` },
@@ -136,6 +142,7 @@ export default function TeamLeadWork() {
   return (
     <div className="lb-page">
       <TopBar showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Work list" subtitle="What is stuck or due today in your team's work." />
+      {office && (<>
       <StatGrid>
         {/* 5 Dec (S-8): the same list as the "Stuck registrations" card below (job seekers, businesses, partners). */}
         <StatTile
@@ -180,7 +187,8 @@ export default function TeamLeadWork() {
       <Card title="No interview 10+ days into the 30 days" flush>
         <DataTable columns={n2Columns} rows={n2.data?.rows} rowKey={(r) => r.jobSeekerId} caption="Job seekers with no interview booked 10 or more days after their 30 days started" loading={n2.isPending} error={n2.error} emptyTitle="Every job seeker has an interview within 10 days of the 30 days starting." />
       </Card>
-      {(n3.data?.length ?? 0) > 0 && (
+      </>)}
+      {field && (n3.data?.length ?? 0) > 0 && (
         <Card title="Shortage tasks · register this trade here">
           {n3.data!.map((s) => (
             <div className="tl-attn" key={s.id} style={{ gridTemplateColumns: '1fr auto' }}>
@@ -190,6 +198,7 @@ export default function TeamLeadWork() {
           ))}
         </Card>
       )}
+      {office && (<>
       {/* 22 Nov: every stuck job seeker, business and partner of the team (GET /profile-stuck/list), with the
           agent each belongs to (assigned, else registered) and the profile box's buttons. */}
       <div id="tl-work-stuck" />
@@ -217,7 +226,8 @@ export default function TeamLeadWork() {
         <DataTable columns={interviewColumns} rows={w?.interviews} rowKey={(r) => r.id} caption="Interviews" loading={work.isPending} error={work.error} emptyTitle="No interviews today and no results overdue." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>Owners give the result by OTP or when we call · if there is none, the agent calls them and after 24 hours it shows here</div>
       </Card>
-      <MoveBusiness work={w} managerName={mgr} />
+      </>)}
+      {field && <MoveBusiness work={w} managerName={mgr} />}
     </div>
   );
 }

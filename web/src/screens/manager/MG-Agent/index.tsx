@@ -1,3 +1,4 @@
+import { QueueChip } from '../../shared/QueueChip';
 import { useQuery } from '@tanstack/react-query';
 import { StaffAvatar } from '../../../components/StaffAvatar';
 import { useParams } from 'react-router-dom';
@@ -20,6 +21,8 @@ import { AgentCalls } from './AgentCalls';
 import { CallAgentScorecardCard } from '../../../scorecards/Scorecards';
 
 interface AgentResponse {
+  /** Work queue (21 Dec 2026), call agents only. */
+  workQueue?: string | null;
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean; photoUrl?: string | null };
   team: string | null;
   teamLeadId: string | null;
@@ -74,6 +77,7 @@ export default function Agent() {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <>
+          {d?.workQueue && <div className="ceo-note"><QueueChip queue={d.workQueue} /></div>}
           <StatGrid>
             <StatTile
               label={mainLabel}
@@ -118,7 +122,7 @@ export default function Agent() {
             </Card>
             )}
             {d && <AgentCalls staffId={d.staff.id} />}
-            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
+            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Agent-Day-One', { staffId: d.staff.id })}>Agent day</ButtonLink>}{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
               <div className="scrollx" style={{ maxHeight: 360, overflowY: 'auto' }}>
                 <table>
                   <thead>

@@ -6,8 +6,34 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { managerTreeIds } from '../../common/rbac/manager-scope';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
-import { ContactChannel, ContactOutcomeCode, OutcomeInput, ValidOutcome, istDayStart, sameIstDay, validateOutcome } from './contact-outcomes';
+import { CONTACT_OUTCOMES, ContactChannel, ContactOutcomeCode, OutcomeInput, ValidOutcome, istDayStart, sameIstDay, validateOutcome } from './contact-outcomes';
 import { assertNoPendingOutcome, pendingOutcomeCalls } from './pending-outcome';
+
+/** The outcome that already answers a chat (see `outcomeDoneForChats`). */
+export interface OutcomeDone {
+  id: string;
+  outcome: string;
+  label: string;
+  at: string;
+  channel: string;
+  /** The same agent, the same IST day: he may change it himself (POST /contact-outcomes/:id/correct). */
+  canChange: boolean;
+}
+
+/** The part of a chat the "still needs an outcome" rule reads. */
+export interface ChatForOutcome {
+  id: string;
+  phone: string | null;
+  subjectType: string | null;
+  subjectId: string | null;
+  lastInboundAt: Date | null;
+  openedAt: Date;
+}
+
+/** The moment a chat's current round began: the person's latest message (or the time the chat was opened, if later). */
+export function chatRoundStart(c: Pick<ChatForOutcome, 'lastInboundAt' | 'openedAt'>): Date {
+  return c.lastInboundAt && c.lastInboundAt > c.openedAt ? c.lastInboundAt : c.openedAt;
+}
 
 export interface OutcomeActor {
   id: string;
@@ -59,9 +85,33 @@ export class ContactOutcomeService {
     await assertNoPendingOutcome(this.prisma, actor);
   }
 
+  /**
+   * The call this agent still owes an outcome for, with what the full-screen box needs to say whom it was (name, record type and
+   * code, when it ended). A caller with no record is "Unknown number" (the web side words it). Never a phone number.
+   */
   async pendingFor(staffId: string) {
     const [first] = await pendingOutcomeCalls(this.prisma, [staffId]);
-    return first ? { callRecordId: first.callRecordId, code: first.code, endedAt: first.endedAt?.toISOString() ?? null, hasRecord: first.hasRecord } : null;
+    if (!first) return null;
+    const subject = await this.subjectOf(first.subjectType, first.subjectId);
+    return {
+      callRecordId: first.callRecordId,
+      code: first.code,
+      endedAt: first.endedAt?.toISOString() ?? null,
+      hasRecord: first.hasRecord,
+      name: subject?.name ?? null,
+      subjectType: subject ? first.subjectType : null,
+      subjectCode: subject?.code ?? null,
+      channel: 'call' as const,
+    };
+  }
+
+  private async subjectOf(type: string | null, id: string | null): Promise<{ name: string; code: string } | null> {
+    if (!type || !id) return null;
+    const select = { name: true, code: true };
+    if (type === 'job_seeker') return this.prisma.jobSeeker.findUnique({ where: { id }, select });
+    if (type === 'business') return this.prisma.business.findUnique({ where: { id }, select });
+    if (type === 'referral') return this.prisma.referral.findUnique({ where: { id }, select });
+    return null;
   }
 
   // ---------- writing ----------
@@ -80,8 +130,15 @@ export class ContactOutcomeService {
       const last = await this.prisma.contactOutcome.findFirst({
         where: { conversationId: input.conversationId },
         orderBy: { round: 'desc' },
-        select: { round: true },
       });
+      // Outcome asked once (owner, 21 Dec 2026): the person has not written since the last round was saved, so this is the
+      // same round again (a double tap, a second tab): correct it, never add another round.
+      if (last) {
+        const chat = await this.prisma.whatsAppConversation.findUnique({ where: { id: input.conversationId }, select: { lastInboundAt: true, openedAt: true } });
+        if (chat && last.createdAt >= chatRoundStart(chat)) {
+          return this.applyCorrection(last, valid, input.staffId, 'self_resubmit', null, now);
+        }
+      }
       round = (last?.round ?? 0) + 1;
     }
     const row = await this.prisma.contactOutcome.create({
@@ -235,6 +292,11 @@ export class ContactOutcomeService {
 
   /** The other person's number on a call (record phone, or the sealed dialled number). Null when unknown. */
   async phoneOfCall(call: CallRecord): Promise<string | null> {
+    // Owner, 21 Dec 2026: a call to one of the record's extra numbers went to that number.
+    if (call.extraNumberId) {
+      const extra = await this.prisma.extraContactNumber.findUnique({ where: { id: call.extraNumberId }, select: { phone: true } });
+      if (extra?.phone) return extra.phone;
+    }
     if (call.subjectType && call.subjectId) {
       const table = call.subjectType === 'job_seeker' ? this.prisma.jobSeeker : call.subjectType === 'business' ? this.prisma.business : call.subjectType === 'referral' ? this.prisma.referral : null;
       if (table) {
@@ -269,23 +331,66 @@ export class ContactOutcomeService {
     return conversation.adSourceId ? 'ad' : 'walk_in_chat';
   }
 
-  /** Chats this agent answered today that have no outcome yet (the end-of-day sweep). */
+  /**
+   * The ONE rule for "this chat already has its outcome" (owner, 21 Dec 2026, "outcome asked once"): a ContactOutcome for the
+   * same person, on any channel, saved since the person's latest message in the chat: a chat outcome of this conversation, or
+   * a call / missed-call outcome for the same record (subjectType + subjectId) or the same number (phoneHash). When the
+   * person writes again the round is new and the answer is null again. Returns the latest such row per chat.
+   */
+  async outcomeDoneForChats(chats: ChatForOutcome[], actorId: string | null, now: Date): Promise<Map<string, OutcomeDone | null>> {
+    const result = new Map<string, OutcomeDone | null>();
+    if (chats.length === 0) return result;
+    const starts = new Map(chats.map((c) => [c.id, chatRoundStart(c)]));
+    const hashes = new Map(chats.map((c) => [c.id, this.hashOf(c.phone)]));
+    const or: Prisma.ContactOutcomeWhereInput[] = [{ conversationId: { in: chats.map((c) => c.id) } }];
+    const hashList = [...new Set([...hashes.values()].filter((h): h is string => Boolean(h)))];
+    if (hashList.length) or.push({ phoneHash: { in: hashList } });
+    for (const c of chats) if (c.subjectType && c.subjectId) or.push({ subjectType: c.subjectType, subjectId: c.subjectId });
+    const earliest = new Date(Math.min(...[...starts.values()].map((d) => d.getTime())));
+    const rows = await this.prisma.contactOutcome.findMany({ where: { createdAt: { gte: earliest }, OR: or }, orderBy: { createdAt: 'desc' } });
+    for (const c of chats) {
+      const since = starts.get(c.id)!;
+      const hash = hashes.get(c.id);
+      const hit = rows.find(
+        (r) => r.createdAt >= since && (r.conversationId === c.id || (hash && r.phoneHash === hash) || (c.subjectType && c.subjectId && r.subjectType === c.subjectType && r.subjectId === c.subjectId)),
+      );
+      result.set(
+        c.id,
+        hit
+          ? {
+              id: hit.id,
+              outcome: hit.outcome,
+              label: CONTACT_OUTCOMES.find((o) => o.code === hit.outcome)?.label ?? hit.outcome,
+              at: (hit.correctedAt ?? hit.createdAt).toISOString(),
+              channel: hit.channel,
+              canChange: Boolean(actorId) && hit.staffId === actorId && sameIstDay(hit.createdAt, now),
+            }
+          : null,
+      );
+    }
+    return result;
+  }
+
+  /** Chats this agent answered today that still need an outcome (the end-of-day sweep): none when it is all recorded. */
   async chatsWithoutOutcome(staffId: string, now: Date) {
     const dayStart = istDayStart(now);
     const rows = await this.prisma.whatsAppConversation.findMany({
       where: { assignedStaffId: staffId, status: 'open', lastOutboundAt: { gte: dayStart }, messages: { some: { direction: 'out', sentByStaffId: staffId, createdAt: { gte: dayStart } } } },
       orderBy: { lastOutboundAt: 'desc' },
-      select: { id: true, profileName: true, subjectType: true, subjectId: true, lastMessagePreview: true, lastOutboundAt: true, phone: true },
+      select: { id: true, profileName: true, subjectType: true, subjectId: true, lastMessagePreview: true, lastOutboundAt: true, phone: true, lastInboundAt: true, openedAt: true },
       take: 200,
     });
-    return rows.map((c) => ({
-      conversationId: c.id,
-      name: c.profileName,
-      subjectType: c.subjectType,
-      subjectId: c.subjectId,
-      preview: c.lastMessagePreview,
-      lastReplyAt: c.lastOutboundAt?.toISOString() ?? null,
-    }));
+    const done = await this.outcomeDoneForChats(rows, staffId, now);
+    return rows
+      .filter((c) => !done.get(c.id))
+      .map((c) => ({
+        conversationId: c.id,
+        name: c.profileName,
+        subjectType: c.subjectType,
+        subjectId: c.subjectId,
+        preview: c.lastMessagePreview,
+        lastReplyAt: c.lastOutboundAt?.toISOString() ?? null,
+      }));
   }
 
   /** The suggested outcome for a chat (pre-ticked, the agent confirms). */

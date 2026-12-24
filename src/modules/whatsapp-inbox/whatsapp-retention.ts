@@ -153,6 +153,8 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
   );
   if (!dryRun && convIds.length) {
     await prisma.whatsAppMessage.updateMany({ where: { conversationId: { in: convIds } }, data: { body: null, latitude: null, longitude: null, locationName: null, locationAddress: null, mediaFileName: null } });
+    // Overnight build (21 Dec 2026): the inbox row of an anonymised chat goes with it.
+    await prisma.inboxItem.deleteMany({ where: { conversationId: { in: convIds } } });
     await prisma.$executeRaw`
       UPDATE "WhatsAppConversation"
       SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "labels" = ARRAY[]::TEXT[], "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()

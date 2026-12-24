@@ -348,7 +348,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     for (const [time, type] of [['21:00', 'at_shop'], ['17:30', 'at_shop'], ['09:00', 'laboura_office']]) {
       const late = await request(server()).post('/field-selling/interviews').set('Authorization', `Bearer ${token}`)
         .send({ vacancyId: vacancy.id, jobSeekerId: booked.id, date: tomorrow, time, type }).expect(400);
-      expect(late.body.message).toMatch(/In-person interviews start between 10:30 and 17:00/);
+      expect(late.body.message).toMatch(/In-person interviews start between 10:30 AM and 5:00 PM/);
     }
     const bookedRes = await request(server()).post('/field-selling/interviews').set('Authorization', `Bearer ${token}`)
       .send({ vacancyId: vacancy.id, jobSeekerId: booked.id, date: tomorrow, time: '11:00', type: 'at_shop', agentWillAttend: true }).expect(201);

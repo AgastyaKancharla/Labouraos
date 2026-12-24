@@ -39,6 +39,10 @@ import { assertPayrollCanCorrect, frozenMonthsWithoutLine, monthOfDay, monthsBet
 import { monthLabel } from '../finance/payroll-rules';
 import { OWNER_ACCOUNT_HAS_PAY, OWNER_ACCOUNT_ROLES } from './owner-account';
 import { CALL_LANE_ROLE, isCallLane } from './call-lane';
+import { WORK_QUEUE_ROLE, WORK_QUEUES, isWorkQueue, queueOf, takesChats, takesInboundCalls } from './work-queue';
+import { releaseUntouchedForQueue } from './work-queue-release';
+import { applyQueueToTeleCmi } from '../call/work-queue-presence';
+import { istDateValue } from '../telephony/call-agent-load';
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
 import {
   generateTemporaryPassword,
@@ -184,6 +188,8 @@ const STAFF_VIEW_SELECT = {
   isIntern: true,
   isOwnerAccount: true,
   callLane: true,
+  workQueue: true,
+  workQueueChangedAt: true,
   joinedOn: true,
   createdAt: true,
   deactivatedAt: true,
@@ -1732,6 +1738,102 @@ export class StaffService {
       changedFields: ['callLane'],
     });
     return staff;
+  }
+
+  /**
+   * Work queues (owner decision 21 Dec 2026): the CEO (any call agent) or a Manager (only agents in his own tree) puts a
+   * call agent in one queue. It works at once: the agent's untouched, software-given chats and missed calls that his new
+   * queue does not take go back to the pile, his phone is told (live event; TeleCMI `break` when enforcement is on) and
+   * the change is audited. A Team Lead or HR cannot change it. No money anywhere.
+   */
+  async setWorkQueue(staffId: string, value: unknown, actor: JwtPayload) {
+    if (actor.role !== 'ceo' && actor.role !== 'manager') throw new ForbiddenException('Only the CEO or a Manager can change a work queue');
+    if (!isWorkQueue(value)) throw new BadRequestException(`workQueue must be one of: ${WORK_QUEUES.join(', ')}`);
+    const target = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+      select: { id: true, code: true, role: true, workQueue: true },
+    });
+    if (!target) throw new NotFoundException('Staff account not found');
+    await this.assertInManagerTree(actor, target.id);
+    if (target.role !== WORK_QUEUE_ROLE) throw new BadRequestException('Only call agent accounts have a work queue');
+    if (target.workQueue === value) {
+      return this.prisma.staff.findUniqueOrThrow({ where: { id: staffId }, select: STAFF_VIEW_SELECT });
+    }
+    const now = new Date();
+    const staff = await this.prisma.staff.update({
+      where: { id: staffId },
+      data: { workQueue: value, workQueueChangedAt: now },
+      select: STAFF_VIEW_SELECT,
+    });
+    const released = await releaseUntouchedForQueue(this.prisma, staffId, value, this.live);
+    const teleCmiTold = await applyQueueToTeleCmi(this.prisma, staffId, value);
+    this.live?.publish(staffId, 'work_queue_changed', { workQueue: value });
+    await this.auditService.log({
+      actorId: actor.sub,
+      action: 'staff.work_queue_set',
+      entityType: 'staff',
+      entityCode: target.code,
+      before: { workQueue: target.workQueue },
+      after: { workQueue: value, backToPile: released, teleCmiTold },
+      changedFields: ['workQueue'],
+    });
+    return staff;
+  }
+
+  /**
+   * The Queues console: every call agent with his queue, today's status, who leads him, and per queue how many people are
+   * in it, logged in and Available now (a queue with nobody logged in is flagged: its work waits). CEO: everyone;
+   * Manager: only his own tree. Counts and names only, no money.
+   */
+  async listWorkQueues(actor: JwtPayload, now: Date = new Date()) {
+    if (actor.role !== 'ceo' && actor.role !== 'manager') throw new ForbiddenException('Only the CEO or a Manager can see the queues');
+    const tree = actor.role === 'manager' ? await this.reportingScope.peopleUnder(actor.sub) : null;
+    const agents = await this.prisma.staff.findMany({
+      where: { role: WORK_QUEUE_ROLE, status: 'active', isOwnerAccount: false, ...(tree ? { id: { in: tree } } : {}) },
+      select: { id: true, code: true, name: true, workQueue: true, workQueueChangedAt: true, callLane: true, teamLeadId: true, reportsToId: true },
+      orderBy: { code: 'asc' },
+    });
+    const ids = agents.map((a) => a.id);
+    const [days, leads] = await Promise.all([
+      this.prisma.attendanceDay.findMany({
+        where: { staffId: { in: ids }, date: istDateValue(now), loginAt: { not: null }, logoutAt: null, dayType: { not: 'leave' } },
+        select: { staffId: true, segments: { where: { endedAt: null }, select: { status: true }, take: 1 } },
+      }),
+      this.prisma.staff.findMany({
+        where: { id: { in: [...new Set(agents.flatMap((a) => [a.teamLeadId, a.reportsToId]).filter((v): v is string => Boolean(v)))] } },
+        select: { id: true, name: true, role: true },
+      }),
+    ]);
+    const statusOf = new Map(days.map((d) => [d.staffId, d.segments[0]?.status ?? 'available']));
+    const leadName = new Map(leads.filter((l) => l.role === 'team_lead').map((l) => [l.id, l.name]));
+    const rows = agents.map((a) => {
+      const status = statusOf.get(a.id) ?? null;
+      return {
+        id: a.id,
+        code: a.code,
+        name: a.name,
+        workQueue: queueOf(a.workQueue),
+        workQueueChangedAt: a.workQueueChangedAt,
+        callLane: a.callLane,
+        teamLeadName: leadName.get(a.teamLeadId ?? a.reportsToId ?? '') ?? null,
+        loggedIn: status !== null,
+        status,
+      };
+    });
+    const summary = Object.fromEntries(
+      WORK_QUEUES.map((q) => {
+        const inQueue = rows.filter((r) => r.workQueue === q);
+        return [q, { people: inQueue.length, loggedIn: inQueue.filter((r) => r.loggedIn).length, available: inQueue.filter((r) => r.status === 'available').length }];
+      }),
+    );
+    const nobody = (takes: (q: string) => boolean) => !rows.some((r) => takes(r.workQueue) && r.loggedIn);
+    return {
+      agents: rows,
+      summary,
+      // Work for a queue with nobody logged in WAITS (owner, 21 Dec 2026).
+      nobodyInCalls: nobody(takesInboundCalls),
+      nobodyInChats: nobody(takesChats),
+    };
   }
 
   /**

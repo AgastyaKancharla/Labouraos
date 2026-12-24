@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
@@ -16,14 +17,17 @@ import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { useRecordsPortal } from '../_kit/records';
 import { AssignmentLine, type Assignment } from '../_kit/assign';
+import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
 import { StuckBox } from '../../shared/StuckBox';
 import { ProfileHero } from '../_kit/photos';
 import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
+import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { SEEKER_STATUS, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
+import { payNeedsCheck } from '../../../lib/payWarning';
 import { type PartlyVerified } from '../../shared/PartlyVerifiedBox';
 import { SeekerChecks } from '../../shared/RegistrationStatus';
 import { ProfileGrid, ProfileSection, ProfileTop, SeekerTracker, type ProfileFact } from '../../../components/profile';
@@ -54,7 +58,7 @@ interface Detail {
     pincode?: string | null;
     dateOfBirth?: string | null;
     bestTime?: { start: string; end: string } | null;
-    trades: { trade: string; years: number; primary: boolean }[];
+    trades: { trade: string; typedAs?: string | null; years: number; primary: boolean }[];
     locality: string | null;
     travelDistanceKm: number | null;
     salaryMinPaise: number;
@@ -210,11 +214,12 @@ export default function JobSeekerDetail() {
   };
 
   const phoneText = d.phone.includes('*') ? d.phone : formatMobile(d.phone.replace(/^\+91/, ''));
-  const salaryText = `${formatINR(d.profile.salaryMinPaise)} – ${formatINR(d.profile.salaryMaxPaise).replace('₹', '')} ${d.profile.salaryPeriod === 'daily' ? 'a day' : 'a month'}`;
+  const payCheck = payNeedsCheck(d.profile.salaryMinPaise, d.profile.salaryMaxPaise, d.profile.salaryPeriod);
+  const salaryText = `${formatINR(d.profile.salaryMinPaise)} – ${formatINR(d.profile.salaryMaxPaise).replace('₹', '')} ${d.profile.salaryPeriod === 'daily' ? 'a day' : 'a month'}${payCheck ? ' · Check this pay' : ''}`;
   // Owner, 20 Dec 2026: the facts that matter at the top (they were the stat tiles and the first rows of the Profile card).
   const facts: ProfileFact[] = [
     { label: 'Phone', value: phoneText },
-    { label: 'Trade', value: d.profile.trades.map((t) => `${t.trade} · ${t.years} yr${t.years === 1 ? '' : 's'}`).join(', ') },
+    { label: 'Trade', value: d.profile.trades.map((t) => `${t.trade}${t.typedAs ? ` (said “${t.typedAs}”)` : ''} · ${t.years} yr${t.years === 1 ? '' : 's'}`).join(', ') },
     { label: 'Area', value: `${d.profile.locality ?? ''}${d.profile.pincode ? ` · ${d.profile.pincode}` : ''}`.replace(/^ · /, '') },
     { label: 'Salary wanted', value: salaryText },
     {
@@ -250,7 +255,9 @@ export default function JobSeekerDetail() {
           next={
             <>
               {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
-              <StuckBox kind="job_seeker" id={d.id} />
+              <StuckBox kind="job_seeker" id={d.id} linksBelow />
+              {/* Owner, 22 Dec 2026: the consent and payment links, to send or copy, on the seniors' profile page too. */}
+              {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <ProfileLinkButtons jobSeekerId={d.id} />}
               {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
                 <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
               )}
@@ -321,14 +328,14 @@ export default function JobSeekerDetail() {
               ...(d.whatsappPhone && d.whatsappPhone !== d.phone ? ([['WhatsApp', d.whatsappPhone]] as [string, string][]) : []),
               ['Best time to call', d.profile.bestTime ? `${d.profile.bestTime.start} – ${d.profile.bestTime.end}` : '—'],
               ['Date of birth', d.profile.dateOfBirth ? formatDateIST(d.profile.dateOfBirth) : '—'],
-              ['Trade', d.profile.trades.map((t) => `${t.trade} · ${t.years} yr${t.years === 1 ? '' : 's'}`).join(' · ') || '—'],
+              ['Trade', d.profile.trades.map((t) => `${t.trade}${t.typedAs ? ` (said “${t.typedAs}”)` : ''} · ${t.years} yr${t.years === 1 ? '' : 's'}`).join(' · ') || '—'],
               [
                 'Area',
                 `${d.profile.locality ?? '—'}${d.profile.pincode ? ` · ${d.profile.pincode}` : ''}${d.profile.travelDistanceKm ? ` · travels up to ${d.profile.travelDistanceKm} km` : ''}`,
               ],
               [
                 'Expected salary',
-                `${formatINR(d.profile.salaryMinPaise)} – ${formatINR(d.profile.salaryMaxPaise).replace('₹', '')} ${d.profile.salaryPeriod === 'daily' ? 'a day' : 'a month'}${g.floorPaise ? ` · guarantee floor ${formatINR(g.floorPaise)}` : ''}`,
+                `${formatINR(d.profile.salaryMinPaise)} – ${formatINR(d.profile.salaryMaxPaise).replace('₹', '')} ${d.profile.salaryPeriod === 'daily' ? 'a day' : 'a month'}${payCheck ? ' · Check this pay' : ''}${g.floorPaise ? ` · guarantee floor ${formatINR(g.floorPaise)}` : ''}`,
               ],
               ['Shift / type', [humanize(d.profile.shiftPreference), humanize(d.profile.jobType)].join(' · ')],
               ['Speaks', d.profile.languages.join(', ') || '—'],
@@ -347,6 +354,8 @@ export default function JobSeekerDetail() {
             ]}
           />
         </ProfileSection>
+          {/* Owner, 21 Dec 2026: his extra numbers (family, friend), each with a Call; the server decides who may edit. */}
+          <ExtraNumbersSection subjectType="job_seeker" subjectId={d.id} canEdit={role !== 'finance'} />
           <ProfileSection title="Payment and ID">
             <SeekerChecks
               d={d}
@@ -457,6 +466,7 @@ function SendTermsLinkBox({ jobSeekerId, firstName, terms }: { jobSeekerId: stri
         <Button size="compact" disabled={busy} onClick={() => void send('sms')}>
           Send by SMS
         </Button>
+        <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="ceo-terms-copy-link" />
       </div>
     </div>
   );

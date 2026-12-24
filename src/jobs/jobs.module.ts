@@ -27,6 +27,8 @@ import { WorkerHeartbeatService } from './worker-heartbeat.service';
 import { GrowthModule } from '../modules/growth/growth.module';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
+import { InboxProjectJob } from './inbox-project.job';
+import { InboxItemsModule } from '../modules/inbox-items/inbox-items.module';
 import { FileBackupJob } from './file-backup.job';
 import { FileBackupModule } from '../modules/file-backup/file-backup.module';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
@@ -49,14 +51,15 @@ import { CustomerNotificationModule } from '../modules/customer-notification/cus
 import { SignupTrackerJob } from './signup-tracker.job';
 import { CallWorkSweepJob } from './call-work-sweep.job';
 import { TelephonyModule } from '../modules/telephony/telephony.module';
+import { MissedCallRuleModule } from '../modules/missed-call-rule/missed-call-rule.module';
 import { SignupTrackerModule } from '../modules/signup-tracker/signup-tracker.module';
 import { BusinessVerificationModule } from '../modules/business/business-verification.module';
 
 @Module({
-  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule, QualityFeedbackModule, HrReportsModule, FileBackupModule, BusinessVerificationModule, ContactOutcomeModule],
+  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule, QualityFeedbackModule, HrReportsModule, FileBackupModule, BusinessVerificationModule, ContactOutcomeModule, InboxItemsModule, MissedCallRuleModule],
   controllers: [JobsController, JobRunNowController],
-  providers: [NoPickupEvaluationJob, SweepMonitoringService, InterviewReplyJob, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, WorkerHeartbeatService, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, JobQueueLifecycle, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob],
-  exports: [NoPickupEvaluationJob, SweepMonitoringService, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob],
+  providers: [NoPickupEvaluationJob, SweepMonitoringService, InterviewReplyJob, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, WorkerHeartbeatService, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, JobQueueLifecycle, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob, InboxProjectJob],
+  exports: [NoPickupEvaluationJob, SweepMonitoringService, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, FirstHireDailyJob, RetentionCleanupJob, ForgottenLogoutJob, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob, HrRetentionJob, FileBackupJob, InboxProjectJob],
 })
 export class JobsModule {}
 

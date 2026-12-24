@@ -12,6 +12,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { hm, roleLabel, timeOrDash } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
+import { settingClock } from '../../../attendance/format';
 import { formatLateMinutes } from '../../../lib/format/late';
 import { ShiftsPanel } from '../../../attendance/ShiftsPanel';
 
@@ -112,7 +113,7 @@ export default function TeamAttendance() {
           onRowClick={(r) => navigate(to('C-Att-Person', { staffId: r.staff.id }))}
         />
         <div className="ceo-note">
-          Times come from Laboura's server · {p ? `${p.productionHoursFullDay} production hours = full day, under ${p.halfDayBelowHours} = half day, ${p.dayToleranceMinutes}-minute tolerance, late after ${p.shiftStart} + ${p.lateGraceMinutes} min` : '8 production hours = full day'} · Team Leads and Managers can change a day with a reason · settings are on Pricing &amp; policy
+          Times come from Laboura's server · {p ? `${p.productionHoursFullDay} production hours = full day, under ${p.halfDayBelowHours} = half day, ${p.dayToleranceMinutes}-minute tolerance, late after ${settingClock(p.shiftStart)} + ${p.lateGraceMinutes} min` : '8 production hours = full day'} · Team Leads and Managers can change a day with a reason · settings are on Pricing &amp; policy
         </div>
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           {d?.rows[0] && <ButtonLink to={to('C-Att-Person', { staffId: d.rows[0].staff.id })}>One person's report</ButtonLink>}

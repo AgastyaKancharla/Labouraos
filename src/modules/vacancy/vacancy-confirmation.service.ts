@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { BadRequestException, ForbiddenException, HttpStatus, Injectable, Logger, NotFoundException, OnApplicationBootstrap, Optional } from '@nestjs/common';
@@ -23,7 +24,8 @@ import { formatINR } from '../../common/money/money';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
-import { VACANCY_PENDING_TL_CHECK, vacancyCheckReasons } from './vacancy-tl-check';
+import { VACANCY_PENDING_TL_CHECK, VacancyCheckReason, vacancyCheckReasons } from './vacancy-tl-check';
+import { quickOnboardingOn } from '../business/quick-onboarding';
 import { linkTargetPhone, noCodeGateOn, noCodeProofOn } from '../../common/number-proof';
 import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
@@ -42,6 +44,18 @@ const LINK_VALID_HOURS = 48;
 
 /** 26 Nov: at most this many vacancies are saved and confirmed together (one owner code). */
 export const MAX_VACANCY_BATCH = 10;
+
+/**
+ * Owner, 21 Dec 2026: how a vacancy staff added or edited with BUSINESS_QUICK_ONBOARDING=on is recorded
+ * (no owner code: the agent saved it with the owner on the call or at the shop). Never a method the
+ * confirm routes accept.
+ */
+export const AGENT_FORM_CONFIRMATION = 'agent_form';
+
+/** True when a vacancy staff add or edit opens at once (BUSINESS_QUICK_ONBOARDING=on); customer-app ones never do. */
+export function staffVacanciesOpenAtOnce(): boolean {
+  return quickOnboardingOn();
+}
 
 export interface ConfirmationActor {
   id: string;
@@ -199,7 +213,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     return this.contactOf(vacancy);
   }
 
-  private contactOf(vacancy: Vacancy & {
+  private contactOf(vacancy: {
     business: { phone: string; additionalContactName: string | null; ownerName: string | null; contactRole: string | null; contactLanguage: string | null };
     branch: { id: string; contactPersonName: string; contactPersonRole: string; contactPersonPhone: string; contactLanguage: string | null } | null;
   }): VacancyContact {
@@ -515,6 +529,37 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     await this.publicLinks.revokeActive('vacancy_confirm', 'vacancy', vacancyId, now);
   }
 
+  /**
+   * "Copy link" beside "Send confirmation link" (23 Dec 2026): the same 48-hour link, sent to nobody; the agent pastes the text in
+   * the contact person's chat. Same checks as sending; the link sent earlier keeps working; audited.
+   */
+  async copyLink(vacancyRef: string, actor: ConfirmationActor) {
+    const vacancy = await this.loadForConfirmation(vacancyRef);
+    if (vacancy.status !== 'awaiting_confirmation') {
+      throw new BadRequestException(`Only a vacancy awaiting confirmation can be sent a link (this one is ${vacancy.status})`);
+    }
+    const contact = this.contactOf(vacancy);
+    const linkPhone = await this.linkPhoneFor(vacancy, contact);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + LINK_VALID_HOURS * 60 * 60 * 1000);
+    const { token } = await this.publicLinks.create({
+      purpose: 'vacancy_confirm',
+      subjectType: 'vacancy',
+      subjectId: vacancy.id,
+      phone: linkPhone,
+      language: contact.language,
+      expiresAt,
+      createdByStaffId: actor.id,
+      metadata: { round: await this.currentRound(vacancy.id), issuedTo: 'copied' },
+    });
+    const link = publicPageLink('vacancyConfirm', token);
+    await this.auditService.log({
+      actorId: actor.id, action: 'vacancy.link_copied', entityType: 'vacancy', entityCode: vacancy.code,
+      after: { kind: 'vacancy_confirmation', expiresAt: expiresAt.toISOString() }, reason: 'Copy link to paste in the chat', city: vacancy.city,
+    });
+    return { link, text: renderTemplate('vacancy_confirm_link', { link, ...this.messageDetailsFor(vacancy) }), expiresAt };
+  }
+
   /** Sends a 48-hour link so the contact person can confirm later; the vacancy stays awaiting confirmation. */
   async sendLink(vacancyRef: string, actor: ConfirmationActor, channel?: 'whatsapp' | 'sms') {
     const vacancy = await this.loadForConfirmation(vacancyRef);
@@ -775,6 +820,111 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     return this.markConfirmed(vacancy, contact, 'in_app', null, auditActorId, round);
   }
 
+  /**
+   * 25 Nov (rev 211, B4): why an unusual vacancy (salary far above its trade's usual range, or more
+   * than 5 openings) waits for the Team Lead before any candidate is shown. None for a replacement.
+   */
+  async teamLeadHoldReasons(v: {
+    tradeSkill: string;
+    headcount: number;
+    salaryMinPaise: number | null;
+    salaryMaxPaise: number | null;
+    salaryPeriod: string | null;
+    replacementForPlacementId?: string | null;
+  }): Promise<VacancyCheckReason[]> {
+    if (v.replacementForPlacementId) return [];
+    const policy = await this.pricingService.current();
+    const trade = await this.prisma.trade.findUnique({ where: { nameKey: tradeNameKey(v.tradeSkill) }, select: { salaryMaxPaise: true, active: true } });
+    return vacancyCheckReasons({
+      headcount: v.headcount,
+      salaryMinPaise: v.salaryMinPaise,
+      salaryMaxPaise: v.salaryMaxPaise,
+      salaryPeriod: v.salaryPeriod,
+      tradeSalaryMaxPaise: trade?.active ? trade.salaryMaxPaise : null,
+      salaryDaysPerMonth: policy.salaryDaysPerMonth,
+    });
+  }
+
+  /** The Team Lead's open check for an unusual vacancy (one open flag per vacancy). */
+  async raiseTeamLeadHold(
+    vacancy: { id: string; code: string; businessId: string; capturedByStaffId: string | null },
+    business: { accountAgentId: string | null; leadCreatedByStaffId: string | null },
+    reasons: VacancyCheckReason[],
+  ): Promise<void> {
+    await this.reviewFlags?.raise({
+      kind: 'vacancy_tl_check',
+      subjectType: 'vacancy',
+      subjectId: vacancy.id,
+      raisedForStaffId: vacancy.capturedByStaffId ?? business.accountAgentId ?? business.leadCreatedByStaffId,
+      details: { vacancyCode: vacancy.code, businessId: vacancy.businessId, reasons },
+    });
+  }
+
+  /**
+   * Owner, 21 Dec 2026 ("The business is not verified, but I want to add vacancies… fix this"): with
+   * BUSINESS_QUICK_ONBOARDING=on, a vacancy staff add or edit is open at once, like the vacancies typed on
+   * the business form (19 Dec 2026): recorded as `agent_form` by that staff member, the contact person's
+   * name and role kept, no code, link or recorded call. The Team Lead's check of an unusual vacancy
+   * (B4) still applies: such a vacancy waits in pending_tl_check. Returns the columns to write.
+   */
+  async agentFormOpening(
+    v: {
+      businessId: string;
+      branchId: string | null;
+      tradeSkill: string;
+      headcount: number;
+      salaryMinPaise: number | null;
+      salaryMaxPaise: number | null;
+      salaryPeriod: string | null;
+      replacementForPlacementId?: string | null;
+    },
+    staffId: string,
+    now: Date,
+  ) {
+    const reasons = await this.teamLeadHoldReasons(v);
+    const held = reasons.length > 0;
+    const [business, branch] = await Promise.all([
+      this.prisma.business.findUniqueOrThrow({
+        where: { id: v.businessId },
+        select: { phone: true, additionalContactName: true, ownerName: true, contactRole: true, contactLanguage: true },
+      }),
+      v.branchId
+        ? this.prisma.businessBranch.findUnique({
+            where: { id: v.branchId },
+            select: { id: true, contactPersonName: true, contactPersonRole: true, contactPersonPhone: true, contactLanguage: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    const contact = this.contactOf({ business, branch });
+    const status: 'open' | typeof VACANCY_PENDING_TL_CHECK = held ? VACANCY_PENDING_TL_CHECK : 'open';
+    return {
+      status,
+      held,
+      reasons,
+      data: {
+        status,
+        tlCheckReasons: held ? (reasons as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        tlCheckedAt: null,
+        tlCheckedByStaffId: null,
+        tlCheckDecision: null,
+        confirmedAt: now,
+        confirmationMethod: AGENT_FORM_CONFIRMATION,
+        confirmedByName: contact.name?.trim() || null,
+        confirmedByRole: contact.role?.trim() || null,
+        confirmedPhoneLast4: last4(contact.phone) || null,
+        confirmationRecordedByStaffId: staffId,
+        confirmationCallRecordId: null,
+        confirmationNote: null,
+        confirmationDetailsHash: null,
+        confirmationProofMethod: null,
+        confirmationProofRef: null,
+        confirmationLinkId: null,
+        confirmationIpHash: null,
+        confirmationDevice: null,
+      },
+    };
+  }
+
   private async markConfirmed(
     vacancy: Vacancy,
     contact: VacancyContact,
@@ -787,18 +937,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
   ) {
     const now = new Date();
     const acceptedBelow = vacancy.belowLegalMinimum === true && ownerAcceptedBelowMinimum;
-    // 25 Nov (rev 211, B4): an unusual vacancy (salary far above its trade's usual range, or more
-    // than 5 openings) waits for the Team Lead before any candidate is shown; replacements never do.
-    const policy = await this.pricingService.current();
-    const trade = await this.prisma.trade.findUnique({ where: { nameKey: tradeNameKey(vacancy.tradeSkill) }, select: { salaryMaxPaise: true, active: true } });
-    const heldReasons = vacancy.replacementForPlacementId ? [] : vacancyCheckReasons({
-      headcount: vacancy.headcount,
-      salaryMinPaise: vacancy.salaryMinPaise,
-      salaryMaxPaise: vacancy.salaryMaxPaise,
-      salaryPeriod: vacancy.salaryPeriod,
-      tradeSalaryMaxPaise: trade?.active ? trade.salaryMaxPaise : null,
-      salaryDaysPerMonth: policy.salaryDaysPerMonth,
-    });
+    const heldReasons = await this.teamLeadHoldReasons(vacancy);
     const held = heldReasons.length > 0;
     const nextStatus = held ? VACANCY_PENDING_TL_CHECK : 'open';
     const confirmed = await this.prisma.$transaction(async (tx) => {
@@ -865,15 +1004,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       changedFields: ['status', 'confirmedAt', 'confirmationMethod'],
       city: vacancy.city,
     });
-    if (held) {
-      await this.reviewFlags?.raise({
-        kind: 'vacancy_tl_check',
-        subjectType: 'vacancy',
-        subjectId: vacancy.id,
-        raisedForStaffId: vacancy.capturedByStaffId ?? confirmed.business.accountAgentId ?? confirmed.business.leadCreatedByStaffId,
-        details: { vacancyCode: vacancy.code, businessId: vacancy.businessId, reasons: heldReasons },
-      });
-    }
+    if (held) await this.raiseTeamLeadHold(vacancy, confirmed.business, heldReasons);
     // Customer app notification (Agent C).
     await this.customerNotifications?.vacancyConfirmed(vacancy.id);
     return confirmed;

@@ -143,10 +143,7 @@ describe('Phase 13 gate — complete verification and consent journeys', () => {
     await request(server).post(`/businesses/${businessId}/visit-assignments/${assignmentResponse.body.id}/assign`)
       .set('Authorization', `Bearer ${lead.token}`).send({ assignedStaffId: visitingAgent.staff.id }).expect(201);
 
-    // Rev 211: links are sent by agents (Team Leads keep the view, no send buttons): the visiting
-    // field agent sends the agreement link during the visit.
-    await request(server).post(`/businesses/${businessId}/agreement-links`)
-      .set('Authorization', `Bearer ${lead.token}`).send({ language: 'en' }).expect(403);
+    // The visiting field agent sends the agreement link during the visit (21 Dec 2026: seniors may send too).
     const { token: agreementLinkToken } = await withIssuedLinkToken(app, () => request(server).post(`/businesses/${businessId}/agreement-links`)
       .set('Authorization', `Bearer ${visitingAgent.token}`).send({ language: 'en' }).expect(201));
 

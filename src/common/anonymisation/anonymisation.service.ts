@@ -115,7 +115,12 @@ export class AnonymisationService {
           },
         });
 
+        // Owner, 21 Dec 2026: his extra numbers go, and the number a link was once sent to.
+        await this.prisma.extraContactNumber.deleteMany({ where: { subjectType: 'job_seeker', subjectId: id } });
+        await this.prisma.otherNumberSend.updateMany({ where: { subjectType: 'job_seeker', subjectId: id }, data: { phone: null } });
+
         changedFields.push(
+          'extraNumbers',
           'whatsappPhone',
           'dateOfBirth',
           'gender',
@@ -177,7 +182,12 @@ export class AnonymisationService {
           },
         });
 
+        // Owner, 21 Dec 2026: its extra numbers go, and the number a link was once sent to.
+        await this.prisma.extraContactNumber.deleteMany({ where: { subjectType: 'business', subjectId: id } });
+        await this.prisma.otherNumberSend.updateMany({ where: { subjectType: 'business', subjectId: id }, data: { phone: null } });
+
         changedFields.push(
+          'extraNumbers',
           'ownerName',
           'additionalContactName',
           'additionalContactPhone',
@@ -312,6 +322,9 @@ export class AnonymisationService {
         ownerNameAtEntry: 'Anonymised',
       },
     });
+
+    // Overnight build (21 Dec 2026): the inbox row of this record goes with it.
+    await this.prisma.inboxItem.deleteMany({ where: { subjectType, subjectId: id } });
 
     // Write one audit entry with no personal values
     await this.auditService.log({

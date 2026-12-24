@@ -1,4 +1,5 @@
 import { SendLinkButtons, type SendChannel } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -17,14 +18,15 @@ import { useNoCodeProof, WhenSmsCodes } from '../../../lib/api/serverFeatures';
 import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome } from '../../../portals/PortalContext';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { useDraft } from '../_registration/useDraft';
-import { draftPatchBody, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
+import { draftPatchBody, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
 import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import '../_registration/registration.css';
 
@@ -40,7 +42,13 @@ interface Saved {
   code: string;
   /** 1 Dec: below the legal minimum, the owner must agree before he confirms. */
   belowLegalMinimum?: boolean;
+  /**
+   * Owner, 21 Dec 2026: with BUSINESS_QUICK_ONBOARDING on the server opens a vacancy staff add at once
+   * ('open', or 'pending_tl_check' when unusual); only 'awaiting_confirmation' needs the owner's confirmation step.
+   */
+  status?: string;
 }
+
 
 interface DraftVacancy {
   id: string;
@@ -99,15 +107,20 @@ function joinMissing(items: string[]): string {
     .join(', ');
 }
 
-export default function AddVacancy() {
+/** `businessCode`: the form sits beside a WhatsApp chat, for that chat's business only (22 Dec 2026). */
+export default function AddVacancy({ businessCode, onClose }: { businessCode?: string; onClose?: () => void } = {}) {
+  const embedded = Boolean(businessCode);
   const t = useT();
   const [params] = useSearchParams();
-  const draftId = params.get('draft');
+  const draftId = embedded ? null : params.get('draft');
   const now = useNow();
   const todayKey = istDateKey(now);
-  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) });
+  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded });
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
   const [saved, setSaved] = useState<Saved | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -119,14 +132,14 @@ export default function AddVacancy() {
     queryFn: () => api.get<DraftVacancy>(`/vacancies/${encodeURIComponent(draftId!)}`),
     enabled: Boolean(draftId),
   });
-  const preselected = params.get('business');
+  const preselected = businessCode ?? params.get('business');
   const preselectedBusiness = useQuery({
     queryKey: ['businesses', preselected, 'search'],
     queryFn: () => api.get<BusinessHit[]>('/screens/call-registration/businesses', { query: { q: preselected } }),
     enabled: Boolean(preselected) && !draftId && !form.business,
   });
   useEffect(() => {
-    const hit = preselectedBusiness.data?.[0];
+    const hit = preselectedBusiness.data?.find((b) => b.code === preselected) ?? (embedded ? undefined : preselectedBusiness.data?.[0]);
     if (hit && !form.business) setForm((f) => ({ ...f, business: hit }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fill once when found
   }, [preselectedBusiness.data]);
@@ -201,11 +214,11 @@ export default function AddVacancy() {
         await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName));
         return api.post<Saved>(`/vacancies/${draftId}/submit-for-confirmation`, { ownerToldMinimumWage: form.ownerTold });
       }
-      return api.post<Saved>('/vacancies', vacancyBody(timed, tradeName, todayKey));
+      return api.post<Saved>('/vacancies', { ...vacancyBody(timed, tradeName, todayKey), ...(senior ? { forStaffId } : {}) });
     },
     onSuccess: (v) => {
       draft.clear();
-      setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true });
+      setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true, status: v.status });
     },
     onError: (e) => {
       const legal = errorDetail(e, 'legalMinimumPaise');
@@ -218,6 +231,27 @@ export default function AddVacancy() {
     },
   });
 
+  if (saved && !needsOwnerConfirmation(saved)) {
+    return (
+      <SavedVacancy
+        vacancy={saved}
+        businessName={form.business?.name ?? ''}
+        canShowCandidates={Boolean(form.business?.canShowCandidates)}
+        onClose={onClose}
+        onAddAnother={
+          draftId
+            ? undefined
+            : () => {
+                setSaved(null);
+                setShowErrors(false);
+                setSaveError(null);
+                setLegalFromApi(null);
+                setForm({ ...EMPTY_VACANCY, business: form.business });
+              }
+        }
+      />
+    );
+  }
   if (saved) {
     // NO_CODE_PROOF: what to read out on the recorded call (the details the owner confirms).
     const salaryText =
@@ -249,6 +283,7 @@ export default function AddVacancy() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !draftId && !forStaffId) return;
     if (errors.length) return;
     save.mutate();
   };
@@ -258,10 +293,11 @@ export default function AddVacancy() {
       <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={draft.discard} />
       <Card className="reg-form">
+        {!draftId && <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />}
         <fieldset className="sec">
           <SectionHead title={t('reg.vac.whatNeeded')} />
           <div className="fg">
-            <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId)} />
+            <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId) || embedded} />
             <SelectField
               label={t('reg.vac.trade')}
               required
@@ -420,6 +456,11 @@ export default function AddVacancy() {
             {saveError}
           </div>
         )}
+        {showErrors && senior && !draftId && !forStaffId && (
+          <div className="warn" role="alert">
+            {t('handled.required')}
+          </div>
+        )}
         {showErrors && errors.length > 0 && (
           <div className="warn" role="alert">
             {t('reg.missing.title', { list: joinMissing(errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e))) })}
@@ -533,13 +574,54 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
 }
 
 /**
+ * Owner, 21 Dec 2026 ("The business is not verified, but I want to add vacancies… fix this"): the vacancy the
+ * agent saved is open at once (BUSINESS_QUICK_ONBOARDING on), so the agent sees the saved vacancy, not a
+ * confirmation step. Candidates still wait for a verified business, and an unusual one for the Team Lead.
+ */
+function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother, onClose }: { onClose?: () => void; vacancy: Saved; businessName: string; canShowCandidates: boolean; onAddAnother?: () => void }) {
+  const t = useT();
+  const home = usePortalHome();
+  const waitsForCheck = vacancy.status === 'pending_tl_check';
+  return (
+    <div className="reg" data-testid="vacancy-saved">
+      <TopBar icon="vacancies" iconTone="gold" title={t('vac.saved.title')} />
+      <div className="ok" role="status">
+        ✓ {t('reg.vac.saved', { code: vacancy.code, business: businessName })}
+      </div>
+      <Card>
+        {waitsForCheck ? (
+          <div className="warn" role="status">{t('vac.saved.waitsForCheck')}</div>
+        ) : (
+          <div className="ok" role="status">✓ {t(canShowCandidates ? 'vac.saved.openMatching' : 'vac.saved.openWaitVerify')}</div>
+        )}
+        {vacancy.belowLegalMinimum && <p className="muted">{t('vac.saved.belowMinimum')}</p>}
+        <div className="reg-actions" style={{ marginTop: 14 }}>
+          {onAddAnother && (
+            <Button variant="secondary" onClick={onAddAnother}>
+              {t('vac.saved.addAnother')}
+            </Button>
+          )}
+          {onClose ? (
+            <Button variant="primary" onClick={onClose}>{t('wa.regPanel.closeBtn')}</Button>
+          ) : (
+            <ButtonLink variant="primary" to={home}>
+              {t('reg.backHome')}
+            </ButtonLink>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/**
  * Owner confirms the vacancy: the agent sends a code to the business's
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
 function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, details }: { vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
-  const to = useScreenPath();
+  const home = usePortalHome();
   const toast = useToast();
   const clock = useClock();
   const noCode = useNoCodeProof('vacancy');
@@ -671,7 +753,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                   <span className="sub">{t('vacProof.needCall')}</span>
                 </div>
                 <div className="reg-actions">
-                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
                 </div>
               </div>
             ) : !request ? (
@@ -679,7 +761,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                   {t('reg.vac.sendCode')}
                 </Button>
-                {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
               </div>
             ) : (
               <div className="sec">
@@ -707,7 +789,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
                   )}
                 </div>
                 <div className="reg-actions">
-                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <><SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" /><CopyLinkButton copyPath={`/vacancies/${encodeURIComponent(vacancy.id)}/confirmation-link/copy`} testId="vacancy-copy-link" /></>}
                 </div>
               </div>
             )}
@@ -724,7 +806,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
           </span>
         )}
         <div className="reg-actions" style={{ marginTop: 14 }}>
-          <ButtonLink variant={confirmed !== null || linkSent ? 'primary' : 'secondary'} to={to('CA03-Home')}>
+          <ButtonLink variant={confirmed !== null || linkSent ? 'primary' : 'secondary'} to={home}>
             {t('reg.backHome')}
           </ButtonLink>
         </div>

@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 56.
+Templates: 57.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ Templates: 56.
 | `registration_stopped` | Utility | en | 3 |
 | `payment_stuck` | Utility | en | 2 |
 | `consent_link` | Utility | en | 1 |
+| `first_payment_link` | Utility | en | 1 |
 | `agreement_link` | Utility | en | 1 |
 | `referral_terms_link` | Utility | en | 2 |
 | `whatsapp_off_shift_reply` | Utility | en | 0 |
@@ -169,6 +170,23 @@ Hi {{first_name}}, only the payment is left to finish your Laboura registration.
 
 ```text
 Your Laboura registration link: {{link}} It continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## first_payment_link
+
+- **Name:** `first_payment_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** First payment link (Rs 99)
+
+**Body**
+
+```text
+Your Laboura payment link for Rs 99: {{link}} It continues from the step you stopped at and ends with the payment.
 ```
 
 | Variable | Sample value |
@@ -382,7 +400,7 @@ Laboura job offer: an interview for {{job_type}} in {{area}}, salary {{salary_ra
 | `{{salary_range}}` | ₹15,000–₹18,000 |
 | `{{shift}}` | day |
 | `{{interview_day}}` | 26 Nov 2026 |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
 ## interview_booked
@@ -403,7 +421,7 @@ Your Laboura interview is confirmed: {{business_name}}, {{address}}, {{area}}, o
 | `{{business_name}}` | Sri Ganesh Hotel |
 | `{{address}}` | 12, 15th Cross, JP Nagar |
 | `{{area}}` | JP Nagar |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{contact_person}}` | Mr Prakash |
 
 ## interview_candidate_for_owner
@@ -422,7 +440,7 @@ Laboura candidate for your interview: {{first_name}} will come on {{interview_ti
 | Variable | Sample value |
 | --- | --- |
 | `{{first_name}}` | Ravi |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{photo_link}}` | https://app.laboura.com/photo/k7m4q2px |
 
 ## interview_result_request
@@ -440,7 +458,7 @@ Laboura: please record the result of the interview on {{interview_time}} here: {
 
 | Variable | Sample value |
 | --- | --- |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
 ## candidate_offer_check

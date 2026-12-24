@@ -93,15 +93,16 @@ describe('routes and guards', () => {
     });
     renderAt('/ceo/login-codes');
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const label of ['Command Center', 'Job Seekers', 'Refund Approvals', 'Pricing & Policy', 'Team & Access', 'Audit Log']) {
+    for (const label of ['Home', 'Job Seekers', 'Money', 'Prices and rules', 'Staff and access', 'Quality']) {
       expect(within(nav).getByRole('link', { name: new RegExp(label.replace(/[&]/g, '.')) })).toBeInTheDocument();
     }
-    const loginCodes = within(nav).getByRole('link', { name: /Login Codes/ });
-    expect(loginCodes).toHaveClass('active');
-    expect(await within(loginCodes).findByText('2')).toHaveClass('nbadge');
-    expect(await within(within(nav).getByRole('link', { name: /Flags/ })).findByText('1')).toBeInTheDocument();
-    // Refund Approvals has no badge when nothing is due.
-    expect(within(within(nav).getByRole('link', { name: /Refund Approvals/ })).queryByText(/\d/)).toBeNull();
+    // Login codes is a tab of Staff and access: that item is lit and carries the login-codes badge.
+    const staff = within(nav).getByRole('link', { name: /Staff and access/ });
+    expect(staff).toHaveClass('active');
+    expect(await within(staff).findByText('2')).toHaveClass('nbadge');
+    expect(await within(within(nav).getByRole('link', { name: /Quality/ })).findByText('1')).toBeInTheDocument();
+    // Money has no badge when no refund is due.
+    expect(within(within(nav).getByRole('link', { name: /Money/ })).queryByText(/\d/)).toBeNull();
     // The Login codes screen is built now (lazy-loaded), so wait for its heading.
     expect(await screen.findByRole('heading', { name: 'Login codes', level: 1 })).toBeInTheDocument();
   });
@@ -140,7 +141,7 @@ describe('routes and guards', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(document.getElementById('lb-sidebar')).not.toHaveClass('is-open');
     // 23 Nov (rev 210): My job seekers, My businesses and My referral partners after Home; 18 Dec 2026: then Vacancies.
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'Vacancies', 'Matches', 'My follow-ups', 'Complaints', 'Playbook', 'Call', 'WhatsApp', 'App chats', 'My targets', 'My quality', 'Attendance']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'Vacancies', 'Matches', 'My follow-ups', 'Call requests', 'Complaints', 'Playbook', 'Call', 'WhatsApp', 'App chats', 'My targets', 'My quality', 'Attendance']);
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
   });

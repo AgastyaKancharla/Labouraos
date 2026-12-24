@@ -25,6 +25,8 @@ export function appChatUnreadFrom(input: unknown): number {
   }
   return 0;
 }
+/** What the Team Lead's Approvals badge adds up (each is also the count on its tab). */
+export const TL_APPROVAL_SOURCES: readonly BadgeSource[] = ['requests-open', 'registrations-to-check', 'visit-proof-to-check', 'login-codes', 'review-flags'];
 
 const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // Login code requests plus red password reset requests waiting for this senior.
@@ -86,6 +88,12 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // App chats (owner, 21 Dec 2026): chats from the Laboura app waiting for a person, in the viewer's scope
   // (GET /app-chat/unread). The field name is read leniently: a bare number, or conversations / count / unread / waiting / total.
   'app-chat-unread': async () => appChatUnreadFrom(await api.get<unknown>('/app-chat/unread')),
+  // Team Lead redesign (21 Dec 2026): everything waiting for the Team Lead on the Approvals page, added up
+  // (requests, ID checks, visit proof, login codes and resets, flags). A part that fails counts as 0.
+  'tl-approvals': async () => {
+    const parts = await Promise.allSettled(TL_APPROVAL_SOURCES.map((source) => FETCHERS[source]!()));
+    return parts.reduce((sum, part) => sum + (part.status === 'fulfilled' ? part.value : 0), 0);
+  },
   // "My quality" (a call agent, 9 Dec 2026): reviews of his calls he has not opened, and unread chat messages.
   'my-quality-new': async () => {
     const { summary } = await api.get<{ summary: { newCount: number; unreadMessages: number } }>('/me/quality', { query: { summary: '1' } });
@@ -142,9 +150,7 @@ export function useBadgeCount(source: BadgeSource): number | null {
 export function useNavBadgeCounts(sidebar: SidebarConfig | undefined): Partial<Record<BadgeSource, number>> {
   const sources = Array.from(
     new Set(
-      (sidebar?.sections ?? [])
-        .flatMap((s) => s.items)
-        .map((i) => i.badge?.source)
+      [...(sidebar?.sections ?? []).flatMap((s) => s.items).map((i) => i.badge?.source), ...(sidebar?.bottomBar ?? []).map((i) => i.badge)]
         .filter((s): s is BadgeSource => !!s && !!FETCHERS[s]),
     ),
   );

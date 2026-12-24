@@ -55,6 +55,8 @@ export interface Step {
   reason?: string | null;
   /** ID check only (4 Dec 2026): a genuine Aadhaar whose name differs, waiting for the Team Lead. */
   partlyVerified?: PartlyVerified | null;
+  /** Owner, 21 Dec 2026: false on the selfie and ID check of a consent-only link (absent = true). */
+  required?: boolean;
 }
 
 export interface JobSeekerStatus {
@@ -78,6 +80,8 @@ export interface JobSeekerStatus {
   /** Rev 211 order: consent → selfie → payment → id_check. */
   nextStep: 'consent' | 'selfie' | 'payment' | 'id_check' | 'complete';
   steps: { phone: Step; consent: Step; selfie: Step; idCheck: Step; payment: Step };
+  /** Owner, 21 Dec 2026: false when his latest link is a call-centre link and the CEO switch is off: consent (and the ₹499) only. Absent = true. */
+  selfieIdRequired?: boolean;
   consent: { requiredGiven: number; requiredTotal: number; promotions: boolean };
   registrationLinkExpiresAt: string | null;
   /** Owner, 20 Dec 2026: the latest link he was sent, and whether he opened it. */

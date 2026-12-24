@@ -241,6 +241,7 @@ model JobSeeker {
   @@index([status, guaranteeStartsAt])
   @@index([registeredByStaffId])
   @@index([assignedStaffId])
+  @@index([whatsappPhone])
 }
 
 model JobSeekerTrade {
@@ -248,6 +249,8 @@ model JobSeekerTrade {
   jobSeekerId     String
   jobSeeker       JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
   trade           String
+  /// The person's own words ("any work", "Saloan") kept beside the listed trade they were mapped to; null when typed as listed.
+  typedAs         String?
   yearsExperience Int       @default(0)
   isPrimary       Boolean   @default(false)
   createdAt       DateTime  @default(now())
@@ -493,6 +496,7 @@ model Referral {
   @@index([city])
   @@index([registeredByStaffId])
   @@index([assignedStaffId])
+  @@index([whatsappPhone])
 }
 
 model Business {
@@ -653,6 +657,8 @@ model Business {
   @@index([city])
   @@index([accountAgentId])
   @@index([verificationStatus])
+  @@index([contactWhatsAppPhone])
+  @@index([additionalContactPhone])
 }
 
 /// 25 Nov (rev 211, B1): the owner's live photos before he signs the agreement — a selfie and
@@ -1192,6 +1198,10 @@ model Staff {
   /// Call agent lane (owner decision 12 Dec 2026): 'supply' (job seekers) or 'matchmaker' (interview results and fee chase).
   /// Null = no lane: the agent sees every call list as before. Set only by the CEO (PUT /staff/:id/call-lane); call agents only.
   callLane                      String?
+  /// Work queue (owner decision 21 Dec 2026): 'chats', 'calls' (live + missed), 'calls_and_chats' (default) or 'outbound'.
+  /// Decides which INCOMING work the software gives this call agent; separate from callLane (which lists he sees).
+  workQueue                     String                  @default("calls_and_chats")
+  workQueueChangedAt            DateTime?
   /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
   /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
   poshCommittee                 Boolean                 @default(false)
@@ -1313,6 +1323,7 @@ model Staff {
   teamPlans                     TeamPlan[]              @relation("TeamPlanTeam")
   teamPlansSet                  TeamPlan[]              @relation("TeamPlanSetBy")
   weeklyReports                 WeeklyReport[]          @relation("WeeklyReportOwner")
+  teamLeadDayReports            TeamLeadDayReport[]     @relation("DayReportTeamLead")
   /// Languages this person speaks with customers (kn, hi, en, ta, te, ml, mr, bn, or, ur…),
   /// used to give app sign-up help tasks to someone who speaks the person's language
   /// (customer app proposal 4.3, C5). Empty until set on the staff record.
@@ -1739,6 +1750,8 @@ model CallbackTask {
   completedAt         DateTime?
   /// 16 Dec 2026: when the "thank you for calling" WhatsApp message went for this missed call (missed_call_thanks / missed_call_closed); null = none sent. One per number per 12 hours.
   missedCallMessageAt DateTime?
+  /// 23 Dec 2026 (switch reach_rule): why it was closed by the reach rule (reached_call, reached_whatsapp, could_not_reach); null = closed the old way.
+  closedReason        String?
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
@@ -2439,6 +2452,8 @@ model CallRecord {
   dialledPhoneEncrypted       String?
   /// The last 4 digits of that number, for the call log ("New number ••••0878").
   dialledPhoneLast4           String?
+  /// Owner, 21 Dec 2026: the call went to one of the record's saved extra numbers (ExtraContactNumber), not its main phone.
+  extraNumberId               String?
   agentOutcome                String?
   agentOutcomeReason          String?
   agentOutcomeAt              DateTime?
@@ -2457,6 +2472,7 @@ model CallRecord {
   @@index([staffId, createdAt])
   @@index([subjectType, subjectId])
   @@index([staffId, customerPhoneHash, answeredAt])
+  @@index([dialledPhoneLast4, createdAt])
 }
 
 model MessageLog {
@@ -3013,6 +3029,33 @@ model PasswordResetRequest {
 /// Coaching notes and written warnings about a staff member (Manager portal,
 /// MG-Agent and MG-TL). Seen by the person's Team Lead, Managers above them
 /// and the CEO. Only a Manager or the CEO gives a written warning.
+/// Team Lead redesign (owner, 21 Dec 2026): the Team Lead's end-of-day note to the Manager, three short boxes
+/// (went well / stuck / need from you), one per Team Lead per IST day, editable until it is sent (before 6:30 PM).
+/// The three texts are free text: they are never copied into the audit log (ids, the date and field names only).
+/// `counts` is a snapshot of the day's numbers when it was sent: counts and points only, never money.
+model TeamLeadDayReport {
+  id              String    @id @default(uuid())
+  /// The Team Lead who wrote it.
+  staffId         String
+  teamLead        Staff     @relation("DayReportTeamLead", fields: [staffId], references: [id], onDelete: Cascade)
+  /// IST calendar date. Stored as a date, not a timestamp.
+  date            DateTime  @db.Date
+  wentWell        String    @default("")
+  stuck           String    @default("")
+  needFromManager String    @default("")
+  counts          Json?
+  /// The Manager it went to (the Team Lead's Manager when it was sent).
+  sentToStaffId   String?
+  sentAt          DateTime?
+  /// Sent after 6:30 PM IST.
+  sentLate        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([staffId, date])
+  @@index([sentToStaffId, date])
+}
+
 model StaffCoachingNote {
   id                 String   @id @default(uuid())
   staffId            String
@@ -4419,6 +4462,30 @@ model WhatsAppQuickReply {
 
 /// One WhatsApp message in a conversation, in or out. The provider's message id
 /// is unique, so a webhook delivered twice adds nothing.
+/// 22 Dec 2026 (owner): a chat handler pressed "Ask call team to ring" on a chat. One OPEN request per chat (a second press
+/// changes nothing); it sits at the top of the call agents' pile until an answered call reaches the person. Kept apart from
+/// CallbackTask on purpose: it is not a missed call and must not count in the missed-call numbers. Nothing is ever sent to the
+/// person. `note` = who asked and the person's last chat line (first 200 characters): personal data, cleared when the request ends.
+model CallRequest {
+  id                 String    @id @default(uuid())
+  conversationId     String
+  /// +91 and 10 digits, as on the chat.
+  phone              String
+  subjectType        String?
+  subjectId          String?
+  note               String
+  requestedByStaffId String
+  requestedAt        DateTime  @default(now())
+  /// open, reached (an answered call happened after the request), cancelled
+  status             String    @default("open")
+  reachedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, requestedAt])
+  @@index([conversationId, status])
+}
+
 model WhatsAppMessage {
   id                String               @id @default(uuid())
   conversationId    String
@@ -5365,6 +5432,14 @@ model StaffInsuranceMember {
   @@index([staffId])
 }
 
+model RuntimeSwitch {
+  key              String   @id
+  value            String
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
 /// 21 Dec 2026 (owner, "Contact outcomes"): the result of every contact an agent handled (an answered call, a missed
 /// call called back, a WhatsApp chat round, a partner lead). One row per call, per missed call and per chat round; a chat
 /// that continues next day is a new round. Rows are never overwritten by the next contact; a correction keeps what it
@@ -5416,6 +5491,44 @@ model ContactOutcome {
   @@index([phoneHash])
   @@index([subjectType, subjectId])
   @@index([createdAt])
+}
+
+model InboxItem {
+  id                   String    @id @default(uuid())
+  phone                String    @unique // 10 national digits (nationalMobileDigits)
+  subjectType          String?
+  subjectId            String?
+  conversationId       String?   @unique
+  kind                 String    @default("unsure") // job, staff, unsure
+  state                String    @default("new") // new, waiting_us, tried, waiting_them, call_back, done
+  doneReason           String?
+  needsReply           Boolean   @default(false)
+  needsCall            Boolean   @default(false)
+  waitingSince         DateTime?
+  dueAt                DateTime?
+  priority             Int       @default(50)
+  ownerStaffId         String?
+  ownerSince           DateTime?
+  ownerReason          String?
+  ownerConflict        Boolean   @default(false)
+  lastHandledByStaffId String?
+  missedRings          Int       @default(0)
+  callTries            Int       @default(0)
+  answeredOnWhatsAppAt DateTime?
+  lastInboundAt        DateTime?
+  lastOutboundAt       DateTime?
+  lastEventAt          DateTime?
+  lastEventKind        String?
+  ackStatus            String?
+  ackErrorCode         String?
+  projectedAt          DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([ownerStaffId, state, priority, waitingSince])
+  @@index([state, ownerStaffId, priority, waitingSince])
+  @@index([subjectType, subjectId])
+  @@index([lastEventAt])
 }
 
 /// Agent scorecard targets (owner, 20-21 Dec 2026): one row per role, period (probation_w1..w4, probation_pass, month) and metric.
@@ -5498,4 +5611,53 @@ model AppChatMessage {
   createdAt      DateTime            @default(now())
 
   @@index([conversationId, createdAt])
+/// Extra numbers (owner, 21 Dec 2026: "businesses give other people's numbers too"): up to 3 more numbers for a business
+/// (manager, partner, staff, other) or a job seeker (family, friend, other), each with a name. The record's main phone and
+/// WhatsApp number are unchanged. A call or chat from one of these numbers is recognised as that record. Rows are deleted
+/// when the record is anonymised. Max 3 per record is enforced by the server (src/modules/extra-number).
+model ExtraContactNumber {
+  id               String   @id @default(uuid())
+  /// business or job_seeker
+  subjectType      String
+  subjectId        String
+  /// +91 and 10 digits (normaliseIndianMobile).
+  phone            String
+  name             String
+  /// business: manager, partner, staff, other; job seeker: family, friend, other.
+  relation         String
+  useFor           String? // calls, whatsapp, both (owner, 21 Dec 2026)
+  createdByStaffId String?
+  updatedByStaffId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([subjectType, subjectId, phone])
+  @@index([phone])
+  @@index([subjectType, subjectId])
+}
+
+/// "Send to another number" (owner, 21 Dec 2026): the log of a link sent ONCE to a number other than the record's usual one.
+/// The record's own numbers are never changed by it.
+model OtherNumberSend {
+  id            String   @id @default(uuid())
+  /// business or job_seeker
+  subjectType   String
+  subjectId     String
+  /// registration, payment (job seeker); agreement, payment (business)
+  purpose       String
+  /// The number it went to, sealed with AES-256-GCM like PublicLink.phone (readPublicLinkPhone); cleared on anonymisation.
+  phone         String?
+  phoneLast4    String
+  /// The saved extra number it went to, if one was picked.
+  extraNumberId String?
+  /// whatsapp or sms: what the agent pressed; sentBy: what carried it (null: nothing went).
+  channel       String
+  sentBy        String?
+  /// The PublicLink row of a registration or agreement link; the Payment row of a business payment link.
+  linkId        String?
+  paymentId     String?
+  staffId       String
+  createdAt     DateTime @default(now())
+
+  @@index([subjectType, subjectId, createdAt])
 }

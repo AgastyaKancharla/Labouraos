@@ -88,6 +88,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
   switch (item.kind) {
     case 'close_to_refund':
       return { text: t('ca.reason.day', { day: item.guaranteeDay ?? 0, days: item.guaranteeDays ?? 30 }), tone: 'tr' };
+    case 'chat_request':
+      return { text: t('cr.reason.chatRequest'), tone: 'tr' };
     case 'callback':
       // 6 Dec 2026: "Ask us to change" a locked detail in the Laboura app.
       if (d.appTopic === 'profile_change') return { text: t('ca.reason.profileChange', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
@@ -161,12 +163,24 @@ export function personRef(item: { code: string | null; subjectId: string }): str
   return item.code ?? item.subjectId;
 }
 
+/**
+ * The person page or business page for a missed call, a callback or a chat request (owner, 23 Dec 2026: every list opens the
+ * one page with the timeline). The other work (follow-ups, offers, stuck registrations) keeps opening the profile, whose call
+ * carries that work's own purpose. Null = open the profile.
+ */
+export function personPageScreen(item: { kind: string; subjectType: string }): 'PP-Person' | 'PP-Business' | null {
+  if (item.kind !== 'missed_call' && item.kind !== 'callback' && item.kind !== 'chat_request') return null;
+  return item.subjectType === 'job_seeker' ? 'PP-Person' : item.subjectType === 'business' ? 'PP-Business' : null;
+}
+
 /** "Why he is on your list: …" (CA04). */
 export function whyText(item: WorkItem, t: Translate): string {
   const d = item.detail;
   switch (item.kind) {
     case 'close_to_refund':
       return t('ca.why.close_to_refund', { day: item.guaranteeDay ?? 0, days: item.guaranteeDays ?? 30 });
+    case 'chat_request':
+      return String(d.note ?? '') || t('cr.why.chatRequest');
     case 'callback':
       if (d.appTopic === 'profile_change') return t('ca.why.profileChange', { note: String(d.appNote ?? '').replace(/^Wants to change:\s*/i, '') || t('ca.why.profileChangeSome') });
       if (d.appTopic === 'app_connect') return t('ca.why.appConnect');

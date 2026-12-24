@@ -161,13 +161,14 @@ export class ScreensCallRegistrationService {
         : registration.registrationLinkExpiresAt || [steps.consent, steps.selfie, steps.idCheck].some((s) => s.state !== 'not_started')
           ? 'in_progress'
           : 'registered';
+    // Owner, 21 Dec 2026: on a consent-only link the selfie and ID check are not asked, so they are never the next step.
     const nextStep = steps.consent.state !== 'done'
       ? 'consent'
-      : steps.selfie.state !== 'done'
+      : registration.selfieIdRequired && steps.selfie.state !== 'done'
         ? 'selfie'
         : steps.payment.state !== 'done'
           ? 'payment'
-          : steps.idCheck.state !== 'done'
+          : registration.selfieIdRequired && steps.idCheck.state !== 'done'
             ? 'id_check'
             : 'complete';
     return {
@@ -205,6 +206,7 @@ export class ScreensCallRegistrationService {
         : null,
       registrationLinkExpiresAt: registration.registrationLinkExpiresAt,
       latestLink: registration.latestLink,
+      selfieIdRequired: registration.selfieIdRequired,
       // How long a payment-only link works (Settings, 15 minutes by default).
       paymentOnlyLinkMinutes: registration.paymentOnlyLink.validMinutes,
       paymentOnlyLink: otherPayerLink

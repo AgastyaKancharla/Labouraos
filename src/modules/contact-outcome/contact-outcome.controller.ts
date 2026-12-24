@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { ContactOutcomeClock } from './contact-outcome.clock';
 import { ContactOutcomeReportService } from './contact-outcome-report.service';
 import { ContactOutcomeService } from './contact-outcome.service';
@@ -22,6 +23,7 @@ export class ContactOutcomeController {
     private readonly outcomes: ContactOutcomeService,
     private readonly reports: ContactOutcomeReportService,
     private readonly clock: ContactOutcomeClock,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   @Get('contact-outcomes/options')
@@ -30,11 +32,15 @@ export class ContactOutcomeController {
     return outcomeOptions();
   }
 
-  /** The answered call this call agent has not picked an outcome for (null when none). */
+  /**
+   * The answered call this call agent has not picked an outcome for (null when none). `gate` says whether the full-screen outcome box
+   * is on (runtime switch `outcome_gate`, default on): call agents only; Team Lead, Manager and CEO get gate false and pending null.
+   */
   @Get('contact-outcomes/pending')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   async pending(@Req() req: Authed) {
-    return { pending: req.user.role === 'call_agent' ? await this.outcomes.pendingFor(req.user.sub) : null };
+    const agent = req.user.role === 'call_agent';
+    return { pending: agent ? await this.outcomes.pendingFor(req.user.sub) : null, gate: agent && (await this.switches.isOn('outcome_gate')) };
   }
 
   /** Chats he replied to today that have no outcome (the sweep before Log out). */

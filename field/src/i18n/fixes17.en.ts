@@ -109,4 +109,7 @@ export const fixes17En = {
   'lists.sort.newest': 'Newest',
   'lists.sort.oldest': 'Oldest',
   'lists.sort.az': 'A–Z',
+  // 21 Dec 2026 (owner): filter my lists by the areas we have registered.
+  'lists.area': 'Area:',
+  'lists.area.all': 'All areas',
 } as const;

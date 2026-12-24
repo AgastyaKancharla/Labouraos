@@ -34,6 +34,8 @@ export interface ServerFeatures {
   googlePlaces?: boolean;
   /** false: the third fee plan is switched off on the server. Absent = shown. */
   feePlanAtSelection?: boolean;
+  /** true while BUSINESS_QUICK_ONBOARDING=on (19 and 21 Dec 2026): vacancies staff save or change are open at once. */
+  quickOnboarding?: boolean;
   whatsappNumber?: string;
   testSite?: TestSiteNotice;
 }
@@ -107,4 +109,14 @@ export function useGooglePlaces(): boolean {
 export function useFeePlanAtSelection(): boolean {
   const features = useServerFeatures();
   return !(features.isSuccess && features.data?.feePlanAtSelection === false);
+}
+
+/**
+ * True when the server said quick onboarding is on (owner, 19 and 21 Dec 2026): a vacancy the agent saves or changes is
+ * open at once, no owner code. False while loading, with no signal or on an older server: the old words show, and the
+ * screen after Save still follows what the server answered.
+ */
+export function useQuickOnboarding(): boolean {
+  const features = useServerFeatures();
+  return features.isSuccess && features.data?.quickOnboarding === true;
 }

@@ -34,6 +34,8 @@ export type LiveEventType =
   | 'attendance_status'
   /** New work handed to this person (a missed call, a WhatsApp chat): their lists refresh at once (17 Dec 2026). */
   | 'work_assigned'
+  /** A call agent's work queue was changed (21 Dec 2026): { workQueue }. His phone presence and home screen refresh at once. */
+  | 'work_queue_changed'
   /** Inbox v2 (18 Dec 2026): a NEW incoming WhatsApp message for the assigned agent: { conversationId, displayName, preview, at, unreadCount }. */
   | 'whatsapp_message'
   /** A WhatsApp chat changed without a new incoming message (tick, reply, reassignment, close, read): { conversationId }. */

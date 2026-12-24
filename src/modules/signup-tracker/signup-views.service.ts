@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { Prisma, SignupTracker } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -90,7 +91,9 @@ export class SignupViewsService {
 
   // ------------------------------------------------------------ rows
 
-  async rows(trackers: SignupTracker[], now: Date): Promise<SignupRow[]> {
+  async rows(all: SignupTracker[], now: Date): Promise<SignupRow[]> {
+    // 23 Dec 2026: a banned person's sign-up is on no board.
+    const trackers = await hideBannedSubjects(this.prisma, all);
     if (trackers.length === 0) return [];
     const ids = trackers.map((t) => t.id);
     const ofType = (type: string) => [...new Set(trackers.filter((t) => t.subjectType === type && t.subjectId).map((t) => t.subjectId!))];

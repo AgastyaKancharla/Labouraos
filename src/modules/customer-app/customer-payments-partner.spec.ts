@@ -51,7 +51,7 @@ describe('CustomerPaymentsService and CustomerPartnerService', () => {
         payout: { method: 'upi', maskedValue: 'ra••••@okicici', activeFrom: new Date('2026-12-01T00:00:00Z') },
       });
       const out = await payments.payments('acc-1', 'p-1');
-      expect(prisma.payment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { jobSeekerId: 'js-1', type: { in: ['activation', 'reactivation', 'refund'] } } }));
+      expect(prisma.payment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { jobSeekerId: 'js-1', type: { in: ['activation', 'reactivation', 'activation_balance', 'refund'] } } }));
       expect(out.due).toEqual([]);
       expect(out.paid).toHaveLength(1);
       expect(out.paid[0]).toMatchObject({ kind: 'job_seeker_fee', amountPaise: 49900, referenceLast4: '9012', invoiceUrl: null });

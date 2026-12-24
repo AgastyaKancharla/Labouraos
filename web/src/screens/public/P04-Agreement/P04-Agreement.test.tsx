@@ -208,6 +208,20 @@ describe('P04-Agreement / P04b-Signed', () => {
     expect(api.calls('POST /consent/send-otp')).toHaveLength(0);
   });
 
+  it('owner, 21 Dec 2026: a call-centre agreement link (ownerPhotos null) has no photo step and the owner can send the code to sign', async () => {
+    const api = mockApi({
+      'GET /consent/atok': { ...details, ownerPhotos: null, ownerPhotosRequired: false },
+      'POST /consent/send-otp': { requestId: 'areq', phone: '******4321' },
+    });
+    render();
+    expect(await screen.findByRole('button', { name: 'Send code to sign' })).toBeInTheDocument();
+    expect(screen.queryByText('Before you sign: two live photos')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your live selfie')).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box);
+    expect(screen.queryByTestId('send-blocked')).not.toBeInTheDocument();
+    void api;
+  });
+
   it('25 Nov (B1/B9): with the selfie taken, a small business picks the workspace or the name board for the second photo', async () => {
     const getUserMedia = vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });

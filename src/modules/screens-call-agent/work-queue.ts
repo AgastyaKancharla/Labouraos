@@ -7,6 +7,7 @@
  * Task 7): anyone within the refund-priority window (default 15 days before
  * their ₹499 refund could fall due) is listed FIRST, fewest days left first.
  * Then, by kind:
+ *   0. chat_request — a chat handler asked the call team to ring ("Ask call team to ring", 22 Dec 2026)
  *   1. callback   — he asked to be called back at this time (due now);
  *      missed_call — he called us and nobody answered (21 Nov: just below
  *      callbacks due now, above callbacks due later)
@@ -25,6 +26,7 @@
  * One row per person: the most urgent reason wins.
  */
 export const WORK_KINDS = [
+  'chat_request',
   'callback',
   'missed_call',
   'refund_check',
@@ -44,6 +46,8 @@ export type WorkKind = (typeof WORK_KINDS)[number];
 export type WorkCategory = 'callbacks' | 'follow_ups' | 'offers' | 'new_leads' | 'priority' | 'app_signups';
 
 export const KIND_RANK: Record<WorkKind, number> = {
+  // 22 Dec 2026: a chat handler asked the call team to ring this person: above everything but the refund-priority window.
+  chat_request: 0,
   callback: 1,
   // 21 Nov fixes: missed calls rank just below callbacks that are due now (above ones due later).
   missed_call: 1.2,
@@ -61,6 +65,7 @@ export const KIND_RANK: Record<WorkKind, number> = {
 };
 
 export const KIND_CATEGORY: Record<WorkKind, WorkCategory> = {
+  chat_request: 'callbacks',
   callback: 'callbacks',
   missed_call: 'callbacks',
   retry: 'callbacks',

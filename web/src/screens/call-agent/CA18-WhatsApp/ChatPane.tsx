@@ -11,6 +11,7 @@ import { isApiError } from '../../../lib/api/errors';
 import { formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { ChatVacancies } from './ChatVacancies';
 import { ActionsDrawer } from './ActionsDrawer';
 import { fetchOlderMessages, sendTyping, useConversationAction, useMarkRead, useRetryMessage, useThread, type BotDetails, type Thread, type ThreadMessage } from './api';
 import { useRegisterPanel } from './RegisterPanel';
@@ -23,6 +24,8 @@ import { ChatSearch } from './ChatSearch';
 import { QuoteBar, ReplyButton, useLongPress } from './ReplyParts';
 import { FLASH_MS, fetchAround } from './replySearch';
 import { OutcomeChips } from './OutcomeChips';
+import { SamePersonHeader } from './SamePersonHeader';
+import { BLANK, detailsReplies } from './detailsReply';
 import { LabelToggles, QuickReplyBar, composerAfterPick, slashMatches, useQuickReplies, type QuickReply } from './QuickReplies';
 import { dayLabel, googleMapsUrl, last4, windowEndText } from './helpers';
 
@@ -201,6 +204,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
   // 18 Dec 2026: quick replies above the composer, only while free text can go (inside the 24-hour window).
   const quick = useQuickReplies(c.canAct && c.windowOpen);
+  // 22 Dec 2026: first, the messages already filled in with what this person told the bot.
+  const replies = useMemo(() => {
+    const filled = c.canAct && c.windowOpen ? detailsReplies(c.botDetails) : [];
+    return [...filled, ...(quick.data ?? [])];
+  }, [c.canAct, c.windowOpen, c.botDetails, quick.data]);
   const name = c.displayName ?? c.person?.name ?? c.profileName ?? t('wa.newContact', { last4: last4(c.phone) });
 
   const listRef = useRef<HTMLOListElement>(null);
@@ -350,16 +358,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, hasOlder]);
 
-  // Reading: only the assigned agent, only while the chat is open and visible, on open and for each new message.
+  // Reading: the assigned agent, or a senior (22 Dec 2026), only while the chat is open and visible, on open and for each new message.
   useEffect(() => {
-    if (!assigned || !lastIncomingId) return;
+    if (!(assigned || senior) || !lastIncomingId) return;
     const run = () => {
       if (document.visibilityState === 'visible') markRead();
     };
     run();
     document.addEventListener('visibilitychange', run);
     return () => document.removeEventListener('visibilitychange', run);
-  }, [assigned, lastIncomingId, markRead]);
+  }, [assigned, senior, lastIncomingId, markRead]);
 
   // The composer grows with the text, up to 5 lines.
   useLayoutEffect(() => {
@@ -379,26 +387,51 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     }
   };
 
+  const latestText = useRef(text);
+  latestText.current = text;
+  const sendNext = useRef(false);
   const submit = () => {
-    const body = text.trim();
-    if (!body || reply.isPending) return;
+    const body = latestText.current.trim();
+    if (!body) return;
+    // Owner, 22 Dec 2026: Enter while the last reply was still going was lost without a word. It waits and goes right after.
+    if (reply.isPending) {
+      sendNext.current = true;
+      return;
+    }
+    // "Confirm details" has blanks for what the bot did not ask; it never goes out half filled.
+    if (body.includes(BLANK)) {
+      toast.error(t('wa.fillBlanks'));
+      return;
+    }
     reply.mutate(
       quote ? { text: body, replyToMessageId: quote.id } : { text: body },
       {
         onSuccess: () => {
-          setText('');
+          // Words typed while it was going stay in the box; only what went is cleared.
+          const rest = latestText.current.trim() === body ? '' : latestText.current;
+          setText(rest);
           setQuote(null);
           // The reply is the newest message: show it.
           if (jumped) goToLatest();
           atBottom.current = true;
           boxRef.current?.focus();
         },
-        onError: fail,
+        onError: (e) => {
+          sendNext.current = false;
+          fail(e);
+        },
       },
     );
   };
+  useEffect(() => {
+    if (reply.isPending || !sendNext.current) return;
+    sendNext.current = false;
+    submit();
+    // Runs only when a reply has finished going.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reply.isPending]);
 
-  const slash = slashMatches(quick.data ?? [], text);
+  const slash = slashMatches(replies, text);
   // A pick only fills the composer: the agent checks the words and presses Send.
   const pickQuick = (r: QuickReply) => {
     setText(composerAfterPick(text, r, MAX_LENGTH));
@@ -452,13 +485,16 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
             <LabelToggles conversationId={c.id} labels={c.labels} canLabel={c.canLabel} />
           </div>
+          <ChatVacancies thread={c} />
+          <SamePersonHeader thread={c} senior={senior} />
         </div>
         {c.canTake && (
           <Button variant="primary" className="lb-ca-small" loading={take.isPending} onClick={() => take.mutate({}, { onSuccess: () => toast.success(t('wa.taken')), onError: fail })}>
             {t('wa.take')}
           </Button>
         )}
-        {!c.person && c.canAct && !senior && c.status === 'open' && (
+        {/* 22 Dec 2026: the CEO, Manager and Team Lead register from the chat too; the form asks "Who will handle this?". */}
+        {!c.person && (c.canAct || senior) && c.status === 'open' && (
           <>
             <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'job' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'job'} onClick={() => registerPanel.open('job')}>
               {t('wa.registerAsJob')}
@@ -467,6 +503,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
               {t('wa.registerAsBusiness')}
             </button>
           </>
+        )}
+        {/* Owner, 22 Dec 2026: a known person's chat has the next steps beside it — a business's vacancy, a job seeker's links. */}
+        {c.person?.type === 'business' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'vacancy' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'vacancy'} onClick={() => registerPanel.open('vacancy')}>
+            {t('wa.addVacancy')}
+          </button>
+        )}
+        {c.person?.type === 'job_seeker' && c.canAct && (
+          <button type="button" className={`wa-actions-btn wa-reg-btn${registerPanel.reg === 'links' ? ' on' : ''}`} aria-pressed={registerPanel.reg === 'links'} onClick={() => registerPanel.open('links')}>
+            {t('wa.sendLinks')}
+          </button>
         )}
         <button type="button" className={`wa-actions-btn wa-search-btn${searchOpen ? ' on' : ''}`} aria-label={t('wa.search.open')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
           <span aria-hidden="true">🔍</span>
@@ -520,7 +567,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
         <p className="wa-closed">{t('wa.closedAs', { outcome: c.outcome ? t(`wa.outcome.${c.outcome}` as MessageKey) : '' })}{c.outcomeNote ? ` · ${c.outcomeNote}` : ''}</p>
       )}
 
-      {c.canAct && c.status === 'open' && <OutcomeChips conversationId={c.id} suggested={c.suggestedOutcome ?? null} noReply48h={Boolean(c.noReply48h)} />}
+      {c.canAct && c.status === 'open' && <OutcomeChips conversationId={c.id} suggested={c.suggestedOutcome ?? null} noReply48h={Boolean(c.noReply48h)} done={c.outcomeDone ?? null} />}
 
       {c.canAct && (
         c.windowOpen ? (
@@ -531,7 +578,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
               </div>
             )}
             {quote && <QuoteBar message={quote} name={name} onCancel={() => { setQuote(null); boxRef.current?.focus(); }} />}
-            <QuickReplyBar replies={quick.data ?? []} matches={slash} onPick={pickQuick} />
+            <QuickReplyBar replies={replies} matches={slash} onPick={pickQuick} />
             {picked && <AttachPreview conversationId={c.id} file={picked} onClose={() => { setPicked(null); boxRef.current?.focus(); }} />}
             {voiceOpen ? (
               <VoiceRecorder conversationId={c.id} onClose={() => { setVoiceOpen(false); boxRef.current?.focus(); }} />

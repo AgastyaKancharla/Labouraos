@@ -52,6 +52,7 @@ import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
 import { useResumedCallbackLead } from '../_callback/api';
 import { createBody, EMPTY_FORM, MAX_PREFERRED_AREAS, hasDriverTrade, profileBody, tradeName, validate, type FieldError, type JobSeekerForm, type TradeRow } from './payload';
@@ -134,6 +135,9 @@ export default function RegisterJobSeeker() {
     onCreated: draft.markOwned,
     onExists: draft.moveBeside,
   });
+  // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who handles this registration.
+  const senior = useIsSeniorPortal();
+  const [forStaffId, setForStaffId] = useState('');
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   // Owner, 19 Dec 2026: a form resumed from "Call back later" closes that lead when the registration is saved.
   const callbackLead = useResumedCallbackLead();
@@ -188,7 +192,7 @@ export default function RegisterJobSeeker() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const created = await api.post<{ id: string; code: string }>('/job-seekers', proofBody(createBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile));
+      const created = await api.post<{ id: string; code: string }>('/job-seekers', { ...proofBody(createBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile), ...(senior ? { forStaffId } : {}) });
       const extras = profileBody({ ...form, mobile: mobile.mobile });
       if (extras) {
         try {
@@ -232,6 +236,7 @@ export default function RegisterJobSeeker() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
+    if (senior && !forStaffId) return;
     if (!mobile.requestId) return;
     if (errors.length > 0) return;
     if (aboveMarket && !form.keepHighSalary) return;
@@ -268,6 +273,7 @@ export default function RegisterJobSeeker() {
       }} />
       <Card className="reg-form">
         <RequiredNote />
+        <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />
 
         <fieldset className="sec">
           <SectionHead n={1} title={t('reg.js.basics')} />
@@ -537,10 +543,10 @@ export default function RegisterJobSeeker() {
             {saveError}
           </div>
         )}
-        {showErrors && (errors.length > 0 || !mobile.requestId) && (
+        {showErrors && (errors.length > 0 || !mobile.requestId || (senior && !forStaffId)) && (
           <div className="warn" role="alert">
             {t('reg.missing.title', {
-              list: [...errors.map((e) => t(FIELD_NAMES[e])), ...(mobile.requestId ? [] : [t(noCode ? 'proof.missingMobile' : 'reg.missing.mobileCheck')])].join(', '),
+              list: [...(senior && !forStaffId ? [t('handled.missing')] : []), ...errors.map((e) => t(FIELD_NAMES[e])), ...(mobile.requestId ? [] : [t(noCode ? 'proof.missingMobile' : 'reg.missing.mobileCheck')])].join(', '),
             })}
           </div>
         )}

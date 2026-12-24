@@ -1,4 +1,5 @@
 import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
+import { VACANCY_EXTRAS } from '../vacancy/vacancy.constants';
 import { cityOfPincode, placeCoordinates } from '../../common/geo/pincode-place';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
@@ -282,7 +283,7 @@ export class BusinessService {
     await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
   }
 
-  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -457,6 +458,11 @@ export class BusinessService {
       if (row.branchName?.trim() && !branchNames.has(row.branchName.trim())) {
         throw new BadRequestException('staff-needed branchName must match a branch in this registration');
       }
+      // Owner, 21 Dec 2026: "what they provide" (food, stay…) on the business form, the same list as Add vacancy.
+      if (row.extras !== undefined && (!Array.isArray(row.extras) ||
+          row.extras.some((x) => typeof x !== 'string' || !(VACANCY_EXTRAS as readonly string[]).includes(x)))) {
+        throw new BadRequestException(`staff-needed extras must be from: ${VACANCY_EXTRAS.join(', ')}`);
+      }
     }
 
     // Guide, forms: every registration records how they heard about Laboura.
@@ -621,8 +627,11 @@ export class BusinessService {
     const mapsPin = mapsLinkText && this.mapsLinks ? await this.mapsLinks.pinForProof(auditActorId, mapsLinkText) : null;
     const runsFromHome = !isHousehold && !isHouseholdBusiness(businessType) && dto.runsFromHome === true;
     const capturedChannel = !staff ? 'laboura_app' : staff.role === 'field_agent' ? 'field_visit' : 'phone_call';
+    // Owner, 21 Dec 2026: a senior's business goes to the picked call agent (follow-up and credit), plus an optional field agent for the shop visit.
     const accountAgent = staff?.role === 'field_agent'
       ? { accountAgentId: staff.id, accountAgentAssignedAt: this.clock.now() }
+      : options.fieldAgentId
+      ? { accountAgentId: options.fieldAgentId, accountAgentAssignedAt: this.clock.now() }
       : {};
     const created = await this.prisma.$transaction(async (tx) => {
       const savedBusiness = await tx.business.create({
@@ -674,7 +683,7 @@ export class BusinessService {
           verificationStatus: 'lead',
           // One-link onboarding (16 Dec 2026): the owner's journey starts when the business is saved.
           journeyStartedAt: this.clock.now(),
-          leadCreatedByStaffId: staffId,
+          leadCreatedByStaffId: options.registeredForStaffId ?? staffId,
           leadChannel: capturedChannel,
           ...accountAgent,
           locality,
@@ -718,7 +727,7 @@ export class BusinessService {
         const branchId = namedBranch ? branchIds.get(namedBranch.name.trim()) ?? null : null;
         const branchPlace = namedBranch ? branchPlaces.get(namedBranch.name.trim()) ?? null : null;
         const vacancy = await tx.vacancy.create({ data: {
-          code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: staffId,
+          code: vacancyCode, city, businessId: savedBusiness.id, capturedByStaffId: options.registeredForStaffId ?? staffId,
           branchId,
           tradeSkill: row.trade.trim(), headcount: row.headcount,
           // Owner, 19 Dec 2026: "What do you mean by draft? … no OTP, so that should not be there". A vacancy the agent
@@ -734,6 +743,7 @@ export class BusinessService {
           salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly',
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
           experienceRequiredYears: typeof row.experienceRequiredYears === 'number' ? row.experienceRequiredYears : null,
+          extras: Array.from(new Set(row.extras ?? [])),
           locality: namedBranch?.locality?.trim() || locality,
           latitude: (branchPlace ?? vacancyPlace)?.latitude ?? null,
           longitude: (branchPlace ?? vacancyPlace)?.longitude ?? null,
@@ -1410,7 +1420,7 @@ export class BusinessService {
   private assertOptionalTime(value: string | undefined, field: string) {
     if (!value?.trim()) return;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim())) {
-      throw new BadRequestException(`${field} must be HH:MM`);
+      throw new BadRequestException(`${field} must be a time of day, like 9:00 AM`);
     }
   }
 

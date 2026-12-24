@@ -1,4 +1,4 @@
-import { buildJourneyStatus, JourneyInput, publicLanguage, shortNameOf } from './registration-journey';
+import { buildJourneyStatus, isCallCentreLink, JourneyInput, publicLanguage, shortNameOf } from './registration-journey';
 
 const REQUIRED = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'];
 
@@ -252,5 +252,55 @@ describe('"I have paid" reads as confirming for 24 hours (21 Dec 2026)', () => {
     expect(at(pending()).payment.state).toBe('pending');
     // Without a clock only the reference counts (as before).
     expect(at(pending({ payerSaidPaidAt: now }), false).payment.state).toBe('pending');
+  });
+});
+
+describe('Consent-only link (owner, 21 Dec 2026): no selfie, no ID check', () => {
+  const consentOnly = (overrides: Partial<JourneyInput> = {}, seeker: Partial<JourneyInput['seeker']> = {}) =>
+    buildJourneyStatus(input({ selfieIdRequired: false, ...overrides }, seeker));
+
+  it('free link: consent, then done (registered at consent)', () => {
+    expect(consentOnly({ paymentOnLink: false }).currentStep).toBe('consent');
+    const done = consentOnly({ paymentOnLink: false, grantedPurposes: REQUIRED });
+    expect(done).toMatchObject({ currentStep: 'complete', registered: true, selfieIdRequired: false, paidWaitingForId: false });
+    expect(done.steps).toEqual({ consent: true, selfie: false, idCheck: false, payment: false });
+  });
+
+  it('payment link: consent → ₹499 → done, never the selfie or the ID check', () => {
+    expect(consentOnly().currentStep).toBe('consent');
+    expect(consentOnly({ grantedPurposes: REQUIRED }).currentStep).toBe('payment');
+    const paid = consentOnly({ grantedPurposes: REQUIRED, latestPayment: SUCCEEDED }, { paymentReceivedAt: PAID_AT, guaranteeStartsAt: PAID_AT });
+    expect(paid).toMatchObject({ currentStep: 'complete', paidWaitingForId: false, registered: true });
+    expect(paid.payment).toMatchObject({ state: 'confirmed', guaranteeStartsAt: PAID_AT });
+    expect(paid.payment.guaranteeEndsAt).not.toBeNull();
+  });
+
+  it('paid but no start yet: the 30 days are not shown as started', () => {
+    const paid = consentOnly({ grantedPurposes: REQUIRED, latestPayment: SUCCEEDED }, { paymentReceivedAt: PAID_AT, guaranteeStartsAt: null });
+    expect(paid.payment.guaranteeStartsAt).toBeNull();
+    expect(paid.paidWaitingForId).toBe(false);
+  });
+
+  it('under 18 still stops before payment', () => {
+    const stopped = consentOnly({ grantedPurposes: REQUIRED, under18Stop: true });
+    expect(stopped.stopped).toBe('under_18');
+    expect(stopped.currentStep).toBe('payment');
+  });
+
+  it('the default is the old order (selfieIdRequired absent = true)', () => {
+    const old = buildJourneyStatus(input({ grantedPurposes: REQUIRED }));
+    expect(old.selfieIdRequired).toBe(true);
+    expect(old.currentStep).toBe('selfie');
+    expect(old.registered).toBe(false);
+  });
+
+  it('isCallCentreLink: the free link and the payment link only', () => {
+    expect(isCallCentreLink({ registrationOnly: true })).toBe(true);
+    expect(isCallCentreLink({ issuedTo: 'payment_link' })).toBe(true);
+    expect(isCallCentreLink({ issuedTo: 'customer:abc' })).toBe(false);
+    expect(isCallCentreLink({ issuedTo: 'field_agent' })).toBe(false);
+    expect(isCallCentreLink({})).toBe(false);
+    expect(isCallCentreLink(null)).toBe(false);
+    expect(isCallCentreLink('x')).toBe(false);
   });
 });

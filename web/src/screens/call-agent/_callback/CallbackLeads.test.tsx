@@ -157,13 +157,13 @@ describe('"Call back later" list on My follow-up calls (CA10)', () => {
     expect(within(first).getByText('Kavya Reddy')).toBeInTheDocument();
     expect(within(first).getByText('+91 98450 12345')).toBeInTheDocument();
     expect(within(first).getByText('Housekeeping · BTM Layout 2nd Stage')).toBeInTheDocument();
-    expect(within(first).getByText(/Overdue · Today 10:30/)).toBeInTheDocument();
+    expect(within(first).getByText(/Overdue · Today 10:30 AM/)).toBeInTheDocument();
     expect(within(first).getByText('At work, call after 6')).toBeInTheDocument();
     const second = screen.getByTestId('cb-row-l2');
     expect(within(second).getByText('No name yet')).toBeInTheDocument();
     expect(within(second).getByText('Tailor · JP Nagar')).toBeInTheDocument();
     expect(within(second).queryByText(/Overdue/)).toBeNull();
-    expect(within(second).getByText('12 Nov 10:00')).toBeInTheDocument();
+    expect(within(second).getByText('12 Nov 10:00 AM')).toBeInTheDocument();
     // Registered since: Mark done instead of Resume.
     const third = screen.getByTestId('cb-row-l3');
     expect(within(third).getByText('Already registered JS-00777')).toBeInTheDocument();

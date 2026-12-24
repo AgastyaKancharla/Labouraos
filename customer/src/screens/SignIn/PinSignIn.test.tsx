@@ -71,7 +71,7 @@ describe('PIN sign-in (owner, 10 Dec 2026)', () => {
     const api = fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'locked' as const, lockedUntil: '2026-12-11T10:15:00.000Z' }) });
     await renderWithApp(<SignInPhone />, { api });
     await typeNumber();
-    expect(await screen.findByTestId('pin-sign-in-error')).toHaveTextContent(/Too many wrong PINs\. Try again after \d\d:\d\d\./);
+    expect(await screen.findByTestId('pin-sign-in-error')).toHaveTextContent(/Too many wrong PINs\. Try again after 3:45 PM\./);
     await fireEvent.press(screen.getByTestId('pin-sign-in-forgot'));
     expect(screen.getByTestId('pin-sign-in-help')).toHaveTextContent(/Call or WhatsApp Laboura/);
     expect(screen.getByTestId('pin-sign-in-call')).toBeTruthy();

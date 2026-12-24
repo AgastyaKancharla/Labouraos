@@ -79,7 +79,14 @@ function pinWords(meters: number): string {
 const OUTCOME: Record<string, string> = { onboarded: 'Signed up', interested_later: 'Call back', not_interested: 'Not interested', owner_not_there: 'Owner not there' };
 const PURPOSE: Record<string, string> = { verification: 'Owner asked for a visit (call)', follow_up: 'Follow-up · no vacancy yet', business_signup: 'Signed up in the app · verification visit' };
 
-export default function TeamLeadVisits() {
+/**
+ * `show` (Team Lead redesign, 21 Dec 2026): the same page in two homes. 'proof' = the day's visits and their proof
+ * (Approvals › Visit proof); 'assign' = visit requests, planned visits, hand over, closed revisits (Field). Nothing
+ * else differs; with no `show` it is the whole page as before.
+ */
+export default function TeamLeadVisits({ show = 'all' }: { show?: 'all' | 'proof' | 'assign' } = {}) {
+  const proof = show !== 'assign';
+  const assign = show !== 'proof';
   const to = useScreenPath();
   const team = useTeam();
   const now = useNow();
@@ -155,7 +162,7 @@ export default function TeamLeadVisits() {
         <StatTile label="Visits to check · last 30 days" value={b ? (b.summary.toCheckAllDays ?? b.summary.toCheck) : '—'} tone="red" loading={board.isPending} />
         <StatTile label={`Businesses signed up · ${dayWords}`} value={b?.summary.signedUp ?? '—'} tone="good" loading={board.isPending} />
       </StatGrid>
-      <div className="tl-actions" role="group" aria-label="Day">
+      {proof && <div className="tl-actions" role="group" aria-label="Day">
         <label className="field">
           Day
           <input type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value <= today ? e.target.value : today)} />
@@ -172,13 +179,13 @@ export default function TeamLeadVisits() {
               {`${d.date === today ? 'Today' : formatDateIST(`${d.date}T06:00:00Z`)}: ${d.count} to check`}
             </Button>
           ))}
-      </div>
-      <Card title="Visit requests to assign" flush>
+      </div>}
+      {assign && <Card title="Visit requests to assign" flush>
         <DataTable columns={assignColumns} rows={assignments.data} rowKey={(a) => a.id} caption="Visit requests to assign" loading={assignments.isPending} error={assignments.error} onRetry={() => void assignments.refetch()} emptyTitle="No visit requests waiting." />
-      </Card>
-      <PlannedVisits />
-      <AwayAgents />
-      <Card title="Closed revisits (last 30 days)" flush>
+      </Card>}
+      {assign && <PlannedVisits />}
+      {assign && <AwayAgents />}
+      {assign && <Card title="Closed revisits (last 30 days)" flush>
         <DataTable
           columns={closedColumns}
           rows={b?.closedRevisits}
@@ -189,13 +196,13 @@ export default function TeamLeadVisits() {
           onRetry={() => void board.refetch()}
           emptyTitle="No revisits closed."
         />
-      </Card>
-      <Card title={isToday ? "Today's visits and their proof" : `Visits on ${dayWords} and their proof`} flush>
+      </Card>}
+      {proof && <Card title={isToday ? "Today's visits and their proof" : `Visits on ${dayWords} and their proof`} flush>
         <DataTable columns={visitColumns} rows={b?.rows} rowKey={(v) => v.id} caption={isToday ? "Today's visits" : `Visits on ${dayWords}`} loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} emptyTitle={isToday ? 'No shop visits today yet.' : 'No shop visits that day.'} />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>
           Every visit needs a shop photo with the name board before going in, a selfie and GPS · a very short visit or GPS far from the shop is flagged for you
         </div>
-      </Card>
+      </Card>}
     </div>
   );
 }

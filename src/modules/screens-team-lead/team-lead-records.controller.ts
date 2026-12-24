@@ -5,6 +5,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { parseAreas } from '../area/area-filter';
 import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } from '../ceo-portal/ceo-common';
 import { ManagerListQuery } from '../screens-manager/manager-records.service';
 import { RecordSectionsService, parseSection } from '../screens-manager/record-sections.service';
@@ -49,6 +50,7 @@ export class TeamLeadRecordsController {
       sort: cleanOption(q.sort),
       agent: cleanOption(q.agent),
       area: cleanOption(q.area),
+      areas: parseAreas(q.areas),
       type: cleanOption(q.type),
       age: cleanOption(q.age),
       stage: cleanOption(q.stage),
@@ -86,6 +88,13 @@ export class TeamLeadRecordsController {
     return this.sections.assign(await this.scope(req), body ?? {});
   }
 
+  /** Owner, 21 Dec 2026: the Area filter's choices (home and preferred work areas, with counts) for the same people the list shows. */
+  @Get('job-seekers/areas')
+  @RequireRoles('team_lead')
+  async jobSeekerAreas(@Req() req: Authed, @Query() q: Q) {
+    return this.sections.jobSeekerAreas(await this.scope(req), parseSection(q.section));
+  }
+
   @Get('job-seekers')
   @RequireRoles('team_lead')
   async jobSeekers(@Req() req: Authed, @Query() q: Q) {
@@ -103,6 +112,13 @@ export class TeamLeadRecordsController {
   @RequireRoles('team_lead')
   async jobSeekerSelfie(@Req() req: Authed, @Param('id') id: string) {
     return this.sections.seekerSelfie(await this.scope(req), id);
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter's choices (the shops' own areas, with counts) for the same businesses the list shows. */
+  @Get('businesses/areas')
+  @RequireRoles('team_lead')
+  async businessAreas(@Req() req: Authed, @Query() q: Q) {
+    return this.sections.businessAreas(await this.scope(req), parseSection(q.section));
   }
 
   @Get('businesses')

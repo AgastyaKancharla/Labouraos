@@ -70,25 +70,45 @@ export class ConsentController {
    */
   @Post('links')
   @UseGuards(JwtAuthGuard, RbacGuard)
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view —
-  // except "Send terms link" to someone on older terms (4 Dec 2026): a Team Lead for their own team,
+  // Owner, 21 Dec 2026: every agent and senior may send links (HR and Finance never). A senior's call with no
+  // `kind` is still "Send terms link" to someone on older terms (4 Dec 2026): a Team Lead for their own team,
   // a Manager inside their own tree (RbacGuard), the CEO for anyone; audited.
-  @RequireRoles(...LINK_SENDING_ROLES, ...TERMS_LINK_SENIOR_ROLES)
+  @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
   async createLink(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: AuthenticatedRequest, @Body('kind') kind?: unknown) {
     const sendChannel = linkChannel(channel);
-    if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role)) {
+    // 21 Dec 2026: a senior who names the link ('registration' or 'payment') sends it like an agent; with no kind it stays the older-terms link.
+    if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role) && kind === undefined) {
       return withoutLinkToken(await this.consentLinkService.sendTermsLinkAsSenior(jobSeekerId, { id: req.user.sub, role: req.user.role }, sendChannel));
     }
     // Owner, 20 Dec 2026: two links. "Send payment link" (kind 'payment') goes by hand when a job is found.
     if (kind === 'payment') {
       return withoutLinkToken(await this.consentLinkService.createPaymentLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub }));
     }
-    if (kind !== undefined && kind !== 'registration') throw new BadRequestException("kind must be 'registration' or 'payment'");
+    // Owner, 22 Dec 2026: the Rs 99 payment link (the first payment of a job seeker on the call-centre link).
+    if (kind === 'first_payment') {
+      return withoutLinkToken(await this.consentLinkService.createPaymentLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub, firstPayment: true }));
+    }
+    if (kind !== undefined && kind !== 'registration') throw new BadRequestException("kind must be 'registration', 'payment' or 'first_payment'");
     // AC-3: the link goes to the person (WhatsApp first, SMS as backup; or "Send by SMS"); staff never get its token.
     // The registration link is free (consent, selfie, ID check). A field agent's link keeps the ₹499 inside: he is
     // with the person, who is ready to pay (owner, 20 Dec 2026: "don't touch the field agent application").
     return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub, registrationOnly: req.user.role !== 'field_agent' }));
+  }
+
+  /**
+   * Owner, 22 Dec 2026: "Copy link" next to the send buttons. Makes a fresh consent or payment link, sends nothing, and gives
+   * the agent the text to paste into the person's WhatsApp chat (after asking them to send "Hi"). Same roles and the same
+   * own-team rules as sending; audited.
+   */
+  @Post('links/copy')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
+  async copyLink(@Body('jobSeekerId') jobSeekerId: string, @Body('kind') kind: unknown, @Req() req: AuthenticatedRequest) {
+    if (kind !== 'registration' && kind !== 'payment' && kind !== 'first_payment') throw new BadRequestException("kind must be 'registration', 'payment' or 'first_payment'");
+    if (typeof jobSeekerId !== 'string' || jobSeekerId.length === 0 || jobSeekerId.length > 64) throw new BadRequestException('jobSeekerId is required');
+    return this.consentLinkService.copyableLink(jobSeekerId, kind, { id: req.user.sub, role: req.user.role });
   }
 
   /**

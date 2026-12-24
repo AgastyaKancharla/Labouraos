@@ -3,6 +3,7 @@
  * A shift is a name and an IST start / end time ("HH:MM", 24-hour); an end
  * before the start runs past midnight.
  */
+import { to12h } from '../../common/time/clock12';
 
 export const MAX_SHIFTS_PER_BUSINESS = 12;
 export const MAX_SHIFT_NAME = 40;
@@ -59,6 +60,8 @@ export function shiftMinutes(startTime: string, endTime: string): number {
   return length > 0 ? length : length + 24 * 60;
 }
 
+/** Owner, 22 Dec 2026: a typed shift is at least 1 hour (the same start and end is not a shift either). */
+export const MIN_SHIFT_MINUTES = 60;
 /** Night hours for the day/night reading: 22:00 to 06:00. */
 const NIGHT_START = 22 * 60;
 const NIGHT_END = 6 * 60;
@@ -82,10 +85,7 @@ export function shiftCategory(startTime: string, endTime: string): 'day' | 'nigh
 
 /** "07:00" → "7:00 AM", "15:30" → "3:30 PM" (anything else as it is). */
 export function clock12(hhmm: string): string {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-  if (!m) return hhmm;
-  const h = Number(m[1]);
-  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`;
+  return to12h(hhmm);
 }
 
 /**
