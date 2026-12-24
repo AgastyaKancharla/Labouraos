@@ -38,7 +38,7 @@ describe('Request a correction (CA14h)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
     await waitFor(() => expect(api.calls('POST /attendance/corrections')).toHaveLength(1));
     expect(api.calls('POST /attendance/corrections')[0]!.body).toEqual({ date: '2026-11-06', from: '09:30', to: '09:52', status: 'available', reason: 'Login page wasn’t loading; Ravi saw it.' });
-    expect(await screen.findByText('Correction sent · Fri 6 Nov, 9:30–9:52')).toBeInTheDocument();
+    expect(await screen.findByText('Correction sent · Fri 6 Nov, 9:30 AM–9:52 AM')).toBeInTheDocument();
     expect(screen.getByText(/It is with your Team Lead now\./)).toBeInTheDocument();
   });
 

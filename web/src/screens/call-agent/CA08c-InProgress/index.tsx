@@ -1,5 +1,6 @@
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useState } from 'react';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
@@ -13,9 +14,11 @@ import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome, useScreenPath } from '../../../portals/PortalContext';
 import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
 import { AgentScriptBox } from '../_registration/AgentScriptBox';
+import { useIsSeniorPortal } from '../../shared/HandledByPicker';
+import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
 import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
@@ -24,8 +27,8 @@ import '../_registration/registration.css';
  * Registration step panel — designs CA08b-Registered (saved, nothing sent),
  * CA08c-InProgress (ticks update live while he works through the link) and
  * CA08f-Active (every step green, 30 days running). Owner, 20 Dec 2026: two
- * links. "Send registration link" is free (consent → selfie → ID check);
- * "Send payment link" goes by hand when a job is found and opens at the ₹499.
+ * links. "Send consent link" is free (consent → selfie → ID check);
+ * "Send ₹99 payment link" (22 Dec 2026) is the only payment button; a field agent's own link keeps the ₹499.
  * Owner, 21 Dec 2026: both show side by side from the start, until he has paid;
  * a payment link sent before consent and the selfie takes him through them
  * first, then the ₹499. Paid with the ID check open still shows "Paid, waiting
@@ -43,6 +46,9 @@ export default function RegistrationProgress() {
   const t = useT();
   const { id = '' } = useParams();
   const to = useScreenPath();
+  const home = usePortalHome();
+  // The CEO, Manager and Team Lead portals have their own profile page (no CA04-Profile there).
+  const senior = useIsSeniorPortal();
   const queryClient = useQueryClient();
   const status = useJobSeekerStatus(id);
   const [sent, setSent] = useState<{ expiresAt: string } | null>(null);
@@ -53,7 +59,8 @@ export default function RegistrationProgress() {
 
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
   const sendLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'registration' });
-  const sendPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'payment' });
+  // Owner, 22 Dec 2026: the Rs 99 payment link, the first payment of a job seeker on the call-centre link.
+  const sendFirstPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'first_payment' });
   const afterSend = (res: unknown) => {
     setSent(res as { expiresAt: string });
     setLastSentKind('registration');
@@ -86,6 +93,7 @@ export default function RegistrationProgress() {
   const s = status.data;
   const { steps } = s;
   const pronoun = s.gender === 'male' ? 'he' : s.gender === 'female' ? 'she' : 'they';
+  const possessive = s.gender === 'male' ? 'his' : s.gender === 'female' ? 'her' : 'their';
   const genderLabel = GENDERS.find((g) => g.value === s.gender);
   const shiftLabel = SHIFT_PREFERENCES.find((g) => g.value === s.shiftPreference);
   const tradeText = s.trades
@@ -104,11 +112,13 @@ export default function RegistrationProgress() {
     .filter(Boolean)
     .join(' · ');
   // Owner, 21 Dec 2026: the payment link can go from the start, beside the registration link, until he has paid.
-  const consentAndSelfieDone = [steps.consent, steps.selfie].every((step) => step.state === 'done');
+  // Owner, 21 Dec 2026: on a consent-only link (switch off) consent is the whole registration; no selfie, no ID check.
+  const selfieId = s.selfieIdRequired !== false;
+  const consentAndSelfieDone = [steps.consent, ...(selfieId ? [steps.selfie] : [])].every((step) => step.state === 'done');
   const paid = steps.payment.state === 'done';
-  const registered = consentAndSelfieDone && steps.idCheck.state === 'done';
-  // The free registration link carries on at the first of consent, selfie and ID check not done.
-  const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
+  const registered = consentAndSelfieDone && (selfieId ? steps.idCheck.state === 'done' : true);
+  // The free registration link carries on at the first of consent, selfie and ID check not done (consent only: just consent).
+  const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : !selfieId ? 'complete' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
   const paidWaitingForId = s.stage === 'paid_waiting_id';
   const linkLiveUntil = sent?.expiresAt ?? s.registrationLinkExpiresAt;
   const anySent = Boolean(linkLiveUntil) || s.stage !== 'registered';
@@ -127,7 +137,7 @@ export default function RegistrationProgress() {
         <div className="ok" role="status" data-testid="registered-not-paid">
           {paySent
             ? `✓ ${t('reg.status.paymentLinkSent', { phone: s.phone, until: formatDateTimeIST(paySent.expiresAt) })}`
-            : t('reg.status.registeredNotPaid', { name: s.name })}
+            : t(selfieId ? 'reg.status.registeredNotPaid' : 'reg.status.consentDoneNotPaid', { name: s.name })}
         </div>
       ) : paySent && lastSentKind === 'payment' ? (
         <div className="ok" role="status">
@@ -135,7 +145,8 @@ export default function RegistrationProgress() {
         </div>
       ) : linkLiveUntil ? (
         <div className="ok" role="status">
-          ✓ {t('reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(linkLiveUntil) })}
+          {/* 23 Dec 2026: the line says which link is live: a payment link is not a "registration link". */}
+          ✓ {t(!sent && s.latestLink?.kind === 'payment' ? 'reg.status.paymentLinkSent' : 'reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(linkLiveUntil) })}
         </div>
       ) : (
         <div className="ok" role="status">
@@ -156,7 +167,7 @@ export default function RegistrationProgress() {
             {t('reg.status.editLocked')}
           </span>
         ) : (
-          <ButtonLink to={to('CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
+          <ButtonLink to={to(senior ? 'C-JobSeeker' : 'CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
         )}
       </Card>
 
@@ -175,7 +186,7 @@ export default function RegistrationProgress() {
 
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {s.stage === 'active' ? (
-            <ButtonLink variant="primary" to={to('CA03-Home')}>
+            <ButtonLink variant="primary" to={home}>
               {t('reg.backHome')}
             </ButtonLink>
           ) : (
@@ -192,11 +203,18 @@ export default function RegistrationProgress() {
                         onSent={afterSend}
                         memoryKey={`registration:${s.id}`}
                       />
+                      <CopyLinkButton jobSeekerId={s.id} kind="registration" testId="copy-registration-link" />
+                      {/* Owner, 21 Dec 2026: "his WhatsApp is not on that number" — this one link, once, to another number of his. */}
+                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
                     </div>
                   )}
+                  {/* Owner, 22 Dec 2026: one payment button, the ₹99 one ("make it easier so they will not get confused"). */}
                   {!paid && (
                     <div className="reg-links__one">
-                      <SendLinkButtons testId="send-payment-link" label={t('reg.status.sendPaymentLink')} run={sendPaymentLink} onSent={afterPaySend} memoryKey={`payment:${s.id}`} />
+                      <SendLinkButtons testId="send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={sendFirstPaymentLink} onSent={afterPaySend} memoryKey={`first-payment:${s.id}`} />
+                      <CopyLinkButton jobSeekerId={s.id} kind="first_payment" testId="copy-first-payment-link" />
+                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="payment" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
+                      {/* Not the same thing: someone ELSE pays (CA08e), with his own code on his own number. */}
                       <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
                     </div>
                   )}
@@ -214,12 +232,12 @@ export default function RegistrationProgress() {
           <>
             {!registered && (
               <p className="muted" style={{ marginTop: 10 }}>
-                {anySent ? t('reg.status.resendNote') : t('reg.status.sendNoteFree')}
+                {anySent ? t('reg.status.resendNote') : t(selfieId ? 'reg.status.sendNoteFree' : 'reg.status.sendNoteConsentOnly')}
               </p>
             )}
             {!paid && (
               <p className="muted" style={{ marginTop: registered ? 10 : 4 }} data-testid="payment-link-note">
-                {t('reg.status.paymentLinkNote', { name: s.name.split(/\s+/)[0] })}
+                {t(selfieId ? 'reg.status.paymentLinkNote' : 'reg.status.paymentLinkNoteConsentOnly', { name: s.name.split(/\s+/)[0] })}
               </p>
             )}
           </>
@@ -232,18 +250,22 @@ export default function RegistrationProgress() {
           <li>
             <strong>{t('reg.status.step.consent')}</strong> — {t('reg.preview.consent')}
           </li>
-          <li>
-            <strong>{t('reg.status.step.selfie')}</strong> — {t('reg.preview.selfie')}
-          </li>
-          <li>
-            <strong>{t('reg.status.step.idCheck')}</strong> — {t('reg.preview.id')}
-          </li>
+          {selfieId && (
+            <>
+              <li>
+                <strong>{t('reg.status.step.selfie')}</strong> — {t('reg.preview.selfie')}
+              </li>
+              <li>
+                <strong>{t('reg.status.step.idCheck')}</strong> — {t('reg.preview.id')}
+              </li>
+            </>
+          )}
           <li>
             <strong>{t('reg.status.step.payment')}</strong> — {t('reg.preview.payment')}
           </li>
         </ol>
         <p className="muted">{t('reg.preview.note')}</p>
-        <p className="muted">{t('reg.preview.noteFree')}</p>
+        <p className="muted">{t(selfieId ? 'reg.preview.noteFree' : 'reg.preview.noteConsentOnly')}</p>
       </Modal>
     </div>
   );

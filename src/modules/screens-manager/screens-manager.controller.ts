@@ -7,6 +7,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { parseAreas } from '../area/area-filter';
 import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } from '../ceo-portal/ceo-common';
 import { ManagerListQuery, ManagerRecordsService } from './manager-records.service';
 import { ManagerPlanService } from './manager-plan.service';
@@ -259,6 +260,7 @@ export class ScreensManagerController {
       sort: cleanOption(q.sort),
       agent: cleanOption(q.agent),
       area: cleanOption(q.area),
+      areas: parseAreas(q.areas),
       type: cleanOption(q.type),
       age: cleanOption(q.age),
       stage: cleanOption(q.stage),
@@ -287,6 +289,13 @@ export class ScreensManagerController {
     return this.sections.assign(await this.scope(req), body ?? {});
   }
 
+  /** Owner, 21 Dec 2026: the Area filter's choices (home and preferred work areas, with counts) for the same people the list shows. */
+  @Get('job-seekers/areas')
+  @RequireRoles('manager')
+  async jobSeekerAreas(@Req() req: AuthedRequest, @Query() q: Q) {
+    return this.sections.jobSeekerAreas(await this.scope(req), parseSection(q.section));
+  }
+
   @Get('job-seekers')
   @RequireRoles('manager')
   async jobSeekers(@Req() req: AuthedRequest, @Query() q: Q) {
@@ -312,6 +321,13 @@ export class ScreensManagerController {
   async jobSeekerSelfie(@Req() req: AuthedRequest, @Param('id') id: string) {
     (req as unknown as Record<string, unknown>)[PHOTO_LINK_ANSWER] = true;
     return this.sections.seekerSelfie(await this.scope(req), id);
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter's choices (the shops' own areas, with counts) for the same businesses the list shows. */
+  @Get('businesses/areas')
+  @RequireRoles('manager')
+  async businessAreas(@Req() req: AuthedRequest, @Query() q: Q) {
+    return this.sections.businessAreas(await this.scope(req), parseSection(q.section));
   }
 
   @Get('businesses')

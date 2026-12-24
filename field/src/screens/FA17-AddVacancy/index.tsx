@@ -10,6 +10,7 @@ import { PayTipBanner } from '@/components/PayTipBanner';
 import { hasPayTip, tradeChoicesOf } from '@/lib/payTip';
 import { Checkbox, DateField, formatClock, MoneyField, SelectField, TimeField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
+import { useQuickOnboarding } from '@/api/serverFeatures';
 import { useFormDraft } from '@/lib/formDraft';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
@@ -88,6 +89,7 @@ function Form({ business }: { business: BusinessDetail }) {
   const [cards, setCards, clearCards] = useFormDraft<QuickVacancy[]>(`fa17v2:${business.id}`, [EMPTY_VACANCY]);
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState<CreatedVacancies | null>(null);
+  const quick = useQuickOnboarding();
   // The server's own legal minimum per card (it checks a typed trade as unskilled, for the business's zone).
   const [serverMinimums, setServerMinimums] = useState<Record<number, { trade: string; legalMinimumPaise: number }>>({});
   const update = (i: number, next: QuickVacancy) => setCards((list) => list.map((c, j) => (j === i ? next : c)));
@@ -136,6 +138,8 @@ function Form({ business }: { business: BusinessDetail }) {
     },
   });
 
+  // Owner, 21 Dec 2026 (quick onboarding on): the server opened them at once; show them, not a code step.
+  if (saved && saved.vacancies.every((v) => v.status !== 'awaiting_confirmation')) return <SavedOpen business={business} saved={saved} />;
   if (saved) return <ConfirmAll business={business} saved={saved} />;
 
   const submit = () => {
@@ -176,7 +180,7 @@ function Form({ business }: { business: BusinessDetail }) {
       {tried && firstBad !== -1 ? <Banner tone="error" message={t('fa17.err.card', { n: firstBad + 1 })} testID="card-error" /> : null}
       {save.error && errorCodeNow !== 'MINIMUM_WAGE_TICK_REQUIRED' ? <ErrorBanner error={save.error} /> : null}
       <Button
-        label={cards.length > 1 ? t('fa17.saveMany', { n: cards.length }) : t('fa17.save')}
+        label={quick ? (cards.length > 1 ? t('fa17.saveManyOpen', { n: cards.length }) : t('fa17.saveOpen')) : cards.length > 1 ? t('fa17.saveMany', { n: cards.length }) : t('fa17.save')}
         loading={save.isPending}
         onPress={submit}
         testID="save-vacancy"
@@ -357,6 +361,27 @@ function ShiftChooser({ form, onChange, shifts, error, id }: {
       {isNew ? <Text variant="small" color={colors.soft} testID={id('shift-new')}>{t('fa17.shiftNew', { start: formatClock(start), end: formatClock(end) })}</Text> : null}
       {error ? <Text variant="small" color={colors.tomato} testID={id('shift-error')}>{error}</Text> : null}
     </View>
+  );
+}
+
+/**
+ * Owner, 21 Dec 2026 ("The business is not verified, but I want to add vacancies… fix this"): with quick onboarding
+ * the vacancies are open at once (an unusual one waits for the Team Lead). Candidates still wait for a verified business.
+ */
+function SavedOpen({ business, saved }: { business: BusinessDetail; saved: CreatedVacancies }) {
+  const { t } = useI18n();
+  const sr = useSellingRoutes();
+  const n = saved.vacancies.length;
+  const summary = saved.vacancies.map((v) => (v.headcount > 1 ? `${v.tradeSkill} × ${v.headcount}` : v.tradeSkill)).join(' · ');
+  const held = saved.vacancies.filter((v) => v.status === 'pending_tl_check').map((v) => v.code);
+  const live = saved.vacancies.some((v) => v.status === 'open');
+  return (
+    <>
+      <HeroCard title={n > 1 ? t('fa17.openTitleMany', { n }) : t('fa17.openTitle')} subtitle={`${business.name} · ${summary}`} emoji="✅" />
+      {live ? <Banner tone="ok" message={business.canShowCandidates ? t('fa17.openLive') : t('fa17.openWaitVerify')} testID="vacancies-open" /> : null}
+      {held.length ? <Banner tone="warn" message={t('fa17.openWaitsCheck', { codes: held.join(', ') })} testID="vacancies-waits-check" /> : null}
+      <Button label={t('fa17.backToBusiness')} onPress={() => router.replace(sr.business(business.id))} testID="back-to-business" />
+    </>
   );
 }
 

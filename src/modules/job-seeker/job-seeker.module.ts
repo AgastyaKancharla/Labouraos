@@ -14,6 +14,7 @@ import { MessageModule } from '../message/message.module';
 import { OtpModule } from '../../common/otp/otp.module';
 import { AadhaarQrModule } from '../aadhaar-qr/aadhaar-qr.module';
 import { NotificationModule } from '../notification/notification.module';
+import { RegisterForAgentModule } from '../register-for-agent/register-for-agent.module';
 import { JobSeekerFlowService } from './job-seeker-flow.service';
 import {
   CANDIDATE_PHOTO_STORAGE,
@@ -22,7 +23,7 @@ import {
 } from './photo-storage';
 
 @Module({
-  imports: [PaymentModule, PricingModule, ConsentModule, ReviewFlagModule, TradeModule, MessageModule, OtpModule, AadhaarQrModule, LegalModule, NotificationModule],
+  imports: [PaymentModule, PricingModule, ConsentModule, ReviewFlagModule, TradeModule, MessageModule, OtpModule, AadhaarQrModule, LegalModule, NotificationModule, RegisterForAgentModule],
   controllers: [JobSeekerController, JobSeekerHitController, RegistrationController],
   providers: [
     JobSeekerService,

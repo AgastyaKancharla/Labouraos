@@ -16,7 +16,9 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
 import { MiniTile } from '../_kit/MiniTile';
-import { CeoToday, useCeoToday } from './CeoToday';
+import { useCeoToday } from './CeoToday';
+import { MatchingCard } from './MatchingCard';
+import { HomeEight } from './HomeEight';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
@@ -166,11 +168,11 @@ export default function CommandCenter() {
   const { session } = useAuth();
   const to = useScreenPath();
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
-  const { money, pipeline, verticals, insights, guarantee, firstInterview, health } = useCommandCenter(period);
+  const { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching } = useCommandCenter(period);
   // C-1: the "Today" row asks for two more things (HR today, complaints), shared with the CEO's bell, which now holds
   // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
-  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, today.hr, today.complaints];
+  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, matching, today.hr, today.complaints];
   const refreshAll = () => all.forEach((q) => void q.refetch());
   const refreshing = all.some((q) => q.isFetching);
 
@@ -203,11 +205,15 @@ export default function CommandCenter() {
         }
       />
 
-      {/* Today (C-1): four small tiles for today; "Needs you" is in the bell (18 Dec 2026) ---- */}
-      <CeoToday verticals={verticals} pipeline={pipeline} today={today} filledWhen={inPeriod} />
+      {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
+      {/* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */}
+      <HomeEight verticals={verticals} today={today} period={period} />
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />
+
+      {/* Matching (owner, 22 Dec 2026) ------------------------------------ */}
+      <MatchingCard query={matching} />
 
       {/* Money ------------------------------------------------------------ */}
       <section className="lb-section" aria-labelledby="cc-money">
@@ -321,7 +327,7 @@ export default function CommandCenter() {
             <div className="ceo-stages">
               <Stage to={to('JobSeekers')} label={`Registered ${inPeriod}`} value={p?.jobSeekers.registered} foot="job seekers · OTP-verified" fill={100} loading={!p} />
               <Stage to={to('JobSeekers')} label="Stuck before paying" value={p?.jobSeekers.stuckBeforePaying} foot="of them · link not finished · call them" fill={percent(p?.jobSeekers.stuckBeforePaying ?? 0, p?.jobSeekers.registered ?? 0)} loading={!p} />
-              <Stage to={to('C-Payments')} label="Paid the ₹499 fee" value={p?.jobSeekers.paid} foot={`${p?.jobSeekers.paidPercent ?? 0}% of those registered ${inPeriod}`} fill={p?.jobSeekers.paidPercent ?? 0} loading={!p} />
+              <Stage to={to('C-Payments')} label="Paid the fee (Rs 99 now + Rs 400 later)" value={p?.jobSeekers.paid} foot={`${p?.jobSeekers.paidPercent ?? 0}% of those registered ${inPeriod}`} fill={p?.jobSeekers.paidPercent ?? 0} loading={!p} />
               <Stage to={to('C-Interviews')} label="Offered a job" value={p?.jobSeekers.offered} foot={`${p?.jobSeekers.offeredPercent ?? percent(p?.jobSeekers.offered ?? 0, p?.jobSeekers.paid ?? 0)}% of those who paid`} fill={p?.jobSeekers.offeredPercent ?? percent(p?.jobSeekers.offered ?? 0, p?.jobSeekers.paid ?? 0)} loading={!p} />
               <Stage to={to('C-Placements')} label="Accepted the offer" value={p?.jobSeekers.accepted} foot={`${p?.jobSeekers.acceptedPercent ?? 0}% of those offered — ${p?.jobSeekers.declined ?? 0} declined`} fill={p?.jobSeekers.acceptedPercent ?? 0} loading={!p} />
               <Stage to={to('C-Placements')} label="Joined" value={p?.jobSeekers.joined} foot={`${p?.jobSeekers.joinedPercent ?? 0}% of those who accepted · started work`} fill={p?.jobSeekers.joinedPercent ?? 0} goal="c" loading={!p} />

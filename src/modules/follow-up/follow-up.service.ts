@@ -1,4 +1,5 @@
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
+import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { queryText } from '../../common/http/plain-query';
 import {
   BadRequestException,
@@ -101,7 +102,8 @@ export class FollowUpService {
       throw new ForbiddenException('Access denied');
     }
 
-    const rows = await this.prisma.followUpTask.findMany({
+    // 23 Dec 2026: a follow-up about a banned person is not offered to anyone.
+    const rows = await hideBannedSubjects(this.prisma, await this.prisma.followUpTask.findMany({
       where,
       orderBy: { dueAt: 'asc' },
       include: {
@@ -113,7 +115,7 @@ export class FollowUpService {
         },
         callRecord: true,
       },
-    });
+    }));
     // Only the field agent's own rows can be worked: the watched chase tasks are read-only.
     return actor.role === 'field_agent' ? rows.map((row) => ({ ...row, readOnly: row.assignedStaffId !== actor.id })) : rows;
   }
@@ -568,7 +570,8 @@ export class FollowUpService {
         paymentReceivedAt: { not: null },
         // Rev 211: the refund check comes near the end of his 30 days, which start when paid AND ID passed.
         guaranteeStartsAt: { not: null },
-        status: { notIn: ['placed', 'deactivated', 'closed', 'refunded'] },
+        // 23 Dec 2026: no refund-check call task for a banned person.
+        status: { notIn: ['placed', 'deactivated', 'closed', 'refunded', 'banned'] },
       },
       include: {
         hits: {

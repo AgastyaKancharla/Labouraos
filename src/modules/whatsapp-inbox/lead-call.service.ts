@@ -1,4 +1,5 @@
 import { assertNoPendingOutcome } from '../contact-outcome/pending-outcome';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -101,7 +102,8 @@ export class LeadCallService {
   async personOnNumber(phone: string): Promise<{ type: 'job_seeker' | 'business' | 'referral'; id: string; name: string; code: string } | null> {
     const parsed = parseIndianMobile(phone);
     if (!parsed) return null;
-    const [first] = await this.subjectsOnNumber(parsed);
+    // Owner, 21 Dec 2026: a saved extra number names its record on the call log too (it is never called through it here).
+    const [first] = [...(await this.subjectsOnNumber(parsed)), ...(await extraNumberOwners(this.prisma, parsed)).map((o) => ({ type: o.subjectType as string, id: o.subjectId }))];
     if (!first) return null;
     const select = { id: true, name: true, code: true };
     const where = { id: first.id };
@@ -130,7 +132,8 @@ export class LeadCallService {
   }
 
   async call(actor: LeadCallActor, phone: string, related: { type: 'whatsapp_conversation' | 'referral_lead'; id: string }) {
-    if (actor.role !== 'call_agent') throw new ForbiddenException('Calls from this list are placed by call agents');
+    // Owner, 21 Dec 2026: the Call button in a chat is also for Team Leads, Managers and the CEO (their scope is the conversation's own).
+    if (!DIAL_ROLES.includes(actor.role)) throw new ForbiddenException('Calls from this list are placed by office staff');
     const customerPhone = normaliseIndianMobile(phone);
     if (!customerPhone) throw new BadRequestException('There is no number to call');
     if (await this.doNotCallOnNumber(customerPhone)) {

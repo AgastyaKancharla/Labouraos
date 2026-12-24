@@ -29,6 +29,9 @@ import { staleSmsBackupReason } from './sms-backup-relevance';
 import { whatsappProblemOf } from './whatsapp-problem';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { renderTemplate } from './whatsapp-templates';
+import { mobileLookupValues } from '../../common/phone/indian-mobile';
 
 export interface SendMessageInput {
   channel: 'sms' | 'whatsapp';
@@ -55,6 +58,24 @@ export interface SendMessageInput {
 }
 
 /** Records a message can be about that carry a person's phone (and so a contact block). */
+/** The link messages that go as a chat message when the switch link_chat_only is on. */
+export const CHAT_ONLY_LINK_TEMPLATES: ReadonlySet<string> = new Set([
+  'consent_link', 'first_payment_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
+]);
+
+/**
+ * The messages the software sends by itself, with no one pressing a button (owner, 22 Dec 2026): stopped as a group by the
+ * switch `auto_messages`. Not here: links an agent sends, chat replies, receipts, interview and joining messages, verification
+ * codes, and the first message of a chat an agent starts (laboura_reach_out).
+ */
+export const AUTOMATIC_TEMPLATES: ReadonlySet<string> = new Set([
+  'missed_call_thanks', 'missed_call_closed', 'call_attempt_notice',
+  'registration_stopped', 'payment_stuck', 'details_saved_pay_next', 'payment_received_id_left', 'id_check_reminder',
+  'js_steps_left_details', 'js_steps_left_pay', 'biz_steps_left_agreement', 'biz_steps_left_pay',
+  'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
+  'future_follow_up',
+]);
+
 const PERSON_SUBJECTS = new Set(['job_seeker', 'business', 'referral']);
 
 /** WhatsApp first, SMS when WhatsApp is not available or fails (21 Nov, rev 202). */
@@ -162,7 +183,29 @@ export class MessagingService {
     @Inject(WHATSAPP_PROVIDER) private readonly whatsapp: WhatsAppProvider,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
     @Optional() private readonly notifications?: NotificationService,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
+
+  /**
+   * Owner, 22 Dec 2026: Meta lets us start only about 250 conversations a day, so a link sent as a template mostly fails.
+   * With the switch link_chat_only on (the default), these links go as a normal WhatsApp message in the person's chat, and
+   * only while the 24-hour window is open (they wrote to us in the last 24 hours). With the window closed nothing is sent
+   * (errorCode WINDOW_CLOSED): the agent asks them to message us first.
+   */
+  private async linkSentAsChat(phone: string, template: string, variables: Record<string, string>): Promise<'sent' | 'window_closed' | 'not_chat'> {
+    if (!CHAT_ONLY_LINK_TEMPLATES.has(template) || !this.switches || !this.whatsapp.sendTextMessage) return 'not_chat';
+    if (!(await this.switches.isOn('link_chat_only'))) return 'not_chat';
+    const conversation = await this.prisma.whatsAppConversation.findFirst({
+      where: { phone: { in: mobileLookupValues(phone) } },
+      select: { phone: true, lastInboundAt: true },
+      orderBy: { lastInboundAt: 'desc' },
+    });
+    const windowOpen = Boolean(conversation?.lastInboundAt && conversation.lastInboundAt.getTime() + 24 * 60 * 60 * 1000 > Date.now());
+    if (!conversation || !windowOpen) return 'window_closed';
+    const text = renderTemplate(template, variables);
+    const result = await this.whatsapp.sendTextMessage(conversation.phone, text);
+    return result.status === 'failed' ? 'window_closed' : 'sent';
+  }
 
   /**
    * Item 34 (3 Dec 2026): a WhatsApp refusal that stops messages for everyone (payment, a template
@@ -203,6 +246,11 @@ export class MessagingService {
    * The both-channel exceptions (BOTH_CHANNEL_TEMPLATES) use sendBoth instead.
    */
   async sendPreferWhatsApp(input: Omit<SendMessageInput, 'channel'>, now: Date = new Date()): Promise<PreferWhatsAppResult> {
+    if (await this.automaticStopped(input)) {
+      // Switch off: one 'blocked' row (so a reminder is not tried again and again), nothing sent, no SMS.
+      const row = await this.send({ ...input, channel: 'whatsapp' });
+      return { channel: null, status: 'blocked', whatsappMessageId: row?.id ?? null, smsMessageId: null, id: row?.id ?? null };
+    }
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
     }
@@ -316,10 +364,16 @@ export class MessagingService {
     return (await this.deliver(input)).row;
   }
 
+  /** True when the switch `auto_messages` is off and this is one of the messages the software sends by itself. */
+  async automaticStopped(input: { template: string; agentReply?: boolean }): Promise<boolean> {
+    if (input.agentReply || !AUTOMATIC_TEMPLATES.has(input.template) || !this.switches) return false;
+    return !(await this.switches.isOn('auto_messages'));
+  }
+
   /** One message on one channel, with Meta's error code when WhatsApp refused it. */
   private async deliver(input: SendMessageInput): Promise<{ row: ReturnType<MessagingService['toPublic']>; errorCode: string | null }> {
     // Wrong number / do not call (rev 202): no automatic message reaches the person.
-    if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
+    if ((await this.automaticStopped(input)) || (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template)))) {
       const blocked = await this.prisma.messageLog.create({
         data: {
           channel: input.channel,
@@ -359,6 +413,9 @@ export class MessagingService {
     const subject = { subjectType: input.subjectType, subjectId: input.subjectId, relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null };
     try {
       if (input.channel === 'whatsapp') {
+        const asChat = await runWithOutboxSubject(subject, () => this.linkSentAsChat(phone, input.template, variables));
+        if (asChat === 'window_closed') return { row: await this.mark(row.id, 'failed', null, attempt, 'WINDOW_CLOSED'), errorCode: 'WINDOW_CLOSED' };
+        if (asChat === 'sent') return { row: await this.mark(row.id, 'sent', null, attempt), errorCode: null };
         const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, input.template, variables));
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;

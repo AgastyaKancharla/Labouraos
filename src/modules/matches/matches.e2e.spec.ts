@@ -38,21 +38,21 @@ describe('Matches tab API', () => {
     return people[key];
   }
 
-  async function seeker(key: string, status: string, by: string, extra: { paid?: boolean } = {}) {
+  async function seeker(key: string, status: string, by: string, extra: { paid?: boolean; trade?: string; years?: number } = {}) {
     const s = await prisma.jobSeeker.create({
       data: {
         code: `JS-MT${stamp}${seekerIds.length}`, name: `${key} Seeker`, phone: phone(), status, city: 'Bengaluru', phoneVerified: true,
         minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00',
         registeredByStaffId: by, pincode: '560078', locality: 'JP Nagar', shiftPreference: 'any', dateOfBirth: new Date('1995-03-01'),
         ...(extra.paid ? { paymentReceivedAt: new Date(), guaranteeStartsAt: new Date() } : {}),
-        trades: { create: [{ trade, yearsExperience: 3, isPrimary: true }] },
+        trades: { create: [{ trade: extra.trade ?? trade, yearsExperience: extra.years ?? 3, isPrimary: true }] },
       },
     });
     seekerIds.push(s.id);
     ids[key] = s.id;
   }
 
-  async function vacancy(key: string, owner: string, ready: boolean) {
+  async function vacancy(key: string, owner: string, ready: boolean, tradeSkill = trade) {
     const b = await prisma.business.create({
       data: {
         code: `BZ-MT${stamp}${businessIds.length}`, name: `${key} Shop`, phone: phone(), ownerName: 'Owner', accountAgentId: owner,
@@ -61,7 +61,7 @@ describe('Matches tab API', () => {
     });
     businessIds.push(b.id);
     const v = await prisma.vacancy.create({
-      data: { code: `VC-MT${stamp}${businessIds.length}`, businessId: b.id, tradeSkill: trade, status: 'open', capturedByStaffId: owner, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, salaryPeriod: 'monthly' },
+      data: { code: `VC-MT${stamp}${businessIds.length}`, businessId: b.id, tradeSkill, status: 'open', capturedByStaffId: owner, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, salaryPeriod: 'monthly' },
     });
     ids[key] = v.id;
   }
@@ -112,7 +112,7 @@ describe('Matches tab API', () => {
     expect(body.rows[0].id).toBe(ids.vacA);
     const people_ = await api().get(`/matches/vacancies/${ids.vacA}/job-seekers`).set('Authorization', bearer(people.agentA)).expect(200);
     const seekersById = Object.fromEntries(people_.body.people.map((p: { id: string }) => [p.id, p]));
-    expect(seekersById[ids.leadA]).toMatchObject({ readiness: { key: 'consent_left' }, bookable: false, fit: { why: expect.arrayContaining(['Same trade', 'Salary fits']) } });
+    expect(seekersById[ids.leadA]).toMatchObject({ readiness: { key: 'consent_left' }, bookable: false, fit: { why: expect.arrayContaining(['Same work', 'Salary fits']) } });
     expect(seekersById[ids.activeB]).toMatchObject({ readiness: { key: 'ready' }, bookable: true, paid: true, idVerified: true });
     // Unpaid and no ID check passed: both chips are off.
     expect(seekersById[ids.leadA]).toMatchObject({ paid: false, idVerified: false });
@@ -158,7 +158,7 @@ describe('Matches tab API', () => {
     expect(job).toMatchObject({ readiness: { key: 'ready' }, total: 2, bookableCount: 1, notPaidCount: 1, moreCount: 0 });
     expect(job.people.map((p: { id: string }) => p.id)).toEqual([ids.activeB, ids.leadA]);
     expect(job.people[0]).toMatchObject({ paid: true, bookable: true, readiness: { key: 'ready' } });
-    expect(job.people[1]).toMatchObject({ paid: false, bookable: false, readiness: { key: 'consent_left' }, fit: { why: expect.arrayContaining(['Same trade']) } });
+    expect(job.people[1]).toMatchObject({ paid: false, bookable: false, readiness: { key: 'consent_left' }, fit: { why: expect.arrayContaining(['Same work']) } });
     expect(body.summary).toMatchObject({ jobs: 1, people: 2, paid: 1, notPaid: 1, bookable: 1 });
     expect(body.perJob).toBe(3);
     expect(JSON.stringify(body)).not.toMatch(/"[A-Za-z]*(phone|fee)[A-Za-z]*"\s*:|\+91/i);
@@ -173,6 +173,47 @@ describe('Matches tab API', () => {
     const tl = await api().get('/matches/today').query({ trade }).set('Authorization', bearer(people.tl1)).expect(200);
     expect(tl.body.rows[0].people.map((p: { id: string }) => p.id)).toEqual([ids.leadA]);
     for (const who of [people.finance, people.hr]) await api().get('/matches/today').set('Authorization', bearer(who)).expect(403);
+  });
+
+  // Owner, 22 Dec 2026: "current issue is nanny … registered under nanny and vacancy registered under patient care taker".
+  describe('related work', () => {
+    beforeAll(async () => {
+      await seeker('nanny', 'active', people.agentA.id, { paid: true, trade: 'Caretaker / nanny', years: 4 });
+      await seeker('guard', 'active', people.agentA.id, { paid: true, trade: 'Security' });
+      await vacancy('care', people.agentA.id, true, 'Patient care attendant');
+      await vacancy('gate', people.agentA.id, true, 'Security guard');
+    });
+
+    const peopleFor = async (key: string) => (await api().get(`/matches/vacancies/${ids[key]}/job-seekers`).set('Authorization', bearer(people.agentA)).expect(200)).body.people as Array<{ id: string; bookable: boolean; group: string; fit: { tier: string; ask: string[] } }>;
+
+    it('shows the nanny for patient care with the question to ask, never bookable; another name for the same work is a normal match', async () => {
+      const nanny = (await peopleFor('care')).find((p) => p.id === ids.nanny)!;
+      expect(nanny).toMatchObject({ bookable: false, group: 'related', fit: { tier: 'related', ask: ['Do you have experience caring for patients or elders?'] } });
+      const guard = (await peopleFor('gate')).find((p) => p.id === ids.guard)!;
+      expect(guard).toMatchObject({ bookable: true, group: 'ready', fit: { tier: 'same', ask: [] } });
+      // The trade filter finds it from both names.
+      for (const name of ['Security', 'Security guard']) {
+        const rows = (await api().get('/matches/vacancies').query({ trade: name }).set('Authorization', bearer(people.agentA)).expect(200)).body.rows;
+        expect(rows.map((r: { id: string }) => r.id)).toContain(ids.gate);
+      }
+    });
+
+    it('the automatic shortlist takes the same work under another name, and never related work', async () => {
+      const ask = async (key: string) => JSON.stringify((await api().get(`/vacancies/${ids[key]}/shortlist`).set('Authorization', bearer(people.ceo))).body);
+      expect(await ask('care')).not.toContain(ids.nanny);
+    });
+
+    it("the Command Center's Matching card is the CEO's and has counts only", async () => {
+      for (const who of [people.agentA, people.tl1, people.mgr]) await api().get('/matches/overview').set('Authorization', bearer(who)).expect(403);
+      const card = (await api().get('/matches/overview').set('Authorization', bearer(people.ceo)).expect(200)).body;
+      const total = (b: { none: number; oneOrTwo: number; threeOrMore: number }) => b.none + b.oneOrTwo + b.threeOrMore;
+      expect(total(card.sameWork)).toBe(card.openVacancies);
+      expect(total(card.withRelated)).toBe(card.openVacancies);
+      // Related work can only add people.
+      expect(card.withRelated.none).toBeLessThanOrEqual(card.sameWork.none);
+      expect(card.stuck.businessCheckOrPayment.vacancies).toBeGreaterThanOrEqual(1);
+      expect(JSON.stringify(card)).not.toMatch(/"[A-Za-z]*(phone|name|fee)[A-Za-z]*"\s*:/i);
+    });
   });
 
   it('Finance and HR are refused', async () => {

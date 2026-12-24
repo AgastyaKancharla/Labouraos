@@ -37,7 +37,7 @@ export interface BusinessCandidateAccessInput {
 }
 
 export type BusinessCandidateAccess =
-  | { allowed: true; basis: 'verified' | 'in_person_onboarding' | 'field_verified' }
+  | { allowed: true; basis: 'verified' | 'in_person_onboarding' | 'field_verified' | 'paid_not_field_checked' }
   | { allowed: false; reason: 'paused' | 'not_verified' | 'suspended' | 'first_hire_unpaid' };
 
 export const BUSINESS_PAUSED_MESSAGE =
@@ -64,7 +64,23 @@ export function businessAccessMessage(access: BusinessCandidateAccess, notVerifi
   return notVerified;
 }
 
-export function businessCandidateAccess(business: BusinessCandidateAccessInput, now: Date = new Date()): BusinessCandidateAccess {
+/**
+ * Owner, 21 Dec 2026 (decision 8): "a shop that paid but is not field-checked yet: yes, we can book job seekers there,
+ * with a warning". Only the booking screens ask for it (`allowPaidNotFieldChecked`); every other caller keeps today's rule.
+ */
+export interface BusinessCandidateAccessOptions {
+  allowPaidNotFieldChecked?: boolean;
+}
+
+/** Shown to the person booking, and recorded in the audit, when the shop paid but the field check is not done. */
+export const NOT_FIELD_CHECKED_WARNING =
+  'This shop has paid the ₹499 but our field visit is not done yet. You can still book, but the job seeker goes to a shop we have not checked.';
+
+export function businessCandidateAccess(
+  business: BusinessCandidateAccessInput,
+  now: Date = new Date(),
+  options: BusinessCandidateAccessOptions = {},
+): BusinessCandidateAccess {
   if (isBusinessSuspended(business, now)) return { allowed: false, reason: 'suspended' };
   if (business.pausedAt) return { allowed: false, reason: 'paused' };
   if (upfrontFirstHireDue(business)) return { allowed: false, reason: 'first_hire_unpaid' };
@@ -74,6 +90,10 @@ export function businessCandidateAccess(business: BusinessCandidateAccessInput, 
   }
   if (business.verificationStatus === 'pending_tl_check' && business.fieldVerifiedAt) {
     return { allowed: true, basis: 'field_verified' };
+  }
+  // Paid, never paused or suspended (checked above), not turned down by the Team Lead: warned, not blocked.
+  if (options.allowPaidNotFieldChecked && business.firstHirePaidAt && business.verificationStatus !== 'rejected') {
+    return { allowed: true, basis: 'paid_not_field_checked' };
   }
   return { allowed: false, reason: 'not_verified' };
 }

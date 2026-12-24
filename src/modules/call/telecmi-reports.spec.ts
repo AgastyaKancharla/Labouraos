@@ -236,7 +236,7 @@ describe('TeleCMI call reports reaching our calls', () => {
     filename: '1790000000001_1111113.mp3',
   };
 
-  it('an answered incoming call becomes an inbound call record with who answered and who called; no recording copy yet', async () => {
+  it('an answered incoming call becomes an inbound call record with who answered and who called; its recording is copied like an outgoing one', async () => {
     const { service, prisma, copyJob, router } = build();
     prisma.callRecord.create.mockResolvedValue({ id: 'cr-in', code: 'CL-00001' });
     const result = await service.applyTeleCmiReport(KEY, inbound);
@@ -256,7 +256,38 @@ describe('TeleCMI call reports reaching our calls', () => {
         announcementPlayed: false,
       }),
     });
+    expect(copyJob.run).toHaveBeenCalledWith('cr-in', 'telecmi-file:1790000000001_1111113.mp3');
+  });
+
+  it('an incoming call whose copy fails is queued for another try, and the report still succeeds', async () => {
+    const { service, prisma, copyJob } = build();
+    prisma.callRecord.create.mockResolvedValue({ id: 'cr-in', code: 'CL-00001' });
+    copyJob.run.mockRejectedValue(new Error('TeleCMI not ready'));
+    expect(await service.applyTeleCmiReport(KEY, inbound)).toEqual({ id: 'cr-in', code: 'CL-00001', unchanged: false });
+    expect(copyJob.schedule).toHaveBeenCalledWith('cr-in', 'telecmi-file:1790000000001_1111113.mp3');
+  });
+
+  it('an incoming call TeleCMI did not record (no record flag) keeps no recording and tries no copy', async () => {
+    const { service, prisma, copyJob } = build();
+    prisma.callRecord.create.mockResolvedValue({ id: 'cr-in', code: 'CL-00001' });
+    await service.applyTeleCmiReport(KEY, { ...inbound, record: 'false', filename: undefined });
     expect(copyJob.run).not.toHaveBeenCalled();
+    expect(copyJob.schedule).not.toHaveBeenCalled();
+  });
+
+  it('a repeated incoming report that already has its recording copied copies nothing again', async () => {
+    const { service, prisma, copyJob } = build();
+    prisma.callRecord.findUnique.mockResolvedValue({ id: 'cr-in', code: 'CL-00001', recordingStoragePath: 'calls/cr-in.audio' });
+    expect(await service.applyTeleCmiReport(KEY, inbound)).toEqual({ id: 'cr-in', code: 'CL-00001', unchanged: true });
+    expect(copyJob.run).not.toHaveBeenCalled();
+  });
+
+  it('a repeated incoming report for a call still without its recording copies it now', async () => {
+    const { service, prisma, copyJob } = build();
+    prisma.callRecord.findUnique.mockResolvedValue({ id: 'cr-in', code: 'CL-00001', recordingStoragePath: null });
+    await service.applyTeleCmiReport(KEY, inbound);
+    expect(copyJob.run).toHaveBeenCalledWith('cr-in', 'telecmi-file:1790000000001_1111113.mp3');
+    expect(prisma.callRecord.create).not.toHaveBeenCalled();
   });
 
   it('a repeated incoming report changes nothing', async () => {

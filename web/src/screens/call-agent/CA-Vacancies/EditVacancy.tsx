@@ -6,6 +6,7 @@ import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { WEEKLY_OFF } from '../_registration/options';
 import { useT } from '../../../i18n/I18nProvider';
+import { useQuickOnboarding } from '../../../lib/api/serverFeatures';
 import { vacancyBoardKeys, type BoardVacancy } from './api';
 
 /**
@@ -20,6 +21,8 @@ const paise = (text: string) => (text.trim() === '' ? null : Math.round(Number(t
 export function EditVacancy({ v, onDone }: { v: BoardVacancy; onDone: (ownerMustConfirmAgain: boolean) => void }) {
   const queryClient = useQueryClient();
   const t = useT();
+  // Owner, 21 Dec 2026: with quick onboarding an open vacancy the agent changes stays open (the server decides).
+  const staysOpen = useQuickOnboarding() && !v.savedOnCall;
   const [headcount, setHeadcount] = useState(String(v.headcount));
   const [min, setMin] = useState(rupees(v.salaryMinPaise));
   const [max, setMax] = useState(rupees(v.salaryMaxPaise));
@@ -68,12 +71,12 @@ export function EditVacancy({ v, onDone }: { v: BoardVacancy; onDone: (ownerMust
   return (
     <form className="lb-vb-edit" onSubmit={(e) => void save(e)} aria-label="Change this vacancy" data-testid="vb-edit">
       <h3 className="h3">Change this vacancy</h3>
-      <p className="sub">Changed on the call with the owner. After saving, the owner confirms the new details again by OTP.</p>
+      <p className="sub">{staysOpen ? t('vac.edit.staysOpen') : 'Changed on the call with the owner. After saving, the owner confirms the new details again by OTP.'}</p>
       <div className="lb-vb-edit__grid">
         <TextField label="Openings" value={headcount} onChange={setHeadcount} inputMode="numeric" maxLength={3} />
         <TextField label="Salary from (₹)" value={min} onChange={setMin} inputMode="numeric" maxLength={7} />
         <TextField label="Salary up to (₹)" value={max} onChange={setMax} inputMode="numeric" maxLength={7} />
-        <TextField label="Working hours" value={hours} onChange={setHours} placeholder="09:00–18:00" maxLength={40} />
+        <TextField label="Working hours" value={hours} onChange={setHours} placeholder="9:00 AM – 6:00 PM" maxLength={40} />
         <SelectField
           label="Weekly off"
           value={weeklyOff}

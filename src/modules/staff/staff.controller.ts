@@ -114,6 +114,15 @@ export class StaffController {
     return this.staffService.listPasswordResets(req.user);
   }
 
+  /** Work queues console (21 Dec 2026): CEO everyone, Manager his own tree. Declared before ':id'. */
+  @Get('work-queues')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('staff', 'read')
+  @RequireRoles('ceo', 'manager')
+  workQueues(@Req() req: AuthenticatedRequest) {
+    return this.staffService.listWorkQueues(req.user);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermission('staff', 'read')
@@ -166,6 +175,15 @@ export class StaffController {
   @RequireRoles('ceo')
   setCallLane(@Param('id') id: string, @Body('callLane') callLane: unknown, @Req() req: AuthenticatedRequest) {
     return this.staffService.setCallLane(id, callLane === undefined ? 'invalid' : callLane, req.user);
+  }
+
+  /** Work queue (owner decision 21 Dec 2026): the CEO any call agent, a Manager only his own tree. Team Lead and HR are refused. */
+  @Put(':id/work-queue')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('staff', 'write')
+  @RequireRoles('ceo', 'manager')
+  setWorkQueue(@Param('id') id: string, @Body('workQueue') workQueue: unknown, @Req() req: AuthenticatedRequest) {
+    return this.staffService.setWorkQueue(id, workQueue, req.user);
   }
 
   /** Owner, 18 Dec 2026: your own name and email (every signed-in role). Declared before ':id/details'. */

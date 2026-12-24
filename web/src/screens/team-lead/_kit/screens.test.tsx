@@ -1,8 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import TeamLeadHome from '../T-Home';
+import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import TeamLeadRequests from '../T-Requests';
 import RequestDetailScreen from '../T-Req-Sneha';
 import TeamLeadFlags from '../T-Flags';
@@ -78,143 +77,8 @@ function request(over: Partial<RequestView>): RequestView {
   };
 }
 
-const pace = (target: number | null, done: number, projection: number, verdict: string | null, onTrack: boolean | null) => ({
-  target,
-  done,
-  stillToDo: target === null ? null : target - done,
-  needPerDay: target === null ? null : 0.9,
-  doingPerDay: 0.8,
-  daysLeft: 21,
-  projection,
-  verdict,
-  onTrack,
-});
-
-describe('Team Lead home (T-Home)', () => {
-  it("shows the team's month, the live board, today's counts, what is waiting and N2", async () => {
-    mockApi({
-      ...common,
-      'GET /team-lead/targets': {
-        year: 2026,
-        month: 11,
-        dayOfMonth: 9,
-        daysInMonth: 30,
-        daysLeft: 21,
-        team: [
-          { key: 'placed', label: 'People placed in jobs', hint: 'Each one earns a placement fee', ...pace(25, 7, 23, 'Short by 2', false) },
-          { key: 'paid', label: 'Paid the ₹499 registration fee', hint: 'Job seekers who paid on their own phone', ...pace(180, 58, 193, 'Yes · 13 extra', true) },
-        ],
-        agents: [{ staff: suresh, mainLabel: 'People placed', second: { label: 'Repeat businesses', done: 0, target: null }, ...pace(8, 2, 7, 'Short by 1', false) }],
-      },
-      'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [{ staff: sneha, status: 'available', since: null, loginAt: '2026-11-11T04:00:00Z', lateMinutes: 0, productionSeconds: 3600, breakSeconds: 0, breakOverSeconds: 0, overBreak: false, idle: false }] },
-      'GET /team-lead/today': { asOf: NOW.toISOString(), totals: { calls: 153, registered: 13, paid: 6, visits: 10, businesses: 3, interviews: 4 }, agents: [{ staff: sneha, calls: 44, registered: 3, paid: 1, visits: 0, businesses: 0, interviews: 0 }] },
-      'GET /requests/waiting': [request({})],
-      'GET /growth/days-to-first-interview': { total: 1, rows: [{ jobSeekerId: 'j1', code: 'JS-00190', firstName: 'Prakash', trade: 'Driver', daysSincePaid: 12, daysLeftOnGuarantee: 18, registeredBy: sneha }] },
-      'GET /growth/shortage-tasks': [],
-      'GET /team-lead/work': { summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 0, resultsOverdue: 0 }, stuck: [] },
-    });
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    expect(await screen.findByText("At today's speed the team reaches 1 of 2 targets")).toBeInTheDocument();
-    // Command Center colours: the headline is a gradient hero card.
-    expect(screen.getByText("At today's speed the team reaches 1 of 2 targets").closest('.panel')).toHaveClass('lb-hero-panel');
-    expect(screen.getByText(/Furthest behind: Suresh B/)).toBeInTheDocument();
-    expect(screen.getByText('153')).toBeInTheDocument();
-    expect(await screen.findByText('44 calls · 3 registered · 1 paid')).toBeInTheDocument();
-    expect(screen.getByText('Short by 2')).toBeInTheDocument();
-    expect(screen.getByText('Emergency leave')).toBeInTheDocument();
-    expect(await screen.findByText('JS-00190 · Prakash')).toBeInTheDocument();
-    expect(screen.getByText(/1 job seekers with no interview booked 10\+ days into their 30 days/)).toBeInTheDocument();
-  });
-
-  it("18 Dec 2026: today's tiles open their lists; the no-interview list opens each job seeker and shows past the first 10", async () => {
-    const rows = Array.from({ length: 12 }, (_, i) => ({ jobSeekerId: `j${i}`, code: `JS-${String(200 + i).padStart(5, '0')}`, firstName: `Name${i}`, trade: 'Driver', daysSincePaid: 12, daysLeftOnGuarantee: 18, registeredBy: sneha }));
-    mockApi({
-      ...homeRoutes,
-      'GET /team-lead/today': { asOf: NOW.toISOString(), totals: { calls: 153, registered: 13, paid: 6, visits: 10, businesses: 3, interviews: 4 }, agents: [] },
-      'GET /growth/days-to-first-interview': { total: 12, rows },
-    });
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    expect(await screen.findByRole('link', { name: /Calls today/ })).toHaveAttribute('href', '/team-lead/reports');
-    expect(screen.getByRole('link', { name: /Shop visits today/ })).toHaveAttribute('href', '/team-lead/visits');
-    expect(screen.getByRole('link', { name: /Interviews today/ })).toHaveAttribute('href', '/team-lead/interviews');
-    expect(await screen.findByRole('link', { name: 'JS-00200 · Name0' })).toHaveAttribute('href', '/team-lead/job-seekers/j0');
-    expect(screen.getByRole('columnheader', { name: 'Days into the 30' })).toBeInTheDocument();
-    expect(screen.queryByText('JS-00211 · Name11')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
-    expect(screen.getByText('JS-00211 · Name11')).toBeInTheDocument();
-  });
-
-  const homeRoutes = {
-    ...common,
-    'GET /team-lead/targets': { year: 2026, month: 11, dayOfMonth: 9, daysInMonth: 30, daysLeft: 21, team: [], agents: [] },
-    'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [] },
-    'GET /team-lead/today': { totals: {}, agents: [] },
-    'GET /growth/days-to-first-interview': { total: 0, rows: [] },
-    'GET /growth/shortage-tasks': [],
-    'GET /team-lead/work': { summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 0, resultsOverdue: 0 }, stuck: [] },
-  };
-
-  it('12 Dec (T-1): "Needs your attention" and "Waiting for you" sit right under "Right now"', async () => {
-    mockApi(homeRoutes);
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    const titles = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent ?? '');
-    const at = (text: string) => titles.findIndex((t) => t.includes(text));
-    expect(at('Right now')).toBeGreaterThan(-1);
-    expect(at('Needs your attention')).toBe(at('Right now') + 1);
-    expect(at('Waiting for you')).toBe(at('Right now') + 2);
-    expect(at('Team targets')).toBeGreaterThan(at('Waiting for you'));
-  });
-
-  it('12 Dec (T-2): shows login codes, registrations and visit proof waiting, each opening its screen', async () => {
-    const api = mockApi({
-      ...homeRoutes,
-      'GET /login-codes/pending': [{ id: 'l1' }, { id: 'l2' }],
-      'GET /password-resets/pending': [{ id: 'p1' }],
-      'GET /team-lead/registrations': { summary: { toCheck: 1, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [] },
-      'GET /team-lead/visits': { date: '2026-11-11', summary: { visits: 4, toCheck: 2, toCheckAllDays: 5, signedUp: 0 }, rows: [] },
-    });
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    expect(await screen.findByText('3 people are waiting for a login code or password reset')).toBeInTheDocument();
-    expect(screen.getByText('1 registration to check')).toBeInTheDocument();
-    expect(screen.getByText('5 shop visits to check for proof')).toBeInTheDocument();
-    const card = screen.getByRole('heading', { name: 'Needs your attention' }).closest('section') as HTMLElement;
-    expect(within(card).getByRole('link', { name: 'Login codes' })).toHaveAttribute('href', '/team-lead/login-codes');
-    expect(within(card).getByRole('link', { name: 'Check registrations' })).toHaveAttribute('href', '/team-lead/verify');
-    expect(within(card).getByRole('link', { name: 'Visit proof' })).toHaveAttribute('href', '/team-lead/visits');
-    // The menu badges and the home share one request each.
-    expect(api.calls('GET /login-codes/pending')).toHaveLength(1);
-    expect(api.calls('GET /team-lead/registrations')).toHaveLength(1);
-    // Visits: the page's own request plus the menu badge's, as before; the new row adds none.
-    expect(api.calls('GET /team-lead/visits')).toHaveLength(2);
-  });
-
-  it('12 Dec (T-2): hides each row when its count is 0 or its request fails', async () => {
-    mockApi({
-      ...homeRoutes,
-      'GET /login-codes/pending': apiError(500, 'Internal server error'),
-      'GET /team-lead/registrations': { summary: { toCheck: 0, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [] },
-      'GET /team-lead/visits': apiError(500, 'Internal server error'),
-    });
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
-    expect(screen.queryByText(/waiting for a login code/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/registrations? to check|visits? to check for proof/)).not.toBeInTheDocument();
-  });
-
-  it('shows an error with retry when the targets fail', async () => {
-    const api = mockApi({ ...common, 'GET /team-lead/targets': apiError(500, 'Internal server error'), 'GET /attendance/live': { people: [] }, 'GET /team-lead/today': { totals: {}, agents: [] }, 'GET /growth/days-to-first-interview': { total: 0, rows: [] }, 'GET /growth/shortage-tasks': [], 'GET /team-lead/work': { summary: { stuck: 0, resultsOverdue: 0 }, stuck: [] } });
-    signInAs('team_lead');
-    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
-    const retry = (await screen.findAllByRole('button', { name: /try again/i }))[0];
-    await userEvent.click(retry);
-    await waitFor(() => expect(api.calls('GET /team-lead/targets').length).toBeGreaterThan(1));
-  });
-});
+// The old home page (month hero, live table, 17 tiles) was replaced by Today on 21 Dec 2026 (owner: Team Lead redesign).
+// Its tests are in ../T-Home/Today.test.tsx; the redirects of the old addresses in ../_kit/redesign.test.tsx.
 
 describe('Requests (T-Requests)', () => {
   it('approves, rejects with a reason and sends to the Manager with a note', async () => {
@@ -879,7 +743,7 @@ describe('Work list (T-Work), 22 Nov', () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent("Waiting for the Team Lead's ID check · Agent: Sneha K");
     expect(within(rows[0]!).queryByRole('button', { name: /Send|Resend/ })).toBeNull();
-    expect(within(rows[1]!).getByRole('button', { name: 'Send payment link' })).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole('button', { name: 'Send ₹99 payment link' })).toBeInTheDocument();
     expect(rows[2]).toHaveTextContent('agreement not signed');
     expect(within(rows[3]!).getByRole('button', { name: 'Send partner link' })).toBeInTheDocument();
     await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Remind the agent' }));
@@ -901,8 +765,8 @@ describe('Work list (T-Work): 18 Dec 2026', () => {
     });
     signInAs('team_lead');
     renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
-    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/job-seekers/j7');
-    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/job-seekers/j8');
+    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/person/j7');
+    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/person/j8');
     expect(screen.getByText('No interview 10+ days into the 30 days')).toBeInTheDocument();
     const n2Row = screen.getByRole('link', { name: 'JS-00008 · Prakash' }).closest('tr')!;
     await userEvent.click(within(n2Row).getByRole('button', { name: 'Remind the agent' }));
@@ -938,8 +802,8 @@ describe('Work list (T-Work): 5 Dec', () => {
     const stuckTile = screen.getByRole('button', { name: /Stuck registrations/ });
     expect(stuckTile).toHaveTextContent('1');
     await userEvent.click(screen.getByRole('button', { name: /Follow-ups overdue/ }));
-    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/job-seekers/j1');
-    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/businesses/b1');
+    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/person/j1');
+    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/business-page/b1');
     expect(screen.getAllByText('Refund-check call').length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole('button', { name: 'Remind the agent' })[0]!);
     await waitFor(() => expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j1' }));

@@ -110,6 +110,7 @@ describe('Contact outcomes', () => {
     await staff('B2', 'call_agent', ids.TLB);
     await staff('D1', 'call_agent', ids.TLB);
     await staff('D2', 'call_agent', ids.TLB);
+    await staff('G1', 'call_agent', ids.TLB);
     await staff('FIN', 'finance', ids.CEO);
     await staff('HR', 'hr', ids.CEO);
     await staff('QA', 'quality_auditor', ids.MGR);
@@ -230,6 +231,44 @@ describe('Contact outcomes', () => {
       expect((await get('/contact-outcomes/pending', 'A2')).body.pending).toBeNull();
     });
 
+    it('outcome gate: /pending says gate:true and names the person, with the code, type, channel and end time', async () => {
+      const seeker = await prisma.jobSeeker.create({ data: { code: `JS-CO${tag}G`, name: 'Gate Person', phone: phone(), minSalary: 1, maxSalary: 2, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' } });
+      seekerIds.push(seeker.id);
+      const pending = await answeredCall('G1', { subjectType: 'job_seeker', subjectId: seeker.id });
+      const res = await get('/contact-outcomes/pending', 'G1');
+      expect(res.status).toBe(200);
+      expect(res.body.gate).toBe(true);
+      expect(res.body.pending).toMatchObject({ callRecordId: pending.id, hasRecord: true, name: 'Gate Person', subjectType: 'job_seeker', subjectCode: `JS-CO${tag}G`, channel: 'call' });
+      expect(typeof res.body.pending.endedAt).toBe('string');
+      expect(JSON.stringify(res.body)).not.toMatch(/\+?91\d{10}/);
+      expect((await post(`/calls/${pending.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+      expect((await get('/contact-outcomes/pending', 'G1')).body).toEqual({ pending: null, gate: true });
+    });
+
+    it('outcome gate: a call with no record has no name (the screen says "Unknown number"); Team Lead, Manager and CEO get pending null and gate false', async () => {
+      const call = await answeredCall('G1');
+      const res = await get('/contact-outcomes/pending', 'G1');
+      expect(res.body.pending).toMatchObject({ callRecordId: call.id, hasRecord: false, name: null, subjectType: null, subjectCode: null });
+      for (const key of ['TLA', 'MGR', 'CEO']) {
+        expect((await get('/contact-outcomes/pending', key)).body).toEqual({ pending: null, gate: false });
+      }
+      expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+    });
+
+    it('outcome gate: with the switch off (environment kill) /pending says gate:false but the hard block still stands', async () => {
+      const call = await answeredCall('G1');
+      process.env.RUNTIME_SWITCH_OUTCOME_GATE = 'off';
+      try {
+        const res = await get('/contact-outcomes/pending', 'G1');
+        expect(res.body.gate).toBe(false);
+        expect(res.body.pending).toMatchObject({ callRecordId: call.id });
+      } finally {
+        delete process.env.RUNTIME_SWITCH_OUTCOME_GATE;
+      }
+      expect((await get('/contact-outcomes/pending', 'G1')).body.gate).toBe(true);
+      expect((await post(`/calls/${call.id}/outcome`, 'G1', { outcome: 'no_reply' })).status).toBe(201);
+    });
+
     it('routing and the missed-call hand-out skip him; Team Lead, Manager and CEO are never blocked', async () => {
       const call = await answeredCall('D1');
       expect(await withoutPendingOutcome(prisma, [ids.D1, ids.D2])).toEqual([ids.D2]);
@@ -285,6 +324,77 @@ describe('Contact outcomes', () => {
       const row = (res.body.rows as Array<{ id: string; noReply48h: boolean; status: string }>).find((r) => r.id === c.id);
       expect(row).toMatchObject({ noReply48h: true, status: 'open' });
       expect((await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('open');
+    });
+
+    describe('outcome asked once (owner, 21 Dec 2026)', () => {
+      const repliedChat = async (key: string, extra: Record<string, unknown> = {}) => {
+        const c = await chat(key, { lastOutboundAt: new Date(), ...extra });
+        await prisma.whatsAppMessage.create({ data: { conversationId: c.id, direction: 'out', kind: 'text', body: 'hello', status: 'sent', sentByStaffId: ids[key] } });
+        return c;
+      };
+      const inSweep = async (key: string, id: string) => ((await get('/contact-outcomes/sweep', key)).body.chats as Array<{ conversationId: string }>).some((x) => x.conversationId === id);
+      const reopen = (id: string) => prisma.whatsAppConversation.update({ where: { id }, data: { status: 'open', outcome: null, closedAt: null } });
+
+      it('a chat leaves the sweep once its outcome is saved, and the detail says so; the person writing again asks again', async () => {
+        const c = await repliedChat('A1', { lastInboundAt: new Date(Date.now() - 60_000) });
+        expect(await inSweep('A1', c.id)).toBe(true);
+        expect((await get(`/whatsapp/conversations/${c.id}`, 'A1')).body.outcomeDone).toBeNull();
+        expect((await post(`/whatsapp/conversations/${c.id}/outcome`, 'A1', { outcome: 'question_answered' })).status).toBe(200);
+        await reopen(c.id);
+        expect(await inSweep('A1', c.id)).toBe(false);
+        const detail = (await get(`/whatsapp/conversations/${c.id}`, 'A1')).body;
+        expect(detail.outcomeDone).toMatchObject({ outcome: 'question_answered', label: 'Question answered', channel: 'whatsapp', canChange: true });
+        // He writes again: a new round is owed.
+        const later = new Date(Date.now() + 60_000);
+        await prisma.whatsAppConversation.update({ where: { id: c.id }, data: { lastInboundAt: later, openedAt: later } });
+        expect(await inSweep('A1', c.id)).toBe(true);
+        expect((await get(`/whatsapp/conversations/${c.id}`, 'A1')).body.outcomeDone).toBeNull();
+      });
+
+      it('a call outcome for the same person (number or record) saved after his last message clears the chat; one saved before does not', async () => {
+        const c = await repliedChat('A1', { lastInboundAt: new Date(Date.now() - 60_000) });
+        const stale = await prisma.contactOutcome.create({
+          data: { phoneHash: phoneProofHash(c.phone), channel: 'call', staffId: ids.A1, outcome: 'no_reply', createdAt: new Date(Date.now() - 3_600_000) },
+        });
+        expect(await inSweep('A1', c.id)).toBe(true);
+        await prisma.contactOutcome.create({ data: { phoneHash: phoneProofHash(c.phone), channel: 'call', staffId: ids.A1, outcome: 'call_back', followUpAt: new Date(Date.now() + 86_400_000) } });
+        expect(await inSweep('A1', c.id)).toBe(false);
+        expect((await get(`/whatsapp/conversations/${c.id}`, 'A1')).body.outcomeDone).toMatchObject({ outcome: 'call_back', channel: 'call' });
+        // By record id (another number on the call).
+        const d = await repliedChat('A1', { lastInboundAt: new Date(Date.now() - 60_000), subjectType: 'job_seeker', subjectId: `js-${tag}` });
+        expect(await inSweep('A1', d.id)).toBe(true);
+        await prisma.contactOutcome.create({ data: { subjectType: 'job_seeker', subjectId: `js-${tag}`, channel: 'missed_call', staffId: ids.A1, outcome: 'registered' } });
+        expect(await inSweep('A1', d.id)).toBe(false);
+        void stale;
+      });
+
+      it('saving the same chat outcome twice makes one round; the person writing again makes round 2', async () => {
+        const c = await repliedChat('A1', { lastInboundAt: new Date(Date.now() - 60_000), openedAt: new Date(Date.now() - 60_000) });
+        expect((await post(`/whatsapp/conversations/${c.id}/outcome`, 'A1', { outcome: 'question_answered' })).status).toBe(200);
+        await reopen(c.id);
+        expect((await post(`/whatsapp/conversations/${c.id}/outcome`, 'A1', { outcome: 'no_reply' })).status).toBe(200);
+        const rows = await prisma.contactOutcome.findMany({ where: { conversationId: c.id }, orderBy: { round: 'asc' } });
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ round: 1, outcome: 'no_reply' });
+        await reopen(c.id);
+        const later = new Date(Date.now() + 60_000);
+        await prisma.whatsAppConversation.update({ where: { id: c.id }, data: { lastInboundAt: later, openedAt: later } });
+        expect((await post(`/whatsapp/conversations/${c.id}/outcome`, 'A1', { outcome: 'already_registered' })).status).toBe(200);
+        expect((await prisma.contactOutcome.findMany({ where: { conversationId: c.id } })).map((r) => r.round).sort()).toEqual([1, 2]);
+      });
+
+      it('Change corrects the same row (own, same day) and the detail shows the new outcome; another agent cannot change it', async () => {
+        const c = await repliedChat('A1', { lastInboundAt: new Date(Date.now() - 60_000) });
+        await post(`/whatsapp/conversations/${c.id}/outcome`, 'A1', { outcome: 'question_answered' });
+        await reopen(c.id);
+        const done = (await get(`/whatsapp/conversations/${c.id}`, 'A1')).body.outcomeDone as { id: string };
+        expect((await post(`/contact-outcomes/${done.id}/correct`, 'A2', { outcome: 'no_reply' })).status).toBe(403);
+        const res = await post(`/contact-outcomes/${done.id}/correct`, 'A1', { outcome: 'registered' });
+        expect(res.status).toBe(201);
+        expect((await get(`/whatsapp/conversations/${c.id}`, 'A1')).body.outcomeDone).toMatchObject({ id: done.id, outcome: 'registered' });
+        expect(await prisma.contactOutcome.count({ where: { conversationId: c.id } })).toBe(1);
+        expect(await inSweep('A1', c.id)).toBe(false);
+      });
     });
 
     it('the end-of-day sweep lists chats he replied to today with no outcome', async () => {

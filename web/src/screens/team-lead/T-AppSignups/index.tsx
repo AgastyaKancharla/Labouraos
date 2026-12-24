@@ -91,7 +91,7 @@ export default function TeamLeadAppSignups() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={{ to: to('T-Home'), label: 'My team' }}
+        back={{ to: to('T-Home'), label: 'Today' }}
         title="App sign-ups"
         subtitle="People who started signing up in the Laboura app and stopped. The software gives each one to an agent; move one when it suits better."
       />

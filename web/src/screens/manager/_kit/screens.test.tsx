@@ -248,6 +248,41 @@ describe('Teams and a Team Lead', () => {
     expect(screen.getByText('13 of 20')).toBeInTheDocument();
     expect(screen.getByText('Field (intern)')).toBeInTheDocument();
     expect(screen.getByText('1 decided late (52 h)')).toBeInTheDocument();
+    // Owner, 21 Dec 2026: with no end-of-day note sent yet the panel says so.
+    expect(screen.getByText(/No note sent yet\. Fatima sends one from the Day report before 6:30 PM\./)).toBeInTheDocument();
+  });
+
+  it("shows the Team Lead's end-of-day notes: went well, stuck, needs from you (owner, 21 Dec 2026)", async () => {
+    mockApi({
+      ...common,
+      'GET /manager/teams/tl2': {
+        teamLead: { id: 'tl2', code: 'TL-4', name: 'Fatima Z' },
+        team: 'Team North',
+        placed: f(4, 20, 13, -7, 'short'),
+        attendancePercent: 91,
+        lostThisWeekSeconds: 0,
+        averageAnswerHours: null,
+        requestsWaiting: 0,
+        claimsDecided: 0,
+        claimsOnTime: 0,
+        members: [],
+        ownWork: { workedDays: 8, expectedDays: 8, lateLogins: 0, loginCodesGiven: 0, visitsAssigned: 0, visitsOpen: 0, claimsLateHours: [], leave: [] },
+        notes: [],
+        dayNotes: [
+          { id: 'n2', date: '2026-12-22', wentWell: 'Asha closed two payments', stuck: 'Three owners did not pick up', needFromManager: 'A second headset', sentAt: '2026-12-22T12:40:00Z', sentLate: false },
+          { id: 'n1', date: '2026-12-21', wentWell: 'Everyone logged in on time', stuck: '', needFromManager: '', sentAt: '2026-12-21T13:10:00Z', sentLate: true },
+        ],
+      },
+    });
+    render(<TeamLead />, '/manager/teams/tl2', '/manager/teams/:id');
+    expect(await screen.findByRole('heading', { name: "Fatima's end-of-day notes" })).toBeInTheDocument();
+    const notes = screen.getAllByTestId('day-note');
+    expect(notes).toHaveLength(2);
+    expect(within(notes[0]).getByText('Asha closed two payments')).toBeInTheDocument();
+    expect(within(notes[0]).getByText('Three owners did not pick up')).toBeInTheDocument();
+    expect(within(notes[0]).getByText('A second headset')).toBeInTheDocument();
+    expect(within(notes[0]).queryByText('Sent after 6:30 PM')).toBeNull();
+    expect(within(notes[1]).getByText('Sent after 6:30 PM')).toBeInTheDocument();
   });
 });
 

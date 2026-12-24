@@ -1,4 +1,6 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ReachRuleService } from '../missed-call-rule/reach-rule.service';
+import { isHoldingAccount } from '../missed-call-rule/holding-account';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { DEFAULT_BUSINESS_TIMEZONE, getCalendarPartsInTimezone, getPeriodBoundaries } from '../../common/time/period-boundary';
@@ -158,6 +160,26 @@ export interface CallScorecardSummary {
   metrics: CallMetricCell[];
 }
 
+/** A call agent's day so far, in scorecard words (the Team Lead's Today page and Day report). Counts only. */
+export interface CallDayCounts {
+  date: string;
+  jobSeekersOnboarded: number;
+  jobSeekerPayments: number;
+  businessOnboarded: number;
+  businessPayments: number;
+  interviewsHeld: number;
+  chatsIn5Percent: number | null;
+  missedCallsIn30Percent: number | null;
+  /** 23 Dec 2026: people reached of the people whose missed calls were handed to the agent today (beside the 30-minute first-try gate). */
+  missedPeopleReached: number;
+  missedPeopleTotal: number;
+  recordsCompletePercent: number | null;
+  /** Answered calls and chat rounds of the day with no outcome recorded yet. */
+  recordsOpen: number;
+  /** Metric 1's per-day target in his probation week (null: measure only). */
+  perDayTarget: { min: number; max: number } | null;
+}
+
 /** The old boards' pace word for a scorecard colour: green on pace, amber or red behind, no colour = no target. */
 export function paceOfRag(rag: Rag): 'on_pace' | 'behind' | 'no_target' {
   return rag === 'green' ? 'on_pace' : rag === null ? 'no_target' : 'behind';
@@ -245,6 +267,7 @@ export class ScorecardService {
     private readonly fieldMetrics: FieldAgentMetricsService,
     private readonly callMetrics: CallScorecardMetricsService,
     private readonly targetService: ScorecardTargetService,
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   async forViewer(actor: JwtPayload, query: { month?: string; week?: string; staffId?: string }, now: Date = new Date()): Promise<ScorecardAnswer> {
@@ -293,7 +316,7 @@ export class ScorecardService {
       orderBy: { code: 'asc' },
     });
 
-    const callStaff = staff.filter((s) => s.role === 'call_agent');
+    const callStaff = staff.filter((s) => s.role === 'call_agent' && !isHoldingAccount(s));
     const cards: AgentScorecard[] = [];
     const calendarWeek = { startYmd: mondayOf(weekDate), endYmd: addDays(mondayOf(weekDate), 5) };
     if (callStaff.length) {
@@ -379,6 +402,67 @@ export class ScorecardService {
       });
     }
     return out;
+  }
+
+  /**
+   * Today so far for each call agent among `staffIds` (Team Lead redesign, owner 21 Dec 2026: the Today page's floor
+   * cards). The SAME counting as the scorecard (`CallScorecardMetricsService.compute` over the IST day, one batch for
+   * everyone), so a day's numbers add up to the week's. `recordsOpen` = answered calls and chat rounds of today with
+   * no outcome yet (metric 9's gap). `clock` carries each agent's office hours (shift, weekly off, holidays) for the
+   * 5-minute and 30-minute rules. Counts only, never money. No access check: the caller limits `staffIds`.
+   */
+  async callDayBoard(staffIds: string[], opts: { now?: Date } = {}): Promise<{ clock: MetricsContext; days: Map<string, CallDayCounts> }> {
+    const now = opts.now ?? new Date();
+    const todayYmd = istYmd(now);
+    const policy = await this.pricing.current();
+    const staff: StaffRow[] = staffIds.length
+      ? await this.prisma.staff.findMany({
+          where: { id: { in: [...new Set(staffIds)] } },
+          select: { id: true, code: true, name: true, role: true, reportsToId: true, joinedOn: true, createdAt: true, shiftStart: true, shiftEnd: true },
+        })
+      : [];
+    const dayStart = istDayStart(todayYmd);
+    const dayEnd = istDayStart(addDays(todayYmd, 1));
+    const holidays = new Set(
+      (await this.prisma.holiday.findMany({ where: { date: { gte: new Date(dayStart.getTime() - 7 * 24 * 3600 * 1000), lt: dayEnd } }, select: { date: true } })).map((h) => h.date.toISOString().slice(0, 10)),
+    );
+    const byId = new Map(staff.map((s) => [s.id, s]));
+    const clock: MetricsContext = {
+      now,
+      off: makeOffDay(policy.weeklyOffDays, holidays),
+      shiftOf: (id) => {
+        const sh = shiftFor(byId.get(id) ?? null, policy);
+        return { start: sh.start, end: sh.end };
+      },
+    };
+    const days = new Map<string, CallDayCounts>();
+    // Account CA-00005 holds all the chats; it is not scored.
+    const callStaff = staff.filter((s) => s.role === 'call_agent' && !isHoldingAccount(s));
+    if (callStaff.length === 0) return { clock, days };
+    const targets = await this.targetService.load('call_agent');
+    const raws = await this.callMetrics.compute(callStaff.map((s) => s.id), { start: dayStart, end: dayEnd }, clock);
+    const people = this.reach ? await this.reach.reachedOfPeople(callStaff, { start: dayStart, end: dayEnd }, now) : new Map<string, { reached: number; total: number }>();
+    for (const s of callStaff) {
+      const raw = raws.get(s.id)!;
+      const cur = probationWeekOn(this.joinedYmd(s), todayYmd);
+      const row = cur ? targets.get(targetKey(cur.period, 'jobSeekersOnboarded')) : undefined;
+      days.set(s.id, {
+        date: todayYmd,
+        jobSeekersOnboarded: raw.jobSeekersOnboarded,
+        jobSeekerPayments: raw.jsPayStep1 + raw.jsPayStep2 + raw.jsPayStep3,
+        businessOnboarded: raw.businessOnboarded,
+        businessPayments: raw.bizFirstHire + raw.bizFullAtSelection + raw.bizBalance,
+        interviewsHeld: raw.interviewsHeld,
+        chatsIn5Percent: pct(raw.chatsFast, raw.chatsTotal),
+        missedCallsIn30Percent: pct(raw.missedFast, raw.missedTotal),
+        missedPeopleReached: people.get(s.id)?.reached ?? 0,
+        missedPeopleTotal: people.get(s.id)?.total ?? 0,
+        recordsCompletePercent: pct(raw.recordsDone, raw.recordsTotal),
+        recordsOpen: Math.max(0, raw.recordsTotal - raw.recordsDone),
+        perDayTarget: row && (row.min !== null || row.max !== null) ? { min: row.min ?? row.max ?? 0, max: row.max ?? row.min ?? 0 } : null,
+      });
+    }
+    return { clock, days };
   }
 
   private monthOf(month: string | undefined, now: Date = new Date()) {

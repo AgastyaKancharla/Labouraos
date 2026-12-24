@@ -401,6 +401,8 @@ describe('Phase 6.6 Task 1: Open up the Team Lead role', () => {
         .set('Authorization', `Bearer ${lead1Token}`)
         .send(completeJobSeekerRegistration({
           name: 'Lead Created Candidate',
+          // 21 Dec 2026: a Team Lead's registration names the agent who handles it.
+          forStaffId: agent1Id,
           phone,
           otpRequestId,
           tradeSkill: 'Plumber',

@@ -13,6 +13,7 @@ describe('MatchingService', () => {
   let policy: Record<string, unknown>;
   let businessVerified: boolean;
   let areaRows: Array<Record<string, unknown>> = [];
+  let lastFindMany: jest.Mock;
 
   const baseCandidate = (id: string, overrides: Record<string, unknown> = {}) => ({
     id,
@@ -86,10 +87,10 @@ describe('MatchingService', () => {
     ...overrides,
   });
 
-  const run = async (list = candidates, vacancyOverrides: Record<string, unknown> = {}) => {
+  const run = async (list = candidates, vacancyOverrides: Record<string, unknown> = {}, consentOnlyIds?: string[]) => {
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy(vacancyOverrides)) },
-      trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(list) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
       area: { findMany: jest.fn().mockResolvedValue(areaRows) },
@@ -97,7 +98,9 @@ describe('MatchingService', () => {
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
     const clock = { now: () => now } as ConsentClock;
-    return new MatchingService(prisma, pricing, clock).match('vacancy-id', { page: 1 });
+    const steps = consentOnlyIds ? { consentOnlyMatchableIds: jest.fn(async () => consentOnlyIds) } : undefined;
+    lastFindMany = (prisma.jobSeeker.findMany as jest.Mock);
+    return new MatchingService(prisma, pricing, clock, undefined, steps as never).match('vacancy-id', { page: 1 });
   };
 
   beforeEach(() => {
@@ -117,6 +120,45 @@ describe('MatchingService', () => {
       maxHits: 3,
       adultMinimumAge: 18,
     };
+  });
+
+  describe('consent-only job seekers (owner, 22 Dec 2026): not matched until they pay', () => {
+    const consentOnly = (id: string, overrides: Record<string, unknown> = {}) =>
+      baseCandidate(id, { status: 'consented', paymentReceivedAt: null, guaranteeStartsAt: null, payments: [], ...overrides });
+    const consents = (...ids: string[]) =>
+      ids.flatMap((subjectId) => [
+        { subjectId, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
+        { subjectId, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
+      ]);
+
+    it('a consent-only person is not matched before paying, even when the policy lists him', async () => {
+      candidates = [consentOnly('only'), consentOnly('other'), baseCandidate('active-one'), baseCandidate('paused', { status: 'paused' })];
+      consentRows = consents('only', 'other', 'active-one', 'paused');
+      const result = await run(candidates, {}, ['only']);
+      expect(result.matches.map(({ jobSeekerId }) => jobSeekerId)).toEqual(['active-one']);
+    });
+
+    it('asks the database for active people only, whatever the policy lists', async () => {
+      candidates = [baseCandidate('candidate-1')];
+      await run(candidates, {}, ['only']);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      await run(candidates, {}, []);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      await run(candidates);
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+    });
+
+    it('without the policy a consented person is never matched (customer app and old specs unchanged)', async () => {
+      candidates = [consentOnly('only')];
+      consentRows = consents('only');
+      expect((await run(candidates)).matches).toHaveLength(0);
+    });
+
+    it('a person who moved on (placed, paused) is not matched even if his id is listed', async () => {
+      candidates = [consentOnly('only', { status: 'placed' })];
+      consentRows = consents('only');
+      expect((await run(candidates, {}, ['only'])).matches).toHaveLength(0);
+    });
   });
 
   it('enforces active status, current job_matching and profile_sharing consent, and no live offer', async () => {
@@ -168,7 +210,7 @@ describe('MatchingService', () => {
   it('does not match a vacancy whose trade is not in the active managed list', async () => {
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy({ tradeSkill: 'Barista' })) },
-      trade: { findFirst: jest.fn().mockResolvedValue(null) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findMany: jest.fn() },
       consent: { findMany: jest.fn() },
       placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
@@ -391,7 +433,7 @@ describe('MatchingService', () => {
     ]);
     const prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue(baseVacancy()) },
-      trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
+      trade: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(candidates) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
       placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },

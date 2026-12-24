@@ -6,7 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
-import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
+import { linkChannel } from '../message/link-channel';
 import { FirstHireService } from './first-hire.service';
 
 type Req_ = Request & { user: JwtPayload };
@@ -63,14 +63,23 @@ export class FirstHireController {
   /**
    * The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone.
    * Managers cannot reach this, paid-outside or guarantee-upgrade (roles below), so only GET and
-   * the plan choice above need the Manager redaction.
+   * the plan choice above need the Manager redaction. Team Leads may send it for their team's businesses (RbacGuard scope).
    */
   @Post('businesses/:id/first-hire/payment-request')
-  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  // Owner decision 21 Dec 2026: Team Leads may send this (and see the per-person amount); Managers, HR and Finance never reach it.
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   // Read scope: a call agent sends it for any business by phone; the service keeps field agents to their own accounts.
   @RequirePermission('business', 'read')
   requestPayment(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
     return this.firstHire.requestPayment(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
+  }
+
+  /** "Copy link" beside the ₹499 send button (23 Dec 2026): same roles and checks as sending; sends nothing. */
+  @Post('businesses/:id/first-hire/payment-request/copy')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
+  @RequirePermission('business', 'read')
+  copyPaymentRequest(@Param('id') id: string, @Req() req: Req_) {
+    return this.firstHire.copyPaymentLink(id, { id: req.user.sub, role: req.user.role });
   }
 
   /** Finance or the CEO: the ₹499 was paid before the software asked (owner decision, 1 Dec). */
@@ -83,10 +92,19 @@ export class FirstHireController {
 
   /** A ₹499 first hire takes the guarantee (15% + GST less the ₹499) while the worker is still in the job. */
   @Post('placements/:id/guarantee-upgrade')
-  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  // Owner decision 21 Dec 2026: Team Leads may send this (and see the per-person amount); Managers, HR and Finance never reach it.
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   // Read scope; the service keeps field agents to their own accounts (as the ₹499 request).
   @RequirePermission('placement', 'read')
   requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
     return this.firstHire.requestUpgrade(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
+  }
+
+  /** "Copy link" beside the guarantee upgrade send button (23 Dec 2026): same roles and checks; sends nothing. */
+  @Post('placements/:id/guarantee-upgrade/copy')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
+  @RequirePermission('placement', 'read')
+  copyUpgrade(@Param('id') id: string, @Req() req: Req_) {
+    return this.firstHire.copyUpgradeLink(id, { id: req.user.sub, role: req.user.role });
   }
 }

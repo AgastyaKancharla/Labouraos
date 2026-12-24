@@ -1,4 +1,5 @@
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ButtonLink } from '../../../components/Button';
@@ -9,7 +10,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { formatTimeIST } from '../../../lib/format/date';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortalHome } from '../../../portals/PortalContext';
 import { qk, type ReferralHeader, type ReferralStatus, type Step } from '../_registration/api';
 import { StepLegend, StepRow } from '../_registration/kit';
 import { PartnerShareLink } from '../CA18-WhatsApp/SendOnWhatsApp';
@@ -23,7 +24,7 @@ import '../_registration/registration.css';
  */
 export default function ReferralSaved() {
   const t = useT();
-  const to = useScreenPath();
+  const home = usePortalHome();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const id = params.get('id') ?? '';
@@ -92,9 +93,12 @@ export default function ReferralSaved() {
         </ul>
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {status.data?.currentStep !== 'complete' && (
-            <SendLinkButtons label={t('reg.ref.resend')} run={sendTerms} onSent={afterSend} disabled={!referralId} />
+            <>
+              <SendLinkButtons label={t('reg.ref.resend')} run={sendTerms} onSent={afterSend} disabled={!referralId} />
+              <CopyLinkButton copyPath={`/referrals/${encodeURIComponent(referralId ?? '')}/terms-links/copy`} disabled={!referralId} testId="partner-copy-link" />
+            </>
           )}
-          <ButtonLink to={to('CA03-Home')}>{t('reg.backHome')}</ButtonLink>
+          <ButtonLink to={home}>{t('reg.backHome')}</ButtonLink>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
           {t('reg.ref.note', { name: first, code: r.code })}

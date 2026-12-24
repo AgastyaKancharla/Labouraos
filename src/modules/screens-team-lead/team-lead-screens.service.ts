@@ -1,3 +1,4 @@
+import { workQueuesOf } from '../staff/work-queue-lookup';
 import { notFutureJoiner } from '../staff/future-joiner';
 import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -17,7 +18,7 @@ import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { paceRow, PaceRow } from './pace';
 import { CompanyPlanService, valuesOf } from '../company-plan/company-plan.service';
 import { shownLeaveKind } from '../attendance/leave-kind-visibility';
-import { CallScorecardBrief, CallScorecardSummary, ScorecardService, scorecardBrief } from '../target/scorecard.service';
+import { CallScorecardBrief, CallScorecardSummary, ScorecardService, auditAverage, scorecardBrief } from '../target/scorecard.service';
 
 /**
  * A call agent's row on the Team Lead's targets (owner, 21 Dec 2026): his scorecard points against the points target of
@@ -171,7 +172,7 @@ export class TeamLeadScreensService {
       agents: byAgent,
       lead,
       rules: {
-        paid: 'Paid the ₹499 and ID checked (the 30 days started today), for the agent each job seeker belongs to',
+        paid: 'Paid the fee (Rs 99 now + Rs 400 later) and ID checked (the 30 days started today), for the agent each job seeker belongs to',
         interviews: 'Each interview once: the agent who booked it, else the business’s field agent',
       },
     };
@@ -249,7 +250,7 @@ export class TeamLeadScreensService {
     const plan = this.plans ? valuesOf((await this.plans.teamPlans(year, month, [actor.id]))[0]) : null;
     const teamRows = [
       { key: 'placed', label: 'People placed in jobs', hint: 'Joined and fee paid (a ₹499 first hire counts) · by whoever in the team closed it', ...paceRow(plan?.placed ?? placedTarget, teamPlaced, dayOfMonth, daysInMonth) },
-      { key: 'paid', label: 'Paid the ₹499 registration fee and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? null, paidDone, dayOfMonth, daysInMonth) },
+      { key: 'paid', label: 'Paid the registration fee (Rs 99 now + Rs 400 later) and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? null, paidDone, dayOfMonth, daysInMonth) },
       { key: 'businesses', label: 'Businesses signed up', hint: 'Owner confirmed by OTP', ...paceRow(plan?.businessesSignedUp ?? null, new Set(signedRows.map((row) => row.businessId)).size, dayOfMonth, daysInMonth) },
       { key: 'interviews', label: 'Interviews done', hint: 'Job seeker met the owner', ...paceRow(plan?.interviewsDone ?? null, interviewsDone, dayOfMonth, daysInMonth) },
       { key: 'registered', label: 'Job seekers registered', hint: 'Profile made by an agent', ...paceRow(plan?.registered ?? null, registeredDone, dayOfMonth, daysInMonth) },
@@ -259,30 +260,56 @@ export class TeamLeadScreensService {
 
   // -------------------------------------------------------------- agents
 
-  /** T-Agents: one row per agent. */
+  /**
+   * The ONE quality figure on Team Lead screens (Team Lead redesign, owner 21 Dec 2026; audit point 12): a call
+   * agent's is his scorecard's metric 10 for his current period (shared audits, a critical fail counts as 0). It used
+   * to be a second number, the month's plain average of every audit, shared or not, with a critical fail at its
+   * face value, so the two could disagree. A field agent has no scorecard quality metric: his figure is the same
+   * rule (`auditAverage`) over this month's shared audits.
+   */
+  private async qualityFigures(agents: Array<{ staff: Member; scorecardFull: CallScorecardSummary | null }>, monthStart: Date): Promise<Map<string, number | null>> {
+    const out = new Map<string, number | null>();
+    for (const row of agents) {
+      if (row.staff.role === 'call_agent') out.set(row.staff.id, row.scorecardFull?.metrics.find((m) => m.key === 'quality')?.value ?? null);
+    }
+    const fieldIds = agents.filter((row) => row.staff.role !== 'call_agent').map((row) => row.staff.id);
+    if (fieldIds.length) {
+      const audits = await this.prisma.callQualityScore.findMany({
+        where: { staffId: { in: fieldIds }, createdAt: { gte: monthStart }, sharedAt: { not: null } },
+        select: { staffId: true, score: true, criticalFails: true },
+      });
+      for (const id of fieldIds) out.set(id, auditAverage(audits.filter((a) => a.staffId === id)));
+    }
+    return out;
+  }
+
+  /**
+   * T-Agents (Team › People): one row per agent. The target board is built once and the agents' attendance and leave
+   * are read side by side (it was one agent after another, each with its own quality query).
+   */
   async agents(actor: Actor) {
-    const board = await this.targets(actor);
+    const { allAgents, ...board } = await this.targetBoard(actor);
+    const tracked = allAgents.filter((row) => !row.staff.isOwnerAccount);
     const now = this.clock.now();
     const today = istDayKey(now);
     const monthFrom = `${today.slice(0, 8)}01`;
-    const monthStart = istStartOfDay(monthFrom);
-    const rows = [];
-    for (const row of board.agents) {
-      const report = await this.reports.personReport(actor, row.staff.id, monthFrom, today);
-      const workingDays = report.days.filter((day) => day.dayType !== 'off' && day.date <= today);
-      const present = workingDays.filter((day) => ['full', 'half', 'open'].includes(day.dayType) || day.loginAt).length;
-      const balance = await this.leave.balance(row.staff.id);
-      const quality = await this.prisma.callQualityScore.aggregate({ where: { staffId: row.staff.id, createdAt: { gte: monthStart } }, _avg: { score: true }, _count: true });
-      rows.push({
-        staff: row.staff,
-        main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict, onTrack: row.onTrack },
-        scorecard: row.scorecard,
-        attendance: { present, workingDays: workingDays.length },
-        lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },
-        leaveLeft: balance.casual.left + balance.emergency.left,
-        callQuality: quality._count > 0 ? Math.round(quality._avg.score ?? 0) : null,
-      });
-    }
+    const quality = await this.qualityFigures(tracked, istStartOfDay(monthFrom));
+    const rows = await Promise.all(
+      tracked.map(async (row) => {
+        const [report, balance] = await Promise.all([this.reports.personReport(actor, row.staff.id, monthFrom, today), this.leave.balance(row.staff.id)]);
+        const workingDays = report.days.filter((day) => day.dayType !== 'off' && day.date <= today);
+        const present = workingDays.filter((day) => ['full', 'half', 'open'].includes(day.dayType) || day.loginAt).length;
+        return {
+          staff: row.staff,
+          main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict, onTrack: row.onTrack },
+          scorecard: row.scorecard,
+          attendance: { present, workingDays: workingDays.length },
+          lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },
+          leaveLeft: balance.casual.left + balance.emergency.left,
+          callQuality: quality.get(row.staff.id) ?? null,
+        };
+      }),
+    );
     return { dayOfMonth: board.dayOfMonth, daysInMonth: board.daysInMonth, rows };
   }
 
@@ -302,37 +329,28 @@ export class TeamLeadScreensService {
       ? await this.prisma.callRecord.findMany({ where: { id: { in: scores.map((s) => s.callRecordId) } }, select: { id: true, code: true, startedAt: true, createdAt: true, durationSec: true, subjectType: true, subjectId: true } })
       : [];
     const subjects = await this.subjectNames(calls);
-    const monthScores = scores.filter((s) => s.createdAt.getTime() >= monthStart.getTime());
+    const quality = await this.qualityFigures([row], monthStart);
     const notes = await this.prisma.staffCoachingNote.findMany({ where: { staffId }, orderBy: { createdAt: 'desc' }, take: 30 });
     const authors = await this.briefs(notes.map((note) => note.authorStaffId));
     const pendingTargetChanges = await this.prisma.staffRequest.findMany({ where: { kind: 'target_change', staffId, status: 'pending' }, select: { id: true, details: true, createdAt: true } });
+    // Team Lead redesign (21 Dec 2026, audit point 11): a call agent's 10 metrics are on his scorecard card (`scorecard`
+    // below, the same card as the Scorecards page); they are no longer repeated here as a second "Targets" table.
     const metricRows =
       member.role === 'call_agent'
-        ? // Owner, 21 Dec 2026: the scorecard's 10 metrics and points for his current period.
-          (row.scorecardFull?.metrics ?? []).map((cell) => ({
-            metric: cell.key,
-            label: cell.label,
-            target: cell.target ? cell.target.min : null,
-            done: cell.value ?? 0,
-            stillToDo: cell.target && cell.value !== null ? Math.max(0, cell.target.min - cell.value) : null,
-            needPerDay: null,
-            doingPerDay: 0,
-            daysLeft: board.daysLeft,
-            projection: cell.value ?? 0,
-            verdict: cell.target === null ? null : cell.rag === 'green' ? 'On target' : cell.rag === 'amber' ? 'A little behind' : 'Behind',
-            onTrack: cell.target === null ? null : cell.rag === 'green',
-          }))
+        ? []
         : [
             { metric: 'placementsClosed', label: row.mainLabel, ...paceRow(row.target, row.done, board.dayOfMonth, board.daysInMonth) },
             { metric: 'repeatBusinesses', label: row.second.label, ...paceRow(row.second.target, row.second.done, board.dayOfMonth, board.daysInMonth) },
           ];
     return {
       staff: member,
+      /** Work queue (21 Dec 2026), call agents only. */
+      workQueue: (await workQueuesOf(this.prisma, [staffId])).get(staffId) ?? null,
       main: { label: row.mainLabel, target: row.target, done: row.done, projection: row.projection, verdict: row.verdict },
       scorecard: row.scorecardFull,
       lateLogins: { count: report.lateLogins.count, minutes: report.lateLogins.days.reduce((sum, day) => sum + day.minutes, 0) },
       leaveLeft: { casual: balance.casual.left, emergency: balance.emergency.left, total: balance.casual.left + balance.emergency.left },
-      callQuality: monthScores.length ? Math.round(monthScores.reduce((sum, s) => sum + s.score, 0) / monthScores.length) : null,
+      callQuality: quality.get(staffId) ?? null,
       targets: metricRows,
       pendingTargetChanges: pendingTargetChanges.map((item) => ({ id: item.id, ref: `target_change.${item.id}`, details: item.details, createdAt: item.createdAt.toISOString() })),
       attendance: report.days.map((day) => ({

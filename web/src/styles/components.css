@@ -2180,3 +2180,87 @@ img.lb-staffphoto {
 
 /* Owner, 18 Dec 2026: ways round a UPI app that refuses the pay button. */
 .lb-qr__ways { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+
+/* ---- Team Lead redesign (21 Dec 2026): own-page links in the sidebar, embedded screens, the phone bottom bar ---- */
+.lb-sidebar__personal {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 8px 10px;
+}
+.lb-sidebar__personal + .lb-sidebar__me {
+  margin-top: 0;
+}
+.lb-sidebar__plink {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  text-decoration: none;
+  padding: 4px 0;
+}
+.lb-sidebar__plink:hover,
+.lb-sidebar__plink.active {
+  color: #fff;
+  text-decoration: underline;
+}
+.lb-topbar--embedded {
+  margin-bottom: 12px;
+}
+.lb-bottombar {
+  display: none;
+}
+@media (max-width: 900px) {
+  .lb-bottombar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: #fff;
+    border-top: 1px solid var(--line, #e3e8f0);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .lb-bottombar__item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted, #5b6b82);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .lb-bottombar__item.active {
+    color: var(--royal, #1d4ed8);
+  }
+  .lb-bottombar__icon {
+    position: relative;
+    display: inline-flex;
+  }
+  .lb-bottombar__count {
+    position: absolute;
+    top: -6px;
+    left: 12px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--red-raw, #dc2626);
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+  }
+  .lb-shell--bottombar .lb-shell__content {
+    padding-bottom: 84px;
+  }
+}

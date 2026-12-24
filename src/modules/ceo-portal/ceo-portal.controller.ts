@@ -16,8 +16,10 @@ import { CeoTeamService, parseMonth } from './ceo-team.service';
 import { CeoOpsService } from './ceo-ops.service';
 import { CeoAdminService } from './ceo-admin.service';
 import { CeoBreachService } from './ceo-breach.service';
+import { parseAreas } from '../area/area-filter';
 import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } from './ceo-common';
 import { RecordPhotosService } from './record-photos.service';
+import { CeoRegistrationsReportService } from './ceo-registrations-report.service';
 import { BusinessChecksService } from './business-checks.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
@@ -49,6 +51,7 @@ export class CeoPortalController {
     private readonly recordPhotos: RecordPhotosService,
     private readonly checkQueue: BusinessChecksService,
     private readonly auditLog: AuditService,
+    private readonly registrationsReport: CeoRegistrationsReportService,
   ) {}
 
   // Command Center and reports ------------------------------------------
@@ -88,6 +91,15 @@ export class CeoPortalController {
     return this.commandCenter.insights(parseRange(q.fromDate, q.toDate, now), now);
   }
 
+  /** Registrations report (a tab on Reports): how many registered, how, how long it took. Counts and minutes only. */
+  @Get('reports/registrations')
+  @RequireRoles('ceo')
+  registrations(@Query() q: Q) {
+    const now = new Date();
+    const range = parseRange(q.fromDate, q.toDate, now);
+    return this.registrationsReport.report(range, q.by === 'week' ? 'week' : 'day');
+  }
+
   @Get('reports')
   @RequireRoles('ceo')
   reports(@Query() q: Q) {
@@ -108,10 +120,20 @@ export class CeoPortalController {
       trade: cleanOption(q.trade),
       kyc: cleanOption(q.kyc),
       sort: cleanOption(q.sort),
+      areas: parseAreas(q.areas),
       phoneContains: true,
+      // 23 Dec 2026: the "Banned" chip (only the CEO and the Manager have it).
+      includeBanned: true,
       // ?dateField=paid: the period is the payment day, so unpaid people drop out (CEO browser test 5 Dec, NB-04).
       dateField: q.dateField === 'paid' ? 'paid' : undefined,
     });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter of the job seeker list: home and preferred work areas that exist, with counts. */
+  @Get('job-seekers/areas')
+  @RequireRoles('ceo')
+  jobSeekerAreas() {
+    return this.seekers.areaFacets();
   }
 
   @Get('near-refund')
@@ -160,9 +182,17 @@ export class CeoPortalController {
       status: cleanOption(q.status),
       agent: cleanOption(q.agent),
       area: cleanOption(q.area),
+      areas: parseAreas(q.areas),
       type: cleanOption(q.type),
       phoneContains: true,
     });
+  }
+
+  /** Owner, 21 Dec 2026: the Area filter of the business list: the shops' own areas that exist, with counts. */
+  @Get('businesses/areas')
+  @RequireRoles('ceo')
+  businessAreas() {
+    return this.businesses.areaFacets();
   }
 
   @Get('businesses/waiting')

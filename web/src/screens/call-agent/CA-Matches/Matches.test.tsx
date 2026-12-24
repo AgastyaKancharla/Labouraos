@@ -14,6 +14,18 @@ const seeker = (id: string, code: string, name: string, key: string, label: stri
   minSalaryPaise: 1000000, maxSalaryPaise: 1200000, salaryPeriod: 'monthly', paid: key === 'ready', idVerified: key === 'ready', readiness: { key, label, next }, createdAt: '2026-12-19T08:00:00Z',
 });
 
+const bookOptions = (over: Record<string, unknown> = {}) => ({
+  vacancy: { id: 'v1', code: 'VC-00007', trade: 'Salesman', roleTitle: null, area: 'JP Nagar', business: { name: 'Art of brass', code: 'BZ-00008' } },
+  jobSeeker: { id: 's1', code: 'JS-00010', firstName: 'Ravi' },
+  interviewType: 'scheduled',
+  slots: [{ id: 'slot1', startsAt: '2099-01-05T05:00:00Z', endsAt: '2099-01-05T06:00:00Z', placesLeft: 2 }],
+  walkIn: { start: '10:30', end: '18:00' },
+  firstInterviewAtOffice: false,
+  warning: null,
+  canPickAgent: true,
+  ...over,
+});
+
 describe('Matches tab (owner, 19 Dec 2026)', () => {
   it('lists vacancies with how many fit; opening one shows who fits, why, what is missing, and books only ready + ready', async () => {
     mockApi({
@@ -47,7 +59,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     expect(mahesh).toHaveTextContent('Not paid');
     expect(mahesh).toHaveTextContent('ID left');
     expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
-    expect(screen.getByRole('link', { name: 'Send payment link' })).toHaveAttribute('href', '/call-agent/people/JS-00011');
+    expect(screen.getByRole('link', { name: 'Send payment link' })).toHaveAttribute('href', '/call-agent/person/JS-00011');
     expect(screen.getByText(/Missing: location/)).toBeInTheDocument();
     expect(screen.getByText('Pay ₹499 + ID check left')).toBeInTheDocument();
   });
@@ -95,21 +107,100 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(people[1]).toHaveTextContent('Not paid');
       expect(screen.getAllByRole('button', { name: '☎ Call' })).toHaveLength(2);
       expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
-      fireEvent.click(screen.getByRole('button', { name: 'Send payment link' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send ₹99 payment link' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Send by SMS' }));
-      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'payment' }));
+      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'first_payment' }));
       fireEvent.click(screen.getByRole('button', { name: /1 ready job has nobody who fits yet/ }));
       expect(screen.getByText(/Annapoorna/)).toBeInTheDocument();
     });
 
-    it('the CEO sees the same list but opens the record: no Call and no Book (owner: only call agents)', async () => {
+    it('the CEO sees the same list: no Call, a Book interview button for the ready person and Open for everyone (owner, 21 Dec 2026)', async () => {
       mockApi({ 'GET /matches/today': today, 'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] } });
       signInAs('ceo');
       renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
       expect(await screen.findAllByTestId('today-person')).toHaveLength(2);
       expect(screen.queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Book interview' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Book interview' })).toHaveLength(1);
       expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2);
     });
+
+    it('a call agent is sent to the booking screen, except at a shop that is not field-checked (warning and tick live in the box)', async () => {
+      const unchecked = { ...today, rows: [{ ...today.rows[0], notFieldChecked: true }] };
+      mockApi({
+        'GET /matches/today': unchecked,
+        'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] },
+        'GET /matches/book-options/v1/JS-00010': bookOptions({ warning: { code: 'NOT_FIELD_CHECKED', message: 'Field visit not done' }, canPickAgent: false }),
+      });
+      signInAs('call_agent');
+      renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+      expect(await screen.findAllByText('Not field-checked yet')).not.toHaveLength(0);
+      expect(screen.queryByRole('link', { name: 'Book interview' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Book interview' }));
+      expect(await screen.findByTestId('book-warning')).toHaveTextContent('Field visit not done');
+    });
+  });
+
+  describe('Paid, needs action tab (owner, 21 Dec 2026)', () => {
+    const needs = {
+      summary: { businesses: 1, jobSeekers: 1 },
+      businesses: [{ id: 'b5', code: 'BZ-00050', name: 'Paid Tiffins', area: 'BTM', needs: ['No vacancy yet'], nextStep: 'Add vacancy' }],
+      jobSeekers: [{ id: 's5', code: 'JS-00050', firstName: 'Suresh', trade: 'Cook', area: null, needs: ['Location', 'Shift'], nextStep: 'Fill missing details' }],
+    };
+    const base = { 'GET /matches/today': emptyToday, 'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] }, 'GET /matches/needs-action': needs };
+
+    it('shows the count on the tab, what is missing, and where each row goes (agent: add vacancy; CEO: open the business)', async () => {
+      mockApi(base);
+      signInAs('call_agent');
+      renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action (2)' }));
+      expect(await screen.findByTestId('needs-business')).toHaveTextContent('Paid Tiffins');
+      expect(screen.getByTestId('needs-business')).toHaveTextContent('No vacancy yet');
+      expect(screen.getByRole('link', { name: 'Add vacancy' })).toHaveAttribute('href', '/call-agent/vacancies/new?business=BZ-00050');
+      expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Location');
+      expect(screen.getByTestId('needs-seeker')).toHaveTextContent('Missing: Shift');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/call-agent/person/JS-00050');
+    });
+
+    it('the CEO opens the business and job seeker records', async () => {
+      mockApi(base);
+      signInAs('ceo');
+      renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action (2)' }));
+      expect(await screen.findByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/ceo/businesses/BZ-00050');
+      expect(screen.getByRole('link', { name: 'Fill missing details' })).toHaveAttribute('href', '/ceo/person/JS-00050');
+    });
+
+    it('says so when nothing is waiting', async () => {
+      mockApi({ ...base, 'GET /matches/needs-action': { summary: { businesses: 0, jobSeekers: 0 }, businesses: [], jobSeekers: [] } });
+      signInAs('ceo');
+      renderScreen(<Matches />, { portal: 'ceo', path: '/ceo/matches' });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paid, needs action' }));
+      expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument();
+    });
+  });
+
+  it('owner, 22 Dec 2026: related work and gaps come under their own heading with the question to ask, and are not bookable', async () => {
+    const fit = (over: Record<string, unknown>) => ({ why: ['Same work', 'Salary fits'], missing: [], salaryNearMiss: false, distanceKm: 2, tier: 'same', ask: [], farAway: false, salaryGap: false, ...over });
+    mockApi({
+      'GET /matches/today': emptyToday,
+      'GET /matches/vacancies': { page: 1, pageSize: 50, total: 2, rows: [{ ...vacancy, fitCount: 2, relatedCount: 1, readyCount: 0, bookableCount: 0 }, { ...vacancy, id: 'v2', code: 'VC-00009', fitCount: 0, relatedCount: 0, readyCount: 0, bookableCount: 0, nobody: ['Live too far 3', 'Want much more salary 1'] }] },
+      'GET /matches/vacancies/v1/job-seekers': {
+        vacancy, total: 2,
+        people: [
+          { ...seeker('s1', 'JS-00063', 'Hema', 'ready', 'Ready', 'Book interview'), group: 'related', bookable: false, fit: fit({ tier: 'related', why: ['Related work, ask first', 'Salary fits'], ask: ['Do you have experience caring for patients or elders?'] }) },
+          { ...seeker('s2', 'JS-00088', 'Yash', 'ready', 'Ready', 'Book interview'), group: 'short', bookable: false, fit: fit({ salaryGap: true, ask: ['Salary gap ₹1,000'] }) },
+        ],
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
+    expect(await screen.findByText('1 related, ask first')).toBeInTheDocument();
+    expect(screen.getAllByTestId('match-card')[1]).toHaveTextContent('Nobody yet · Live too far 3 · Want much more salary 1');
+    fireEvent.click(screen.getByRole('button', { name: 'See people (2)' }));
+    expect(await screen.findByRole('region', { name: 'Related: ask first' })).toHaveTextContent('Ask: Do you have experience caring for patients or elders?');
+    expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Salary gap ₹1,000');
+    expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Ask the business to raise the pay');
+    expect(screen.queryByRole('button', { name: /Book/ })).toBeNull();
   });
 });

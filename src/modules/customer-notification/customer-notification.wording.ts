@@ -1,4 +1,5 @@
 import { CUSTOMER_EVENTS, CustomerEventKind } from './customer-notification.constants';
+import { formatDayTime12IST } from '../../common/time/clock12';
 
 /**
  * Notification wording, in English only (Master Guide rev 193, decided 17
@@ -139,8 +140,6 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   },
 };
 
-const LOCALE: Record<CustomerLanguage, string> = { en: 'en-IN' };
-
 export function isCustomerLanguage(value: unknown): value is CustomerLanguage {
   return value === 'en';
 }
@@ -148,22 +147,17 @@ export function isCustomerLanguage(value: unknown): value is CustomerLanguage {
 export type WordingVars = Record<string, string | number | Date>;
 
 /** Formats a value for a placeholder: dates in IST, in the person's language. */
-function formatVar(value: string | number | Date, language: CustomerLanguage): string {
+function formatVar(value: string | number | Date): string {
   if (value instanceof Date) {
-    return new Intl.DateTimeFormat(LOCALE[language], {
-      timeZone: 'Asia/Kolkata',
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(value);
+    // 23 Dec 2026: always the 12-hour clock with AM/PM, India time (not the locale's own "2:00 pm"). English only.
+    return formatDayTime12IST(value);
   }
   return String(value);
 }
 
-function fill(template: string, vars: WordingVars, language: CustomerLanguage): string {
+function fill(template: string, vars: WordingVars): string {
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? formatVar(vars[name], language) : match,
+    Object.prototype.hasOwnProperty.call(vars, name) ? formatVar(vars[name]) : match,
   );
 }
 
@@ -179,7 +173,7 @@ export function renderWording(kind: CustomerEventKind, language: string, vars: W
     throw new Error(`Notification ${kind} needs ${missing.join(', ')}`);
   }
   const wording = CUSTOMER_NOTIFICATION_WORDING[kind][lang];
-  return { title: fill(wording.title, vars, lang), body: fill(wording.body, vars, lang), language: lang };
+  return { title: fill(wording.title, vars), body: fill(wording.body, vars), language: lang };
 }
 
 /**

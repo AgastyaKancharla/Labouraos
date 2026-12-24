@@ -20,6 +20,7 @@ import { BusinessVerificationModule } from './business-verification.module';
 import { FieldVisitModule } from '../field-visit/field-visit.module';
 import { MessageModule } from '../message/message.module';
 import { MapsLinkModule } from '../maps-link/maps-link.module';
+import { RegisterForAgentModule } from '../register-for-agent/register-for-agent.module';
 import { BusinessOwnerCheckModule } from './business-owner-check.module';
 
 import { BusinessShiftController } from './business-shift.controller';
@@ -43,6 +44,7 @@ import { BusinessShiftService } from './business-shift.service';
     // 25 Nov (rev 211, B2): the Google Maps link proof is read to its pin.
     MapsLinkModule,
     BusinessOwnerCheckModule,
+    RegisterForAgentModule,
   ],
   controllers: [BusinessController, BusinessShiftController],
   providers: [

@@ -3,6 +3,7 @@ import './lists.css';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { HiringTrade } from '../../../components/RecordCards';
 import { api } from '../../../lib/api/client';
+import type { LastContact } from '../../../lib/lastContact';
 
 /**
  * Data for the call agent console lists (Master Guide rev 210, "Call agent console lists,
@@ -44,6 +45,8 @@ export interface MySeeker {
   hits: number;
   guarantee: { day: number; days: number; endsAt: string } | null;
   nextInterviewAt: string | null;
+  /** Standard row (23 Dec 2026): the last call and last chat line; older answers leave it out. */
+  lastContact?: LastContact | null;
   row: SeekerRowState;
 }
 
@@ -62,6 +65,8 @@ export interface MyBusiness {
   vacancyTrades?: HiringTrade[];
   candidatesShown: number;
   interviewsToday: number;
+  /** Standard row (23 Dec 2026): the last call and last chat line; older answers leave it out. */
+  lastContact?: LastContact | null;
   row: BusinessRowState;
 }
 
@@ -99,12 +104,12 @@ export function myListKey(kind: ListKind) {
 /** 3 Dec: the order of My job seekers (needs action first is the server's default). */
 export type ListSort = 'needs_action' | 'newest' | 'oldest' | 'name';
 
-export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter, sort: ListSort = 'needs_action') {
+export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter, sort: ListSort = 'needs_action', areas: readonly string[] = []) {
   return useInfiniteQuery({
-    queryKey: [...myListKey(kind), q, filter, sort],
+    queryKey: [...myListKey(kind), q, filter, sort, areas],
     queryFn: ({ pageParam }) =>
       api.get<ListPage<T>>(`/call-work/my/${kind}`, {
-        query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE, sort: sort === 'needs_action' ? undefined : sort },
+        query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE, sort: sort === 'needs_action' ? undefined : sort, areas: areas.length ? areas.join(',') : undefined },
       }),
     initialPageParam: 0,
     getNextPageParam: (last) => last.nextOffset ?? undefined,

@@ -59,7 +59,9 @@ describe('trade catalogue', () => {
 
   it('the migration fills the 16 old trades and adds every new one, never overwriting what the CEO set', () => {
     for (const t of EXISTING_TRADES) expect(migration).toContain(`WHERE "nameKey" = '${tradeNameKey(t.name).replace(/'/g, "''")}' AND "fresherMinPaise" IS NULL;`);
-    for (const t of NEW_TRADES) expect(migration).toContain(`'${t.name.replace(/'/g, "''")}', '${tradeNameKey(t.name).replace(/'/g, "''")}', ${t.fresher[0] * 100}, ${t.experienced[1] * 100}`);
+    // Patient care attendant's experienced top was raised to ₹30,000 on 21 Dec 2026 (migration 20270116000300); this one inserted ₹28,000.
+    const topWhenAdded = (t: { name: string; experienced: [number, number] }) => (t.name === 'Patient care attendant' ? 28000 : t.experienced[1]);
+    for (const t of NEW_TRADES) expect(migration).toContain(`'${t.name.replace(/'/g, "''")}', '${tradeNameKey(t.name).replace(/'/g, "''")}', ${t.fresher[0] * 100}, ${topWhenAdded(t) * 100}`);
     expect(migration.match(/ON CONFLICT \("nameKey"\) DO NOTHING;/g)).toHaveLength(NEW_TRADES.length);
     expect(migration).not.toMatch(/DROP|DELETE|RENAME/i);
   });

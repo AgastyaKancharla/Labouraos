@@ -20,10 +20,10 @@ describe('Signed consent copy (CA08d)', () => {
     expect(await screen.findByRole('heading', { name: 'Signed consent · Kavya Reddy' })).toBeInTheDocument();
     expect(screen.getAllByText('Given')).toHaveLength(5);
     expect(screen.getByText('Not given')).toBeInTheDocument();
-    expect(screen.getByText('******2345 · 10:41')).toBeInTheDocument();
+    expect(screen.getByText('******2345 · 10:41 AM')).toBeInTheDocument();
     expect(screen.getByText('Kannada')).toBeInTheDocument();
     expect(screen.getByText('v3')).toBeInTheDocument();
-    expect(screen.getByText('Recorded call with Deepa Nair, 10:29')).toBeInTheDocument();
+    expect(screen.getByText('Recorded call with Deepa Nair, 10:29 AM')).toBeInTheDocument();
     expect(screen.getByText(/Read-only. Nobody can change it./)).toBeInTheDocument();
   });
 

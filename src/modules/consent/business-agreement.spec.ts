@@ -18,6 +18,8 @@ import {
 import { ConsentLinkService } from './consent-link.service';
 import { MessagingService } from '../message/messaging.service';
 import { seedOwnerPhotos } from '../../test-support/owner-photos';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
+import { registrationStepsStub } from '../../test-support/registration-steps';
 
 class AgreementTestClock extends ConsentClock {
   current = new Date('2026-11-05T10:00:00.000Z');
@@ -60,6 +62,9 @@ describe('Phase 13 Task 4 — business agreement owner OTP', () => {
       .useValue(clock)
       .overrideProvider(AGREEMENT_DOCUMENT_STORAGE)
       .useValue(storage)
+      // Owner, 21 Dec 2026: the call centre's link needs no owner photos while the selfie/ID switch is OFF; this spec is about the photos, so the switch is ON.
+      .overrideProvider(RegistrationStepsPolicy)
+      .useValue(registrationStepsStub(true))
       .compile();
 
     app = moduleRef.createNestApplication();

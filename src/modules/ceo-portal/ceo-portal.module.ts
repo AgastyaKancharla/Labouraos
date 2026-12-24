@@ -19,6 +19,7 @@ import { CeoTeamService } from './ceo-team.service';
 import { CeoOpsService } from './ceo-ops.service';
 import { CeoAdminService } from './ceo-admin.service';
 import { CeoBreachService } from './ceo-breach.service';
+import { CeoRegistrationsReportService } from './ceo-registrations-report.service';
 import { RecordPhotosService } from './record-photos.service';
 import { BUSINESS_PHOTO_STORAGE, MemoryBusinessPhotoStorage, SupabaseBusinessPhotoStorage } from '../business/storefront-photo.storage';
 
@@ -37,6 +38,7 @@ import { BUSINESS_PHOTO_STORAGE, MemoryBusinessPhotoStorage, SupabaseBusinessPho
     CeoOpsService,
     CeoAdminService,
     CeoBreachService,
+    CeoRegistrationsReportService,
     RecordPhotosService,
     {
       // Visit photos live with the business photos (private bucket); profiles read them through signed links only.

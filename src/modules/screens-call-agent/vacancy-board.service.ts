@@ -1,3 +1,4 @@
+import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -209,6 +210,8 @@ export class VacancyBoardService {
 
     const page = shaped.slice(offset, offset + limit);
     const progress = await this.progressFor(user, page.map((v) => v.id));
+    // Standard row (23 Dec 2026): the business's last call and last chat line, chats only where the viewer may read them.
+    const contact = await loadLastContact(this.prisma, [...new Set(page.map((v) => v.business.id))].map((id) => ({ type: 'business' as const, id })), { chatPeople: await chatPeopleFor(this.prisma, user) });
 
     return {
       now: now.toISOString(),
@@ -217,7 +220,7 @@ export class VacancyBoardService {
       offset,
       limit,
       // Owner, 20 Dec 2026: each card says what has happened on it (fit · shown · interviews · filled), live.
-      rows: page.map((v) => ({ ...v, progress: progress.get(v.id) ?? { fit: null, shown: 0, interviews: 0, filled: 0 } })),
+      rows: page.map((v) => ({ ...v, progress: progress.get(v.id) ?? { fit: null, shown: 0, interviews: 0, filled: 0 }, lastContact: contact.get(contactKey('business', v.business.id)) ?? null })),
       filters: { trades: distinct(options.map((o) => o.tradeSkill)), areas: distinct(options.map((o) => o.locality ?? o.branch?.locality ?? o.business.locality)) },
       // What was applied, so the screen can tell "no vacancy at all" from "none for this filter".
       applied: { trade: trade ?? null, area: area ?? null, q: q ?? null, ready: query.ready === '1' },

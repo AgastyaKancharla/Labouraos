@@ -8,7 +8,7 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateIST } from '../../../lib/format/date';
+import { formatDateIST, hoursTextTo12h } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useRecordsPortal } from '../_kit/records';
 import { ActionButton } from '../_kit/actions';
@@ -124,7 +124,7 @@ export default function VacancyDetail() {
               ['Business', <Link to={to('C-Business', { id: d.business.id })}>{`${d.business.name} · ${d.business.code}`}</Link>],
               ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${plural(d.headcount, 'position')} · ${filledText}`],
               ['Salary', `${salary}${d.belowLegalMinimum ? ` · below legal minimum${d.ownerToldMinimumWage ? ' (owner told)' : ''}` : ''}`],
-              ['Shift', [humanize(d.shift), d.workingHours, d.weeklyOff ? `weekly off ${d.weeklyOff}` : null].filter((x) => x && x !== '—').join(' · ') || '—'],
+              ['Shift', [humanize(d.shift), hoursTextTo12h(d.workingHours), d.weeklyOff ? `weekly off ${d.weeklyOff}` : null].filter((x) => x && x !== '—').join(' · ') || '—'],
               ['Extras', d.extras.length ? d.extras.map(humanize).join(', ') : '—'],
               ['Area', d.locality ?? '—'],
               ['Confirmed', d.confirmedAt ? <StatusPill tone="good">{`${humanize(d.confirmationMethod) ?? 'Owner OTP'} · ${formatDateIST(d.confirmedAt)}`}</StatusPill> : <StatusPill tone="warn">Waiting for owner OTP</StatusPill>],

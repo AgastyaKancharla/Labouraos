@@ -1,0 +1,23 @@
+/* The Leads / Could not close detail box on the CEO's Home (owner, 23 Dec 2026). Phone first: one column, big text. */
+.ceo-stage-btn { font: inherit; text-align: left; cursor: pointer; width: 100%; color: var(--text); }
+.ceo-stage-btn:hover { border-color: var(--royal); }
+.ceo-stage-btn[aria-expanded='true'] { border-color: var(--royal); box-shadow: 0 0 0 2px var(--royal); }
+.ld-box { margin-top: 10px; padding: 14px; border: 1px solid var(--line, #dde3ea); border-radius: 12px; background: var(--surface, #fff); display: grid; gap: 14px; }
+.ld-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ld-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
+.ld-what { margin: 2px 0 0; color: var(--muted, #5b6675); font-size: 0.9rem; }
+.ld-bar { display: flex; height: 22px; border-radius: 11px; overflow: hidden; background: var(--line, #dde3ea); }
+.ld-bar > span { display: block; height: 100%; }
+.ld-bar__touched { background: var(--good, #1f9d55); }
+.ld-bar__not { background: var(--orange-raw, #e8751a); }
+.ld-legend { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ld-legend li { display: grid; grid-template-columns: 14px 1fr; gap: 8px; align-items: start; }
+.ld-dot { width: 12px; height: 12px; border-radius: 6px; margin-top: 4px; }
+.ld-needs { padding: 10px 12px; border-radius: 10px; background: var(--orange-soft, #fff4e8); border: 1px solid var(--orange-raw, #e8751a); }
+.ld-needs--none { background: var(--good-soft, #e9f7ef); border-color: var(--good, #1f9d55); }
+.ld-table { width: 100%; border-collapse: collapse; }
+.ld-table th, .ld-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line, #dde3ea); }
+.ld-table th:first-child, .ld-table td:first-child { text-align: left; }
+.ld-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ld-list li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line, #dde3ea); padding: 4px 0; }
+.ld-section h4 { margin: 0; font-size: 0.95rem; }

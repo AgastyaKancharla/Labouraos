@@ -56,11 +56,19 @@ export class RecordSectionsService {
   // Lists and profiles ------------------------------------------------------
 
   async jobSeekers(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, q)));
+    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, { ...q, chatPeople: s.staffIds, includeBanned: s.viewer.role === 'manager' })));
+  }
+
+  async jobSeekerAreas(s: SectionScope, section: RecordSection) {
+    return this.records.jobSeekerAreasIn(this.pick(s, section).seeker);
+  }
+
+  async businessAreas(s: SectionScope, section: RecordSection) {
+    return this.records.businessAreasIn(this.pick(s, section).business);
   }
 
   async jobSeeker(s: SectionScope, id: string) {
-    const detail = stripMoney(await this.records.jobSeekerIn(this.viewable(s).seeker, id));
+    const detail = stripMoney(await this.records.jobSeekerIn(this.viewable(s).seeker, id, s.viewer.role === 'manager'));
     return { ...detail, assignment: await this.assignmentOf(s, 'job_seeker', id) };
   }
 
@@ -76,7 +84,7 @@ export class RecordSectionsService {
   }
 
   async businessList(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return this.markLeft(s, 'business', stripMoney(await this.records.businessListIn(this.pick(s, section).business, q)));
+    return this.markLeft(s, 'business', stripMoney(await this.records.businessListIn(this.pick(s, section).business, { ...q, chatPeople: s.staffIds })));
   }
 
   async business(s: SectionScope, id: string) {
@@ -85,7 +93,7 @@ export class RecordSectionsService {
   }
 
   async vacancies(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return stripMoney(await this.records.vacanciesIn(this.pick(s, section).vacancy, q));
+    return stripMoney(await this.records.vacanciesIn(this.pick(s, section).vacancy, { ...q, chatPeople: s.staffIds }));
   }
 
   async vacancy(s: SectionScope, id: string) {
@@ -93,7 +101,7 @@ export class RecordSectionsService {
   }
 
   async interviews(s: SectionScope, section: RecordSection, range: DateRange, now: Date) {
-    return stripMoney(await this.records.interviewsIn(this.pick(s, section).interview, range, now));
+    return stripMoney(await this.records.interviewsIn(this.pick(s, section).interview, range, now, s.staffIds));
   }
 
   async placementList(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
@@ -197,7 +205,7 @@ export class RecordSectionsService {
       select: { assignedStaffId: true },
     });
     const owners = [...new Set([...personOwners(p), ...(tracker?.assignedStaffId ? [tracker.assignedStaffId] : [])])];
-    return { ...p, accountAgentId: null as string | null, owners, signupAgentId: tracker?.assignedStaffId ?? null };
+    return { ...p, accountAgentId: null as string | null, leadCreatedByStaffId: null as string | null, owners, signupAgentId: tracker?.assignedStaffId ?? null };
   }
 
   /** Where a record stands for the profile: its section and who holds it. */
@@ -220,7 +228,7 @@ export class RecordSectionsService {
       orderBy: [{ role: 'asc' }, { name: 'asc' }],
     });
     const me = rows.filter((r) => r.id === s.viewer.id);
-    return { rows: [...me, ...rows.filter((r) => r.id !== s.viewer.id)].map((r) => ({ ...r, me: r.id === s.viewer.id, canHoldBusiness: r.role === 'field_agent' || r.role === 'team_lead' })) };
+    return { rows: [...me, ...rows.filter((r) => r.id !== s.viewer.id)].map((r) => ({ ...r, me: r.id === s.viewer.id, canHoldBusiness: r.role === 'field_agent' || r.role === 'team_lead' || (s.viewer.role === 'ceo' && r.role === 'call_agent') })) };
   }
 
   /**
@@ -244,22 +252,29 @@ export class RecordSectionsService {
     if (!record) throw new NotFoundException('Not found');
     const inTeam = record.owners.some((owner) => s.staffIds.includes(owner));
     const unassignedHere = record.owners.length === 0 && s.cities.includes(normaliseCity(record.city));
-    if (!inTeam && !unassignedHere) throw new ForbiddenException('This belongs to another team. Only your own records and unassigned ones in your city can be assigned here.');
+    // Owner, 21 Dec 2026: the CEO assigns any record to any active agent (no team or city limit).
+    const isCeo = s.viewer.role === 'ceo';
+    if (!isCeo && !inTeam && !unassignedHere) throw new ForbiddenException('This belongs to another team. Only your own records and unassigned ones in your city can be assigned here.');
 
     const to = s.assignees.includes(toStaffId)
       ? await this.prisma.staff.findFirst({ where: { id: toStaffId, status: 'active' }, select: { id: true, code: true, name: true, role: true } })
       : null;
-    if (!to) throw new BadRequestException(s.viewer.role === 'team_lead' ? 'Pick yourself or an active agent of your team' : 'Pick someone active in your teams');
+    if (!to) throw new BadRequestException(isCeo ? 'Pick an active agent' : s.viewer.role === 'team_lead' ? 'Pick yourself or an active agent of your team' : 'Pick someone active in your teams');
     // The account agent is a field agent or a Team Lead (owner rule) — never a call agent or a Manager.
-    if (kind === 'business' && to.role !== 'field_agent' && to.role !== 'team_lead') {
-      throw new BadRequestException('A business goes to a field agent or a Team Lead');
+    // Owner, 21 Dec 2026: the CEO may also give a business to a call agent, who then follows it up (its lead owner).
+    const toCallAgent = kind === 'business' && isCeo && to.role === 'call_agent';
+    if (kind === 'business' && !toCallAgent && to.role !== 'field_agent' && to.role !== 'team_lead') {
+      throw new BadRequestException(isCeo ? 'A business goes to a call agent, a field agent or a Team Lead' : 'A business goes to a field agent or a Team Lead');
     }
-    const fromId = kind === 'business' ? record.accountAgentId : record.assignedStaffId;
+    const fromId = kind === 'business' ? (toCallAgent ? record.leadCreatedByStaffId : record.accountAgentId) : record.assignedStaffId;
     if (fromId === to.id) throw new BadRequestException(`It is already with ${to.name}`);
 
-    const where = `Assigned on the ${s.viewer.role === 'team_lead' ? 'Team Lead' : 'Manager'} portal`;
+    const where = `Assigned on the ${isCeo ? 'CEO' : s.viewer.role === 'team_lead' ? 'Team Lead' : 'Manager'} portal`;
     // Atomic: the change happens only if nobody changed the holder since it was read; else 409.
-    if (kind === 'business') {
+    if (toCallAgent) {
+      const done = await this.prisma.business.updateMany({ where: { id: record.id, leadCreatedByStaffId: record.leadCreatedByStaffId }, data: { leadCreatedByStaffId: to.id } });
+      if (done.count !== 1) await this.lostRace(kind, record.id);
+    } else if (kind === 'business') {
       await this.setAccountAgent(s.viewer, { id: record.id, code: record.code, city: record.city, accountAgentId: record.accountAgentId }, to.id, where);
     } else {
       const assignedAt = this.clock.now();
@@ -277,7 +292,7 @@ export class RecordSectionsService {
       entityCode: record.code,
       before: { kind, id: record.id, from: fromId, section: inTeam ? 'team' : 'unassigned' },
       after: { kind, id: record.id, to: to.id },
-      changedFields: kind === 'business' ? ['accountAgentId'] : ['assignedStaffId', 'assignedAt'],
+      changedFields: toCallAgent ? ['leadCreatedByStaffId'] : kind === 'business' ? ['accountAgentId'] : ['assignedStaffId', 'assignedAt'],
       reason: where,
       city: record.city,
     });

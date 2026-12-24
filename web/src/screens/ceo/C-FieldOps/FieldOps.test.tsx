@@ -80,7 +80,7 @@ describe('C-FieldOps: every shop visit of the period (18 Dec)', () => {
     expect(within(rows[1]).getByText('GPS away from the pin')).toBeInTheDocument();
     expect(within(rows[1]).getByText('2 flags')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Owner not there')).toBeInTheDocument();
-    expect(within(rows[2]).getByText("20 Dec 2026, 16:30")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("20 Dec 2026, 4:30 PM")).toBeInTheDocument();
     expect(screen.getByText(/3 in this period/)).toBeInTheDocument();
   });
 

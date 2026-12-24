@@ -82,7 +82,12 @@ describe('Security L1/L2: "Already registered" answers count as full-number sear
 
   it('a create route\'s "Already registered" 409 is recorded, and refused with 429 at the limit', async () => {
     const m = staff[2];
+    // 21 Dec 2026: a Manager's registration names the agent who handles it.
+    const agent = await prisma.staff.create({ data: { code: `L1A-${suffix}`, name: 'L1 Agent', email: `l1a_${suffix}@laboura.local`, passwordHash: 'h', role: 'call_agent', city: 'Bengaluru', reportsToId: m.id } });
+    // Cleaned up with the others (pushed last so the other tests keep their positions).
+    staff.push({ id: agent.id, token: '' });
     const body = async () => ({
+      forStaffId: agent.id,
       name: 'Someone', phone: phones.referral, whatsappPhone: phones.referral, language: 'en', type: 'individual', individualRole: 'shop_staff',
       locality: 'Jayanagar', pincode: '560041', heardFrom: 'field_visit', otpRequestId: await verifiedOtpFor(app, phones.referral),
     });

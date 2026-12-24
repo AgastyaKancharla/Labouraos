@@ -16,6 +16,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { RowMenu } from '../../../components/RowMenu';
+import { QueueChip } from '../../shared/QueueChip';
 import { roleWord, teamShort } from '../_kit/kit';
 
 /** GET /manager/staff. */
@@ -33,6 +34,8 @@ export interface StaffRow {
   pendingDevice: { id: string; label: string; platform: string; requestedAt: string | null } | null;
   approvedDevices: { id: string; label: string; platform: string }[];
   joinedOn: string | null;
+  /** Work queue (21 Dec 2026), call agents only. */
+  workQueue?: string | null;
   /** Staff photo (signed link); initials when none. */
   photoUrl?: string | null;
   /** 5 Dec: when a person who left was deactivated. */
@@ -215,7 +218,7 @@ export default function StaffAndAccess() {
 
   const columns: Column<StaffRow>[] = [
     { key: 'name', header: 'Name', cell: (r) => <div className="lb-name-cell"><StaffAvatar name={r.name} photoUrl={r.photoUrl} /><div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="ceo-cell-sub">{r.code}</div></div></div>, filter: 'text', filterValue: (r) => `${r.name} ${r.code}`, sortValue: (r) => r.name, csv: (r) => r.name },
-    { key: 'role', header: 'Role', cell: (r) => roleWord(r.role, r.isIntern), filter: 'select', filterValue: (r) => roleWord(r.role, r.isIntern), csv: (r) => roleWord(r.role, r.isIntern) },
+    { key: 'role', header: 'Role', cell: (r) => <>{roleWord(r.role, r.isIntern)}{r.workQueue ? <> <QueueChip queue={r.workQueue} label={false} /></> : null}</>, filter: 'select', filterValue: (r) => roleWord(r.role, r.isIntern), csv: (r) => roleWord(r.role, r.isIntern) },
     { key: 'team', header: 'Team', cell: (r) => teamShort(r.team), filter: 'select', filterValue: (r) => teamShort(r.team), csv: (r) => r.team, hideOnPhone: true },
     { key: 'reports', header: 'Reports to', cell: (r) => (r.reportsTo ? `${r.reportsTo.name}${r.reportsTo.isYou ? ' (you)' : ''}` : '—'), csv: (r) => r.reportsTo?.name, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: (r) => { const s = statusOf(r); return <StatusPill tone={s.tone}>{s.text}</StatusPill>; }, filter: 'select', filterValue: (r) => statusOf(r).text, csv: (r) => statusOf(r).text },

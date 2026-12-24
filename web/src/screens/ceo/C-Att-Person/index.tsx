@@ -1,3 +1,4 @@
+import { QueueChip } from '../../shared/QueueChip';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -54,7 +55,7 @@ interface Balance {
   emergency: { left: number };
 }
 interface TeamLite {
-  rows: { id: string; name: string; role: string; state: string }[];
+  rows: { id: string; name: string; role: string; state: string; workQueue?: string | null }[];
 }
 
 const FULL_DAY_SECONDS = 8 * 3600;
@@ -142,13 +143,14 @@ export default function AttendancePerson() {
         back={{ to: to(isManager ? 'MG-Attendance' : 'C-Team-Attendance'), label: 'Attendance' }}
         title={`Attendance · ${r?.staff.name ?? '…'}`}
         subtitle="Every late login, production day by day and hours lost, for any person and dates."
-        actions={<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink>}
+        actions={<span style={{ display: 'flex', gap: 8 }}>{(r?.staff.role === 'call_agent' || r?.staff.role === 'field_agent') && <ButtonLink to={to('Agent-Day-One', { staffId })}>Agent day</ButtonLink>}<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink></span>}
       />
       {isManager ? <ManagerAttendanceTabs /> : <AttendanceTabs personId={staffId} />}
       <div className="panel ceo-filters">
         <span className="ceo-grow" style={{ alignSelf: 'center' }}>
           Showing <strong>{r?.staff.name ?? '…'}</strong>
-          {r ? ` · ${roleLabel(r.staff.role).toLowerCase()}` : ''}
+          {r ? ` · ${roleLabel(r.staff.role).toLowerCase()}` : ''}{' '}
+          <QueueChip queue={team.data?.rows.find((p) => p.id === staffId)?.workQueue} />
         </span>
         <label className="field">
           From

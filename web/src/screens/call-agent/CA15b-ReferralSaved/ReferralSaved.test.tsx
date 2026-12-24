@@ -21,7 +21,7 @@ describe('Referral partner saved (CA15b)', () => {
     signInAs('call_agent');
     renderScreen(<ReferralSaved />, { portal: 'call-agent', path: '/call-agent/register/referral/saved?id=ref-1' });
     expect(await screen.findByText(/Partner ID RF-00043 sent to Raju by SMS/)).toBeInTheDocument();
-    expect(await screen.findByText('Link sent 12:11 · waiting')).toBeInTheDocument();
+    expect(await screen.findByText('Link sent 12:11 PM · waiting')).toBeInTheDocument();
     expect(screen.getByText('Aadhaar, or PAN / driving licence / voter ID')).toBeInTheDocument();
     expect(screen.getByText('Checked against the name on the ID')).toBeInTheDocument();
     // Rev 211: "Send by SMS" beside "Send on WhatsApp".

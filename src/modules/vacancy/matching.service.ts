@@ -1,4 +1,5 @@
 import { OwnTeam } from '../../common/rbac/own-team';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -9,6 +10,7 @@ import { PricingPolicy, PricingService } from '../pricing/pricing.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
+import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
@@ -150,7 +152,24 @@ export class MatchingService {
     private readonly pricingService: PricingService,
     private readonly clock: ConsentClock,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly photoStorage?: CandidatePhotoStorage,
+    /** Owner, 21 Dec 2026: a consent-only job seeker is in the pool before he pays (see consentOnlyMatchableIds). */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
+
+  /**
+   * Owner, 22 Dec 2026: a person who has not paid is not matched. Only `active` people (who have paid) are in the pool.
+   * The consent-only rule stays in RegistrationStepsPolicy for the Rs 99 registration step that comes next.
+   */
+  private async consentOnlyIds(): Promise<string[]> {
+    return [];
+  }
+
+  /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
+  private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}): Promise<Prisma.JobSeekerWhereInput> {
+    const ids = await this.consentOnlyIds();
+    if (ids.length === 0) return { status: 'active', ...extra };
+    return { AND: [{ OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
+  }
 
   /**
    * The ranked candidates for a vacancy. `viewer` narrows the pool for the
@@ -158,7 +177,7 @@ export class MatchingService {
    * registered (owner decision, 14 Nov; OwnTeam). Everyone else, and the
    * internal callers that pass no viewer, see the city-wide pool.
    */
-  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string } }) {
+  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean }) {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -172,7 +191,7 @@ export class MatchingService {
       throw new BadRequestException('Candidates are shown only after the contact person confirms this vacancy by OTP');
     }
     if (isVacancyWaitingForTeamLead(vacancy.status)) throw new BadRequestException(VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE);
-    const access = businessCandidateAccess(vacancy.business);
+    const access = businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked: options.allowPaidNotFieldChecked });
     if (!access.allowed) {
       throw new ForbiddenException(access.reason === 'paused'
         ? BUSINESS_PAUSED_MESSAGE
@@ -181,8 +200,10 @@ export class MatchingService {
           : 'Candidates are hidden until the business is verified');
     }
 
+    // Owner, 22 Dec 2026: another name for the same work counts as that trade. Related work never does (not here).
+    const trades = await loadTradeResolver(this.prisma);
     const listedTrade = await this.prisma.trade.findFirst({
-      where: { active: true, nameKey: tradeKey(vacancy.tradeSkill) },
+      where: { active: true, nameKey: trades.key(vacancy.tradeSkill) },
       select: { id: true },
     });
     const full = (await this.fullVacancyIds([vacancy])).has(vacancy.id);
@@ -201,12 +222,14 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const weights = this.readWeights(policy.matchingWeights);
     const now = this.clock.now();
-    const poolWhere: Prisma.JobSeekerWhereInput = { status: 'active' };
+    const teamWhere: Prisma.JobSeekerWhereInput = {};
     if (options.viewer?.role === 'team_lead') {
-      poolWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
+      teamWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
     }
-    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active');
-    const { matches, nearMisses, leftOut } = this.evaluate(vacancy, pool, policy, weights, now);
+    const consentOnly = new Set(await this.consentOnlyIds());
+    const poolWhere = await this.matchablePoolWhere(teamWhere);
+    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id)));
+    const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
     const byId = new Map(pool.map((seeker) => [seeker.id, seeker]));
@@ -272,7 +295,7 @@ export class MatchingService {
    */
   async suitableSeekerIds(
     vacancyIds: string[],
-    seekerWhere: Prisma.JobSeekerWhereInput = { status: 'active' },
+    seekerWhere?: Prisma.JobSeekerWhereInput,
   ): Promise<Map<string, string[] | null>> {
     const result = new Map<string, string[] | null>();
     if (vacancyIds.length === 0) return result;
@@ -286,20 +309,21 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const weights = this.readWeights(policy.matchingWeights);
     const now = this.clock.now();
-    const pool = await this.loadCandidatePool(seekerWhere);
+    const pool = await this.loadCandidatePool(seekerWhere ?? (await this.matchablePoolWhere()));
     const full = await this.fullVacancyIds(vacancies);
+    const trades = await loadTradeResolver(this.prisma);
     for (const vacancy of vacancies) {
       if (
         full.has(vacancy.id) ||
         isUnconfirmedVacancyStatus(vacancy.status) ||
         isVacancyWaitingForTeamLead(vacancy.status) ||
         !businessCandidateAccess(vacancy.business).allowed ||
-        !listedTrades.has(tradeKey(vacancy.tradeSkill))
+        !listedTrades.has(trades.key(vacancy.tradeSkill))
       ) {
         result.set(vacancy.id, null);
         continue;
       }
-      const { matches } = this.evaluate(vacancy, pool, policy, weights, now);
+      const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now);
       result.set(vacancy.id, matches.map((match) => match.jobSeekerId));
     }
     return result;
@@ -328,7 +352,7 @@ export class MatchingService {
     })) as VacancyForMatching | null;
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
     const policy = await this.pricingService.current();
-    const pool = await this.loadCandidatePool({ status: 'active' });
+    const pool = await this.loadCandidatePool(await this.matchablePoolWhere());
     let withinDistance = 0;
     let salaryAbove = 0;
     let shiftOnly = 0;
@@ -342,8 +366,9 @@ export class MatchingService {
     const vacancyMax = vacancy.salaryMinPaise === null
       ? 0
       : monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise, vacancy.salaryPeriod, policy.salaryDaysPerMonth);
+    const wantedTrade = (await loadTradeResolver(this.prisma)).resolve(vacancy.tradeSkill);
     for (const seeker of pool) {
-      if (!jobSeekerHasTrade(seeker, vacancy.tradeSkill)) continue;
+      if (!jobSeekerHasTrade(seeker, wantedTrade)) continue;
       const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
       if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) continue;
       if (vacancy.latitude === null || vacancy.longitude === null) continue;
@@ -368,7 +393,7 @@ export class MatchingService {
         availableLater += 1;
         continue;
       }
-      if (!this.passesBeforeDistanceRules(seeker, vacancy) || !this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) {
+      if (!this.passesBeforeDistanceRules(seeker, { ...vacancy, tradeSkill: wantedTrade }) || !this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) {
         otherRules += 1;
       }
     }
@@ -401,7 +426,7 @@ export class MatchingService {
     const empty = (reason: string) => ({ jobSeekerId: seeker.id, page: options.page, pageSize, total: 0, blockedReason: reason, jobs: [] });
     // 30 Nov: a placed worker is working; say so instead of "registration not complete".
     if (seeker.status === 'placed') return empty('placed');
-    if (seeker.status !== 'active') return empty('not_active');
+    if (seeker.status !== 'active' && !(seeker.status === 'consented' && (await this.consentOnlyIds()).includes(seeker.id))) return empty('not_active');
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
     if (this.hasLiveOffer(seeker.id, seeker)) return empty('live_offer');
@@ -410,7 +435,8 @@ export class MatchingService {
     const listedTrades = new Set(
       (await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey),
     );
-    const seekerTrades = seeker.trades.map((t) => tradeKey(t.trade)).filter((key) => listedTrades.has(key));
+    const trades = await loadTradeResolver(this.prisma);
+    const seekerTrades = seeker.trades.map((t) => trades.key(t.trade)).filter((key) => listedTrades.has(key));
     if (seekerTrades.length === 0) return empty('no_listed_trade');
 
     const weights = this.readWeights(policy.matchingWeights);
@@ -432,9 +458,9 @@ export class MatchingService {
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
       const vacancy = row as unknown as VacancyForMatching;
-      if (!seekerTrades.includes(tradeKey(vacancy.tradeSkill))) continue;
+      if (!seekerTrades.includes(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
-      const { matches } = this.evaluate(vacancy, [seeker], policy, weights, now);
+      const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
       if (matches.length === 0) continue;
       // Owner, 21 Dec 2026: the smallest distance from his home or any preferred work area.
       const nearest = nearestTravelOrigin(seekerOrigins, vacancy.latitude!, vacancy.longitude!);
@@ -516,8 +542,11 @@ export class MatchingService {
     }
     // Owner, 21 Dec 2026: the centres of his preferred work areas, from our Area list (one query for the whole pool).
     const centres = await loadPreferredAreaCentres(this.prisma, seekers);
+    // His trades under their listed names (in memory only; nothing is written).
+    const trades = await loadTradeResolver(this.prisma);
     return seekers.map((seeker) => ({
       ...seeker,
+      trades: (seeker.trades ?? []).map((row) => ({ ...row, trade: trades.resolve(row.trade) })),
       consents: consentsBySeeker.get(seeker.id) ?? [],
       preferredAreaCentres: preferredCentresOf(seeker.preferredLocalities, centres),
     }));
@@ -529,6 +558,7 @@ export class MatchingService {
     policy: PricingPolicy,
     weights: Record<FactorName, number>,
     now: Date,
+    allowPaidNotFieldChecked = false,
   ): { matches: CandidateMatch[]; nearMisses: CandidateMatch[]; leftOut: { no_location: number; no_travel_distance: number; consent_missing: number } } {
     const leftOut = { no_location: 0, no_travel_distance: 0, consent_missing: 0 };
     const matches: CandidateMatch[] = [];
@@ -559,7 +589,7 @@ export class MatchingService {
       }
       const distanceKm = nearest.distanceKm;
       if (distanceKm > seeker.travelDistanceKm) continue;
-      if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) continue;
+      if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
         seeker,
         vacancy,
@@ -607,6 +637,7 @@ export class MatchingService {
     vacancy: VacancyForMatching,
     adultMinimumAge: number,
     now: Date,
+    allowPaidNotFieldChecked = false,
   ): boolean {
     if (this.businessRejected(vacancy.businessId, seeker.id, seeker)) return false;
 
@@ -626,7 +657,7 @@ export class MatchingService {
     if (seeker.shiftPreference !== 'any' && (
       !seeker.shiftPreference || seeker.shiftPreference.toLowerCase() !== vacancyShiftCategory(vacancy)
     )) return false;
-    if (!businessCandidateAccess(vacancy.business).allowed) return false;
+    if (!businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked }).allowed) return false;
     return true;
   }
 

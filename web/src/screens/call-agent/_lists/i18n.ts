@@ -10,6 +10,13 @@ export const consoleListsEn = {
 
   'cl.search': 'Search my list',
   'cl.sort': 'Sort',
+  // 21 Dec 2026 (owner): filter the lists by the areas we have registered.
+  'cl.area': 'Area',
+  'cl.area.all': 'All areas',
+  'cl.area.find': 'Find an area',
+  'cl.area.clear': 'Clear',
+  'cl.area.none': 'No areas yet',
+  'cl.area.more': '+{n} more',
   'cl.sort.needs_action': 'Needs action first',
   'cl.sort.newest': 'Newest first',
   'cl.sort.oldest': 'Oldest first',
@@ -52,7 +59,7 @@ export const consoleListsEn = {
   'cl.js.status.closed': 'Closed',
   'cl.js.action.registration_link': 'Resend link',
   'cl.js.action.sendLink': 'Send link',
-  'cl.js.action.payment_link': 'Send payment link',
+  'cl.js.action.payment_link': 'Send ₹99 payment link',
   'cl.js.action.terms_link': 'Send terms link',
   'cl.js.action.book_interview': 'Book interview',
   'cl.js.year': '{count} yr',

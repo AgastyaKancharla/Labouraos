@@ -7,7 +7,7 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatINR } from '../../../lib/format/money';
-import { formatTimeIST, istDateKey } from '../../../lib/format/date';
+import { istDateKey, istMinutesOfDay } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useT } from '../../../i18n/I18nProvider';
 import { FormAction, utrWarning } from './kit';
@@ -19,12 +19,18 @@ import { FormAction, utrWarning } from './kit';
  * put in the books. The same UTR twice is refused by the server; the credit
  * is then matched (FN-Match), returned, or set aside like any other.
  */
+/** Minutes since midnight of an <input type="time"> value ("HH:MM"); NaN when it is not a time. */
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
 export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }) {
   const t = useT();
   const now = useNow(60_000);
   // Both in India time: at 00:10 IST on 4 Dec, today is 4 Dec and the time is 00:10.
   const today = istDateKey(now);
-  const clockNow = formatTimeIST(now);
+  const minuteNow = istMinutesOfDay(now);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('');
@@ -77,7 +83,7 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
   });
   const future = date > today;
   // A time later than now on today's date (both IST).
-  const laterThanNow = !future && date === today && time !== '' && time > clockNow;
+  const laterThanNow = !future && date === today && time !== '' && minutesOf(time) > minuteNow;
   const missing = !date || !utr.trim() || !amountPaise || amountPaise <= 0 || future || laterThanNow;
   const openForm = () => {
     // A page left open since yesterday starts the form on today (IST), unless something was typed.

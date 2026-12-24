@@ -3,6 +3,7 @@ import { api } from '../lib/api/client';
 import { isApiError } from '../lib/api/errors';
 import { formatTimeIST } from '../lib/format/date';
 import { Button } from './Button';
+import { CopyLinkButton } from '../screens/call-agent/_lib/CopyLinkButton';
 
 /**
  * "Resend the result link to the owner" (4 Dec 2026): once the interview time is over and the
@@ -31,12 +32,15 @@ export function ResendResultLink({ interviewId }: { interviewId: string }) {
       setBusy(false);
     }
   };
-  if (done) return <span className="sub" data-testid="resend-result-done" style={{ marginLeft: 8 }}>{done}</span>;
+  // 23 Dec 2026: "Copy link" beside the send: the same result link to paste in the owner's chat (nothing is sent).
+  const copy = <CopyLinkButton quiet copyPath={`/interviews/${encodeURIComponent(interviewId)}/resend-result-link/copy`} testId="copy-result-link" />;
+  if (done) return <span style={{ marginLeft: 8, display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span className="sub" data-testid="resend-result-done">{done}</span>{copy}</span>;
   return (
-    <span style={{ marginLeft: 8, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+    <span style={{ marginLeft: 8, display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
       <Button variant="secondary" size="compact" loading={busy} disabled={busy} onClick={() => void send()} data-testid="resend-result-link">
         Resend result link to owner
       </Button>
+      {copy}
       {error && <span role="alert">{error}</span>}
     </span>
   );

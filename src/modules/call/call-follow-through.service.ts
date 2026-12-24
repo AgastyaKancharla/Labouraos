@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CallRecord, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -11,6 +11,9 @@ import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-
 import { NO_ANSWER_OUTCOMES } from './call-outcomes';
 import { isMatchmakerChaseKind } from '../follow-up/follow-up.constants';
 import { messagesBlocked } from './contact-block';
+import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
+import { mobileLookupValues } from '../../common/phone/indian-mobile';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 /** Purposes whose call belongs to a follow-up task (retried the next day, Team Lead told after 3). */
 const FOLLOW_UP_PURPOSES = ['follow_up', 'check_in', 'refund_check', 'exit_call'];
@@ -23,6 +26,8 @@ export const FOLLOW_UP_UNANSWERED_LIMIT = 3;
 export const RETRY_UNANSWERED_LIMIT = 3;
 export const NO_ANSWER_WHATSAPP_TEMPLATE = 'call_attempt_notice';
 
+/** A call to a number with no record closes only missed calls from the last 14 days. */
+const MISSED_CALL_LOOKBACK_MS = 14 * 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +59,8 @@ export class CallFollowThroughService {
     private readonly messaging: MessagingService,
     private readonly reviewFlags: ReviewFlagService,
     private readonly live: LiveEventsService,
+    // 23 Dec 2026: switch reach_rule; optional only for specs built by hand (absent = the old behaviour).
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   async onStatusChanged(before: { answered: boolean } | null, call: CallRecord): Promise<void> {
@@ -66,7 +73,18 @@ export class CallFollowThroughService {
         final,
       });
     }
-    if (!call.subjectType || !call.subjectId) return;
+    if (!call.subjectType || !call.subjectId) {
+      // A call to a number with no record (dial pad, "Call again" on a missed row) still closes
+      // that number's open missed calls; nothing else here applies without a record.
+      if (final && call.direction === 'outbound' && call.staffId && call.dialledPhoneEncrypted) {
+        try {
+          await this.closeCalledBackMissedCallsByNumber(call);
+        } catch (err) {
+          this.logger.error(`Missed-call close (no record) failed for call ${call.id}: ${(err as Error).message}`);
+        }
+      }
+      return;
+    }
     if (call.answered && !before?.answered) {
       await this.closeOpenTasks(call);
     }
@@ -102,6 +120,7 @@ export class CallFollowThroughService {
    * The agent called the person back (answered or not): his open missed calls
    * are done — the first try is recorded (target: within 30 minutes) and an
    * unanswered one carries on as an ordinary retry, with the 3-try limit.
+   * With the switch reach_rule on, only an ANSWERED call closes them (closeMissedCalls).
    */
   private async closeCalledBackMissedCalls(call: CallRecord): Promise<void> {
     const phone = await this.subjectPhone(call.subjectType!, call.subjectId!);
@@ -109,15 +128,51 @@ export class CallFollowThroughService {
     const or: Prisma.CallbackTaskWhereInput[] = [];
     if (call.subjectType === 'job_seeker') or.push({ jobSeekerId: call.subjectId! });
     if (digits.length === 10) or.push({ phone: { endsWith: digits } });
-    if (!or.length) return;
+    await this.closeMissedCalls(call, or);
+  }
+
+  /**
+   * A call back to a number with no record: the sealed number kept on the call
+   * is opened and matched exactly (every spelling of it) against the open
+   * missed calls, last 14 days only. A call with no sealed number (kept
+   * 90 days, then cleared) or one that cannot be opened closes nothing: the
+   * last 4 digits alone are never enough to close a missed call.
+   */
+  private async closeCalledBackMissedCallsByNumber(call: CallRecord): Promise<void> {
+    let number: string;
+    try {
+      number = decryptDialledNumber(call.dialledPhoneEncrypted!);
+    } catch {
+      return;
+    }
+    const values = mobileLookupValues(number);
+    if (!values.length) return;
+    const at = call.startedAt ?? call.createdAt;
+    await this.closeMissedCalls(call, [{ phone: { in: values } }], new Date(at.getTime() - MISSED_CALL_LOOKBACK_MS));
+  }
+
+  private async closeMissedCalls(call: CallRecord, or: Prisma.CallbackTaskWhereInput[], notBefore?: Date): Promise<void> {
     const at = call.startedAt ?? call.createdAt;
     const ended = call.endedAt ?? at;
+    const created = notBefore ? { gte: notBefore, lte: at } : { lte: at };
     await this.prisma.callbackTask.updateMany({
-      where: { status: { in: ['pending', 'assigned'] }, createdAt: { lte: at }, firstAttemptAt: null, OR: or },
+      where: { status: { in: ['pending', 'assigned'] }, createdAt: created, firstAttemptAt: null, OR: or },
       data: { firstAttemptAt: at },
     });
+    // Switch reach_rule (owner, 23 Dec 2026): a missed call is done only when we REACHED the person. An unanswered try still
+    // stamped the first-try time above (scorecard metric 8, "called back within 30 minutes", reads it) but closes nothing.
+    // "Busy" and "switched off" said by the agent on a call the phone system saw as answered are not reached either.
+    if (this.switches && (await this.switches.isOn('reach_rule'))) {
+      const reached = call.answered && !(call.agentOutcome && NO_ANSWER_OUTCOMES.includes(call.agentOutcome));
+      if (!reached) return;
+      await this.prisma.callbackTask.updateMany({
+        where: { status: { in: ['pending', 'assigned'] }, createdAt: created, OR: or },
+        data: { status: 'completed', completedAt: ended, closedReason: 'reached_call' },
+      });
+      return;
+    }
     await this.prisma.callbackTask.updateMany({
-      where: { status: { in: ['pending', 'assigned'] }, createdAt: { lte: at }, OR: or },
+      where: { status: { in: ['pending', 'assigned'] }, createdAt: created, OR: or },
       data: { status: 'completed', completedAt: ended },
     });
   }

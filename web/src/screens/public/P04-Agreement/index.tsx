@@ -10,7 +10,7 @@ import { agreementApi, journeyApi, journeyProof, type OwnerPhotoState, type Sign
 import { JourneyFlow, JourneyProgress } from './Journey';
 import { OwnerPhotos } from './OwnerPhotos';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
-import { LegalSummary } from '../shared/legal';
+import { LegalSummary, YourPaymentBox } from '../shared/legal';
 import { dateTimeLabel } from '../shared/format';
 import { gatePollInterval, isGateClosed, PageGateWall } from '../shared/pageGate';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row } from '../shared/ui';
@@ -170,6 +170,7 @@ export default function Agreement() {
           </div>
         ))}
       </div>
+      <YourPaymentBox box={d.yourPlan} />
       {d.agreementSummaryHtml ? (
         // v1.1 (rev 176): the "In short" box and the full agreement, behind "Read the full terms" (18 Dec 2026);
         // the boxes unlock once the end of the full text has been on screen.

@@ -1,0 +1,31 @@
+/* One person page (23 Dec 2026): the same stack of cards on a laptop and a phone. */
+.pp-page { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.pp-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.pp-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; width: 100%; }
+.pp-buttons .reg-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-note, .pp-muted { color: var(--ink-3, #6b7280); font-size: 14px; margin: 0; }
+.pp-timeline, .pp-details { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.pp-timeline__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pp-h2 { font-size: 16px; margin: 0; }
+.pp-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.pp-filter { min-height: 36px; padding: 0 12px; border: 1px solid var(--line, #d1d5db); border-radius: 999px; background: transparent; font-size: 13px; cursor: pointer; }
+.pp-filter.is-on { background: var(--brand, #0f766e); color: #fff; border-color: transparent; }
+.pp-day__title { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3, #6b7280); margin: 8px 0 4px; }
+.pp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-row { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 8px; border-left: 3px solid transparent; background: var(--surface-2, #f9fafb); }
+.pp-row--good { border-left-color: #16a34a; }
+.pp-row--warn { border-left-color: #d97706; }
+.pp-row--bad { border-left-color: #dc2626; }
+.pp-row__title { font-size: 14px; overflow-wrap: anywhere; }
+.pp-row__detail { font-size: 13px; color: var(--ink-3, #6b7280); overflow-wrap: anywhere; }
+.pp-row__time { font-size: 12px; color: var(--ink-3, #6b7280); white-space: nowrap; }
+.pp-more { display: flex; justify-content: center; }
+.pp-dl { margin: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.pp-dl__row { display: flex; flex-direction: column; }
+.pp-dl dt { font-size: 12px; color: var(--ink-3, #6b7280); }
+.pp-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.pp-edit { font-size: 13px; }
+@media (max-width: 640px) {
+  .pp-buttons > * { flex: 1 1 140px; text-align: center; }
+  .pp-buttons .btn, .pp-buttons button { min-height: 44px; }
+}

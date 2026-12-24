@@ -190,8 +190,9 @@ describe('the in-call strip on the phone bar', () => {
     const phone = await setup('team-lead', '/team-lead');
     await placeCall(phone);
     const team = portalByKey('team-lead').screens.map((s) => s.id);
-    expect(team).not.toContain('CA09-AddVacancy');
-    expect(screen.queryByRole('link', { name: '+ Vacancy' })).toBeNull();
+    // 21 Dec 2026: a Team Lead adds vacancies for an agent, so the button shows; it only shows where the portal has the screen.
+    expect(team).toContain('CA09-AddVacancy');
+    expect(screen.getByRole('link', { name: '+ Vacancy' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to call' })).toBeTruthy();
   });

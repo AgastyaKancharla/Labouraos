@@ -73,11 +73,13 @@ export const queryKeys = {
   businessShifts: (businessId: string) => ['business-shifts', businessId] as const,
   /** My visits → All visits (17 Nov). */
   allVisits: (q: string, from: string, to: string) => ['field-work', 'visits', 'all', q, from, to] as const,
-  myBusinesses: (q: string) => ['field-work', 'my-businesses', q] as const,
+  myBusinesses: (q: string, areas = '') => ['field-work', 'my-businesses', q, areas] as const,
+  myBusinessAreas: ['field-work', 'my-businesses', 'areas'] as const,
+  myJobSeekerAreas: ['field-work', 'my-job-seekers', 'areas'] as const,
   businessPage: (ref: string) => ['field-work', 'business-page', ref] as const,
   agreement: (ref: string) => ['field-work', 'agreement', ref] as const,
   journey: (ref: string) => ['field-work', 'journey', ref] as const,
-  myJobSeekers: (q: string) => ['field-work', 'my-job-seekers', q] as const,
+  myJobSeekers: (q: string, areas = '') => ['field-work', 'my-job-seekers', q, areas] as const,
   /** FA10e one job seeker's profile (22 Nov evening). */
   seekerPage: (ref: string) => ['field-work', 'seeker-page', ref] as const,
   referral: (id: string) => ['referrals', id] as const,

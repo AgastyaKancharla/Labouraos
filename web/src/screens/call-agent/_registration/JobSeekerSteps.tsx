@@ -20,11 +20,15 @@ type StepKey = 'consent' | 'selfie' | 'idCheck' | 'payment';
  * consent → selfie → ₹499 → ID check (owner, 21 Dec 2026: a payment link sent before consent and
  * the selfie does them first; with both done it opens at the ₹499).
  */
-export function stepOnLink(s: Pick<JobSeekerStatus, 'steps' | 'latestLink'>): StepKey | null {
+export function stepOnLink(s: Pick<JobSeekerStatus, 'steps' | 'latestLink'> & { selfieIdRequired?: boolean }): StepKey | null {
   const { steps } = s;
   const open = (k: StepKey) => steps[k].state !== 'done';
   const kind = s.latestLink?.kind ?? 'registration';
-  const order: StepKey[] = kind === 'registration' ? ['consent', 'selfie', 'idCheck'] : ['consent', 'selfie', 'payment', 'idCheck'];
+  // Owner, 21 Dec 2026: a consent-only link has no selfie and no ID check.
+  const order: StepKey[] =
+    s.selfieIdRequired === false
+      ? kind === 'registration' ? ['consent'] : ['consent', 'payment']
+      : kind === 'registration' ? ['consent', 'selfie', 'idCheck'] : ['consent', 'selfie', 'payment', 'idCheck'];
   return order.find(open) ?? null;
 }
 
@@ -51,6 +55,12 @@ export function JobSeekerSteps({ s, footer, showMoney = true }: { s: JobSeekerSt
   const opened = Boolean(link?.openedAt);
   const onPageNow = Boolean(link?.lastSeenAt && now.getTime() - new Date(link.lastSeenAt).getTime() < ON_PAGE_NOW_MS);
   const current = opened ? stepOnLink(s) : null;
+  const askedSelfieId = s.selfieIdRequired !== false;
+  const showSelfie = askedSelfieId || steps.selfie.state === 'done';
+  const showId = askedSelfieId || steps.idCheck.state === 'done';
+  // Rows are numbered in the order shown (1 consent, then the selfie / ID rows that show, then the ₹499).
+  const shown: StepKey[] = ['consent', ...(showSelfie ? (['selfie'] as StepKey[]) : []), ...(showId ? (['idCheck'] as StepKey[]) : []), 'payment'];
+  const numberOf = (key: StepKey) => shown.indexOf(key) + 1;
   const time = (step: Step) => (step.time ? formatTimeIST(step.time) : null);
   const notSent = t('reg.status.notSent');
 
@@ -118,13 +128,14 @@ export function JobSeekerSteps({ s, footer, showMoney = true }: { s: JobSeekerSt
         <StepRow state={!link ? (anySent ? 'opened' : 'not_started') : opened ? 'done' : 'not_started'} title={t('reg.dots.link')} detail={linkDetail} />
         <StepRow
           state={dot('consent')}
-          title={`1 · ${t('reg.status.step.consent')}`}
+          title={`${numberOf('consent')} · ${t('reg.status.step.consent')}`}
           detail={consentDetail}
           action={steps.consent.state === 'done' && consentPath ? <ButtonLink to={consentPath}>{t('reg.status.viewConsent')}</ButtonLink> : undefined}
         />
-        <StepRow state={dot('selfie')} title={`2 · ${t('reg.status.step.selfie')}`} detail={plainDetail('selfie', s.stage === 'active' ? '' : t('reg.status.selfieDone'))} />
-        <StepRow state={dot('idCheck')} title={`3 · ${t('reg.status.step.idCheck')}`} detail={plainDetail('idCheck', t('reg.status.idDone'))} />
-        <StepRow state={dot('payment')} title={`4 · ${showMoney ? t('reg.status.step.payment') : t('profile.step.paymentNoAmount')}`} detail={paymentDetail} />
+        {/* Owner, 21 Dec 2026: on a consent-only link the selfie and ID rows show only when they were really done (history, never faked). */}
+        {showSelfie && <StepRow state={dot('selfie')} title={`${numberOf('selfie')} · ${t('reg.status.step.selfie')}`} detail={plainDetail('selfie', s.stage === 'active' ? '' : t('reg.status.selfieDone'))} />}
+        {showId && <StepRow state={dot('idCheck')} title={`${numberOf('idCheck')} · ${t('reg.status.step.idCheck')}`} detail={plainDetail('idCheck', t('reg.status.idDone'))} />}
+        <StepRow state={dot('payment')} title={`${numberOf('payment')} · ${showMoney ? t('reg.status.step.payment') : t('profile.step.paymentNoAmount')}`} detail={paymentDetail} />
       </ul>
       <PartlyVerifiedBox info={steps.idCheck.partlyVerified} />
       {footer}

@@ -95,7 +95,7 @@ describe('WhatsApp inbox v2: the list', () => {
     expect(second).toContain('Amit Shah');
     const rows = document.querySelectorAll('.wa-row');
     expect(within(rows[0] as HTMLElement).getByRole('img', { name: '3 unread' })).toHaveTextContent('3');
-    expect(within(rows[0] as HTMLElement).getByText('11:05')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText('11:05 AM')).toBeInTheDocument();
     expect(within(rows[0] as HTMLElement).getByText('ZZ')).toBeInTheDocument();
     const second$ = within(rows[1] as HTMLElement);
     expect(second$.getByText('Yesterday')).toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('WhatsApp inbox v2: the list', () => {
     render();
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
     expect(screen.getByText(/↩/)).toBeInTheDocument();
-    expect(screen.getByText('11:05')).toBeInTheDocument();
+    expect(screen.getByText('11:05 AM')).toBeInTheDocument();
   });
 });
 
@@ -238,7 +238,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: replyText });
   });
 
-  it('marks the chat read only for the assigned agent, and the list badge goes at once', async () => {
+  it('marks the chat read for the assigned agent and for a senior who opens it (22 Dec 2026), and the list badge goes at once; never for another agent', async () => {
     const api = mockApi({
       'GET /whatsapp/conversations': { rows: [row({ unreadCount: 2 })] },
       'GET /whatsapp/conversations/w1': thread({ unreadCount: 2 }),
@@ -265,16 +265,16 @@ describe('WhatsApp inbox v2: the chat', () => {
       'GET /whatsapp/conversations': { rows: [row({ unreadCount: 2 })] },
       'GET /whatsapp/conversations/w1': thread({ canAct: true }),
       'GET /whatsapp/overview': { waiting: 0, agents: [] },
-      'POST /whatsapp/conversations/w1/read': { unreadCount: 2 },
+      'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
       'POST /whatsapp/conversations/w1/typing': { ok: true },
     });
     signInAs('team_lead');
     renderScreen(<WhatsAppTab />, { portal: 'team-lead', path: '/team-lead/whatsapp?c=w1', route: '/team-lead/whatsapp', now: NOW });
     await screen.findByRole('list', { name: 'Ravi Kumar' });
     await userEvent.type(await screen.findByLabelText('Your reply'), 'hi');
-    expect(senior.calls('POST /whatsapp/conversations/w1/read')).toHaveLength(0);
+    expect(senior.calls('POST /whatsapp/conversations/w1/read')).toHaveLength(1);
     expect(senior.calls('POST /whatsapp/conversations/w1/typing')).toHaveLength(0);
-    expect(screen.getByRole('img', { name: '2 unread' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('img', { name: '2 unread' })).not.toBeInTheDocument());
   });
 
   it('a closed window shows the bar and the template picker, not the text box', async () => {
@@ -298,7 +298,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     });
     signInAs('call_agent');
     const first = render('/call-agent/whatsapp?c=w1');
-    const bar = await screen.findByText('Free replies until 13:00 today');
+    const bar = await screen.findByText('Free replies until 1:00 PM today');
     expect(bar).toHaveClass('warn');
     first.unmount();
     mockApi({
@@ -307,7 +307,7 @@ describe('WhatsApp inbox v2: the chat', () => {
       'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
     });
     render('/call-agent/whatsapp?c=w1');
-    expect(await screen.findByText('Free replies until 10:30 tomorrow')).not.toHaveClass('warn');
+    expect(await screen.findByText('Free replies until 10:30 AM tomorrow')).not.toHaveClass('warn');
   });
 
   it('opens an older page when scrolled to the top, and shows "↓ N new" instead of jumping when new messages come while reading above', async () => {
@@ -355,7 +355,7 @@ describe('WhatsApp inbox v2: the chat', () => {
     expect(screen.queryByRole('dialog', { name: 'Actions' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
     const drawer = screen.getByRole('dialog', { name: 'Actions' });
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Send registration link' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Send consent link' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.selectOptions(within(drawer).getByLabelText('Close with an outcome'), 'registered');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Save and close' }));
@@ -367,7 +367,7 @@ describe('WhatsApp inbox v2: the chat', () => {
 
 describe('WhatsApp inbox v2: date helpers', () => {
   it('list times: today, yesterday, weekday this week, else day and month', () => {
-    expect(listTime('2026-11-11T08:35:00Z', NOW, 'Yesterday')).toBe('14:05');
+    expect(listTime('2026-11-11T08:35:00Z', NOW, 'Yesterday')).toBe('2:05 PM');
     expect(listTime('2026-11-10T08:35:00Z', NOW, 'Yesterday')).toBe('Yesterday');
     expect(listTime('2026-11-07T08:35:00Z', NOW, 'Yesterday')).toBe('Saturday');
     expect(listTime('2026-10-12T08:35:00Z', NOW, 'Yesterday')).toBe('12 Oct');
@@ -378,7 +378,7 @@ describe('WhatsApp inbox v2: date helpers', () => {
     expect(dayLabel('2026-11-11T01:00:00Z', NOW, labels)).toBe('Today');
     expect(dayLabel('2026-11-10T01:00:00Z', NOW, labels)).toBe('Yesterday');
     expect(dayLabel('2026-12-12T01:00:00Z', NOW, labels)).toBe('12 Dec 2026');
-    expect(windowEndText('2026-11-12T08:35:00Z', NOW, { today: 'today', tomorrow: 'tomorrow' })).toBe('14:05 tomorrow');
+    expect(windowEndText('2026-11-12T08:35:00Z', NOW, { today: 'today', tomorrow: 'tomorrow' })).toBe('2:05 PM tomorrow');
     expect(initialsOf('Ravi Kumar Singh')).toBe('RK');
     expect(initialsOf('ravi')).toBe('R');
     expect(initialsOf('+91 98765 43210')).toBe('#');

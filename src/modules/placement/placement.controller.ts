@@ -156,11 +156,19 @@ export class PlacementController {
   }
 
   @Post(':id/resend-payment')
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
+  // Owner, 21 Dec 2026: every agent and senior may press send buttons (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('placement', 'write')
   async resendPayment(@Param('id') id: string, @Body('channel') channel?: unknown) {
     return this.placementService.resendPaymentLink(id, linkChannel(channel));
+  }
+
+  /** "Copy link" beside "Resend payment link" (23 Dec 2026): same roles and permission; sends nothing. */
+  @Post(':id/resend-payment/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('placement', 'write')
+  async copyPayment(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.placementService.copyPaymentLink(id, req.user.sub);
   }
 
   @Post(':id/refund')

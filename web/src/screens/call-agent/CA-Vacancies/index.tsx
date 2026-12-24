@@ -1,3 +1,4 @@
+import { lastContactLines } from '../../../lib/lastContact';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink } from '../../../components/Button';
@@ -8,7 +9,7 @@ import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT, type Translate } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
-import { formatDayMonthIST } from '../../../lib/format/date';
+import { formatDayMonthIST, hoursTextTo12h } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { salaryRange } from '../_lib/format';
@@ -39,7 +40,9 @@ const SEARCH_DEBOUNCE_MS = 300;
  */
 export default function Vacancies() {
   const t = useT();
-  const callAgent = usePortal().key === 'call-agent';
+  const portal = usePortal();
+  const to = useScreenPath();
+  const callAgent = portal.key === 'call-agent';
   const [params] = useSearchParams();
   const person = params.get('person') ?? '';
   const [trade, setTrade] = useState('');
@@ -65,7 +68,7 @@ export default function Vacancies() {
 
   return (
     <div className="lb-page lb-ca lb-vb">
-      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.vacancies')} subtitle={t('vb.subtitle')} />
+      <TopBar icon="vacancies" iconTone="royal" title={t(callAgent ? 'screen.CA-Vacancies' : 'nav.vacancies')} subtitle={t('vb.subtitle')} actions={!callAgent && portal.screens.some((sc) => sc.id === 'CA09-AddVacancy') ? <ButtonLink to={to('CA09-AddVacancy')} variant="primary">+ {t('wa.addVacancy')}</ButtonLink> : undefined} />
       {!callAgent && <VacancyTabs />}
 
       <section className="card lb-vb-filters">
@@ -228,7 +231,7 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
     ['vb.panel.salary', salaryText(v, t)],
     ['vb.panel.openings', t('vb.panel.openingsValue', { left: v.openingsLeft, total: v.headcount })],
     ['vb.panel.shift', v.shift],
-    ['vb.panel.hours', v.workingHours],
+    ['vb.panel.hours', v.workingHours ? hoursTextTo12h(v.workingHours) : null],
     ['vb.panel.weeklyOff', v.weeklyOff ? weeklyOffText(v.weeklyOff, t) : null],
     ['vb.panel.needs', needsText(v, t) || null],
     ['vb.panel.extras', v.extras.length ? extrasText(v.extras, t) : null],
@@ -254,11 +257,12 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
             <div className="sub">{t('vb.panel.business')}</div>
             <b>{v.business.name}</b>
             <div className="sub">{[v.business.code, typeText(v), v.branchName].filter(Boolean).join(' · ')}</div>
+            {lastContactLines(v.lastContact).map((line, i) => <div key={i} className="sub" data-testid="last-contact-line">{line}</div>)}
           </div>
           <span className="lb-vb-panel__links">
             {/* Team Lead and CEO: their own vacancy and business pages; the call agent: the business profile (CA04). */}
             {!callAgent && <ButtonLink variant="secondary" to={to('C-Vacancy', { id: v.id })}>{t('vb.panel.openVacancy')}</ButtonLink>}
-            <ButtonLink variant="secondary" to={callAgent ? to('CA04-Profile', { id: v.business.code }) : to('C-Business', { id: v.business.id })}>{t('vb.panel.openBusiness')}</ButtonLink>
+            <ButtonLink variant="secondary" to={to('PP-Business', { id: callAgent ? v.business.code : v.business.id })}>{t('vb.panel.openBusiness')}</ButtonLink>
           </span>
         </div>
         <p className="sub lb-vb-panel__note">{t('vb.panel.hideName')}</p>

@@ -106,7 +106,7 @@ describe('Attendance fixes (21 Nov): own shifts, idle, closing and reopening day
       expect(staffShift(policy, null)).toEqual({ start: '09:30', end: '18:30', own: false });
       expect(shiftProblem('12:00', '21:00')).toBeNull();
       expect(shiftProblem('21:00', '12:00')).toMatch(/end after/);
-      expect(shiftProblem('9:30', '18:30')).toMatch(/HH:MM/);
+      expect(shiftProblem('9:30', '18:30')).toMatch(/times of day/);
       expect(shiftProblem('09:00', '09:30')).toMatch(/between 1 and 14/);
       expect(shiftProblem('06:00', '21:00')).toMatch(/between 1 and 14/);
       // 12:05 IST is on time for a 12:00 shift, 12:25 IST is 25 minutes late.

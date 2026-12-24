@@ -9,6 +9,8 @@ import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadScreensService } from './team-lead-screens.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
+import { TeamLeadTodayService } from './team-lead-today.service';
+import { TeamLeadDayReportService } from './team-lead-day-report.service';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -23,6 +25,8 @@ export class TeamLeadController {
     private readonly photos: StaffPhotoService,
     private readonly teamTargets: TeamLeadTargetsService,
     private readonly qualityAudits: TeamLeadQualityService,
+    private readonly todayBoard: TeamLeadTodayService,
+    private readonly dayReport: TeamLeadDayReportService,
   ) {}
 
   private actor(req: Authed) {
@@ -39,6 +43,31 @@ export class TeamLeadController {
   @RequireRoles('team_lead')
   today(@Req() req: Authed) {
     return this.screens.today(this.actor(req));
+  }
+
+  /**
+   * The Today page in one answer (Team Lead redesign, owner 21 Dec 2026): act now, the floor, the week's scorecard
+   * points. Own team only; counts and points only. `?fresh=1` skips the short cache (after the Team Lead acted).
+   */
+  @Get('today-board')
+  @RequireRoles('team_lead')
+  todayBoardAnswer(@Req() req: Authed, @Query('fresh') fresh?: string) {
+    return this.todayBoard.board(this.actor(req), { fresh: fresh === '1' });
+  }
+
+  /** Day report (21 Dec 2026): today per agent in scorecard words, what is still open, tomorrow, and today's note. */
+  @Get('day-report')
+  @RequireRoles('team_lead')
+  dayReportView(@Req() req: Authed) {
+    return this.dayReport.get(this.actor(req));
+  }
+
+  /** Save today's note to the Manager, `{ wentWell, stuck, needFromManager, send? }`; once sent it is fixed. */
+  @Post('day-report')
+  @HttpCode(HttpStatus.OK)
+  @RequireRoles('team_lead')
+  saveDayReport(@Req() req: Authed, @Body() body: Record<string, unknown>) {
+    return this.dayReport.save(this.actor(req), body && typeof body === 'object' ? body : {});
   }
 
   @Get('targets')
@@ -85,7 +114,9 @@ export class TeamLeadController {
   @Get('agents/:id')
   @RequireRoles('team_lead')
   async agent(@Req() req: Authed, @Param('id') id: string) {
-    const [withPhoto] = await this.photos.withStaffPhotos([await this.screens.agent(this.actor(req), id)]);
+    // Team Lead redesign (21 Dec 2026): the agent page also says what he holds right now (`openWork`, counts only).
+    const [detail, openWork] = await Promise.all([this.screens.agent(this.actor(req), id), this.todayBoard.openWork(this.actor(req), id)]);
+    const [withPhoto] = await this.photos.withStaffPhotos([{ ...detail, openWork }]);
     return withPhoto;
   }
 
@@ -178,10 +209,12 @@ export class TeamLeadController {
     return this.checks.checkVisit(this.actor(req), id, body ?? {});
   }
 
+  /** The Team Lead's board also carries `coaching` (21 Dec 2026): audits not coached yet and each agent's last coaching. */
   @Get('quality')
   @RequireRoles('team_lead')
-  quality(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
-    return this.qualityAudits.board(this.actor(req), query);
+  async quality(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
+    const [board, coaching] = await Promise.all([this.qualityAudits.board(this.actor(req), query), this.todayBoard.coaching(this.actor(req))]);
+    return { ...board, coaching };
   }
 
   @Get('quality/agents/:staffId/calls')

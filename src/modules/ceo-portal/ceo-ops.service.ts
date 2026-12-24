@@ -1,4 +1,5 @@
 import { dayTally, leaveHalvesOf } from '../attendance/leave-units';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -10,6 +11,7 @@ import { FIELD_WORK_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { teamLabel } from './ceo-team.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
+import { notCalledBackWhere } from '../telephony/missed-call-days';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 function dbDate(instant: Date): Date {
@@ -196,9 +198,15 @@ export class CeoOpsService {
     const agents = (await this.people()).filter((p) => p.role === 'call_agent');
     const ids = agents.map((a) => a.id);
     // Owner, 20 Dec 2026: the real count of numbers waiting for a call back (the list below stops at 100 rings).
-    const [waitingNumbers, returnedNumbers] = await Promise.all([
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: { in: ['pending', 'assigned'] } } }),
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { status: 'completed', completedAt: { gte: range.from, lte: range.to } } }),
+    // 22 Dec 2026: two clocks made one number look wrong (the tile counted all days, the list opened on Today). The tile now
+    // says "all days" and a second figure counts only the numbers that rang today (IST day), the same as the list's Today.
+    const notCalledBack = notCalledBackWhere(now);
+    // 23 Dec 2026: a banned person's missed calls are in none of these numbers or lists.
+    const bannedCallers = await notBannedCaller(this.prisma);
+    const [waitingNumbers, waitingTodayNumbers, returnedNumbers] = await Promise.all([
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.allDays, bannedCallers] } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.today, bannedCallers] } }),
+      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [{ status: 'completed', completedAt: { gte: range.from, lte: range.to } }, bannedCallers] } }),
     ]);
     const [live, calls, registered, interviews, missed, openCalls, recordings, followUps] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
@@ -210,7 +218,8 @@ export class CeoOpsService {
       this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       // 19 Dec 2026 (owner): waiting ones AND the ones returned in this period (who called back, when).
       this.prisma.callbackTask.findMany({
-        where: { OR: [{ status: { in: ['pending', 'assigned'] } }, { status: 'completed', completedAt: { gte: range.from, lte: range.to } }] },
+        // 23 Dec 2026: a banned person's missed calls are not listed.
+        where: { AND: [{ OR: [{ status: { in: ['pending', 'assigned'] } }, { status: 'completed', completedAt: { gte: range.from, lte: range.to } }] }, bannedCallers] },
         include: { jobSeeker: { select: { id: true, code: true, name: true } }, assignedToStaff: { select: { id: true, name: true } } },
         orderBy: { createdAt: 'desc' },
         take: 100,
@@ -280,6 +289,7 @@ export class CeoOpsService {
         missedToReturn: missed.filter((m) => m.status === 'pending').length,
         // 19 Dec 2026: every missed call not called back yet (nobody has it + an agent has it), and the ones returned.
         missedNotReturned: new Set(waitingNumbers.map((g) => tenDigitsOf(g.phone))).size,
+        missedNotReturnedToday: new Set(waitingTodayNumbers.map((g) => tenDigitsOf(g.phone))).size,
         missedReturned: new Set(returnedNumbers.map((g) => tenDigitsOf(g.phone))).size,
         linesInUse: openCalls,
         lineCapacity: capacity,
@@ -338,9 +348,11 @@ export class CeoOpsService {
       let since = s.createdAt;
       try {
         const status = (await this.seekers.getRegistrationStatus(s.id)) as unknown as {
-          steps: Record<string, { state: string; time: Date | string | null; reason: string | null }>;
+          steps: Record<string, { state: string; time: Date | string | null; reason: string | null; required?: boolean }>;
         };
-        const stuck = order.find((k) => status.steps[k]?.state === 'stuck') ?? order.find((k) => status.steps[k] && status.steps[k].state !== 'done');
+        // Owner, 21 Dec 2026: a step the link does not ask for (selfie, ID check on a consent-only link) is never where he is stuck.
+        const asked = (k: (typeof order)[number]) => status.steps[k]?.required !== false;
+        const stuck = order.find((k) => asked(k) && status.steps[k]?.state === 'stuck') ?? order.find((k) => asked(k) && status.steps[k] && status.steps[k].state !== 'done');
         if (stuck) {
           step = stuck;
           reason = status.steps[stuck]?.reason ?? null;

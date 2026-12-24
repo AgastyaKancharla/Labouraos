@@ -31,7 +31,7 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     expect(within(ravi).getByTestId('row-status')).toHaveTextContent('Registration link not sent');
     expect(within(ravi).getByText('JS-00101 · ******4321')).toBeInTheDocument();
     // Tapping the row opens CA04.
-    expect(within(ravi).getByRole('link')).toHaveAttribute('href', '/call-agent/people/JS-00101');
+    expect(within(ravi).getByRole('link')).toHaveAttribute('href', '/call-agent/person/JS-00101');
 
     const waiting = screen.getByTestId('seeker-row-JS-00103');
     expect(within(waiting).getByRole('img', { name: 'Photo of Waiting Wilson' })).toHaveAttribute('src', 'https://files.test/selfie.jpg');
@@ -50,7 +50,8 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     expect(screen.getAllByTestId(/^seeker-row-/).map((r) => r.dataset.testid)).toEqual([
       'seeker-row-JS-00101', 'seeker-row-JS-00102', 'seeker-row-JS-00105', 'seeker-row-JS-00103', 'seeker-row-JS-00104',
     ]);
-    expect(document.body.textContent).not.toMatch(/₹/);
+    // No money but the amount on the payment button (owner, 22 Dec 2026).
+    expect((document.body.textContent ?? '').replaceAll('Send ₹99 payment link', '')).not.toMatch(/₹/);
     expect(screen.getByRole('button', { name: 'Needs action · 3' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Waiting for Team Lead · 1' })).toBeInTheDocument();
   });
@@ -59,7 +60,6 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     const api = mockApi({
       'GET /call-work/my/job-seekers': listPage(rows()),
       'POST /consent/links': { ok: true },
-      'POST /job-seekers/js2/resend-payment': { ok: true },
     });
     signInAs('call_agent');
     renderScreen(<MyJobSeekers />, path);
@@ -68,8 +68,8 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     // Rev 211: the row's button sends on WhatsApp first; the small "Send by SMS" sends by SMS only.
     expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js1', channel: 'whatsapp' });
     await userEvent.click(within(screen.getByTestId('seeker-row-JS-00102')).getByRole('button', { name: 'Send by SMS' }));
-    await waitFor(() => expect(api.calls('POST /job-seekers/js2/resend-payment')).toHaveLength(1));
-    expect(api.calls('POST /job-seekers/js2/resend-payment')[0]!.body).toEqual({ channel: 'sms' });
+    await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
+    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js2', channel: 'sms', kind: 'first_payment' });
     // The list is read again so the status line follows.
     await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').length).toBeGreaterThan(1));
   });
@@ -77,11 +77,11 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
   it('shows the server’s refusal on the row', async () => {
     mockApi({
       'GET /call-work/my/job-seekers': listPage(rows()),
-      'POST /job-seekers/js2/resend-payment': apiError(409, 'This number is marked do not call'),
+      'POST /consent/links': apiError(409, 'This number is marked do not call'),
     });
     signInAs('call_agent');
     renderScreen(<MyJobSeekers />, path);
-    await userEvent.click(within(await screen.findByTestId('seeker-row-JS-00102')).getByRole('button', { name: 'Send payment link' }));
+    await userEvent.click(within(await screen.findByTestId('seeker-row-JS-00102')).getByRole('button', { name: 'Send ₹99 payment link' }));
     expect(await within(screen.getByTestId('seeker-row-JS-00102')).findByRole('alert')).toHaveTextContent('This number is marked do not call');
   });
 
@@ -146,5 +146,19 @@ describe('My job seekers at phone width', () => {
     await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('sort')).toBe('newest'));
     await userEvent.selectOptions(screen.getByLabelText('Sort'), 'Name A–Z');
     await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('sort')).toBe('name'));
+  });
+
+  it('Area filter (21 Dec): the areas of my people with counts; ticking one asks the server for just that area', async () => {
+    const api = mockApi({
+      'GET /call-work/my/job-seekers': listPage(rows()),
+      'GET /call-work/my/job-seekers/areas': { areas: [{ name: 'Bommanahalli', count: 5 }, { name: 'JP Nagar', count: 2 }] },
+    });
+    signInAs('call_agent');
+    renderScreen(<MyJobSeekers />, path);
+    await screen.findByTestId('seeker-row-JS-00101');
+    await userEvent.click(screen.getByRole('button', { name: /Area.*All areas/ }));
+    expect(await screen.findByText('(5)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /JP Nagar/ }));
+    await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('areas')).toBe('JP Nagar'));
   });
 });

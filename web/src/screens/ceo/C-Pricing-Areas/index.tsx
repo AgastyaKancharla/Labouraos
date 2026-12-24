@@ -19,6 +19,7 @@ export interface AreaRow {
   name: string;
   pincode: string | null;
   latitude: number | null;
+  pinCheck?: { status: 'ok' | 'no_pin' | 'far_from_pincode'; distanceKm?: number };
   longitude: number | null;
   active: boolean;
   mergedInto: string | null;
@@ -39,7 +40,7 @@ export default function Areas() {
     { key: 'biz', header: 'Businesses', cell: (r) => r.businesses, sortValue: (r) => r.businesses, csv: (r) => r.businesses, align: 'right' },
     { key: 'js', header: 'Job seekers', cell: (r) => r.jobSeekers, sortValue: (r) => r.jobSeekers, csv: (r) => r.jobSeekers, align: 'right' },
     { key: 'vac', header: 'Open vacancies', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
-    { key: 'centre', header: 'Centre point', cell: (r) => (r.latitude !== null && r.longitude !== null ? `${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}` : '—'), csv: (r) => `${r.latitude ?? ''},${r.longitude ?? ''}`, hideOnPhone: true },
+    { key: 'centre', header: 'Centre point', cell: (r) => (r.pinCheck?.status === 'no_pin' || r.latitude === null || r.longitude === null ? <span className="ceo-sub">No pin</span> : <span>{`${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}`}{r.pinCheck?.status === 'far_from_pincode' && <span className="ceo-sub"> · check pin: {r.pinCheck.distanceKm} km from its pincode</span>}</span>), csv: (r) => `${r.latitude ?? ''},${r.longitude ?? ''}`, hideOnPhone: true },
     {
       key: 'status',
       header: 'Status',

@@ -1,3 +1,8 @@
+import { queueOf } from '../staff/work-queue';
+import { NOT_BANNED_SEEKER, isBanned } from '../../common/banned/not-banned';
+import { notBannedCaller } from '../../common/banned/banned-callers';
+import { payWarning } from '../job-seeker/pay-warning';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { candidateAge } from '../vacancy/interview-result-window';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
@@ -34,6 +39,7 @@ import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { CallWorkClock, DAY_MS, istDayStart, istMinuteOfDay } from './call-work-clock';
 import { joiningRemindersForCallAgent } from './joining-reminder';
+import { openCallRequests } from '../call-request/call-request.reach';
 import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, seesJobSeekerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
 import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
@@ -151,6 +157,8 @@ export class CallWorkService {
     private readonly seekerRecords: CeoJobSeekersService,
     private readonly businessRecords: CeoBusinessesService,
     @Optional() private readonly audit?: AuditService,
+    /** Owner, 21 Dec 2026: no selfie / ID step for people on a consent-only call-centre link. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
   // ---------------------------------------------------------------- context
@@ -171,7 +179,8 @@ export class CallWorkService {
   private async loadSeekers(ids: string[]): Promise<Map<string, SeekerSummary>> {
     if (ids.length === 0) return new Map();
     const rows = await this.prisma.jobSeeker.findMany({
-      where: { id: { in: [...new Set(ids)] } },
+      // 23 Dec 2026: the one place every queue row, follow-up and "done today" line finds its person: a banned one is not found.
+      where: { id: { in: [...new Set(ids)] }, ...NOT_BANNED_SEEKER },
       select: {
         id: true,
         code: true,
@@ -329,7 +338,8 @@ export class CallWorkService {
         orderBy: { dueAt: 'asc' },
       }),
       this.prisma.callbackTask.findMany({
-        where: { assignedToStaffId: staffId, status: 'assigned' },
+        // 23 Dec 2026: a banned person's callbacks are never offered.
+        where: { assignedToStaffId: staffId, status: 'assigned', ...(await notBannedCaller(this.prisma)) },
         orderBy: { createdAt: 'asc' },
         take: 100,
       }),
@@ -417,6 +427,8 @@ export class CallWorkService {
       let ref: { type: SubjectType; id: string } | null = first.jobSeekerId ? { type: 'job_seeker', id: first.jobSeekerId } : null;
       if (!ref) {
         const who = await this.router.identify(first.phone);
+        // 23 Dec 2026: a banned caller is neither a row nor a "new caller".
+        if (who?.banned) continue;
         if (who) ref = { type: who.type, id: who.id };
       }
       if (!ref) {
@@ -440,6 +452,29 @@ export class CallWorkService {
         relatedType: null,
         relatedId: null,
         detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length },
+      });
+    }
+    // 22 Dec 2026 ("Ask call team to ring"): people a chat handler handed to the call team are at the top of the pile for every
+    // call agent. One that was a new person when asked and has a record now (the chat got linked) is found through the chat.
+    const requests = await openCallRequests(this.prisma, ctx.now);
+    const unlinked = requests.filter((r) => !(r.subjectType && r.subjectId));
+    const relinked = unlinked.length
+      ? new Map((await this.prisma.whatsAppConversation.findMany({ where: { id: { in: unlinked.map((r) => r.conversationId) } }, select: { id: true, subjectType: true, subjectId: true } })).map((c) => [c.id, c]))
+      : new Map<string, { subjectType: string | null; subjectId: string | null }>();
+    for (const r of requests) {
+      const subjectType = r.subjectType ?? relinked.get(r.conversationId)?.subjectType ?? null;
+      const subjectId = r.subjectId ?? relinked.get(r.conversationId)?.subjectId ?? null;
+      if (!subjectType || !subjectId) continue;
+      raw.push({
+        kind: 'chat_request',
+        key: `chat_request:${r.id}`,
+        type: subjectType as SubjectType,
+        id: subjectId,
+        dueAt: r.requestedAt,
+        purpose: 'general',
+        relatedType: null,
+        relatedId: null,
+        detail: { callRequestId: r.id, note: r.note, rings: r.rings, requestedAt: r.requestedAt.toISOString() },
       });
     }
     const relatedInterviewIds = followUps.filter((f) => f.relatedType === 'interview' && f.relatedId).map((f) => f.relatedId!);
@@ -749,7 +784,9 @@ export class CallWorkService {
         select: { jobSeekerId: true, status: true },
       }),
     ]);
+    const selfieIdRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeekers(sentIds) : new Map<string, boolean>();
     return sent.map((s) => {
+      const required = selfieIdRequired.get(s.id) !== false;
       const given = consents.get(s.id) ?? new Set<string>();
       const consentDone = REQUIRED_CONSENTS.every((p) => given.has(p));
       const idv = verifications.find((v) => v.jobSeekerId === s.id);
@@ -757,7 +794,7 @@ export class CallWorkService {
       // Rev 211: Consent → Selfie → Payment → ID check.
       let step: string;
       if (!consentDone) step = 'consent';
-      else if (!s.photoStoragePath) step = 'selfie';
+      else if (required && !s.photoStoragePath) step = 'selfie';
       else if (s.status !== PAID_WAITING_ID) step = s.guaranteeFloorPaise === null ? 'trade_pending' : failures > 0 ? 'payment_failed' : 'payment';
       // Paid: another government ID waits for the Team Lead's check by eye (guide, 14 Nov), or no ID check yet.
       else step = idv?.status === 'pending' ? 'id_team_lead_check' : 'id_check';
@@ -791,7 +828,7 @@ export class CallWorkService {
       this.attendance.today(staffId),
       this.monthTargets(user),
       this.doneToday(staffId, ctx),
-      this.prisma.staff.findUnique({ where: { id: staffId }, select: { callRoutingPhone: true } }),
+      this.prisma.staff.findUnique({ where: { id: staffId }, select: { callRoutingPhone: true, workQueue: true } }),
       // 9 Dec 2026: WhatsApp and partner leads waiting for this agent, and those given to him while he was off shift.
       loadAgentWaiting(this.prisma, staffId, ctx.now),
     ]);
@@ -805,6 +842,8 @@ export class CallWorkService {
       canCall: available,
       // Whether the phone the calling system rings is set (never the number itself): Home shows "Your calling phone".
       callRoutingPhoneSet: Boolean(me?.callRoutingPhone),
+      // Work queue (21 Dec 2026): "Your queue: Chats" on Home.
+      workQueue: queueOf(me?.workQueue),
       callNext: next ? { key: next.key, name: next.name, subjectType: next.subjectType, subjectId: next.subjectId } : null,
       today: {
         callsAnswered: mine.callsAnswered,
@@ -944,7 +983,7 @@ export class CallWorkService {
     const since = ctx.todayStart;
     const [regs, interviews, vacancies, outcomes, businessRegs, partnerRegs] = await Promise.all([
       this.prisma.jobSeeker.findMany({
-        where: { registeredByStaffId: staffId, createdAt: { gte: since } },
+        where: { registeredByStaffId: staffId, createdAt: { gte: since }, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, status: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: 10,
@@ -1050,8 +1089,8 @@ export class CallWorkService {
     const value = ref.trim();
     const upper = value.toUpperCase();
     if (upper.startsWith('JS-')) {
-      const row = await this.prisma.jobSeeker.findUnique({ where: { code: upper }, select: { id: true } });
-      if (row) return { type: 'job_seeker', id: row.id };
+      const row = await this.prisma.jobSeeker.findUnique({ where: { code: upper }, select: { id: true, status: true } });
+      if (row && !isBanned(row)) return { type: 'job_seeker', id: row.id };
     } else if (upper.startsWith('BZ-')) {
       const row = await this.prisma.business.findUnique({ where: { code: upper }, select: { id: true } });
       if (row) return { type: 'business', id: row.id };
@@ -1060,11 +1099,11 @@ export class CallWorkService {
       if (row) return { type: 'referral', id: row.id };
     } else {
       const [js, bz, rf] = await Promise.all([
-        this.prisma.jobSeeker.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
+        this.prisma.jobSeeker.findUnique({ where: { id: value }, select: { id: true, status: true } }).catch(() => null),
         this.prisma.business.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
         this.prisma.referral.findUnique({ where: { id: value }, select: { id: true } }).catch(() => null),
       ]);
-      if (js) return { type: 'job_seeker', id: js.id };
+      if (js && !isBanned(js)) return { type: 'job_seeker', id: js.id };
       if (bz) return { type: 'business', id: bz.id };
       if (rf) return { type: 'referral', id: rf.id };
     }
@@ -1197,9 +1236,9 @@ export class CallWorkService {
       status: s.status,
       trades: s.trades
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
-        .map((t) => ({ trade: t.trade, years: t.yearsExperience, primary: t.isPrimary })),
+        .map((t) => ({ trade: t.trade, typedAs: t.typedAs ?? null, years: t.yearsExperience, primary: t.isPrimary })),
       languages: s.languages.filter((l) => l.speaks).map((l) => l.language),
-      salary: { minPaise: s.minSalary, maxPaise: s.maxSalary, period: s.salaryPeriod ?? 'monthly' },
+      salary: { minPaise: s.minSalary, maxPaise: s.maxSalary, period: s.salaryPeriod ?? 'monthly', warning: payWarning(s.minSalary, s.maxSalary, s.salaryPeriod) },
       locality: s.locality,
       travelDistanceKm: s.travelDistanceKm,
       shiftPreference: s.shiftPreference,
@@ -1640,7 +1679,7 @@ export class CallWorkService {
       after: { last4: tenDigits(task.phone).slice(-4), screen: 'incoming_call_card' },
       reason: 'Caller number shown to the agent the call was handed to (owner decision, 17 Dec 2026)',
     });
-    if (!caller) return { ...base, caller: null };
+    if (!caller || caller.banned) return { ...base, caller: null, known: false };
     const ctx = await this.context();
     const lastCall = await this.prisma.callRecord.findFirst({
       where: { subjectType: caller.type, subjectId: caller.id, OR: [{ answered: true }, { agentOutcome: { not: null } }] },

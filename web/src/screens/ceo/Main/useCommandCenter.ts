@@ -58,6 +58,15 @@ export interface CcInsights {
   activity: { id: string; at: string; actor: string | null; action: string; entityType: string; entityCode: string }[];
   pricing: { activationFeePaise: number; guaranteeDays: number; placementFeePercent: number; gstPercent: number; replacementWindowDays: number; replacementSearchDays: number; referralPayoutPaise: number; firstHireFeePaise?: number; firstHireRefundDays?: number; noBypassMonths?: number; noBypassPercent?: number; effectiveFrom: string };
 }
+export interface CcMatching {
+  openVacancies: number;
+  sameWork: { none: number; oneOrTwo: number; threeOrMore: number };
+  withRelated: { none: number; oneOrTwo: number; threeOrMore: number };
+  stuck: { ownerNotConfirmed: { vacancies: number; oldestDays: number }; businessCheckOrPayment: { vacancies: number; oldestDays: number } };
+  peopleWithoutVacancy: { trade: string; people: number }[];
+  recruitFor: { trade: string; openings: number; people: number }[];
+  askToRaise: { businesses: number; gapFromPaise: number | null; gapToPaise: number | null };
+}
 export interface GuaranteeBucket {
   receivedPaise: number;
   couldGoBackPaise: number;
@@ -88,6 +97,7 @@ export const commandCenterKeys = {
   guarantee: (p: Period) => ['payments', 'money-under-guarantee', p.from, p.to] as const,
   firstInterview: ['growth', 'days-to-first-interview'] as const,
   health: ['system', 'status'] as const,
+  matching: ['matches', 'overview'] as const,
 };
 
 /**
@@ -108,5 +118,6 @@ export function useCommandCenter(period: Period) {
   // N2 (confirmed 11 Nov): paid job seekers with no interview 10+ days after paying.
   const firstInterview = useQuery({ queryKey: commandCenterKeys.firstInterview, queryFn: () => api.get<DaysToFirstInterview>('/growth/days-to-first-interview/summary') });
   const health = useQuery({ queryKey: commandCenterKeys.health, queryFn: () => api.get<SystemHealth>('/system/status/details') });
-  return { money, pipeline, verticals, insights, guarantee, firstInterview, health };
+  const matching = useQuery({ queryKey: commandCenterKeys.matching, queryFn: () => api.get<CcMatching>('/matches/overview') });
+  return { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching };
 }

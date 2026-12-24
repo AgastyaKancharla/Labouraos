@@ -4,6 +4,8 @@ import { Card } from '../../../components/Card';
 import { StatusPill } from '../../../components/Badge';
 import { api } from '../../../lib/api/client';
 import { useScreenPath } from '../../../portals/PortalContext';
+import '../../call-agent/CA-Matches/matches.css';
+import { FitLine, Grouped, type Fit, type MatchGroup } from '../../call-agent/CA-Matches/fitBits';
 
 interface Match {
   jobSeekerId: string;
@@ -19,7 +21,8 @@ interface Shortlist {
 /**
  * C-Vacancy "Best matches now": the matching engine's current top candidates
  * for this vacancy (GET /vacancies/:id/shortlist — the same rules agents use),
- * with why they match and whether they were already shown.
+ * with why they match and whether they were already shown. Below it (owner, 22 Dec 2026), the people the engine
+ * leaves out but staff can ask: unpaid, related work, or something short (the Matches tab's answer).
  */
 export function BestMatchesCard({ vacancyId, shownIds }: { vacancyId: string; shownIds: string[] }) {
   const to = useScreenPath();
@@ -80,6 +83,45 @@ export function BestMatchesCard({ vacancyId, shownIds }: { vacancyId: string; sh
           </tbody>
         </table>
       </div>
+      <AskFirst vacancyId={vacancyId} />
     </Card>
+  );
+}
+
+interface Person {
+  id: string;
+  code: string;
+  firstName: string;
+  age: number | null;
+  trade: string | null;
+  paid: boolean;
+  fit: Fit;
+  group?: MatchGroup;
+}
+
+function AskFirst({ vacancyId }: { vacancyId: string }) {
+  const to = useScreenPath();
+  const q = useQuery({ queryKey: ['matches', 'vacancy', vacancyId, false], queryFn: () => api.get<{ people: Person[] }>(`/matches/vacancies/${vacancyId}/job-seekers`) });
+  // Those ready (paid, same work, nothing to ask) are the engine's table above.
+  const people = (q.data?.people ?? []).filter((p) => p.group && p.group !== 'ready');
+  if (!people.length) return null;
+  return (
+    <div className="mt-pairs">
+      <p className="ceo-sub">Not in the automatic matches. Ask first.</p>
+      <Grouped people={people}>
+        {(p) => (
+          <div className="mt-pair" data-testid="ask-first-person">
+            <div className="mt-pair__main">
+              <Link to={to('C-JobSeeker', { id: p.code })}>
+                <b>{p.firstName}</b>
+              </Link>
+              {p.age !== null ? ` ${p.age} yrs old · ` : ' '}{p.trade ?? '—'}{' '}
+              <span className={`mt-pill ${p.paid ? 'mt-good' : 'mt-warn'}`}>{p.paid ? 'Paid' : 'Not paid yet'}</span>
+              <FitLine fit={p.fit} />
+            </div>
+          </div>
+        )}
+      </Grouped>
+    </div>
   );
 }

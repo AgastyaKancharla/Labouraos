@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
+import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { outcomeKeys } from '../../shared/ContactOutcome/api';
 import { readSkipped, useCallNext, usePlaceCall, type CallNextResult, type PlaceCallInput } from './api';
 
 /** 409 OUTCOME_REQUIRED: the id of the answered call that still needs its outcome (owner, 21 Dec 2026). */
@@ -22,6 +25,7 @@ export function useCallActions() {
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
+  const qc = useQueryClient();
   const place = usePlaceCall();
   const next = useCallNext();
 
@@ -30,12 +34,29 @@ export function useCallActions() {
 
   const call = (input: PlaceCallInput, back?: string) =>
     place.mutate(input, {
-      onSuccess: (res) => openCall(res.callRecordId, back),
+      onSuccess: (res) => {
+        outcomeGateStore.rememberIntent(null);
+        openCall(res.callRecordId, back);
+      },
       onError: (err) => {
-        // 21 Dec 2026: the last answered call has no outcome yet: show its outcome box.
+        // 21 Dec 2026: the last answered call has no outcome yet. With the outcome gate on, remember whom the agent tried to call
+        // (the gate offers "Now call <name>" after the save, a button the agent presses) and let the gate open on this page.
+        // With the gate off, show the old call's outcome box as before.
         const owed = outcomeOwedBy(err);
         if (owed) {
           toast.error(err instanceof ApiError ? err.message : '');
+          if (outcomeGateStore.get().active) {
+            outcomeGateStore.rememberIntent({
+              subjectType: input.subjectType,
+              subjectId: input.subjectId,
+              purpose: input.purpose,
+              relatedType: input.relatedType,
+              relatedId: input.relatedId,
+              extraNumberId: input.extraNumberId,
+            });
+            void qc.invalidateQueries({ queryKey: outcomeKeys.pending });
+            return;
+          }
           openCall(owed);
           return;
         }
@@ -63,7 +84,8 @@ export function useCallActions() {
         }
         if (res.outcomeRequiredCallId) {
           toast.error(res.message ?? '');
-          openCall(res.outcomeRequiredCallId);
+          if (outcomeGateStore.get().active) void qc.invalidateQueries({ queryKey: outcomeKeys.pending });
+          else openCall(res.outcomeRequiredCallId);
           return;
         }
         if (res.blocked === 'call_refused' && res.item) {

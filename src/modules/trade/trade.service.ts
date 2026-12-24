@@ -18,6 +18,7 @@ import {
   MinimumWagePolicy,
   MinimumWageZone,
 } from './minimum-wage';
+import { loadTradeResolver } from './related-trades';
 
 type GuaranteeFloorChange = {
   id: string;
@@ -65,6 +66,10 @@ const MAX_ALSO_CALLED = 12;
 
 export function normalizeTradeName(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
+}
+
+export function tradeAliasKey(value: string): string {
+  return normalizeTradeName(value).toLocaleLowerCase('en-IN');
 }
 
 export function tradeNameKey(value: string): string {
@@ -270,6 +275,72 @@ export class TradeService {
     return updated;
   }
 
+  /**
+   * Owner, 23 Dec 2026: merge a duplicate trade ("Security") into the one kept ("Security guard"). The kept name stays;
+   * the old name and its other names become search names on it; every job seeker and vacancy moves over (the person's own
+   * words stay beside the trade); the old trade is switched off (never deleted). Nothing is changed for a person who
+   * already has both: that row is just dropped when it holds no more than the kept one.
+   */
+  async mergeTrades(fromId: string, intoId: string, actorId: string) {
+    if (fromId === intoId) throw new BadRequestException('Pick two different trades');
+    const [from, into] = await Promise.all([
+      this.prisma.trade.findUnique({ where: { id: fromId } }),
+      this.prisma.trade.findUnique({ where: { id: intoId } }),
+    ]);
+    if (!from) throw new NotFoundException(`Trade '${fromId}' not found`);
+    if (!into || !into.active) throw new NotFoundException(`Active trade '${intoId}' not found`);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.jobSeekerTrade.findMany({ where: { trade: { equals: from.name, mode: 'insensitive' } } });
+      let moved = 0;
+      for (const row of rows) {
+        const twin = await tx.jobSeekerTrade.findFirst({
+          where: { jobSeekerId: row.jobSeekerId, trade: { equals: into.name, mode: 'insensitive' } },
+        });
+        if (twin) {
+          await tx.jobSeekerTrade.update({
+            where: { id: twin.id },
+            data: {
+              yearsExperience: Math.max(twin.yearsExperience, row.yearsExperience),
+              isPrimary: twin.isPrimary || row.isPrimary,
+              typedAs: twin.typedAs ?? row.typedAs ?? from.name,
+            },
+          });
+          await tx.jobSeekerTrade.delete({ where: { id: row.id } });
+        } else {
+          await tx.jobSeekerTrade.update({
+            where: { id: row.id },
+            data: { trade: into.name, typedAs: row.typedAs ?? from.name },
+          });
+        }
+        moved += 1;
+      }
+      const vacancies = await tx.vacancy.updateMany({
+        where: { tradeSkill: { equals: from.name, mode: 'insensitive' } },
+        data: { tradeSkill: into.name },
+      });
+      const names = [...new Set([...into.alsoCalled, tradeAliasKey(from.name), ...from.alsoCalled.map(tradeAliasKey)])]
+        .filter((n) => n && n !== tradeAliasKey(into.name))
+        .slice(0, MAX_ALSO_CALLED * 2);
+      const kept = await tx.trade.update({ where: { id: into.id }, data: { alsoCalled: names } });
+      await tx.trade.update({ where: { id: from.id }, data: { active: false } });
+      const floorChanges = await this.recalculatePrimaryFloors(tx, kept.name, kept.salaryMaxPaise);
+      return { kept, moved, vacancies: vacancies.count, floorChanges };
+    });
+    await this.auditTradeFloorChanges(actorId, result.floorChanges);
+    await this.auditService.log({
+      actorId,
+      action: 'trade.merged',
+      entityType: 'trade',
+      entityCode: into.id,
+      before: { mergedFrom: from.name, alsoCalled: into.alsoCalled },
+      after: { keptName: into.name, alsoCalled: result.kept.alsoCalled, jobSeekerRowsMoved: result.moved, vacanciesMoved: result.vacancies },
+      changedFields: ['alsoCalled', 'jobSeekerTrades', 'vacancies', 'active'],
+      reason: `Merged '${from.name}' into '${into.name}'`,
+      city: 'Bengaluru',
+    });
+    return { kept: result.kept, jobSeekerRowsMoved: result.moved, vacanciesMoved: result.vacancies };
+  }
+
   async deactivate(id: string, actorId: string) {
     return this.updateTrade(id, { active: false }, actorId);
   }
@@ -293,7 +364,7 @@ export class TradeService {
     const result = await this.prisma.$transaction(async (tx) => {
       const seekerTrades = await tx.jobSeekerTrade.updateMany({
         where: { trade: { equals: suggestion.typedName, mode: 'insensitive' } },
-        data: { trade: trade.name },
+        data: { trade: trade.name, typedAs: suggestion.typedName },
       });
       const vacancies = await tx.vacancy.updateMany({
         where: { tradeSkill: { equals: suggestion.typedName, mode: 'insensitive' } },
@@ -353,6 +424,13 @@ export class TradeService {
     const normalizedName = normalizeTradeName(typedName);
     if (!normalizedName) return;
     const nameKey = tradeNameKey(normalizedName);
+    // Owner, 22 Dec 2026: another name for a listed trade ("security", "Account") is that trade. The record just saved
+    // takes the listed name, so no second trade is made.
+    const meant = (await loadTradeResolver(tx)).resolve(normalizedName);
+    if (tradeNameKey(meant) !== nameKey) {
+      await this.useListedName(tx, normalizedName, meant, typedByStaffId ?? 'system', subjectType, subjectId);
+      return;
+    }
     const listed = await tx.trade.findUnique({ where: { nameKey } });
     if (listed?.active) return;
 
@@ -381,6 +459,35 @@ export class TradeService {
       create: { tradeSuggestionId: suggestion.id, subjectType, subjectId },
       update: {},
     });
+  }
+
+  private async useListedName(
+    tx: Prisma.TransactionClient,
+    typedName: string,
+    listedName: string,
+    actorId: string,
+    subjectType: 'job_seeker' | 'vacancy',
+    subjectId: string,
+  ): Promise<void> {
+    if (subjectType === 'vacancy') {
+      const where = { id: subjectId, tradeSkill: { equals: typedName, mode: 'insensitive' as const } };
+      // The words typed are kept as the job title (when it has none), so everyone still reads "Sales Associate".
+      await tx.vacancy.updateMany({ where: { ...where, OR: [{ roleTitle: null }, { roleTitle: '' }] }, data: { roleTitle: typedName } });
+      await tx.vacancy.updateMany({ where, data: { tradeSkill: listedName } });
+      return;
+    }
+    // He already has the listed trade too: keep both rows (one trade per name), matching treats them as one.
+    const already = await tx.jobSeekerTrade.findFirst({
+      where: { jobSeekerId: subjectId, trade: { equals: listedName, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (already) return;
+    await tx.jobSeekerTrade.updateMany({
+      where: { jobSeekerId: subjectId, trade: { equals: typedName, mode: 'insensitive' } },
+      data: { trade: listedName, typedAs: typedName },
+    });
+    const trade = await tx.trade.findUnique({ where: { nameKey: tradeNameKey(listedName) } });
+    if (trade) await this.auditTradeFloorChanges(actorId, await this.recalculatePrimaryFloors(tx, trade.name, trade.salaryMaxPaise, subjectId));
   }
 
   /** The monthly range a form gives a new trade, or null when the form has no salary. */
@@ -456,10 +563,12 @@ export class TradeService {
     tx: Prisma.TransactionClient,
     tradeName: string,
     salaryMaxPaise: number | null,
+    onlySeekerId?: string,
   ): Promise<GuaranteeFloorChange[]> {
     const policy = await this.pricingService.current();
     const seekers = await tx.jobSeeker.findMany({
       where: {
+        ...(onlySeekerId ? { id: onlySeekerId } : {}),
         paymentReceivedAt: null,
         trades: { some: { trade: { equals: tradeName, mode: 'insensitive' }, isPrimary: true } },
       },

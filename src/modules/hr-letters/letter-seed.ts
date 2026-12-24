@@ -60,13 +60,13 @@ Thank you for the time you gave us during the selection process. We are pleased 
 
 **Place of work.** Your place of work is {{place_of_work}}. Laboura may change the place of work within Bengaluru with reasonable notice.
 
-**Date of joining.** {{joining_date}}, 9:30 am, at the office. If you cannot join on this date, tell us in writing before it.
+**Date of joining.** {{joining_date}}, 9:30 AM, at the office. If you cannot join on this date, tell us in writing before it.
 
 **Training and probation.** Your first 1 to 2 days are training. Your first 1 month is a probation period, after which you move automatically to confirmed employment — Laboura does not hold a review and does not send a confirmation letter. You continue in employment unless Laboura ends it, under the notice terms explained in your appointment letter.
 
 **Pay.** Your monthly pay is in Annexure A. During probation you are paid the probation pay shown there; from the end of probation you are paid the confirmed pay shown there. The probation pay is not paid up later. Incentives, where they apply, follow the written incentive plan given to you on joining and are not guaranteed. Deductions are only those required by law or agreed with you in writing.
 
-**Working hours and leave.** About 9:30 am to 7:00 pm, six days a week, with Sunday as the weekly off, and leave as set out in your appointment letter and the leave policy.
+**Working hours and leave.** About 9:30 AM to 7:00 PM, six days a week, with Sunday as the weekly off, and leave as set out in your appointment letter and the leave policy.
 
 **Notice.** After you join, you or Laboura may end the employment by giving {{notice_days}} days' written notice, or pay in place of notice, as your appointment letter explains.
 
@@ -114,7 +114,7 @@ Further to our offer dated {{offer_date}}, Laboura Private Limited ("Laboura") a
 
 **5. Deductions.** Only deductions required by law (such as income tax, and provident fund, ESI and professional tax where they apply to you) and amounts you agree to in writing.
 
-**6. Hours.** 9:30 am to 7:00 pm, six days a week, with Sunday as the weekly off. Call agents work the shift on the roster. Time is recorded by the Laboura app. Late arrival and short working time are handled under the attendance policy.
+**6. Hours.** 9:30 AM to 7:00 PM, six days a week, with Sunday as the weekly off. Call agents work the shift on the roster. Time is recorded by the Laboura app. Late arrival and short working time are handled under the attendance policy.
 
 **7. Leave and holidays.** As per the leave policy: 1 casual leave and 1 emergency leave a month, public holidays as published, and any leave the law requires. Unapproved absence is treated under the attendance policy.
 

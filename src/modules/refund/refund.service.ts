@@ -1,4 +1,5 @@
 import { LIVE_REFUND_STATUSES, isCurrentGuaranteeRefund } from '../../common/money/current-guarantee-refund';
+import { paidInTotalPaise } from '../../common/money/two-part-fee';
 import { ChainRefund, chainRefundsByRoot } from '../placement/chain-refund';
 import { claimPausedMs, claimRefundPause } from '../placement/claim-clock';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -98,7 +99,7 @@ export class RefundService {
           (!p.status || ['completed', 'succeeded'].includes(p.status)) &&
           !candidatePaymentMap.has(p.jobSeekerId)
         ) {
-          candidatePaymentMap.set(p.jobSeekerId, p.amount);
+          candidatePaymentMap.set(p.jobSeekerId, paidInTotalPaise(p, candidatePayments));
           latestPaidId.set(p.jobSeekerId, p.id);
         }
       }

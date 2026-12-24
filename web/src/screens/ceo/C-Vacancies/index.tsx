@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { formatDays } from '../../../lib/format/date';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, HBar, Kv, OpenLink, PagedTable, SearchField, SelectFilter, facetOptions, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
 import { VacancyTabs } from '../../call-agent/CA-Vacancies/VacancyTabs';
+import { contactSpans } from '../_kit/ContactLines';
+import { lastCallLine, lastChatLine, type LastContact } from '../../../lib/lastContact';
 import { LocationLine, PanelFacts, type RecordCardSpec } from '../../../components/RecordCards';
 
 /** CEO Vacancies list — design C-Vacancies.dc.html. */
@@ -36,6 +39,8 @@ interface Row {
   shown: number;
   interviews: number;
   status: string;
+  /** Standard row (23 Dec 2026): the business's last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 interface Extra {
   whyOpen: { shortTrades: string[]; slowOwners: string[]; slowOwnerCount: number };
@@ -145,12 +150,16 @@ export default function VacanciesList() {
       location: <LocationLine area={r.area ?? r.business.locality} />,
       status: { tone: st.tone, label: st.label },
       tags: r.belowLegalMinimum ? <StatusPill tone="warn">{r.ownerToldMinimumWage ? 'Below legal min · owner told' : 'Below legal min'}</StatusPill> : undefined,
-      lines: [<span key="s">{salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month</span>, <span key="f" className="ceo-cell-sub">{funnel(r)}</span>],
+      lines: [<span key="s">{salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month</span>, <span key="f" className="ceo-cell-sub">{funnel(r)}</span>, ...contactSpans(r.lastContact)],
+      // Outside the card's own click area: the business page (the person to call about this vacancy).
+      action: <Link className="btn bs" to={to('PP-Business', { id: r.business.id })} data-testid="vacancy-business-link">{r.business.name} →</Link>,
       panelTitle: `${r.role} · ${r.code}`,
       panel: (
         <PanelFacts
           rows={[
             ['Business', r.business.name],
+            ['Business last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
+            ['Business last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Positions', `${r.filled ?? 0} of ${r.headcount} filled`],
             ['Salary', `${salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month`],
             ['Open for', r.openDays === 1 ? '1 day' : `${r.openDays} days`],
@@ -166,7 +175,7 @@ export default function VacanciesList() {
 
   return (
     <div className="lb-page">
-      <TopBar back={homeBack(link)} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
+      <TopBar back={homeBack(link)} actions={link('CA09-AddVacancy') ? <ButtonLink to={link('CA09-AddVacancy')!} variant="primary">+ Add vacancy</ButtonLink> : undefined} title="Vacancies" subtitle="Every job, how long it has been open and how close it is to being filled." />
       <VacancyTabs />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="vacancies" />}
       <StatGrid>
