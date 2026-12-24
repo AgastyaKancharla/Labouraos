@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams, type V2Route } from '../nav';
 import { useV2 } from '../store';
-import { Btn, C, Card, Col, Grid, Header, Icon, Input, Row, Screen, Tile, Toggle, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Card, Col, Grid, Header, Icon, Input, Row, Screen, Tile, Toggle, Txt, ic, soon, tileFg } from '../ui';
 
 type Role = 'job' | 'biz' | 'ref';
 
@@ -201,7 +201,7 @@ export default function S2Login() {
           {returning ? (
             <>
               <Btn label="Log in" to="J2Home" testID="s2-log-in" />
-              <Btn label="Use fingerprint" variant="line" d={FINGERPRINT} />
+              <Btn label="Use fingerprint" variant="line" d={FINGERPRINT} onPress={soon} testID="s2-fingerprint" />
               <Txt v="link" center onPress={() => nav.open('X2Help')} testID="s2-forgot" style={styles.link}>
                 Forgot PIN? Get help
               </Txt>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Avatar, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 /** Design "B3People": the People tab of a business (filters, top salary, sort, people cards, empty state). */
 
@@ -79,11 +79,11 @@ export default function B3People() {
       testID="b3-people"
       header={
         <Header title="People for you" sub="Verified, near JP Nagar 8th Phase">
-          <View style={st.search}>
+          <Pressable onPress={soon} accessibilityRole="button" style={st.search} testID="b3-change">
             <Icon d={ic.search} size={18} color="#5B6B8C" sw={2} />
             <Txt v="small" muted style={{ flex: 1 }}>Cook · for your vacancy</Txt>
             <Pill tone="blue">Change</Pill>
-          </View>
+          </Pressable>
         </Header>
       }
       tabs={<Tabs kind="biz" active="people" />}

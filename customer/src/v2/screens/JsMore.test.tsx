@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert, Linking, Text } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
+import { V2Provider, useV2 } from '../store';
 import J6Interview from './J6Interview';
 import J7MyJobs from './J7MyJobs';
 import J8Me from './J8Me';
@@ -11,12 +13,33 @@ import X3Delete from './X3Delete';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
+/** Shows what the sample store remembers, so a test can read it. */
+function StoreProbe() {
+  const { s } = useV2();
+  return <Text>{`store: ${s.jsPaid ? 'paid' : 'not paid'}, ${s.jsUsed} used`}</Text>;
+}
+
+/** Catches the "Not in this sample yet" notice, so a test can see that a button answered. */
+const catchNotice = () => jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+/** Catches a link handed to the phone (dialler, mail app), so nothing is really opened. */
+const catchOpenURL = () => jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
 describe('v2 job seeker app, part 2, and shared screens', () => {
+  let notice: ReturnType<typeof catchNotice>;
+  let openURL: ReturnType<typeof catchOpenURL>;
+
   beforeEach(() => {
     searchParams.current = {};
     router.push.mockClear();
     router.replace.mockClear();
     router.back.mockClear();
+    notice = catchNotice();
+    openURL = catchOpenURL();
+  });
+
+  afterEach(() => {
+    notice.mockRestore();
+    openURL.mockRestore();
   });
 
   // ---------------------------------------------------------------- J6Interview
@@ -55,6 +78,14 @@ describe('v2 job seeker app, part 2, and shared screens', () => {
     expect(screen.getByText('I joined')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j6-joined'));
     expect(screen.getByText('Joined · thank you!')).toBeTruthy();
+  });
+
+  it('interview day: Call Laboura opens Help, Directions is not in this sample yet', async () => {
+    await render(<J6Interview />);
+    await fireEvent.press(screen.getByTestId('j6-call'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
+    await fireEvent.press(screen.getByTestId('j6-directions'));
+    expect(notice).toHaveBeenCalledTimes(1);
   });
 
   // ---------------------------------------------------------------- J7MyJobs
@@ -105,6 +136,28 @@ describe('v2 job seeker app, part 2, and shared screens', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/X3Delete');
   });
 
+  it('me: Log out forgets the sample state and opens the first screen', async () => {
+    await render(
+      <V2Provider start={{ jsVerified: true, jsPaid: true, jsUsed: 2 }}>
+        <J8Me />
+        <StoreProbe />
+      </V2Provider>,
+    );
+    expect(screen.getByText('store: paid, 2 used')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j8-logout'));
+    expect(screen.getByText('store: not paid, 0 used')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/v2/S1Welcome');
+  });
+
+  it('me: a row that cannot work yet says so', async () => {
+    await render(<J8Me />);
+    await fireEvent.press(screen.getByText('Change PIN'));
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice.mock.calls[0][0]).toBe('Not in this sample yet');
+    await fireEvent.press(screen.getByTestId('j8-receipt'));
+    expect(notice).toHaveBeenCalledTimes(2);
+  });
+
   // ---------------------------------------------------------------- Q3InterviewIssues
 
   it('interview problems: the safety button case', async () => {
@@ -124,6 +177,19 @@ describe('v2 job seeker app, part 2, and shared screens', () => {
     searchParams.current = { issue: 'Closed on arrival' };
     await render(<Q3InterviewIssues />);
     expect(screen.getByText('You reached, but nobody is there')).toBeTruthy();
+  });
+
+  it("interview problems: Call 112 opens the phone's dialler", async () => {
+    await render(<Q3InterviewIssues />);
+    await fireEvent.press(screen.getByTestId('q3-call-112'));
+    expect(openURL).toHaveBeenCalledWith('tel:112');
+  });
+
+  it('interview problems: Call Laboura to reach the business opens Help', async () => {
+    searchParams.current = { issue: 'Closed on arrival' };
+    await render(<Q3InterviewIssues />);
+    await fireEvent.press(screen.getByTestId('q3-call-laboura'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
   });
 
   // ---------------------------------------------------------------- Q4Appeal
@@ -189,6 +255,17 @@ describe('v2 job seeker app, part 2, and shared screens', () => {
     expect(screen.getByText("We'll call you back")).toBeTruthy();
   });
 
+  it('help: Call and Email open the phone and the mail app, Chat is not in this sample yet', async () => {
+    await render(<X2Help />);
+    await fireEvent.press(screen.getByTestId('x2-call'));
+    expect(openURL).toHaveBeenCalledWith('tel:08048318000');
+    await fireEvent.press(screen.getByTestId('x2-email'));
+    expect(openURL).toHaveBeenCalledWith('mailto:hello@laboura.com');
+    expect(notice).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('x2-chat'));
+    expect(notice).toHaveBeenCalledTimes(1);
+  });
+
   // ---------------------------------------------------------------- X3Delete
 
   it('delete account: the first step says what happens', async () => {
@@ -223,5 +300,35 @@ describe('v2 job seeker app, part 2, and shared screens', () => {
     searchParams.current = { who: 'Referral partner' };
     await render(<X3Delete />);
     expect(screen.getByText('You have ₹150 waiting. Get paid first, we cannot pay a deleted account.')).toBeTruthy();
+  });
+
+  it('delete account: Keep my account opens the Me screen of a job seeker', async () => {
+    await render(<X3Delete />);
+    await fireEvent.press(screen.getByTestId('x3-keep'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J8Me');
+  });
+
+  it('delete account: Keep my account opens the Account screen of a business', async () => {
+    searchParams.current = { who: 'Business' };
+    await render(<X3Delete />);
+    await fireEvent.press(screen.getByTestId('x3-keep'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B7Account');
+  });
+
+  it('delete account: Keep my account opens the Me screen of a referral partner', async () => {
+    searchParams.current = { who: 'Referral partner' };
+    await render(<X3Delete />);
+    await fireEvent.press(screen.getByTestId('x3-keep'));
+    expect(router.push).toHaveBeenCalledWith('/v2/R6Me');
+  });
+
+  it('delete account: the last step has no back button', async () => {
+    await render(<X3Delete />);
+    expect(screen.getByLabelText('Back')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('x3-continue'));
+    await fireEvent.press(screen.getByTestId('x3-tick'));
+    await fireEvent.press(screen.getByTestId('x3-delete'));
+    expect(screen.getByText('Your account is deleted')).toBeTruthy();
+    expect(screen.queryByLabelText('Back')).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNav } from '../nav';
-import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Stepper, Tabs, Tile, Toggle, Txt, ic, tileFg, type Tone } from '../ui';
+import { useV2 } from '../store';
+import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Stepper, Tabs, Tile, Toggle, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 /** What the six jobs near him pay (sample data of the design). */
 const NEAR_PAY = [18000, 20000, 16000, 22000, 15000, 14000] as const;
@@ -34,7 +35,7 @@ const TOGGLES: readonly { n: string; s: string }[] = [
   { n: 'Offers and news', s: 'Optional' },
 ];
 
-/** Settings rows that lead nowhere in the design (`href="#"`). */
+/** Settings rows that lead nowhere in the design (`href="#"`): they say "Not in this sample yet". */
 const SETTING_LINKS: readonly { n: string; s: string }[] = [
   { n: 'App language', s: 'English' },
   { n: 'Change PIN', s: 'Last changed 15 Dec' },
@@ -61,6 +62,7 @@ function RowIcon({ tone, d, sw = 2 }: { tone: Tone; d: string; sw?: number }) {
 /** Design artboard J8Me: the Me tab, where every detail can be changed. */
 export default function J8Me() {
   const nav = useNav();
+  const { reset } = useV2();
   const [sal, setSal] = useState(16000);
   const [t, setT] = useState<boolean[]>([true, true, false]);
 
@@ -104,7 +106,7 @@ export default function J8Me() {
       </Card>
       <List>
         {PREFS.map((pref, i) => (
-          <Li key={pref.k} left={<RowIcon tone={pref.tone} d={pref.i} />} right={<Txt v="link">Change</Txt>} last={i === PREFS.length - 1}>
+          <Li key={pref.k} left={<RowIcon tone={pref.tone} d={pref.i} />} right={<Txt v="link">Change</Txt>} onPress={soon} last={i === PREFS.length - 1}>
             <Txt v="tiny" muted>{pref.k}</Txt>
             <Txt v="small" w={700}>{pref.v}</Txt>
           </Li>
@@ -114,7 +116,7 @@ export default function J8Me() {
         You can change everything. Work, area, salary, shift and languages change at once. Name, date of birth and gender must match your ID, so we check your ID again. A new photo needs a new live selfie that matches your ID. Your old details stay until the check passes. We ask your PIN first.
       </Note>
 
-      <Sec title="Payments" link="All" />
+      <Sec title="Payments" link="All" onLink={soon} />
       <List>
         <Li
           left={<RowIcon tone="green" d={ic.check} sw={2.4} />}
@@ -123,12 +125,12 @@ export default function J8Me() {
           right={
             <Col style={{ alignItems: 'flex-end' }}>
               <Txt v="small" w={700}>₹499</Txt>
-              <Txt v="link" size={14}>Receipt</Txt>
+              <Txt v="link" size={14} onPress={soon} testID="j8-receipt">Receipt</Txt>
             </Col>
           }
         />
         <Li left={<RowIcon tone="grey" d={I_REFUND} />} title="Refund, if your 3 jobs do not work out" sub="Your choice: ₹499 back or 3 more jobs · goes to ravi@okaxis" right={<Pill tone="grey">Not due</Pill>} />
-        <Li left={<RowIcon tone="blue" d={I_CARD} />} title="Refund UPI ID" sub="ravi@okaxis · checked" right={<Txt v="link">Change</Txt>} last />
+        <Li left={<RowIcon tone="blue" d={I_CARD} />} title="Refund UPI ID" sub="ravi@okaxis · checked" right={<Txt v="link">Change</Txt>} onPress={soon} last testID="j8-upi" />
       </List>
 
       <Sec title="Settings" />
@@ -137,7 +139,7 @@ export default function J8Me() {
           <Li key={x.n} title={x.n} sub={x.s} right={<Toggle on={t[i] === true} onChange={() => flip(i)} label={x.n} />} />
         ))}
         {SETTING_LINKS.map((x, i) => (
-          <Li key={x.n} title={x.n} sub={x.s} chevron last={i === SETTING_LINKS.length - 1} />
+          <Li key={x.n} title={x.n} sub={x.s} chevron onPress={soon} last={i === SETTING_LINKS.length - 1} />
         ))}
       </List>
 
@@ -152,7 +154,15 @@ export default function J8Me() {
           <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>
         </Li>
       </List>
-      <Btn label="Log out" variant="line" onPress={() => nav.open('S1Welcome')} testID="j8-logout" />
+      <Btn
+        label="Log out"
+        variant="line"
+        onPress={() => {
+          reset();
+          nav.open('S1Welcome');
+        }}
+        testID="j8-logout"
+      />
       <Txt v="tiny" muted center>Laboura · version 2.0</Txt>
     </Screen>
   );

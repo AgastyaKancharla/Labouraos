@@ -6,6 +6,7 @@
  */
 import { Children, type ReactNode } from 'react';
 import {
+  Alert,
   Image,
   Modal,
   Pressable,
@@ -86,6 +87,14 @@ const TONE_FG: Record<Tone, string> = {
   orange: C.orangeText,
   white: C.white,
 };
+
+/**
+ * For a button that is drawn but cannot work yet, because it needs Laboura's server, the camera or
+ * another app: `onPress={soon}` says so plainly, so no button is ever dead.
+ */
+export function soon(): void {
+  Alert.alert('Not in this sample yet', 'This button will work once the app is connected to Laboura.');
+}
 
 // ------------------------------------------------------------------ icons
 

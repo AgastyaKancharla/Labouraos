@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useNav } from '../nav';
 import { useV2 } from '../store';
-import { Between, Btn, C, Card, Col, Grid, Header, Hero, IdCard, Li, List, Pill, Row, Screen, Stat, Tabs, Tile, Txt, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, Grid, Header, Hero, IdCard, Li, List, Note, Pill, Row, Screen, Stat, Tabs, Tile, Txt, type Tone } from '../ui';
 
 const FUNNEL: readonly { v: string; k: string }[] = [
   { v: '5', k: 'referred' },
@@ -34,22 +34,26 @@ export default function R2Home() {
             line1="Auto or cab driver"
             line2="JP Nagar 8th Phase, Bengaluru"
             chips={['RF-00482', '₹150 per joining']}
-            foot={['5 referred', '₹150 waiting', 'Edit ›']}
+            foot={['5 referred', s.refReady ? 'Can be paid' : '₹150 waiting', 'Edit ›']}
             onPress={() => nav.open('R6Me')}
           />
         </Header>
       }
       tabs={<Tabs kind="ref" active="home" />}
     >
-      <Card variant="lift" gap={10} style={{ borderWidth: 2, borderColor: C.green }}>
-        <Row gap={8}>
-          <Pill tone="orange">Do this first</Pill>
-          <Txt v="tiny" muted>Today</Txt>
-        </Row>
-        <Txt v="title">Kiran joined a job. ₹150 is waiting for you.</Txt>
-        <Txt v="small" muted>Laboura confirmed it today. To receive it, finish your ID, selfie and UPI. It takes 3 minutes.</Txt>
-        <Btn label="Get ready to be paid" to="R5Ready" testID="r2-ready" />
-      </Card>
+      {s.refReady ? (
+        <Note tone="ok">You can be paid. ₹150 for Kiran reaches your UPI after approval.</Note>
+      ) : (
+        <Card variant="lift" gap={10} style={{ borderWidth: 2, borderColor: C.green }}>
+          <Row gap={8}>
+            <Pill tone="orange">Do this first</Pill>
+            <Txt v="tiny" muted>Today</Txt>
+          </Row>
+          <Txt v="title">Kiran joined a job. ₹150 is waiting for you.</Txt>
+          <Txt v="small" muted>Laboura confirmed it today. To receive it, finish your ID, selfie and UPI. It takes 3 minutes.</Txt>
+          <Btn label="Get ready to be paid" to="R5Ready" testID="r2-ready" />
+        </Card>
+      )}
 
       <Hero gap={12}>
         <Grid cols={2} gap={8}>

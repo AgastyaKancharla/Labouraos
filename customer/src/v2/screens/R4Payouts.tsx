@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { C, Card, Col, Grid, Header, Icon, Li, List, Note, Screen, Sec, Step, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { C, Card, Col, Grid, Header, Icon, Li, List, Note, Screen, Sec, Step, Tabs, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 const ROWS: readonly { n: string; s: string; st: string; tone: Tone; paid: boolean }[] = [
   { n: 'Kiran joined', s: 'Joined 20 Dec · waiting for approval', st: 'Coming', tone: 'blue', paid: false },
@@ -66,7 +66,7 @@ export default function R4Payouts() {
       <Card variant="soft" gap={6}>
         <Txt v="small" w={700}>Tax</Txt>
         <Txt v="tiny" muted>If your total for the year crosses the income-tax limit, Laboura deducts TDS and asks for your PAN. You get the certificate from us.</Txt>
-        <Txt v="link">Add PAN now (optional)</Txt>
+        <Txt v="link" onPress={soon} testID="r4-pan">Add PAN now (optional)</Txt>
       </Card>
     </Screen>
   );

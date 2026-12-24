@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useNav, useParams } from '../nav';
-import { B, Btn, C, Card, Chip, Col, Grid, Header, Hero, Icon, IdCard, Input, Li, List, Note, NOTE_FG, Row, Screen, Select, Tick, Tile, Txt, type Tone } from '../ui';
+import { B, Btn, C, Card, Chip, Col, Grid, Header, Hero, Icon, IdCard, Input, Li, List, Note, NOTE_FG, Row, Screen, Select, Tick, Tile, Txt, soon, type Tone } from '../ui';
 
 const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and permission', 'Welcome'] as const;
 
@@ -139,7 +139,7 @@ export default function R1Register() {
 
       {step === 2 ? (
         <>
-          <Btn label="Use my location" variant="line" d={LOCATE} />
+          <Btn label="Use my location" variant="line" d={LOCATE} onPress={soon} />
           <Input label="Or type your area" value={area} onChangeText={setArea} testID="r1-area" />
           <Note tone="info">We use your area to show you where people near you need work.</Note>
         </>
@@ -187,7 +187,7 @@ export default function R1Register() {
               <Txt v="tiny" muted>They scan it with their phone camera and your code fills by itself.</Txt>
             </Col>
           </Card>
-          <Btn label="Share on WhatsApp" variant="green" d={BUBBLE} />
+          <Btn label="Share on WhatsApp" variant="green" d={BUBBLE} onPress={soon} />
           <Note tone="warn" style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
             <Txt v="note" color={NOTE_FG.warn}>
               <B>To receive money:</B> add your photo, ID and UPI. Until then your code works for your first 10 people.

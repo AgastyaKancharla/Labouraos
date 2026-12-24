@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { V2Provider, useV2 } from '../store';
@@ -69,6 +69,16 @@ describe('v2 business sign-up (B1Register)', () => {
     expect(screen.getByText('Use my location')).toBeTruthy();
   });
 
+  it('step 2: Use my location says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    searchParams.current = { step: '2' };
+    await render(<B1Register />);
+    await fireEvent.press(screen.getByTestId('b1-locate'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0]?.[0]).toBe('Not in this sample yet');
+    alertSpy.mockRestore();
+  });
+
   it('step 3: who they need, and skip goes to the permission step', async () => {
     searchParams.current = { step: '3' };
     await render(<B1Register />);
@@ -134,6 +144,15 @@ describe('v2 business profile set-up (B8Setup)', () => {
     expect(screen.getByText('Check the owner')).toBeTruthy();
   });
 
+  it('step 2: Send to the owner on WhatsApp says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    searchParams.current = { step: '2' };
+    await render(<B8Setup />);
+    await fireEvent.press(screen.getByTestId('b8-send-owner'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    alertSpy.mockRestore();
+  });
+
   it('step 3: add a vacancy on one page', async () => {
     searchParams.current = { step: '3' };
     await render(<B8Setup />);
@@ -148,6 +167,19 @@ describe('v2 business profile set-up (B8Setup)', () => {
     expect(screen.getByText('4 vacancies · 7 people')).toBeTruthy();
     expect(screen.getByText('Send all 4 vacancies')).toBeTruthy();
     expect(screen.getAllByText('Remove').length).toBe(4);
+  });
+
+  it('step 3: the saved vacancy shows the salary, timing and weekly off that were typed', async () => {
+    searchParams.current = { step: '3' };
+    await render(<B8Setup />);
+    await fireEvent.changeText(screen.getByTestId('b8-pay-from'), '14000');
+    await fireEvent.changeText(screen.getByTestId('b8-pay-to'), '₹17,500');
+    await fireEvent.changeText(screen.getByTestId('b8-timing'), '8 am – 5 pm');
+    await fireEvent.changeText(screen.getByTestId('b8-weekly-off'), 'Friday');
+    await fireEvent.press(screen.getByTestId('b8-next'));
+    expect(screen.getByText('₹14,000–17,500')).toBeTruthy();
+    expect(screen.getByText('Full time · Day shift · 8 am – 5 pm')).toBeTruthy();
+    expect(screen.getByText('Friday off')).toBeTruthy();
   });
 
   it('step 4: check all vacancies', async () => {
@@ -166,6 +198,32 @@ describe('v2 business profile set-up (B8Setup)', () => {
     expect(screen.getAllByText('Remove').length).toBe(2);
   });
 
+  it('step 4: with one vacancy for one person the counts read right, and sending it says so', async () => {
+    searchParams.current = { step: '4' };
+    await render(<B8Setup />);
+    await fireEvent.press(screen.getByTestId('b8-remove-0'));
+    await fireEvent.press(screen.getByTestId('b8-remove-1'));
+    expect(screen.getByText('1 vacancy · 1 person')).toBeTruthy();
+    expect(screen.getByText('Send my 1 vacancy')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b8-next'));
+    expect(screen.getByText('Your 1 vacancy is live. Job seekers near you can see them.')).toBeTruthy();
+    expect(screen.getByText('Needs: 1 person')).toBeTruthy();
+  });
+
+  it('step 4: with no vacancy left the send button asks for a vacancy first and does nothing', async () => {
+    searchParams.current = { step: '4' };
+    await render(<B8Setup />);
+    await fireEvent.press(screen.getByTestId('b8-remove-0'));
+    await fireEvent.press(screen.getByTestId('b8-remove-0'));
+    await fireEvent.press(screen.getByTestId('b8-remove-0'));
+    expect(screen.getByText('0 vacancies · 0 people')).toBeTruthy();
+    expect(screen.getByText('Add a vacancy first')).toBeTruthy();
+    expect(screen.queryByText('Remove')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b8-next'));
+    expect(screen.getByText('Add a vacancy first')).toBeTruthy();
+    expect(screen.queryByText('Your business is verified')).toBeNull();
+  });
+
   it('step 4: Edit opens that vacancy, and saving it keeps the list the same length', async () => {
     searchParams.current = { step: '4' };
     await render(<B8Setup />);
@@ -173,6 +231,9 @@ describe('v2 business profile set-up (B8Setup)', () => {
     expect(screen.getByText('Vacancy 3')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('b8-next'));
     expect(screen.getByText('3 vacancies · 6 people')).toBeTruthy();
+    expect(screen.getByText('₹9,000–11,000')).toBeTruthy();
+    expect(screen.getByText('Part time · Night shift · 6 pm – 11 pm')).toBeTruthy();
+    expect(screen.getByText('Monday off')).toBeTruthy();
   });
 
   it('step 5, Verified: the card is verified and the store remembers it', async () => {

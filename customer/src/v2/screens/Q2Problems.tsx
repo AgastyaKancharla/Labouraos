@@ -1,5 +1,5 @@
-import { useParams } from '../nav';
-import { BigIcon, Btn, C, Col, Header, Num, Row, Screen, Txt } from '../ui';
+import { useNav, useParams } from '../nav';
+import { BigIcon, Btn, C, Col, Header, Num, Row, Screen, Txt, soon } from '../ui';
 
 interface Problem {
   title: string;
@@ -95,6 +95,7 @@ const PROBLEMS: Partial<Record<string, Problem>> = {
 /** Sign-up problems: offline, ID mismatch, selfie rejected, under 18, duplicate account, account stopped. */
 export default function Q2Problems() {
   const p = useParams();
+  const nav = useNav();
   const d = PROBLEMS[p.problem ?? 'No network'] ?? NO_NETWORK;
 
   return (
@@ -116,7 +117,7 @@ export default function Q2Problems() {
           </Txt>
         </Row>
       ))}
-      {d.main ? <Btn label={d.main} testID="q2-main" /> : null}
+      {d.main ? <Btn label={d.main} onPress={d.main === 'Appeal' ? () => nav.go('Q4Appeal') : soon} testID="q2-main" /> : null}
       <Btn label={d.second} variant="line" to="X2Help" testID="q2-second" />
     </Screen>
   );

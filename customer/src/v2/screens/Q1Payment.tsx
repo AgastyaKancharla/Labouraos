@@ -96,7 +96,7 @@ export default function Q1Payment() {
               GST invoice LB-R-2612-00123 sent on WhatsApp.
             </Txt>
           </Col>
-          <Btn label="Back to the job" to={backTo} testID="q1-back" />
+          <Btn label={biz ? 'Back to the person' : 'Back to the job'} to={backTo} testID="q1-back" />
         </>
       ) : null}
 

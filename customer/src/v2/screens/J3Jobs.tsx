@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav } from '../nav';
-import { B, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { B, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 interface Job {
   role: string;
@@ -147,7 +147,7 @@ export default function J3Jobs() {
             {"New jobs come in every day. We'll WhatsApp you the moment one fits."}
           </Txt>
           <Btn label="Lower salary to see more jobs" onPress={applyNudge} testID="j3-lower" />
-          <Btn variant="line" label="Tell me on WhatsApp" />
+          <Btn variant="line" label="Tell me on WhatsApp" onPress={soon} testID="j3-whatsapp" />
         </Card>
       ) : null}
 
@@ -167,9 +167,9 @@ export default function J3Jobs() {
                   {j.posted}
                 </Txt>
               </Row>
-              <View accessible accessibilityLabel="Save job">
+              <Pressable onPress={soon} accessibilityRole="button" accessibilityLabel="Save job" hitSlop={10}>
                 <Icon d={BOOKMARK} size={22} color={C.blue} sw={2} fill={j.save} />
-              </View>
+              </Pressable>
             </Between>
             <Between align="flex-end">
               <Col grow gap={4}>
@@ -197,7 +197,7 @@ export default function J3Jobs() {
           </Between>
           <Between style={{ paddingVertical: 9, paddingHorizontal: 14 }}>
             <Txt v="tiny" w={700} color={C.greenText} style={{ flex: 1 }}>{`✓ Verified business · ${j.why}`}</Txt>
-            <Txt v="link">See job ›</Txt>
+            <Txt v="link" onPress={openJob}>See job ›</Txt>
           </Between>
         </Card>
       ))}
@@ -231,7 +231,7 @@ export default function J3Jobs() {
           </Between>
         </Card>
       ))}
-      <Btn variant="line" size="sm" label="Add Whitefield or Mysuru to my places" />
+      <Btn variant="line" size="sm" label="Add Whitefield or Mysuru to my places" onPress={soon} testID="j3-add-places" />
       <Txt v="note" center>
         You see the shop name and address after you both say yes and Laboura fixes the interview.
       </Txt>

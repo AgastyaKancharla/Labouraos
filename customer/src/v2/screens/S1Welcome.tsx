@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
+import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic, soon } from '../ui';
 
 /** The languages of the first screen: its own name, then the English name. */
 const LANGS: readonly { n: string; en: string }[] = [
@@ -100,13 +100,13 @@ export default function S1Welcome() {
               {'Verified workers.\nReal jobs nearby.'}
             </Text>
             <Text style={styles.leadBig}>For businesses that need staff, and for people who want work.</Text>
-            <View style={styles.video}>
+            <Pressable onPress={soon} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
               </View>
               <Text style={styles.videoT}>How Laboura works · 30 sec</Text>
               <Text style={styles.videoS}>{`In ${lang}`}</Text>
-            </View>
+            </Pressable>
             <Col gap={8} style={styles.promises}>
               {PROMISES.map((pr) => (
                 <Row key={pr.t} gap={12} style={styles.promise}>
@@ -151,7 +151,7 @@ export default function S1Welcome() {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: C.blueDark },
   fill: { flex: 1 },
-  page: { flexGrow: 1, paddingTop: 52, paddingHorizontal: 22, paddingBottom: 26 },
+  page: { flexGrow: 1, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 26 },
   brand: { fontFamily: fonts.display800, fontSize: 30, color: C.white },
   stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
   spacer: { flex: 1, minHeight: 18 },

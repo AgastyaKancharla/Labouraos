@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Btn, C, Card, Header, Icon, Input, Li, List, Note, Screen, Sec, Seg, Tabs, Tile, Txt, tileFg } from '../ui';
+import { Btn, C, Card, Header, Icon, Input, Li, List, Note, Screen, Sec, Seg, Tabs, Tile, Txt, soon, tileFg } from '../ui';
 
 const KINDS = ['A job', 'Staff (business)'] as const;
 
@@ -34,7 +34,7 @@ export default function R3Refer() {
         </View>
         <Txt v="tiny" color={C.white} center style={{ opacity: 0.9 }}>Let them scan this with their phone camera</Txt>
       </Card>
-      <Btn label="Share on WhatsApp" variant="green" />
+      <Btn label="Share on WhatsApp" variant="green" onPress={soon} testID="r3-share" />
 
       <Sec title="Or add their number" />
       <Card gap={10}>
@@ -65,6 +65,8 @@ export default function R3Refer() {
           title="Download a poster with your QR"
           sub="For your shop wall or notice board"
           chevron
+          onPress={soon}
+          testID="r3-poster"
         />
         <Li
           left={

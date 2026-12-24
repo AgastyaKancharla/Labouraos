@@ -64,7 +64,8 @@ export default function J5Requests() {
   };
   const accept = () => {
     setReply('accepted');
-    set({ jsPaid: true });
+    // Saying yes uses one of the 3 jobs (never more than 3), the same as Interested on a job.
+    set({ jsPaid: true, jsUsed: Math.min(3, s.jsUsed + 1) });
   };
   const closeSheet = () => setSheet(false);
   const decline = () => {
@@ -189,7 +190,7 @@ export default function J5Requests() {
                 <Pill tone="grey">Cooking trial</Pill>
               </Row>
               <Btn label="See interview details" to="J6Interview" testID="j5-details" />
-              <Btn variant="green" d={ic.phone} label="Call Laboura" />
+              <Btn variant="green" d={ic.phone} label="Call Laboura" onPress={() => nav.go('X2Help')} testID="j5-call" />
             </Card>
           ) : null}
 

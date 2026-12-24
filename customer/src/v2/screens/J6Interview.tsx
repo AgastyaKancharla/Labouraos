@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useParams } from '../nav';
-import { B, Btn, C, Card, Chip, Col, Glass, Grid, Header, Hero, Icon, Input, Pill, Row, Screen, Sheet, Txt, ic } from '../ui';
+import { useNav, useParams } from '../nav';
+import { B, Btn, C, Card, Chip, Col, Glass, Grid, Header, Hero, Icon, Input, Pill, Row, Screen, Sheet, Txt, ic, soon } from '../ui';
 
 const BRING = ['Aadhaar card', 'Phone, fully charged', 'Clean clothes for the kitchen', 'Your last job’s owner’s number (optional)'] as const;
 const TIMES = ['Mon 21 · 3:00 pm', 'Tue 22 · 11:00 am', 'Tue 22 · 3:00 pm', 'Wed 23 · 11:00 am'] as const;
@@ -11,6 +11,7 @@ const PIN = 'M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.800-7 12-7 12zM12 7.400a2.600
 
 /** Design artboard J6Interview: the interview day (before, checked in, result). */
 export default function J6Interview() {
+  const nav = useNav();
   const p = useParams();
   const [stage, setStage] = useState<string>(p.stage ?? 'Before');
   const [sheet, setSheet] = useState(false);
@@ -106,8 +107,8 @@ export default function J6Interview() {
           <Txt v="h2">[Shop name]</Txt>
           <Txt v="small" muted>[Shop address], 14th Cross, JP Nagar 8th Phase · near [landmark]</Txt>
           <Row gap={8}>
-            <Btn label="Directions" variant="sec2" size="sm" d={ic.pin} flex />
-            <Btn label="Call Laboura" variant="green" size="sm" d={ic.phone} flex />
+            <Btn label="Directions" variant="sec2" size="sm" d={ic.pin} flex onPress={soon} testID="j6-directions" />
+            <Btn label="Call Laboura" variant="green" size="sm" d={ic.phone} flex onPress={() => nav.go('X2Help')} testID="j6-call" />
           </Row>
           <Txt v="tiny" muted>Ask for: Ramesh (owner). Need to reach the shop? Call Laboura and we connect you.</Txt>
         </Col>

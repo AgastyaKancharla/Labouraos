@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { Btn, C, Card, Col, Header, Icon, IdCard, Input, Li, List, Note, Pill, Row, Screen, Tag, Tile, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Card, Col, Header, Icon, IdCard, Input, Li, List, Note, Pill, Row, Screen, Tag, Tile, Txt, ic, soon, tileFg } from '../ui';
 
 const TITLES = ['Get ready to be paid', 'Live selfie', 'Check your ID', 'Your UPI', 'All set'] as const;
 const PCT = [0, 33, 66, 90, 100] as const;
@@ -116,7 +116,7 @@ export default function R5Ready() {
             </View>
           </View>
           <Txt v="note">We keep only the last 4 digits of your Aadhaar number.</Txt>
-          <Txt v="link" center>QR not readable? Use another ID</Txt>
+          <Txt v="link" center onPress={soon} testID="r5-other-id">QR not readable? Use another ID</Txt>
         </>
       ) : null}
 

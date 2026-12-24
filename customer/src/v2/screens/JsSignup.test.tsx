@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { V2Provider, useV2 } from '../store';
 import J1Register from './J1Register';
@@ -113,6 +113,16 @@ describe('v2 job seeker sign-up and ID check', () => {
     expect(screen.getByText('14 cook jobs are waiting for you.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j1-photo'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');
+  });
+
+  it('sign-up: More languages says it is not in this sample yet', async () => {
+    const notice = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    searchParams.current = { step: '8' };
+    await render(<J1Register />);
+    await fireEvent.press(screen.getByTestId('j1-more-languages'));
+    const calls = notice.mock.calls.length;
+    notice.mockRestore();
+    expect(calls).toBe(1);
   });
 
   // ---------------------------------------------------------------- J9Verify

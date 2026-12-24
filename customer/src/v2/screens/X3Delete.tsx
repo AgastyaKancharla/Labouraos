@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useNav, useParams } from '../nav';
-import { BigIcon, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, Note, Screen, Tile, Txt, ic } from '../ui';
+import { useNav, useParams, type V2Route } from '../nav';
+import { BigIcon, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, Note, Screen, Tile, Txt, ic, soon } from '../ui';
 
 type Who = 'Job seeker' | 'Business' | 'Referral partner';
 
@@ -16,6 +16,9 @@ const WARN_LINE: Record<Who, string> = {
   Business: 'You have 2 open vacancies and 1 person in talks. They are closed. If a refund is due, ask for it first. We cannot pay a deleted account.',
   'Referral partner': 'You have ₹150 waiting. Get paid first, we cannot pay a deleted account.',
 };
+
+/** "Keep my account" goes back to the Me screen of that kind of user. */
+const ME_SCREEN: Record<Who, V2Route> = { 'Job seeker': 'J8Me', Business: 'B7Account', 'Referral partner': 'R6Me' };
 
 const REASONS = ['I got a job somewhere else', 'I did not find what I wanted', 'Too many calls or messages', 'I am worried about my details', 'Other'] as const;
 
@@ -41,7 +44,7 @@ export default function X3Delete() {
     step === 0 ? (
       <>
         <Btn label="Continue to delete" variant="danger" onPress={next} testID="x3-continue" />
-        <Btn label="Keep my account" variant="line" to="J8Me" testID="x3-keep" />
+        <Btn label="Keep my account" variant="line" to={ME_SCREEN[who]} testID="x3-keep" />
       </>
     ) : step === 1 ? (
       <>
@@ -57,7 +60,7 @@ export default function X3Delete() {
       testID="x3-delete-screen"
       header={
         <Header
-          back
+          back={step < 2}
           onBack={headerBack}
           kicker={who}
           title="Delete my account"
@@ -84,7 +87,7 @@ export default function X3Delete() {
           <Card variant="dash" gap={8}>
             <Txt v="small" w={700}>Only want a break?</Txt>
             <Txt v="tiny" muted>Pause your profile. Nobody sees you, nothing is deleted, and you can come back any day.</Txt>
-            <Btn label="Pause my profile instead" variant="line" size="sm" />
+            <Btn label="Pause my profile instead" variant="line" size="sm" onPress={soon} testID="x3-pause" />
           </Card>
         </>
       ) : null}

@@ -80,8 +80,9 @@ function money(n: number): string {
 export default function P1Pay() {
   const nav = useNav();
   const p = useParams();
-  const { set } = useV2();
-  const [plan, setPlan] = useState<Plan>('pct');
+  const { s, set } = useV2();
+  // A business starts from the option it picked before (the sample store remembers it).
+  const [plan, setPlan] = useState<Plan>(s.bizPlan);
   const [app, setApp] = useState<string>('PhonePe');
 
   const biz = p.who === 'Business';

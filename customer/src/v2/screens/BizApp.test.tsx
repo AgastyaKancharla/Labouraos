@@ -1,6 +1,7 @@
+import { Alert, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { V2Provider } from '../store';
+import { V2Provider, useV2 } from '../store';
 import B2Home from './B2Home';
 import B3People from './B3People';
 import B4Candidate from './B4Candidate';
@@ -10,6 +11,12 @@ import B7Account from './B7Account';
 import Q6Vacancy from './Q6Vacancy';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+/** Shows what the sample store remembers about the business. */
+function Probe() {
+  const { s } = useV2();
+  return <Text>{`store: ${s.bizPaid ? 'paid' : 'not paid'}, ${s.bizUsed} used`}</Text>;
+}
 
 describe('v2 business app', () => {
   beforeEach(() => {
@@ -105,6 +112,15 @@ describe('v2 business app', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B4Candidate');
   });
 
+  it('people: Change on the search says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(<B3People />);
+    await fireEvent.press(screen.getByTestId('b3-change'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0]?.[0]).toBe('Not in this sample yet');
+    alertSpy.mockRestore();
+  });
+
   // ---------------------------------------------------------------- B4Candidate
 
   it('person profile: shows the person without a name', async () => {
@@ -112,6 +128,7 @@ describe('v2 business app', () => {
     expect(screen.getByText('Cook, 26')).toBeTruthy();
     expect(screen.getByText('The name shows after you both say yes. Numbers stay hidden.')).toBeTruthy();
     expect(screen.getByText('How it works')).toBeTruthy();
+    expect(screen.getByText('You choose how to pay on the next step')).toBeTruthy();
   });
 
   it('person profile: interested, choose how to pay, pay, then waiting', async () => {
@@ -139,6 +156,36 @@ describe('v2 business app', () => {
     await fireEvent.press(screen.getByTestId('b4-cta'));
     expect(screen.getByText('Waiting for their yes')).toBeTruthy();
     expect(screen.getByText('Paid ₹3,540 · receipt LB-B-2612-00418 sent on WhatsApp')).toBeTruthy();
+  });
+
+  it('person profile: a business that already paid has nothing to pay, and Interested uses one of its 3 people', async () => {
+    await render(
+      <V2Provider start={{ bizVerified: true, bizPaid: true, bizPlan: 'pct', bizUsed: 1 }}>
+        <B4Candidate />
+        <Probe />
+      </V2Provider>,
+    );
+    expect(screen.getByText('Already paid for this vacancy. Nothing to pay now.')).toBeTruthy();
+    expect(screen.queryByText('You choose how to pay on the next step')).toBeNull();
+    expect(screen.getByText('store: paid, 1 used')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b4-cta'));
+    expect(screen.getByText('Waiting for their yes')).toBeTruthy();
+    expect(await screen.findByText('store: paid, 2 used')).toBeTruthy();
+  });
+
+  it('person profile: a business that used its 3 people cannot say Interested', async () => {
+    await render(
+      <V2Provider start={{ bizVerified: true, bizPaid: true, bizPlan: 'pct', bizUsed: 3 }}>
+        <B4Candidate />
+        <Probe />
+      </V2Provider>,
+    );
+    expect(screen.getByText('You have used your 3 people')).toBeTruthy();
+    expect(screen.getByText('If none worked out, choose your money back or 3 more people in Hiring.')).toBeTruthy();
+    expect(screen.queryByText("I'm interested")).toBeNull();
+    await fireEvent.press(screen.getByTestId('b4-cta'));
+    expect(screen.queryByText('Waiting for their yes')).toBeNull();
+    expect(screen.getByText('store: paid, 3 used')).toBeTruthy();
   });
 
   // ---------------------------------------------------------------- B5Hiring
@@ -209,7 +256,28 @@ describe('v2 business app', () => {
   it('account: delete my account opens its screen', async () => {
     await render(<B7Account />);
     await fireEvent.press(screen.getByTestId('b7-delete'));
-    expect(router.push).toHaveBeenCalledWith('/v2/X3Delete');
+    expect(router.push).toHaveBeenCalledWith('/v2/X3Delete?who=Business');
+  });
+
+  it('account: Log out forgets the sample state and opens the first screen', async () => {
+    await render(
+      <V2Provider start={{ bizVerified: true, bizPaid: true, bizUsed: 2 }}>
+        <B7Account />
+        <Probe />
+      </V2Provider>,
+    );
+    expect(screen.getByText('store: paid, 2 used')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b7-logout'));
+    expect(await screen.findByText('store: not paid, 0 used')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/v2/S1Welcome');
+  });
+
+  it('account: Change PIN says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(<B7Account />);
+    await fireEvent.press(screen.getByTestId('b7-pin'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    alertSpy.mockRestore();
   });
 
   // ---------------------------------------------------------------- Q6Vacancy
@@ -224,5 +292,13 @@ describe('v2 business app', () => {
     searchParams.current = { expiring: '1' };
     await render(<Q6Vacancy />);
     expect(screen.getByText('Keep it open 30 more days · free')).toBeTruthy();
+  });
+
+  it('edit vacancy: Save changes says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(<Q6Vacancy />);
+    await fireEvent.press(screen.getByTestId('q6-save'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    alertSpy.mockRestore();
   });
 });

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
 import Q2Problems from './Q2Problems';
 import S1Welcome from './S1Welcome';
@@ -7,12 +8,22 @@ import X4Privacy from './X4Privacy';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
+/** Catches the "Not in this sample yet" notice, so a test can see that a button answered. */
+const catchNotice = () => jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+
 describe('v2 start screens', () => {
+  let notice: ReturnType<typeof catchNotice>;
+
   beforeEach(() => {
     searchParams.current = {};
     router.push.mockClear();
     router.replace.mockClear();
     router.back.mockClear();
+    notice = catchNotice();
+  });
+
+  afterEach(() => {
+    notice.mockRestore();
   });
 
   // ------------------------------------------------------------ S1Welcome
@@ -61,6 +72,14 @@ describe('v2 start screens', () => {
     await render(<S1Welcome />);
     await fireEvent.press(screen.getByTestId('s1-change-lang'));
     expect(screen.getByText('Choose your language')).toBeTruthy();
+  });
+
+  it('welcome: the video box says it is not in this sample yet', async () => {
+    searchParams.current = { step: 'welcome' };
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-video'));
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice.mock.calls[0][0]).toBe('Not in this sample yet');
   });
 
   // ------------------------------------------------------------ S2Login
@@ -124,6 +143,13 @@ describe('v2 start screens', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/J2Home');
   });
 
+  it('login: Use fingerprint says it is not in this sample yet', async () => {
+    searchParams.current = { mode: 'Returning user' };
+    await render(<S2Login />);
+    await fireEvent.press(screen.getByTestId('s2-fingerprint'));
+    expect(notice).toHaveBeenCalledTimes(1);
+  });
+
   // ------------------------------------------------------------ X4Privacy
 
   it('privacy: shows the company and its choices', async () => {
@@ -139,6 +165,13 @@ describe('v2 start screens', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/X3Delete');
   });
 
+  it('privacy: a document row says it is not in this sample yet', async () => {
+    await render(<X4Privacy />);
+    await fireEvent.press(screen.getByText('Terms for job seekers'));
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   // ------------------------------------------------------------ Q2Problems
 
   it('problems: the default case is No network', async () => {
@@ -146,6 +179,12 @@ describe('v2 start screens', () => {
     expect(screen.getByText('No internet right now')).toBeTruthy();
     expect(screen.getByText('You are offline')).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  it('problems: the main button says it is not in this sample yet', async () => {
+    await render(<Q2Problems />);
+    await fireEvent.press(screen.getByTestId('q2-main'));
+    expect(notice).toHaveBeenCalledTimes(1);
   });
 
   it('problems: Account stopped lists the three missed interviews', async () => {

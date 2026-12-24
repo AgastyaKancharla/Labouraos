@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Toggle, Txt, ic, tileFg, type Tone } from '../ui';
+import { useV2 } from '../store';
+import { Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Toggle, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 /** Design "B7Account": the Account tab of a business (vacancies, payments and invoices, business details, settings). */
 
@@ -55,6 +56,7 @@ const TOGGLES: readonly { n: string; s: string }[] = [
 
 export default function B7Account() {
   const nav = useNav();
+  const { reset } = useV2();
   const [v, setV] = useState<VTab>('Active');
   const [t, setT] = useState<readonly boolean[]>([true, true, false]);
 
@@ -65,6 +67,11 @@ export default function B7Account() {
     if (next) setV(next.id);
   };
   const flip = (index: number) => setT((old) => old.map((on, i) => (i === index ? !on : on)));
+  // Logging out forgets the sample state, then shows the first screen.
+  const logOut = () => {
+    reset();
+    nav.go('S1Welcome');
+  };
 
   return (
     <Screen testID="b7-account" header={<Header title="Account" />} tabs={<Tabs kind="biz" active="account" />}>
@@ -110,7 +117,7 @@ export default function B7Account() {
       </List>
       <Note tone="warn">After you say Interested in someone, you can only raise the salary of that vacancy, not lower it. The extra 15% is paid on the difference.</Note>
 
-      <Sec title="Payments and invoices" link="All" />
+      <Sec title="Payments and invoices" link="All" onLink={soon} />
       <List>
         {PAYS.map((pay, i) => (
           <Li
@@ -126,7 +133,7 @@ export default function B7Account() {
             right={
               <Col style={{ alignItems: 'flex-end' }}>
                 <Txt v="small" w={700}>{pay.amt}</Txt>
-                <Txt v="link" size={14}>{pay.link}</Txt>
+                <Txt v="link" size={14} onPress={soon}>{pay.link}</Txt>
               </Col>
             }
           />
@@ -143,7 +150,7 @@ export default function B7Account() {
       <Sec title="Business details" />
       <List>
         {DETAILS.map((d, i) => (
-          <Li key={d.k} last={i === DETAILS.length - 1} right={<Txt v="link">Change</Txt>}>
+          <Li key={d.k} last={i === DETAILS.length - 1} right={<Txt v="link">Change</Txt>} onPress={soon}>
             <Txt v="tiny" muted>{d.k}</Txt>
             <Txt v="small" w={700}>{d.v}</Txt>
           </Li>
@@ -155,15 +162,15 @@ export default function B7Account() {
         {TOGGLES.map((x, i) => (
           <Li key={x.n} title={x.n} sub={x.s} right={<Toggle on={t[i] === true} onChange={() => flip(i)} label={x.n} />} />
         ))}
-        <Li title="App language · English" chevron />
-        <Li title="Change PIN" chevron />
+        <Li title="App language · English" chevron onPress={soon} testID="b7-language" />
+        <Li title="Change PIN" chevron onPress={soon} testID="b7-pin" />
         <Li title="Help and talk to Laboura" chevron to="X2Help" testID="b7-help" />
         <Li title="Terms, privacy and my data" chevron to="X4Privacy" testID="b7-privacy" />
-        <Li chevron last to="X3Delete" testID="b7-delete">
+        <Li chevron last to="X3Delete" params={{ who: 'Business' }} testID="b7-delete">
           <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>
         </Li>
       </List>
-      <Btn label="Log out" variant="line" to="S1Welcome" testID="b7-logout" />
+      <Btn label="Log out" variant="line" onPress={logOut} testID="b7-logout" />
     </Screen>
   );
 }

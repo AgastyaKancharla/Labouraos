@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { fonts } from '@/theme';
 import { ALL_WORK } from '../data/lists';
 import { useNav, useParams } from '../nav';
-import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Note, NOTE_FG, Pick, Pill, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Note, NOTE_FG, Pick, Pill, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic, soon } from '../ui';
 
 /**
  * Job seeker sign-up (design component J1Register, artboards J1Register to J1k_YouAreIn): ten short
@@ -387,7 +387,7 @@ export default function J1Register() {
                 <Txt v="tiny" muted>We found your area</Txt>
                 <Txt v="h2">{homeFull}</Txt>
                 <Txt v="small" muted>{`PIN code ${homePin}`}</Txt>
-                <Txt v="link">Not right? Change area</Txt>
+                <Txt v="link" onPress={soon} testID="j1-change-area">Not right? Change area</Txt>
               </Col>
             </Card>
           ) : null}
@@ -522,7 +522,7 @@ export default function J1Register() {
               return <Chip key={n} label={n} on={on} onPress={() => setLangs(on ? langs.filter((x) => x !== n) : langs.concat(n))} />;
             })}
           </Row>
-          <Txt v="link">More languages</Txt>
+          <Txt v="link" onPress={soon} testID="j1-more-languages">More languages</Txt>
         </>
       ) : null}
 

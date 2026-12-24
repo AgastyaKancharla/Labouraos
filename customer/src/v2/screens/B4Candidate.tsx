@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useParams } from '../nav';
 import { useV2 } from '../store';
-import { Avatar, Bar, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Note, Num, Pill, Row, Screen, Sec, Sheet, Step, Tile, Txt, ic, tileFg } from '../ui';
+import { Avatar, Bar, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Note, Num, Pill, Row, Screen, Sec, Sheet, Step, Tile, Txt, ic, soon, tileFg } from '../ui';
 
 /** Design "B4Candidate": a person's profile for a business: "I'm interested", choose how to pay, then waiting for their yes. */
 
@@ -71,8 +71,16 @@ export default function B4Candidate() {
   const lockBg = paid ? C.green100 : C.amber100;
   const lockC = paid ? C.greenText : C.amberText;
 
-  // Someone who has already paid for this vacancy does not see the pay sheet again.
-  const interested = () => setStage(s.bizPaid ? 2 : 1);
+  // Someone who has already paid for this vacancy does not see the pay sheet again: this person is one more of their 3.
+  const usedAll = s.bizPaid && s.bizUsed >= 3;
+  const interested = () => {
+    if (s.bizPaid) {
+      set({ bizUsed: Math.min(3, s.bizUsed + 1) });
+      setStage(2);
+    } else {
+      setStage(1);
+    }
+  };
   const pay = () => {
     setStage(2);
     set({ bizPaid: true, bizPlan: plan, bizUsed: s.bizUsed + 1 });
@@ -81,12 +89,14 @@ export default function B4Candidate() {
   return (
     <Screen
       testID="b4-candidate"
-      header={<Header back backTo="B3People" left={<Txt v="kicker">Cook for your vacancy</Txt>} right={<IconBtn d="M6 3h12v18l-6-4-6 4z" label="Save" />} />}
+      header={<Header back backTo="B3People" left={<Txt v="kicker">Cook for your vacancy</Txt>} right={<IconBtn d="M6 3h12v18l-6-4-6 4z" label="Save" onPress={soon} />} />}
       footer={
         showPay ? (
           <>
-            <Btn label="I'm interested" size="lg" onPress={interested} testID="b4-cta" />
-            <Txt v="tiny" muted center>You choose how to pay on the next step</Txt>
+            <Btn label={usedAll ? 'You have used your 3 people' : "I'm interested"} size="lg" onPress={interested} disabled={usedAll} testID="b4-cta" />
+            <Txt v="tiny" muted center testID="b4-cta-note">
+              {usedAll ? 'If none worked out, choose your money back or 3 more people in Hiring.' : s.bizPaid ? 'Already paid for this vacancy. Nothing to pay now.' : 'You choose how to pay on the next step'}
+            </Txt>
           </>
         ) : undefined
       }

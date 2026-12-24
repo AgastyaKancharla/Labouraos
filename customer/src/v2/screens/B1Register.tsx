@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { fonts } from '@/theme';
 import { ALL_BUSINESS_KINDS, ALL_WORK, type WorkGroup } from '../data/lists';
 import { useNav, useParams } from '../nav';
-import { B, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, MapBox, NOTE_FG, Note, Pick, Pill, Row, Screen, Tick, Txt, ic } from '../ui';
+import { B, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, MapBox, NOTE_FG, Note, Pick, Pill, Row, Screen, Tick, Txt, ic, soon } from '../ui';
 
 /**
  * Business sign-up (design component B1Register; artboards B1Register, B1b_Business, B1b2_BusinessList,
@@ -336,7 +336,7 @@ export default function B1Register() {
 
       {step === 2 ? (
         <>
-          <Btn label="Use my location" d={LOCATE} />
+          <Btn label="Use my location" d={LOCATE} onPress={soon} testID="b1-locate" />
           <View>
             <MapBox height={170} />
             <View style={st.mapPill}>

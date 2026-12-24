@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Li, List, NOTE_FG, Note, Num, Pill, Row, Screen, Sheet, Tile, Txt, ic } from '../ui';
+import { B, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Li, List, NOTE_FG, Note, Num, Pill, Row, Screen, Sheet, Tile, Txt, ic, soon } from '../ui';
 
 const GLANCE: readonly { label: string; value: string; sub: string; bg: string; fg: string }[] = [
   { label: 'TIMING', value: '9 am – 9 pm', sub: 'Day shift · Tuesday off', bg: '#E3EDFB', fg: '#0055C0' },
@@ -73,13 +73,24 @@ export default function J4Job() {
   const pass = p.alreadyPaid === '1' || p.alreadyPaid === 'true' || s.jsPaid;
   const locked = stage !== 'done';
   const done = stage === 'done';
-  const cta = pass ? "I'm interested" : "I'm interested · pay ₹499 once";
+  // All 3 jobs used and paid: nothing more to say Interested on. Only the sample store brings this state, no artboard does.
+  const usedUp = pass && s.jsUsed >= 3;
+  const cta = usedUp ? 'You have used your 3 jobs' : pass ? "I'm interested" : "I'm interested · pay ₹499 once";
 
-  const open = () => setStage(pass ? 'done' : 'sheet');
+  /** One more of the 3 jobs is used (never more than 3). */
+  const oneMore = Math.min(3, s.jsUsed + 1);
+  const open = () => {
+    if (pass) {
+      setStage('done');
+      set({ jsUsed: oneMore });
+    } else {
+      setStage('sheet');
+    }
+  };
   const close = () => setStage('locked');
   const pay = () => {
     setStage('done');
-    set({ jsPaid: true, jsUsed: s.jsUsed + 1 });
+    set({ jsPaid: true, jsUsed: oneMore });
   };
 
   return (
@@ -91,8 +102,8 @@ export default function J4Job() {
           backTo="J3Jobs"
           right={
             <>
-              <IconBtn d={ic.share} label="Share" />
-              <IconBtn d={BOOKMARK} label="Save job" />
+              <IconBtn d={ic.share} label="Share" onPress={soon} />
+              <IconBtn d={BOOKMARK} label="Save job" onPress={soon} />
             </>
           }
         >
@@ -123,7 +134,18 @@ export default function J4Job() {
           </View>
         </Header>
       }
-      footer={locked ? <Btn size="lg" label={cta} onPress={open} testID="j4-cta" /> : undefined}
+      footer={
+        locked ? (
+          <>
+            <Btn size="lg" label={cta} onPress={open} disabled={usedUp} testID="j4-cta" />
+            {usedUp ? (
+              <Txt v="tiny" muted center testID="j4-used-up">
+                If they did not work out, choose your ₹499 back or 3 more jobs in My jobs.
+              </Txt>
+            ) : null}
+          </>
+        ) : undefined
+      }
       sheet={
         <Sheet
           visible={stage === 'sheet'}
@@ -223,7 +245,7 @@ export default function J4Job() {
               })}
             </Grid>
             <Btn label="See my interviews" to="J5Requests" testID="j4-interviews" />
-            <Btn variant="green" d={ic.phone} label="Call Laboura" />
+            <Btn variant="green" d={ic.phone} label="Call Laboura" onPress={() => nav.go('X2Help')} testID="j4-call" />
             <Txt v="tiny" muted center>
               Laboura connects you with the shop · numbers stay hidden
             </Txt>
@@ -294,7 +316,7 @@ export default function J4Job() {
               </Row>
             ))}
           </Card>
-          {pass ? (
+          {pass && !usedUp ? (
             <Note tone="ok">
               <Txt v="note" color={NOTE_FG.ok}>
                 <B>You already paid the Placement service fee.</B> Nothing to pay now. You have 1 of your 3 jobs left after this one.

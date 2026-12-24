@@ -4,7 +4,7 @@ import { fonts } from '@/theme';
 import { ALL_WORK, type WorkGroup } from '../data/lists';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Seg, Stepper, Tile, Txt, ic, tileFg } from '../ui';
+import { B, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Seg, Stepper, Tile, Txt, ic, soon, tileFg } from '../ui';
 
 /**
  * Business profile set-up (design component B8Setup; artboards B8Setup, B8b_ShopPhoto, B8c_Owner,
@@ -20,6 +20,11 @@ const JOB_TYPES = ['Full time', 'Part time', 'Stay at work'];
 const SHIFTS = ['Day', 'Night', 'Any shift'];
 const GIVES = ['Food', 'Stay', 'Uniform'];
 const VAC_COLORS = [C.blue, '#E85D00', '#0E7A55', '#7A3FC0', C.red];
+/** What a saved vacancy says where a field was left empty. */
+const NO_TIMING = 'Timing not set';
+const NO_PAY = 'Not set';
+const NO_OFF = 'No weekly';
+const GIVEN = ' given';
 
 /** One saved vacancy: work, how many people, kind of job, shift, timing, salary, weekly off, what they give. */
 type Vac = readonly [work: string, n: number, kind: string, shift: string, time: string, pay: string, off: string, gives: string];
@@ -39,6 +44,35 @@ const DOWN = 'M6 9l6 6 6-6';
 function startStep(text: string | undefined): number {
   const n = Number(text ?? 0);
   return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : 0;
+}
+
+/** An amount as typed ("₹15,000", "15000") without the rupee sign, with the commas of the sample rows ("15,000"). */
+function amount(text: string): string {
+  const typed = text.replace(/[₹\s]/g, '');
+  const digits = typed.replace(/,/g, '');
+  if (!/^\d+$/.test(digits)) return typed;
+  const last3 = digits.slice(-3);
+  const rest = digits.slice(0, -3);
+  return rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3;
+}
+
+/** The salary of a vacancy from the two fields, in the format of the sample rows: "₹15,000–18,000". */
+function payRange(from: string, to: string): string {
+  const a = amount(from);
+  const b = amount(to);
+  if (a && b) return `₹${a}–${b}`;
+  if (a || b) return `₹${a || b}`;
+  return NO_PAY;
+}
+
+/** "1 vacancy", "3 vacancies". */
+function vacWord(n: number): string {
+  return n === 1 ? 'vacancy' : 'vacancies';
+}
+
+/** "1 person", "6 people". */
+function peopleWord(n: number): string {
+  return n === 1 ? 'person' : 'people';
 }
 
 /** Pick or unpick one name; past `max` picks the oldest one drops out (the design's `togW`). */
@@ -200,10 +234,13 @@ export default function B8Setup() {
     { n: 'Owner ID and selfie', s: 'Aadhaar QR or other ID', done: step > 2 },
     { n: 'Add your vacancies', s: 'As many as you need, on one page each', done: step > 4 },
   ];
-  const cta = ['Start with the shop photo', 'Take the photo', 'Check the owner', 'Save this vacancy', 'Send all ' + vacs.length + ' vacancies'][step] ?? 'Continue';
+  const noVacs = step === 4 && vacs.length === 0;
+  const send = vacs.length === 0 ? 'Add a vacancy first' : vacs.length === 1 ? 'Send my 1 vacancy' : 'Send all ' + vacs.length + ' vacancies';
+  const cta = ['Start with the shop photo', 'Take the photo', 'Check the owner', 'Save this vacancy', send][step] ?? 'Continue';
 
   const save = () => {
-    const row: Vac = [work[0] || 'Cook', count, jt, shift, '7 am – 4 pm', '₹15,000–18,000', 'Sunday', gives.length ? gives.join(' + ') + ' given' : 'No food or stay'];
+    // What was typed is what is saved: the timing, the salary from / up to and the weekly off.
+    const row: Vac = [work[0] || 'Cook', count, jt, shift, timing.trim() || NO_TIMING, payRange(payFrom, payTo), weeklyOff.trim() || NO_OFF, gives.length ? gives.join(' + ') + GIVEN : 'No food or stay'];
     const list = vacs.slice();
     if (editing !== null) list[editing] = row;
     else list.push(row);
@@ -232,6 +269,13 @@ export default function B8Setup() {
     setCount(v[1]);
     setJt(v[2]);
     setShift(v[3]);
+    // The fields show this vacancy's own timing, salary, weekly off and what it gives, so saving keeps them.
+    setTiming(v[4] === NO_TIMING ? '' : v[4]);
+    const [from = '', to = ''] = v[5] === NO_PAY ? [] : v[5].split('–');
+    setPayFrom(from);
+    setPayTo(to ? '₹' + to : '');
+    setWeeklyOff(v[6] === NO_OFF ? '' : v[6]);
+    setGives(v[7].endsWith(GIVEN) ? v[7].slice(0, v[7].length - GIVEN.length).split(' + ') : []);
     setEditing(i);
   };
   const addMore = () => {
@@ -244,7 +288,7 @@ export default function B8Setup() {
   // The design's buttons at the bottom of every step.
   const footer = (
     <>
-      {step < 5 ? <Btn label={cta} onPress={next} testID="b8-next" /> : null}
+      {step < 5 ? <Btn label={cta} onPress={next} disabled={noVacs} testID="b8-next" /> : null}
       {step === 5 && res === 'Verified' ? <Btn label="See people for my vacancies" to="B3People" testID="b8-people" /> : null}
       {step === 0 || (step === 5 && res !== 'Verified') ? <Btn variant="line" label="Do it later" to="B2Home" testID="b8-later" /> : null}
     </>
@@ -345,7 +389,7 @@ export default function B8Setup() {
             <Txt v="tiny" muted>
               Send this step to the owner on WhatsApp, or hand over the phone.
             </Txt>
-            <Btn variant="line" size="sm" label="Send to the owner on WhatsApp" />
+            <Btn variant="line" size="sm" label="Send to the owner on WhatsApp" onPress={soon} testID="b8-send-owner" />
           </Card>
         </>
       ) : null}
@@ -458,7 +502,7 @@ export default function B8Setup() {
       {step === 4 ? (
         <>
           <Between>
-            <Txt v="h2" style={st.grow}>{`${vacs.length} vacancies · ${people} people`}</Txt>
+            <Txt v="h2" style={st.grow}>{`${vacs.length} ${vacWord(vacs.length)} · ${people} ${peopleWord(people)}`}</Txt>
             <Pill tone="amber">Check before sending</Pill>
           </Between>
           {vacs.map((v, i) => {
@@ -474,7 +518,7 @@ export default function B8Setup() {
                   </Col>
                   <View style={[st.vacCount, { backgroundColor: c }]}>
                     <Text style={st.vacCountN}>{v[1]}</Text>
-                    <Text style={st.vacCountL}>{v[1] === 1 ? 'person' : 'people'}</Text>
+                    <Text style={st.vacCountL}>{peopleWord(v[1])}</Text>
                   </View>
                 </Between>
                 <Between style={st.vacPay}>
@@ -504,7 +548,7 @@ export default function B8Setup() {
             <Txt v="big" center>
               Your business is verified
             </Txt>
-            <Txt v="note" center>{`Your ${vacs.length} vacancies are live. Job seekers near you can see them.`}</Txt>
+            <Txt v="note" center>{`Your ${vacs.length} ${vacWord(vacs.length)} ${vacs.length === 1 ? 'is' : 'are'} live. Job seekers near you can see them.`}</Txt>
           </Col>
           <IdCard
             kind="BUSINESS ID"
@@ -512,7 +556,7 @@ export default function B8Setup() {
             name="Sri Sai Tiffins"
             line1="Restaurant"
             line2="JP Nagar 8th Phase, Bengaluru"
-            chips={['Needs: ' + people + ' people', 'Owner: Suresh']}
+            chips={['Needs: ' + people + ' ' + peopleWord(people), 'Owner: Suresh']}
             foot={['ID BZ-00412', '12, 2nd Main', 'Owner checked']}
             photoHint="Add shop photo"
           />

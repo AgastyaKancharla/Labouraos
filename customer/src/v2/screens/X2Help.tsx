@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Linking, Pressable, StyleSheet } from 'react-native';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Header, Icon, Li, List, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Header, Icon, Li, List, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 const QA: readonly { q: string; a: string }[] = [
   { q: 'When do I pay ₹499?', a: 'Once, before you say Interested in a job or say yes to a business. ₹499, GST included. Looking at jobs is free.' },
@@ -19,10 +19,18 @@ const REPORTS: readonly { n: string; tone: Tone; i: string }[] = [
   { n: 'App not working', tone: 'blue', i: 'M7 3h10v18H7zM11 18h2' },
 ];
 
-const CONTACTS: readonly { title: string; sub: string; tone: Tone; i: string; btn: string }[] = [
-  { title: 'WhatsApp +91 91803 12719', sub: 'Message any time · we reply in office hours', tone: 'green', i: 'M4 20l1.3-3.8A8 8 0 1 1 8 19z', btn: 'Chat' },
-  { title: 'Call 080-4831 8000', sub: 'Mon–Sat, 9 am – 7 pm', tone: 'blue', i: ic.phone, btn: 'Call' },
-  { title: 'hello@laboura.com', sub: 'For documents and complaints · reply in 1 working day', tone: 'blue', i: ic.mail, btn: 'Email' },
+/** Call opens the phone's dialler and Email opens the mail app; Chat waits for the connected app. */
+const callLaboura = () => {
+  void Linking.openURL('tel:08048318000');
+};
+const emailLaboura = () => {
+  void Linking.openURL('mailto:hello@laboura.com');
+};
+
+const CONTACTS: readonly { title: string; sub: string; tone: Tone; i: string; btn: string; press: () => void }[] = [
+  { title: 'WhatsApp +91 91803 12719', sub: 'Message any time · we reply in office hours', tone: 'green', i: 'M4 20l1.3-3.8A8 8 0 1 1 8 19z', btn: 'Chat', press: soon },
+  { title: 'Call 080-4831 8000', sub: 'Mon–Sat, 9 am – 7 pm', tone: 'blue', i: ic.phone, btn: 'Call', press: callLaboura },
+  { title: 'hello@laboura.com', sub: 'For documents and complaints · reply in 1 working day', tone: 'blue', i: ic.mail, btn: 'Email', press: emailLaboura },
 ];
 
 const TOPICS = ['Payment', 'Refund', 'Interview', 'A warning', 'Other'] as const;
@@ -80,7 +88,7 @@ export default function X2Help() {
               }
               title={c.title}
               sub={c.sub}
-              right={<Btn label={c.btn} variant="line" size="sm" style={styles.contactBtn} />}
+              right={<Btn label={c.btn} variant="line" size="sm" style={styles.contactBtn} onPress={c.press} testID={`x2-${c.btn.toLowerCase()}`} />}
               last={i === CONTACTS.length - 1}
             />
           ))}
@@ -123,6 +131,7 @@ export default function X2Help() {
             }
             title={r.n}
             chevron
+            onPress={soon}
             last={i === REPORTS.length - 1}
           />
         ))}

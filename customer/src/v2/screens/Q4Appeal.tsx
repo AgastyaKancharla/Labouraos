@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Btn, C, Card, Chip, Header, Input, Row, Screen, Step, Txt } from '../ui';
+import { Btn, C, Card, Chip, Header, Input, Row, Screen, Step, Txt, soon } from '../ui';
 
 const WHY = ['The shop was closed', 'I told Laboura before', 'The business cancelled', 'I was ill or had an emergency'] as const;
 
@@ -35,8 +35,8 @@ export default function Q4Appeal() {
           ))}
           <Input label="Tell us more (or send a voice note)" value={more} onChangeText={setMore} multiline testID="q4-more" />
           <Row gap={8}>
-            <Btn label="Voice note" variant="line" size="sm" d={I_MIC} flex />
-            <Btn label="Add photo" variant="line" size="sm" d={I_CAMERA} flex />
+            <Btn label="Voice note" variant="line" size="sm" d={I_MIC} flex onPress={soon} testID="q4-voice" />
+            <Btn label="Add photo" variant="line" size="sm" d={I_CAMERA} flex onPress={soon} testID="q4-photo" />
           </Row>
           <Btn label="Send appeal" onPress={() => setSent(true)} testID="q4-send" />
           <Txt v="tiny" muted center>A team lead decides within 2 working days. You can keep using Laboura meanwhile.</Txt>

@@ -1,5 +1,6 @@
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt } from '../ui';
+import { useV2 } from '../store';
+import { Avatar, Between, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt, soon } from '../ui';
 
 const DETAILS: readonly { k: string; v: string }[] = [
   { k: 'Name', v: 'Ramesh Reddy' },
@@ -17,6 +18,12 @@ const CHECKS: readonly { i: string; n: string; s: string }[] = [
 /** Partner: the Me tab. */
 export default function R6Me() {
   const nav = useNav();
+  const { s, reset } = useV2();
+  // Logging out forgets the sample state, then shows the first screen.
+  const logOut = () => {
+    reset();
+    nav.go('S1Welcome');
+  };
 
   return (
     <Screen testID="r6-me" header={<Header title="Me" />} tabs={<Tabs kind="ref" active="me" />}>
@@ -25,7 +32,7 @@ export default function R6Me() {
         <Txt v="big" center>Ramesh Reddy</Txt>
         <Txt v="small" muted center>Referral partner · code RF-00482</Txt>
         <Row style={{ justifyContent: 'center' }}>
-          <Pill tone="amber">Finish your checks to be paid</Pill>
+          <Pill tone={s.refReady ? 'green' : 'amber'}>{s.refReady ? 'You can be paid' : 'Finish your checks to be paid'}</Pill>
         </Row>
       </Card>
 
@@ -35,7 +42,7 @@ export default function R6Me() {
       </Between>
       <List>
         {DETAILS.map((d, i) => (
-          <Li key={d.k} right={<Txt v="link">Change</Txt>} last={i === DETAILS.length - 1}>
+          <Li key={d.k} right={<Txt v="link">Change</Txt>} last={i === DETAILS.length - 1} onPress={soon}>
             <Txt v="tiny" muted>{d.k}</Txt>
             <Txt v="small" w={700}>{d.v}</Txt>
           </Li>
@@ -45,7 +52,7 @@ export default function R6Me() {
       <Sec title="Get paid" />
       <List>
         {CHECKS.map((c, i) => (
-          <Li key={c.i} left={<Tile small tone="orange">{c.i}</Tile>} title={c.n} sub={c.s} right={<Pill tone="grey">To do</Pill>} to="R5Ready" last={i === CHECKS.length - 1} testID={`r6-check-${c.i}`} />
+          <Li key={c.i} left={<Tile small tone="orange">{c.i}</Tile>} title={c.n} sub={s.refReady ? undefined : c.s} right={<Pill tone={s.refReady ? 'green' : 'grey'}>{s.refReady ? 'Done' : 'To do'}</Pill>} to="R5Ready" last={i === CHECKS.length - 1} testID={`r6-check-${c.i}`} />
         ))}
       </List>
 
@@ -53,14 +60,14 @@ export default function R6Me() {
       <List>
         <Li title="Refer someone" sub="Share your code or QR" chevron to="R3Refer" testID="r6-refer" />
         <Li title="Help and talk to Laboura" sub="Mon–Sat 9 am – 7 pm" chevron to="X2Help" testID="r6-help" />
-        <Li title="App language" sub="English" chevron />
+        <Li title="App language" sub="English" chevron onPress={soon} testID="r6-language" />
         <Li title="Privacy, terms and my data" chevron to="X4Privacy" last testID="r6-privacy" />
       </List>
 
-      <Txt v="link" center color={C.redText} onPress={() => nav.open('X3Delete')} testID="r6-delete">
+      <Txt v="link" center color={C.redText} onPress={() => nav.go('X3Delete', { who: 'Referral partner' })} testID="r6-delete">
         Delete my account
       </Txt>
-      <Btn label="Log out" variant="line" to="S1Welcome" testID="r6-logout" />
+      <Btn label="Log out" variant="line" onPress={logOut} testID="r6-logout" />
     </Screen>
   );
 }

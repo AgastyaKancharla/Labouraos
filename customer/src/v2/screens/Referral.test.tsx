@@ -1,6 +1,7 @@
+import { Alert, Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { V2Provider } from '../store';
+import { V2Provider, useV2 } from '../store';
 import R1Register from './R1Register';
 import R2Home from './R2Home';
 import R3Refer from './R3Refer';
@@ -10,9 +11,16 @@ import R6Me from './R6Me';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
+/** Shows what the sample store remembers about the partner. */
+function Probe() {
+  const { s } = useV2();
+  return <Text>{s.refReady ? 'store: partner ready' : 'store: partner not ready'}</Text>;
+}
+
 describe('v2 referral partner app', () => {
   beforeEach(() => {
     searchParams.current = {};
+    router.push.mockClear();
   });
 
   // ---------------------------------------------------------------- R1Register
@@ -154,6 +162,26 @@ describe('v2 referral partner app', () => {
     expect(screen.queryByText('Not verified yet')).toBeNull();
   });
 
+  it('partner home: before the checks the card says ₹150 is waiting', async () => {
+    await render(<R2Home />);
+    expect(screen.getByText('₹150 waiting')).toBeTruthy();
+    expect(screen.getByText('Do this first')).toBeTruthy();
+    expect(screen.queryByText('You can be paid. ₹150 for Kiran reaches your UPI after approval.')).toBeNull();
+  });
+
+  it('partner home: once the partner is ready a green note replaces Do this first', async () => {
+    await render(
+      <V2Provider start={{ refReady: true }}>
+        <R2Home />
+      </V2Provider>,
+    );
+    expect(screen.getByText('You can be paid. ₹150 for Kiran reaches your UPI after approval.')).toBeTruthy();
+    expect(screen.getByText('Can be paid')).toBeTruthy();
+    expect(screen.queryByText('Do this first')).toBeNull();
+    expect(screen.queryByText('Kiran joined a job. ₹150 is waiting for you.')).toBeNull();
+    expect(screen.queryByText('₹150 waiting')).toBeNull();
+  });
+
   it('partner home: Refer someone now opens the refer screen', async () => {
     await render(<R2Home />);
     await fireEvent.press(screen.getByTestId('r2-refer'));
@@ -182,6 +210,15 @@ describe('v2 referral partner app', () => {
     expect(screen.queryByText("Referring a business is welcome, but it earns nothing for now. We'll tell you if that changes.")).toBeNull();
     await fireEvent.press(screen.getByText('Staff (business)'));
     expect(screen.getByText("Referring a business is welcome, but it earns nothing for now. We'll tell you if that changes.")).toBeTruthy();
+  });
+
+  it('refer someone: Share on WhatsApp says it is not in this sample yet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(<R3Refer />);
+    await fireEvent.press(screen.getByTestId('r3-share'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0]?.[0]).toBe('Not in this sample yet');
+    alertSpy.mockRestore();
   });
 
   // ---------------------------------------------------------------- R4Payouts
@@ -220,5 +257,32 @@ describe('v2 referral partner app', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/R5Ready');
     await fireEvent.press(screen.getByTestId('r6-refer'));
     expect(router.push).toHaveBeenCalledWith('/v2/R3Refer');
+  });
+
+  it('me: once the partner is ready the checks read Done', async () => {
+    await render(
+      <V2Provider start={{ refReady: true }}>
+        <R6Me />
+      </V2Provider>,
+    );
+    expect(screen.getByText('You can be paid')).toBeTruthy();
+    expect(screen.getAllByText('Done').length).toBe(3);
+    expect(screen.queryByText('Finish your checks to be paid')).toBeNull();
+    expect(screen.queryByText('To do')).toBeNull();
+    expect(screen.queryByText('Not done')).toBeNull();
+    expect(screen.queryByText('Not added')).toBeNull();
+  });
+
+  it('me: Log out forgets the sample state and opens the first screen', async () => {
+    await render(
+      <V2Provider start={{ refReady: true }}>
+        <R6Me />
+        <Probe />
+      </V2Provider>,
+    );
+    expect(screen.getByText('store: partner ready')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('r6-logout'));
+    expect(await screen.findByText('store: partner not ready')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/v2/S1Welcome');
   });
 });

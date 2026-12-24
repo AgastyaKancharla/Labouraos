@@ -1,4 +1,4 @@
-import { Btn, Card, Col, Header, Li, List, Note, Screen, Txt } from '../ui';
+import { Btn, Card, Col, Header, Li, List, Note, Screen, Txt, soon } from '../ui';
 
 const READ_IN_FULL: readonly { title: string; sub: string }[] = [
   { title: 'Privacy policy', sub: 'What we collect, why, and how long we keep it' },
@@ -40,7 +40,7 @@ export default function X4Privacy() {
         <Txt v="h2">Read in full</Txt>
         <List>
           {READ_IN_FULL.map((row, i) => (
-            <Li key={row.title} title={row.title} sub={row.sub} chevron last={i === READ_IN_FULL.length - 1} />
+            <Li key={row.title} title={row.title} sub={row.sub} chevron last={i === READ_IN_FULL.length - 1} onPress={soon} />
           ))}
         </List>
       </Card>
@@ -65,7 +65,7 @@ export default function X4Privacy() {
         <Txt v="h2">Your choices</Txt>
         <List>
           {CHOICES.map((row) => (
-            <Li key={row.title} title={row.title} sub={row.sub} chevron />
+            <Li key={row.title} title={row.title} sub={row.sub} chevron onPress={soon} />
           ))}
           <Li title="Delete my account" sub="Your details are removed within 30 days" chevron last to="X3Delete" testID="x4-delete" />
         </List>

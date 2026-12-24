@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams, type V2Route } from '../nav';
 import { useV2 } from '../store';
-import { B, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, IconBtn, IdCard, Li, List, MapBox, Pill, Row, Screen, Sec, Slots, Step, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { B, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, IconBtn, IdCard, Li, List, MapBox, Pill, Row, Screen, Sec, Slots, Step, Tabs, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
 const STATES = ['Complete your profile', 'Verified', 'Search active', 'Joined', 'Refund due'] as const;
 type HomeState = (typeof STATES)[number];
@@ -120,6 +120,8 @@ export default function J2Home() {
   const stRefund = st === 'Refund due';
   const showActive = st === 'Search active';
   const showJobs = st === 'Complete your profile' || st === 'Verified' || st === 'Search active';
+  // "Your 3 jobs": drawn from the sample store it follows the store; an artboard (a `state` given) keeps the design's 2 used.
+  const jobsUsed = isHomeState(p.state) ? 2 : Math.max(0, Math.min(3, s.jsUsed));
 
   return (
     <Screen
@@ -163,7 +165,7 @@ export default function J2Home() {
           {ns.one && ns.to ? <Btn size="lg" label={ns.btn} to={ns.to} testID="j2-next" /> : null}
           {ns.two ? (
             <Row gap={8}>
-              <Btn label="Yes, still working" flex />
+              <Btn label="Yes, still working" flex onPress={soon} testID="j2-still-working" />
               <Btn variant="line" label="No, I left" to="X2Help" flex />
             </Row>
           ) : null}
@@ -265,11 +267,11 @@ export default function J2Home() {
               <Txt v="tiny" w={600} color={C.onHeader}>
                 Your 3 jobs
               </Txt>
-              <Txt v="tiny" w={600} color={C.onHeader}>
-                2 used · 1 left
+              <Txt v="tiny" w={600} color={C.onHeader} testID="j2-jobs-used">
+                {`${jobsUsed} used · ${3 - jobsUsed} left`}
               </Txt>
             </Between>
-            <Slots used={2} />
+            <Slots used={jobsUsed} />
           </Col>
         </Hero>
       ) : null}
