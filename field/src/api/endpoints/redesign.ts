@@ -10,6 +10,12 @@ import type { Visit } from './visits';
  * each `kind` / `type` in the agent's language.
  */
 
+/** One area in the Area filter: its name and how many of my people (or businesses) are in it. */
+export interface AreaCount {
+  name: string;
+  count: number;
+}
+
 export type Due = 'overdue' | 'today' | 'tomorrow';
 export type AgreementState = 'signed' | 'link_sent' | 'link_expired' | 'not_sent';
 
@@ -541,7 +547,10 @@ export const redesignApi = (api: ApiClient) => ({
   // 26 Nov: the server may try OpenStreetMap twice and Google before answering; give it time on a slow signal.
   whereIs: (latitude: number, longitude: number) => api.post<WhereAmI>('/maps-link/where', { latitude, longitude }, { timeoutMs: 35_000 }),
   changeResult: (id: string, body: ChangeResultBody) => api.post<VisitDetails>(`/field-visits/${enc(id)}/change-result`, body),
-  myBusinesses: (q?: string) => api.get<{ query: string; results: MyBusinessRow[] }>('/field-work/businesses', { query: { q: q || undefined } }),
+  myBusinesses: (q?: string, areas?: readonly string[]) =>
+    api.get<{ query: string; results: MyBusinessRow[] }>('/field-work/businesses', { query: { q: q || undefined, areas: areas?.length ? areas.join(',') : undefined } }),
+  /** 21 Dec 2026 (owner): the areas of my businesses, with counts, for the Area filter. */
+  myBusinessAreas: () => api.get<{ areas: AreaCount[] }>('/field-work/businesses/areas'),
   businessPage: (ref: string) => api.get<BusinessPage>(`/field-work/businesses/${enc(ref)}/page`),
   agreement: (ref: string) => api.get<AgreementStatus>(`/field-work/businesses/${enc(ref)}/agreement`),
   /** The owner's one link: the server's plan of steps (sign, proofs, vacancies, pay) and which are done. */
@@ -562,7 +571,10 @@ export const redesignApi = (api: ApiClient) => ({
   addGuarantee: (placementRef: string, channel?: 'whatsapp' | 'sms') => api.post<FirstHireStatus>(`/placements/${enc(placementRef)}/guarantee-upgrade`, channel ? { channel } : {}),
   submitDraft: (vacancyId: string, ownerToldMinimumWage?: boolean) =>
     api.post<SubmittedVacancy>(`/vacancies/${enc(vacancyId)}/submit-for-confirmation`, ownerToldMinimumWage ? { ownerToldMinimumWage: true } : {}),
-  myJobSeekers: (q?: string) => api.get<{ query: string; results: MyJobSeekerRow[] }>('/field-work/job-seekers', { query: { q: q || undefined } }),
+  myJobSeekers: (q?: string, areas?: readonly string[]) =>
+    api.get<{ query: string; results: MyJobSeekerRow[] }>('/field-work/job-seekers', { query: { q: q || undefined, areas: areas?.length ? areas.join(',') : undefined } }),
+  /** 21 Dec 2026 (owner): home or preferred work areas of my job seekers, with counts, for the Area filter. */
+  myJobSeekerAreas: () => api.get<{ areas: AreaCount[] }>('/field-work/job-seekers/areas'),
   // Referral partners
   sendReferralOtp: (phone: string, requestId?: string, channel?: 'sms') =>
     api.post<{ requestId?: string; resendAvailableAt?: string; alreadyRegistered?: boolean; type?: string; code?: string }>('/otp/send', {

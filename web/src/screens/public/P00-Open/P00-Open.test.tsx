@@ -135,4 +135,29 @@ describe('P00-Open / P02r-Resume', () => {
     expect(screen.queryByText('3. Pay ₹499')).not.toBeInTheDocument();
     expect(screen.queryByText(/₹499/)).not.toBeInTheDocument();
   });
+
+  it('owner, 21 Dec 2026: the free link with the selfie and ID check off shows one step', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...locked, paymentOnLink: false, selfieIdRequired: false } });
+    render();
+    expect(await screen.findByText('1. Your permission')).toBeInTheDocument();
+    expect(screen.getByText('1 short step. Free: no payment.')).toBeInTheDocument();
+    expect(screen.queryByText(/selfie/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Check your ID/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pay ₹499/)).not.toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: the payment link with them off shows two steps: permission, then ₹499', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...locked, selfieIdRequired: false } });
+    render();
+    expect(await screen.findByText('1. Your permission')).toBeInTheDocument();
+    expect(screen.getByText('2. Pay ₹499')).toBeInTheDocument();
+    expect(screen.getByText('2 short steps.')).toBeInTheDocument();
+    expect(screen.queryByText(/selfie/i)).not.toBeInTheDocument();
+  });
+
+  it('owner, 21 Dec 2026: a returning person sees the two steps with their done flags', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...locked, selfieIdRequired: false, progress: { consent: true, selfie: false, payment: false, idCheck: false } } });
+    render();
+    expect(await screen.findByText('1 of 2 steps done. You won\'t be asked again.')).toBeInTheDocument();
+  });
 });

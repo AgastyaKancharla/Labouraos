@@ -1,4 +1,8 @@
+import { renderTemplate } from '../message/whatsapp-templates';
+import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
+import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
@@ -177,6 +181,8 @@ export class JobSeekerService {
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
     // Number proof instead of a code (NO_CODE_PROOF); when absent (hand-built specs) it is made from the database service.
     @Optional() private readonly numberProof?: NumberProofService,
+    /** Owner, 21 Dec 2026: call-centre links ask only for consent while the switch is off. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {}
 
   private async getPolicy() {
@@ -242,7 +248,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -263,6 +269,8 @@ export class JobSeekerService {
     assertNoRawAadhaar(dto);
     // Customer app self-registration: same checks and OTP, no registering agent.
     const staffActorId = options.selfRegisteredByAccountId ? null : actorId;
+    // Owner, 21 Dec 2026: a senior's registration is the picked agent's (scorecard credit and follow-up); the audit keeps who typed it.
+    const registrarId = options.selfRegisteredByAccountId ? null : (options.registeredForStaffId ?? actorId);
     const auditActorId = options.selfRegisteredByAccountId ? `customer:${options.selfRegisteredByAccountId}` : actorId;
     const policy = await this.getPolicy();
     const now = this.consentClock?.now();
@@ -410,7 +418,7 @@ export class JobSeekerService {
           jobType: dto.jobType,
           guaranteeFloorPaise,
           referredById: dto.referredById ?? null,
-          registeredByStaffId: staffActorId ?? null,
+          registeredByStaffId: registrarId,
         },
       });
 
@@ -423,7 +431,7 @@ export class JobSeekerService {
             isPrimary: index === 0,
           },
         });
-        await this.tradeService.recordSuggestion(tx, trade.trade, staffActorId ?? null, 'job_seeker', created.id);
+        await this.tradeService.recordSuggestion(tx, trade.trade, registrarId, 'job_seeker', created.id);
       }
       await tx.jobSeekerLanguage.createMany({
         data: form.spokenLanguages.map((language) => ({
@@ -458,7 +466,12 @@ export class JobSeekerService {
       action: 'job_seeker.create',
       entityType: 'job_seeker',
       entityCode: code,
-      after: proofFound ? { created: true, status: 'lead', numberProofMethod: proofFound.proof.method } : { created: true, status: 'lead' },
+      after: {
+        created: true,
+        status: 'lead',
+        ...(proofFound ? { numberProofMethod: proofFound.proof.method } : {}),
+        ...(options.registeredForStaffId ? { registeredForStaffId: options.registeredForStaffId } : {}),
+      },
       changedFields: [
         'name', 'phone', 'messageLanguage', 'bestTimeToCall', 'dateOfBirth', 'gender', 'heardFrom',
         'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'trades', 'availableFrom',
@@ -558,7 +571,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms') {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, noSend = false) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -593,14 +606,23 @@ export class JobSeekerService {
       type: 'activation',
       subjectType: 'job_seeker',
       subjectId: jobSeeker.id,
-      amountPaise: policy.activationFeePaise,
+      // Owner, 22 Dec 2026: the Rs 99 link asks for Rs 99; every other link asks for the registration fee.
+      amountPaise: amountPaise ?? policy.activationFeePaise,
       city: jobSeeker.city,
       jobSeekerId: jobSeeker.id,
       notifySubjectType: 'job_seeker',
       notifySubjectId: jobSeeker.id,
       notifyChannel: channel,
+      ...(noSend ? { noSend: true } : {}),
     });
+    if (noSend && actorId) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: jobSeeker.code,
+        after: { kind: 'resend_payment', paymentCode: upiRequest.paymentCode }, reason: 'Copy link to paste in the chat', city: jobSeeker.city,
+      });
+    }
     return {
+      ...(noSend ? { link: upiRequest.paymentLink, text: upiRequest.text } : {}),
       sentBy: upiRequest.sentBy ?? null,
       paymentId: upiRequest.paymentId,
       paymentCode: upiRequest.paymentCode,
@@ -634,7 +656,7 @@ export class JobSeekerService {
    * trade, distance, shift and the salary floor. Refused until consent and selfie are done (rev 211: the
    * ID check comes after the payment), under 18, and while his only trade is an unlisted Other (no floor yet).
    */
-  async registrationTerms(jobSeekerId: string) {
+  async registrationTerms(jobSeekerId: string, options: { selfieRequired?: boolean; amountPaise?: number; paymentKind?: RegistrationPaymentKind } = {}) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       include: { trades: true },
@@ -644,7 +666,8 @@ export class JobSeekerService {
     if (!this.consentService || !(await this.consentService.hasAllRequired('job_seeker', seeker.id))) {
       throw new BadRequestException('Consent comes first: finish the consent step');
     }
-    if (!seeker.photoStoragePath) throw new BadRequestException('Take the selfie first');
+    // Owner, 21 Dec 2026: a call-centre link asks only for consent (switch registration_selfie_id off).
+    if (options.selfieRequired !== false && !seeker.photoStoragePath) throw new BadRequestException('Take the selfie first');
     await this.assertIdReadyForPayment(seeker, policy.adultMinimumAge);
     if (seeker.guaranteeFloorPaise === null) {
       throw new BadRequestException('Waiting for the new trade to be added in the Command Center');
@@ -659,29 +682,39 @@ export class JobSeekerService {
       jobType: seeker.jobType ?? null,
       guaranteeFloorPaise: seeker.guaranteeFloorPaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
-      amountPaise: policy.activationFeePaise,
+      amountPaise: options.amountPaise ?? policy.activationFeePaise,
       termsAcceptedAt: seeker.termsAcceptedAt,
       /** Job seeker terms version shown with these numbers (rev 176) and the one he accepted, if any. */
       termsVersion: LEGAL_DOCUMENT_VERSIONS.job_seeker_terms,
       termsAcceptedVersion: seeker.termsAcceptedVersion ?? null,
+      // Switch terms_two_part (on): the "Your payment" box for the link he opened. Off: no key, the answer is as before.
+      ...(await this.yourPaymentField(options.paymentKind)),
     };
+  }
+
+  /** Switch terms_two_part: the "Your payment" box of a link kind as `{ yourPayment }`, or nothing while the switch is off. */
+  async yourPaymentField(kind: RegistrationPaymentKind | undefined): Promise<{ yourPayment?: { title: string; lines: string[] } }> {
+    if (!kind || !this.legalDocuments) return {};
+    const rendered = await this.legalDocuments.render('job_seeker_terms', productLanguage(undefined), {}, undefined, { payment: kind });
+    return rendered.box ? { yourPayment: rendered.box } : {};
   }
 
   /** He ticks to agree to the terms shown; the ₹499 payment request is then created (or the open one returned). */
   async acceptTermsAndCreatePayment(
     jobSeekerId: string,
     acceptTerms: unknown,
-    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null } = {},
+    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null; selfieRequired?: boolean; amountPaise?: number; paymentKind?: RegistrationPaymentKind } = {},
   ) {
     if (acceptTerms !== true) throw new BadRequestException('Tick to agree to the terms before paying');
     await this.assertTermsCurrent(jobSeekerId);
-    const terms = await this.registrationTerms(jobSeekerId);
+    const terms = await this.registrationTerms(jobSeekerId, { selfieRequired: options.selfieRequired, amountPaise: options.amountPaise, paymentKind: options.paymentKind });
     const now = this.consentClock?.now() ?? new Date();
     // Terms versioning (rev 176): the version, language and sha256 of the exact text shown. A guarantee
     // already paid keeps the version it was paid under, so nothing changes once the ₹499 is in; coming
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language) : null;
+    // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {
@@ -707,11 +740,12 @@ export class JobSeekerService {
       after: {
         termsAcceptedAt: now.toISOString(), guaranteeFloorPaise: terms.guaranteeFloorPaise,
         termsVersion: rendered?.version ?? null, termsLanguage: rendered ? language : null, termsHash: rendered?.hash ?? null,
+        ...(rendered?.box ? { paymentBox: rendered.box.lines } : {}),
       },
       changedFields: ['termsAcceptedAt', 'termsAcceptedFloorPaise', 'termsAcceptedVersion', 'termsAcceptedLanguage', 'termsAcceptedHash'],
       city: seeker.city,
     });
-    const payment = await this.createActivationPayment(jobSeekerId);
+    const payment = await this.createActivationPayment(jobSeekerId, undefined, undefined, options.amountPaise);
     return { terms: { ...terms, termsAcceptedAt: now }, payment };
   }
 
@@ -1202,6 +1236,8 @@ export class JobSeekerService {
       assertRejectionOverride(rejected, actor, { overrideRejection: dto?.overrideRejection, reason: note });
     }
 
+    // Owner, 22 Dec 2026 (two-part fee): the refund is what he really paid: the Rs 99, plus the Rs 400 when that was paid too.
+    const paidTotal = activationPayment ? await paidInTotalFor(this.prisma, jobSeeker.id, activationPayment) : undefined;
     const eligibilityResult = goodwill
       ? null
       : evaluateJobSeekerRefundEligibility(
@@ -1212,7 +1248,7 @@ export class JobSeekerService {
             status: jobSeeker.status,
             hasOfferRejectedHit: guards.hasOfferRejectedHit,
             hasExistingRefund: Boolean(existingRefund),
-            activationPaymentPaise: activationPayment?.amount,
+            activationPaymentPaise: paidTotal,
             guaranteeDays: policy.jobSeekerGuaranteeDays,
             hasWithdrawnEssentialConsent: Boolean(withdrawnConsent),
             hasOpenBypassFlag: Boolean(openBypassFlag),
@@ -1228,7 +1264,7 @@ export class JobSeekerService {
       throw new BadRequestException(eligibilityResult.ineligibleReason!);
     }
     // The stored ₹499 he paid (old records never change), under the rules or as goodwill.
-    const refundAmount = eligibilityResult ? eligibilityResult.amountPaise : activationPayment!.amount;
+    const refundAmount = eligibilityResult ? eligibilityResult.amountPaise : (paidTotal ?? activationPayment!.amount);
 
     const paymentCode = await this.idService.generateCode('payment');
     // H2: one refund per ₹499 even when Approve is tapped twice or retried. The lock
@@ -1353,7 +1389,7 @@ export class JobSeekerService {
       status: jobSeeker.status,
       paymentReceivedAt: jobSeeker.paymentReceivedAt,
       guaranteeStartsAt: jobSeeker.guaranteeStartsAt,
-      activationPaymentPaise: activationPayment?.amount ?? null,
+      activationPaymentPaise: activationPayment ? await paidInTotalFor(this.prisma, jobSeeker.id, activationPayment) : null,
       hasExistingRefund: Boolean(existingRefund),
       ...forged,
     });
@@ -1851,10 +1887,13 @@ export class JobSeekerService {
       time: consents[0]?.grantedAt ?? null,
       reason: null,
     };
+    // Owner, 21 Dec 2026: on a consent-only link the selfie and ID check are not asked; the real state is still shown (never faked as done).
+    const selfieIdRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(seeker.id) : true;
     const selfie = {
       state: seeker.photoStoragePath ? 'done' : 'not_started',
       time: seeker.photoTakenAt,
       reason: null,
+      required: selfieIdRequired,
     };
     // Both checks are in-house (rev 154): the Aadhaar QR is decided at once; another ID waits
     // for the Team Lead. A standing under-18 stop is stuck until a Manager or the CEO lifts it.
@@ -1862,6 +1901,7 @@ export class JobSeekerService {
     // This answer is only for staff who may already read this job seeker (the route's scope).
     const partlyVerified = latestVerification?.status === 'pending' && !anyVerified ? await staffPartlyVerifiedOf(this.prisma, seeker) : null;
     const idCheck = {
+      required: selfieIdRequired,
       partlyVerified,
       state: under18Stop
         ? 'stuck'
@@ -1896,8 +1936,10 @@ export class JobSeekerService {
       jobSeekerId: seeker.id,
       // Rev 211 (25 Nov): Consent → Selfie → Payment → ID check (the keys in that order).
       steps: { phone, consent, selfie, payment, idCheck },
+      /** false: his latest link is a call-centre link and the CEO switch is off: consent (and the ₹499) only. */
+      selfieIdRequired,
       /** Paid, and no ID check has passed yet: "Paid, waiting for ID" (not active, no clock). */
-      paidWaitingForId: seeker.status === PAID_WAITING_ID,
+      paidWaitingForId: selfieIdRequired && seeker.status === PAID_WAITING_ID,
       /** When his 30 days started (paid and ID passed) and when they end; null until then. */
       guaranteeStartsAt: seeker.guaranteeStartsAt,
       guaranteeEndsAt: seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, policyNow.jobSeekerGuaranteeDays) : null,
@@ -1921,7 +1963,7 @@ export class JobSeekerService {
     };
   }
 
-  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms') {
+  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false, noSend = false) {
     if (!this.publicLinks || !this.messagingService) throw new BadRequestException('Payment-only links are not configured');
     if (relation !== undefined && relation !== null && !(PAYMENT_PAYER_RELATIONS as readonly string[]).includes(relation)) {
       throw new BadRequestException(`relation must be one of: ${PAYMENT_PAYER_RELATIONS.join(', ')}`);
@@ -1932,7 +1974,7 @@ export class JobSeekerService {
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
-    const payment = await this.prisma.payment.findFirst({
+    let payment = await this.prisma.payment.findFirst({
       where: { jobSeekerId: seeker.id, type: 'activation', status: 'pending', expectedAmountPaise: { not: null } },
       orderBy: { createdAt: 'desc' },
     });
@@ -1945,6 +1987,15 @@ export class JobSeekerService {
     // Rev 211: payment comes before the ID check, so only an under-18 stop refuses someone else paying.
     await this.assertIdReadyForPayment(seeker);
     await this.assertTermsCurrent(seeker.id);
+    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too. An open request for another amount is replaced,
+    // unless the payer already gave a bank reference for it.
+    if (firstPayment && payment.expectedAmountPaise !== FIRST_PAYMENT_PAISE && !payment.payerUtrHint) {
+      payment = await this.prisma.$transaction((tx) =>
+        this.upiCollectionService.createRequestRecord(tx, {
+          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: FIRST_PAYMENT_PAISE, city: seeker.city, jobSeekerId: seeker.id,
+        }),
+      );
+    }
 
     const now = this.consentClock?.now() ?? new Date();
     await this.publicLinks.revokeActive('payment_only', 'job_seeker', seeker.id, now);
@@ -1962,19 +2013,30 @@ export class JobSeekerService {
       createdByStaffId: actorId,
       metadata: { paymentId: payment.id, ...(relation ? { relation } : {}) },
     });
+    const link = publicPageLink('paymentOnly', token);
+    const variables = {
+      link,
+      firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
+      code: seeker.code,
+      amountPaise: String(payment.expectedAmountPaise),
+      amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
+    };
+    // "Copy link" (23 Dec 2026): the same link, sent to nobody; the agent pastes the text in the payer's chat.
+    if (noSend) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code,
+        after: { kind: 'payment_only', expiresAt: expiresAt.toISOString(), ...(relation ? { relation } : {}) },
+        reason: 'Copy link to paste in the chat', city: seeker.city,
+      });
+      return { success: true, expiresAt, validMinutes, sentBy: null, link, text: renderTemplate('payment_only_link', variables) };
+    }
     // "Send on WhatsApp" (SMS as backup) or "Send by SMS" (rev 211).
     const sent = await this.messagingService.sendOn(channel, {
       template: 'payment_only_link',
       subjectType: 'job_seeker',
       subjectId: seeker.id,
       recipientPhone: phone,
-      variables: {
-        link: publicPageLink('paymentOnly', token),
-        firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
-        code: seeker.code,
-        amountPaise: String(payment.expectedAmountPaise),
-        amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
-      },
+      variables,
     });
     await this.auditService.log({
       actorId,

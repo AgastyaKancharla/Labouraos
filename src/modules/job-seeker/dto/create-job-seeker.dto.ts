@@ -39,6 +39,8 @@ export interface CreateJobSeekerDto {
   jobType: 'full_time' | 'part_time' | 'live_in';
   spokenLanguages: string[];
   referredById?: string;
+  /** Owner, 21 Dec 2026: required from the CEO, a Manager or a Team Lead (the agent who handles it); refused from an agent. */
+  forStaffId?: string;
   city?: string;
   [key: string]: unknown;
 }

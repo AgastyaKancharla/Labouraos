@@ -12,6 +12,8 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
         // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
         { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
+        // Agent day (owner, 21 Dec 2026): pick an agent and a date, see everything he did.
+        { screen: 'Agent-Day', label: 'nav.agentDay', icon: 'jobSeekers' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
       ],
     },
@@ -45,9 +47,12 @@ export const ceoSidebar: SidebarConfig = {
       items: [
         { screen: 'C-CallCenter', label: 'nav.callCenter', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'C-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
         { screen: 'C-Team-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'C-Team-Targets', label: 'nav.targets', icon: 'targets' },
+        // 22 Dec 2026 (owner): this week's 5 call picks per agent to listen to and score.
+        { screen: 'C-Quality', label: 'nav.ceoQuality', icon: 'listenToCalls' },
       ],
     },
     {
@@ -58,11 +63,13 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-HrJoiners', label: 'nav.cHrJoiners', icon: 'teamAndAccess' },
         { screen: 'C-HrInsurance', label: 'nav.cHrInsurance', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
+        { screen: 'C-Queues', label: 'nav.queues', icon: 'callCenter' },
         { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
+        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
         { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
@@ -113,6 +120,8 @@ export const managerSidebar: SidebarConfig = {
       items: [
         { screen: 'MG-Teams', label: 'nav.teams', icon: 'teamAndAccess' },
         { screen: 'MG-Agents', label: 'nav.agents', icon: 'jobSeekers' },
+        { screen: 'C-Queues', label: 'nav.queues', icon: 'callCenter' },
+        { screen: 'Agent-Day', label: 'nav.agentDay', icon: 'attendance' },
         { screen: 'MG-Attendance', label: 'nav.attendance', icon: 'attendance' },
         { screen: 'MG-Targets', label: 'nav.targets', icon: 'targets' },
       ],
@@ -148,6 +157,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
+        { screen: 'IN-FloodBoard', label: 'screen.IN-FloodBoard', icon: 'callCenter' },
         { screen: 'C-QuickReplies', label: 'nav.quickReplies', icon: 'chat' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
@@ -158,70 +168,56 @@ export const managerSidebar: SidebarConfig = {
   ],
 };
 
+/**
+ * Team Lead redesign (owner, 21 Dec 2026): 9 items instead of 27. What a Team Lead does all day comes first:
+ * Today (act now, the floor, the week), Approvals (everything waiting for a decision), Team (scorecards, attendance).
+ * On a phone the bottom bar carries Today, Approvals, Team and WhatsApp; "More" opens this menu.
+ */
 export const teamLeadSidebar: SidebarConfig = {
   subtitle: "subtitle.teamLead",
   sections: [
     {
-      label: 'navSection.overview',
+      label: 'navSection.myDay',
       items: [
-        { screen: 'T-Home', label: 'nav.myTeam', icon: 'teamAndAccess' },
-        { screen: 'T-Targets', label: 'nav.targets', icon: 'targets' },
-        { screen: 'T-Reports', label: 'nav.reports', icon: 'reports' },
+        { screen: 'T-Home', label: 'nav.today', icon: 'commandCenter' },
+        { screen: 'T-Approvals', label: 'nav.approvals', icon: 'requests', badge: { tone: 'tomato', source: 'tl-approvals', hint: 'waiting for you' }, alsoActiveFor: ['T-Req-Sneha'] },
+        { screen: 'T-Team', label: 'nav.team', icon: 'teamAndAccess', alsoActiveFor: ['T-Agent', 'Staff-Timeline', 'C-ScorecardTargets'] },
+        { screen: 'T-Quality', label: 'nav.coaching', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review', hint: 'call audits left this week' } },
+        { screen: 'T-Field', label: 'nav.field', icon: 'fieldOps' },
       ],
     },
     {
-      label: 'navSection.requests',
+      label: 'navSection.talk',
       items: [
-        { screen: 'T-Requests', label: 'nav.requests', icon: 'requests', badge: { tone: 'tomato', source: 'requests-open' } },
-        { screen: 'T-Leave', label: 'nav.leave', icon: 'leave' },
-      ],
-    },
-    {
-      label: 'navSection.people',
-      items: [
-        { screen: 'T-Agents', label: 'nav.agents', icon: 'jobSeekers' },
-        { screen: 'T-Attendance', label: 'nav.attendance', icon: 'attendance' },
-      ],
-    },
-    {
-      label: 'navSection.quality',
-      items: [
-        { screen: 'T-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
-        { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },
-        { screen: 'T-Verify', label: 'nav.checkRegistrations', icon: 'checkRegistrations', badge: { tone: 'gold', source: 'registrations-to-check' } },
-        { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
-        { screen: 'T-Visits', label: 'nav.visitProof', icon: 'fieldOps', badge: { tone: 'tomato', source: 'visit-proof-to-check' } },
-      ],
-    },
-    {
-      // The CEO's pipeline lists and profiles: "My team" and "Not assigned" in his city, no money (rev 194).
-      label: 'navSection.pipeline',
-      items: [
-        { screen: 'JobSeekers', label: 'nav.jobSeekers', icon: 'jobSeekers' },
-        { screen: 'C-Businesses', label: 'nav.businesses', icon: 'businesses' },
-        { screen: 'C-Referrals', label: 'nav.referrals', icon: 'referrals' },
-        // Owner, 20 Dec 2026: one "Vacancies" item; the page has two tabs, Open now and All vacancies.
-        { screen: 'CA-Vacancies', label: 'nav.vacancies', icon: 'vacancies', alsoActiveFor: ['C-Vacancies'] },
-        { screen: 'CA-Matches', label: 'screen.CA-Matches', icon: 'pipeline' },
-        { screen: 'C-Interviews', label: 'nav.interviews', icon: 'interviews' },
-        { screen: 'C-Placements', label: 'nav.placements', icon: 'placements' },
-      ],
-    },
-    {
-      label: 'navSection.work',
-      items: [
-        { screen: 'T-Work', label: 'nav.workList', icon: 'workList' },
-        { screen: 'T-AppSignups', label: 'nav.appSignups', icon: 'pipeline' },
-        { screen: 'T-MissedCalls', label: 'nav.missedCalls', icon: 'callCenter' },
-        { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
-        { screen: 'T-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
-        { screen: 'T-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
-        { screen: 'T-Complaints', label: 'nav.complaints', icon: 'flags' },
-        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
-        { screen: 'CO-LeadsToday', label: 'screen.CO-LeadsToday', icon: 'targets' },
+        { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
       ],
     },
+    {
+      label: 'navSection.records',
+      items: [
+        // One item for the team's record lists (job seekers, businesses, referrals, vacancies, matches, interviews, placements, app sign-ups).
+        {
+          screen: 'T-Records',
+          label: 'nav.records',
+          icon: 'pipeline',
+          alsoActiveFor: ['JobSeekers', 'C-JobSeeker', 'C-Businesses', 'C-Business', 'C-Referrals', 'C-Partner', 'C-Vacancies', 'C-Vacancy', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements', 'C-Placement', 'T-AppSignups', 'T-MissedCalls'],
+        },
+        { screen: 'T-Reports', label: 'nav.dayReport', icon: 'reports' },
+      ],
+    },
+  ],
+  personal: [
+    { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality' },
+    { screen: 'CA-Playbook', label: 'nav.playbook' },
+    { screen: 'CA14b-AttendanceActive', label: 'nav.myAttendance' },
+    { screen: 'CA14g-Payslip', label: 'nav.myPayslip' },
+  ],
+  bottomBar: [
+    { screen: 'T-Home', label: 'nav.today', icon: 'commandCenter' },
+    { screen: 'T-Approvals', label: 'nav.approvals', icon: 'requests', badge: 'tl-approvals' },
+    { screen: 'T-Team', label: 'nav.team', icon: 'teamAndAccess' },
+    { screen: 'CA18-WhatsApp', label: 'nav.whatsappShort', icon: 'chat', badge: 'whatsapp-waiting' },
   ],
 };
 
@@ -248,6 +244,8 @@ export const callAgentSidebar: SidebarConfig = {
         // 12 Dec 2026: the matchmaker's lists. Shown only on the matchmaker lane (the server refuses the supply lane, 403).
         { screen: 'CA20-Matchmaker', label: 'screen.CA20-Matchmaker', icon: 'interviews', onlyForLane: 'matchmaker' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
+        // 22 Dec 2026 (owner): people a chat handler asked the call team to ring.
+        { screen: 'CA-CallRequests', label: 'screen.CA-CallRequests', icon: 'callCenter' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },

@@ -1,0 +1,353 @@
+/* Graph strip and chart kit (web/src/components/charts). Colours come from tokens.css only; gold is never text. */
+
+/* ---- the card ---- */
+.gs {
+  padding: 16px 18px 14px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.gs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.gs-title {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.gs-title .h2 {
+  margin: 0;
+}
+.gs-summary {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.gs-summary b {
+  color: var(--text);
+}
+.gs-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gs-seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+.gs-seg .seg {
+  min-height: 32px;
+}
+.gs-toggle {
+  min-height: 36px;
+}
+.gs-body {
+  margin-top: 12px;
+}
+.gs-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px 0;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.gs-error p {
+  margin: 0;
+}
+.gs-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.gs-asof {
+  white-space: nowrap;
+}
+
+/* ---- the row of charts: swipe on a phone, three columns from 900 px ---- */
+.gs-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.gs-row::-webkit-scrollbar {
+  display: none;
+}
+.gs-row > .gp {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+@media (min-width: 760px) and (max-width: 899px) {
+  .gs-row > .gp {
+    flex-basis: min(100%, 440px);
+  }
+}
+@media (min-width: 900px) {
+  .gs-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+}
+.gs-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+@media (min-width: 900px) {
+  .gs-dots {
+    display: none;
+  }
+}
+/* the dot is small to look at but 24 px to tap */
+.gs-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.gs-dot::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+.gs-dot.on::after {
+  background: var(--royal);
+}
+.gs-dots-n {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+/* ---- one chart panel ---- */
+.gp {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--panel);
+}
+.gp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.gp-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.gp-aside {
+  font-size: 11.5px;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+/* ---- a chart ---- */
+.chart {
+  min-width: 0;
+}
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart-base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.chart-axis {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  fill: var(--faint);
+}
+.chart-axis.today {
+  fill: var(--text);
+  font-weight: 700;
+}
+.chart-val {
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--text);
+}
+.cbar {
+  cursor: pointer;
+  outline: none;
+}
+.cbar-hit {
+  fill: transparent;
+  stroke: none;
+}
+.cbar.on .cbar-hit,
+.cbar:focus-visible .cbar-hit {
+  fill: var(--sky-bg);
+  fill-opacity: 0.55;
+}
+.cbar:focus-visible .cbar-hit {
+  stroke: var(--cyan-raw);
+  stroke-width: 2;
+}
+.chart-pick {
+  min-height: 2.6em;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text-soft);
+}
+.chart-empty {
+  margin: 0;
+  padding: 36px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+/* ---- the colours (fills; the light one has a thin edge so it shows on white) ---- */
+.tone-light {
+  fill: rgba(0, 85, 192, 0.2);
+  stroke: rgba(0, 85, 192, 0.45);
+  stroke-width: 0.75;
+  background: rgba(0, 85, 192, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(0, 85, 192, 0.45);
+}
+.tone-royal {
+  fill: var(--royal);
+  background: var(--royal);
+}
+.tone-cyan {
+  fill: var(--cyan-raw);
+  background: var(--cyan-raw);
+}
+.tone-orange {
+  fill: var(--orange-raw);
+  background: var(--orange-raw);
+}
+.tone-green {
+  fill: var(--good);
+  background: var(--good);
+}
+.tone-grey {
+  fill: var(--line-strong);
+  background: var(--line-strong);
+}
+
+/* ---- legend ---- */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+
+/* ---- stacked bars ---- */
+.sbars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sbars-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 32%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 4px;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  text-align: left;
+}
+.sbars-btn {
+  width: 100%;
+  min-height: 32px;
+  cursor: pointer;
+}
+.sbars-btn:hover {
+  background: var(--panel-2);
+}
+.sbars-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sbars-track {
+  display: flex;
+  height: 14px;
+  min-width: 0;
+  gap: 1px;
+}
+.sbars-seg {
+  display: block;
+  flex: none;
+  min-width: 3px;
+  height: 100%;
+}
+.sbars-seg:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.sbars-seg:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.sbars-seg:only-child {
+  border-radius: 3px;
+}
+.sbars-right {
+  min-width: 2ch;
+  font-weight: 700;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}

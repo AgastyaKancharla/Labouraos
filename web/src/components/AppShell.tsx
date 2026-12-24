@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSweepBeforeLogout } from "../screens/shared/ContactOutcome/EndOfDaySweep";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api/client";
@@ -22,6 +22,7 @@ import { FamilyContext } from "./family";
 import { NavIcon, UiIcon } from "./Icon";
 import { UnfinishedRegistrationBanner } from "../screens/call-agent/_registration/UnfinishedRegistrationBanner";
 import { IncomingCallWatcher } from "../screens/call-agent/_lib/IncomingCallWatcher";
+import { OutcomeGate } from "../screens/call-agent/_lib/OutcomeGate";
 import { AttendanceProvider } from "../attendance/AttendanceProvider";
 import { CallTabRedirect } from "../phone/CallTabRedirect";
 import { BrowserPhone } from "../phone/BrowserPhone";
@@ -31,6 +32,8 @@ import { StatusMenu } from "../attendance/StatusMenu";
 import type { PortalKey } from "../portals";
 import { WhatsAppAlerts } from "../whatsapp-alerts/WhatsAppAlerts";
 import { WhatsAppAlertsBar } from "../whatsapp-alerts/WhatsAppAlertsBar";
+import { ceoSidebarNew } from "../portals/ceoMenu";
+import { CeoHubTabs } from "./CeoHubTabs";
 
 /**
  * Portals whose people mark attendance in the web app: call agents, and Team
@@ -169,9 +172,15 @@ function Sidebar({
               .map((item) => {
                 const to = screenPath(portal, item.screen);
                 const alsoActive = (item.alsoActiveFor ?? []).some((id) => {
-                  const other = screenPath(portal, id);
+                  // A screen with a parameter (agents/:id) lights the item for every address under its fixed part.
+                  const def = portal.screens.find((s) => s.id === id);
+                  if (!def) return false;
+                  const fixed = def.path.split('/:')[0];
+                  const other = fixed ? `${portal.root}/${fixed}` : portal.root;
                   return pathname === other || pathname.startsWith(`${other}/`);
                 });
+                // The CEO's regrouped menu names the lit item itself, so one page never lights two items.
+                const resolved = portal.sidebar?.resolveActive ? portal.sidebar.resolveActive(pathname) : undefined;
                 const count = item.badge
                   ? counts[item.badge.source]
                   : undefined;
@@ -181,7 +190,7 @@ function Sidebar({
                     to={to}
                     end={to === portal.root}
                     className={({ isActive }) =>
-                      isActive || alsoActive ? "nav-item active" : "nav-item"
+                      (resolved !== undefined ? resolved === item.screen : isActive || alsoActive) ? "nav-item active" : "nav-item"
                     }
                     onClick={onNavigate}
                   >
@@ -206,6 +215,15 @@ function Sidebar({
           </div>
         ))}
       </nav>
+      {portal.sidebar.personal && (
+        <nav aria-label={t("common.myPages")} className="lb-sidebar__personal">
+          {portal.sidebar.personal.map((item) => (
+            <NavLink key={item.screen} to={screenPath(portal, item.screen)} onClick={onNavigate} className={({ isActive }) => (isActive ? "lb-sidebar__plink active" : "lb-sidebar__plink")}>
+              {t(item.label)}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {staff && (
         <div className="lb-sidebar__me">
           <div className="lb-avatar" aria-hidden="true">
@@ -267,6 +285,40 @@ function MobileBellInner({ portal }: { portal: PortalDef }) {
   );
 }
 
+/**
+ * Team Lead redesign (owner, 21 Dec 2026; the owner works from a phone): the bottom bar of a portal that has one.
+ * Shown only at phone width (CSS); the last button opens the full menu.
+ */
+function BottomBar({ portal, onMore, moreOpen }: { portal: PortalDef; onMore: () => void; moreOpen: boolean }) {
+  const t = useT();
+  const items = portal.sidebar?.bottomBar;
+  const counts = useNavBadgeCounts(portal.sidebar);
+  if (!items) return null;
+  return (
+    <nav className="lb-bottombar" aria-label={t("common.quickNav")} data-testid="bottom-bar">
+      {items.map((item) => {
+        const to = screenPath(portal, item.screen);
+        const count = item.badge ? counts[item.badge] : undefined;
+        return (
+          <NavLink key={item.screen} to={to} end={to === portal.root} className={({ isActive }) => (isActive ? "lb-bottombar__item active" : "lb-bottombar__item")}>
+            <span className="lb-bottombar__icon">
+              <NavIcon name={item.icon} />
+              {count !== undefined && count > 0 && <span className="lb-bottombar__count">{count > 99 ? "99+" : count}</span>}
+            </span>
+            <span>{t(item.label)}</span>
+          </NavLink>
+        );
+      })}
+      <button type="button" className="lb-bottombar__item" aria-expanded={moreOpen} aria-controls="lb-sidebar" onClick={onMore}>
+        <span className="lb-bottombar__icon">
+          <UiIcon name="menu" size={18} />
+        </span>
+        <span>{t("nav.more")}</span>
+      </button>
+    </nav>
+  );
+}
+
 function PortalShell({
   portal,
   children,
@@ -293,7 +345,7 @@ function PortalShell({
   }, [open]);
 
   return (
-    <div className="portal lb-shell">
+    <div className={portal.sidebar?.bottomBar ? "portal lb-shell lb-shell--bottombar" : "portal lb-shell"}>
       <SkipLink />
       <div className="lb-mobilebar">
         <button
@@ -337,9 +389,12 @@ function PortalShell({
           <TestSiteStrip portal={portal.key} />
           {OFFICE_ATTENDANCE_PORTALS.includes(portal.key) && <StatusBanner />}
           <WhatsAppAlertsBar />
+          {/* 23 Dec 2026: the tabs of the CEO's regrouped menu item (only with that menu on). */}
+          {portal.sidebar === ceoSidebarNew && <CeoHubTabs portal={portal} />}
           {children}
         </div>
       </main>
+      <BottomBar portal={portal} onMore={() => setOpen((o) => !o)} moreOpen={open} />
     </div>
   );
 }
@@ -432,6 +487,7 @@ function ConsoleShell({
         </main>
       </div>
       {portal.key === "call-agent" && <IncomingCallWatcher />}
+      {portal.key === "call-agent" && <OutcomeGate />}
     </div>
   );
 }
@@ -480,6 +536,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   let body: ReactNode;
+  // 23 Dec 2026 (owner): the CEO always gets the regrouped menu (17 items in 7 groups); the switch for it is gone.
+  const isCeo = portal.key === "ceo";
+  const shellPortal = useMemo(() => (isCeo ? { ...portal, sidebar: ceoSidebarNew } : portal), [isCeo, portal]);
   if (portal.key === "public") body = <PublicShell>{children}</PublicShell>;
   else if (portal.family === "console")
     body = (
@@ -496,7 +555,7 @@ export function AppShell({
         <PortalShell portal={portal}>{children}</PortalShell>
       </AttendanceProvider>
     );
-  else body = <PortalShell portal={portal}>{children}</PortalShell>;
+  else body = <PortalShell portal={shellPortal}>{children}</PortalShell>;
   return (
     <PortalContext.Provider value={portal}>
       <FamilyContext.Provider value={portal.family}>

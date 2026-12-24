@@ -3,6 +3,7 @@ import { CallScorecardMetricsService } from './call-scorecard-metrics.service';
 import { ScorecardTargetService } from './scorecard-target.service';
 import { ScorecardService } from './scorecard.service';
 import { Module } from '@nestjs/common';
+import { MissedCallRuleModule } from '../missed-call-rule/missed-call-rule.module';
 import { TargetService } from './target.service';
 import { CallAgentMetricsService } from './call-agent-metrics.service';
 import { FieldAgentMetricsService } from './field-agent-metrics.service';
@@ -19,7 +20,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { BehindPaceBellsService } from './behind-pace-bells.service';
 
 @Module({
-  imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, WorkingDaysModule, NotificationModule],
+  imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, WorkingDaysModule, NotificationModule, MissedCallRuleModule],
   controllers: [TargetController, ScorecardController, ScorecardTargetController],
   providers: [
     TargetService,
@@ -42,6 +43,8 @@ import { BehindPaceBellsService } from './behind-pace-bells.service';
     LeaderboardService,
     // Scorecard targets everywhere (owner, 21 Dec 2026): other screens read the call agent scorecard from here.
     ScorecardService,
+    // Agent day (21 Dec 2026) counts one agent's chats for one day with the scorecard's own rules.
+    CallScorecardMetricsService,
   ],
 })
 export class TargetModule {}

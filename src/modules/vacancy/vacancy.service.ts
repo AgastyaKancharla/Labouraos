@@ -1,7 +1,9 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { loadTradeResolver } from '../trade/related-trades';
 import { placeCoordinates } from '../../common/geo/pincode-place';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
+import { VACANCY_PENDING_TL_CHECK } from './vacancy-tl-check';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +25,7 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { VACANCY_EXTRAS } from './vacancy.constants';
 import { EditPolicyService, EditActor, pickEditableFields } from '../../common/edit-policy/edit-policy.service';
 import { normalizeTradeName, TradeService } from '../trade/trade.service';
-import { MAX_VACANCY_BATCH, VacancyConfirmationService } from './vacancy-confirmation.service';
+import { AGENT_FORM_CONFIRMATION, MAX_VACANCY_BATCH, staffVacanciesOpenAtOnce, VacancyConfirmationService } from './vacancy-confirmation.service';
 import { shiftLabel } from '../business/business-shift';
 import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
 
@@ -222,10 +224,34 @@ export class VacancyService {
       ));
     }
 
+    // Owner, 21 Dec 2026 (BUSINESS_QUICK_ONBOARDING=on): staff change an open vacancy with the owner on the call or
+    // at the shop, so it stays open, recorded as agent_form by the one who changed it. One waiting for the Team
+    // Lead's check keeps waiting; one that becomes unusual starts waiting. Owner edits in the app and vacancies
+    // still waiting for the owner keep the rule below.
+    const keepOpen = !ownerAccountId && staffVacanciesOpenAtOnce() && (fromStatus === 'open' || fromStatus === VACANCY_PENDING_TL_CHECK);
+    let opening: Awaited<ReturnType<VacancyConfirmationService['agentFormOpening']>> | null = null;
+    let nextStatus = fromStatus;
+    if (keepOpen) {
+      opening = await this.confirmationService.agentFormOpening({
+        businessId: record.businessId as string,
+        branchId: (record.branchId as string | null | undefined) ?? null,
+        tradeSkill: effective<string>('tradeSkill'),
+        headcount: effective<number>('headcount'),
+        salaryMinPaise: salaryMin ?? null,
+        salaryMaxPaise: salaryMax ?? null,
+        salaryPeriod: effective<string | null>('salaryPeriod'),
+        replacementForPlacementId: (record.replacementForPlacementId as string | null | undefined) ?? null,
+      }, editActor.id, new Date());
+      nextStatus = opening.held || fromStatus === VACANCY_PENDING_TL_CHECK ? VACANCY_PENDING_TL_CHECK : 'open';
+      Object.assign(data, opening.data, { status: nextStatus });
+      // A vacancy already waiting for the Team Lead keeps its reasons unless the edit gives new ones.
+      if (!opening.held && nextStatus !== 'open') delete data.tlCheckReasons;
+    }
+
     // M2: the owner confirmed the old details. Any change to a vacancy past the draft clears that
     // confirmation and sends it back to "waiting for the owner's OTP" (also when it was already
     // waiting): earlier codes and links no longer confirm it, and the agent is told.
-    const reconfirm = fromStatus !== 'draft';
+    const reconfirm = fromStatus !== 'draft' && !keepOpen;
     if (reconfirm) {
       Object.assign(data, {
         status: 'awaiting_confirmation',
@@ -258,6 +284,16 @@ export class VacancyService {
         throw new ConflictException('This vacancy changed while you were editing it. Open it again.');
       }
       const row = await tx.vacancy.update({ where: { id: record.id as string }, data });
+      if (opening && nextStatus !== fromStatus) {
+        await recordStatusChange(tx, {
+          subjectType: 'vacancy',
+          subjectId: row.id,
+          fromStatus,
+          toStatus: nextStatus,
+          changedByStaffId: historyStaffId,
+          reason: `details_changed_on_agent_form; waits for the Team Lead: ${opening.reasons.map((r) => r.code).join(', ')}`,
+        });
+      }
       if (reconfirm) {
         await recordStatusChange(tx, {
           subjectType: 'vacancy',
@@ -283,6 +319,24 @@ export class VacancyService {
       reason,
       city: record.city as string | undefined,
     });
+    if (opening) {
+      await this.auditService.log({
+        actorId: editActor.id,
+        action: 'vacancy.opened_on_agent_form',
+        entityType: 'vacancy',
+        entityCode: updated.code,
+        before: { status: fromStatus, confirmationMethod: (record.confirmationMethod as string | null | undefined) ?? null },
+        after: agentFormAuditAfter(updated, opening.reasons),
+        changedFields: ['status', 'confirmedAt', 'confirmationMethod'],
+        reason: 'Vacancy details changed by staff with BUSINESS_QUICK_ONBOARDING on: it stays open',
+        city: updated.city,
+      });
+      if (opening.held) {
+        const business = await this.prisma.business.findUnique({ where: { id: updated.businessId }, select: { accountAgentId: true, leadCreatedByStaffId: true } });
+        if (business) await this.confirmationService.raiseTeamLeadHold(updated, business, opening.reasons);
+      }
+      return updated;
+    }
     if (reconfirm) {
       await this.auditService.log({
         actorId: editActor.id,
@@ -477,7 +531,7 @@ export class VacancyService {
    * checked first (an error names its `vacancyIndex`), then each is created like a single vacancy
    * but without its own code, then one code goes for all of them.
    */
-  async createBatch(businessId: string, rows: unknown, actorId: string) {
+  async createBatch(businessId: string, rows: unknown, actorId: string, capturedForStaffId?: string | null) {
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_VACANCY_BATCH || rows.some((r) => !r || typeof r !== 'object' || Array.isArray(r))) {
       throw codedError(HttpStatus.BAD_REQUEST, 'BATCH_INVALID', `Send 1 to ${MAX_VACANCY_BATCH} vacancies`);
     }
@@ -499,9 +553,11 @@ export class VacancyService {
     }
     const created: Array<{ id: string; code: string; status: string; tradeSkill: string; headcount: number; belowLegalMinimum: boolean }> = [];
     for (let i = 0; i < dtos.length; i += 1) {
-      const v = await withVacancyIndex(i, () => this.create(businessId, dtos[i], actorId, { sendCode: false }));
+      const v = await withVacancyIndex(i, () => this.create(businessId, dtos[i], actorId, { sendCode: false, capturedForStaffId }));
       created.push({ id: v.id, code: v.code, status: v.status, tradeSkill: v.tradeSkill, headcount: v.headcount, belowLegalMinimum: v.belowLegalMinimum === true });
     }
+    // Owner, 21 Dec 2026 (BUSINESS_QUICK_ONBOARDING=on): vacancies staff saved are already open; no code to send.
+    if (created.every((v) => v.status !== 'awaiting_confirmation')) return { vacancies: created, confirmation: null };
     let confirmation: Awaited<ReturnType<VacancyConfirmationService['sendBatchCode']>> | { error: string } | null;
     try {
       confirmation = await this.confirmationService.sendBatchCode(businessId, created.map((v) => v.id), { id: staff.id, role: staff.role });
@@ -512,7 +568,7 @@ export class VacancyService {
     return { vacancies: created, confirmation };
   }
 
-  async create(businessId: string, dto: CreateVacancyDto, actorId: string, options: { selfRegisteredByAccountId?: string; sendCode?: boolean } = {}) {
+  async create(businessId: string, dto: CreateVacancyDto, actorId: string, options: { selfRegisteredByAccountId?: string; sendCode?: boolean; capturedForStaffId?: string | null } = {}) {
     const headcount = this.validateCreateInput(dto);
 
     const business = await this.prisma.business.findUnique({
@@ -569,13 +625,30 @@ export class VacancyService {
       longitude: dto.longitude ?? business.longitude,
     });
 
+    // Owner, 21 Dec 2026 (BUSINESS_QUICK_ONBOARDING=on): a vacancy staff add is open at once, like the business
+    // form's rows: no owner code, link or recorded call. The legal minimum wage tick above still applies, and an
+    // unusual vacancy still waits for the Team Lead. The customer app's own vacancies keep waiting for the owner.
+    const opening = staff && staffVacanciesOpenAtOnce()
+      ? await this.confirmationService.agentFormOpening({
+          businessId: business.id,
+          branchId,
+          tradeSkill: normalizeTradeName(dto.tradeSkill),
+          headcount,
+          salaryMinPaise: dto.salaryMinPaise,
+          salaryMaxPaise: dto.salaryMaxPaise ?? null,
+          salaryPeriod: dto.salaryPeriod ?? null,
+        }, staff.id, new Date())
+      : null;
+    const firstStatus = opening ? opening.status : 'awaiting_confirmation';
+
     const vacancy = await this.prisma.$transaction(async (tx) => {
       const v = await tx.vacancy.create({
         data: {
           code,
           city: business.city,
           businessId: business.id,
-          capturedByStaffId: staffId,
+          // Owner, 21 Dec 2026: a vacancy a senior adds is the picked agent's.
+          capturedByStaffId: options.capturedForStaffId ?? staffId,
           tradeSkill: normalizeTradeName(dto.tradeSkill),
           salaryMinPaise: dto.salaryMinPaise,
           salaryMaxPaise: dto.salaryMaxPaise ?? null,
@@ -617,8 +690,9 @@ export class VacancyService {
           interviewSlots: { create: slots },
           branchId,
           ...legalMinimum,
-          // Phase 20 Task 8: a new vacancy waits for the contact person's OTP before it can be matched.
-          status: 'awaiting_confirmation',
+          // Phase 20 Task 8: a new vacancy waits for the contact person's OTP before it can be matched
+          // (unless staff opened it on the form, above).
+          ...(opening ? opening.data : { status: 'awaiting_confirmation' }),
         },
         include: {
           business: true,
@@ -630,8 +704,9 @@ export class VacancyService {
         subjectType: 'vacancy',
         subjectId: v.id,
         fromStatus: null,
-        toStatus: 'awaiting_confirmation',
+        toStatus: firstStatus,
         changedByStaffId: staffId,
+        ...(opening ? { reason: agentFormReason(opening.reasons) } : {}),
       });
       await this.tradeService.recordSuggestion(tx, v.tradeSkill, staffId, 'vacancy', v.id);
 
@@ -647,6 +722,20 @@ export class VacancyService {
       city: vacancy.city,
     });
 
+    if (opening && staff) {
+      await this.auditService.log({
+        actorId: staff.id,
+        action: 'vacancy.opened_on_agent_form',
+        entityType: 'vacancy',
+        entityCode: vacancy.code,
+        before: { status: null },
+        after: agentFormAuditAfter(vacancy, opening.reasons),
+        changedFields: ['status', 'confirmedAt', 'confirmationMethod'],
+        city: vacancy.city,
+      });
+      if (opening.held) await this.confirmationService.raiseTeamLeadHold(vacancy, business, opening.reasons);
+    }
+
     if (staff?.role === 'call_agent' && business.accountAgentId && business.accountAgentId !== staff.id) {
       await this.reviewFlagService.raise({
         kind: 'vacancy_captured_for_account_business',
@@ -658,7 +747,7 @@ export class VacancyService {
     }
 
     // In the app the contact person confirms on the spot (VacancyConfirmationService.confirmInApp): no code is sent.
-    const confirmation = staff && options.sendCode !== false ? await this.trySendConfirmationCode(vacancy.id, staff) : null;
+    const confirmation = staff && !opening && options.sendCode !== false ? await this.trySendConfirmationCode(vacancy.id, staff) : null;
     return { ...vacancy, confirmation };
   }
 
@@ -698,19 +787,34 @@ export class VacancyService {
       body?.ownerToldMinimumWage,
       { businessId: vacancy.businessId },
     );
+    // Owner, 21 Dec 2026 (BUSINESS_QUICK_ONBOARDING=on): a draft staff finish on Add vacancy opens at once, like a new one.
+    const opening = staffVacanciesOpenAtOnce()
+      ? await this.confirmationService.agentFormOpening({
+          businessId: vacancy.businessId,
+          branchId: vacancy.branchId,
+          tradeSkill: vacancy.tradeSkill,
+          headcount: vacancy.headcount,
+          salaryMinPaise: vacancy.salaryMinPaise,
+          salaryMaxPaise: vacancy.salaryMaxPaise,
+          salaryPeriod: vacancy.salaryPeriod,
+          replacementForPlacementId: vacancy.replacementForPlacementId,
+        }, staff.id, new Date())
+      : null;
+    const nextStatus = opening ? opening.status : 'awaiting_confirmation';
     const updated = await this.prisma.$transaction(async (tx) => {
       // M2-R1: only the draft that was checked above (an edit since then changes updatedAt).
       const changed = await tx.vacancy.updateMany({
         where: { id: vacancy.id, status: 'draft', updatedAt: vacancy.updatedAt },
-        data: { ...legalMinimum, status: 'awaiting_confirmation' },
+        data: { ...legalMinimum, ...(opening ? opening.data : { status: 'awaiting_confirmation' }) },
       });
       if (changed.count !== 1) throw codedError(HttpStatus.BAD_REQUEST, 'DRAFT_CHANGED', 'This draft was already completed or changed. Open it again.');
       await recordStatusChange(tx, {
         subjectType: 'vacancy',
         subjectId: vacancy.id,
         fromStatus: 'draft',
-        toStatus: 'awaiting_confirmation',
+        toStatus: nextStatus,
         changedByStaffId: staff.id,
+        ...(opening ? { reason: agentFormReason(opening.reasons) } : {}),
       });
       return tx.vacancy.findUniqueOrThrow({ where: { id: vacancy.id }, include: { business: true } });
     });
@@ -720,10 +824,24 @@ export class VacancyService {
       entityType: 'vacancy',
       entityCode: updated.code,
       before: { status: 'draft' },
-      after: { status: 'awaiting_confirmation', belowLegalMinimum: updated.belowLegalMinimum },
+      after: { status: nextStatus, belowLegalMinimum: updated.belowLegalMinimum },
       changedFields: ['status', 'belowLegalMinimum', 'ownerToldMinimumWage'],
       city: updated.city,
     });
+    if (opening) {
+      await this.auditService.log({
+        actorId: staff.id,
+        action: 'vacancy.opened_on_agent_form',
+        entityType: 'vacancy',
+        entityCode: updated.code,
+        before: { status: 'draft' },
+        after: agentFormAuditAfter(updated, opening.reasons),
+        changedFields: ['status', 'confirmedAt', 'confirmationMethod'],
+        city: updated.city,
+      });
+      if (opening.held) await this.confirmationService.raiseTeamLeadHold(updated, updated.business, opening.reasons);
+      return { ...updated, confirmation: null };
+    }
     const confirmation = await this.trySendConfirmationCode(updated.id, staff);
     return { ...updated, confirmation };
   }
@@ -835,13 +953,15 @@ export class VacancyService {
 
     // A Team Lead sees only their own team's job seekers (owner decision, 14 Nov; OwnTeam).
     const team = staff.role === 'team_lead' ? await new OwnTeam(this.prisma).memberIds(staff.id) : null;
+    // The vacancy's trade and its other names (same work).
+    const tradeNames = (await loadTradeResolver(this.prisma)).namesFor(vacancy.tradeSkill);
     return this.prisma.jobSeeker.findMany({
       where: {
         id: { in: consentedJobSeekerIds },
         ...(team ? { registeredByStaffId: { in: team } } : {}),
         city: vacancy.city,
         status: 'active',
-        trades: { some: { trade: { equals: vacancy.tradeSkill, mode: 'insensitive' } } },
+        AND: [{ OR: tradeNames.map((name) => ({ trades: { some: { trade: { equals: name, mode: 'insensitive' as const } } } })) }],
         minSalary: { lte: vacancy.salaryMinPaise },
         maxSalary: { gte: vacancy.salaryMinPaise },
       },
@@ -878,7 +998,7 @@ export class VacancyService {
 
   private istDateTime(day: string, time: string): Date {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) {
-      throw new BadRequestException('walkInDate must be YYYY-MM-DD and policy times must be HH:mm');
+      throw new BadRequestException('walkInDate must be YYYY-MM-DD and the walk-in hours in Settings must be times of day, like 10:30 AM');
     }
     const value = new Date(`${day}T${time}:00+05:30`);
     if (Number.isNaN(value.getTime())) {
@@ -948,4 +1068,28 @@ function batchRow(row: Record<string, unknown>, index: number): CreateVacancyDto
     out.ownerToldMinimumWage = row.ownerToldMinimumWage;
   }
   return out as unknown as CreateVacancyDto;
+}
+
+/** The status history reason of a vacancy staff opened on the form (BUSINESS_QUICK_ONBOARDING=on, owner 21 Dec 2026). */
+function agentFormReason(reasons: Array<{ code: string }>): string {
+  return reasons.length
+    ? `opened_on_agent_form; waits for the Team Lead: ${reasons.map((r) => r.code).join(', ')}`
+    : 'opened_on_agent_form';
+}
+
+/** What the audit row of an agent-form opening keeps: ids, the status and who the contact person is (never a phone). */
+function agentFormAuditAfter(
+  v: { status: string; confirmationMethod: string | null; confirmedByName: string | null; confirmedByRole: string | null; confirmationRecordedByStaffId: string | null; belowLegalMinimum: boolean | null; ownerToldMinimumWage: boolean | null },
+  reasons: Array<{ code: string }>,
+): Record<string, unknown> {
+  return {
+    status: v.status,
+    confirmationMethod: v.confirmationMethod ?? AGENT_FORM_CONFIRMATION,
+    confirmedByName: v.confirmedByName,
+    confirmedByRole: v.confirmedByRole,
+    confirmationRecordedByStaffId: v.confirmationRecordedByStaffId,
+    belowLegalMinimum: v.belowLegalMinimum === true,
+    ownerToldMinimumWage: v.ownerToldMinimumWage === true,
+    ...(reasons.length ? { tlCheckReasons: reasons.map((r) => r.code) } : {}),
+  };
 }

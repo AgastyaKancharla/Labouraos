@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
@@ -58,7 +59,7 @@ interface Response {
   summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; setAsidePaise?: number; setAsideCount?: number; returnedPaise?: number; returnedCount?: number };
 }
 
-const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
+const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
 
 function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'muted'; text: string } {
   switch (r.status) {
@@ -110,6 +111,7 @@ function Actions({ r }: { r: MoneyInRow }) {
         success="Payment link sent again"
       />
     ) : null;
+  const askCopy = r.for && r.status === 'less' ? <CopyLinkButton quiet copyPath={`/payments/${r.for.paymentId}/resend/copy`} testId="finance-copy-ask" /> : null;
   if (r.status === 'less' && r.for) {
     return (
       <span className="fin-row-actions">
@@ -124,6 +126,7 @@ function Actions({ r }: { r: MoneyInRow }) {
           success="Recorded as TDS deducted"
         />
         {ask}
+        {askCopy}
       </span>
     );
   }

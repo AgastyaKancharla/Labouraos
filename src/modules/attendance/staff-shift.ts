@@ -58,7 +58,7 @@ export function withShift<P extends ShiftPolicy>(policy: P, shift: StaffShift): 
  * "HH:MM", the end after the start on the same day, 1 to 14 hours long.
  */
 export function shiftProblem(start: unknown, end: unknown): string | null {
-  if (!isShiftTime(start) || !isShiftTime(end)) return 'Shift times are written as HH:MM (24-hour clock, IST)';
+  if (!isShiftTime(start) || !isShiftTime(end)) return 'Shift times must be times of day on the India clock, like 9:30 AM';
   const length = minutesOfDay(end) - minutesOfDay(start);
   if (length <= 0) return 'The shift must end after it starts, on the same day';
   if (length < MIN_SHIFT_MINUTES || length > MAX_SHIFT_MINUTES) return 'A shift is between 1 and 14 hours long';

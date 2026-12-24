@@ -190,6 +190,17 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     expect(before.body).toMatchObject({ required: true, plan: 'starter', paid: false, planLocked: false, firstHireFeePaise: policyFee });
 
     // The ₹499 request, with a QR for the agent's phone.
+    // 23 Dec 2026: Copy link gives the same request and link, sends nothing, is guarded like the send and is audited.
+    const msgs = () => prisma.messageLog.count({ where: { subjectType: 'business', subjectId: business.id } });
+    const m0 = await msgs();
+    const copied = await request(server).post(`/businesses/${business.id}/first-hire/payment-request/copy`).set('Authorization', `Bearer ${fieldToken}`).expect(201);
+    expect(copied.body.link).toContain('/p/');
+    expect(copied.body.text).toContain(copied.body.link);
+    expect(copied.body.amountPaise).toBe(policyFee);
+    expect(await msgs()).toBe(m0);
+    expect(await prisma.auditLog.count({ where: { action: 'business.link_copied', entityCode: business.code } })).toBe(1);
+    await request(server).post(`/businesses/${business.id}/first-hire/payment-request/copy`).set('Authorization', `Bearer ${otherFieldToken}`).expect(403);
+    await request(server).post(`/businesses/${business.id}/first-hire/payment-request/copy`).set('Authorization', `Bearer ${financeToken}`).expect(403);
     const asked = await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(201);
     expect(asked.body).toMatchObject({ amountPaise: policyFee });
     expect(asked.body.qrSvg).toContain('<svg');
@@ -228,6 +239,11 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     // Adding the guarantee while the worker is still there: 15% of ₹20,000 = ₹3,000, less the ₹499.
     const status = await request(server).get(`/businesses/${business.id}/first-hire`).set('Authorization', `Bearer ${fieldToken}`).expect(200);
     expect(status.body.firstPlacement).toMatchObject({ plan: 'starter', canUpgrade: true, upgradeDuePaise: 300_000 - policyFee });
+    const copiedUp = await request(server).post(`/placements/${placement.id}/guarantee-upgrade/copy`).set('Authorization', `Bearer ${fieldToken}`).expect(201);
+    expect(copiedUp.body.link).toContain('/p/');
+    expect(copiedUp.body.amountPaise).toBe(300_000 - policyFee);
+    await request(server).post(`/placements/${placement.id}/guarantee-upgrade/copy`).set('Authorization', `Bearer ${otherFieldToken}`).expect(403);
+    expect(await prisma.auditLog.count({ where: { action: 'placement.link_copied', entityCode: placement.code } })).toBe(1);
     await request(server).post(`/placements/${placement.id}/guarantee-upgrade`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(201);
     const upgrade = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'guarantee_upgrade' } });
     expect(upgrade).toMatchObject({ status: 'pending', expectedAmountPaise: 300_000 - policyFee });

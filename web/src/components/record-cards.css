@@ -39,6 +39,10 @@
 .rc-bar-gauge__fill { display: block; height: 100%; background: #1f9d55; }
 .rc-bar-gauge--low .rc-bar-gauge__fill { background: #e8590c; }
 
+/* Standard row (23 Dec 2026): long chat lines wrap inside the card, never a sideways scroll. */
+.rc-card, .rc-card__main { min-width: 0; }
+.rc-card__sub, .rc-card__line, .rc-card__foot, .rc-card__title, .rc-loc, .rc-status { overflow-wrap: anywhere; }
+
 @media (max-width: 760px) {
   .rc-grid { grid-template-columns: 1fr; }
   .rc-facts__row { grid-template-columns: 1fr; gap: 2px; }

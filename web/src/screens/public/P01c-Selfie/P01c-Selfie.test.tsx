@@ -27,4 +27,12 @@ describe('P01c-Selfie', () => {
     render();
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
+
+  it('owner, 21 Dec 2026: with the selfie off for his link, a tab left open on the selfie page moves on (never an error)', async () => {
+    verifiedInThisTab();
+    mockApi({ [`GET /registration/${TOKEN}/status`]: openStatus({ currentStep: 'complete', steps: { consent: true, selfie: false, idCheck: false, payment: false }, paymentOnLink: false, selfieIdRequired: false, registered: true }) });
+    render();
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Take a selfie' })).not.toBeInTheDocument();
+  });
 });

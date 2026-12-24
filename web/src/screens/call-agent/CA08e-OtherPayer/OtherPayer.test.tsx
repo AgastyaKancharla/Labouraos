@@ -23,7 +23,7 @@ describe('Send payment link to another number (CA08e)', () => {
     expect(await screen.findByText(/someone else pays for Kavya/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Their mobile number/), '9886041207');
     await user.selectOptions(screen.getByLabelText('Who is it?'), 'brother');
-    expect(screen.getByText('Send payment link')).toBeInTheDocument();
+    expect(screen.getByText('Send ₹99 payment link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js-uuid/payment-only-link')[0]?.body).toEqual({ phone: '9886041207', relation: 'brother', channel: 'whatsapp' }));
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();

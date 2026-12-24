@@ -81,12 +81,25 @@ export interface BotDetails {
   ended?: 'under_age' | 'call_me' | null;
 }
 
+export interface ChatVacancy {
+  id: string;
+  code: string;
+  tradeSkill: string;
+  headcount: number;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  status: string;
+}
+
 export interface Thread {
   id: string;
   name: string | null;
   profileName: string | null;
   phone: string;
   person: { type: 'job_seeker' | 'business' | 'referral'; id: string; code: string; name: string } | null;
+  /** 22 Dec 2026: a business's vacancies that are not closed or filled, newest first; null for anyone else (or an older server). */
+  vacancies?: ChatVacancy[] | null;
   status: 'open' | 'closed';
   outcome: string | null;
   outcomeNote: string | null;
@@ -106,6 +119,8 @@ export interface Thread {
   /** Contact outcomes (21 Dec 2026): the one outcome list, the pre-ticked suggestion and the 48-hour label. */
   suggestedOutcome?: string | null;
   noReply48h?: boolean;
+  /** Outcome asked once (21 Dec 2026): the outcome already saved for this person since he last wrote; null = still owed. */
+  outcomeDone?: { id: string; outcome: string; label: string; at: string; channel: string; canChange: boolean } | null;
   messages: ThreadMessage[];
   displayName?: string;
   initials?: string;
@@ -209,7 +224,7 @@ export function fetchOlderMessages(id: string, before: string) {
 }
 
 /**
- * Tells the server the assigned agent has read the chat (blue ticks to the person) and clears the
+ * Tells the server the chat was opened (the agent's own: blue ticks to the person; a senior's: none) and clears the
  * badge in every cached list at once. Does not refetch the thread (that would loop with the live event).
  */
 export function useMarkRead(id: string) {
@@ -222,7 +237,7 @@ export function useMarkRead(id: string) {
     );
     void api
       .post<{ unreadCount: number }>(`/whatsapp/conversations/${encodeURIComponent(id)}/read`, {})
-      .then(() => client.invalidateQueries({ queryKey: ['whatsapp', 'unread'] }))
+      .then(() => Promise.all([client.invalidateQueries({ queryKey: ['whatsapp', 'unread'] }), client.invalidateQueries({ queryKey: ['nav-badge', 'whatsapp-waiting'] })]))
       .catch(() => undefined);
   }, [client, id]);
 }
@@ -277,6 +292,8 @@ export function useConversationAction<TBody, TResult = unknown>(id: string | nul
     mutationFn: (body: TBody) => api.post<TResult>(`/whatsapp/conversations/${encodeURIComponent(id ?? '')}/${action}`, body ?? {}),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['whatsapp'] });
+      // An answer clears the chat's unread number: the menu's number follows at once.
+      void client.invalidateQueries({ queryKey: ['nav-badge', 'whatsapp-waiting'] });
     },
   });
 }

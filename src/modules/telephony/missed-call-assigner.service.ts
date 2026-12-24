@@ -1,4 +1,5 @@
 import { withoutPendingOutcome } from '../contact-outcome/pending-outcome';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -7,10 +8,13 @@ import { PricingService } from '../pricing/pricing.service';
 import { NotificationService, NotificationDraft } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
-import { callAgentsAtWorkToday, clockMinutes, istDayStartUtc, istMinute, nextInTurn, openItemCounts, shiftOf, workingCallAgents } from './call-agent-load';
+import { AUTO_MISSED_CALL_REASONS, callAgentsAtWorkToday, clockMinutes, istDayStartUtc, istMinute, nextInTurn, openItemCounts, shiftOf, workingCallAgents } from './call-agent-load';
 import { MORNING_SHARE_WAIT_MINUTES, morningShare } from '../whatsapp-inbox/lead-assignment';
+import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { LiveEventsService } from '../../common/live/live-events.service';
+import { ReachRuleService } from '../missed-call-rule/reach-rule.service';
+import { isHoldingAccount } from '../missed-call-rule/holding-account';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
 export const MISSED_CALL_TL_BELL_MINUTES = 15;
@@ -21,11 +25,7 @@ export const MISSED_CALL_MANAGER_BELL = false as boolean;
 /** The target: the first call back within this many minutes of the missed call. */
 export const MISSED_CALL_TARGET_MINUTES = 30;
 const BATCH = 200;
-/**
- * Missed calls the software gave out (not a Team Lead's Assign or an agent's Take). Not called back by the time the
- * holder's shift is over, they go back to the pile (owner, 20 Dec 2026).
- */
-export const AUTO_MISSED_CALL_REASONS = ['in_turn', 'in_turn_nobody_logged_in', 'morning_share', 'own_agent', 'same_caller'];
+export { AUTO_MISSED_CALL_REASONS };
 
 export interface AssignResult {
   assigned: number;
@@ -75,6 +75,8 @@ export class MissedCallAssigner {
     private readonly notifications: NotificationService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly live?: LiveEventsService,
+    // 23 Dec 2026: the reach rule (switch reach_rule); optional only for specs built by hand.
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   /**
@@ -112,6 +114,7 @@ export class MissedCallAssigner {
     const window = await this.workingDay(now);
     if (!window.open) return { assigned, waiting: 0, bells: 0 };
     const { waiting, bells } = await this.ringBells(now, window.startsAt);
+    await this.ringEmptyQueueBell(now);
     return { assigned, waiting, bells };
   }
 
@@ -151,17 +154,34 @@ export class MissedCallAssigner {
 
   /** Gives every unassigned missed call to a call agent working now; with nobody working they wait. Returns how many were given out. */
   async assignWaiting(now: Date): Promise<number> {
-    const unassigned = await this.prisma.callbackTask.findMany({
-      where: { status: 'pending', assignedToStaffId: null },
+    let unassigned = await this.prisma.callbackTask.findMany({
+      // 23 Dec 2026: a banned person's missed call is never handed out (and never fills the batch).
+      where: { status: 'pending', assignedToStaffId: null, ...(await notBannedCaller(this.prisma)) },
       orderBy: { createdAt: 'asc' },
       take: BATCH,
     });
     if (unassigned.length === 0) return 0;
+    // Switch reach_rule (default off = exactly the order above): the pile goes out by priority then score, people reached,
+    // closed or held by a live chat are skipped, and whoever first spoke to a person keeps them.
+    const reachOn = Boolean(this.reach && (await this.reach.isOn()));
+    let sticky = new Map<string, string>();
+    if (reachOn && this.reach) {
+      const ranked = await this.reach.rankPile(unassigned, now);
+      unassigned = ranked.ordered;
+      sticky = ranked.sticky;
+      if (unassigned.length === 0) return 0;
+    }
     // Owner, 20 Dec 2026 (replaces 17 Dec "with nobody logged in, still in turn to an active call agent"): only agents
     // working now; nobody working → the missed calls wait in the pile for the morning.
     const policy = await this.pricing.current();
     // Owner, 21 Dec 2026: an agent who has not picked the outcome of his last answered call is not handed another.
-    const onShift = await withoutPendingOutcome(this.prisma, await workingCallAgents(this.prisma, now, policy, { ready: true }));
+    let onShift = await withoutPendingOutcome(this.prisma, await workingCallAgents(this.prisma, now, policy, { ready: true }));
+    // CA-00005 holds all the chats; it gets no missed-call hand-out while the reach rule is on.
+    if (reachOn && onShift.length > 0) {
+      const holding = await this.prisma.staff.findMany({ where: { id: { in: onShift } }, select: { id: true, code: true } });
+      const skip = new Set(holding.filter((h) => isHoldingAccount(h)).map((h) => h.id));
+      onShift = onShift.filter((id) => !skip.has(id));
+    }
     if (onShift.length === 0) return 0;
     // The morning share-out: until the company shift start + 45 minutes, each agent takes at most his share.
     const morning = now.getTime() < shiftStartOn(now, shiftFor(null, policy)).getTime() + MORNING_SHARE_WAIT_MINUTES * 60_000;
@@ -187,6 +207,8 @@ export class MissedCallAssigner {
     const handed: Array<{ callbackTaskId: string; to: string; reason: string }> = [];
     for (const task of unassigned) {
       const caller = await this.router.identify(task.phone);
+      // 23 Dec 2026: a banned person's missed call is handed to no agent.
+      if (caller?.banned) continue;
       let pick: { staffId: string; reason: string } | null = null;
       const digits = tenDigits(task.phone);
       if (digits.length === 10) {
@@ -197,6 +219,8 @@ export class MissedCallAssigner {
         });
         if (sibling?.assignedToStaffId) pick = { staffId: sibling.assignedToStaffId, reason: 'same_caller' };
       }
+      const keeper = sticky.get(task.id);
+      if (!pick && keeper && onShift.includes(keeper)) pick = { staffId: keeper, reason: 'same_caller' };
       if (!pick && caller?.ownerStaffId && onShift.includes(caller.ownerStaffId)) {
         pick = { staffId: caller.ownerStaffId, reason: 'own_agent' };
       }
@@ -250,7 +274,7 @@ export class MissedCallAssigner {
    */
   async ringBells(now: Date, dayStartsAt: Date): Promise<{ waiting: number; bells: number }> {
     const open = await this.prisma.callbackTask.findMany({
-      where: { status: { in: ['pending', 'assigned'] }, firstAttemptAt: null },
+      where: { status: { in: ['pending', 'assigned'] }, firstAttemptAt: null, ...(await notBannedCaller(this.prisma)) },
       orderBy: { createdAt: 'asc' },
       take: 500,
       select: { id: true, phone: true, createdAt: true, assignedToStaffId: true, callerName: true },
@@ -312,6 +336,40 @@ export class MissedCallAssigner {
     }
     const { opened } = await this.notifications.reconcileKind('missed_call_waiting', drafts, () => ({ reason: 'Called back or closed' }), now);
     return { waiting, bells: opened };
+  }
+
+  /**
+   * Work queues (owner, 21 Dec 2026): when nobody is working in the Calls queue (or the Chats queue) while someone is
+   * working in another, its work WAITS, and every Team Lead gets one small bell "Nobody is in the Calls queue" (and one
+   * for Chats). It clears by itself when someone is back. Only inside the call centre's working day (the caller checks).
+   */
+  async ringEmptyQueueBell(now: Date): Promise<{ calls: boolean; chats: boolean }> {
+    const policy = await this.pricing.current();
+    const working = await workingCallAgents(this.prisma, now, policy, { anyQueue: true });
+    const empty = { calls: false, chats: false };
+    if (working.length > 0) {
+      const rows = await this.prisma.staff.findMany({ where: { id: { in: working } }, select: { workQueue: true } });
+      empty.calls = !rows.some((r) => takesInboundCalls(r.workQueue));
+      empty.chats = !rows.some((r) => takesChats(r.workQueue));
+    }
+    const leads = empty.calls || empty.chats ? await this.prisma.staff.findMany({ where: { role: 'team_lead', status: 'active' }, select: { id: true } }) : [];
+    const drafts: NotificationDraft[] = [];
+    for (const lead of leads) {
+      for (const which of ['calls', 'chats'] as const) {
+        if (!empty[which]) continue;
+        drafts.push({
+          recipientStaffId: lead.id,
+          kind: 'work_queue_empty',
+          title: `Nobody is in the ${which === 'calls' ? 'Calls' : 'Chats'} queue now`,
+          body: which === 'calls' ? 'Live and missed calls wait until someone in the Calls queue is back.' : 'New WhatsApp chats wait until someone in the Chats queue is back.',
+          link: notificationLink('team_lead', 'work_queue_empty'),
+          subjectType: 'work_queue',
+          subjectId: `${which}:${lead.id}`,
+        });
+      }
+    }
+    await this.notifications.reconcileKind('work_queue_empty', drafts, () => ({ reason: 'Someone is back in the queue' }), now);
+    return empty;
   }
 
   private async lineOf(staffId: string, cache: Map<string, { teamLeadId: string | null; managerId: string | null }>) {

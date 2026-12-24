@@ -1,4 +1,6 @@
 import { findFieldVisitProof } from '../business/business-field-proof';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { linkChannel } from '../message/link-channel';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -521,12 +523,13 @@ export class FieldRedesignService {
     }
 
     // Follow-up tasks due by tomorrow.
-    const tasks = await this.prisma.followUpTask.findMany({
+    // 23 Dec 2026: a follow-up about a banned person is not offered.
+    const tasks = await hideBannedSubjects(this.prisma, await this.prisma.followUpTask.findMany({
       where: { assignedStaffId: staffId, status: 'pending', dueAt: { lt: tomorrowEnd } },
       orderBy: { dueAt: 'asc' },
       take: 50,
       select: { id: true, code: true, kind: true, dueAt: true, subjectType: true, subjectId: true, relatedType: true, relatedId: true },
-    });
+    }));
     const seekerIds = tasks.filter((t) => t.subjectType === 'job_seeker').map((t) => t.subjectId);
     const bizIds = tasks.filter((t) => t.subjectType === 'business').map((t) => t.subjectId);
     const [seekers, bizNames] = await Promise.all([
@@ -597,7 +600,7 @@ export class FieldRedesignService {
         select: { id: true, name: true, locality: true, verificationStatus: true, createdAt: true },
       }),
       this.prisma.jobSeeker.findMany({
-        where: { registeredByStaffId: staffId, createdAt: window, anonymisedAt: null },
+        where: { registeredByStaffId: staffId, createdAt: window, anonymisedAt: null, ...NOT_BANNED_SEEKER },
         select: { id: true, code: true, name: true, locality: true, status: true, createdAt: true },
       }),
       this.prisma.referral.findMany({
@@ -773,6 +776,11 @@ export class FieldRedesignService {
   // ------------------------------------------------------- My businesses
 
   /** The businesses this agent works on (account agent, or his lead with no account agent). */
+  /** The Businesses tab's own list: account agent (or his lead), or onboarded by him on a visit (rev 208). */
+  ownBusinessesWhere(actor: Actor): Prisma.BusinessWhereInput {
+    return { OR: [this.myBusinessesWhere(actor.sub), { visits: { some: { staffId: actor.sub, outcome: 'onboarded' } } }] };
+  }
+
   private myBusinessesWhere(staffId: string): Prisma.BusinessWhereInput {
     return { OR: [{ accountAgentId: staffId }, { accountAgentId: null, leadCreatedByStaffId: staffId }] };
   }
@@ -781,15 +789,17 @@ export class FieldRedesignService {
    * `owned` (23 Nov, call agent console lists): whose businesses the list holds; by default the
    * field agent's own (below). `take`: how many at most (newest first).
    */
-  async myBusinesses(actor: Actor, q?: string, owned?: Prisma.BusinessWhereInput, take: number = LIST_LIMIT) {
+  async myBusinesses(actor: Actor, q?: string, owned?: Prisma.BusinessWhereInput, take: number = LIST_LIMIT, areaWhere?: Prisma.BusinessWhereInput) {
     const now = this.clock.now();
     const query = (q ?? '').trim();
     // 22 Nov (rev 208): the Businesses tab lists his businesses — account agent (or his lead), or
     // onboarded by him on a visit.
     const filters: Prisma.BusinessWhereInput[] = [
-      owned ?? { OR: [this.myBusinessesWhere(actor.sub), { visits: { some: { staffId: actor.sub, outcome: 'onboarded' } } }] },
+      owned ?? this.ownBusinessesWhere(actor),
       { anonymisedAt: null },
     ];
+    // Owner, 21 Dec 2026: the Area filter (the shop's own area) works together with the search.
+    if (areaWhere) filters.push(areaWhere);
     if (query) {
       filters.push({
         OR: [
@@ -1273,6 +1283,16 @@ export class FieldRedesignService {
     };
   }
 
+  /** "Copy link" (23 Dec 2026): the same checks as the resend (own business, the owner still has steps to do), a link sent to nobody. */
+  async copyAgreement(actor: Actor, ref: string) {
+    const business = await this.ownBusiness(actor, ref);
+    const journey = await this.journey.agentView(business.id);
+    if (!journey.canResend) {
+      throw codedError(HttpStatus.CONFLICT, 'AGREEMENT_ALREADY_SIGNED', 'The owner has already finished every step on his link');
+    }
+    return this.consentLinks.copyableAgreementLink(business.id, { id: actor.sub, role: 'field_agent' });
+  }
+
   private signedCurrentVersion(agreement: AgreementInfo): boolean {
     return agreement.state === 'signed' && agreement.signedVersion === LEGAL_DOCUMENT_VERSIONS.business_agreement;
   }
@@ -1388,10 +1408,13 @@ export class FieldRedesignService {
   // --------------------------------------------------------- Job seekers
 
   /** `owned` and `take`: as for myBusinesses (23 Nov, call agent console lists). */
-  async myJobSeekers(actor: Actor, q?: string, owned?: Prisma.JobSeekerWhereInput, take: number = LIST_LIMIT) {
+  async myJobSeekers(actor: Actor, q?: string, owned?: Prisma.JobSeekerWhereInput, take: number = LIST_LIMIT, areaWhere?: Prisma.JobSeekerWhereInput) {
     const query = (q ?? '').trim();
     // His own: registered by him, or assigned to him by his Team Lead (peopleOwnedBy, rev 194).
-    const filters: Prisma.JobSeekerWhereInput[] = [owned ?? peopleOwnedBy([actor.sub]), { anonymisedAt: null }];
+    // 23 Dec 2026: a banned person is in no agent's list (field agent's Job seekers tab and the call agent's "My job seekers").
+    const filters: Prisma.JobSeekerWhereInput[] = [owned ?? peopleOwnedBy([actor.sub]), { anonymisedAt: null }, NOT_BANNED_SEEKER];
+    // Owner, 21 Dec 2026: the Area filter (home area or a preferred work area) works together with the search.
+    if (areaWhere) filters.push(areaWhere);
     if (query) {
       // Own records only; a phone matches by exactly its last 4 digits (never a longer run, AC-2).
       filters.push({

@@ -12,6 +12,12 @@ describe('"Or pay with" UPI app links (21 Nov, rev 204)', () => {
     expect(upiQuery('upi://pay?pn=NoPayee')).toBeNull();
   });
 
+  it('a merchant UPI ID keeps its merchant code: every button carries exactly the QR (22 Dec 2026)', () => {
+    const query = 'ver=01&mode=01&pa=laboura%40aubiz&pn=LABOURA&am=99.00&tn=PAY-01050&cu=INR&mc=5963';
+    expect(upiQuery(`upi://pay?${query}`)).toBe(query);
+    expect(upiAppLink('phonepe', `upi://pay?${query}`, 'android')).toContain('mc=5963');
+  });
+
   it('Android: an intent link naming each app (fallback upi://pay); other app: the plain UPI link', () => {
     expect(upiAppLink('phonepe', URI, 'android')).toBe(
       `intent://pay?${upiQuery(URI)}#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=${encodeURIComponent(`upi://pay?${upiQuery(URI)}`)};end`,

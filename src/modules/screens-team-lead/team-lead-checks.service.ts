@@ -1,4 +1,5 @@
 import { canChange } from '../vacancy/interview-change';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { agentNoShowsToReview, interviewsOfPeople, placementsOfPeople, recentResults } from '../vacancy/matchmaker-oversight';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
@@ -35,7 +36,7 @@ import type { Comparison } from '../aadhaar-qr/partly-verified';
 const DAY_MS = 24 * 3600 * 1000;
 const HOUR_MS = 3600 * 1000;
 const VISIT_FLAG_KINDS = ['visit_far_from_pin', 'visit_short', 'visits_too_far_apart', 'visit_photo_reused', 'visit_gps_suspect', 'visits_no_onboarding', 'visit_flagged'];
-const STUCK_STATUSES: Record<string, string> = {
+export const STUCK_STATUSES: Record<string, string> = {
   lead: "Didn't finish the consent step",
   consented: 'Stopped before the ID check or payment',
   pending_activation: 'Stopped at payment',
@@ -324,13 +325,14 @@ export class TeamLeadChecksService {
     const appAgents = await this.appSignupAgents(people);
     const [recent, waiting, referrals] = await Promise.all([
       this.prisma.jobSeeker.findMany({
-        where: { ...this.registeredOrAssigned(people, appAgents), createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) }, anonymisedAt: null, status: { notIn: ['lead'] } },
+        where: { ...this.registeredOrAssigned(people, appAgents), createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) }, anonymisedAt: null, status: { notIn: ['lead', 'banned'] } },
         select: seekerSelect,
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),
       this.prisma.jobSeeker.findMany({
-        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
+        // 23 Dec 2026: a banned person is not in any check list.
+        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, ...NOT_BANNED_SEEKER, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
         select: seekerSelect,
         orderBy: { createdAt: 'desc' },
         take: 50,
@@ -356,7 +358,7 @@ export class TeamLeadChecksService {
     const crossSeekerIds = [...new Set([...crossTeam.filter((c) => c.subjectType === 'job_seeker').map((c) => c.id), ...crossRecent])].filter((id) => !ownSeekerIds.has(id));
     const crossReferralIds = crossTeam.filter((c) => c.subjectType === 'referral' && !ownReferralIds.has(c.id)).map((c) => c.id);
     const [crossSeekers, crossReferrals] = await Promise.all([
-      crossSeekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: crossSeekerIds } }, select: seekerSelect }) : Promise.resolve([]),
+      crossSeekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: crossSeekerIds }, ...NOT_BANNED_SEEKER }, select: seekerSelect }) : Promise.resolve([]),
       crossReferralIds.length
         ? this.prisma.referral.findMany({
           where: { id: { in: crossReferralIds } },
@@ -542,11 +544,17 @@ export class TeamLeadChecksService {
   private async requireTeamSubject(actor: Actor, subjectType: 'job_seeker' | 'referral', id: string, purpose: 'view' | 'decide') {
     const team = await this.screens.members(actor);
     const select = { id: true, code: true, city: true, photoStoragePath: true, registeredByStaffId: true } as const;
-    const subject =
+    const found =
       subjectType === 'job_seeker'
         ? await this.prisma.jobSeeker.findUnique({ where: { id }, select })
         : await this.prisma.referral.findUnique({ where: { id }, select });
-    if (!subject) throw new NotFoundException('Not a registration from your team');
+    if (!found) throw new NotFoundException('Not a registration from your team');
+    // 21 Dec 2026: a registration this Team Lead typed for an agent is still his own: he never checks it (the audit keeps who typed it).
+    const typedByActor = found.registeredByStaffId !== actor.id && Boolean(await this.prisma.auditLog.findFirst({
+      where: { actorId: actor.id, action: 'record_registered_for_agent', entityType: subjectType, entityCode: found.code },
+      select: { id: true },
+    }));
+    const subject = typedByActor ? { ...found, registeredByStaffId: actor.id } : found;
     const own = subject.registeredByStaffId === actor.id;
     const owner = subjectType === 'job_seeker' ? await this.registrationOwner(subject.id, subject.registeredByStaffId) : subject.registeredByStaffId;
     const inTeam = own || (owner !== null && team.some((row) => row.id === owner));

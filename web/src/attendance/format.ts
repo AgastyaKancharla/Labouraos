@@ -1,7 +1,7 @@
 /**
  * Small time formats for the attendance screens, all in IST (the API sends
  * UTC). Kept apart from the general date helpers because the CA14 designs
- * write times their own way: "9:31 AM", "Available · 11:20", "08:40 left",
+ * write times their own way: "9:31 AM", "Available · 11:20 AM", "08:40 left",
  * "3h 34m of 8h 00m", "15m of 30m".
  */
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
@@ -18,20 +18,17 @@ export function clockTime(iso: string | Date): string {
   return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "11:20", "3:12" — the short time in the header chip. */
+/** "11:20 AM", "3:12 PM" — the short time in the header chip (always with AM/PM, no 24-hour clock). */
 export function shortClock(iso: string | Date): string {
-  const { h, m } = istParts(iso);
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, '0')}`;
+  return clockTime(iso);
 }
 
-/** "9:31" (24-hour) for table cells. */
+/** "9:31 AM" for table cells (12-hour with AM/PM; the name is kept from the old 24-hour version). */
 export function hhmm(iso: string | Date): string {
-  const { h, m } = istParts(iso);
-  return `${h}:${String(m).padStart(2, '0')}`;
+  return clockTime(iso);
 }
 
-/** "09:30" (24-hour, two-digit hour) — the value of an <input type="time">. */
+/** "09:30" — the VALUE of an <input type="time"> (the browser shows its own clock; never print this text to a person). */
 export function timeInputValue(iso: string | Date): string {
   const { h, m } = istParts(iso);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -44,7 +41,7 @@ export function settingClock(hhmmSetting: string): string {
   return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "09:30" plus minutes → "09:40" (grace end). */
+/** "09:30" plus minutes → "09:40" (grace end; a stored value — show it through settingClock). */
 export function addMinutesToSetting(hhmmSetting: string, minutes: number): string {
   const [h = 0, m = 0] = hhmmSetting.split(':').map(Number);
   const total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
@@ -63,7 +60,7 @@ export function span(seconds: number): string {
   return total < 60 ? `${total}m` : hm(seconds);
 }
 
-/** "08:40" — minutes and seconds of a break timer. */
+/** "08:40" — minutes and seconds of a break timer (a countdown, not a time of day). */
 export function countdown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

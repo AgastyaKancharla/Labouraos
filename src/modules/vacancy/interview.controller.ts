@@ -51,7 +51,7 @@ export class InterviewController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   // A Team Lead books only for their own team's job seekers (owner rule, 14 Nov).
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  book(@Body() body: { vacancyId: string; jobSeekerId: string; slotId?: string; walkInDate?: string; interviewType?: string }, @Req() req: AuthenticatedRequest) {
+  book(@Body() body: { vacancyId: string; jobSeekerId: string; slotId?: string; walkInDate?: string; interviewType?: string; onBehalfOfStaffId?: string; acknowledgeNotFieldChecked?: boolean }, @Req() req: AuthenticatedRequest) {
     // 1 Dec: a walk-in job with no slot is booked for a picked day (walkInDate, YYYY-MM-DD).
     return this.interviews.book({
       vacancyId: body?.vacancyId,
@@ -59,6 +59,8 @@ export class InterviewController {
       slotId: typeof body?.slotId === 'string' && body.slotId ? body.slotId : undefined,
       walkInDate: typeof body?.walkInDate === 'string' && body.walkInDate ? body.walkInDate : undefined,
       interviewType: typeof body?.interviewType === 'string' ? body.interviewType : undefined,
+      onBehalfOfStaffId: typeof body?.onBehalfOfStaffId === 'string' && body.onBehalfOfStaffId ? body.onBehalfOfStaffId : undefined,
+      acknowledgeNotFieldChecked: body?.acknowledgeNotFieldChecked === true,
     }, req.user.sub);
   }
 
@@ -165,6 +167,14 @@ export class InterviewController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   resendResultLink(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.interviews.resendOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** "Copy link" beside "Resend the result link" (23 Dec 2026): same roles and scope; sends nothing. */
+  @Post(':id/resend-result-link/copy')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  copyResultLink(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.interviews.copyOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
   }
 
   /**

@@ -84,7 +84,7 @@ function LinkPaidOutsideButton({ p, creditId, onDone }: { p: PaidOutside; credit
 
 const CREDIT_STATUS_WORDS: Record<string, string> = { matched: 'matched', returned: 'returned to the payer', ignored: "set aside (not Laboura's)" };
 
-const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
+const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
 
 function MatchButton({ c, creditId, onDone }: { c: Candidate; creditId: string; onDone: () => void }) {
   if (c.shortByPaise > 0) {

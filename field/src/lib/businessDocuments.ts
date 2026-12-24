@@ -37,6 +37,11 @@ const BY_TYPE: Record<string, readonly DocKey[]> = {
   pharmacy: ['drug_licence', 'gst'],
   petrol_pump: ['peso', 'gst'],
   hospital: ['kpme', 'drug_licence', 'gst'], clinic: MEDICAL, dental_clinic: MEDICAL, diagnostic_lab: MEDICAL, nursing_home: MEDICAL,
+  // Healthcare types (owner, 21 Dec 2026).
+  maternity_child_hospital: MEDICAL, eye_hospital: MEDICAL, dialysis_centre: MEDICAL, physiotherapy_rehab: MEDICAL,
+  ivf_fertility: MEDICAL, deaddiction_rehab: MEDICAL, ayush_centre: MEDICAL, skin_hair_clinic: MEDICAL,
+  old_age_home: ['trade', 'pan'], home_healthcare: ['gst', 'shopEst', 'trade'],
+  ambulance_service: ['gst', 'trade'], veterinary_clinic: ['gst', 'trade'],
   security_agency: ['psara', 'gst', 'contract_labour'],
   housekeeping_facility: CONTRACTOR, cleaning_services: CONTRACTOR, construction: CONTRACTOR,
   factory: ['factory_licence', 'gst', 'udyam'], packaging_unit: ['factory_licence', 'gst', 'udyam'],

@@ -37,10 +37,10 @@ describe('list downloads', () => {
       { header: 'Note', value: (r) => r.note },
       { header: 'Day', value: (r) => r.day },
     ]);
-    expect(csv.split('\r\n')[1]).toBe('"05 Dec 2026, 00:03","Signed in at 05 Dec 2026, 00:03",2026-12-04');
+    expect(csv.split('\r\n')[1]).toBe('"05 Dec 2026, 12:03 AM","Signed in at 05 Dec 2026, 12:03 AM",2026-12-04');
     // The introductions register's legal proof time and a 10:30 interview (downloads check D6).
-    expect(istInCell('2026-12-04T18:44:06.565Z')).toBe('05 Dec 2026, 00:14');
-    expect(istInCell('2026-12-05T05:00:00.000Z')).toBe('05 Dec 2026, 10:30');
+    expect(istInCell('2026-12-04T18:44:06.565Z')).toBe('05 Dec 2026, 12:14 AM');
+    expect(istInCell('2026-12-05T05:00:00.000Z')).toBe('05 Dec 2026, 10:30 AM');
   });
 
   it('writes stored codes as words, as on the screen, but leaves names, record codes and machine columns alone (D7, 5 Dec)', () => {

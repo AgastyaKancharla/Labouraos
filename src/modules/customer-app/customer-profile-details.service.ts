@@ -147,7 +147,7 @@ function oneOf(field: string, value: unknown, allowed: readonly string[], requir
 
 function time(field: string, value: unknown): string | null {
   const t = text(field, value, { required: false, max: 5 });
-  if (t !== null && !HHMM.test(t)) throw invalid(field, `${field} must be HH:MM`);
+  if (t !== null && !HHMM.test(t)) throw invalid(field, `${field} must be a time of day, like 9:00 AM`);
   return t;
 }
 

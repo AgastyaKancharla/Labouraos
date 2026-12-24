@@ -105,7 +105,7 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
     expect(within(panel).getByText('Signed')).toBeInTheDocument();
     expect(within(panel).getByText('Paid')).toBeInTheDocument();
     expect(within(panel).getByText(/business name only after they say yes/)).toBeInTheDocument();
-    expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/call-agent/people/BZ-00021');
+    expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/call-agent/business-page/BZ-00021');
     expect(within(panel).getByLabelText(/Job seeker ID/)).toHaveValue('JS-00007');
     await user.click(within(panel).getByRole('button', { name: 'Book interview' }));
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
       await user.click((await screen.findAllByTestId('vb-card'))[0]!);
       const panel = await screen.findByTestId('vb-panel');
       expect(within(panel).getByRole('link', { name: 'Open vacancy' })).toHaveAttribute('href', `${root}/vacancies/v1`);
-      expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', `${root}/businesses/b1`);
+      expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', `${root}/business-page/b1`);
       expect(within(panel).queryByRole('button', { name: 'Book interview' })).toBeNull();
       unmount();
     }

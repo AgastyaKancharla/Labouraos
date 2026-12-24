@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -6,6 +6,7 @@ import { ConsentClock } from '../consent/consent-clock';
 import { MessagingService } from '../message/messaging.service';
 import { MatchingService } from './matching.service';
 import { publicLink } from '../../common/public-link';
+import { PayGateService } from '../pay-gates/pay-gate.service';
 
 type CurrentMatch = {
   jobSeekerId: string;
@@ -52,11 +53,15 @@ export class CandidateIntroductionService {
     private readonly matchingService: MatchingService,
     private readonly messagingService: MessagingService,
     private readonly clock: ConsentClock,
+    // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing is gated.
+    @Optional() private readonly payGates?: PayGateService,
   ) {}
 
   async shareByLink(vacancyId: string, jobSeekerIds: string[], staffId: string, channel: 'sms' | 'whatsapp' = 'whatsapp') {
     if (channel !== 'sms' && channel !== 'whatsapp') throw new BadRequestException('channel must be sms or whatsapp');
     const { vacancy, matches } = await this.currentlyEligible(vacancyId, jobSeekerIds);
+    // Only people who paid at least the Rs 99 are sent to a business (switch pay_before_interview; off: nothing here).
+    await this.payGates?.assertBookable(jobSeekerIds);
     const ranked = this.rankMatches(matches);
     const selected = jobSeekerIds.map((jobSeekerId) => {
       const found = ranked.get(jobSeekerId);
@@ -134,6 +139,7 @@ export class CandidateIntroductionService {
 
   async showInPerson(vacancyId: string, jobSeekerIds: string[], staffId: string) {
     const { vacancy, matches } = await this.currentlyEligible(vacancyId, jobSeekerIds);
+    await this.payGates?.assertBookable(jobSeekerIds);
     const ranked = this.rankMatches(matches);
     const shownAt = this.clock.now();
     const rows = jobSeekerIds.map((jobSeekerId) => {

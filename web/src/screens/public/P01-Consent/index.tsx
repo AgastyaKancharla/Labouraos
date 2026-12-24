@@ -4,8 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi } from '../shared/api';
-import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument } from '../shared/legal';
-import { useStepGuard } from '../shared/registration';
+import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument, YourPaymentBox } from '../shared/legal';
+import { STEP_SCREEN, stepTotal, targetStep, useStepGuard } from '../shared/registration';
+import type { RegistrationOpen } from '../shared/api';
 import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, StepsBar, Warn } from '../shared/ui';
 
 /**
@@ -36,7 +37,7 @@ export default function Consent() {
   if (status.stopped === 'under_18' && !status.steps.payment) {
     return (
       <>
-        <StepsBar current={1} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.consent.stepLabel')} />
+        <StepsBar current={1} total={stepTotal(status)} label={t('pub.consent.stepLabel')} />
         <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
         <Warn>
           <strong>{t('pub.id.under18Title')}</strong> {t('pub.id.under18Body')}
@@ -59,7 +60,11 @@ export default function Consent() {
     try {
       await registrationApi.consent(token, requestId, toAsk.filter((p) => ticked[p.id]).map((p) => p.id), language, doc.data?.hash);
       await queryClient.invalidateQueries({ queryKey: ['registration', token] });
-      navigate(to('P01c-Selfie', { token }));
+      // Owner, 21 Dec 2026: with the selfie and ID check off the next page is the thank-you (or the ₹499), not the selfie.
+      // The fresh status says where he belongs; without it the selfie page's own guard sends him on.
+      const fresh = queryClient.getQueryData<RegistrationOpen | { otpRequired: true }>(['registration', token, requestId]);
+      const next = fresh && !fresh.otpRequired && fresh.selfieIdRequired === false ? STEP_SCREEN[targetStep(fresh)] : 'P01c-Selfie';
+      navigate(to(next, { token }));
     } catch (e) {
       if (isOtpExpired(e)) backToStart();
       else setError(e);
@@ -70,10 +75,12 @@ export default function Consent() {
 
   return (
     <>
-      <StepsBar current={1} total={status.paymentOnLink === false ? 3 : 4} label={t('pub.consent.stepLabel')} />
+      <StepsBar current={1} total={stepTotal(status)} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
+      {status.paymentLink && <p className="sub" data-testid="payment-link-heading"><strong>{t('pub.consent.paymentLinkHeading')}</strong></p>}
       <Muted>{t('pub.consent.intro')}</Muted>
       <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
+      <YourPaymentBox box={status.yourPayment} />
       {doc.data.consentNotice && <ConsentNotice text={doc.data.consentNotice} />}
       {someGiven && <Muted>{t('pub.consent.givenNote')}</Muted>}
       {PURPOSES.map((p) =>

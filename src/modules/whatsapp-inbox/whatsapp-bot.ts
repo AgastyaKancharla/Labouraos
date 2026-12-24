@@ -1,4 +1,4 @@
-import { BOT_BUTTONS, BOT_WORDS, ButtonWords, Words, buttonTitle, joinWords, render } from './whatsapp-bot-text';
+import { BOT_BUTTONS, BOT_ITEMS, BOT_WORDS, ButtonWords, Words, buttonTitle, joinWords, numberedList, render, stackWords } from './whatsapp-bot-text';
 
 /**
  * The WhatsApp details bot, v2 (owner, 18 Dec 2026; v1 was 16 Dec): a new person (no job seeker,
@@ -19,6 +19,12 @@ import { BOT_BUTTONS, BOT_WORDS, ButtonWords, Words, buttonTitle, joinWords, ren
  * known is skipped. A chat in the middle of a v1 flow when v2 shipped carries on: its waiting step
  * is mapped to the v2 one and the remaining v2 questions follow (upgradeV1).
  *
+ * v3 (owner, 22 Dec 2026: Meta charges for every message): a NEW chat gets ALL the questions in one
+ * numbered message (step job_details / staff_details) instead of one at a time; what they send back
+ * is added up and read (readDetails) until all items, or all but one, are there. Silence in between.
+ * The nudge asks only for what is missing. Switch `bot_one_message` (default on); a chat that started
+ * one at a time (v1, v2) finishes that way.
+ *
  * Rules only (no database, no clock, no wording): the service in whatsapp-bot.service.ts stores the
  * state and sends; every word is in whatsapp-bot-text.ts.
  */
@@ -35,9 +41,17 @@ export type BotStep =
   | 'business'
   | 'staff_needed'
   | 'biz_area'
-  | 'owner_name';
+  | 'owner_name'
+  | 'job_details'
+  | 'staff_details';
 
-const BOT_STEPS: readonly BotStep[] = ['kind', 'trade', 'name', 'age', 'stay_area', 'work_area', 'start', 'business', 'staff_needed', 'biz_area', 'owner_name'];
+/** The two steps of v3 that wait for the one details message. */
+export type DetailsStep = 'job_details' | 'staff_details';
+
+/** One item of the details message: the BotAnswers field it fills ('start' is startWhen / startText). */
+export type DetailItem = 'name' | 'work' | 'age' | 'stayArea' | 'workArea' | 'start' | 'businessName' | 'staffNeeded' | 'area';
+
+const BOT_STEPS: readonly BotStep[] = ['kind', 'trade', 'name', 'age', 'stay_area', 'work_area', 'start', 'business', 'staff_needed', 'biz_area', 'owner_name', 'job_details', 'staff_details'];
 
 /** v1's waiting steps (16 Dec 2026) and the v2 step each one becomes. */
 const V1_STEPS: Record<string, BotStep> = {
@@ -57,8 +71,14 @@ export type StartWhen = 'soon' | 'this_week' | 'later';
 
 /** What the person answered. Personal data: kept on the conversation only, never in the audit log; cleared by retention. */
 export interface BotAnswers {
-  /** 2 for the v2 flow; missing on a v1 chat. */
-  v?: 2;
+  /** 3 for the one-message flow, 2 for one question at a time; missing on a v1 chat. */
+  v?: 2 | 3;
+  /** v3: the items asked for in the last details message, in the order they were numbered. */
+  askedItems?: DetailItem[];
+  /** v3: the text they sent since that message, newest kept (MAX_DETAILS_TEXT). Personal data, as the answers. */
+  detailsText?: string;
+  /** v3: the nudge for the missing items went: the next usable answer closes the chat. */
+  detailsNudged?: boolean;
   kind?: BotKind;
   /** v1: how many times the first question was not understood (read as `tries`). */
   kindTries?: number;
@@ -91,6 +111,9 @@ export interface BotAnswers {
 
 /** The longest answer kept (a name, a trade, an area). */
 export const MAX_BOT_ANSWER = 120;
+
+/** v3: the longest accumulated reply kept. */
+export const MAX_DETAILS_TEXT = 1000;
 
 /** One message the bot sends: its text and, for a question with choices, up to 3 reply buttons. */
 export interface BotReply {
@@ -127,6 +150,8 @@ export interface BotContext {
   /** PricingPolicy.adultMinimumAge (18). */
   minAge: number;
   now: Date;
+  /** Switch bot_one_message: a new chat gets all the questions in one message. */
+  oneMessage?: boolean;
 }
 
 // ------------------------------------------------------------------ reading words
@@ -359,6 +384,346 @@ export function parseStart(text: string, interactiveId: string | null | undefine
   return null;
 }
 
+// ------------------------------------------------------------------ reading the one details reply (v3)
+
+/** What one reply to the details message says, by item. */
+export interface DetailsRead {
+  name?: string;
+  work?: string;
+  age?: number;
+  ageText?: string;
+  stayArea?: string;
+  workArea?: string;
+  startWhen?: StartWhen;
+  startText?: string;
+  businessName?: string;
+  staffNeeded?: string;
+  area?: string;
+}
+
+/** Words that alone answer nothing ("hi sir", "ok", "interested"). "any" and "no" + something else stay. */
+const FILLER = new Set(
+  ('hi hii hello helo hey ok okay okey k yes yeah no s sir madam mam maam ji bro anna akka thanks thank you u please pls plz ' +
+    'hmm interested namaste namaskara namaskar good morning afternoon evening night job jobs work beku details send sent done ' +
+    'ಸರಿ ಓಕೆ ಹಾಯ್ ಹಲೋ ನಮಸ್ಕಾರ ಧನ್ಯವಾದ ಧನ್ಯವಾದಗಳು ಸರ್ ಮೇಡಂ ಹೌದು ಇಲ್ಲ ಕೆಲಸ ಬೇಕು').split(' '),
+);
+
+/** Kannada / Devanagari digits as 0-9, the rest as written. */
+function asciiDigits(text: string): string {
+  return text
+    .replace(/[\u0ce6-\u0cef]/g, (d) => String(d.charCodeAt(0) - KANNADA_ZERO))
+    .replace(/[\u0966-\u096f]/g, (d) => String(d.charCodeAt(0) - DEVANAGARI_ZERO));
+}
+
+const trimPart = (s: string) => s.replace(/^[\s,;]+|[\s,;]+$/g, '');
+
+/** Something that can be an answer: not only greetings, punctuation or emoji, and not a question back to us. */
+function isAnswer(part: string): boolean {
+  if (/\?\s*$/.test(part)) return false;
+  return tokens(part).some((t) => !FILLER.has(t));
+}
+
+/** Label words a person writes before a value ("Name: Ravi", "ವಯಸ್ಸು 25"). The longer ones come first. */
+const LABELS: Array<{ item: DetailItem; kind?: 'job' | 'staff'; re: RegExp }> = [
+  { item: 'businessName', kind: 'staff', re: /^(?:(?:business|shop|hotel|company|restaurant)\s*name(?:\s+is)?\s*[:=-]?|(?:business|shop|company)\s*[:=-])\s*/i },
+  { item: 'staffNeeded', kind: 'staff', re: /^(?:staff(?:\s+(?:needed|required))?|requirement)\s*[:=-]\s*/i },
+  { item: 'workArea', kind: 'job', re: /^(?:(?:work(?:ing)?\s+(?:area|location|place)|job\s+(?:area|location)|ಕೆಲಸದ\s+ಏರಿಯಾ)(?:\s+is)?\s*[:=-]?|work(?:ing)?\s+in\s)\s*/i },
+  { item: 'stayArea', kind: 'job', re: /^(?:(?:i\s+)?(?:(?:am\s+)?(?:stay(?:ing)?|liv(?:e|ing))(?:\s+(?:area|in|at))?|address|area|location|ಏರಿಯಾ|ವಿಳಾಸ))(?=$|[\s:=-])(?:\s+is(?=\s))?\s*[:=-]?\s*/i },
+  { item: 'area', kind: 'staff', re: /^(?:area|location|address|ಏರಿಯಾ|ವಿಳಾಸ)(?=$|[\s:=-])(?:\s+is(?=\s))?\s*[:=-]?\s*/i },
+  { item: 'name', re: /^(?:(?:my|your)\s+)?(?:name|hesaru|ಹೆಸರು)(?=$|[\s:=-])(?:\s+is(?=\s))?\s*[:=-]?\s*/i },
+  { item: 'age', kind: 'job', re: /^(?:my\s+)?(?:age|vayassu|ವಯಸ್ಸು)(?=$|[\s:=-])(?:\s+is(?=\s))?\s*[:=-]?\s*/i },
+  { item: 'work', kind: 'job', re: /^(?:work|job|kelasa|ಕೆಲಸ)\s*[:=-]\s*/i },
+  { item: 'start', kind: 'job', re: /^(?:(?:start(?:ing)?|joining)(?:\s+date)?|can\s+start|join|ಯಾವಾಗ)(?=$|[\s:=-])\s*[:=-]?\s*/i },
+];
+
+function labelOf(part: string, kind: 'job' | 'staff'): { item: DetailItem; value: string } | null {
+  for (const label of LABELS) {
+    if (label.kind && label.kind !== kind) continue;
+    const m = part.match(label.re);
+    if (m) return { item: label.item, value: trimPart(part.slice(m[0].length)) };
+  }
+  return null;
+}
+
+/** "1. x", "1) x", "1-x", "1:x" (strong: there is a mark) or "1 x" (weak) at the start of a line. */
+function markerOf(line: string, count: number): { n: number; value: string; strong: boolean } | null {
+  const m = line.match(/^\s*\(?([1-9])(?!\d)(\s*[).:=-]\s*|\s+)(.*)$/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const strong = m[2].trim() !== '';
+  const value = trimPart(m[3]);
+  if (n > count || !value) return null;
+  // "1-2 days", "2.5 years", "3 months" are an amount, not item 1, 2 or 3 ("3.25 years" stays item 3).
+  if (strong && !/\s/.test(m[2]) && /^\d\s*(?:years?|yrs?|months?|days?|weeks?|km|kms|k|lakhs?)\b/i.test(value)) return null;
+  if (!strong && /^(?:years?|yrs?|months?|days?|weeks?|hours?|km|kms|to|or)\b/i.test(value)) return null;
+  return { n, value, strong };
+}
+
+/** "1) Ravi 2) cook 3) 25" on one line: the next number with a mark starts the next item. */
+function splitInline(first: { n: number; value: string }, count: number): Array<{ n: number; value: string }> {
+  const out: Array<{ n: number; value: string }> = [];
+  let { n, value } = first;
+  while (n < count) {
+    const m = value.match(new RegExp(`[\\s,;]\\(?${n + 1}(?!\\d)\\s*[).:-]\\s*(?=\\S)`));
+    if (!m || m.index === undefined) break;
+    out.push({ n, value: trimPart(value.slice(0, m.index)) });
+    value = trimPart(value.slice(m.index + m[0].length));
+    n += 1;
+  }
+  out.push({ n, value });
+  return out;
+}
+
+/** The numbered answers (by item number) and the lines that carry no number. A later line with a number corrects an earlier one. */
+function numberedParts(lines: string[], count: number, kind: 'job' | 'staff', trades: readonly string[]): { byNumber: Map<number, string>; rest: string[] } {
+  const marks = lines.map((line) => markerOf(line, count));
+  const strong = marks.some((m) => m?.strong);
+  // "1 x" without a mark counts only as a list: beside a marked line, or two or more counting upwards.
+  // "1 cook / 2 helpers" from a business is how many of each, not item numbers.
+  const weak = marks.filter((m) => m && !m.strong) as Array<{ n: number; value: string }>;
+  const upwards = weak.length >= 2 && weak.every((m, i) => i === 0 || m.n > weak[i - 1].n);
+  const counts = kind === 'staff' && weak.every((m) => matchTrade(m.value, trades) !== null);
+  const takeWeak = strong || (upwards && !counts);
+  const byNumber = new Map<number, string>();
+  const rest: string[] = [];
+  lines.forEach((line, i) => {
+    const mark = marks[i];
+    if (!mark || (!mark.strong && !takeWeak)) {
+      rest.push(line);
+      return;
+    }
+    for (const part of splitInline(mark, count)) if (part.value) byNumber.set(part.n, part.value);
+  });
+  return { byNumber, rest };
+}
+
+/** Money, distance, experience or a phone number: never an age. */
+const NOT_AN_AGE = /(?:\bexp\b|experience|salary|ಅನುಭವ|ಸಂಬಳ|₹|\brs\b|rupees|per month|\bkm|\d\s*k\b|\d{5,})/i;
+
+/**
+ * The value standing in the age's place (numbered, by position or labelled). parseAge errs young, so a minor never
+ * passes by mistake; a length of experience, pay or distance is no age at all, so it never stops anyone.
+ */
+function ageInSlot(value: string, now: Date): { age?: number; ageText?: string } {
+  const t = normalise(value);
+  const saysOld = /\b(?:years?|yrs?)\s*old\b|\bage\b|ವಯಸ್ಸು/.test(t);
+  if (!saysOld && (NOT_AN_AGE.test(t) || /\bmonths?\b|\b[0-9]\s*(?:\+\s*)?(?:years?|yrs?)\b/.test(t))) return {};
+  const age = parseAge(value, now);
+  if (age !== null) return { age };
+  return /\d/.test(t) || !isAnswer(value) ? {} : { ageText: cleanAnswer(value) };
+}
+
+/** An age said among other words: one number from 14 to 75 that is clearly not something else. */
+function ageInText(parts: string[]): number | null {
+  const found = new Set<number>();
+  for (const part of parts) {
+    const t = normalise(part);
+    if (t.replace(/\D/g, '').length >= 7) continue;
+    for (const m of t.matchAll(/(?<!\d)\d{2}(?!\d)/g)) {
+      const n = Number(m[0]);
+      if (n < 14 || n > 75) continue;
+      const before = t.slice(0, m.index);
+      const after = t.slice((m.index ?? 0) + m[0].length);
+      // A unit, a time, a date, an ordinal or an amount around the number.
+      if (/^\s*(?:[.:/-]\s*\d|st\b|nd\b|rd\b|th\b|k\b|km|kms|months?|days?|weeks?|hours?|hrs?\b|mins?\b|minutes?|am\b|pm\b|thousand|lakhs?|rs\b|rupees|\+?\s*(?:years?|yrs?)\s*(?:of\s+)?(?:exp|\w+\s+exp))/.test(after)) continue;
+      if (/(?:[₹.:/-]|\d\s*(?:to|or)|\b(?:rs|sector|phase|block|stage|cross|main|road|no|number|ward|flat|door|after|in|within|salary|exp|experience|need|for))\s*$/.test(before)) continue;
+      const explicit = /(?:\bage[d]?(?:\s+is)?\s*[:=-]?|ವಯಸ್ಸು\s*[:=-]?|\bi\s*am|\bi'?m)\s*$/.test(before) || /^\s*(?:years?|yrs?)\s*old\b/.test(after);
+      if (!explicit) {
+        if (NOT_AN_AGE.test(t)) continue;
+        // "15 years" inside a longer sentence is more likely a length of time than an age.
+        if (/^\s*(?:years?|yrs?)\b/.test(after) && !/^\s*$/.test(before)) continue;
+      }
+      found.add(n);
+    }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/** "When can you start" from words in a sentence: a bare leading number is not one of the three choices here. */
+function startInText(parts: string[]): StartWhen | null {
+  for (const part of parts) {
+    const t = normalise(part);
+    if (/experience|\bexp\b|salary|next to|\bworking\b|a week\b|per (week|month)/.test(t)) continue;
+    const when = parseStart(t.replace(/^[\d\s.)-]+/, ''), null);
+    if (when) return when;
+  }
+  return null;
+}
+
+function setItem(read: DetailsRead, item: DetailItem, raw: string, trades: readonly string[], now: Date) {
+  const value = cleanAnswer(trimPart(raw));
+  if (!value || !tokens(value).length) return;
+  if (item === 'age') {
+    Object.assign(read, ageInSlot(value, now));
+  } else if (item === 'start') {
+    const when = parseStart(value, null);
+    if (when) read.startWhen = when;
+    else read.startText = value;
+  } else if (item === 'work') {
+    read.work = matchTrade(value, trades)?.trade ?? value;
+  } else {
+    read[item] = value;
+  }
+}
+
+function hasItem(a: DetailsRead, item: DetailItem): boolean {
+  if (item === 'age') return a.age !== undefined || a.ageText !== undefined;
+  if (item === 'start') return a.startWhen !== undefined || a.startText !== undefined;
+  return a[item] !== undefined;
+}
+
+/** No numbers and no labels: at least as many lines, or comma-separated parts, as items asked: taken in order. */
+function byPosition(lines: string[], asked: readonly DetailItem[], kind: 'job' | 'staff', trades: readonly string[]): string[] | null {
+  const usable = lines.map(trimPart).filter(isAnswer);
+  let parts = usable.length >= asked.length ? usable : usable.flatMap((l) => l.split(/[,;]/)).map(trimPart).filter(isAnswer);
+  if (parts.length < asked.length) return null;
+  // The work was known already (the ad) and they wrote it anyway: it is not one of the answers.
+  if (kind === 'job' && !asked.includes('work') && parts.length > asked.length) {
+    parts = parts.filter((p) => {
+      const hit = matchTrade(p, trades);
+      return !hit || hit.end - hit.start < tokens(p).length;
+    });
+    if (parts.length < asked.length) return null;
+  }
+  const fits = asked.every((item, i) => {
+    if (item === 'name') return !/\d/.test(parts[i]);
+    if (item !== 'age') return true;
+    const t = normalise(parts[i]);
+    return /^(?:(?:i am|i'm|im|age)\s*[:=-]?\s*)?\d{1,2}(?:\s*(?:years?|yrs?)(?:\s*old)?)?\.?$/.test(t) || /^(?:19|20)\d\d$/.test(t);
+  });
+  return fits ? parts.slice(0, asked.length) : null;
+}
+
+/**
+ * Reads everything they sent since the details message. In order of trust: numbered answers; labelled ones
+ * ("Name: x"); else by position; and for what is left only what is certain (the trade, the start words, an age).
+ * A name or an area is never guessed.
+ */
+export function readDetails(text: string, asked: readonly DetailItem[], kind: 'job' | 'staff', trades: readonly string[], now: Date): DetailsRead {
+  const read: DetailsRead = {};
+  const lines = asciiDigits(text).split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const { byNumber, rest } = numberedParts(lines, asked.length, kind, trades);
+  for (const [n, value] of byNumber) {
+    const item = asked[n - 1];
+    const label = labelOf(value, kind);
+    setItem(read, item, label && label.item === item ? label.value : value, trades, now);
+  }
+  const unlabelled: string[] = [];
+  let labelled = false;
+  for (const part of rest.flatMap((l) => l.split(/[,;|]/)).map(trimPart).filter(Boolean)) {
+    const label = labelOf(part, kind);
+    if (label && label.value && asked.includes(label.item) && isAnswer(label.value)) {
+      labelled = true;
+      if (!hasItem(read, label.item)) setItem(read, label.item, label.value, trades, now);
+    } else if (isAnswer(part)) {
+      unlabelled.push(part);
+    }
+  }
+  if (!byNumber.size && !labelled) {
+    const parts = byPosition(lines, asked, kind, trades);
+    if (parts) {
+      parts.forEach((value, i) => setItem(read, asked[i], value, trades, now));
+      return read;
+    }
+  }
+  const missing = (item: DetailItem) => asked.includes(item) && !hasItem(read, item);
+  if (missing('work')) {
+    const trade = matchTrade(unlabelled.join(' , '), trades)?.trade;
+    if (trade) read.work = trade;
+  }
+  if (missing('age')) {
+    const age = ageInText(unlabelled);
+    if (age !== null) read.age = age;
+  }
+  if (missing('start')) {
+    const when = startInText(unlabelled);
+    if (when) read.startWhen = when;
+  }
+  if (missing('staffNeeded')) {
+    const named = unlabelled.filter((p) => matchTrade(p, trades) !== null || /^\d{1,2}\s+(?:cooks?|helpers?|cleaners?|drivers?|waiters?|staff|boys|workers?)\b/i.test(p));
+    if (named.length) read.staffNeeded = cleanAnswer(named.join(', '));
+  }
+  return read;
+}
+
+/** The accumulated reply: the new message added, the newest MAX_DETAILS_TEXT characters kept. */
+export function addDetailsText(previous: string | undefined, message: string): string {
+  const all = previous ? `${previous}\n${message.trim()}` : message.trim();
+  return all.slice(-MAX_DETAILS_TEXT);
+}
+
+// ------------------------------------------------------------------ the one-message flow (v3)
+
+const JOB_ITEMS: readonly DetailItem[] = ['name', 'work', 'age', 'stayArea', 'workArea', 'start'];
+const STAFF_ITEMS: readonly DetailItem[] = ['businessName', 'staffNeeded', 'area', 'name'];
+
+export function isDetailsStep(step: string): step is DetailsStep {
+  return step === 'job_details' || step === 'staff_details';
+}
+
+function itemWords(kind: 'job' | 'staff', items: readonly DetailItem[]): Words[] {
+  const all: Partial<Record<DetailItem, Words>> = BOT_ITEMS[kind];
+  return items.map((i) => all[i]!);
+}
+
+/** All the questions still open, in one numbered message. */
+function askDetails(answers: BotAnswers, kind: 'job' | 'staff', opening?: Words): BotTurn {
+  delete answers.tries;
+  answers.askedItems = (kind === 'job' ? JOB_ITEMS : STAFF_ITEMS).filter((i) => !hasItem(answers, i));
+  const list = numberedList(BOT_WORDS.sendTogether, itemWords(kind, answers.askedItems));
+  return { step: `${kind}_details`, answers, replies: [reply(opening ? stackWords(opening, list) : list)] };
+}
+
+/** What this message adds, into the answers. */
+function takeDetails(step: DetailsStep, answers: BotAnswers, text: string, ctx: BotContext) {
+  const kind = step === 'job_details' ? 'job' : 'staff';
+  answers.detailsText = addDetailsText(answers.detailsText, text);
+  const read = readDetails(answers.detailsText, answers.askedItems ?? [], kind, ctx.trades, ctx.now);
+  if (read.age !== undefined) delete answers.ageText;
+  if (read.ageText !== undefined) delete answers.age;
+  if (read.startWhen !== undefined) delete answers.startText;
+  if (read.startText !== undefined) delete answers.startWhen;
+  Object.assign(answers, read);
+}
+
+/** A text while the bot waits for the details: nothing is sent until all, or all but one, are there. */
+function detailsNext(step: DetailsStep, answers: BotAnswers, text: string, ctx: BotContext): BotTurn {
+  takeDetails(step, answers, text, ctx);
+  if (answers.age !== undefined && answers.age < ctx.minAge) {
+    answers.ended = 'under_age';
+    return { step: null, end: 'under_age', answers, replies: [reply(BOT_WORDS.underAge(ctx.minAge))] };
+  }
+  const asked = answers.askedItems ?? [];
+  const filled = asked.filter((i) => hasItem(answers, i)).length;
+  // After the nudge the next usable answer is enough.
+  const enough = answers.detailsNudged ? 1 : Math.max(1, asked.length - 1);
+  if (filled >= enough) return { step: null, end: 'done', answers, replies: [closing(answers, ctx.officeOpen)] };
+  return { step, answers, replies: [] };
+}
+
+/**
+ * A message after the thank-you of a v3 chat: people who send one answer per message are still typing the last
+ * one. It fills only what is still empty, and nothing is sent. Null when it adds nothing.
+ */
+export function lateDetails(previous: BotAnswers, text: string, ctx: BotContext): BotAnswers | null {
+  if (previous.v !== 3 || !previous.askedItems || (previous.kind !== 'job' && previous.kind !== 'staff')) return null;
+  const open = previous.askedItems.filter((i) => !hasItem(previous, i));
+  if (!open.length) return null;
+  const answers: BotAnswers = { ...previous, detailsText: addDetailsText(previous.detailsText, text) };
+  const read = readDetails(answers.detailsText!, previous.askedItems, previous.kind, ctx.trades, ctx.now);
+  let added = false;
+  for (const item of open) {
+    if (!hasItem(read, item)) continue;
+    added = true;
+    if (item === 'age') Object.assign(answers, read.age !== undefined ? { age: read.age } : { ageText: read.ageText });
+    else if (item === 'start') Object.assign(answers, read.startWhen !== undefined ? { startWhen: read.startWhen } : { startText: read.startText });
+    else Object.assign(answers, { [item]: read[item] });
+  }
+  if (!added) return null;
+  if (answers.age !== undefined && answers.age < ctx.minAge) answers.ended = 'under_age';
+  return answers;
+}
+
 // ------------------------------------------------------------------ the flow
 
 /** The question waiting after these answers (the first not answered), or null when the flow is complete. */
@@ -391,7 +756,7 @@ function reply(words: Words, buttons?: readonly ButtonWords[]): BotReply {
   return buttons ? { text: render(words), buttons: buttonsOf(buttons) } : { text: render(words) };
 }
 
-const QUESTION: Record<BotStep, Words> = {
+const QUESTION: Record<Exclude<BotStep, DetailsStep>, Words> = {
   kind: BOT_WORDS.welcome,
   trade: BOT_WORDS.askTrade,
   name: BOT_WORDS.askName,
@@ -408,7 +773,7 @@ const QUESTION: Record<BotStep, Words> = {
 const STEP_BUTTONS: Partial<Record<BotStep, readonly ButtonWords[]>> = { kind: BOT_BUTTONS.kind, start: BOT_BUTTONS.start };
 
 /** The question of a step as a message (with its buttons), optionally after an opening line. */
-export function questionFor(step: BotStep, opening?: Words): BotReply {
+export function questionFor(step: Exclude<BotStep, DetailsStep>, opening?: Words): BotReply {
   const words = opening ? joinWords(opening, QUESTION[step]) : QUESTION[step];
   return reply(words, STEP_BUTTONS[step]);
 }
@@ -421,7 +786,8 @@ function closing(a: BotAnswers, officeOpen: boolean): BotReply {
 /** Asks the next question, or ends with the thank-you when nothing is left. */
 function proceed(answers: BotAnswers, ctx: BotContext, opening?: Words): BotTurn {
   delete answers.tries;
-  const step = nextStep(answers);
+  if (answers.v === 3 && (answers.kind === 'job' || answers.kind === 'staff')) return askDetails(answers, answers.kind, opening);
+  const step = nextStep(answers) as Exclude<BotStep, DetailsStep> | null;
   if (!step) return { step: null, end: 'done', answers, replies: [closing(answers, ctx.officeOpen)] };
   return { step, answers, replies: [questionFor(step, opening)] };
 }
@@ -434,7 +800,7 @@ function callMe(answers: BotAnswers, ctx: BotContext): BotTurn {
 
 /** The first message of a new chat. */
 export function botStart(input: BotInput, ctx: BotContext): BotTurn {
-  const answers: BotAnswers = { v: 2 };
+  const answers: BotAnswers = { v: ctx.oneMessage ? 3 : 2 };
   const text = input.kind === 'text' ? input.body : '';
   if (asksForCall(text)) return callMe(answers, ctx);
   const said = readIntent(text, ctx.trades);
@@ -461,7 +827,7 @@ export function botStart(input: BotInput, ctx: BotContext): BotTurn {
 
 /** A v1 chat (16 Dec) carries on in v2: its waiting step and answers in v2 terms. Null for a step that is not a question. */
 export function upgradeV1(step: string, previous: BotAnswers): { step: BotStep; answers: BotAnswers } | null {
-  if (previous.v === 2) return isBotStep(step) ? { step, answers: { ...previous } } : null;
+  if (previous.v === 2 || previous.v === 3) return isBotStep(step) ? { step, answers: { ...previous } } : null;
   const mapped = V1_STEPS[step];
   if (!mapped) return null;
   const answers: BotAnswers = { ...previous, v: 2 };
@@ -502,11 +868,18 @@ export function botNext(step: BotStep, previous: BotAnswers, input: BotInput, ct
   const text = input.body;
   const value = cleanAnswer(text);
   if (!value) return null;
-  if (asksForCall(text)) return callMe(answers, ctx);
+  if (asksForCall(text)) {
+    // Whatever details came with it are kept for the agent.
+    if (isDetailsStep(step)) takeDetails(step, answers, text, ctx);
+    return callMe(answers, ctx);
+  }
   const tapped = input.interactiveId && BOT_BUTTON_IDS.has(input.interactiveId) ? input.interactiveId : null;
   // A tap on a button of an earlier question (a double tap) is no answer to this one.
   if (tapped && !(STEP_BUTTONS[step] ?? []).some((b) => b.id === tapped)) return null;
   switch (step) {
+    case 'job_details':
+    case 'staff_details':
+      return detailsNext(step, answers, text, ctx);
     case 'kind': {
       const kind = tapped === 'kind_job' ? 'job' : tapped === 'kind_staff' ? 'staff' : parseKindAnswer(text) ?? tradeOnlyIsJob(text, ctx.trades);
       if (!kind) return unclear(step, answers, ctx, BOT_WORDS.kindAgain, (a) => { a.kind = 'unsure'; delete a.tradeHint; });
@@ -563,8 +936,20 @@ export function botNext(step: BotStep, previous: BotAnswers, input: BotInput, ct
   }
 }
 
+/**
+ * The one nudge of a details step: only the items still missing, numbered afresh. The list and the collected text
+ * start again, so their numbers mean the new list and nothing already filled is read over.
+ */
+export function detailsNudge(step: DetailsStep, previous: BotAnswers): { answers: BotAnswers; reply: BotReply } {
+  const kind = step === 'job_details' ? 'job' : 'staff';
+  const askedItems = (previous.askedItems ?? []).filter((i) => !hasItem(previous, i));
+  const answers: BotAnswers = { ...previous, askedItems, detailsText: '', detailsNudged: true };
+  const heading = stackWords(BOT_WORDS.nudge, BOT_WORDS.nudgeMissing);
+  return { answers, reply: reply(numberedList(heading, itemWords(kind, askedItems))) };
+}
+
 /** The one nudge after 30 quiet minutes: a short line and the waiting question again (with its buttons). */
-export function botNudge(step: BotStep): BotReply {
+export function botNudge(step: Exclude<BotStep, DetailsStep>): BotReply {
   if (step === 'kind') return reply(joinWords(BOT_WORDS.nudge, BOT_WORDS.askKind), BOT_BUTTONS.kind);
   return questionFor(step, BOT_WORDS.nudge);
 }
@@ -611,7 +996,7 @@ export function botDetailsOf(botAnswers: unknown, botDoneAt: Date | null): BotDe
   const a = botAnswers && typeof botAnswers === 'object' && !Array.isArray(botAnswers) ? (botAnswers as BotAnswers) : null;
   if (!a) return null;
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, MAX_BOT_ANSWER) : null);
-  const v1JobArea = a.v !== 2 && a.kind === 'job' ? str(a.area) : null;
+  const v1JobArea = a.v === undefined && a.kind === 'job' ? str(a.area) : null;
   const age = typeof a.age === 'number' && Number.isFinite(a.age) ? String(a.age) : str(a.ageText);
   const startWhen = a.startWhen === 'soon' || a.startWhen === 'this_week' || a.startWhen === 'later' ? a.startWhen : null;
   const ended = a.ended === 'under_age' || a.ended === 'call_me' ? a.ended : null;

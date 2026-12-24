@@ -32,7 +32,7 @@ describe('attendance statuses and clocks', () => {
 
   it('writes the chip as the designs do, and turns a break red once it runs over', () => {
     const now = new Date(istAt('11:30')).getTime();
-    expect(chipText(t, 'agent', openToday(), 'available', now)).toMatchObject({ text: 'Active · 11:20', over: false });
+    expect(chipText(t, 'agent', openToday(), 'available', now)).toMatchObject({ text: 'Active · 11:20 AM', over: false });
     const left = chipText(t, 'agent', onBreakToday('11:24'), 'short_break', new Date(istAt('11:30')).getTime() + 20_000);
     expect(left).toMatchObject({ text: 'Short break · 08:40 left', over: false });
     const over = chipText(t, 'agent', onBreakToday('11:10'), 'short_break', new Date(istAt('11:30')).getTime());
@@ -42,7 +42,7 @@ describe('attendance statuses and clocks', () => {
     const after = openToday({ status: 'after_call_notes', statusSince: istAt('11:30') });
     expect(chipText(t, 'agent', after, 'after_call_notes', now + 15_000)).toMatchObject({ text: 'After-call work · 00:15 left', over: false });
     expect(chipText(t, 'agent', after, 'after_call_notes', now + 90_000)).toMatchObject({ text: 'After-call work · 00:00 left', over: false });
-    expect(chipText(t, 'office', openToday({ status: 'one_to_one', statusSince: istAt('11:00') }), 'one_to_one', now).text).toBe('One-to-one · 11:00');
+    expect(chipText(t, 'office', openToday({ status: 'one_to_one', statusSince: istAt('11:00') }), 'one_to_one', now).text).toBe('One-to-one · 11:00 AM');
   });
 
   it('asks “Still there?” after the quiet minutes setting while Available, and gives one minute', () => {
@@ -73,14 +73,14 @@ describe('attendance statuses and clocks', () => {
 describe('header status menu (call agent console)', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('shows “Available · 11:20 ▾”, greys out the phone statuses and changes the status from the dropdown', async () => {
+  it('shows “Available · 11:20 AM ▾”, greys out the phone statuses and changes the status from the dropdown', async () => {
     const api = mockApi({
       'GET /attendance/today': openToday(),
       'POST /attendance/status': ({ body }: { body: { status: string } }) => openToday({ status: body.status, statusSince: istAt('11:30') }),
     });
     signInAs('call_agent');
     renderScreen(<Blank />, { portal: 'call-agent', path: '/call-agent', now: ATT_NOW });
-    const chip = await screen.findByRole('button', { name: 'My status: Active · 11:20. Change it' });
+    const chip = await screen.findByRole('button', { name: 'My status: Active · 11:20 AM. Change it' });
     await userEvent.click(chip);
     const menu = screen.getByRole('menu', { name: 'Change my status' });
     expect(within(menu).getByRole('menuitemradio', { name: /^Active/ })).toHaveAttribute('aria-checked', 'true');
@@ -95,7 +95,7 @@ describe('header status menu (call agent console)', () => {
     await userEvent.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: 'Team meeting' }));
     await waitFor(() => expect(api.calls('POST /attendance/status')).toHaveLength(1));
     expect(api.calls('POST /attendance/status')[0]!.body).toEqual({ status: 'team_meeting' });
-    expect(await screen.findByRole('button', { name: 'My status: Team meeting · 11:30. Change it' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'My status: Team meeting · 11:30 AM. Change it' })).toBeInTheDocument();
     // The banner shows the status picked on every other page.
     const banner = document.querySelector('.lb-att-banner');
     expect(banner).toHaveTextContent('Team meeting · since 11:30 AM');
@@ -215,7 +215,7 @@ describe('decided 22 Nov: the day opens at sign-in, in Start of day', () => {
     });
     signInAs('call_agent');
     renderScreen(<Blank />, { portal: 'call-agent', path: '/call-agent', now: ATT_NOW });
-    const chip = await screen.findByRole('button', { name: 'My status: Start of day · 9:32. Change it' });
+    const chip = await screen.findByRole('button', { name: 'My status: Start of day · 9:32 AM. Change it' });
     const banner = await screen.findByTestId('att-start-of-day');
     expect(banner).toHaveTextContent('Start of day · since 9:32 AM');
     expect(banner).toHaveTextContent('Calls come to you only when you are Active.');

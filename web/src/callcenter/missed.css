@@ -5,3 +5,47 @@
 .mcb-date { font-size: 13px; display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; }
 .mcb-rings-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: #475569; }
 .mcb-rings-list li { padding: 2px 0; }
+.mcb-sub { font-size: 12px; color: #475569; }
+.mcb-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mcb-strip { margin: 10px 0; }
+.mcb-strip-table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 13px; }
+.mcb-strip-table th, .mcb-strip-table td { padding: 5px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+.mcb-strip-table thead th { font-size: 12px; color: #475569; }
+.mcb-strip-table tbody th { font-weight: 500; }
+.mcb-strip-table td { font-variant-numeric: tabular-nums; font-weight: 600; width: 90px; }
+.mcb-strip-table td.mcb-hot { color: #b91c1c; }
+/* Summary cards (23 Dec 2026): phone first, one column; two side by side on a wide screen. */
+.mcb-days { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 901px) { .mcb-days { grid-template-columns: 1fr 1fr; align-items: start; } }
+.mcb-day { border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; padding: 14px; min-width: 0; }
+.mcb-day-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #475569; }
+.mcb-big { margin: 0; font-size: 16px; color: #0f172a; }
+.mcb-big strong { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.mcb-small { margin: 2px 0 10px; font-size: 13px; color: #475569; }
+.mcb-empty { margin: 4px 0; font-size: 15px; color: #475569; }
+.mcb-bar { display: flex; width: 100%; height: 28px; border-radius: 8px; overflow: hidden; background: #e2e8f0; }
+.mcb-seg { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2px; overflow: hidden; }
+.mcb-legend { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.mcb-legend li { display: grid; grid-template-columns: 14px 44px 1fr; gap: 6px; align-items: start; }
+.mcb-swatch { width: 12px; height: 12px; border-radius: 3px; margin-top: 5px; }
+.mcb-legend-count { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.2; }
+.mcb-legend-text { display: grid; font-size: 14px; }
+.mcb-hint { display: block; font-size: 12px; font-weight: 400; color: #475569; }
+.mcb-needs { border: 1px solid #fecaca; background: #fef2f2; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+.mcb-needs h4 { margin: 0 0 6px; font-size: 14px; color: #7f1d1d; }
+.mcb-needs dl { margin: 0; display: grid; gap: 8px; }
+.mcb-needs dl > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.mcb-needs dt { font-size: 14px; font-weight: 500; }
+.mcb-needs dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mcb-needs dd.mcb-hot { color: #b91c1c; }
+/* Phone layout: each missed number is a card with labelled lines instead of a wide table. */
+@media (max-width: 900px) {
+  .mcb-table, .mcb-table tbody { display: block; }
+  .mcb-table thead { position: absolute; left: -9999px; }
+  .mcb-table tr { display: block; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; background: #fff; }
+  .mcb-table td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
+  .mcb-table td::before { content: attr(data-label); flex: none; font-size: 12px; color: #475569; text-align: left; }
+  .mcb-table td.mcb-actions { justify-content: flex-start; }
+  .mcb-table td.mcb-actions::before { content: none; }
+  .mcb-strip-table { max-width: none; }
+}

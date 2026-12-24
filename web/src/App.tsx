@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RequireRole } from './auth/RequireRole';
 import { ROLE_HOME } from './auth/roles';
@@ -9,7 +9,8 @@ import { TestModeBanner } from './components/TestModeBanner';
 import { ResetNoticeBanner } from './components/ResetNoticeBanner';
 import { I18nProvider } from './i18n/I18nProvider';
 import { isApiError } from './lib/api/errors';
-import { PORTALS } from './portals';
+import { PORTALS, screenPath, type PortalDef } from './portals';
+import type { ScreenDef } from './portals/types';
 import StaffSignIn from './screens/auth/StaffSignIn';
 import { FieldAgentNotice } from './screens/shared/FieldAgentNotice';
 import { NotFound } from './screens/shared/NotFound';
@@ -57,6 +58,22 @@ function HomeRedirect() {
   return <Navigate to={session && !session.totpSetupOnly ? ROLE_HOME[session.staff.role] : '/login'} replace />;
 }
 
+/**
+ * A page that moved (Team Lead redesign, 21 Dec 2026): opens its new home, on the right tab, and keeps the query
+ * string, so an old bookmark or a bell link like /team-lead/requests?kind=leave&id=… still lands on that request.
+ */
+export function MovedScreen({ portal, screen }: { portal: PortalDef; screen: ScreenDef }) {
+  const location = useLocation();
+  const params = useParams();
+  const target = screen.redirectTo!;
+  const query = new URLSearchParams(location.search);
+  if (target.tab && !query.has('tab')) query.set('tab', target.tab);
+  const text = query.toString();
+  const known: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) if (typeof value === 'string' && key !== '*') known[key] = value;
+  return <Navigate to={`${screenPath(portal, target.screen, known)}${text ? `?${text}` : ''}${location.hash}`} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -88,7 +105,9 @@ export function AppRoutes() {
           }
         >
           {portal.screens.map((screen) =>
-            screen.path === '' ? (
+            screen.redirectTo ? (
+              <Route key={`${screen.id}:${screen.path}`} path={screen.path} element={<MovedScreen portal={portal} screen={screen} />} />
+            ) : screen.path === '' ? (
               <Route key={screen.id} index element={<ScreenRoute portal={portal} screen={screen} />} />
             ) : (
               <Route key={`${screen.id}:${screen.path}`} path={screen.path} element={<ScreenRoute portal={portal} screen={screen} />} />

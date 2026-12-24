@@ -1,6 +1,7 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
+import { takesChats, takesInboundCalls } from '../staff/work-queue';
 import { ShiftPolicy, beforeShiftEndAt, onShiftAt, shiftFor } from '../attendance/staff-shift';
 
 /**
@@ -49,11 +50,16 @@ export interface LeadAgent {
    * phone is not connected"). Listed (screens show it), but never handed a chat or lead by itself. Older callers leave it out.
    */
   ownerAccount?: boolean;
+  /** Work queue (21 Dec 2026). Older callers leave it out = Calls and chats. */
+  workQueue?: string;
   /** Morning share-out (19 Dec 2026): he already has his share of the waiting chats; skipped for waiting ones until the wait is over. */
   poolFull?: boolean;
   /** Waiting chats handed to him in this morning's share-out so far. */
   morningGiven?: number;
 }
+
+/** Chats the software gave out by turn or share (never a Team Lead's choice or an agent's take). */
+export const AUTO_CHAT_REASONS = ['fair_share', 'fair_share_off_shift', 'morning_share'];
 
 export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift' | 'morning_share';
 
@@ -84,6 +90,8 @@ export interface PickOptions {
   keepId?: string | null;
   /** A waiting chat from the morning share-out: agents who already have their share (poolFull) are skipped. */
   fromPool?: boolean;
+  /** Which queue the item belongs to: 'chats' (WhatsApp chats, the default) or 'calls' (a partner's lead needs a phone call, so it goes like a missed call). */
+  queue?: 'chats' | 'calls';
   /** Inside the morning share-out wait: the pick is recorded as 'morning_share' (it counts toward the share). */
   morning?: boolean;
 }
@@ -94,6 +102,10 @@ export function pickLeadAgent(
   options: PickOptions = {},
 ): { staffId: string; reason: LeadAssignmentReason } | null {
   candidates = candidates.filter((c) => !c.ownerAccount);
+  // Work queues (owner, 21 Dec 2026): only people whose queue takes this kind of work, the person's own agent included
+  // ("the queue rule beats own agent keeps the chat"). Nobody in the queue: it WAITS.
+  const takes = options.queue === 'calls' ? takesInboundCalls : takesChats;
+  candidates = candidates.filter((c) => takes(c.workQueue));
   if (!options.skipOwner) {
     for (const id of ownAgentIds) {
       const own = id ? candidates.find((c) => c.id === id) : undefined;
@@ -122,7 +134,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
       lockedByStaffId: null,
       OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
     },
-    select: { id: true, code: true, teamLeadId: true, shiftStart: true, shiftEnd: true },
+    select: { id: true, code: true, teamLeadId: true, shiftStart: true, shiftEnd: true, workQueue: true },
   });
   if (staff.length === 0) return [];
   const ids = staff.map((s) => s.id);
@@ -174,6 +186,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     onLeave: onLeave.has(s.id),
     inShiftWindow: !onLeave.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
     ownerAccount: owners.has(s.id),
+    workQueue: s.workQueue,
   }));
 }
 
@@ -193,4 +206,48 @@ export async function ownAgentsOf(prisma: PrismaService, subjectType: string | n
     return [row?.accountAgentId, row?.leadCreatedByStaffId].filter((v): v is string => Boolean(v));
   }
   return [];
+}
+
+/** What the "all chats to" switch needs to know about a chat to tell who already handles the person. */
+export interface ChatHolderInput {
+  id: string;
+  phone: string;
+  subjectType: string | null;
+  subjectId: string | null;
+  assignedStaffId: string | null;
+  assignmentReason: string | null;
+}
+
+/**
+ * The call agent already handling a person (owner decision 23 Dec 2026, "all chats to"): for each chat, the active call
+ * agent (not an owner account) who
+ *   (c) already holds the chat with reason own_agent, else
+ *   (b) owns the person's profile (job seeker's assigned agent, business's account agent).
+ * Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04). A chat with nobody handling the person is left out of the map.
+ */
+export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderInput[]): Promise<Map<string, string>> {
+  const holders = new Map<string, string>();
+  if (chats.length === 0) return holders;
+  const agents = await prisma.staff.findMany({ where: { role: 'call_agent', status: 'active', isOwnerAccount: false }, select: { id: true } });
+  const valid = new Set(agents.map((a) => a.id));
+  if (valid.size === 0) return holders;
+
+  const seekerIds = [...new Set(chats.filter((c) => c.subjectType === 'job_seeker' && c.subjectId).map((c) => c.subjectId as string))];
+  const businessIds = [...new Set(chats.filter((c) => c.subjectType === 'business' && c.subjectId).map((c) => c.subjectId as string))];
+  const owners = new Map<string, string>();
+  for (let i = 0; i < seekerIds.length; i += 1000) {
+    const rows = await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds.slice(i, i + 1000) }, assignedStaffId: { in: [...valid] } }, select: { id: true, assignedStaffId: true } });
+    for (const r of rows) if (r.assignedStaffId) owners.set(`job_seeker:${r.id}`, r.assignedStaffId);
+  }
+  for (let i = 0; i < businessIds.length; i += 1000) {
+    const rows = await prisma.business.findMany({ where: { id: { in: businessIds.slice(i, i + 1000) }, accountAgentId: { in: [...valid] } }, select: { id: true, accountAgentId: true } });
+    for (const r of rows) if (r.accountAgentId) owners.set(`business:${r.id}`, r.accountAgentId);
+  }
+
+  for (const chat of chats) {
+    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' && valid.has(chat.assignedStaffId) ? chat.assignedStaffId : null;
+    const found = current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
+    if (found) holders.set(chat.id, found);
+  }
+  return holders;
 }

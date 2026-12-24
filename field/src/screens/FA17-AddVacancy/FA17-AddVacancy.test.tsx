@@ -76,6 +76,61 @@ describe('FA17 Add vacancies', () => {
     expect(screen.getByTestId('vacancies-confirmed')).toHaveTextContent('Confirmed. The vacancy is live.');
   });
 
+  it('owner, 21 Dec 2026 (quick onboarding on): the saved vacancy is open at once — no code step, no links', async () => {
+    const { route, calls } = routeTable({
+      '/health': { status: 'ok', quickOnboarding: true },
+      '/screens/field-selling/businesses/biz-1': { ...business, canShowCandidates: false },
+      '/trades': [{ ...waiter, legalMinimumPaise: 1000000 }],
+      '/businesses/biz-1/shifts': [morning],
+      'POST /vacancies/batch': {
+        vacancies: [{ id: 'vac-9', code: 'VC-9', status: 'open', tradeSkill: 'Waiter', headcount: 1 }],
+        confirmation: null,
+      },
+    });
+    await renderWithApp(<AddVacancyScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('role'));
+    await pick('role', 'Waiter');
+    await pick('experience', '0');
+    await fireEvent.changeText(screen.getByTestId('salary-min'), '15000');
+    await waitFor(() => screen.getByTestId('shift-sh-1'));
+    await fireEvent.press(screen.getByTestId('shift-sh-1'));
+    await pickDate();
+    await waitFor(() => expect(screen.getByTestId('save-vacancy')).toHaveTextContent('Save vacancy'));
+    await fireEvent.press(screen.getByTestId('save-vacancy'));
+    await waitFor(() => screen.getByTestId('vacancies-open'));
+    expect(screen.getByTestId('vacancies-open')).toHaveTextContent('Open now · candidates are shown once the business is verified.');
+    expect(screen.queryByTestId('vacancies-otp')).toBeNull();
+    expect(screen.queryByTestId('code-not-sent')).toBeNull();
+    expect(screen.queryByTestId('send-links')).toBeNull();
+    expect(calls.some((c) => c.path === '/vacancies/batch/send-code')).toBe(false);
+    fireEvent.press(screen.getByTestId('back-to-business'));
+  });
+
+  it('quick onboarding: an unusual vacancy says it waits for the Team Lead\'s check', async () => {
+    const { route } = routeTable({
+      '/health': { status: 'ok', quickOnboarding: true },
+      '/screens/field-selling/businesses/biz-1': business,
+      '/trades': [{ ...waiter, legalMinimumPaise: 1000000 }],
+      '/businesses/biz-1/shifts': [morning],
+      'POST /vacancies/batch': {
+        vacancies: [{ id: 'vac-9', code: 'VC-9', status: 'pending_tl_check', tradeSkill: 'Waiter', headcount: 8 }],
+        confirmation: null,
+      },
+    });
+    await renderWithApp(<AddVacancyScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('role'));
+    await pick('role', 'Waiter');
+    await pick('experience', '0');
+    await fireEvent.changeText(screen.getByTestId('salary-min'), '15000');
+    await waitFor(() => screen.getByTestId('shift-sh-1'));
+    await fireEvent.press(screen.getByTestId('shift-sh-1'));
+    await pickDate();
+    await fireEvent.press(screen.getByTestId('save-vacancy'));
+    await waitFor(() => screen.getByTestId('vacancies-waits-check'));
+    expect(screen.getByTestId('vacancies-waits-check')).toHaveTextContent(/VC-9/);
+    expect(screen.queryByTestId('vacancies-open')).toBeNull();
+  });
+
   it('26 Nov: two helpers on different shifts and a cook, saved together; clock times become a new business shift', async () => {
     const night = { ...morning, id: 'sh-new', name: 'Evening', startTime: '18:00', endTime: '23:00', label: 'Evening 18:00–23:00', category: 'night' };
     const cook = { ...waiter, id: 't-2', name: 'Cook', legalMinimumPaise: 1000000 };

@@ -6,6 +6,7 @@ import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
@@ -87,6 +88,7 @@ export default function Referrals() {
   const appLabels = useAppLabels('referral', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<Row>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
+    ...(ceo ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="referral" id={r.id} name={r.name} label="Assign" /> } satisfies Column<Row>] : []),
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="referral" id={r.id} name={r.name} /> } satisfies Column<Row>]
       : sections
@@ -131,6 +133,7 @@ export default function Referrals() {
       <TopBar
         back={homeBack(link)}
         title="Referral partners"
+        actions={link('CA15-RegisterReferral') ? <ButtonLink to={link('CA15-RegisterReferral')!} variant="primary">+ Register partner</ButtonLink> : undefined}
         subtitle={ceo ? 'Who sends Laboura job seekers, how many join, and what we owe them.' : 'Who sends your teams job seekers, and how many join.'}
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="referral partners" />}

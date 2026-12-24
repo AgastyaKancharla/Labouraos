@@ -189,7 +189,9 @@ describe('Scorecard targets everywhere', () => {
 
       const one = await get(`/team-lead/agents/${ids.A1}`, 'TL');
       expect(one.status).toBe(200);
-      expect(one.body.targets).toHaveLength(11);
+      // Team Lead redesign (owner, 21 Dec 2026): the 10 metrics and points are on the scorecard card only; the Team
+      // Lead's agent page no longer repeats them as a second "Targets" table, so `targets` is empty for a call agent.
+      expect(one.body.targets).toEqual([]);
       expect(one.body.scorecard.metrics).toHaveLength(11);
     });
 

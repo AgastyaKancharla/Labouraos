@@ -67,8 +67,22 @@ export function istDayStart(at: Date): Date {
 }
 
 /** The opaque list cursor: the sort key and the id of the last row. */
-export function encodeCursor(row: { lastMessageAt: Date | null; id: string }): string {
+export function encodeCursor(row: { lastMessageAt: Date | null; waitingSince?: Date | null; id: string }, byWaiting = false): string {
+  // The Waiting filter pages oldest-waiting first (21 Dec 2026), so its cursor carries `w`, the last row's waitingSince.
+  if (byWaiting) return Buffer.from(JSON.stringify({ w: row.waitingSince?.toISOString() ?? null, id: row.id })).toString('base64url');
   return Buffer.from(JSON.stringify({ t: row.lastMessageAt?.toISOString() ?? null, id: row.id })).toString('base64url');
+}
+
+/** The cursor of a Waiting-filter page: the waitingSince and id of its last row (null for any other cursor). */
+export function decodeWaitingCursor(cursor: string): { w: Date; id: string } | null {
+  try {
+    const raw = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { w?: unknown; id?: unknown };
+    if (typeof raw.id !== 'string' || raw.id.length > 64 || typeof raw.w !== 'string') return null;
+    const w = new Date(raw.w);
+    return Number.isNaN(w.getTime()) ? null : { w, id: raw.id };
+  } catch {
+    return null;
+  }
 }
 
 export function decodeCursor(cursor: string): { t: Date | null; id: string } | null {

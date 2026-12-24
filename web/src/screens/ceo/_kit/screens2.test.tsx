@@ -290,7 +290,7 @@ describe('Devices & logins', () => {
       'POST /staff/devices/d1/revoke': { ok: true },
     });
     render(<Devices />, '/ceo/team/devices');
-    expect(await screen.findByText('Today 09:31')).toBeInTheDocument();
+    expect(await screen.findByText('Today 9:31 AM')).toBeInTheDocument();
     expect(screen.getByText('Ravi Shankar → Deepa Nair')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: 'Remove Office PC 3' }));
@@ -476,6 +476,16 @@ describe('Attendance', () => {
     expect(screen.getAllByText('Not logged in').length).toBeGreaterThan(0);
   });
 
+  it('live board shows each call agent\'s work queue chip, and none for a field agent (21 Dec 2026)', async () => {
+    const field = { ...liveRow('f', 'Kiran Kumar', 'on_visit'), staff: { id: 'f', code: 'FA-7', name: 'Kiran Kumar', role: 'field_agent' } };
+    const queued = { ...liveRow('a', 'Deepa Nair', 'available'), staff: { id: 'a', code: 'a', name: 'Deepa Nair', role: 'call_agent', workQueue: 'outbound' } };
+    mockApi({ ...common, 'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [queued, field] } });
+    render(<AttendanceLive />, '/ceo/attendance/live');
+    await screen.findByText('Deepa Nair');
+    expect(screen.getAllByText('Outbound').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Queue: Outbound')).toBeNull();
+  });
+
   it('live board says at which shop a field agent on a visit is (owner, 18 Dec 2026)', async () => {
     const field = { ...liveRow('f', 'Kiran Kumar', 'on_visit'), staff: { id: 'f', code: 'FA-7', name: 'Kiran Kumar', role: 'field_agent' }, atBusiness: { id: 'b1', code: 'BZ-0012', name: 'Tumble Dry' } };
     mockApi({ ...common, 'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [field] } });
@@ -562,7 +572,7 @@ describe('Targets and leaderboard', () => {
     expect(screen.getAllByText('Manager: Priya Sharma')).toHaveLength(2);
     expect(screen.getByText('Adds up')).toBeInTheDocument();
     expect(screen.getByText('5 not split')).toBeInTheDocument();
-    expect(screen.getByLabelText('Plan: Paid ₹499')).toHaveValue('320');
+    expect(screen.getByLabelText('Plan: Paid (Rs 99 now + Rs 400 later)')).toHaveValue('320');
     const placed = screen.getByLabelText('Plan: Placements');
     await userEvent.clear(placed);
     await userEvent.type(placed, '40');
@@ -677,6 +687,38 @@ describe('Call center and field ops', () => {
     expect(screen.getByText(/Pooja Nair/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Send on WhatsApp|Send by SMS/ })).toBeNull();
+  });
+
+  it('22 Dec 2026: the two clocks are named: "Not called back, all days" and "Not called back, today"', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': {
+        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 9, missedNotReturnedToday: 3, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        rows: [], missed: [], recordings: [], followUps: [], stuck: [], agents: [],
+      },
+    });
+    render(<CallCenter />, '/ceo/call-center');
+    await screen.findByText('Not called back, all days');
+    await waitFor(() => expect(screen.getByText('Not called back, all days').closest('div')?.textContent).toContain('9'));
+    expect(screen.getByText('Not called back, today').closest('div')?.textContent).toContain('3');
+    expect(screen.queryByText('Numbers not called back')).toBeNull();
+  });
+
+  it('23 Dec 2026: ?tab= in the address opens that list (the regrouped menu\'s Calls tabs); no ?tab opens Missed calls as before', async () => {
+    const answer = {
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': {
+        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 0, missedNotReturnedToday: 0, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        rows: [], missed: [], recordings: [], followUps: [], stuck: [{ id: 'js185', code: 'JS-00185', name: 'Pooja Nair', step: 'payment', reason: null, since: '2026-11-09T06:00:00Z', days: 2 }], agents: [],
+      },
+      'GET /telephony/missed-calls': { now: '2026-11-11T06:40:00Z', rows: [], counts: { nobody: 0, with_agent: 0, called_back: 0 }, rings: { nobody: 0, with_agent: 0, called_back: 0 }, agents: [] },
+    };
+    mockApi(answer);
+    render(<CallCenter />, '/ceo/call-center?tab=stuck', '/ceo/call-center');
+    expect(await screen.findByText(/Pooja Nair/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Stuck registrations/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('19 Dec 2026: returned missed calls say who called back; a recording opens to listen and score', async () => {
@@ -819,7 +861,7 @@ describe('Audit, flags, privacy, system and notifications', () => {
     const api = mockApi({
       ...common,
       'GET /system/status/details': { status: 'degraded', timestamp: NOW.toISOString(), uptimeFormatted: '2d 3h', environment: 'production', version: '1.0.0', components: [{ name: 'Database', status: 'healthy', latencyMs: 4 }, { name: 'Redis', status: 'degraded', message: 'slow' }] },
-      'GET /ceo/system': { messages: { sent: 100, delivered: 97, failed: 3, byChannel: [], byTemplate: [] }, otps: { sent: 214, verified: 211 }, jobs: [{ key: 'followUp', label: 'Follow-up calls created', runsAt: '06:00', lastRunAt: null, result: null, runPath: '/jobs/follow-up/run' }], intervals: [] },
+      'GET /ceo/system': { messages: { sent: 100, delivered: 97, failed: 3, byChannel: [], byTemplate: [] }, otps: { sent: 214, verified: 211 }, jobs: [{ key: 'followUp', label: 'Follow-up calls created', runsAt: '6:00 AM', lastRunAt: null, result: null, runPath: '/jobs/follow-up/run' }], intervals: [] },
       'POST /jobs/follow-up/run': { ok: true },
     });
     render(<SystemScreen />, '/ceo/system');

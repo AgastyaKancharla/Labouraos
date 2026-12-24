@@ -8,6 +8,8 @@ export interface Brief {
   code: string;
   name: string;
   role: string;
+  /** Work queue (21 Dec 2026), call agents only. */
+  workQueue?: string | null;
 }
 
 export interface RequestView {

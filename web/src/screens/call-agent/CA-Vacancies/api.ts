@@ -1,3 +1,4 @@
+import type { LastContact } from '../../../lib/lastContact';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 
@@ -44,6 +45,8 @@ export interface BoardVacancy {
   };
   /** Owner, 20 Dec 2026: what has happened on it, live (fit is null when the count could not be worked out). Older servers leave it out. */
   progress?: { fit: number | null; shown: number; interviews: number; filled: number };
+  /** Standard row (23 Dec 2026): the business's last call and last chat line; older servers leave it out. */
+  lastContact?: LastContact | null;
 }
 
 export interface VacancyBoard {

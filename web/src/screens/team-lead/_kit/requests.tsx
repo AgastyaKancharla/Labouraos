@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { LinkTabs } from '../../../components/Tabs';
 import { api } from '../../../lib/api/client';
+import { useEmbedded } from '../../../components/TopBar';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { CLAIM_REJECTION_CHOICE, CLAIM_REJECTION_HELP } from '../../ceo/_kit/claims';
@@ -13,6 +14,8 @@ import './tl.css';
 /** "Waiting for you (6) | Decided" — the two Requests tabs. */
 export function RequestTabs({ waiting }: { waiting?: number }) {
   const to = useScreenPath();
+  // Inside the Approvals page (21 Dec 2026) "Requests" and "Decided" are tabs of that page.
+  if (useEmbedded()) return null;
   return (
     <LinkTabs
       label="Requests"

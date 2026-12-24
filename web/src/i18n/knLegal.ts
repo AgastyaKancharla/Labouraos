@@ -40,7 +40,10 @@ function fill(template: string, values: Values): string | null {
 
 function jobSeekerValues(text: string): Values {
   return {
-    fee: pick(text, `You pay ${MONEY} once`),
+    fee: pick(text, `You pay ${MONEY} (?:once|to register)`),
+    // Switch terms_two_part (22 Dec 2026): "₹99 now and ₹400 only when your job is finalised". Absent with the normal text.
+    first: pick(text, `or ${MONEY} now and`),
+    second: pick(text, `now and ${MONEY} only when your job is finalised`),
     days: pick(text, `within ${NUM} days of your registration`),
     hours: pick(text, `within ${NUM} hours`),
     hits: pick(text, `${NUM} "hits"`),
@@ -106,6 +109,17 @@ const LINES: Record<LegalDocumentKey, readonly string[]> = {
   ],
 };
 
+/**
+ * Switch terms_two_part: with the two-part English wording the three lines that say "pay once" and "the full fee back" are
+ * replaced by these (same meaning as the English lines; written in simple spoken Kannada, to be read by a Kannada speaker
+ * before the switch is turned on). Index in LINES.job_seeker_terms: line 0 (the fee), 1 (the promise), 2 (the ID check).
+ */
+const JOB_SEEKER_TWO_PART_LINES: Record<number, string> = {
+  0: 'ನೋಂದಣಿಗೆ {fee} ಕಟ್ಟಬೇಕು: ಒಮ್ಮೆಲೇ ಪೂರ್ತಿ, ಅಥವಾ ಈಗ {first} ಮತ್ತು ನಿಮ್ಮ ಕೆಲಸ ಖಚಿತವಾದಾಗ ಮಾತ್ರ {second}. Laboura ನಿಮ್ಮ ಮಾಲೀಕರಲ್ಲ. ನಿಮ್ಮನ್ನು ಕೆಲಸಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳುವ ಅಂಗಡಿ ಅಥವಾ ಕಂಪನಿಯೇ ನಿಮ್ಮ ಮಾಲೀಕರು, ಸಂಬಳ ಅವರೇ ತೀರ್ಮಾನಿಸುತ್ತಾರೆ.',
+  1: 'ನಮ್ಮ ಭರವಸೆ: ನಿಮ್ಮ ನೋಂದಣಿ ಪೂರ್ತಿಯಾದ {days} ದಿನಗಳಲ್ಲಿ (ನಿಮ್ಮ ಮೊದಲ ಪೇಮೆಂಟ್ ನಮ್ಮ ಬ್ಯಾಂಕ್‌ಗೆ ಬಂದು, ನಿಮ್ಮ ID ಪರಿಶೀಲನೆ ಆದ ಮೇಲೆ) ಕನಿಷ್ಠ ಒಂದು ಸರಿಯಾದ ಕೆಲಸದ ಆಫರ್ (ಖಚಿತವಾದ ಇಂಟರ್ವ್ಯೂ) ಕೊಡುತ್ತೇವೆ. ಇಲ್ಲದಿದ್ದರೆ ನೀವು ಕಟ್ಟಿದ ಹಣ ಪೂರ್ತಿ ವಾಪಸ್, ಏನೂ ಕಡಿತ ಇಲ್ಲ.',
+  2: 'ನಿಮ್ಮ {days} ದಿನಗಳು ಸರ್ಕಾರಿ ID ಪರಿಶೀಲನೆ ಆದ ಮೇಲೆಯೇ ಶುರು. ಅಲ್ಲಿಯವರೆಗೆ ನೋಂದಣಿ ನಿಂತಿರುತ್ತದೆ. ID ಪರಿಶೀಲನೆ ಆಗದಿದ್ದರೆ (ಅಥವಾ 18 ವರ್ಷಕ್ಕಿಂತ ಕಡಿಮೆ ಎಂದು ತೋರಿಸಿದರೆ) ನೀವು ಕಟ್ಟಿದ ಹಣ ವಾಪಸ್ ಕೇಳಬಹುದು. ನಕಲಿ ಅಥವಾ ತಿದ್ದಿದ ID ಗೆ ಹಣ ವಾಪಸ್ ಇಲ್ಲ.',
+};
+
 const NOT_READY = 'ಈ ನಿಯಮಗಳ ಕನ್ನಡ ಸಾರಾಂಶ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಳಗಿನ ಇಂಗ್ಲಿಷ್ ಓದಿ, ಅಥವಾ ನಿಮ್ಮ Laboura ಏಜೆಂಟ್‌ಗೆ ಕರೆ ಮಾಡಿ ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ.';
 
 /**
@@ -115,7 +129,10 @@ const NOT_READY = 'ಈ ನಿಯಮಗಳ ಕನ್ನಡ ಸಾರಾಂಶ ಇ
 export function kannadaTermsLines(key: LegalDocumentKey, englishSummary: string, version?: string | null): string[] {
   if (version && !KN_SUMMARY_VERSIONS[key].includes(version)) return [NOT_READY];
   const values = key === 'job_seeker_terms' ? jobSeekerValues(englishSummary) : key === 'business_agreement' ? businessValues(englishSummary) : referralValues(englishSummary);
-  const lines = LINES[key].map((line) => fill(line, values)).filter((line): line is string => line !== null);
+  const twoPart = key === 'job_seeker_terms' && /only when your job is finalised/i.test(englishSummary);
+  const lines = LINES[key]
+    .map((line, index) => fill(twoPart ? JOB_SEEKER_TWO_PART_LINES[index] ?? line : line, values))
+    .filter((line): line is string => line !== null);
   return lines.length ? lines : [NOT_READY];
 }
 

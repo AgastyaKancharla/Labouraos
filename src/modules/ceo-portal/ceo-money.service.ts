@@ -44,7 +44,7 @@ export interface MoneyTotals {
  * no-bypass charges the CEO raises (invoiced like a fee). The books, FN-Tax
  * and the money-in figures all count the same kinds.
  */
-export const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
+export const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
 export { isFeePaymentType };
 
 /**
@@ -123,7 +123,7 @@ export function receivedGstPaise(p: PaymentWithPlacement): number {
  * refunds that left the bank in the period.
  */
 export function summariseReceived(received: readonly ReceivedPayment[], refundsPaid: readonly { amount: number }[]): MoneyTotals {
-  const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation');
+  const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation' || p.type === 'activation_balance');
   const firstHire = received.filter(isFirstHireMoney);
   const placement = received.filter((p) => isFeePaymentType(p.type) && !isFirstHireMoney(p));
   const bypass = received.filter((p) => p.type === 'bypass_charge');

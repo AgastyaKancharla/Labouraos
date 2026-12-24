@@ -30,6 +30,14 @@ const scorecard = {
 };
 
 describe('Call agent Home (CA03)', () => {
+  it('says which queue the agent is in (21 Dec 2026), and shows nothing for an older server', async () => {
+    mockApi({ 'GET /call-work/home': { ...homeData(), workQueue: 'chats' }, ...stuckList(), ...scorecard });
+    signInAs('call_agent');
+    renderScreen(<Home />, path);
+    expect(await screen.findByTestId('home-queue')).toHaveTextContent('Your queue: Chats');
+    expect(screen.getByTestId('home-queue')).toHaveTextContent('New WhatsApp chats only');
+  });
+
   it('shows today’s numbers, the work list with the near-refund person first, targets, stuck registrations and counts without rupees', async () => {
     mockApi({ 'GET /call-work/home': homeData(), ...stuckList(), ...scorecard });
     signInAs('call_agent');
@@ -57,11 +65,11 @@ describe('Call agent Home (CA03)', () => {
     expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
     // 23 Nov: the row style of the console lists — bold name, status line, one button; tapping opens CA04.
     const stuck = screen.getByTestId('stuck-row');
-    expect(within(stuck).getByRole('link', { name: /Pooja Nair/ })).toHaveAttribute('href', '/call-agent/people/JS-00301');
+    expect(within(stuck).getByRole('link', { name: /Pooja Nair/ })).toHaveAttribute('href', '/call-agent/person/JS-00301');
     expect(within(stuck).getByTestId('row-status')).toHaveTextContent('Stuck at payment');
     expect(stuck).toHaveTextContent('Job seeker · JS-00301');
-    // One link button (WhatsApp first) and its small "Send by SMS" (rev 211).
-    expect(within(stuck).getAllByRole('button')).toHaveLength(2);
+    // One link button (WhatsApp first), its small "Send by SMS" (rare) and "Copy link" (23 Dec 2026).
+    expect(within(stuck).getAllByRole('button')).toHaveLength(3);
     expect(screen.getByText('1 of your people are near day 30 · no suitable offer yet')).toBeInTheDocument();
     expect(screen.queryByText(/₹1,497/)).not.toBeInTheDocument();
     const done = screen.getByTestId('done-row');
@@ -104,17 +112,17 @@ describe('Call agent Home (CA03)', () => {
     const api = mockApi({
       'GET /call-work/home': homeData(),
       ...stuckList([stuckRow(), stuckRow({ id: 'js11', code: 'JS-00311', name: 'Link Person', step: 'selfie', actions: ['registration_link'] })]),
-      'POST /job-seekers/js9/resend-payment': { ok: true },
       'POST /consent/links': { ok: true },
     });
     signInAs('call_agent');
     renderScreen(<Home />, path);
     // Stuck at payment: the payment link (not the registration link); a link not finished: Resend.
-    await userEvent.click(await screen.findByRole('button', { name: 'Send payment link' }));
-    await waitFor(() => expect(api.calls('POST /job-seekers/js9/resend-payment')).toHaveLength(1));
-    await userEvent.click(screen.getByRole('button', { name: 'Resend registration link' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Send ₹99 payment link' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
-    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js11', channel: 'whatsapp' });
+    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js9', channel: 'whatsapp', kind: 'first_payment' });
+    await userEvent.click(screen.getByRole('button', { name: 'Resend consent link' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
+    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js11', channel: 'whatsapp' });
   });
 
   it('21 Nov fixes: missed calls show the day and repeats; new callers stay on the list until handled; a do-not-call person is locked', async () => {
@@ -145,7 +153,7 @@ describe('Call agent Home (CA03)', () => {
     expect(within(callers).getByRole('link', { name: /New caller \*\*\*\*\*\*7788 — register as…/ })).toHaveAttribute('href', expect.stringContaining('task=cb9'));
     // 22 Nov: both are listed and counted; waiting for the Team Lead's ID check has no resend.
     expect(await screen.findByText('Stuck registrations (2)')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Send payment link' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Send ₹99 payment link' })).toHaveLength(1);
     expect(screen.getByText("Waiting for the Team Lead's ID check")).toBeInTheDocument();
     // Nothing to send: "Waiting" on the right instead of a button.
     const waitingRow = screen.getAllByTestId('stuck-row')[1]!;
@@ -191,7 +199,7 @@ describe('Call agent Home (CA03)', () => {
     expect(within(biz!).getByText('Zoom food court')).toBeInTheDocument();
     expect(biz).toHaveTextContent('Business · BZ-00005');
     expect(within(biz!).getByTestId('row-status')).toHaveTextContent('Agreement not signed');
-    expect(within(biz!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/people/BZ-00005');
+    expect(within(biz!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/business-page/BZ-00005');
     expect(partner).toHaveTextContent('Referral partner · RF-00044');
     expect(within(partner!).getByTestId('row-status')).toHaveTextContent('Stuck at the selfie');
     await userEvent.click(within(biz!).getByRole('button', { name: 'Send agreement link' }));

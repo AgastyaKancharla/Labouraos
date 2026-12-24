@@ -1,5 +1,6 @@
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import { MessagingService } from '../message/messaging.service';
+import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
 import {
   Body,
   Controller,
@@ -32,10 +33,11 @@ export class ReferralController {
     private readonly referralService: ReferralService,
     private readonly consentLinkService: ConsentLinkService,
     private readonly messaging: MessagingService,
+    private readonly registerFor: RegisterForAgentService,
   ) {}
 
   @Post(':id/terms-links')
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
+  // Owner, 21 Dec 2026: every agent and senior may press send buttons (HR and Finance never).
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('referral', 'write')
   async createTermsLink(
@@ -52,6 +54,14 @@ export class ReferralController {
     ));
   }
 
+  /** "Copy link" beside "Send terms link" (23 Dec 2026): same roles and permission; sends nothing. */
+  @Post(':id/terms-links/copy')
+  @RequireRoles(...LINK_SENDING_ROLES)
+  @RequirePermission('referral', 'write')
+  copyTermsLink(@Param('id') referralId: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.consentLinkService.copyableReferralTermsLink(referralId, { id: req.user.sub, role: req.user.role });
+  }
+
   @Post()
   @RequireRoles('call_agent', 'manager', 'ceo', 'field_agent', 'team_lead')
   @RequirePermission('referral', 'write')
@@ -59,7 +69,10 @@ export class ReferralController {
     @Body() body: CreateReferralDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
-    const referral = await this.referralService.create(body, req.user.sub);
+    // Owner, 21 Dec 2026: a senior must pick the agent (forStaffId); the agent is the registrar.
+    const owner = await this.registerFor.resolve(req.user, 'referral', body);
+    const referral = await this.referralService.create(body, req.user.sub, { registeredForStaffId: owner.forStaffId });
+    await this.registerFor.afterSaved(req.user, 'referral', referral, owner);
     const registration = await this.consentLinkService.createReferralTermsLink(
       referral.id,
       req.user.sub,

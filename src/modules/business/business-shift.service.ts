@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
-import { MAX_SHIFT_MINUTES, MAX_SHIFTS_PER_BUSINESS, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, timeLabel } from './business-shift';
+import { MAX_SHIFT_MINUTES, MAX_SHIFTS_PER_BUSINESS, MIN_SHIFT_MINUTES, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, timeLabel } from './business-shift';
 
 /** Who changes a shift: a staff member, or the owner's Laboura app account. */
 export type ShiftActor = { staffId: string } | { accountId: string };
@@ -58,9 +58,13 @@ export class BusinessShiftService {
     return 'staffId' in actor ? actor.staffId : `customer:${actor.accountId}`;
   }
 
-  /** 1 Dec: over 16 hours is refused with the length in words (usually AM and PM swapped). */
+  /** Owner, 22 Dec 2026: under 1 hour is refused too. 1 Dec: over 16 hours is refused with the length in words (usually AM and PM swapped). */
   private refuseTooLong(startTime: string, endTime: string) {
     const length = shiftMinutes(startTime, endTime);
+    // Owner, 22 Dec 2026: and at least 1 hour.
+    if (length < MIN_SHIFT_MINUTES) {
+      throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_TOO_SHORT', `This shift is ${length} minutes long. Check the times: a shift is at least 1 hour.`, { fields: ['endTime'] });
+    }
     if (length <= MAX_SHIFT_MINUTES) return;
     const words = `${Math.floor(length / 60)} h${length % 60 ? ` ${length % 60} min` : ''}`;
     throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_TOO_LONG', `This shift is ${words} long. Check AM and PM: a shift is at most ${MAX_SHIFT_MINUTES / 60} hours.`, { fields: ['endTime'] });
@@ -76,7 +80,7 @@ export class BusinessShiftService {
     const { id: businessId, code } = await this.business(ref);
     // 20 Dec: the name is optional (the vacancy form sends only the times); the same times again return the shift the business has.
     const { value, errors } = readShiftInput(body, false, true);
-    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift its start and end as HH:MM', { fields: errors });
+    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift its start and end times, like 7:00 AM and 3:00 PM', { fields: errors });
     this.refuseTooLong(value.startTime!, value.endTime!);
     const sameTimes = await this.prisma.businessShift.findFirst({ where: { businessId, startTime: value.startTime!, endTime: value.endTime! }, orderBy: { createdAt: 'asc' } });
     if (sameTimes) return BusinessShiftService.view(sameTimes);
@@ -109,7 +113,7 @@ export class BusinessShiftService {
     const startTime = value.startTime ?? before.startTime;
     const endTime = value.endTime ?? before.endTime;
     if (startTime === endTime && !errors.includes('endTime')) errors.push('endTime');
-    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift a name and its start and end as HH:MM', { fields: errors });
+    if (errors.length) throw codedError(HttpStatus.BAD_REQUEST, 'SHIFT_INVALID', 'Give the shift a name and its start and end times, like 7:00 AM and 3:00 PM', { fields: errors });
     this.refuseTooLong(startTime, endTime);
     try {
       const row = await this.prisma.businessShift.update({

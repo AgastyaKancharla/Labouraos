@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileField } from '../../../components/fields/MobileField';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { useLegalDocument } from '../shared/legal';
+import { useLegalDocument, YourPaymentBox } from '../shared/legal';
 import type { MessageKey } from '../../../i18n/en';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { paymentApi, registrationApi } from '../shared/api';
 import { rupees } from '../shared/format';
-import { paidTappedKey, useStepGuard } from '../shared/registration';
+import { paidTappedKey, stepTotal, useStepGuard } from '../shared/registration';
 import { UpiAppButtons } from '../shared/UpiApps';
 import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, Row, StepsBar, tabMemory, UpiQr, Warn } from '../shared/ui';
 
@@ -71,7 +71,7 @@ export default function Payment() {
 
   const header = (
     <>
-      <StepsBar current={3} label={t('pub.pay.stepLabel')} />
+      <StepsBar current={status.selfieIdRequired === false ? 2 : 3} total={stepTotal(status)} label={t('pub.pay.stepLabel')} />
       <PageTitle emoji="💳">{t('pub.pay.title', { amount: rupees(status.payment.amountPaise) })}</PageTitle>
     </>
   );
@@ -162,6 +162,7 @@ export default function Payment() {
       </div>
       {/* 14 Dec (owner): the full terms were already shown and agreed to on the consent step —
           only the version he is agreeing to again here, not the whole text a second time. */}
+      <YourPaymentBox box={terms.data.yourPayment} />
       {legal.data?.version && <Muted>{t('legal.version', { version: legal.data.version })}</Muted>}
       <Choice
         checked={accepted}
@@ -226,7 +227,7 @@ export default function Payment() {
       )}
       {accepted && <Muted>{t('pub.pay.bankNote')}</Muted>}
       {/* Rev 211: the ID check comes after the payment; the 30 days wait for it. */}
-      {!status.steps.idCheck && <Muted>{t('pub.pay.idNext')}</Muted>}
+      {status.selfieIdRequired !== false && !status.steps.idCheck && <Muted>{t('pub.pay.idNext')}</Muted>}
     </>
   );
 }

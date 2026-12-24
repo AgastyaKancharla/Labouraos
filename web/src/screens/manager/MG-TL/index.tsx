@@ -39,6 +39,8 @@ interface TeamResponse {
     leave: { id: string; from: string; to: string; status: string; decidedBy: string | null; decidedByYou: boolean }[];
   };
   notes: CoachingNote[];
+  /** Team Lead redesign (owner, 21 Dec 2026): the Team Lead's end-of-day notes (sent ones), newest first. */
+  dayNotes?: { id: string; date: string; wentWell: string; stuck: string; needFromManager: string; sentAt: string; sentLate: boolean }[];
 }
 
 /**
@@ -117,6 +119,33 @@ export default function TeamLeadScorecard() {
                 </tbody>
               </table>
             </div>
+          </Card>
+          {/* Owner, 21 Dec 2026: the Team Lead's end-of-day note (went well / stuck / need from you), sent before 6:30 PM. */}
+          <Card title={`${first}'s end-of-day notes`}>
+            {!d ? (
+              <p className="sub">Loading…</p>
+            ) : !d.dayNotes?.length ? (
+              <p className="sub">No note sent yet. {first} sends one from the Day report before 6:30 PM.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 14 }}>
+                {d.dayNotes.map((n) => (
+                  <div key={n.id} data-testid="day-note">
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <b>{formatDayMonthIST(n.date)}</b>
+                      {n.sentLate && <StatusPill tone="warn">Sent after 6:30 PM</StatusPill>}
+                    </div>
+                    <div className="mg-kv-list">
+                      <span>Went well</span>
+                      <span>{n.wentWell || '—'}</span>
+                      <span>Stuck</span>
+                      <span>{n.stuck || '—'}</span>
+                      <span>Needs from you</span>
+                      <span>{n.needFromManager || '—'}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
           <div className="two-col">
             <Card title={`${first}'s own work`}>

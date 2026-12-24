@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { INBOX_PROJECT_QUEUE, INBOX_PROJECT_SWEEP } from './inbox-project.job';
 import { JOB_CATALOG, schedulerSetKey } from './job-catalog';
 import { CLAIM_OVERDUE_QUEUE, CLAIM_OVERDUE_SWEEP } from './claim-overdue.job';
 import { FOLLOW_UP_QUEUE, FOLLOW_UP_SWEEP } from './follow-up.job';
@@ -53,6 +54,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       callWorkSweep: [CALL_WORK_SWEEP_QUEUE, CALL_WORK_SWEEP],
       hrRetention: [HR_RETENTION_QUEUE, HR_RETENTION_SWEEP],
       fileBackup: [FILE_BACKUP_QUEUE, FILE_BACKUP_SWEEP],
+      inboxProject: [INBOX_PROJECT_QUEUE, INBOX_PROJECT_SWEEP],
     };
     expect(Object.keys(byKey).sort()).toEqual(Object.keys(expected).sort());
     for (const [key, [queue, runName]] of Object.entries(expected)) {
@@ -83,6 +85,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       callWorkSweep: CALL_WORK_SWEEP,
       hrRetention: HR_RETENTION_SWEEP,
       fileBackup: FILE_BACKUP_SWEEP,
+      inboxProject: INBOX_PROJECT_SWEEP,
     };
     for (const entry of JOB_CATALOG) {
       expect({ key: entry.key, queue: entry.queue }).toEqual({ key: entry.key, queue: LABOURA_JOBS_QUEUE });

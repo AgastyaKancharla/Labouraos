@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
 import { queryText } from '../../common/http/plain-query';
@@ -41,6 +42,7 @@ import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, 
 import { MessagingService } from '../message/messaging.service';
 import { publicPageLink } from '../../common/public-pages';
 import { receiptLink } from './receipt-link';
+import { BALANCE_PAYMENT_TYPE, paidInTotalFor } from '../../common/money/two-part-fee';
 import { invoiceLink } from '../placement/invoice-link';
 import { placementInvoiceAmounts } from '../placement/placement-invoice';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
@@ -173,6 +175,8 @@ export class PaymentService {
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
     /** 1 Dec: after-payment work owned by other modules (the first-hire ₹499 and its guarantee upgrade). */
     @Optional() private readonly succeededHooks?: PaymentSucceededHooks,
+    /** Owner, 21 Dec 2026: consent-only people (no ID check) become active at payment. */
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.publicLinks = publicLinkStore ?? new PublicLinkStoreService(prisma);
   }
@@ -484,11 +488,16 @@ export class PaymentService {
         // Rev 211 (25 Nov): Consent → Selfie → Payment → ID check. With his ID already passed (a field
         // agent scanned it in person, or he comes back after a refund) he is active and the 30 days
         // start now; otherwise he is "paid, waiting for ID": no matching, no hits, no clock.
-        const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt);
+        // Owner, 21 Dec 2026: on a call-centre link with the selfie and ID check off there is no ID to wait for:
+        // he is active and the 30 days start from the day he paid (unless a standing under-18 stop says otherwise).
+        const idRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(payment.jobSeekerId) : true;
+        const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt, { idRequired });
+        // A consent-only person who was selected before he paid is 'placed': paying later must not turn him back to 'active'.
+        const keepPlaced = !idRequired && payment.jobSeeker?.status === 'placed';
         updatedSeeker = await tx.jobSeeker.update({
           where: { id: payment.jobSeekerId },
           data: {
-            status: afterPayment.status, paymentReceivedAt: confirmedAt, guaranteeStartsAt: afterPayment.guaranteeStartsAt,
+            status: keepPlaced ? 'placed' : afterPayment.status, paymentReceivedAt: confirmedAt, guaranteeStartsAt: afterPayment.guaranteeStartsAt,
             hitCount: payment.reactivation ? 0 : (payment.jobSeeker?.hitCount ?? 0),
           },
         });
@@ -568,7 +577,12 @@ export class PaymentService {
           placementNotWaiting = placement.code;
         }
       }
-      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null };
+      // Owner, 22 Dec 2026 (two-part fee): the Rs 400 balance is money in only. It never touches the job seeker's status, hits
+      // or the 30 days (those start on the Rs 99, an activation payment). A receipt goes to him once it is in.
+      const balanceSeeker = payment.type === BALANCE_PAYMENT_TYPE && payment.jobSeekerId && payment.jobSeeker
+        ? { id: payment.jobSeekerId, code: payment.jobSeeker.code, city: payment.jobSeeker.city, status: payment.jobSeeker.status }
+        : null;
+      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker };
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
@@ -625,6 +639,26 @@ export class PaymentService {
           banReviewFlagId: transition.reviewFlagId,
           activated: false,
         },
+      });
+    }
+    if (transition.balanceSeeker) {
+      const seeker = transition.balanceSeeker;
+      // The Rs 99 was given back (or he was banned) before the balance arrived: Finance decides, nothing else changes.
+      if (seeker.status === 'refunded' || seeker.status === 'banned') {
+        await this.reviewFlagService.raise({
+          kind: 'payment_mismatch', subjectType: 'payment', subjectId: paymentId,
+          details: { reason: 'balance_paid_after_refund_or_ban', jobSeekerCode: seeker.code, jobSeekerStatus: seeker.status, amountPaise: transition.payment.amount },
+        });
+      }
+      const actorId = await this.fallbackActorId();
+      if (actorId) await this.auditService.log({
+        actorId, action: 'job_seeker.balance_paid', entityType: 'job_seeker', entityCode: seeker.code,
+        before: null, after: { paymentId, amountPaise: transition.payment.amount }, city: seeker.city,
+      });
+      await this.messagingService.sendPreferWhatsApp({
+        template: 'payment_receipt', subjectType: 'job_seeker',
+        subjectId: seeker.id, relatedType: 'payment', relatedId: paymentId,
+        variables: { link: receiptLink(paymentId) },
       });
     }
     if (transition.updatedSeeker) {
@@ -853,7 +887,7 @@ export class PaymentService {
     }
 
     if (
-      matchedPayment.type === 'activation'
+      (matchedPayment.type === 'activation' || matchedPayment.type === BALANCE_PAYMENT_TYPE)
       && matchedPayment.method !== 'gateway_card'
       && matchedPayment.status === 'succeeded'
       && matchedPayment.jobSeekerId
@@ -1926,7 +1960,7 @@ export class PaymentService {
             status: jobSeeker.status,
             hasOfferRejectedHit: guards.hasOfferRejectedHit,
             hasExistingRefund: false,
-            activationPaymentPaise: activationPayment?.amount,
+            activationPaymentPaise: activationPayment ? await paidInTotalFor(this.prisma, jobSeeker.id, activationPayment) : undefined,
             guaranteeDays: policy.jobSeekerGuaranteeDays,
             hasWithdrawnEssentialConsent: Boolean(withdrawnConsent),
             hasOpenBypassFlag: Boolean(openBypassFlag),

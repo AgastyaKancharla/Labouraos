@@ -16,6 +16,11 @@ export function useOptionalPortal(): PortalDef | null {
   return useContext(PortalContext);
 }
 
+/** The front page of the portal in use: "Back to home" on a screen the seniors share with the agents (their portals have no CA03-Home). */
+export function usePortalHome(): string {
+  return usePortal().root;
+}
+
 /** Link to another screen of the same portal by design id: `const to = useScreenPath(); to('C-Refunds')`. */
 export function useScreenPath() {
   const portal = usePortal();

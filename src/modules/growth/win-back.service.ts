@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -130,7 +131,8 @@ export class WinBackService {
     });
     if (entries.length === 0) return { asOf: now.toISOString(), total: 0, rows: [] };
 
-    const seekerWhere: Prisma.JobSeekerWhereInput = { id: { in: entries.map((e) => e.jobSeekerId) } };
+    // 23 Dec 2026: a banned person is not on the win-back list.
+    const seekerWhere: Prisma.JobSeekerWhereInput = { id: { in: entries.map((e) => e.jobSeekerId) }, ...NOT_BANNED_SEEKER };
     if (scope) seekerWhere.registeredByStaffId = { in: scope };
     const [seekers, vacancies, consenting] = await Promise.all([
       this.prisma.jobSeeker.findMany({
@@ -300,7 +302,7 @@ export class WinBackService {
         ...(onlyIds ? { id: { in: onlyIds } } : {}),
         anonymisedAt: null,
         foundOwnJobAt: null,
-        status: { notIn: ['closed', 'placed'] },
+        status: { notIn: ['closed', 'placed', 'banned'] },
         OR: [
           { status: 'deactivated' },
           { payments: { some: { type: 'refund', status: { in: [...LIVE_REFUND_STATUSES] } } } },

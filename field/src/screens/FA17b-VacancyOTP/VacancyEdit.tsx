@@ -7,6 +7,7 @@ import { isApiError } from '@/api/errors';
 import { Banner, Button, Card, Text } from '@/components';
 import { Checkbox, DateField, MoneyField, SelectField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
+import { useQuickOnboarding } from '@/api/serverFeatures';
 import { useI18n } from '@/i18n';
 import { formatRupees } from '../_selling';
 import { HEADCOUNTS } from '../FA17-AddVacancy/payload';
@@ -29,6 +30,9 @@ export function VacancyEdit({ row, onDone, onCancel, onFailed }: {
   const { t } = useI18n();
   const { selling } = useEndpoints();
   const queue = useOfflineQueue();
+  // Owner, 21 Dec 2026: with quick onboarding an open vacancy the agent changes stays open (the server decides).
+  const quick = useQuickOnboarding();
+  const staysOpen = quick && (row.status === 'open' || row.status === 'pending_tl_check');
   const [headcount, setHeadcount] = useState(String(Math.min(row.headcount, 5)));
   const [salaryMin, setSalaryMin] = useState<number | null>(row.salaryMinPaise);
   const [salaryMax, setSalaryMax] = useState<number | null>(row.salaryMaxPaise);
@@ -64,7 +68,7 @@ export function VacancyEdit({ row, onDone, onCancel, onFailed }: {
   return (
     <Card stripe accent="royal" testID="vacancy-edit">
       <Text variant="bodyStrong">{t('vacEdit.title')}</Text>
-      <Text variant="muted">{t('vacEdit.body')}</Text>
+      <Text variant="muted">{staysOpen ? t('vacEdit.bodyOpen') : t('vacEdit.body')}</Text>
       <SelectField
         label={t('vacEdit.people')}
         required
@@ -87,7 +91,7 @@ export function VacancyEdit({ row, onDone, onCancel, onFailed }: {
       ) : null}
       <View style={styles.row}>
         <Button label={t('common.cancel')} variant="secondary" style={styles.flex} onPress={onCancel} testID="vacancy-edit-cancel" />
-        <Button label={t('vacEdit.save')} style={styles.flex} disabled={!ready} loading={save.isPending} onPress={() => save.mutate()} testID="vacancy-edit-save" />
+        <Button label={staysOpen ? t('vacEdit.saveOpen') : t('vacEdit.save')} style={styles.flex} disabled={!ready} loading={save.isPending} onPress={() => save.mutate()} testID="vacancy-edit-save" />
       </View>
     </Card>
   );

@@ -4,6 +4,7 @@ import { isOfficeOpen } from '../../common/office-hours';
 import { mobileLookupValues, normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { MessageClock } from './message-clock';
 import { MessagingService } from './messaging.service';
+import { missedCallMessageOn } from './missed-call-message-switch';
 
 export const MISSED_CALL_TEMPLATES = ['missed_call_thanks', 'missed_call_closed'] as const;
 export type MissedCallTemplate = (typeof MISSED_CALL_TEMPLATES)[number];
@@ -14,7 +15,7 @@ export const MISSED_CALL_MESSAGE_GAP_MS = 12 * 60 * 60 * 1000;
 /** What the related record of the message log is, so the agent's history can find it. */
 export const MISSED_CALL_RELATED_TYPE = 'callback_task';
 
-export type MissedCallMessageResult = 'sent' | 'skipped_recent' | 'skipped_blocked' | 'skipped_no_number' | 'failed';
+export type MissedCallMessageResult = 'sent' | 'skipped_recent' | 'skipped_blocked' | 'skipped_no_number' | 'skipped_off' | 'failed';
 
 /**
  * The WhatsApp message to someone whose call to our number was missed (owner
@@ -55,6 +56,8 @@ export class MissedCallMessageService {
   }
 
   private async send(callbackTaskId: string): Promise<MissedCallMessageResult> {
+    // MISSED_CALL_MESSAGE=off: nothing is sent and nothing is claimed; the missed call is already saved by the caller.
+    if (!missedCallMessageOn()) return 'skipped_off';
     const task = await this.prisma.callbackTask.findUnique({ where: { id: callbackTaskId }, select: { id: true, phone: true, jobSeekerId: true } });
     const phone = normaliseIndianMobile(task?.phone ?? null);
     if (!task || !phone) return 'skipped_no_number';

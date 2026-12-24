@@ -8,12 +8,17 @@ import type { ScreenDef } from './types';
  */
 
 export const ceoScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'Main', path: '', title: 'screen.Main' },
   { id: 'C-Reports', path: 'reports', title: 'screen.C-Reports' },
   { id: 'C-Complaints', path: 'complaints', title: 'screen.C-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-NearRefund', path: 'job-seekers/near-refund', title: 'screen.C-NearRefund' },
@@ -53,12 +58,17 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallCenter', path: 'call-center', title: 'screen.C-CallCenter' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
+  // 21 Dec 2026 (owner): the Call tab (dial pad and call log) for the CEO too.
+  { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'C-FieldOps', path: 'field-ops', title: 'screen.C-FieldOps' },
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },
   { id: 'C-Att-Person', path: 'attendance/:staffId', title: 'screen.C-Att-Person' },
   // Day timeline of one person (owner decision 29 Nov): every status with its times.
   { id: 'Staff-Timeline', path: 'attendance/:staffId/timeline', title: 'screen.Staff-Timeline' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
   { id: 'C-Team-Targets', path: 'targets', title: 'screen.C-Team-Targets' },
   // 21 Dec 2026 (owner): the CEO views and edits the call agent scorecard targets.
   { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
@@ -76,6 +86,10 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
   // 10 Dec 2026: the CEO adds, replaces and removes TeleCMI calling agents (no secret edit, no restart).
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
+  // 21 Dec 2026 (owner): who takes chats, calls or outbound work. Also in the Manager's menu (own team only).
+  { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
+  // 22 Dec 2026 (owner): this week's 5 call picks per agent for the CEO to score.
+  { id: 'C-Quality', path: 'quality', title: 'screen.C-Quality' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
@@ -92,9 +106,18 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
   { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
   { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
 ];
 
 export const managerScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'MG-Home', path: '', title: 'screen.MG-Home' },
   { id: 'MG-Plan', path: 'plan', title: 'screen.MG-Plan' },
   { id: 'MG-Reports', path: 'reports', title: 'screen.MG-Reports' },
@@ -105,12 +128,16 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-Teams', path: 'teams', title: 'screen.MG-Teams' },
   { id: 'MG-TL', path: 'teams/:id', title: 'screen.MG-TL' },
   { id: 'MG-Agents', path: 'agents', title: 'screen.MG-Agents' },
+  { id: 'C-Queues', path: 'queues', title: 'screen.C-Queues' },
   { id: 'MG-Agent', path: 'agents/:id', title: 'screen.MG-Agent' },
   { id: 'MG-Attendance', path: 'attendance', title: 'screen.MG-Attendance' },
   { id: 'MG-Attendance-Live', path: 'attendance/live', title: 'screen.MG-Attendance-Live' },
   // MG-Attendance "One person's report": the CEO's one-person report (C-Att-Person), scoped to the Manager's teams by the API.
   { id: 'C-Att-Person', path: 'attendance/person/:staffId', title: 'screen.C-Att-Person' },
   { id: 'Staff-Timeline', path: 'attendance/person/:staffId/timeline', title: 'screen.Staff-Timeline' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
   { id: 'MG-Targets', path: 'targets', title: 'screen.MG-Targets' },
   // 21 Dec 2026 (owner): the call agent scorecard targets, read-only (the CEO's page; only the CEO changes them).
   { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
@@ -128,6 +155,16 @@ export const managerScreens: readonly ScreenDef[] = [
   // Owner, 20 Dec 2026: the Manager gets the "Open now" tab too (GET /call-work/vacancies already keeps it to his tree).
   { id: 'CA-Vacancies', path: 'vacancies/open', title: 'screen.CA-Vacancies' },
   { id: 'CA-Matches', path: 'matches', title: 'screen.CA-Matches' },
+  // 21 Dec 2026 (owner): the CEO, Manager and Team Lead register for an agent ("Who will handle this?").
+  { id: 'CA08-Register', path: 'register/job-seeker', title: 'screen.CA08-Register', variants: ["CA08v-Verified", "CA08w-SalaryWarning", "CA08x-Duplicate"] },
+  { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
+  { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
+  { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
@@ -145,6 +182,7 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
   // 18 Dec 2026: WhatsApp quick replies, the CEO's screen (built once in screens/ceo/C-QuickReplies).
   { id: 'C-QuickReplies', path: 'quick-replies', title: 'screen.C-QuickReplies' },
 
@@ -172,29 +210,43 @@ export const qualityScreens: readonly ScreenDef[] = [
 ];
 
 export const teamLeadScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
+  // Team Lead redesign (owner, 21 Dec 2026): 9 menu items. Today, Approvals, Team, Coaching (T-Quality), Field,
+  // WhatsApp, Call, Records and Day report (T-Reports). Every older address below still opens: it redirects to its
+  // new home (`redirectTo`), query string kept, so bookmarks and bell links do not break.
   { id: 'T-Home', path: '', title: 'screen.T-Home' },
-  { id: 'T-Targets', path: 'targets', title: 'screen.T-Targets' },
+  { id: 'T-Approvals', path: 'approvals', title: 'screen.T-Approvals' },
+  { id: 'T-Team', path: 'team', title: 'screen.T-Team' },
+  { id: 'T-Field', path: 'field', title: 'screen.T-Field' },
+  { id: 'T-Records', path: 'records', title: 'screen.T-Records' },
+  { id: 'T-Targets', path: 'targets', title: 'screen.T-Targets', redirectTo: { screen: 'T-Team', tab: 'scorecard' } },
   // 21 Dec 2026 (owner): the call agent scorecard targets, read-only (the CEO's page; only the CEO changes them).
   { id: 'C-ScorecardTargets', path: 'targets/scorecard', title: 'screen.C-ScorecardTargets' },
   { id: 'T-Reports', path: 'reports', title: 'screen.T-Reports' },
-  { id: 'T-Requests', path: 'requests', title: 'screen.T-Requests' },
-  { id: 'T-Decided', path: 'requests/decided', title: 'screen.T-Decided' },
+  { id: 'T-Requests', path: 'requests', title: 'screen.T-Requests', redirectTo: { screen: 'T-Approvals', tab: 'requests' } },
+  { id: 'T-Decided', path: 'requests/decided', title: 'screen.T-Decided', redirectTo: { screen: 'T-Approvals', tab: 'decided' } },
   { id: 'T-Req-Sneha', path: 'requests/:id', title: 'screen.T-Req-Sneha' },
-  { id: 'T-Leave', path: 'leave', title: 'screen.T-Leave' },
-  { id: 'T-Agents', path: 'agents', title: 'screen.T-Agents' },
+  { id: 'T-Leave', path: 'leave', title: 'screen.T-Leave', redirectTo: { screen: 'T-Team', tab: 'attendance' } },
+  { id: 'T-Agents', path: 'agents', title: 'screen.T-Agents', redirectTo: { screen: 'T-Team', tab: 'scorecard' } },
   { id: 'T-Agent', path: 'agents/:id', title: 'screen.T-Agent' },
   { id: 'Staff-Timeline', path: 'agents/:staffId/timeline', title: 'screen.Staff-Timeline' },
-  { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance' },
-  { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live' },
+  // Agent day (owner, 21 Dec 2026): one agent, one date, the whole footprint. Shared by the CEO, Manager and Team Lead.
+  { id: 'Agent-Day', path: 'agent-day', title: 'screen.Agent-Day' },
+  { id: 'Agent-Day-One', path: 'agent-day/:staffId', title: 'screen.Agent-Day-One' },
+  { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance', redirectTo: { screen: 'T-Team', tab: 'attendance' } },
+  { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live', redirectTo: { screen: 'T-Home' } },
   { id: 'T-Quality', path: 'quality', title: 'screen.T-Quality' },
   // Audit feedback (9 Dec 2026): the Team Lead's OWN audited calls (by the Quality Auditor or his Manager), the agent's screens reused.
   { id: 'CA-MyQuality', path: 'my-quality', title: 'screen.CA-MyQuality' },
   { id: 'CA-QualityReview', path: 'my-quality/:id', title: 'screen.CA-QualityReview' },
-  { id: 'T-Verify', path: 'verify', title: 'screen.T-Verify' },
+  { id: 'T-Verify', path: 'verify', title: 'screen.T-Verify', redirectTo: { screen: 'T-Approvals', tab: 'id-checks' } },
   // 25 Nov (rev 211–212): businesses and vacancies the automatic check sent to the Team Lead.
-  { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
-  { id: 'T-Visits', path: 'visits', title: 'screen.T-Visits' },
-  { id: 'T-Work', path: 'work', title: 'screen.T-Work' },
+  { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks', redirectTo: { screen: 'T-Approvals', tab: 'business-checks' } },
+  { id: 'T-Visits', path: 'visits', title: 'screen.T-Visits', redirectTo: { screen: 'T-Approvals', tab: 'visit-proof' } },
+  { id: 'T-Work', path: 'work', title: 'screen.T-Work', redirectTo: { screen: 'T-Team', tab: 'work' } },
   // Customer app (proposal 4.4): the team's app sign-ups, move one to another agent.
   { id: 'T-AppSignups', path: 'app-signups', title: 'screen.T-AppSignups' },
   // 21 Nov fixes: the team's missed calls (and nobody's), with how long each has waited, give to an agent.
@@ -204,6 +256,16 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal; rev 194): the API keeps
   // them to "My team" or "Not assigned" (unowned in his city), masks phone numbers and leaves out every rupee.
+  // 21 Dec 2026 (owner): the CEO, Manager and Team Lead register for an agent ("Who will handle this?").
+  { id: 'CA08-Register', path: 'register/job-seeker', title: 'screen.CA08-Register', variants: ["CA08v-Verified", "CA08w-SalaryWarning", "CA08x-Duplicate"] },
+  { id: 'CA08c-InProgress', path: 'register/job-seeker/:id', title: 'screen.CA08c-InProgress', variants: ["CA08b-Registered", "CA08f-Active"] },
+  { id: 'CA08d-SignedConsent', path: 'register/job-seeker/:id/consent', title: 'screen.CA08d-SignedConsent' },
+  { id: 'CA08e-OtherPayer', path: 'register/job-seeker/:id/other-payer', title: 'screen.CA08e-OtherPayer' },
+  { id: 'CA09-AddVacancy', path: 'vacancies/new', title: 'screen.CA09-AddVacancy' },
+  { id: 'CA13-BusinessLead', path: 'register/business', title: 'screen.CA13-BusinessLead' },
+  { id: 'CA13b-BusinessSaved', path: 'register/business/saved', title: 'screen.CA13b-BusinessSaved' },
+  { id: 'CA15-RegisterReferral', path: 'register/referral', title: 'screen.CA15-RegisterReferral' },
+  { id: 'CA15b-ReferralSaved', path: 'register/referral/saved', title: 'screen.CA15b-ReferralSaved' },
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-JobSeeker', path: 'job-seekers/:id', title: 'screen.C-JobSeeker' },
   { id: 'C-Referrals', path: 'referrals', title: 'screen.C-Referrals' },
@@ -219,12 +281,13 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'C-Interviews', path: 'interviews', title: 'screen.C-Interviews' },
   { id: 'C-Placements', path: 'placements', title: 'screen.C-Placements' },
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
-  { id: 'T-LoginCodes', path: 'login-codes', title: 'screen.T-LoginCodes' },
-  { id: 'T-Flags', path: 'flags', title: 'screen.T-Flags' },
-  { id: 'T-Complaints', path: 'complaints', title: 'screen.T-Complaints' },
+  { id: 'T-LoginCodes', path: 'login-codes', title: 'screen.T-LoginCodes', redirectTo: { screen: 'T-Approvals', tab: 'login' } },
+  { id: 'T-Flags', path: 'flags', title: 'screen.T-Flags', redirectTo: { screen: 'T-Approvals', tab: 'flags' } },
+  { id: 'T-Complaints', path: 'complaints', title: 'screen.T-Complaints', redirectTo: { screen: 'T-Approvals', tab: 'flags' } },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
-  { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday', redirectTo: { screen: 'T-Reports', tab: 'leads' } },
+  { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'T-Notifications', path: 'notifications', title: 'screen.T-Notifications' },
   { id: 'CA16-Search', path: 'search', title: 'screen.CA16-Search' },
@@ -291,8 +354,14 @@ export const financeScreens: readonly ScreenDef[] = [
 ];
 
 export const callAgentScreens: readonly ScreenDef[] = [
+  // 23 Dec 2026 (owner): one page per person and per business with a timeline; every list opens it.
+  { id: 'PP-Person', path: 'person/:id', title: 'screen.PP-Person' },
+  { id: 'PP-Business', path: 'business-page/:id', title: 'screen.PP-Business' },
+  { id: 'PP-Phone', path: 'caller', title: 'screen.PP-Phone' },
   { id: 'CA03-Home', path: '', title: 'screen.CA03-Home', variants: ["CallAgentConsole"] },
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
+  // 22 Dec 2026 (owner): people a chat handler asked the call team to ring ("Ask call team to ring").
+  { id: 'CA-CallRequests', path: 'call-requests', title: 'screen.CA-CallRequests' },
   { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).

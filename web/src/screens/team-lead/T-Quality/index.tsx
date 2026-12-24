@@ -42,6 +42,8 @@ export interface QualityConsoleProps {
   subtitle: string;
   /** Who gets a critical fail: shown in the saved message. */
   flagGoesTo: string;
+  /** The Team Lead's Coaching page only (21 Dec 2026): show "Not coached yet" and each agent's last coaching. */
+  coaching?: boolean;
 }
 type Answer = 'yes' | 'partly' | 'no' | 'na';
 interface Question { key: string; group: string; label: string; help: string; points: number; partlyAllowed: boolean }
@@ -85,6 +87,13 @@ interface Board {
   summary: { auditsLeft: number; auditsTarget: number; auditsDone: number; perAgentTarget: number; targetPeriod: 'week' | 'month'; auditKind: string; agents: number; calls: number; in: number; out: number; audited: number; teamScore: number | null; criticalFails: number };
   agents: AgentRow[];
   criticalFailList: Array<{ callId: string; callCode: string | null; agent: string | null; score: number; criticalFails: string[]; at: string }>;
+  /** Team Lead only (21 Dec 2026). */
+  coaching?: CoachingBlock;
+}
+interface CoachingBlock {
+  notCoachedYet: Array<{ auditId: string; callId: string; callCode: string | null; agent: { id: string; name: string } | null; score: number; criticalFail: boolean; at: string }>;
+  notCoachedCount: number;
+  agents: Array<{ staff: Brief; lastCoachedAt: string | null; lastCoachedDaysAgo: number | null; auditsNotCoached: number }>;
 }
 interface CallListRow {
   id: string;
@@ -194,19 +203,109 @@ function bandText(score: number | null, fail: boolean, passMark: number): string
   return `${score} / 100 · ${band}`;
 }
 
-export default function TeamLeadQuality() {
-  return <CallQualityConsole base="/team-lead" homeScreen="T-Home" homeLabel="My team" title="Call quality" subtitle="Your agents' calls. Pick a call, listen and audit it." flagGoesTo="your Manager" />;
+/**
+ * Coaching additions (Team Lead redesign, owner 21 Dec 2026): audits that have no coaching note yet, each with a box
+ * to write the note (saved linked to the audit, so it leaves the list and clears the "coaching due" to-do), and when
+ * each agent was last coached.
+ */
+function CoachingPanel({ coaching, open, onSaved }: { coaching: CoachingBlock; open: (agentId: string, callId: string) => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [writing, setWriting] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const save = useMutation({
+    mutationFn: (row: CoachingBlock['notCoachedYet'][number]) => api.post(`/team-lead/agents/${row.agent!.id}/notes`, { text, callQualityScoreId: row.auditId }),
+    onSuccess: () => {
+      toast.success('Coaching note saved');
+      setWriting(null);
+      setText('');
+      onSaved();
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save the note'),
+  });
+  const days = (n: number | null) => (n === null ? 'Not coached yet' : n === 0 ? 'Coached today' : `Last coached ${n} ${n === 1 ? 'day' : 'days'} ago`);
+  return (
+    <div className="two-col">
+      <Card title={`Not coached yet (${coaching.notCoachedCount})`}>
+        {coaching.notCoachedYet.length === 0 ? (
+          <p className="tl-sub">Every audit of the last 30 days has a coaching note.</p>
+        ) : (
+          <div className="tl-act" role="list" aria-label="Audits not coached yet">
+            {coaching.notCoachedYet.map((row) => (
+              <div key={row.auditId} role="listitem" className={row.criticalFail ? 'tl-act__row is-red' : 'tl-act__row'}>
+                <span className="tl-act__bar" aria-hidden="true" />
+                <div>
+                  <div className="tl-act__title">
+                    {row.agent?.name ?? 'Agent'} · {row.criticalFail ? 'Critical fail' : `${row.score} / 100`}
+                  </div>
+                  <div className="tl-act__meta">
+                    {row.callCode ?? 'Call'} · audited {formatDateIST(row.at)}
+                  </div>
+                  {writing === row.auditId && (
+                    <label className="field" style={{ marginTop: 8 }}>
+                      What you agreed with {row.agent?.name.split(' ')[0] ?? 'the agent'}
+                      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={500} />
+                    </label>
+                  )}
+                </div>
+                <div className="tl-act__btns">
+                  {writing === row.auditId ? (
+                    <>
+                      <Button size="compact" variant="primary" disabled={!text.trim()} loading={save.isPending} onClick={() => save.mutate(row)}>
+                        Save note
+                      </Button>
+                      <Button size="compact" onClick={() => setWriting(null)}>
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {row.agent && (
+                        <Button size="compact" variant="primary" onClick={() => { setWriting(row.auditId); setText(''); }} aria-label={`Write coaching note for ${row.agent.name}, ${row.callCode ?? 'call'}`}>
+                          Write coaching note
+                        </Button>
+                      )}
+                      {row.agent && (
+                        <Button size="compact" onClick={() => open(row.agent!.id, row.callId)}>
+                          Open call
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+      <Card title="Last coached">
+        <div className="tl-chain">
+          {coaching.agents.map((a) => (
+            <div key={a.staff.id} className="tl-attn" style={{ gridTemplateColumns: '1fr auto' }}>
+              <span>{a.staff.name}</span>
+              <span className={a.lastCoachedDaysAgo === null || a.lastCoachedDaysAgo > 7 ? 'tl-alert' : 'tl-sub'}>{days(a.lastCoachedDaysAgo)}</span>
+            </div>
+          ))}
+          {coaching.agents.length === 0 && <p className="tl-sub">Nobody reports to you yet.</p>}
+        </div>
+      </Card>
+    </div>
+  );
 }
 
-export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitle, flagGoesTo }: QualityConsoleProps) {
+export default function TeamLeadQuality() {
+  return <CallQualityConsole base="/team-lead" homeScreen="T-Home" homeLabel="Today" title="Coaching" subtitle="Listen to your agents' calls, audit them, and coach on what you heard." flagGoesTo="your Manager" coaching />;
+}
+
+export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitle, flagGoesTo, coaching = false }: QualityConsoleProps) {
   const to = useScreenPath();
   const now = useNow();
   const today = istDateKey(now);
   const [preset, setPreset] = useState<'week' | 'last_week' | 'month' | 'custom'>('week');
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: today, to: today });
-  const [agentId, setAgentId] = useState<string | null>(null);
-  const [callId, setCallId] = useState<string | null>(null);
   const [params] = useSearchParams();
+  // Team Lead redesign (21 Dec 2026): "Audit this call" on an agent's page opens here on that agent and call (?agent=&call=).
+  const [agentId, setAgentId] = useState<string | null>(params.get('agent'));
+  const [callId, setCallId] = useState<string | null>(params.get('call'));
   const reviewParam = params.get('review');
   const [view, setView] = useState<'calls' | 'reviews' | 'by_type'>(reviewParam ? 'reviews' : 'calls');
   const openReviews = useOpenReviewCount();
@@ -269,6 +368,7 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
         <StatTile label="Score" value={b?.summary.teamScore == null ? '—' : `${b.summary.teamScore} / 100`} tone="good" loading={board.isPending} />
         <StatTile label="Critical fails" value={b?.summary.criticalFails ?? '—'} tone="red" loading={board.isPending} />
       </StatGrid>
+      {coaching && b?.coaching && <CoachingPanel coaching={b.coaching} open={(agent, call) => { setAgentId(agent); setCallId(call); }} onSaved={() => void board.refetch()} />}
       {board.error && !b ? <AgentsTable b={undefined} manager={wide} error={board.error} onRetry={() => void board.refetch()} open={() => undefined} /> : <AgentsTable b={b} manager={wide} open={(id) => { setAgentId(id); setCallId(null); }} />}
       {b && b.criticalFailList.length > 0 && (
         <Card title="Critical fails this month">
@@ -417,7 +517,7 @@ export function CallPanel({ base, flagGoesTo, callId, onClose }: { base: string;
 }
 
 /** The recording: nothing is fetched until the Team Lead presses play; an expired link asks again on the next press. */
-function Player({ callId }: { callId: string }) {
+export function Player({ callId, label = '▶ Play the recording', compact = false }: { callId: string; label?: string; compact?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const play = useMutation({
@@ -426,7 +526,7 @@ function Player({ callId }: { callId: string }) {
     onError: (e) => setError(e instanceof ApiError ? e.message : 'The recording is not available.'),
   });
   if (error) return <p className="tl-sub">{error}</p>;
-  if (!url) return <Button variant="primary" onClick={() => play.mutate()} loading={play.isPending}>▶ Play the recording</Button>;
+  if (!url) return <Button variant={compact ? 'secondary' : 'primary'} size={compact ? 'compact' : undefined} onClick={() => play.mutate()} loading={play.isPending}>{label}</Button>;
   return <audio controls autoPlay src={url} style={{ width: '100%' }} aria-label="Call recording" onError={() => { setUrl(null); setError(null); }} />;
 }
 

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SendToOtherNumberButton } from './ExtraNumbers';
 import { useState } from 'react';
 import { StatusPill } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -10,6 +11,7 @@ import { formatDateIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
 import { useFeePlanAtSelection } from '../../lib/api/serverFeatures';
 import { useBusinessJourney } from './BusinessJourneyCard';
+import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
 
 /** The three plans the agent picks (owner, 20 Dec 2026): ₹499 · 15% with ₹499 now · 15% at selection (nothing now). */
 export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
@@ -209,6 +211,9 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           <Button size="compact" disabled={busy} onClick={() => send.mutate('sms')}>
             Send by SMS
           </Button>
+          <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request/copy`} disabled={busy} testId="first-hire-copy-link" />
+          {/* Owner, 21 Dec 2026: once, to another number (a manager or partner); the business's own numbers stay. */}
+          <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="payment" label="Send to another number" disabled={busy} onSent={() => void queryClient.invalidateQueries({ queryKey: key })} />
         </div>
       ) : null}
       {agent && pendingQr && !s.paid && upfrontDue && !onOwnerLink ? (
@@ -223,6 +228,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           <Button size="compact" variant="primary" loading={upgrade.isPending} disabled={busy} onClick={() => upgrade.mutate('whatsapp')}>
             Add the guarantee{showMoney && typeof fp.upgradeDuePaise === 'number' ? ` · ${formatINR(fp.upgradeDuePaise)}` : ''}
           </Button>
+          <CopyLinkButton copyPath={`/placements/${encodeURIComponent(fp.code)}/guarantee-upgrade/copy`} disabled={busy} testId="guarantee-copy-link" />
           <span className="sub">15% of the salary less the ₹499 already paid · replacements for 60 days from joining</span>
         </div>
       ) : null}

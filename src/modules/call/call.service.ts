@@ -1,4 +1,5 @@
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
+import { BANNED_STATUS } from '../../common/banned/not-banned';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
@@ -52,6 +53,7 @@ import {
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { statusForQueue } from './work-queue-presence';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
@@ -299,13 +301,16 @@ export class CallService {
     if (!staffId) return null;
     const reportedAt = report.event.startedAt ?? this.clock.now();
     const at = reportedAt.getTime();
-    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true } as const;
-    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null }[]) => {
+    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true, extraNumberId: true } as const;
+    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null; extraNumberId: string | null }[]) => {
       const out: { provider: string; providerCallId: string }[] = [];
       for (const row of rows) {
         if (!row.subjectType || !row.subjectId) continue;
-        const subject = await this.loadSubject(row.subjectType, row.subjectId);
-        if (subject?.phone && tenDigits(subject.phone) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
+        // Owner, 21 Dec 2026: a call to one of the record's extra numbers was dialled to that number, not the main phone.
+        const dialled = row.extraNumberId
+          ? (await this.prisma.extraContactNumber.findUnique({ where: { id: row.extraNumberId }, select: { phone: true } }))?.phone
+          : (await this.loadSubject(row.subjectType, row.subjectId))?.phone;
+        if (dialled && tenDigits(dialled) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
       }
       return out;
     };
@@ -353,9 +358,13 @@ export class CallService {
     const { event } = report;
     const existing = await this.prisma.callRecord.findUnique({
       where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
-      select: { id: true, code: true },
+      select: { id: true, code: true, recordingStoragePath: true },
     });
-    if (existing) return { id: existing.id, code: existing.code, unchanged: true };
+    if (existing) {
+      // A repeated report (or one that brings the file name later) still gets its recording copied, once.
+      if (!existing.recordingStoragePath) await this.copyIfCompleted(existing.id, event);
+      return { id: existing.id, code: existing.code, unchanged: true };
+    }
     const staffId = await this.staffForTeleCmiAgent(report.agentId);
     const caller = report.otherPhone && this.inboundRouter ? await this.inboundRouter.identify(report.otherPhone) : null;
     // Only a caller with no record: a known person's number stays on his record.
@@ -382,6 +391,9 @@ export class CallService {
           dialledPhoneLast4: callerNumber ? phoneLast4(callerNumber) : null,
         },
       });
+      // 23 Dec 2026: incoming answered calls are recorded like outgoing ones: same copy, same storage, same retention.
+      // (Before, only the outgoing path copied the file, so 0 of 29 incoming calls had a recording.)
+      await this.copyIfCompleted(created.id, event);
       return { id: created.id, code: created.code, unchanged: false };
     } catch (err) {
       if ((err as { code?: string })?.code !== 'P2002') throw err;
@@ -570,6 +582,8 @@ export class CallService {
       purpose?: string;
       relatedType?: string;
       relatedId?: string;
+      /** Owner, 21 Dec 2026: call one of this record's saved extra numbers instead of its main phone (never a typed number). */
+      extraNumberId?: string;
     },
   ) {
     const subjectType = input.subjectType ?? '';
@@ -590,6 +604,10 @@ export class CallService {
 
     const subject = await this.loadSubject(subjectType, subjectId);
     if (!subject) {
+      throw new NotFoundException('The person or business to call was not found');
+    }
+    // 23 Dec 2026: a banned job seeker is called by nobody (he is in no list; this stops a call placed by id or code).
+    if (subjectType === 'job_seeker' && (await this.prisma.jobSeeker.count({ where: { id: subject.id, status: BANNED_STATUS } })) > 0) {
       throw new NotFoundException('The person or business to call was not found');
     }
     // 21 Nov fixes: "do not call" blocks every call until a Team Lead lifts it.
@@ -637,6 +655,23 @@ export class CallService {
     }
 
     await this.assertCanCall(actor, subjectType, subject);
+
+    // Owner, 21 Dec 2026: only a number saved on THIS record as an extra number (business or job seeker) can be dialled
+    // instead of the main phone; anything else is refused before the calling system is asked.
+    let dialledPhone = subject.phone;
+    let extraNumberId: string | null = null;
+    if (input.extraNumberId !== undefined && input.extraNumberId !== null && input.extraNumberId !== '') {
+      if (typeof input.extraNumberId !== 'string' || (subjectType !== 'business' && subjectType !== 'job_seeker')) {
+        throw new BadRequestException('extraNumberId is a saved extra number of this business or job seeker');
+      }
+      const extra = await this.prisma.extraContactNumber.findFirst({
+        where: { id: input.extraNumberId, subjectType, subjectId: subject.id },
+        select: { id: true, phone: true },
+      });
+      if (!extra) throw new NotFoundException('That extra number is not saved on this record');
+      dialledPhone = extra.phone;
+      extraNumberId = extra.id;
+    }
 
     // Owner decision (5 Dec 2026): calls are placed at any time of day. There
     // is no company calling window and the person's own best time to call is
@@ -688,14 +723,16 @@ export class CallService {
         // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).
         announcementPlayed: false,
         // NO_CODE_PROOF: the number dialled, as a keyed hash, so this agent's answered call can prove it (null while the setting is off).
-        customerPhoneHash: noCodeProofOn() ? phoneProofHash(subject.phone) : null,
+        customerPhoneHash: noCodeProofOn() ? phoneProofHash(dialledPhone) : null,
+        extraNumberId,
+        dialledPhoneLast4: extraNumberId ? phoneLast4(dialledPhone) : null,
       },
     });
 
     const result = await this.telephony.initiateOutboundCall({
       agentPhone,
       // Both legs dialled in the one stored format (+91 and 10 digits).
-      customerPhone: normaliseIndianMobile(subject.phone),
+      customerPhone: normaliseIndianMobile(dialledPhone),
       recordCall: true,
       ringAgentFirst: true,
       // Office staff take the call in the browser; only field agents have their mobile rung first.
@@ -1383,11 +1420,13 @@ export class CallService {
     if (status !== 'online' && status !== 'offline' && status !== 'break') throw new BadRequestException('status must be online, break or offline');
     if (actor.role === 'field_agent') return { ok: false };
     if (this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') return { ok: false };
-    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true, workQueue: true } });
     if (!caller?.callRoutingPhone) return { ok: false };
     const agentId = teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone)));
     if (!agentId) return { ok: false };
-    return { ok: await setTeleCmiUserStatus(agentId, status) };
+    // Work queues (21 Dec 2026): a person whose queue takes no calls is held as `break`, whatever his screen asks
+    // (only with WORK_QUEUE_TELECMI_ENFORCE=true; see work-queue.ts).
+    return { ok: await setTeleCmiUserStatus(agentId, statusForQueue(status, actor.role, caller.workQueue)) };
   }
 
 }

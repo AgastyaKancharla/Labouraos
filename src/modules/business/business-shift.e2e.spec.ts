@@ -147,6 +147,9 @@ describe('Business shifts (staff)', () => {
     expect(await prisma.auditLog.count({ where: { entityCode: shop.code, action: 'business.shift_added' } })).toBe(1);
     const long = await call(callAgent, 'post', base, { startTime: '06:30', endTime: '03:00' }).expect(400);
     expect(long.body.code ?? long.body.details?.code).toBe('SHIFT_TOO_LONG');
+    // Owner, 22 Dec 2026: a live vacancy had a shift of 3:03 to 3:04 PM. Under 1 hour is refused.
+    const short = await call(callAgent, 'post', base, { startTime: '15:03', endTime: '15:04' }).expect(400);
+    expect(short.body.code ?? short.body.details?.code).toBe('SHIFT_TOO_SHORT');
     const bad = await call(callAgent, 'post', base, { startTime: '25:00', endTime: '03:00' }).expect(400);
     expect(bad.body.code ?? bad.body.details?.code).toBe('SHIFT_INVALID');
     await call(otherAgent, 'post', base, { startTime: '14:00', endTime: '22:00' }).expect(403);

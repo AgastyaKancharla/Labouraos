@@ -1,4 +1,5 @@
 import { maskCsvPhoneColumns } from '../../common/csv/csv-phone-mask';
+import { paidInTotalPaise } from '../../common/money/two-part-fee';
 import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
@@ -128,7 +129,7 @@ export class RefundPriorityService {
           select: { id: true },
         },
         payments: {
-          where: { type: { in: ['activation', 'reactivation', 'refund'] } },
+          where: { type: { in: ['activation', 'reactivation', 'activation_balance', 'refund'] } },
           select: { type: true, status: true, amount: true, createdAt: true },
           orderBy: { createdAt: 'desc' },
         },
@@ -175,7 +176,7 @@ export class RefundPriorityService {
         agent: s.assignedStaff ?? s.registeredBy ?? appAgent.get(s.id) ?? null,
         businessId: null,
         businessName: null,
-        atStakePaise: activation?.amount ?? policy.activationFeePaise,
+        atStakePaise: activation ? paidInTotalPaise(activation, s.payments) : policy.activationFeePaise,
       });
     }
 

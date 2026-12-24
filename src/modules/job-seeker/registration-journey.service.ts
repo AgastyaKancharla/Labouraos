@@ -23,13 +23,19 @@ export interface JourneyLocked {
   paymentConfirmed: boolean;
   /** Refunded or banned: nothing is left to do on this link; the page says so (never why). */
   registrationClosed: boolean;
+  /** Only on the Rs 99 payment link: the amount of its payment step (so the opening page does not say Rs 499). */
+  firstPaymentPaise?: number;
+  /** True on a payment link an agent sent (the page says plainly that it is a payment link). */
+  paymentLink?: boolean;
   /** 3 Dec (bug 5 of 2 Dec): he agreed to older terms; the page says "updated terms" before the code. */
   termsUpdateDue: boolean;
   /** 7 Dec: which of the four steps are done, shown before the code. Nothing else about him. */
   progress: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
   /** false: a registration-only link (three steps, no payment; owner, 20 Dec 2026). */
   paymentOnLink: boolean;
-  /** Consent, selfie and ID check done (on a registration-only link that is the end). */
+  /** false: this link asks only for consent (owner, 21 Dec 2026). */
+  selfieIdRequired: boolean;
+  /** Consent, selfie and ID check done (on a registration-only link that is the end). Consent only: consent done. */
   registered: boolean;
 }
 
@@ -46,8 +52,9 @@ export class RegistrationJourneyService {
     @Optional() private readonly legal?: LegalDocumentService,
   ) {}
 
-  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean } = {}): Promise<JourneyResponse> {
+  async status(jobSeekerId: string, otpVerified: boolean, options: { paymentOnLink?: boolean; selfieIdRequired?: boolean; amountPaise?: number; paymentLink?: boolean } = {}): Promise<JourneyResponse> {
     const paymentOnLink = options.paymentOnLink !== false;
+    const selfieIdRequired = options.selfieIdRequired !== false;
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
       select: {
@@ -57,7 +64,7 @@ export class RegistrationJourneyService {
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
     if (!otpVerified) {
-      const { status: locked } = await this.computeStatus(seeker, paymentOnLink);
+      const { status: locked } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
       return {
         otpRequired: true,
         maskedPhone: maskPublicPhone(seeker.phone),
@@ -77,10 +84,14 @@ export class RegistrationJourneyService {
         // Nothing personal: no name, no ID details, no payment amount; the link itself is the secret.
         progress: locked.steps,
         paymentOnLink: locked.paymentOnLink,
+        selfieIdRequired: locked.selfieIdRequired,
         registered: locked.registered,
+        // 23 Dec 2026: only the Rs 99 link names its amount here (the opening page's "Pay Rs 99" step); no other link does.
+        ...(options.amountPaise ? { firstPaymentPaise: options.amountPaise } : {}),
+        ...(options.paymentLink ? { paymentLink: true } : {}),
       };
     }
-    const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink);
+    const { status, latestPayment } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
     // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
     const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
     // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
@@ -93,6 +104,7 @@ export class RegistrationJourneyService {
         ? await ensurePayPageToken(this.prisma, latestPayment.id)
         : null,
       reconsent: legalStatus?.needsReconsent ? legalStatus : null,
+      ...(options.paymentLink ? { paymentLink: true } : {}),
     };
   }
 
@@ -101,7 +113,7 @@ export class RegistrationJourneyService {
     id: string; name: string; code: string; phone: string; messageLanguage: string | null; photoStoragePath: string | null;
     paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null; status: string; termsAcceptedAt: Date | null;
     guaranteeFloorPaise: number | null; dateOfBirth: Date | null;
-  }, paymentOnLink = true) {
+  }, paymentOnLink = true, selfieIdRequired = true, amountOverridePaise?: number) {
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
       this.pricing.current(),
       this.prisma.consent.findMany({
@@ -129,6 +141,12 @@ export class RegistrationJourneyService {
       }),
     ]);
     const now = this.clock.now();
+    // Owner, 22 Dec 2026: an open request for another amount than this link asks (a Rs 499 request left open, the Rs 99 link opened,
+    // or the other way round) is not shown: the page asks him to agree again and the new request replaces it. Never when he says he paid.
+    const askedPaise = amountOverridePaise ?? policy.activationFeePaise;
+    const openForOtherAmount = latestPayment?.status === 'pending' && !latestPayment.payerUtrHint
+      && latestPayment.expectedAmountPaise !== null && latestPayment.expectedAmountPaise !== askedPaise;
+    const shownPayment = openForOtherAmount ? null : latestPayment;
     const status = buildJourneyStatus({
       seeker: {
         ...seeker,
@@ -137,13 +155,14 @@ export class RegistrationJourneyService {
       grantedPurposes: consents.map((row) => row.purpose),
       grantedUnderCurrentNotice: consents.filter((row) => row.noticeVersion === DEFAULT_NOTICE_VERSION).map((row) => row.purpose),
       latestVerification,
-      latestPayment,
-      activationFeePaise: policy.activationFeePaise,
+      latestPayment: shownPayment,
+      activationFeePaise: amountOverridePaise ?? policy.activationFeePaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       under18Stop: Boolean(under18Stop),
       anyVerifiedCheck: Boolean(anyVerified),
       paymentOnLink,
+      selfieIdRequired,
     });
-    return { status, latestPayment };
+    return { status, latestPayment: shownPayment };
   }
 }

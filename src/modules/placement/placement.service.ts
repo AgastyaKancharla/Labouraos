@@ -717,7 +717,18 @@ export class PlacementService {
     return { raised };
   }
 
-  async resendPaymentLink(placementId: string, channel?: 'whatsapp' | 'sms') {
+  /** "Copy link" beside "Resend payment link" (23 Dec 2026): the same pending request and link, nothing sent; audited. */
+  async copyPaymentLink(placementId: string, actorId: string) {
+    const answer = await this.resendPaymentLink(placementId, undefined, true);
+    const placement = await this.prisma.placement.findFirst({ where: { OR: [{ id: placementId }, { code: placementId }] }, select: { code: true, city: true } });
+    await this.auditService.log({
+      actorId, action: 'placement.link_copied', entityType: 'Placement', entityCode: placement?.code ?? placementId, city: placement?.city,
+      after: { kind: 'placement_payment', paymentId: answer.paymentId }, reason: 'Copy link to paste in the chat',
+    });
+    return { link: answer.paymentLink, text: answer.text!, paymentId: answer.paymentId };
+  }
+
+  async resendPaymentLink(placementId: string, channel?: 'whatsapp' | 'sms', noSend = false) {
     const placement = await this.prisma.placement.findFirst({
       where: {
         OR: [{ id: placementId }, { code: placementId }],
@@ -747,7 +758,9 @@ export class PlacementService {
     const branch = branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: branchId } })
       : null;
-    return this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel);
+    return noSend
+      ? this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel, true)
+      : this.upiCollectionService.resendRequest(payment.id, 'business', placement.businessId, branch?.contactPersonPhone, channel);
   }
 
   async recordJoined(id: string, _dto?: RecordJoinedDto, actorId?: string, now = new Date()) {

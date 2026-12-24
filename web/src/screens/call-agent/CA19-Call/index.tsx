@@ -3,7 +3,7 @@ import '../_lib/console.css';
 import './call.css';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TopBar } from '../../../components/TopBar';
 import { Tabs } from '../../../components/Tabs';
 import { useToast } from '../../../components/Toast';
@@ -15,6 +15,7 @@ import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { isSearchable, useSearch } from '../../../lib/search/searchApi';
 import { LiveCallPanel } from '../../../phone/LiveCallPanel';
 import { usePhone } from '../../../phone/PhoneProvider';
+import { RowStrip } from '../../../components/SamePersonStrip';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { seedRegistrationDraft } from '../CA18-WhatsApp/api';
 import { groupCalls } from './group';
@@ -118,6 +119,19 @@ export default function CallTab() {
     queryFn: () => api.get<RecentCall[]>('/call-tab/recent'),
     refetchInterval: 15_000,
   });
+  // 23 Dec 2026: every open missed person (one row each, newest ring first), 50 at a time, with the true total for the chip.
+  const missedPages = useInfiniteQuery({
+    queryKey: ['call-tab', 'missed'],
+    queryFn: ({ pageParam }) => api.get<MissedPage>(`/call-tab/missed?offset=${pageParam}&limit=${MISSED_PAGE}`),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => (last.hasMore ? all.reduce((n, p) => n + p.rows.length, 0) : undefined),
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  const fromList = (recent.data ?? []).filter((r) => kindOf(r) !== 'missed');
+  const missedRows = missedPages.data ? missedPages.data.pages.flatMap((p) => p.rows) : (recent.data ?? []).filter((r) => kindOf(r) === 'missed');
+  const allRows = [...fromList, ...missedRows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const missedTotal = missedPages.data ? missedPages.data.pages[0]!.total : missedRows.length;
 
   const fail = (e: unknown) => {
     toast.error(isApiError(e) ? e.message : t('call.dial.failed'));
@@ -126,7 +140,7 @@ export default function CallTab() {
     if (owed && can('CA05-OnCall')) navigate(to('CA05-OnCall', { id: owed }));
   };
   const notReady = phone?.state.kind !== 'ready';
-  const refreshSoon = () => void qc.invalidateQueries({ queryKey: ['call-tab', 'recent'] });
+  const refreshSoon = () => void qc.invalidateQueries({ queryKey: ['call-tab'] });
 
   const dial = useMutation({
     mutationFn: (number: string) => api.post<DialResult>('/call-tab/dial', { phone: number }),
@@ -291,7 +305,11 @@ export default function CallTab() {
           >
             {tab === 'recent' ? (
               <Recent
-                rows={recent.data ?? []}
+                rows={allRows}
+                missedTotal={missedTotal}
+                hasMoreMissed={Boolean(missedPages.hasNextPage)}
+                loadingMore={missedPages.isFetchingNextPage}
+                onMore={() => void missedPages.fetchNextPage()}
                 filter={filter}
                 onFilter={setFilter}
                 onCall={callRow}
@@ -312,10 +330,23 @@ export default function CallTab() {
   );
 }
 
+const MISSED_PAGE = 50;
+/** The server keeps this many dialled/received calls (last 14 days). */
+const RECENT_CALLS_CAP = 80;
+interface MissedPage {
+  rows: RecentCall[];
+  total: number;
+  hasMore: boolean;
+}
+
 const FILTERS: LogFilter[] = ['all', 'dialled', 'received', 'missed'];
 
 function Recent({
   rows,
+  missedTotal,
+  hasMoreMissed,
+  loadingMore,
+  onMore,
   filter,
   onFilter,
   onCall,
@@ -326,6 +357,11 @@ function Recent({
   can,
 }: {
   rows: RecentCall[];
+  /** The true number of people with an open missed call (the list may hold only the first pages). */
+  missedTotal: number;
+  hasMoreMissed: boolean;
+  loadingMore: boolean;
+  onMore: () => void;
   filter: LogFilter;
   onFilter: (f: LogFilter) => void;
   onCall: (row: RecentCall) => void;
@@ -338,7 +374,15 @@ function Recent({
   const t = useT();
   const [openKey, setOpenKey] = useState<string | null>(null);
   if (rows.length === 0) return <p className="ct-help">{t('call.recent.empty')}</p>;
-  const count = (f: LogFilter) => (f === 'all' ? rows.length : rows.filter((r) => kindOf(r) === f).length);
+  // Dialled / received are the last RECENT_CALLS_CAP calls: say "80+" only when that cap was reached. Missed is the true count.
+  const capped = (f: 'dialled' | 'received') => rows.filter((r) => kindOf(r) === f).length;
+  const callsShown = rows.filter((r) => kindOf(r) !== 'missed').length;
+  const count = (f: LogFilter): string => {
+    if (f === 'missed') return String(missedTotal);
+    if (f === 'all') return `${callsShown + missedTotal}${callsShown >= RECENT_CALLS_CAP ? '+' : ''}`;
+    const n = capped(f);
+    return callsShown >= RECENT_CALLS_CAP ? `${n}+` : String(n);
+  };
   const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter);
   const today = istDateKey(new Date());
   let lastDay = '';
@@ -419,6 +463,7 @@ function Recent({
                   </button>
                 )}
               </div>
+              {can('CA18-WhatsApp') && <RowStrip source={kind === 'missed' ? { callbackTaskId: r.id } : { callRecordId: r.id }} />}
               {!many && kind !== 'missed' && r.hasRecording && (
                 <div className="ct-rec" data-testid="call-recording">
                   <RecordingPlayer callId={r.id} compact />
@@ -459,6 +504,11 @@ function Recent({
           );
         })}
       </ul>
+      {hasMoreMissed && (filter === 'all' || filter === 'missed') && (
+        <button type="button" className="btn bs" disabled={loadingMore} onClick={onMore}>
+          {loadingMore ? t('call.recent.loadingMore') : t('call.recent.showMore', { left: Math.max(0, missedTotal - rows.filter((r) => kindOf(r) === 'missed').length) })}
+        </button>
+      )}
     </>
   );
 }
