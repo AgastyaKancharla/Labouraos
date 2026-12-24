@@ -76,6 +76,10 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   'modules/conduct/conduct.service.ts',
   'modules/contact-outcome/contact-outcome-report.service.ts',
   'modules/contact-summary/contact-summary.service.ts',
+  // App chats (21 Dec 2026): the console names the record of chats that already exist, one id per chat, as the WhatsApp inbox does.
+  'modules/app-chat/app-chat-console.service.ts',
+  // App chats retention: finds anonymised records by id to delete their chats; hiding banned people would keep their chats.
+  'modules/app-chat/app-chat-retention.ts',
   'modules/customer-account/customer-linking.service.ts',
   'modules/customer-app/customer-home.service.ts',
   'modules/customer-app/customer-partner.service.ts',
