@@ -3565,3 +3565,36 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-help|Laboura से बात करें, मदद, फोन and Email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK log in j2-home
+
+### every button from j2-home
