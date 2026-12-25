@@ -3505,3 +3505,6 @@ OK log in b2-home
   * b3-people-live-body / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b5-hiring-body-content / b5-vac-4dfa37c6-c966-4853-8fe0-e52ee07d4acd "Cook, Closed, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 ": went to q6-vacancy-body-content
   * b5-hiring-body-content / b5-call "Ask Laboura to call me Ask Laboura to call me": changed the page
+  * b7-account-body-content / People "People People": went to b3-people-live-body
+  * b3-people-live-body / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
