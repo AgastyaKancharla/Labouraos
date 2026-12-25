@@ -111,3 +111,5 @@ FAILED business: wrong code, old code, new code, send again, PIN: not on the scr
 FAILED job seeker logs in later with the PIN only: not on the screen: 's1-body', screen com.android.systemui
 
 ### job seeker forgot the PIN
+stopped: newer steps
+exit 143
