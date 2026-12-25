@@ -3491,3 +3491,11 @@ OK log in b2-home
   * x1-alerts-live-body-content / x1-item-bb36ef14-5f9a-4b91-9737-f73ab40b15d7 "Vacancy confirmed. Vacancy VC-00007 is confirmed. We will lo": went to b5-hiring-body-content
   * b5-hiring-body-content / People "People People": went to b3-people-live-body
   * b3-people-live-body / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b3-people-live-body / b3-hiring "Go to Hiring Go to Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / Hiring "Hiring Hiring": NOTHING CHANGED
+  * b5-hiring-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / b7-account-language "भाषा, हिन्दी Language हिन्दी": went to com.laboura.app
+  * com.laboura.app / ​English "​English ​English": went to b7-account-body-content
+  * b7-account-body-content / b7-account-help "Help and talk to Laboura Help and talk to Laboura": went to x2-help-live-body-content
+  * b7-account-body-content / b7-account-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
+  * x4-privacy-live-body-content / x4-signed-business_agreement "Business agreement, You agreed on Sat 26 Dec Business agreem": changed the page
