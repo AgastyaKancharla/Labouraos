@@ -1,14 +1,14 @@
 Test Suites: 1 failed, 114 passed, 115 total
 Tests:       1 failed, 1328 passed, 1329 total
 Snapshots:   0 total
-Time:        34.636 s
+Time:        34.821 s
 Ran all test suites.
-PASS src/common/otp/store-review-login.spec.ts
 PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/common/otp/store-review-login.spec.ts
 
 Test Suites: 11 passed, 11 total
 Tests:       111 passed, 111 total
 Snapshots:   0 total
-Time:        18.302 s, estimated 29 s
+Time:        18.462 s, estimated 19 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching/i.
-exit 0 for d1d19ab
+exit 0 for 4019896

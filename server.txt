@@ -7,21 +7,21 @@ No pending migrations to apply.
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
-PASS src/modules/app-meeting/app-store-review.e2e.spec.ts (12.08 s)
-PASS src/modules/vacancy/matching.service.spec.ts
+PASS src/modules/app-meeting/app-store-review.e2e.spec.ts (12.131 s)
 PASS src/modules/app-meeting/app-meeting.e2e.spec.ts
 PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
 PASS src/common/otp/whatsapp-first-otp.provider.spec.ts
 PASS src/common/otp/otp.spec.ts
-[31m[Nest] 13431  - [39m12/25/2026, 7:54:06 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
+[31m[Nest] 14906  - [39m12/25/2026, 7:57:25 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
 PASS src/common/otp/real-otp.provider.spec.ts
+PASS src/modules/vacancy/matching.service.spec.ts
 PASS src/common/otp/otp-test-mode.spec.ts
 PASS src/common/otp/sms-availability.spec.ts
-PASS src/common/otp/store-review-login.spec.ts
 PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/common/otp/store-review-login.spec.ts
 
 Test Suites: 11 passed, 11 total
 Tests:       111 passed, 111 total
 Snapshots:   0 total
-Time:        18.302 s, estimated 29 s
+Time:        18.462 s, estimated 19 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching/i.
