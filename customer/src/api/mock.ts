@@ -494,6 +494,14 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (!/^[6-9]\d{9}$/.test(phone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
         return { state: state.pinsByPhone?.[phone] ? ('enter_pin' as const) : ('create_pin' as const), lockedUntil: null };
       }),
+    sendPinCode: () =>
+      wait(() => {
+        throw fail(409, 'SIGN_IN_BY_PIN', 'Codes are off for now. Use your PIN.');
+      }),
+    checkPinCode: () =>
+      wait(() => {
+        throw fail(409, 'SIGN_IN_BY_PIN', 'Codes are off for now. Use your PIN.');
+      }),
     pinSet: ({ phone, pin, pinAgain, contactConsent }) =>
       wait(() => {
         if (!/^\d{4}$/.test(pin)) throw fail(400, 'VALIDATION_FAILED', 'Enter 4 digits', { field: 'pin' });

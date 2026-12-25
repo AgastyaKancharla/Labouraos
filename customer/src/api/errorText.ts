@@ -29,6 +29,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   PIN_INVALID: 'pin.wrongNoCount',
   PIN_ALREADY_SET: 'pin.alreadySet',
   PIN_NEEDS_HELP: 'pin.needsHelp',
+  PIN_CODE_NEEDED: 'pin.needsHelp',
   SIGN_IN_BY_PIN: 'pin.signInByPin',
 };
 

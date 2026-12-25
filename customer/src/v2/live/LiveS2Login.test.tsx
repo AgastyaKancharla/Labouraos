@@ -591,6 +591,175 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     expect(router.push).toHaveBeenLastCalledWith('/v2/S2Login');
   });
 
+  // ------------------------------------------------------------ a WhatsApp code once (contract 3.1c)
+
+  describe('while the server sends codes', () => {
+    const codeConfig = async () => ({ ...(await pinConfig()), pinNeedsCode: true });
+    const needCode = async () => ({ state: 'create_pin' as const, lockedUntil: null, codeNeeded: true });
+    const sentCode = (requestId = 'req-1', resendsLeft = 3) => ({ requestId, resendAvailableAt: '2031-01-01T00:00:00.000Z', resendsLeft });
+    const refused = (status: number, code: string, extra: Record<string, unknown> = {}) => new ApiError({ status, messages: ['Server words'], body: { statusCode: status, details: { code, ...extra } } });
+
+    it('a new number: the code is sent at once, typed, and only then is the PIN made, with that code', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => sentCode(),
+        checkPinCode: async () => undefined,
+        pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true }) }),
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      expect(screen.getByText('Step 2 of 4')).toBeTruthy();
+      expect(screen.getByTestId('s2-code-note')).toHaveTextContent('We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.');
+      await giveNumber();
+      expect(await screen.findByText('Type the 6-digit code')).toBeTruthy();
+      expect(screen.getByText('Step 3 of 4')).toBeTruthy();
+      expect(api.sendPinCode).toHaveBeenCalledWith('9876543210');
+      expect(screen.getByTestId('s2-code-where')).toHaveTextContent('We sent it on WhatsApp to +91 98765 43210. It works for 5 minutes.');
+      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      // Copied from WhatsApp with a space in it.
+      await fireEvent.changeText(screen.getByTestId('s2-code'), '123 456');
+      await fireEvent.press(screen.getByTestId('s2-code-check'));
+      await waitFor(() => expect(api.checkPinCode).toHaveBeenCalledWith({ phone: '9876543210', requestId: 'req-1', code: '123456' }));
+      expect(await screen.findByText('Create a 4-digit PIN')).toBeTruthy();
+      expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+      await makePin('4821', '4821');
+      await fireEvent.press(screen.getByText(CONSENT));
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(api.pinSet).toHaveBeenCalledWith({ phone: '9876543210', pin: '4821', pinAgain: '4821', contactConsent: true, otpRequestId: 'req-1' }));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J1Register'));
+    });
+
+    it('a number that has a PIN asks for the PIN only: no code', async () => {
+      const api = fakeApi({ config: codeConfig, pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null, resetByCode: true }) });
+      searchParams.current = { mode: 'Returning user' };
+      await draw(api);
+      await giveNumber();
+      expect(await screen.findByText('Type your 4-digit PIN')).toBeTruthy();
+      expect(api.sendPinCode).not.toHaveBeenCalled();
+    });
+
+    it('a wrong code says so and can be typed again; the fifth asks for a new code', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => sentCode(),
+        checkPinCode: async () => {
+          throw refused(400, 'OTP_INVALID', { attemptsLeft: 9 });
+        },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      for (let i = 0; i < 5; i += 1) {
+        await fireEvent.changeText(await screen.findByTestId('s2-code'), '111111');
+        await fireEvent.press(screen.getByTestId('s2-code-check'));
+        await waitFor(() => expect(api.checkPinCode).toHaveBeenCalledTimes(i + 1));
+        await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent(i < 4 ? /^Wrong code\. Look at the newest WhatsApp message/ : 'Too many wrong codes. Ask for a new code.'));
+      }
+      expect(api.pinSet).not.toHaveBeenCalled();
+    });
+
+    it('WhatsApp did not take the code: says so, can try again, and gives the way on without a code', async () => {
+      let tries = 0;
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => {
+          tries += 1;
+          if (tries === 1) throw refused(409, 'CODE_NOT_DELIVERED');
+          return sentCode('req-2');
+        },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.'));
+      expect(screen.getByTestId('s2-code-help')).toHaveTextContent(/Call Laboura\. We will check it is you and help you make a PIN without a code\./);
+      expect(screen.getByTestId('s2-call')).toBeTruthy();
+      // No box for a code that was never sent.
+      expect(screen.queryByTestId('s2-code')).toBeNull();
+      await fireEvent.press(screen.getByTestId('s2-code-send'));
+      expect(await screen.findByTestId('s2-code')).toBeTruthy();
+      expect(api.sendPinCode).toHaveBeenLastCalledWith('9876543210');
+    });
+
+    it('too many codes asked for: an hour, or a call', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => {
+          throw refused(403, 'HUMAN_CHECK_REQUIRED', { provider: 'unavailable' });
+        },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('Too many codes were asked for. Try again after an hour, or call Laboura.'));
+    });
+
+    it('forgot PIN: a code, a new PIN, no second consent tick, and the home opens', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null, resetByCode: true }),
+        sendPinCode: async () => sentCode('req-9'),
+        checkPinCode: async () => undefined,
+        pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true, profiles: [jsProfile], lastProfileId: jsProfile.id }) }),
+      });
+      searchParams.current = { mode: 'Returning user' };
+      await draw(api);
+      await giveNumber();
+      expect(await screen.findByTestId('s2-forgot')).toHaveTextContent('Forgot PIN? Get a code on WhatsApp');
+      await fireEvent.press(screen.getByTestId('s2-forgot'));
+      await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
+      await fireEvent.press(screen.getByTestId('s2-code-check'));
+      await screen.findByText('Create a 4-digit PIN');
+      await makePin('4821', '4821');
+      expect(screen.queryByText(CONSENT)).toBeNull();
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(api.pinSet).toHaveBeenCalledWith({ phone: '9876543210', pin: '4821', pinAgain: '4821', contactConsent: false, otpRequestId: 'req-9' }));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J2Home'));
+    });
+
+    it('locked: a new PIN by code is offered', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: async () => ({ state: 'locked' as const, lockedUntil: '2031-03-04T10:15:00.000Z', resetByCode: true }),
+        sendPinCode: async () => sentCode(),
+      });
+      searchParams.current = { mode: 'Returning user' };
+      await draw(api);
+      await giveNumber();
+      expect(await screen.findByTestId('s2-locked')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('s2-forgot'));
+      expect(await screen.findByTestId('s2-code')).toBeTruthy();
+    });
+
+    it('the PIN took longer than the code lives: back to the code, with a new one to ask for', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => sentCode(),
+        checkPinCode: async () => undefined,
+        pinSet: async () => {
+          throw refused(400, 'OTP_EXPIRED');
+        },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
+      await fireEvent.press(screen.getByTestId('s2-code-check'));
+      await screen.findByText('Create a 4-digit PIN');
+      await makePin('4821', '4821');
+      await fireEvent.press(screen.getByText(CONSENT));
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('This code is too old now. Ask for a new code.'));
+      expect(screen.getByTestId('s2-code-send')).toBeTruthy();
+      expect(screen.queryByTestId('s2-code')).toBeNull();
+    });
+  });
+
   // ------------------------------------------------------------ the switch
 
   describe('the switch in S2Login', () => {

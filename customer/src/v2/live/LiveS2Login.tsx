@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
-import { numberReady, type AuthResult, type CustomerAccount, type PinStartState, type ProfileKind, type ProfileSummary } from '@/api/types';
+import { numberReady, type AuthResult, type CustomerAccount, type OtpSent, type PinStartState, type ProfileKind, type ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { signupIntent } from '@/auth/signupIntent';
 import { useI18n } from '@/i18n';
@@ -22,7 +22,7 @@ import { WithTeamCard } from './accountParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
 /** Where the person is: what they want, their number, then what the server says to show for that number. */
-type Step = 'kind' | 'number' | PinStartState;
+type Step = 'kind' | 'number' | 'code' | PinStartState;
 
 interface KindCard {
   /** The short name the remade screens use for this kind (the v2 store's `role`). */
@@ -77,6 +77,7 @@ const NEW_KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Sign up to fi
 const TITLES: Record<Step, string> = {
   kind: 'What are you looking for?',
   number: 'Your mobile number',
+  code: 'Type the code',
   create_pin: 'Create a PIN',
   enter_pin: 'Enter your PIN',
   locked: 'Sign-in is locked',
@@ -88,6 +89,15 @@ const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
 const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
 const HAS_PIN = 'This number already has a PIN. Enter it to log in.';
+/** Wrong codes in a row before the server takes no more for one code. */
+const CODE_TRIES = 5;
+const RESEND_AFTER_MS = 30_000;
+const CODE_OLD = 'This code is too old now. Ask for a new code.';
+const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura and type it again.';
+const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
+const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
+const CODE_WAIT = 'Too many codes were asked for. Try again after an hour, or call Laboura.';
+const CODE_NONE = 'No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you make a PIN without a code.';
 const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
 
 /** The ten digits of a number as typed ("98765 43210", "+91 98765 43210"), or '' when it is not a full mobile number. */
@@ -211,7 +221,9 @@ function CallLaboura({ phone }: { phone: string | null }) {
  * - After sign-in: an account with a profile opens that profile's home; one with none starts that sign-up
  *   (`POST /me/signups`, which tells the team a sign-up began) and opens its form. When the number has a profile of
  *   another kind than the one just asked for, the person chooses: open it, or sign up for the new kind too.
- * - No fingerprint and no code step: neither exists today.
+ * - When the server says so (`codeNeeded`, contract 3.1c), a WhatsApp code comes once before the PIN is made, and "Forgot PIN"
+ *   works by a code. A server that sends no codes never shows that step.
+ * - No fingerprint: it does not exist today.
  */
 export default function LiveS2Login() {
   const nav = useNav();
@@ -239,6 +251,18 @@ export default function LiveS2Login() {
   const [consent, setConsent] = useState(false);
   const [consentWarn, setConsentWarn] = useState(false);
   const [lock, setLock] = useState('');
+  /** The WhatsApp code asked for last (null: none is waiting), what is typed, and how many were wrong. */
+  const [sent, setSent] = useState<OtpSent | null>(null);
+  const [code, setCode] = useState('');
+  const [wrongCodes, setWrongCodes] = useState(0);
+  /** The code was right: the PIN is made with this request. */
+  const [proof, setProof] = useState<string | null>(null);
+  /** The person has a PIN and is making a new one by code ("Forgot PIN"). */
+  const [resetting, setResetting] = useState(false);
+  const [canReset, setCanReset] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  /** When "Send the code again" opens. */
+  const [againAt, setAgainAt] = useState(0);
   const [busy, setBusy] = useState(false);
   /** Signed in and on the way to the next screen. */
   const [going, setGoing] = useState(false);
@@ -247,6 +271,13 @@ export default function LiveS2Login() {
   const [help, setHelp] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (step !== 'code' || !sent) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [step, sent]);
+  const waitSeconds = Math.max(0, Math.ceil((againAt - now) / 1000));
 
   /** Signed in with a number that may use the app (a PIN is set). */
   const mine = status === 'signed_in' && account && numberReady(account) ? account : null;
@@ -312,12 +343,60 @@ export default function LiveS2Login() {
     else setGoing(false);
   };
 
+  /** Asks for a code on WhatsApp and shows the box for it. A refusal shows on that same screen, with the way on. */
+  const askCode = async (ten: string, again = false) => {
+    setStep('code');
+    setError(null);
+    setInfo(null);
+    setCode('');
+    setProof(null);
+    // The server sends one request again up to 3 times; after that, or after too many wrong codes, it is a new one.
+    const same = again && sent && sent.resendsLeft !== 0 && wrongCodes < CODE_TRIES ? sent.requestId : undefined;
+    if (!again) setSent(null);
+    const answer = await (same ? api.sendPinCode(ten, same) : api.sendPinCode(ten));
+    setSent(answer);
+    // By this phone's own clock: a clock that is minutes off must not make the wait longer than the server's 30 seconds.
+    setAgainAt(Date.now() + RESEND_AFTER_MS);
+    setWrongCodes(0);
+    setNow(Date.now());
+  };
+
   /** A refused call, in plain words. The server's own sentence is never shown. */
   const fail = (err: unknown) => {
     setGoing(false);
     clearPin();
     if (isApiError(err)) {
       const code = err.code;
+      if (code === 'OTP_INVALID') {
+        const wrong = wrongCodes + 1;
+        setWrongCodes(wrong);
+        setCode('');
+        setError(wrong >= CODE_TRIES ? CODE_WRONG_END : CODE_WRONG);
+        return;
+      }
+      if (code === 'OTP_EXPIRED') {
+        // Also when the PIN took longer than the code lives: back to the code, which must be asked for again.
+        setSent(null);
+        setProof(null);
+        setCode('');
+        setStep('code');
+        setError(CODE_OLD);
+        return;
+      }
+      if (code === 'CODE_NOT_DELIVERED') {
+        setError(CODE_NOT_SENT);
+        return;
+      }
+      if (code === 'HUMAN_CHECK_REQUIRED' || code === 'OTP_PAUSED') {
+        setError(CODE_WAIT);
+        return;
+      }
+      if (code === 'PIN_CODE_NEEDED') {
+        setSent(null);
+        setStep('code');
+        setError('Confirm this number with a WhatsApp code first.');
+        return;
+      }
       if (code === 'PIN_INVALID') {
         const left = err.field<number>('attemptsLeft');
         setError(typeof left === 'number' && left > 0 ? t2(left === 1 ? 'Wrong PIN. 1 try left.' : 'Wrong PIN. {n} tries left.', { n: left }) : 'Wrong number or PIN.');
@@ -375,6 +454,13 @@ export default function LiveS2Login() {
       setPhone(ten);
       clearPin();
       setHelp(false);
+      setResetting(false);
+      setProof(null);
+      setCanReset(answer.resetByCode === true);
+      if (answer.state === 'create_pin' && answer.codeNeeded) {
+        await askCode(ten);
+        return;
+      }
       setLock(answer.state === 'locked' ? lockText(answer.lockedUntil, Date.now()) : '');
       setInfo(
         answer.state === 'enter_pin' && !returning
@@ -385,6 +471,29 @@ export default function LiveS2Login() {
       );
       setStep(answer.state);
     });
+  };
+
+  const checkCode = () => {
+    if (!sent || code.length !== 6) return;
+    void run(async () => {
+      await api.checkPinCode({ phone, requestId: sent.requestId, code });
+      setProof(sent.requestId);
+      setCode('');
+      clearPin();
+      setStep('create_pin');
+    });
+  };
+
+  const sendCodeAgain = () => void run(() => askCode(phone, true));
+
+  const forgot = () => {
+    if (!canReset) {
+      setHelp(true);
+      return;
+    }
+    setResetting(true);
+    clearPin();
+    void run(() => askCode(phone));
   };
 
   const keepFirst = () => {
@@ -401,11 +510,12 @@ export default function LiveS2Login() {
       setError('The two PINs are not the same. Type them again.');
       return;
     }
-    if (!consent) {
+    // Someone making a new PIN answered this when they signed up.
+    if (!consent && !resetting) {
       setConsentWarn(true);
       return;
     }
-    void run(async () => afterSignIn(await api.pinSet({ phone, pin: first, pinAgain: pin, contactConsent: consent })));
+    void run(async () => afterSignIn(await api.pinSet({ phone, pin: first, pinAgain: pin, contactConsent: consent, ...(proof ? { otpRequestId: proof } : {}) })));
   };
 
   const enter = () => {
@@ -430,6 +540,10 @@ export default function LiveS2Login() {
     setLock('');
     setInfo(null);
     setError(null);
+    setSent(null);
+    setCode('');
+    setProof(null);
+    setResetting(false);
   };
 
   const leave = () => {
@@ -448,7 +562,10 @@ export default function LiveS2Login() {
   };
 
   const shown = phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '';
-  const place = step === 'kind' ? 1 : step === 'number' ? 2 : 3;
+  /** With codes on there is one step more: number, code, PIN. */
+  const codes = config.data?.pinNeedsCode === true;
+  const total = codes ? 4 : 3;
+  const place = step === 'kind' ? 1 : step === 'number' ? 2 : step === 'code' ? 3 : total;
   const supportPhone = support.phone;
   const view =
     status === 'loading' || going || (status === 'signed_in' && !account && !accountError)
@@ -569,10 +686,10 @@ export default function LiveS2Login() {
     <Screen
       testID="live-s2-login"
       header={
-        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total: 3 })} title={TITLES[step]}>
+        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]}>
           {returning ? null : (
             <Row gap={6} style={styles.dots}>
-              {[1, 2, 3].map((i) => (
+              {Array.from({ length: total }, (_, i) => i + 1).map((i) => (
                 <View key={i} style={[styles.dot, i <= place ? { backgroundColor: C.white } : null]} />
               ))}
             </Row>
@@ -606,6 +723,11 @@ export default function LiveS2Login() {
             maxLength={16}
             testID="s2-phone"
           />
+          {codes ? (
+            <Txt v="note" testID="s2-code-note">
+              We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+            </Txt>
+          ) : null}
           {returning ? null : (
             <Txt v="note">
               {'We use this number to sign you in and to reach you. '}
@@ -625,6 +747,54 @@ export default function LiveS2Login() {
         </>
       ) : null}
 
+      {step === 'code' ? (
+        <>
+          <Col gap={4}>
+            <Txt v="h2">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
+            <Txt v="small" muted testID="s2-code-where">
+              {sent ? t2('We sent it on WhatsApp to {number}. It works for 5 minutes.', { number: shown }) : t2('For {number}', { number: shown })}
+            </Txt>
+          </Col>
+          {sent ? (
+            <Input
+              label="6-digit code"
+              value={code}
+              onChangeText={(text) => {
+                // A copied message may bring spaces or words with it.
+                setCode(text.replace(/\D/g, '').slice(0, 6));
+                setError(null);
+              }}
+              placeholder="6 digits"
+              keyboardType="number-pad"
+              testID="s2-code"
+            />
+          ) : null}
+          {problem}
+          {sent ? (
+            <>
+              <Btn label={busy ? 'Please wait' : 'Continue'} onPress={checkCode} disabled={busy || code.length !== 6 || wrongCodes >= CODE_TRIES} testID="s2-code-check" />
+              <Btn
+                label={waitSeconds > 0 ? t2('Send again in {n} seconds', { n: waitSeconds }) : 'Send the code again'}
+                variant="line"
+                onPress={sendCodeAgain}
+                disabled={busy || waitSeconds > 0}
+                testID="s2-code-again"
+              />
+            </>
+          ) : (
+            <Btn label={busy ? 'Please wait' : 'Send the code'} onPress={sendCodeAgain} disabled={busy} testID="s2-code-send" />
+          )}
+          <View testID="s2-code-help" style={styles.help}>
+            <Note tone="info">{CODE_NONE}</Note>
+            <CallLaboura phone={supportPhone} />
+          </View>
+          <Txt v="tiny" muted center>
+            Type this code only here. Do not tell it to anyone.
+          </Txt>
+          {otherNumber}
+        </>
+      ) : null}
+
       {step === 'create_pin' ? (
         <>
           <Col gap={4}>
@@ -638,7 +808,7 @@ export default function LiveS2Login() {
           </Col>
           {first === null ? notice : null}
           <PinPad pin={pin} onChange={setPin} />
-          {first === null ? null : (
+          {first === null || resetting ? null : (
             <>
               <Tick
                 on={consent}
@@ -677,8 +847,8 @@ export default function LiveS2Login() {
           <PinPad pin={pin} onChange={setPin} />
           {problem}
           <Btn label={busy ? 'Please wait' : 'Log in'} onPress={enter} disabled={pin.length !== 4 || busy} testID="s2-log-in" />
-          <Txt v="link" center onPress={() => setHelp(true)} testID="s2-forgot" style={styles.link}>
-            Forgot PIN? Get help
+          <Txt v="link" center onPress={forgot} testID="s2-forgot" style={styles.link}>
+            {canReset ? 'Forgot PIN? Get a code on WhatsApp' : 'Forgot PIN? Get help'}
           </Txt>
           {help ? (
             <View testID="s2-help" style={styles.help}>
@@ -699,6 +869,7 @@ export default function LiveS2Login() {
           <View testID="s2-locked">
             <Note tone="bad">{lock}</Note>
           </View>
+          {canReset ? <Btn label={busy ? 'Please wait' : 'Make a new PIN with a WhatsApp code'} onPress={forgot} disabled={busy} testID="s2-forgot" /> : null}
           <Note tone="info">{FORGOT}</Note>
           <CallLaboura phone={supportPhone} />
           {problem}
