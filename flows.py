@@ -1,6 +1,6 @@
 from drive import *
 
-def welcome(lang='English'):
+def welcome(lang={'en': 'English', 'hi': 'Hindi', 'kn': 'Kannada'}[LANG]):
     find('s1-body', wait=30); shot('language'); tap(f's1-lang-{lang}'); tap('s1-continue'); time.sleep(1); look(); shot('welcome')
 
 def warm():

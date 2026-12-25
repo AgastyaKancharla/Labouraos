@@ -30,9 +30,53 @@ def office(act, **q):
     except urllib.error.HTTPError as e: body = e.read()
     out = json.loads(body); print(f'  office {act} {q} -> {str(out)[:300]}'); return out
 
+LANG = os.environ.get('SPEAK', 'en')  # en, hi, kn: the words on the screen are read back into English, so the same steps work in every language
+_words, _alts, _slots, _back, NOT_TRANSLATED = {}, {}, [], {}, set()
+if LANG != 'en':
+    c = {'hi': 1, 'kn': 2}[LANG]
+    for l in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'words.json'))):
+        if not l[c]: continue
+        t = re.sub(r'</?b>', '', l[c]); e = re.sub(r'</?b>', '', l[0])
+        if '{' not in t: _words.setdefault(t, e); _alts.setdefault(t, set()).add(e)
+        else:
+            parts = re.split(r'\{(\w+)\}', t); rx, names = '', []
+            for i, x in enumerate(parts):
+                if i % 2: names.append(x); rx += '(.+?)'
+                else: rx += re.escape(x)
+            if len(re.sub(r'\W', '', ''.join(parts[0::2]))) > 1: _slots.append((re.compile('^' + rx + '$', re.S), names, e))
+    _slots.sort(key=lambda x: -len(x[0].pattern))
+def english(t, deep=0):
+    if LANG == 'en' or not t or deep > 3: return t
+    if t in _back: return _back[t]
+    r = _words.get(t)
+    if r is None:
+        for sep in (' · ', ', '):
+            if sep in t and deep < 3:
+                bits = [english(x, deep + 1) for x in t.split(sep)]
+                if all(re.search(r'[\u0900-\u0cff]', x) is None for x in bits): r = sep.join(bits); break
+    if r is None and re.search(r'[\u0900-\u0cff]', t):
+        for rx, names, e in _slots:
+            m = rx.match(t)
+            if m:
+                r = e
+                for n, v in zip(names, m.groups()): r = r.replace('{' + n + '}', english(v, deep + 1))
+                break
+    if r is None: r = t
+    if deep == 0: _back[t] = r
+    return r
+FINE = re.compile(r'^(Laboura|WhatsApp|English|Hindi|Kannada|Google Maps|PIN|ID|UPI|UTR|GST|QR|OK|[A-Z]{2}-\d+)$')
+def check_words(ns):
+    """In Hindi and Kannada: a sentence of the app still in English is written down once."""
+    if LANG == 'en': return
+    for n in ns:
+        t = getattr(n, 'raw', '')
+        if n.pkg != PKG or not t or t in NOT_TRANSLATED or n.cls.endswith('EditText') or FINE.match(t): continue
+        if not re.search(r'[\u0900-\u0cff]', t) and re.search(r'[A-Za-z]{3}', re.sub(r'Laboura|WhatsApp|Google|AM|PM', '', t)): NOT_TRANSLATED.add(t); print(f'  ?? ENGLISH ON THE SCREEN [{n.id}] "{t[:140]}"')
+
 class N:
     def __init__(s, e, parent):
-        a = e.attrib; s.id = a.get('resource-id', '').split('/')[-1]; s.text = a.get('text', ''); s.desc = a.get('content-desc', '')
+        a = e.attrib; s.id = a.get('resource-id', '').split('/')[-1]; s.text = a.get('text', ''); s.desc = a.get('content-desc', ''); s.raw = s.text or s.desc
+        if a.get('package') == PKG: s.text, s.desc = english(s.text), english(s.desc)
         s.click = a.get('clickable') == 'true'; s.on = a.get('enabled') == 'true'; s.cls = a.get('class', ''); s.pkg = a.get('package', ''); s.scroll = a.get('scrollable') == 'true'
         s.checked = a.get('checked') == 'true'; s.sel = a.get('selected') == 'true'; s.focused = a.get('focused') == 'true'
         s.box = [int(x) for x in re.findall(r'-?\d+', a.get('bounds', '[0,0][0,0]'))]; s.parent = parent; s.kids = []
@@ -72,7 +116,7 @@ def screen(ns=None):
     """The name of the open screen: the last testID of a whole page."""
     ns = ns or dump(); best = None
     for n in ns:
-        if n.id and n.pkg == PKG and re.match(r'^[a-z]+\d*[a-z]?-?[a-z0-9-]*$', n.id) and n.box[2] - n.box[0] > 600 and n.h > 1000 and n.id not in ('v2-top', 'content', 'action_bar_root'): best = n.id
+        if n.id and n.pkg == PKG and re.match(r'^[a-z]+\d*[a-z]?-?[a-z0-9-]*$', n.id) and n.box[2] - n.box[0] > W * .55 and n.h > H * .4 and n.id not in ('v2-top', 'content', 'action_bar_root'): best = n.id
     return best or (ns[0].pkg if ns else '?')
 
 def note(ns):
@@ -91,6 +135,7 @@ def shot(name):
     if os.path.exists(p[:-4] + '.jpg'): os.remove(p)
 
 def match(n, q):
+    if LANG != 'en' and n.raw in _alts and any(q.search(a) if isinstance(q, re.Pattern) else q == a for a in _alts[n.raw]): return True
     if isinstance(q, re.Pattern): return bool(q.search(n.id) or q.search(n.text) or q.search(n.desc))
     return q in (n.id, n.text, n.desc)
 
@@ -148,7 +193,7 @@ def type_(q, text, **k):
         if m and '•' not in m[0].text and m[0].text.strip() != text.strip(): shot('TYPED-WRONG'); print(f'  !! TYPED WRONG: the box {q} holds "{m[0].text}"')
 
 def look(ns=None):
-    ns = ns or dump(); print(f'  -- {screen(ns)}')
+    ns = ns or dump(); check_words(ns); print(f'  -- {screen(ns)}')
     for n in ns:
         if n.pkg != PKG and not n.click: continue
         w = n.text or n.desc
