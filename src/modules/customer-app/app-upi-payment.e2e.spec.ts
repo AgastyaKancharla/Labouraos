@@ -155,7 +155,7 @@ describe('Laboura app: paying by UPI, matched by Finance (API and database)', ()
     expect(rows).toHaveLength(1);
     const status = (await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200)).body;
     expect(status).toMatchObject({ currentStep: 'payment', payment: { state: 'pending' } });
-    await request(server()).post(`/payments/request/${status.payPageToken}/utr-hint`).send({ utr }).expect(201);
+    await request(server()).post(`/payments/request/${status.payPageToken}/utr-hint`).send({ utr }).expect(200);
     expect((await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200)).body.payment.state).toBe('confirming');
 
     // Finance types the bank line: nothing is paid until a person matches it.
