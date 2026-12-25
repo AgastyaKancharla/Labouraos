@@ -2576,3 +2576,42 @@ Real jobs nearby.
       |To do
      [reg-resume-continue|Continue to the selfie
       |Continue to the selfie
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
+FAILED the job seeker pays: not on the screen: 'reg-pay-agree', screen j9-verify-live-body
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
+OFFICE READY
+exit 0
