@@ -16,7 +16,7 @@ import { amountText, isBusinessOwner } from './accountParts';
 import { payLine } from './bizParts';
 import { plainError } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
-import { AskedPayment, isPaymentsOff, useMeetingsOn } from './payParts';
+import { AskedPayment, isPaymentsOff, LOOK_AGAIN_MS, useMeetingsOn } from './payParts';
 import { ShopCheckSteps } from './shopParts';
 
 /**
@@ -34,7 +34,14 @@ type T = Parameters<typeof plainError>[0];
 export function useMatches(profileId: string) {
   const api = useCustomerApi();
   const on = useMeetingsOn();
-  const list = useQuery({ queryKey: meetingQueryKeys.matches(profileId), queryFn: () => api.matches(profileId), enabled: on && profileId !== '', refetchOnMount: 'always' });
+  const list = useQuery({
+    queryKey: meetingQueryKeys.matches(profileId),
+    queryFn: () => api.matches(profileId),
+    enabled: on && profileId !== '',
+    refetchOnMount: 'always',
+    // A payment or an ID check moves the match on without a tap: look again while one is awaited.
+    refetchInterval: (q) => (q.state.data?.some((m) => m.meeting?.state === 'waiting_payment' || m.meeting?.state === 'accepted') ? LOOK_AGAIN_MS : false),
+  });
   return { on, list, matches: on ? (list.data ?? []) : [] };
 }
 
@@ -235,18 +242,12 @@ function PickThisPerson({ profile, match }: { profile: ProfileSummary; match: Ma
 /** The payment of a position already asked for. The server answers the same request again. */
 function PayForPosition({ profile, match }: { profile: ProfileSummary; match: Match }) {
   const api = useCustomerApi();
-  const client = useQueryClient();
   const ref = match.person?.ref ?? '';
   const id = `match-${match.key}`;
   const asked = useQuery({ queryKey: ['meeting-payment', match.meeting?.id], queryFn: () => api.startMeeting(profile.id, match.vacancyId, ref, {}), retry: false, gcTime: 0 });
   if (!asked.data) return asked.isError ? <Problem error={asked.error} testID={`${id}-problem`} /> : <Txt v="note">Loading…</Txt>;
   if (!asked.data.payPageToken) return <Note tone="info">Nothing is paid in the app right now, and nothing is charged.</Note>;
-  return (
-    <>
-      <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />
-      <Btn label="Check again" variant="ghost" onPress={() => void client.invalidateQueries({ queryKey: meetingQueryKeys.matches(profile.id) })} testID={`${id}-refresh`} />
-    </>
-  );
+  return <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />;
 }
 
 function NewTimes({ profile, match }: { profile: ProfileSummary; match: Match }) {

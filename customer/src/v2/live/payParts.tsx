@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
 import { isApiError } from '@/api/errors';
+import { meetingQueryKeys } from '@/api/meetings';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -48,7 +49,7 @@ export function isPaymentsOff(err: unknown): boolean {
 }
 
 /** While a payment is not matched yet the page looks again by itself. */
-const LOOK_AGAIN_MS = 15_000;
+export const LOOK_AGAIN_MS = 15_000;
 
 // ------------------------------------------------------------------ the server's request, to pay
 
@@ -164,6 +165,7 @@ export function useRefreshMoney(profileId: string): () => void {
     void client.invalidateQueries({ queryKey: queryKeys.payments(profileId) });
     void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
     void client.invalidateQueries({ queryKey: queryKeys.firstHire(profileId) });
+    void client.invalidateQueries({ queryKey: meetingQueryKeys.matches(profileId) });
   };
 }
 
