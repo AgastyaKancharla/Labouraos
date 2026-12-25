@@ -17,3 +17,11 @@ Mem:           15983        1361       11680          81        3367       14621
  19:52:57 up 12 min,  0 users,  load average: 0.35, 0.69, 0.55
 * daemon not running; starting now at tcp:5037
 * daemon started successfully
+phone up again: device
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+Success
+
+### a number that is not one
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
