@@ -3225,3 +3225,14 @@ OK log in j2-home
   * j2f-edit-body-content / Kannada "Kannada Kannada": changed the page
   * j2f-edit-body-content / Hindi "Hindi Hindi": changed the page
   * j2f-edit-body-content / English "English English": changed the page
+  * j2f-edit-body-content / Tamil "Tamil Tamil": changed the page
+  * j2f-edit-body-content / Telugu "Telugu Telugu": changed the page
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * j2f-edit-body-content / Urdu "Urdu Urdu": changed the page
+  * j2f-edit-body-content / Malayalam "Malayalam Malayalam": changed the page
+  * j2f-edit-body-content / Marathi "Marathi Marathi": changed the page
+  * j2f-edit-body-content / Bengali "Bengali Bengali": changed the page
+  * j2f-edit-body-content / Odia "Odia Odia": changed the page
+  * j2f-edit-body-content / Jayanagar "Jayanagar Jayanagar": NOTHING CHANGED
+  * j2f-edit-body-content / 2 km "2 km 2 km": changed the page
+  * j2f-edit-body-content / 3 km "3 km 3 km": changed the page
