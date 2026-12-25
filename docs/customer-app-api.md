@@ -116,6 +116,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `FEATURE_OFF` | 404 | "Jobs for me" / "People for my vacancy" (§24) is switched off on this server: hide it (`GET /config` says `jobsAndPeople: false`) |
 | `SIGN_UP_NOT_FINISHED` | 409 | Interested (§24) needs a finished sign-up (paid and ID checked): show the next sign-up step |
 | `NO_LONGER_SUITABLE` | 409 | The person and the vacancy no longer pass the matching rules (§24): load the list again |
+| `PAYMENTS_OFF` | 409 | Paying in the app (§25) is switched off on this server: no request was made and nothing was charged (`GET /config` says `appPayments: false`) |
 | `ALREADY_BOTH` | 409 | Both already said Interested (§24): it cannot be taken back in the app, Laboura calls both |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
@@ -146,6 +147,7 @@ Response:
   "referralLeads": false,
   "workerLeftReports": false,
   "jobsAndPeople": false,
+  "appPayments": false,
   "smsCodes": true,
   "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" },
   "company": {
@@ -168,6 +170,8 @@ the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEA
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
 `jobsAndPeople`: "Jobs for me", "People for my vacancy" and "Interested" (§24, the CEO's switch `app_jobs_and_people`); false or
 absent means the feature is off.
+`appPayments`: paying by UPI in the app (§25, the CEO's switch `app_upi_payment`); false or absent means the app makes no payment
+request and shows no UPI link or QR code.
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
@@ -1953,3 +1957,32 @@ neither: the task is then made for nobody and the sign-up desk's sweep (every fe
 seeker's sign-up is with, else the business's, when on shift, else to whoever is on shift
 (`SignupTrackerService.takeUnassignedInterests`). While a number was never checked by a code (PIN sign-up), the task's note
 also tells the agent to ask first whether the person signed up in the app themselves.
+
+---
+
+## 25. Paying by UPI in the app (switch `app_upi_payment`, off by default)
+
+The money goes by UPI straight into the company account and **Finance matches it by hand** (FN-MoneyIn, FN-Match), exactly as for the
+links staff send. Nothing here changes an amount, GST, a refund rule or the 30 days, and nothing counts as paid before the match.
+
+**Switch.** The CEO turns it on under Switches (`app_upi_payment`; `RUNTIME_SWITCH_APP_UPI_PAYMENT=off` on the server forces it off).
+`GET /config` carries `appPayments`: true only when the switch is on **and** the company UPI ID and payee name are set on the server.
+Code: `src/common/customer-auth/app-payment.ts`.
+
+**While it is off** these answer `409 PAYMENTS_OFF`, before anything is saved (no terms tick, no request):
+
+- `POST /me/profiles/:profileId/first-hire/pay` and `/first-hire/add-guarantee`;
+- on a link **the app opened** (`POST /me/profiles/:profileId/links`): `POST /registration/:token/terms-and-payment`,
+  `POST /registration/:token/payment-only-link`, `POST /consent/:token/journey/payment` (and `/journey/first-hire-plan`).
+
+`GET …/first-hire` then leaves out `upiUri` and `qrSvg`; the request's code, amount and status stay. Links staff or the software send,
+their web pages and the staff buttons are **not** affected. `due[].payPageToken` (§23) stays too, so a person who already paid can still
+give the UTR: the app must not show the pay page's UPI link or QR code while `appPayments` is false.
+
+**One request, however it was made.** An open request for the same person, kind and amount is used again, whether staff or the app made it.
+
+**States** (`GET /payments/request/:payPageToken/summary`): `pending` (asked, no word from the payer), `confirming` (he gave a UTR:
+`POST …/utr-hint { utr }`, 12 digits; it can be given again to correct it), `received` (Finance matched it), `closed` (the request was
+closed: never pay on it). The server has no state of its own for "wrong amount" or "not found": the request stays `confirming`. Finance sees a
+different amount for a typed UTR on FN-Match ("Paid a different amount", `typedThisUtr`), returns the money there, and the person is called.
+

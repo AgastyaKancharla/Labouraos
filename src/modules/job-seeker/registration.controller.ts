@@ -34,6 +34,8 @@ import { CheckLinkBeforeUpload } from '../../common/public-link-upload.guard';
 import { AadhaarQrService } from '../aadhaar-qr/aadhaar-qr.service';
 import { OtherIdService } from '../aadhaar-qr/other-id.service';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
+import { assertLinkMayAskPayment } from '../../common/customer-auth/app-payment';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const TOKEN_PAGE = 'token page: the job seeker, business or partner proves who they are with the link token';
 
@@ -56,6 +58,7 @@ export class RegistrationController {
     private readonly otherIds: OtherIdService,
     @Optional() private readonly pageGate?: PageGateService,
     @Optional() private readonly steps?: RegistrationStepsPolicy,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /** Owner, 21 Dec 2026: does THIS link still ask for the selfie and ID check? (No policy wired: yes, as before.) */
@@ -203,6 +206,8 @@ export class RegistrationController {
       throw new BadRequestException('OTP to the registered mobile is required');
     }
     this.refuseRegistrationOnly(link);
+    // Before the tick is saved: with paying in the app off, a link the app opened makes no request (staff links are not affected).
+    await assertLinkMayAskPayment(link.metadata, this.switches);
     const issuedTo = (link.metadata as { issuedTo?: unknown } | null)?.issuedTo;
     return this.jobSeekers.acceptTermsAndCreatePayment(link.subjectId, body.acceptTerms, {
       language: body.language,
@@ -225,6 +230,7 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, body.requestId, req);
     this.refuseRegistrationOnly(link);
+    await assertLinkMayAskPayment(link.metadata, this.switches);
     if (!body.phone) throw new BadRequestException('A payment contact number is required');
     return this.jobSeekers.createPaymentOnlyLink(link.subjectId, body.phone, 'system');
   }
