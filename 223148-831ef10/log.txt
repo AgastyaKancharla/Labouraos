@@ -1016,3 +1016,59 @@ Real jobs nearby.
      [s1-change-lang|Language: हिन्दी · change
       |Language: हिन्दी · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|भर्ती, आपकी वैकेंसी, दिखाए गए people and Interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap b2-draft-go "Open my vacancy Open my vacancy"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Vacancy
+      |Confirm your vacancy
+      b8-draft-saved|Your Cook vacancy is not open yet. Type your PIN to open it.
+      b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
+     [|I know the legal minimum wage
+      |I know the legal minimum wage
+      |Your 4-digit PIN
+     [b8-confirm-pin|Your 4-digit PIN
+     [b8-confirm-go|Confirm with my PIN
+      |Confirm with my PIN
+     [b8-later|Do it later
+      |Do it later
+  tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  keyboard top 1633, box b8-confirm-pin at [93, 1338, 987, 1398]
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
