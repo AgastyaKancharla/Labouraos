@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -33,11 +33,12 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
           <AuthProvider>
-            <View style={styles.flex}>
+            {/* Android draws the app behind the keyboard (edge to edge): without this the box being typed in, and the button under it, stay hidden. */}
+            <KeyboardAvoidingView behavior="padding" style={styles.flex} testID="keyboard-room">
               <StatusBar style="light" />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
               <TestModeBanner />
-            </View>
+            </KeyboardAvoidingView>
           </AuthProvider>
         </I18nProvider>
       </QueryClientProvider>
