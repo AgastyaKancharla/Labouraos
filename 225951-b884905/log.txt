@@ -30,3 +30,7 @@ phone up again: device
 restarting adbd as root
 app from run 51860511638
 -rw-r--r-- 1 runner runner 47596108 Dec 25 23:00 app-47727076732af142f7567aad0c851904697cae91.apk
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
