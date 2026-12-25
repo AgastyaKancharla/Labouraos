@@ -136,7 +136,7 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     sendLinkOtp: (token) => api.post('/consent/send-otp', { token }, pub(token)),
     verifyRegistrationOtp: (token, requestId, code) => api.post(`/registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
     legalDocument: async (key, lang = 'en') => {
-      const doc = await api.get<LegalDocument>(`/legal/documents/${key}`, { ...PUBLIC, query: { lang } });
+      const doc = await api.get<LegalDocument>(`/legal/documents/${key}`, { ...PUBLIC, query: { lang, in: 'app' } });
       shownIn.set(doc.hash, doc.language ?? 'en');
       return doc;
     },
