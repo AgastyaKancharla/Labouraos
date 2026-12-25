@@ -616,3 +616,11 @@ Real jobs nearby.
 OK log in j2-home
 
 ### every button from j2-home
+  * j2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * j2-home-body-content / Alerts "Alerts": went to x1-settings
+  * x1-settings / Job updates "Job updates": changed the page
+  * x1-settings / Offers and promotions "Offers and promotions": changed the page
+  * j2-home-body-content / j2-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / j5-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
