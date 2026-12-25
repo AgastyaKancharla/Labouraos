@@ -2508,3 +2508,26 @@ Real jobs nearby.
       |Laboura needs the camera for this step. Photos from the gallery are not accepted.
      [reg-selfie-camera-allow|Allow camera
       |Allow camera
+  tap reg-selfie-camera-take "Take a selfie Take a selfie"
+  tap reg-selfie-camera-use "Use this photo Use this photo"
+  -- id-panel
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 3 of 4 · ID check
+      |75.0
+      |Check your ID
+     [id-scan|Aadhaar: scan the QR code
+      |Aadhaar: scan the QR code
+     [id-other|Another ID
+      |Another ID
+      |क्या पढ़ा जाता है: आपके अपने फोन पर आपके आधार का QR कोड। सिर्फ उसका डेटा भेजा जाता है। कार्ड की फोटो या आपका e
+      |क्या रखा जाता है: जांच हुई या नहीं, कैसे and कब हुई, आपके आधार के आखिरी 4 अंक and QR का समय, आपका नाम, जन्म की
+      |क्या कभी नहीं रखा जाता: आपका पूरा आधार नंबर, आपके आधार कार्ड की कोई भी फोटो, e-आधार PDF या XML, आपका पूरा पता,
+  office idok {'phone': '9000000011'} -> {'had': None}
+OK seeker id
+
+### seeker pays
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
