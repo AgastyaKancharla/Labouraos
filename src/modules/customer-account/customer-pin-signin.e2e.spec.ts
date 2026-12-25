@@ -146,6 +146,14 @@ describe('Customer PIN sign-in', () => {
     await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '6048', device: device() }).expect(409);
   });
 
+  it('a blocked account: staff are told no PIN can be set, and no window opens', async () => {
+    const phone = newPhone();
+    const account = await prisma.customerAccount.create({ data: { phone: `+91${phone}`, createdVia: 'pin', language: 'en', status: 'blocked' }, select: { id: true } });
+    const pins = app.get(CustomerPinService);
+    await expect(pins.allowPinReset({ id: 'staff-test', role: 'team_lead' }, { phone, reason: 'Checked the person on a call' })).rejects.toMatchObject({ status: 409 });
+    expect((await prisma.customerAccount.findUniqueOrThrow({ where: { id: account.id } })).pinSetupAllowedUntil).toBeNull();
+  });
+
   describe('25 Dec 2026: the office record joins the app only after a staff check on a call', () => {
     let n = 0;
     const officeSeeker = async (phone: string) => {

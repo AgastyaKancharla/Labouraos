@@ -263,6 +263,8 @@ export class CustomerPinService {
     if (reason.length < 5) throw err(CUSTOMER_ERROR_CODES.VALIDATION, 'Write how you checked it is the person (at least 5 letters)', HttpStatus.BAD_REQUEST, { field: 'reason' });
     const account = await this.prisma.customerAccount.findUnique({ where: { phone }, select: { id: true, status: true } });
     if (!account || account.status === 'deleted') throw err(CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'No app account has this number', HttpStatus.NOT_FOUND);
+    // A blocked account answers `needs_help` whatever the window says: never tell staff the person can set a PIN.
+    if (account.status === 'blocked') throw err(CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This app account is blocked. No new PIN can be set.', HttpStatus.CONFLICT);
     const now = this.clock.now();
     const until = new Date(now.getTime() + PIN_RESET_WINDOW_MINUTES * MINUTE_MS);
     await this.prisma.customerAccount.update({
