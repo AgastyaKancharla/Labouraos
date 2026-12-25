@@ -3140,3 +3140,43 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |You said yes to an interview
+      |Sat 26 Dec, 1:06 AM. The details of the business are on their way.
+      |Jobs for you
+      |See all 1
+     [j3-job-4dfa37c6-c966-4853-8fe0-e52ee07d4acd|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK log in j2-home
+
+### every button from j2-home
+  * j2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
+  * x2-help-live-body-content / x2-email "Email Email": went to com.android.systemui
+  * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.laboura.app
