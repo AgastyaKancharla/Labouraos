@@ -573,3 +573,15 @@ OK business sign-up
   * j2f-edit-body-content / Sweet shop "Sweet shop Sweet shop": changed the page
   * j2f-edit-body-content / Tea / coffee stall "Tea / coffee stall Tea / coffee stall": changed the page
   * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * j2f-edit-body-content / Juice / ice-cream shop "Juice / ice-cream shop Juice / ice-cream shop": changed the page
+  * j2f-edit-body-content / Fast food / street food "Fast food / street food Fast food / street food": changed the page
+  * j2f-edit-body-content / Catering "Catering Catering": changed the page
+  * j2f-edit-body-content / Cloud kitchen "Cloud kitchen Cloud kitchen": changed the page
+  * j2f-edit-body-content / Canteen / mess "Canteen / mess Canteen / mess": changed the page
+  * j2f-edit-body-content / Bar / pub "Bar / pub Bar / pub": changed the page
+  * j2f-edit-body-content / Food court "Food court Food court": changed the page
+  * j2f-edit-body-content / Supermarket "Supermarket Supermarket": changed the page
+  * j2f-edit-body-content / Grocery / kirana "Grocery / kirana Grocery / kirana": changed the page
+  * j2f-edit-body-content / Clothing / textiles "Clothing / textiles Clothing / textiles": changed the page
+  * j2f-edit-body-content / Footwear "Footwear Footwear": changed the page
+  * j2f-edit-body-content / Electronics / mobile shop "Electronics / mobile shop Electronics / mobile shop": changed the page
