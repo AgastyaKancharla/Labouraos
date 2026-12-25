@@ -3753,3 +3753,152 @@ OK log in b2-home
 ### every button from b2-home
   * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b5-hiring-body-content / b5-vac-e5776c08-b16c-41bf-bffb-f4a289f191d0 "Cook, Filled, VC-00007 · 1 of 1 filled · ₹15,000 to ₹18,000 ": went to q6-vacancy-body-content
+  pressed 2; seen and not pressed: 608
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-lang-Telugu
+    - s1-body-content s1-lang-Tamil
+    - s1-body-content s1-lang-Malayalam
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-code-again
+    - live-s2-login-body-content s2-call
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - b1-register-body Back
+    - b1-register-body b1-name
+    - b1-register-body Manager
+    - b1-register-body HR
+    - b1-register-body Supervisor
+    - b1-register-body b1-biz-name
+    - b1-register-body Restaurant
+    - b1-register-body 6-20 people
+    - b1-register-body 21-50 people
+    - b1-register-body 51-200 people
+    - b1-register-body 200+ people
+    - b1-register-body b1-trade-search
+    - b1-register-body Home cook
+    - b1-register-body b1-skip
+    - b1-register-body b1-open-vacancy
+    - b1-register-body-content Back
+    - b1-register-body-content b1-name
+    - b1-register-body-content Manager
+    - b1-register-body-content HR
+    - b1-register-body-content Supervisor
+    - b1-register-body-content b1-biz-name
+    - b1-register-body-content Hotel / lodge
+    - b1-register-body-content Dhaba
+    - b1-register-body-content Bakery
+    - b1-register-body-content Sweet shop
+    - b1-register-body-content Tea / coffee stall
+    - b1-register-body-content Juice / ice-cream shop
+    - b1-register-body-content Fast food / street food
+    - b1-register-body-content Catering
+    - b1-register-body-content Cloud kitchen
+    - b1-register-body-content Canteen / mess
+    - b1-register-body-content Bar / pub
+    - b1-register-body-content Food court
+    - b1-register-body-content Supermarket
+    - b1-register-body-content Grocery / kirana
+    - b1-register-body-content 6-20 people
+    - b1-register-body-content 21-50 people
+    - b1-register-body-content 51-200 people
+    - b1-register-body-content 200+ people
+    - b1-register-body-content b1-locate
+    - b1-register-body-content b1-area-search
+    - b1-register-body-content Banashankari · 560070
+    - b1-register-body-content Banaswadi · 560043
+    - b1-register-body-content Basavanagudi · 560004
+    - b1-register-body-content Bellandur · 560103
+    - b1-register-body-content Bommanahalli · 560068
+    - b1-register-body-content BTM Layout 2nd Stage · 560076
+    - b1-register-body-content Domlur · 560071
+    - b1-register-body-content Electronic City · 560100
+    - b1-register-body-content Frazer Town · 560005
+    - b1-register-body-content Gandhinagar (Majestic) · 560009
+    - b1-register-body-content Hebbal · 560024
+    - b1-register-body-content Hennur · 560043
+    - b1-register-body-content HSR Layout · 560102
+    - b1-register-body-content Indiranagar · 560038
+    - b1-register-body-content Jalahalli · 560013
+    - b1-register-body-content JP Nagar · 560078
+    - b1-register-body-content Kengeri · 560060
+OK every button from b2-home
+ENGLISH LEFT ON SCREENS: 51
+  ?? 12 Test Street, Jayanagar, 560041
+  ?? BTM Layout 2nd Stage
+  ?? BTM Layout 2nd Stage · 560076
+  ?? BTM Layout 2nd Stage, 560076
+  ?? Banashankari
+  ?? Banashankari · 560070
+  ?? Banashankari, 560070
+  ?? Banaswadi
+  ?? Banaswadi · 560043
+  ?? Banaswadi, 560043
+  ?? Basavanagudi
+  ?? Basavanagudi · 560004
+  ?? Basavanagudi, 560004
+  ?? Bellandur
+  ?? Bellandur · 560103
+  ?? Bellandur, 560103
+  ?? Bommanahalli
+  ?? Bommanahalli · 560068
+  ?? Bommanahalli, 560068
+  ?? Domlur
+  ?? Domlur · 560071
+  ?? Domlur, 560071
+  ?? Electronic City
+  ?? Electronic City · 560100
+  ?? Electronic City, 560100
+  ?? Frazer Town
+  ?? Frazer Town · 560005
+  ?? Frazer Town, 560005
+  ?? Gandhinagar (Majestic)
+  ?? Gandhinagar (Majestic) · 560009
+  ?? Gandhinagar (Majestic), 560009
+  ?? Green Leaf Cafe
+  ?? Green Leaf Cafe, Jayanagar, Bengaluru
+  ?? Hebbal
+  ?? Hebbal, 560024
+  ?? Hennur
+  ?? Hennur, 560043
+  ?? Jayanagar
+  ?? Jayanagar · 560041
+  ?? Jayanagar, 560041
+  ?? Jayanagar, Bengaluru
+  ?? Meena Rao
+  ?? PIN code
+  ?? Ravi
+  ?? Ravi Kumar
+  ?? Ravi, 30
+  ?? UPI ID
+  ?? UPI · r***@okaxis
+  ?? Vijayanagar
+  ?? Vijayanagar · 560040
+  ?? Vijayanagar, 560040
+fees {"count":1}
+OFFICE READY
+23:15:19 POST /payout-accounts/submit 400 6ms
+12-25 23:19:50.053  2719  2719 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-25 23:19:50.059  2719  2719 I AndroidRuntime: Using default boot image
+12-25 23:19:50.059  2719  2719 I AndroidRuntime: Leaving lock profiling enabled
+12-25 23:19:50.170  2719  2719 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-25 23:19:50.222  2719  2719 I AndroidRuntime: VM exiting with result code 0.
+12-25 23:19:50.303  2100  2145 I ReactNativeJS: Running "main"
+12-25 23:19:58.781  2789  2789 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-25 23:19:58.789  2789  2789 I AndroidRuntime: Using default boot image
+12-25 23:19:58.789  2789  2789 I AndroidRuntime: Leaving lock profiling enabled
+12-25 23:19:58.887  2789  2789 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-25 23:19:58.985  2789  2789 I AndroidRuntime: VM exiting with result code 0.
+12-25 23:19:59.034  2100  2145 I ReactNativeJS: Running "main"
