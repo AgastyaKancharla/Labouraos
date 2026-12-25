@@ -429,7 +429,8 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
     setRefused((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !(key in next))));
     setMessage(null);
   };
-  const set = (key: string, value: Draft[string]) => change({ [key]: value });
+  // A month's pay is never a day's pay: when that changes, the amounts are typed again.
+  const set = (key: string, value: Draft[string]) => change(key === 'salaryPeriod' && value !== draft.salaryPeriod ? { salaryPeriod: value, minSalary: null, maxSalary: null } : { [key]: value });
   const startAgain = () => {
     setEdited(null);
     setTried(false);

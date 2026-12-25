@@ -282,8 +282,27 @@ export default function LiveR1Register() {
     send.mutate();
   };
 
+  // Always in sight, with what is missing beside it (phone run, 26 Dec 2026).
+  const footer = (
+    <>
+      {showMissing ? (
+        <Note tone="bad">
+          <Txt v="note" color={NOTE_FG.bad} testID="r1-missing">
+            {t2('Please add: {things}.', { things: t2Join(missing) })}
+          </Txt>
+        </Note>
+      ) : null}
+      {step === 3 && problem ? <ProblemNote problem={problem} testID="r1-error" /> : null}
+      {step < 3 ? (
+        <Btn label="Continue" onPress={next} testID="r1-cta" />
+      ) : (
+        <Btn label={send.isPending ? 'Sending…' : 'Become a partner'} variant={send.isPending || !ticksReady ? 'dis' : 'primary'} onPress={submit} testID="r1-cta" />
+      )}
+    </>
+  );
+
   return (
-    <Screen testID="r1-register" header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 4 }), Math.round(((step + 1) / 4) * 100), back)}>
+    <Screen testID="r1-register" footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 4 }), Math.round(((step + 1) / 4) * 100), back)}>
       {step === 0 ? (
         <>
           <RegisteredBefore testID="r1-before" />
@@ -424,23 +443,8 @@ export default function LiveR1Register() {
               Read the privacy notice
             </Txt>
           </Txt>
-          {problem ? <ProblemNote problem={problem} testID="r1-error" /> : null}
         </>
       ) : null}
-
-      {showMissing ? (
-        <Note tone="bad">
-          <Txt v="note" color={NOTE_FG.bad} testID="r1-missing">
-            {t2('Please add: {things}.', { things: t2Join(missing) })}
-          </Txt>
-        </Note>
-      ) : null}
-
-      {step < 3 ? (
-        <Btn label="Continue" onPress={next} testID="r1-cta" />
-      ) : (
-        <Btn label={send.isPending ? 'Sending…' : 'Become a partner'} variant={send.isPending || !ticksReady ? 'dis' : 'primary'} onPress={submit} testID="r1-cta" />
-      )}
     </Screen>
   );
 }
