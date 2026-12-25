@@ -585,3 +585,14 @@ OK business sign-up
   * j2f-edit-body-content / Clothing / textiles "Clothing / textiles Clothing / textiles": changed the page
   * j2f-edit-body-content / Footwear "Footwear Footwear": changed the page
   * j2f-edit-body-content / Electronics / mobile shop "Electronics / mobile shop Electronics / mobile shop": changed the page
+  * j2f-edit-body-content / Hardware / paints / sanitary "Hardware / paints / sanitary Hardware / paints / sanitary": changed the page
+  * j2f-edit-body-content / Furniture "Furniture Furniture": changed the page
+  * j2f-edit-body-content / Jewellery "Jewellery Jewellery": changed the page
+  * j2f-edit-body-content / Stationery / books "Stationery / books Stationery / books": changed the page
+  * j2f-edit-body-content / Fruits & vegetables "Fruits & vegetables Fruits & vegetables": changed the page
+  * j2f-edit-body-content / Meat / fish / chicken "Meat / fish / chicken Meat / fish / chicken": changed the page
+  * j2f-edit-body-content / Liquor shop "Liquor shop Liquor shop": changed the page
+  * j2f-edit-body-content / Auto parts "Auto parts Auto parts": changed the page
+  * j2f-edit-body-content / Gift / general store "Gift / general store Gift / general store": changed the page
+  * j2f-edit-body-content / Salon / beauty parlour "Salon / beauty parlour Salon / beauty parlour": changed the page
+  * j2f-edit-body-content / Spa / massage "Spa / massage Spa / massage": changed the page
