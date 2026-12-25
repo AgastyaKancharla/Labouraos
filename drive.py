@@ -50,7 +50,7 @@ def english(t, deep=0):
     if t in _back: return _back[t]
     r = _words.get(t)
     if r is None:
-        for sep in (' · ', ', '):
+        for sep in (' · ', '. ', ': ', ', '):
             if sep in t and deep < 3:
                 bits = [english(x, deep + 1) for x in t.split(sep)]
                 if all(re.search(r'[\u0900-\u0cff]', x) is None for x in bits): r = sep.join(bits); break
