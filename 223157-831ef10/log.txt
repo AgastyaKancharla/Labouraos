@@ -361,3 +361,32 @@ Real jobs nearby.
      [j1-home|Go to my home
       |Go to my home
   tap j1-home "Go to my home Go to my home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |No job suits you right now
+      |New jobs that suit your work, pay and area will show here.
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker signs up
+
+### business signs up
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
