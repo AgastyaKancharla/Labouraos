@@ -2,11 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
+import { useNow } from '@/lib/useNow';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { Matches } from './matchParts';
+import { useMeetingsOn } from './payParts';
 import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
 
 /**
@@ -30,7 +33,9 @@ export function countsLine(v: HiringVacancy): string {
 
 export default function LiveB5Hiring() {
   const nav = useNav();
+  const meetings = useMeetingsOn();
   const api = useCustomerApi();
+  const now = useNow();
   const mine = useMyProfile('business');
   const profileId = mine.profile?.id ?? '';
   const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: !!profileId });
@@ -43,7 +48,7 @@ export default function LiveB5Hiring() {
   const all = data?.vacancies ?? [];
   const active = all.filter((v) => v.status !== 'closed' && v.status !== 'filled');
   const done = all.filter((v) => v.status === 'closed' || v.status === 'filled');
-  const rows = [...active, ...done].map((v) => ({ ...v, status: shownStatus(v.status, biz) }));
+  const rows = [...active, ...done].map((v) => ({ ...v, status: shownStatus(v.status, biz, meetings) }));
   const openNow = rows.filter((v) => v.status === 'open').length;
   const resultDue = interviews.some((iv) => iv.state === 'result_due');
 
@@ -58,6 +63,7 @@ export default function LiveB5Hiring() {
             <DL k="Interviews today" v={String(data.interviewsToday)} />
             <DL k="Staff under guarantee" v={String(data.staffUnderGuarantee)} last />
           </Card>
+          <Matches side="business" profile={mine.profile} now={now} />
           <FirstHireNote profileId={profileId} testID="b5-first-hire" />
 
           <Sec title="Your vacancies" />
@@ -95,7 +101,7 @@ export default function LiveB5Hiring() {
           ) : null}
           {biz && interviews.length === 0 ? (
             <Txt v="note" testID="b5-no-interviews">
-              {"No interviews fixed yet. Laboura's team fixes them with you and the person."}
+              No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
             </Txt>
           ) : null}
           {interviews.length > 0 ? (

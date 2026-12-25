@@ -129,6 +129,7 @@ export default function LiveB4Candidate() {
     >
       {problem}
       <InterestCard interest={person.interest} side="business" testID="b4-state" />
+      {person.interest === 'both' ? <Btn label="See the next step" to="B5Hiring" testID="b4-next" /> : null}
       {facts.length > 0 ? (
         <Card gap={0} testID="b4-facts">
           <Col>
@@ -139,7 +140,7 @@ export default function LiveB4Candidate() {
         </Card>
       ) : null}
       <Txt v="note" testID="b4-no-number">
-        {"Phone numbers are not shown. When you both say yes, Laboura's team calls you both and fixes the interview."}
+        Interested is free. Phone numbers are not shown. When you both say yes, you pick the interview time and pay for the position.
       </Txt>
     </Screen>
   );

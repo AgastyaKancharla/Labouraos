@@ -96,7 +96,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
 
   it.each<[PeopleWaiting, RegExp, string]>([
     ['not_confirmed', /This vacancy is not confirmed yet/, '/v2/Q6Vacancy?vacancyId=v-1'],
-    ['not_approved', /Laboura has not approved your business yet/, '/v2/B8Setup'],
+    ['not_approved', /People are not showing for this vacancy right now/, '/v2/B8Setup'],
     ['fee_due', /A fee is due first/, '/v2/X2Help'],
     ['paused', /People are not showing for your business right now/, '/v2/X2Help'],
     ['full', /This vacancy is full/, '/v2/B5Hiring'],

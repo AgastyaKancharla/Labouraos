@@ -41,8 +41,11 @@ const NOT_TRANSLATED = new Set([
   'RF-…', // the shape of a partner code
 ]);
 
-/** Template strings with English in them that are right as they are. */
-const TEMPLATES_ALLOWED = new Set(['{} km', 'CIN {}', 'Help · {}']);
+/** Template strings with English in them that are right as they are (the last one is a note for Laboura's team). */
+const TEMPLATES_ALLOWED = new Set(['{} km', 'CIN {}', 'Help · {}', 'Says a warning is wrong{}']);
+
+/** Notes that go to Laboura's team with a request for a call (LiveQ3InterviewIssues, LiveQ4Appeal). Nobody sees them in the app. */
+const TEAM_NOTE = /^(URGENT, interview day: |Interview day: )|^(the shop was closed|told Laboura before|the business cancelled|ill or had an emergency|was there)$/;
 
 /** Attributes and fields that hold names for the code, colours or drawings, never words for a person. */
 const CODE_ATTRIBUTES = new Set(
@@ -114,7 +117,7 @@ describe('the remade screens in Hindi and Kannada: every sentence has a line', (
 
   it('every sentence written on a connected screen or in the building blocks is in src/v2/i18n/lines', () => {
     const missing = FOUND.flatMap((f) => f.words)
-      .filter(({ text }) => !NOT_TRANSLATED.has(text) && !hasLine(text))
+      .filter(({ text }) => !NOT_TRANSLATED.has(text) && !TEAM_NOTE.test(text) && !hasLine(text))
       .map(({ text, at }) => `${at} ${text}`);
     expect(missing).toEqual([]);
   });

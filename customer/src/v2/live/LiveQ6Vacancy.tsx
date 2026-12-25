@@ -35,6 +35,7 @@ import {
   type VacancyFields,
 } from './bizParts';
 import { useJobsAndPeople } from './interestParts';
+import { useMeetingsOn } from './payParts';
 
 /**
  * One vacancy, connected to Laboura's server (GET …/vacancies/:id): its real details, the people Laboura's
@@ -87,6 +88,7 @@ type Mode = 'view' | 'edit' | 'close';
 
 export default function LiveQ6Vacancy() {
   const nav = useNav();
+  const meetings = useMeetingsOn();
   const p = useParams();
   const api = useCustomerApi();
   const client = useQueryClient();
@@ -350,7 +352,7 @@ export default function LiveQ6Vacancy() {
 
   // ---------------------------------------------------------------- the vacancy
 
-  const status = shownStatus(v.status, home.data?.kind === 'business' ? home.data : null);
+  const status = shownStatus(v.status, home.data?.kind === 'business' ? home.data : null, meetings);
   const openish = v.status !== 'closed' && v.status !== 'filled';
   const pay = payLine(v);
   const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : asTyped(v.shiftName)) : null;
@@ -443,7 +445,7 @@ export default function LiveQ6Vacancy() {
       {status === 'open' && people === 'on' ? <Btn label="See people who suit this vacancy" onPress={() => nav.go('B3People', { vacancyId: v.id })} testID="q6-people" /> : null}
       {v.pipeline.length === 0 ? (
         <Txt v="note" testID="q6-no-people">
-          {"No one shown yet. Laboura's team picks people who fit and shows them to you."}
+          No one shown yet. People who fit show under People.
         </Txt>
       ) : (
         <List>

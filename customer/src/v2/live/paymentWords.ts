@@ -1,7 +1,8 @@
 /** What each kind of payment is called in the connected app. */
 const KIND_WORDS: Record<string, string> = {
-  job_seeker_fee: 'Registration fee',
+  job_seeker_fee: 'Interview fee',
   first_hire: 'First hire fee',
+  position_fee: 'Interview fee for a position',
   placement_fee: 'Hiring fee',
   guarantee_upgrade: 'Guarantee added',
   replacement_upgrade: 'Replacement salary difference',

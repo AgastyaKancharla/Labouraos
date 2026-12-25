@@ -18,7 +18,7 @@ import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../
 import { useNav } from '../nav';
 import { Btn, C, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody } from './accountParts';
-import { usePaySwitch } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
  * Parts shared by the connected business screens (set-up and vacancies, Hiring, one vacancy, Your staff).
@@ -43,7 +43,9 @@ export const VACANCY_WORDS: Record<VacancyStatus, { pill: string; tone: Tone }> 
  * The state to show. The hiring answers call a confirmed vacancy "open" even before Laboura approves the business,
  * when no one is shown for it yet: then it is waiting for approval (as the home answer already says it).
  */
-export function shownStatus(status: VacancyStatus, home: BusinessHome | null): VacancyStatus {
+export function shownStatus(status: VacancyStatus, home: BusinessHome | null, meetings = false): VacancyStatus {
+  // Paid interviews on: a confirmed vacancy is shown to people at once, whatever is still looked at before the first payment.
+  if (meetings) return status === 'being_checked' || status === 'waiting_for_visit' ? 'open' : status;
   return status === 'open' && home !== null && home.tracker.approval !== 'approved' ? 'waiting_for_visit' : status;
 }
 
@@ -159,8 +161,10 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
   const api = useCustomerApi();
   const firstHire = useQuery({ queryKey: queryKeys.firstHire(profileId), queryFn: () => api.firstHire(profileId), enabled: !!profileId, retry: false });
   const f = firstHire.data;
+  // Paid interviews on: a business pays for a position after a match, so an unpaid first hire fee is not asked for.
+  const meetings = useMeetingsOn();
   // Nothing is asked before people are shown on "full at selection" (set by Laboura's team), or before an agreement that asks for it.
-  if (!f || !f.required || f.plan === 'full_at_selection') return null;
+  if (!f || !f.required || f.plan === 'full_at_selection' || (meetings && !f.paid)) return null;
   return (
     <Col gap={8}>
       <Note tone={f.paid ? 'ok' : 'warn'}>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Linking } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveQ3InterviewIssues from '../live/LiveQ3InterviewIssues';
 import { useNav, useParams } from '../nav';
 import { Btn, Card, Chip, Header, Note, Pill, Row, Screen, Txt, ic, soon } from '../ui';
 
@@ -7,7 +9,7 @@ const REASONS = ['They asked me for money', 'I feel unsafe here', 'The work is d
 const NEW_TIMES = ['Tue 22 · 11 am', 'Wed 23 · 4 pm'] as const;
 
 /** Design artboard Q3InterviewIssues: interview day problems (safety button, business cancelled, closed on arrival). */
-export default function Q3InterviewIssues() {
+function SampleQ3InterviewIssues() {
   const nav = useNav();
   const p = useParams();
   const issue = p.issue || 'Safety button';
@@ -74,4 +76,9 @@ export default function Q3InterviewIssues() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function Q3InterviewIssues() {
+  return isV2Connected() ? <LiveQ3InterviewIssues /> : <SampleQ3InterviewIssues />;
 }

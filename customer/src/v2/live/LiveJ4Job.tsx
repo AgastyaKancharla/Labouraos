@@ -1,5 +1,4 @@
 import { useI18n } from '@/i18n';
-import { t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Btn, Card, Col, DL, Header, Note, Screen, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
@@ -25,7 +24,6 @@ import {
   useSuitableJobs,
 } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
-import { usePaySwitch } from './payParts';
 
 /**
  * One job, connected (the remade J4Job on Laboura's real server): its details as the server sends them,
@@ -34,7 +32,6 @@ import { usePaySwitch } from './payParts';
  * paid here, and someone whose sign-up is not finished can look but not answer.
  */
 export default function LiveJ4Job() {
-  const payOn = usePaySwitch() === 'on';
   const nav = useNav();
   const { t } = useI18n();
   const jobId = useParams().jobId ?? '';
@@ -131,7 +128,7 @@ export default function LiveJ4Job() {
           <>
             <Btn size="lg" label="Finish my sign-up" onPress={() => nav.go('J9Verify')} testID="j4-finish" />
             <Txt v="tiny" muted center testID="j4-why">
-              {t2Join(['To say you are interested, your sign-up, ID check and fee are needed first.', payOn ? null : "Laboura's team will tell you how to pay the fee."], ' ')}
+              Interested is free. Your permission and photo are needed first.
             </Txt>
           </>
         ) : canSay || job.interest === 'you' ? (
@@ -141,6 +138,7 @@ export default function LiveJ4Job() {
     >
       {problem}
       <InterestCard interest={job.interest} side="job_seeker" testID="j4-state" />
+      {job.interest === 'both' ? <Btn label="See the next step" onPress={() => nav.go('J5Requests')} testID="j4-next" /> : null}
       {facts.length > 0 ? (
         <Card gap={0} testID="j4-facts">
           <Col>
@@ -151,7 +149,7 @@ export default function LiveJ4Job() {
         </Card>
       ) : null}
       <Txt v="note" testID="j4-name-later">
-        The name of the business is not shown yet. Laboura shares it when the interview is fixed.
+        The name of the business is not shown yet. You see it when the interview is fixed.
       </Txt>
     </Screen>
   );

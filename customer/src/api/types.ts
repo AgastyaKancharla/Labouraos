@@ -105,6 +105,8 @@ export interface AppConfig {
    * False or missing (an older server) = off: the app says it is coming soon.
    */
   jobsAndPeople?: boolean;
+  /** Paid interviews are switched on (contract §26): free matching, the business pays first, then the job seeker. */
+  appInterviews?: boolean;
   /**
    * 25 Dec 2026: paying by UPI in the app is switched on (the server's switch `app_upi_payment`). False or missing
    * (an older server) = off: the app makes no payment request and shows no UPI link or QR code.
@@ -843,7 +845,7 @@ export interface OfferReply {
   confirmHit?: boolean;
 }
 
-export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
+export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'position_fee' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
 
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {

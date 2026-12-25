@@ -12,7 +12,8 @@ import { DeletionCard, TermsChangedCard } from './accountParts';
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { JobCard } from './LiveJ3Jobs';
-import { usePaySwitch } from './payParts';
+import { MatchNews } from './matchParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
  * Job seeker home, connected (the remade J2Home on Laboura's real server): the normal home with its tabs, from the
@@ -62,7 +63,7 @@ export interface SmallLine {
 }
 
 /** The one small line about what is still to do. Null: nothing is. `payOn`: the fee can be paid in this app now. */
-export function leftToDo(home: JobSeekerHome, payOn = false): SmallLine | null {
+export function leftToDo(home: JobSeekerHome, payOn = false, feeWithInterview = false): SmallLine | null {
   if (home.guarantee.status === 'placed') return null;
   const left: string[] = [];
   if (home.steps.consent !== 'done') left.push('permission');
@@ -71,9 +72,10 @@ export function leftToDo(home: JobSeekerHome, payOn = false): SmallLine | null {
   if (left.length > 0) {
     const last = t2(left[left.length - 1]!);
     const things = left.length > 1 ? t2('{first} and {last}', { first: t2Join(left.slice(0, -1)), last }) : last;
-    return { title: t2('Your {things}', { things }), sub: 'Needed before you go to any business', to: 'J9Verify' };
+    return { title: t2('Your {things}', { things }), sub: feeWithInterview ? 'Do it now, and no interview has to wait for it' : 'Needed before you go to any business', to: 'J9Verify' };
   }
-  if (idBeingChecked(home)) return { title: 'Your ID is being checked', sub: "Laboura's team will tell you if they need anything else", to: null };
+  if (idBeingChecked(home)) return { title: 'We have your ID', sub: 'You can use the app as usual. We tell you if anything else is needed.', to: null };
+  if (home.payment.status === 'not_paid' && feeWithInterview) return null;
   if (home.payment.status === 'not_paid') return { title: t2('Your fee of {amount}', { amount: rupees(home.payment.amountPaise) }), sub: payOn ? 'Tap to see how to pay by UPI' : "Laboura's team will tell you how to pay. Nothing is charged in the app.", to: 'P1Pay' };
   if (home.payment.status === 'confirming') return { title: 'Your payment is being checked', sub: "Do not pay again. Our team is looking for it in Laboura's bank.", to: 'P1Pay' };
   return null;
@@ -107,8 +109,8 @@ function JobsPart({ profileId, paused, ready }: { profileId: string; paused: boo
           <Txt v="lbl">No jobs to look through yet</Txt>
           <Txt v="small" muted>
             {ready
-              ? "Laboura's team looks for jobs that suit you. When a business wants to meet you, the offer shows under Interviews."
-              : "Laboura's team starts looking for jobs that suit you when your sign-up steps below are done."}
+              ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.'
+              : 'Jobs that suit you will show here when your sign-up steps below are done.'}
           </Txt>
         </Card>
       </>
@@ -160,6 +162,7 @@ function JobsPart({ profileId, paused, ready }: { profileId: string; paused: boo
 
 export default function LiveJ2Home() {
   const payOn = usePaySwitch() === 'on';
+  const feeWithInterview = useMeetingsOn();
   const nav = useNav();
   const { t } = useI18n();
   const api = useCustomerApi();
@@ -173,7 +176,8 @@ export default function LiveJ2Home() {
   const failed = !loading && (me.error !== null || home.isError || wrongKind);
   const code = data?.code ?? me.profile?.code ?? null;
   const news = data ? newsOf(data) : null;
-  const line = data ? leftToDo(data, payOn) : null;
+  // With paid interviews on, the fee is asked for only when an interview waits (its own card), never here.
+  const line = data ? leftToDo(data, payOn, feeWithInterview) : null;
   const interview = data?.interview ?? null;
 
   return (
@@ -206,6 +210,7 @@ export default function LiveJ2Home() {
         <>
           <DeletionCard />
           <TermsChangedCard kind="job_seeker" needed={home.data?.legal?.needsReconsent === true} />
+          <MatchNews side="job_seeker" profileId={profileId} testID="j2-match" />
           {news ? (
             <Card variant="focus" tone={news.tone} gap={6} testID="j2-news">
               <Txt v="h2">{news.title}</Txt>
@@ -222,7 +227,7 @@ export default function LiveJ2Home() {
 
           <Sec title="Your interviews" />
           <List>
-            <Li title="Interview offers" sub="Say yes or no to an interview" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
+            <Li title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
             <Li title="My jobs" sub="Your offers, interviews and results" chevron last onPress={() => nav.go('J7MyJobs')} testID="j2-my-jobs" />
           </List>
 

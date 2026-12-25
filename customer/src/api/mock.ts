@@ -23,6 +23,8 @@ import type {
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 import { mockInterestApi } from './interest';
+import { mockMeetingsApi } from './meetings';
+import { mockShopCheckApi } from './shopCheck';
 import { mockBusinessPartnerApi } from './v3b';
 
 /**
@@ -106,6 +108,9 @@ function otpSent(prefix: string, seq: number): OtpSent {
   return answer;
 }
 
+const notYet = (): never => {
+  throw fail(404, 'FEATURE_OFF', 'This is not available yet');
+};
 const fail = (status: number, code: string, message: string, extra: object = {}) =>
   new ApiError({ status, messages: [message], body: { statusCode: status, code, message, ...extra } });
 
@@ -987,5 +992,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     }),
     // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
     ...mockInterestApi({ wait, fail, home: (profileId) => state.homes[profileId] }),
+    ...mockMeetingsApi(notYet),
+    ...mockShopCheckApi(notYet),
   };
 }

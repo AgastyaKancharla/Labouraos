@@ -93,10 +93,10 @@ function JobSeekerFee({ profileId, home }: { profileId: string; home: { data: Jo
   // The request that is open now, whoever asked for it (the person in this app, or Laboura's team with a link).
   const token = asked.data?.due.find((d) => d.kind === 'job_seeker_fee')?.payPageToken ?? null;
   const days = status === 'paid' ? daysLine(home.data.guarantee) : null;
-  const toPay = () => nav.go('J9Verify');
+  const toPay = () => nav.go('J9Verify', { pay: '1' });
   return (
     <>
-      <FeeCard title="Registration fee" amount={amountPaise > 0 ? amountText(amountPaise) : null} {...FEE_STATE[status]}>
+      <FeeCard title="Interview fee" amount={amountPaise > 0 ? amountText(amountPaise) : null} {...FEE_STATE[status]}>
         {days ? (
           <Txt v="small" muted testID="p1-days">
             {days}
@@ -112,7 +112,7 @@ function JobSeekerFee({ profileId, home }: { profileId: string; home: { data: Jo
       {status === 'not_paid' && pay === 'on' ? (
         <>
           <Txt v="note">
-            {"First come your permission, your selfie and Laboura's terms, if they are not done yet. Then you see how to pay by UPI. It counts as paid only when our team finds the money in Laboura's bank."}
+            {"First come your permission, your selfie, your ID check and Laboura's terms, if they are not done yet. Then you see how to pay by UPI. It counts as paid only when our team finds the money in Laboura's bank."}
           </Txt>
           <Btn label="Go to the payment" size="lg" onPress={toPay} testID="p1-go" />
         </>

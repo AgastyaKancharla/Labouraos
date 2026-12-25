@@ -8,7 +8,7 @@ import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Bar, Between, Btn, C, Card, Col, Header, Hero, Li, List, Note, Pill, Row, Screen, Sec, Stat, Txt } from '../ui';
 import { WARNING_WORDS, addressOf, interviewKind, newestFirst, openOffers, salaryWords, statusOf, titleOf, useMyJourney, waitingOf, whenIst } from './journeyParts';
-import { usePaySwitch } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -57,7 +57,8 @@ export default function LiveJ7MyJobs() {
   const waitingOffers = data ? openOffers(data).length : 0;
   const hits = data ? [...data.hits].sort((a, b) => b.at.localeCompare(a.at)) : [];
   const payOn = usePaySwitch() === 'on';
-  const waiting = waitingOf(mine.home, payOn);
+  const meetings = useMeetingsOn();
+  const waiting = waitingOf(mine.home, payOn, meetings);
   // After the last warning the server stops offers: said even when there are earlier steps to show.
   const paused = mine.home?.guarantee.status === 'deactivated';
 
@@ -121,7 +122,7 @@ export default function LiveJ7MyJobs() {
               <Card gap={6} testID="j7-empty">
                 <Txt v="h2">Nothing here yet</Txt>
                 <Txt v="small" muted>
-                  {mine.running ? 'Laboura\'s team is matching you with businesses. Every step will show here.' : 'Every step of your job search will show here.'}
+                  {'Every step of your job search will show here.'}
                 </Txt>
               </Card>
             )
@@ -167,11 +168,11 @@ export default function LiveJ7MyJobs() {
             <Txt v="small" muted>
               {t2('{max} warnings pause your profile, with no refund. You have {left} left.', { max: data.counts.hitsMax, left: Math.max(0, data.counts.hitsMax - data.counts.hits) })}
             </Txt>
-            <Txt v="link" onPress={() => nav.go('X2Help')} testID="j7-warning-help">Think a warning is wrong? Ask us to check</Txt>
+            <Txt v="link" onPress={() => nav.go(hits.some((h) => !h.reversed) ? 'Q4Appeal' : 'X2Help')} testID="j7-warning-help">Think a warning is wrong? Ask us to check</Txt>
           </Card>
 
           <List>
-            <Li title="Interview offers" sub="Say yes or no to an interview" chevron onPress={() => nav.go('J5Requests')} testID="j7-offers" />
+            <Li title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j7-offers" />
             <Li title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j7-help" />
           </List>
         </>

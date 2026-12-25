@@ -78,7 +78,7 @@ export default function LiveJ3Jobs() {
           <Card gap={6} testID="j3-empty">
             <Txt v="h2">No job suits you right now</Txt>
             <Txt v="small" muted>
-              {"New jobs that suit your work, pay and area will show here. Laboura's team also finds jobs and sends interview offers."}
+              New jobs that suit your work, pay and area will show here. Tap Interested on the ones you like: it is free.
             </Txt>
           </Card>
         ) : (

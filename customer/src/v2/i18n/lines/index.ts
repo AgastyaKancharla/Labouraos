@@ -1,5 +1,6 @@
 import { BUSINESS_LINES } from './business';
 import { COMMON_LINES } from './common';
+import { INTERVIEW_LINES } from './interviews';
 import { JOB_SEEKER_LINES } from './jobSeeker';
 import { PARTNER_LINES } from './partner';
 import { PAY_LINES } from './pay';
@@ -17,6 +18,7 @@ export const LINES: readonly Line[] = [
   ...PARTNER_LINES,
   ...PAY_LINES,
   ...COMMON_LINES,
+  ...INTERVIEW_LINES,
   ...WORK_LINES,
 ];
 

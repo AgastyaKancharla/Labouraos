@@ -12,7 +12,7 @@ import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Header, Screen, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { HOME_SCREEN } from './liveScreens';
-import { usePaySwitch } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
  * "Finish your sign-up", connected: the person's own steps on Laboura's real server, in the app.
@@ -41,12 +41,18 @@ export function kindOf(raw: string | undefined): ProfileKind {
 
 const LATER: Record<ProfileKind, { title: string; body: string }> = {
   job_seeker: { title: 'Your ID check is done', body: 'Only the fee is left. Nothing is paid here. Ask for a call and our team will tell you the next step.' },
-  business: { title: 'What happens next', body: "Laboura's team checks your business. Nothing is paid here." },
+  business: { title: 'Your agreement is signed', body: 'Nothing is paid here.' },
   referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. Ask for a call and our team will tell you how to give them.' },
 };
 
 /** What follows the agreement once paying is switched on. */
-const BUSINESS_PAY_NEXT = { title: 'What happens next', body: "Laboura's team checks your business. Your first hire fee is on the next page. Nothing is paid until you pay there." };
+const BUSINESS_PAY_NEXT = { title: 'Your agreement is signed', body: 'Your first hire fee is on the next page. Nothing is paid until you pay there.' };
+
+/** Paid interviews on: what is free, and when money is asked for. */
+const FREE_TILL_MATCH = {
+  job_seeker: { title: 'You are ready', body: 'Look at jobs and tap Interested: it is free. You pay the fee only when an interview is waiting for you.' },
+  business: { title: 'Your agreement is signed', body: 'Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.' },
+} as const;
 
 /** The fee was paid already and is not matched yet (for example on a link Laboura's team sent), while paying here is off. */
 const FEE_BEING_CHECKED = { title: 'Your ID check is done', body: "Your payment is being checked: our team is looking for it in Laboura's bank. Do not pay again." };
@@ -56,7 +62,9 @@ export default function LiveJ9Verify() {
   const payOn = usePaySwitch() === 'on';
   const api = useCustomerApi();
   const client = useQueryClient();
-  const kind = kindOf(useParams().for);
+  const params = useParams();
+  const kind = kindOf(params.for);
+  const forFee = params.pay === '1';
   const mine = useMyProfile(kind);
   const profileId = mine.profile?.id ?? '';
   const purpose = PURPOSE[kind];
@@ -94,9 +102,12 @@ export default function LiveJ9Verify() {
 
   const token = link.data ? tokenFromLink(link.data.url) : null;
   const failed: unknown = mine.error ?? (link.isError ? link.error : link.data && !token ? new Error('not a link the app can open') : null);
-  const businessPay = payOn && kind === 'business';
+  // Paid interviews on: the job seeker's fee opens only from an interview that waits (`pay=1`), and a business pays after a match.
+  const meetings = useMeetingsOn();
+  const businessPay = payOn && kind === 'business' && !meetings;
+  const feeNow = payOn && (!meetings || forFee);
   const beingChecked = home.data?.kind === 'job_seeker' && home.data.payment.status === 'confirming';
-  const later = businessPay ? BUSINESS_PAY_NEXT : beingChecked ? FEE_BEING_CHECKED : LATER[kind];
+  const later = businessPay ? BUSINESS_PAY_NEXT : beingChecked ? FEE_BEING_CHECKED : meetings && kind !== 'referral_partner' ? FREE_TILL_MATCH[kind] : LATER[kind];
 
   const moneyLater: ReactNode = (
     <>
@@ -105,7 +116,7 @@ export default function LiveJ9Verify() {
         <Txt v="small" muted>{later.body}</Txt>
       </Card>
       {businessPay ? <Btn label="See my first hire fee" onPress={() => nav.go('P1Pay', { for: 'business' })} testID="j9-first-hire" /> : null}
-      {kind === 'business' ? null : <AskForCall profileId={profileId} topic={kind === 'job_seeker' ? 'payment' : 'registration'} testID="j9-call" />}
+      {kind === 'business' || (meetings && kind === 'job_seeker') ? null : <AskForCall profileId={profileId} topic={kind === 'job_seeker' ? 'payment' : 'registration'} testID="j9-call" />}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
     </>
   );
@@ -118,7 +129,7 @@ export default function LiveJ9Verify() {
   else {
     // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
     // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.
-    const flow = { token, browserBusy: false, onFinished: finish, moneyLater: payOn && kind === 'job_seeker' ? undefined : moneyLater };
+    const flow = { token, browserBusy: false, onFinished: finish, moneyLater: feeNow && kind === 'job_seeker' ? undefined : moneyLater };
     body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} /> : kind === 'business' ? <AgreementSteps {...flow} /> : <PartnerSteps {...flow} />;
   }
 
@@ -128,7 +139,7 @@ export default function LiveJ9Verify() {
       header={
         <Header
           back
-          title={TITLE[kind]}
+          title={kind === 'business' && meetings ? 'Business agreement' : kind === 'job_seeker' && meetings ? 'Photo and ID check' : TITLE[kind]}
           right={
             <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
               Need help?

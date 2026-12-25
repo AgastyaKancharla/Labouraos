@@ -39,6 +39,8 @@ export const LIVE_SCREENS: ReadonlySet<V2Route> = new Set<V2Route>([
   'Q1Payment',
   'P1Pay',
   'J2fSalaryNudge',
+  'Q3InterviewIssues',
+  'Q4Appeal',
 ]);
 
 /** Open to a person who is not signed in. Everything else needs a sign-in. */

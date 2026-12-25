@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { isV2Connected } from '../connected';
+import LiveQ4Appeal from '../live/LiveQ4Appeal';
 import { Btn, C, Card, Chip, Header, Input, Row, Screen, Step, Txt, soon } from '../ui';
 
 const WHY = ['The shop was closed', 'I told Laboura before', 'The business cancelled', 'I was ill or had an emergency'] as const;
@@ -7,7 +9,7 @@ const I_MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0
 const I_CAMERA = 'M4 8h3l2-3h6l2 3h3v12H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
 
 /** Design artboard Q4Appeal: appeal a warning (the form, then the "sent" timeline). */
-export default function Q4Appeal() {
+function SampleQ4Appeal() {
   const [w, setW] = useState<string>('The shop was closed');
   const [sent, setSent] = useState(false);
   const [more, setMore] = useState('I went at 10:50. The shop was closed. I waited 30 minutes.');
@@ -44,4 +46,9 @@ export default function Q4Appeal() {
       )}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function Q4Appeal() {
+  return isV2Connected() ? <LiveQ4Appeal /> : <SampleQ4Appeal />;
 }

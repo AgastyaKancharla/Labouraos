@@ -3,8 +3,8 @@
  * Laboura works, in English, Hindi and Kannada first). To add a language, add its code to `FilmLang`, its name to
  * `filmLang`, and one line per scene below: nothing else changes.
  *
- * The film says only what the app does today: joining is free, pay once before meeting anyone, "Interested" and the
- * team fixing the interview, 3 jobs or 3 people, money back or 3 more one time, and the government ID check.
+ * The film says only what the app does today: joining and "Interested" are free, the fee comes when an interview waits, the
+ * interview the business fixes, one fee for up to 3 interviews with its refund, and the government ID check.
  *
  * Hindi and Kannada were written with the English, not by a native speaker: someone who reads each should check it
  * before real customers see it.
@@ -37,45 +37,45 @@ export const FILM_SCENES: readonly FilmScene[] = [
     art: 'look',
     title: { en: 'Free to join', hi: 'जुड़ना मुफ़्त है', kn: 'ಸೇರುವುದು ಉಚಿತ' },
     line: {
-      en: 'Joining is free. Look at jobs or workers near you before you pay anything.',
-      hi: 'जुड़ना मुफ़्त है। पैसे देने से पहले अपने आस-पास की नौकरियाँ या कामगार देखें।',
-      kn: 'ಸೇರುವುದು ಉಚಿತ. ಹಣ ಕೊಡುವ ಮೊದಲು ನಿಮ್ಮ ಹತ್ತಿರದ ಕೆಲಸಗಳು ಅಥವಾ ಕೆಲಸಗಾರರನ್ನು ನೋಡಿ.',
-    },
-  },
-  {
-    art: 'check',
-    title: { en: 'Everyone is checked', hi: 'सबकी जाँच होती है', kn: 'ಎಲ್ಲರ ಪರಿಶೀಲನೆ' },
-    line: {
-      en: 'Every worker’s government ID is checked with a live selfie. Businesses are checked too.',
-      hi: 'हर कामगार की सरकारी ID लाइव सेल्फ़ी के साथ जाँची जाती है। दुकानों की भी जाँच होती है।',
-      kn: 'ಪ್ರತಿ ಕೆಲಸಗಾರರ ಸರ್ಕಾರಿ ID ಯನ್ನು ಲೈವ್ ಸೆಲ್ಫಿ ಜೊತೆ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸುತ್ತೇವೆ.',
-    },
-  },
-  {
-    art: 'pay',
-    title: { en: 'Pay once', hi: 'एक ही बार भुगतान', kn: 'ಒಂದೇ ಬಾರಿ ಪಾವತಿ' },
-    line: {
-      en: 'Pay once, when you are ready. Job seekers: ₹499, GST included. Businesses: ₹499 + GST, or 15% of one month’s salary + GST.',
-      hi: 'जब आप तैयार हों, तब एक बार भुगतान करें। नौकरी चाहने वालों के लिए ₹499, GST सहित। बिज़नेस के लिए ₹499 + GST, या एक महीने के वेतन का 15% + GST।',
-      kn: 'ನೀವು ಸಿದ್ಧರಾದಾಗ ಒಂದೇ ಬಾರಿ ಪಾವತಿಸಿ. ಕೆಲಸ ಹುಡುಕುವವರಿಗೆ ₹499, GST ಸೇರಿ. ವ್ಯಾಪಾರಗಳಿಗೆ ₹499 + GST, ಅಥವಾ ಒಂದು ತಿಂಗಳ ಸಂಬಳದ 15% + GST.',
+      en: 'Joining is free. Looking at jobs or people near you is free too.',
+      hi: 'जुड़ना मुफ़्त है। आस-पास की नौकरियाँ या लोग देखना भी मुफ़्त है।',
+      kn: 'ಸೇರುವುದು ಉಚಿತ. ನಿಮ್ಮ ಹತ್ತಿರದ ಕೆಲಸಗಳು ಅಥವಾ ಜನರನ್ನು ನೋಡುವುದೂ ಉಚಿತ.',
     },
   },
   {
     art: 'interested',
     title: { en: 'Tap “Interested”', hi: '“Interested” दबाएँ', kn: '“Interested” ಒತ್ತಿ' },
     line: {
-      en: 'Tap “Interested”. When both sides say yes, Laboura’s team calls you both and fixes the interview.',
-      hi: '“Interested” दबाएँ। जब दोनों तरफ़ से हाँ हो, तो Laboura की टीम दोनों को कॉल करके इंटरव्यू तय करती है।',
-      kn: '“Interested” ಒತ್ತಿ. ಎರಡೂ ಕಡೆಯವರು ಹೌದು ಎಂದಾಗ, Laboura ತಂಡ ಇಬ್ಬರಿಗೂ ಕರೆ ಮಾಡಿ ಸಂದರ್ಶನ ನಿಗದಿ ಮಾಡುತ್ತದೆ.',
+      en: 'Tap “Interested”: it is free. When both sides say yes, the business picks the interview times.',
+      hi: '“Interested” दबाएँ: यह मुफ़्त है। जब दोनों तरफ़ से हाँ हो, तो बिज़नेस इंटरव्यू के समय चुनता है।',
+      kn: '“Interested” ಒತ್ತಿ: ಇದು ಉಚಿತ. ಎರಡೂ ಕಡೆಯವರು ಹೌದು ಎಂದಾಗ, ಬಿಸಿನೆಸ್ ಇಂಟರ್ವ್ಯೂ ಸಮಯ ಆರಿಸುತ್ತದೆ.',
+    },
+  },
+  {
+    art: 'check',
+    title: { en: 'Everyone is checked', hi: 'सबकी जाँच होती है', kn: 'ಎಲ್ಲರ ಪರಿಶೀಲನೆ' },
+    line: {
+      en: 'A worker’s government ID is checked before an interview is fixed. The shop is checked before it pays.',
+      hi: 'इंटरव्यू तय होने से पहले कामगार की सरकारी ID जाँची जाती है। पैसे देने से पहले दुकान की जाँच होती है।',
+      kn: 'ಇಂಟರ್ವ್ಯೂ ನಿಗದಿಯಾಗುವ ಮೊದಲು ಕೆಲಸಗಾರರ ಸರ್ಕಾರಿ ID ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ಪಾವತಿಸುವ ಮೊದಲು ಅಂಗಡಿಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತೇವೆ.',
+    },
+  },
+  {
+    art: 'pay',
+    title: { en: 'Pay only for an interview', hi: 'पैसे सिर्फ़ इंटरव्यू के', kn: 'ಇಂಟರ್ವ್ಯೂಗೆ ಮಾತ್ರ ಪಾವತಿ' },
+    line: {
+      en: 'The business pays first: ₹499 + GST for one interview, or 15% of one month’s salary + GST with replacement. Then the job seeker pays ₹499, GST included.',
+      hi: 'पहले बिज़नेस देता है: एक इंटरव्यू के लिए ₹499 + GST, या रिप्लेसमेंट के साथ एक महीने के वेतन का 15% + GST। फिर नौकरी चाहने वाला ₹499 देता है, GST सहित।',
+      kn: 'ಮೊದಲು ಬಿಸಿನೆಸ್ ಪಾವತಿಸುತ್ತದೆ: ಒಂದು ಇಂಟರ್ವ್ಯೂಗೆ ₹499 + GST, ಅಥವಾ ಬದಲಿ ಜೊತೆಗೆ ಒಂದು ತಿಂಗಳ ಸಂಬಳದ 15% + GST. ನಂತರ ಕೆಲಸ ಹುಡುಕುವವರು GST ಸೇರಿ ₹499 ಪಾವತಿಸುತ್ತಾರೆ.',
     },
   },
   {
     art: 'promise',
     title: { en: 'Our promise', hi: 'हमारा वादा', kn: 'ನಮ್ಮ ಭರವಸೆ' },
     line: {
-      en: 'You get 3 jobs or 3 people. If they don’t work out and it isn’t your fault, choose your money back or 3 more, one time.',
-      hi: 'आपको 3 नौकरियाँ या 3 लोग मिलते हैं। अगर बात न बने और गलती आपकी न हो, तो पैसे वापस लें या 3 और चुनें, एक बार।',
-      kn: 'ನಿಮಗೆ 3 ಕೆಲಸಗಳು ಅಥವಾ 3 ಜನ ಸಿಗುತ್ತಾರೆ. ಸರಿ ಹೋಗದಿದ್ದರೆ ಮತ್ತು ತಪ್ಪು ನಿಮ್ಮದಲ್ಲದಿದ್ದರೆ, ಹಣ ವಾಪಸ್ ಅಥವಾ ಇನ್ನೂ 3 ಆಯ್ಕೆ ಮಾಡಿ, ಒಂದು ಬಾರಿ.',
+      en: 'A job seeker’s ₹499 covers up to 3 interviews. If you go to them and nobody selects you in a month, it comes back.',
+      hi: 'नौकरी चाहने वाले के ₹499 में 3 इंटरव्यू तक शामिल हैं। अगर आप उनमें जाते हैं और एक महीने में कोई नहीं चुनता, तो पैसे वापस मिलते हैं।',
+      kn: 'ಕೆಲಸ ಹುಡುಕುವವರ ₹499 ರಲ್ಲಿ 3 ಇಂಟರ್ವ್ಯೂಗಳವರೆಗೆ ಸೇರಿವೆ. ನೀವು ಅವುಗಳಿಗೆ ಹೋಗಿ ಒಂದು ತಿಂಗಳಲ್ಲಿ ಯಾರೂ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ, ಹಣ ವಾಪಸ್ ಬರುತ್ತದೆ.',
     },
   },
 ];

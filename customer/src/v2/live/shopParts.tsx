@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'react';
+import * as Crypto from 'expo-crypto';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { isApiError } from '@/api/errors';
+import { shopCheckKey, type ShopCheck, type ShopPlace, type ShopPlaceChoice } from '@/api/shopCheck';
+import { readPin } from '@/device/location';
+import { useI18n } from '@/i18n';
+import { LiveCapture } from '@/verify/LiveCapture';
+import type { PhotoFile } from '@/verify/types';
+import { asTyped, t2 } from '../i18n';
+import { formatShiftTime } from '../i18n/format';
+import { useNav } from '../nav';
+import { Btn, Card, Col, Input, Li, List, Note, NOTE_FG, Txt } from '../ui';
+import { ErrorBody, LoadingBody } from './accountParts';
+import { plainError } from './jobSeekerForm';
+import { useMeetingsOn } from './payParts';
+
+/**
+ * The shop check (contract §27; the owner's decision of 26 Dec 2026): at the first job the owner picks his shop on Google Maps
+ * and takes one live photo there. The server passes it by itself; only what it cannot pass is a call from Laboura. It never
+ * stops the business from posting, looking or tapping Interested, only from paying for its first interview.
+ */
+
+export function useShopCheck(profileId: string) {
+  const api = useCustomerApi();
+  const on = useMeetingsOn();
+  const check = useQuery({ queryKey: shopCheckKey(profileId), queryFn: () => api.shopCheck(profileId), enabled: on && profileId !== '', refetchOnMount: 'always', retry: false });
+  return { on, check, data: on ? (check.data ?? null) : null };
+}
+
+/** "We call Monday to Saturday, 9:00 AM to 7:00 PM": the office's hours, and no promise of a day. */
+export function callHours(c: ShopCheck): string {
+  return t2('We call Monday to Saturday, {from} to {to}.', { from: formatShiftTime(c.calls.from), to: formatShiftTime(c.calls.to) });
+}
+
+/** On the business home: the step is due, or Laboura calls. Nothing at any other time. */
+export function ShopNews({ profileId }: { profileId: string }) {
+  const nav = useNav();
+  const { data } = useShopCheck(profileId);
+  if (!data) return null;
+  if (data.state === 'failed') {
+    return (
+      <Card variant="focus" tone="due" gap={6} testID="b2-shop-failed">
+        <Txt v="h2">We could not confirm your shop</Txt>
+        <Txt v="small" muted>Your vacancies are not shown now. Talk to Laboura in Help.</Txt>
+        <Btn label="Open Help" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('X2Help')} testID="b2-shop-help" />
+      </Card>
+    );
+  }
+  if (data.state !== 'photo' || !data.asked || !data.canDo) return null;
+  return (
+    <Card variant="flat" gap={6} testID="b2-shop">
+      <Txt v="h2">Show us your shop</Txt>
+      <Txt v="small" muted>One photo at your shop. It takes a minute, and you need it before you fix your first interview.</Txt>
+      <Btn label="Show my shop" size="sm" variant="line" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { shop: '1' })} testID="b2-shop-go" />
+    </Card>
+  );
+}
+
+const WHY = {
+  too_far: 'The photo was not taken near the place you picked. Stand at your shop and take it again.',
+  no_location: "Your phone did not give its location. Switch location on, stand at your shop and take the photo again.",
+  no_place: null,
+  same_shop: null,
+} as const;
+
+/** What is asked now, wherever the shop check stands. */
+export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDone?: () => void }) {
+  const nav = useNav();
+  const { check, data } = useShopCheck(profileId);
+  if (!data) return check.isError ? <ErrorBody error={check.error} onRetry={() => void check.refetch()} /> : <LoadingBody />;
+  if (data.state === 'done') {
+    return (
+      <>
+        <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="shop-done">Your shop is confirmed. You can fix interviews.</Txt></Note>
+        {onDone ? <Btn label="Continue" onPress={onDone} testID="shop-continue" /> : null}
+      </>
+    );
+  }
+  if (data.state === 'failed' || data.state === 'blocked') {
+    return (
+      <>
+        <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-stopped">This cannot be done here now. Talk to Laboura in Help.</Txt></Note>
+        <Btn label="Open Help" variant="line" onPress={() => nav.go('X2Help')} testID="shop-help" />
+      </>
+    );
+  }
+  if (!data.canDo) return <Note tone="info">Only the owner of the business can do this.</Note>;
+  if (data.state === 'call') {
+    return (
+      <Card variant="focus" gap={8} testID="shop-call">
+        <Txt v="h2">Laboura will call you about your shop</Txt>
+        <Txt v="small">{callHours(data)}</Txt>
+        <Txt v="small" muted>You can keep looking at people and tapping Interested. You pay for your first interview after this call.</Txt>
+      </Card>
+    );
+  }
+  return <ShopPhoto profileId={profileId} data={data} />;
+}
+
+function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) {
+  const api = useCustomerApi();
+  const client = useQueryClient();
+  const { t } = useI18n();
+  const [place, setPlace] = useState<ShopPlace | null>(null);
+  const [placeName, setPlaceName] = useState('');
+  const save = (next: ShopCheck) => {
+    client.setQueryData(shopCheckKey(profileId), next);
+    void client.invalidateQueries({ queryKey: ['meeting-plans', profileId] });
+  };
+  const send = useMutation({
+    mutationFn: async (photo: PhotoFile) => {
+      const pin = await readPin();
+      const where = pin.status === 'ok'
+        ? { latitude: pin.pin.latitude, longitude: pin.pin.longitude, ...(pin.pin.accuracyM !== null ? { accuracyMeters: pin.pin.accuracyM } : {}) }
+        : { locationStatus: pin.status === 'denied' ? ('refused' as const) : ('unavailable' as const) };
+      return api.sendShopCheck(profileId, photo, where, place!);
+    },
+    onSuccess: save,
+  });
+  const call = useMutation({ mutationFn: () => api.askShopCall(profileId), onSuccess: save });
+  const why = data.reason ? WHY[data.reason] : null;
+  const problem = send.error ?? call.error;
+  const badPlace = isApiError(send.error) && send.error.code === 'VALIDATION_FAILED';
+  return (
+    <Col gap={14}>
+      {why ? <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-why">{why}</Txt></Note> : null}
+      <Txt v="lbl">1. Find your shop on Google Maps</Txt>
+      {place ? (
+        <List>
+          <Li title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
+        </List>
+      ) : (
+        <PlacePicker profileId={profileId} search={data.placeSearch} onPick={(next, name) => { setPlace(next); setPlaceName(name); }} />
+      )}
+      {place ? (
+        <>
+          <Txt v="lbl">2. Take a photo of the front of your shop</Txt>
+          <Txt v="note">Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see that the photo was taken at your shop. Your location is not followed.</Txt>
+          <LiveCapture kind="card" tips={t('owner.shopTips')} takeLabel={t('owner.take')} savingLabel={t('owner.saving')} onCapture={async (photo) => { await send.mutateAsync(photo).catch(() => undefined); return 'retry'; }} testID="shop-photo" />
+        </>
+      ) : null}
+      {problem ? (
+        <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-problem">{badPlace ? 'This link did not open a shop on Google Maps. Pick your shop again.' : plainError(t, problem)}</Txt></Note>
+      ) : null}
+      <Btn label={call.isPending ? 'Sending…' : 'My shop is not on Google Maps'} variant="ghost" disabled={call.isPending || send.isPending} onPress={() => call.mutate()} testID="shop-no-place" />
+      <Txt v="tiny" muted center>For a home, a new shop, or if you want us to call you instead.</Txt>
+    </Col>
+  );
+}
+
+const TYPE_PAUSE_MS = 400;
+
+function PlacePicker({ profileId, search, onPick }: { profileId: string; search: boolean; onPick: (place: ShopPlace, name: string) => void }) {
+  const api = useCustomerApi();
+  const [session] = useState(() => Crypto.randomUUID());
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ShopPlaceChoice[]>([]);
+  const [asked, setAsked] = useState('');
+  const [broken, setBroken] = useState(false);
+  const [byLink, setByLink] = useState(!search);
+  const [link, setLink] = useState('');
+  const typed = text.trim();
+
+  useEffect(() => {
+    if (byLink || typed.length < 3) return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      api.shopPlaces(profileId, typed, session).then(
+        (rows) => {
+          if (gone) return;
+          setBroken(rows === null);
+          if (rows === null) setByLink(true);
+          setFound(rows ?? []);
+          setAsked(typed);
+        },
+        () => { if (!gone) { setBroken(true); setByLink(true); } },
+      );
+    }, TYPE_PAUSE_MS);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [api, profileId, typed, session, byLink]);
+
+  if (byLink) {
+    const ready = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\/\S+$/i.test(link.trim());
+    return (
+      <Col gap={10}>
+        {broken ? <Note tone="info">The search is not working now. Use the link of your shop instead.</Note> : null}
+        <Txt v="note">Open your shop in Google Maps, tap Share, copy the link and paste it here.</Txt>
+        <Input label="Google Maps link" value={link} onChangeText={setLink} testID="shop-link" />
+        {link.trim() && !ready ? <Txt v="note">The link starts with https://maps.app.goo.gl</Txt> : null}
+        <Btn label="Use this link" disabled={!ready} onPress={() => onPick({ mapsLink: link.trim() }, '')} testID="shop-link-use" />
+      </Col>
+    );
+  }
+  const rows = typed.length >= 3 ? found : [];
+  return (
+    <Col gap={10}>
+      <Input label="Type the name of your shop" value={text} onChangeText={setText} testID="shop-search" />
+      {rows.length > 0 ? (
+        <List>
+          {rows.map((r, i) => (
+            <Li key={r.placeId} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
+          ))}
+        </List>
+      ) : null}
+      {typed.length >= 3 && asked === typed && rows.length === 0 ? <Txt v="note" testID="shop-none">No shop with this name. Add the area, like Jayanagar.</Txt> : null}
+      <Btn label="Paste a Google Maps link instead" variant="ghost" size="sm" onPress={() => setByLink(true)} testID="shop-by-link" />
+    </Col>
+  );
+}

@@ -5,7 +5,6 @@ export const PAY_LINES: readonly Line[] = [
   ['Not paid yet', 'अभी पेमेंट नहीं हुआ', 'ಇನ್ನೂ ಪಾವತಿಯಾಗಿಲ್ಲ'],
   ['Paid', 'पेमेंट हो गया', 'ಪಾವತಿ ಆಗಿದೆ'],
   ['Your {n} days end on {date}.', 'आपके {n} दिन {date} को खत्म होते हैं।', 'ನಿಮ್ಮ {n} ದಿನಗಳು {date} ರಂದು ಮುಗಿಯುತ್ತವೆ.'],
-  ['Registration fee', 'रजिस्ट्रेशन फीस', 'ನೋಂದಣಿ ಶುಲ್ಕ'],
   ['Check again', 'फिर से देखें', 'ಮತ್ತೆ ನೋಡಿ'],
   ['Go to the payment', 'पेमेंट पर जाएं', 'ಪಾವತಿಗೆ ಹೋಗಿ'],
   ['{amount} + {percent}% GST', '{amount} + {percent}% GST', '{amount} + {percent}% GST'],

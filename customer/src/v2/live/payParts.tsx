@@ -35,6 +35,13 @@ export function usePaySwitch(): PaySwitch {
   return connected && config.isLoading ? 'loading' : 'off';
 }
 
+/** GET /config `appInterviews`: off or missing on an older server. */
+export function useMeetingsOn(): boolean {
+  const api = useCustomerApi();
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  return config.data?.appInterviews === true;
+}
+
 /** 409 PAYMENTS_OFF: the switch went off meanwhile. Nothing was asked and nothing was charged. */
 export function isPaymentsOff(err: unknown): boolean {
   return isApiError(err) && err.code === 'PAYMENTS_OFF';

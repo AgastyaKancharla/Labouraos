@@ -6,8 +6,9 @@ import { asTyped, t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Chip, Col, DL, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { businessOf, interviewKind, leftWords, noBody, openOffers, replyError, salaryWords, upcomingInterviews, useMyJourney, useOfferAnswer, waitingOf, warningBody, whenIst } from './journeyParts';
-import { usePaySwitch } from './payParts';
-import { plainError } from './jobSeekerForm';
+import { Matches, useMatches } from './matchParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
+import { plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
  * "Interview offers", connected (the remade J5Requests on Laboura's real server): the interview offers
@@ -100,17 +101,22 @@ export default function LiveJ5Requests() {
   const nav = useNav();
   const { t } = useI18n();
   const mine = useMyJourney();
+  const me = useMyJobSeeker();
   const now = useNow();
   const [said, setSaid] = useState<Answer | 'gone' | null>(null);
 
   const data = mine.data;
   const offers = data ? openOffers(data) : [];
-  const booked = data ? upcomingInterviews(data, now) : [];
+  const matches = useMatches(mine.profileId);
+  // An interview fixed from a match has its own card above: it is not listed twice.
+  const fixed = new Set(matches.matches.flatMap((m) => m.meeting?.startsAt ? [Date.parse(m.meeting.startsAt)] : []));
+  const booked = data ? upcomingInterviews(data, now).filter((e) => !e.startsAt || !fixed.has(Date.parse(e.startsAt))) : [];
   const payOn = usePaySwitch() === 'on';
-  const waiting = waitingOf(mine.home, payOn);
+  const meetings = useMeetingsOn();
+  const waiting = waitingOf(mine.home, payOn, meetings);
 
   return (
-    <Screen testID="j5-requests" header={<Header title="Interview offers" sub="Say yes or no to an interview" />} tabs={<Tabs kind="js" active="interviews" plain />}>
+    <Screen testID="j5-requests" header={<Header title="Interviews" sub="Your matches and interviews" />} tabs={<Tabs kind="js" active="interviews" plain />}>
       {mine.loading ? <Txt v="note" testID="j5-loading">Loading…</Txt> : null}
 
       {mine.error !== null ? (
@@ -126,21 +132,23 @@ export default function LiveJ5Requests() {
           {said === 'no' ? <Note tone="info">You said no to this offer. Laboura has your answer.</Note> : null}
           {said === 'gone' ? <Note tone="warn">That offer is no longer waiting for an answer. Your answer was not saved.</Note> : null}
 
+          <Matches side="job_seeker" profile={me.profile} now={now} />
+
           {offers.map((e) => (
             <OfferCard key={e.id} profileId={mine.profileId} e={e} now={now} home={mine.home} onDone={setSaid} onGone={() => setSaid('gone')} />
           ))}
 
-          {offers.length === 0 && mine.homeSettled ? (
-            waiting ? (
+          {offers.length === 0 && matches.matches.length === 0 && mine.homeSettled ? (
+            waiting && !matches.on ? (
               <Card variant="focus" gap={6} testID="j5-waiting">
                 <Txt v="h2">{waiting.title}</Txt>
                 <Txt v="small" muted>{waiting.body}</Txt>
               </Card>
             ) : (
               <Card gap={6} testID="j5-empty">
-                <Txt v="h2">No offer is waiting for your answer</Txt>
+                <Txt v="h2">{matches.on ? 'No interview yet' : 'No offer is waiting for your answer'}</Txt>
                 <Txt v="small" muted>
-                  {mine.running ? 'Laboura\'s team is matching you with businesses. A new interview offer will show here.' : 'A new interview offer will show here.'}
+                  {matches.on ? 'Say Interested in jobs you like. When the business says yes too, the next step shows here.' : 'A new interview offer will show here.'}
                 </Txt>
               </Card>
             )

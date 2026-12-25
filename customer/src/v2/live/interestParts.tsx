@@ -18,8 +18,8 @@ import { plainError } from './jobSeekerForm';
  * What the connected Jobs, Job, People and Person screens share: is the feature on, the lists from
  * Laboura's server, "Interested" and taking it back, and plain words for all of it.
  *
- * Both sides only say Interested here. Laboura's team calls both and fixes the interview: the app never
- * books, never shows a phone number and never takes a payment. The business is not named to a job
+ * Both sides only say Interested here, for free. What follows (times, the fees, the fixed interview) is in matchParts.tsx:
+ * these screens never book, never show a phone number and never take a payment. The business is not named to a job
  * seeker before the interview is fixed, and a person shows with the first name only.
  */
 
@@ -232,7 +232,7 @@ export function interestProblem(t: T, err: unknown, side: Side): string {
     case 'NO_LONGER_SUITABLE':
       return gone;
     case 'ALREADY_BOTH':
-      return "You both said yes already, so it cannot be taken back here. Laboura's team will call you. If you changed your mind, tell them or open Help.";
+      return "You both said yes already, so it cannot be taken back here. If you changed your mind, say no under Interviews or Hiring.";
     case 'PROFILE_NOT_FOUND':
       return 'We could not find your profile. Talk to Laboura in Help.';
     case 'VACANCY_NOT_FOUND':
@@ -317,14 +317,14 @@ export function InterestPill({ interest }: { interest: Interest }) {
 
 const STATE_WORDS: Record<Side, Record<Exclude<Interest, 'none'>, { title: string; body: string }>> = {
   job_seeker: {
-    you: { title: 'You said you are interested', body: "We told the business. If they also say yes, Laboura's team calls you to fix the interview." },
-    other_side: { title: 'This business is interested in you', body: "If you are interested too, Laboura's team will call you to fix the interview." },
-    both: { title: 'Both said yes', body: "Laboura's team will call you to fix the interview." },
+    you: { title: 'You said you are interested', body: 'We told the business. If they also say yes, the next step shows under Interviews.' },
+    other_side: { title: 'This business is interested in you', body: 'Tap Interested if you like this job. It is free.' },
+    both: { title: 'Both said yes', body: 'The next step shows under Interviews. You pay nothing now.' },
   },
   business: {
-    you: { title: 'You said you are interested', body: "We told this person. If they also say yes, Laboura's team calls you to fix the interview." },
-    other_side: { title: 'This person is interested in your vacancy', body: "If you are interested too, Laboura's team will call you to fix the interview." },
-    both: { title: 'Both said yes', body: "Laboura's team will call you to fix the interview." },
+    you: { title: 'You said you are interested', body: 'We told this person. If they also say yes, the next step shows under Hiring.' },
+    other_side: { title: 'This person is interested in your vacancy', body: 'Tap Interested if you want to meet this person. It is free.' },
+    both: { title: 'Both said yes', body: 'Pick the interview time under Hiring.' },
   },
 };
 
@@ -380,12 +380,12 @@ export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
       <Card variant="focus" gap={6} testID={testID}>
         <Txt v="h2">{seeker ? 'No jobs to look through yet' : 'No people to look through yet'}</Txt>
         <Txt v="small" muted>
-          {seeker ? "Laboura's team looks for jobs that suit you. When a business wants to meet you, the offer shows under Interviews." : "Laboura's team finds people who suit your vacancies. The people they show you, and your interviews, are under Hiring."}
+          {seeker ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.' : 'People who suit your vacancies will show here. Your interviews are under Hiring.'}
         </Txt>
       </Card>
       <List>
         {seeker ? (
-          <Li title="Interview offers" sub="Say yes or no to an interview" chevron onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} />
+          <Li title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} />
         ) : (
           <Li title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />
         )}
@@ -415,7 +415,7 @@ const JOBS_WAITING_WORDS: Record<JobsWaiting, WaitingWords> = {
 
 const PEOPLE_WAITING_WORDS: Record<PeopleWaiting, WaitingWords> = {
   not_confirmed: { title: 'This vacancy is not confirmed yet', body: 'People show here once the vacancy is confirmed and checked. Open the vacancy to see where it stands.', button: 'Open this vacancy', to: 'Q6Vacancy' },
-  not_approved: { title: 'Laboura has not approved your business yet', body: 'People show here after that. See what is left under Set up and vacancies.', button: 'Set up and vacancies', to: 'B8Setup' },
+  not_approved: { title: 'People are not showing for this vacancy right now', body: 'See what is left under Set up and vacancies, or talk to Laboura in Help.', button: 'Set up and vacancies', to: 'B8Setup' },
   fee_due: { title: 'A fee is due first', body: 'People show here after the fee for your first hire is paid.', ...TALK },
   paused: { title: 'People are not showing for your business right now', body: 'Your business is on hold. Talk to Laboura to know why and what to do next.', ...TALK },
   full: { title: 'This vacancy is full', body: 'It has the people it needs for now, so no more people show here.', button: 'Go to Hiring', to: 'B5Hiring' },

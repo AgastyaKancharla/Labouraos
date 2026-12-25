@@ -133,7 +133,7 @@ export default function LiveB3People() {
         <Card gap={6} testID="b3-empty">
           <Txt v="h2">No one suits this vacancy right now</Txt>
           <Txt v="small" muted>
-            {"People who suit it will show here. Laboura's team also looks for them and fixes the interviews with you."}
+            People who suit it will show here. Tap Interested on the ones you like: it is free.
           </Txt>
         </Card>
       ) : (

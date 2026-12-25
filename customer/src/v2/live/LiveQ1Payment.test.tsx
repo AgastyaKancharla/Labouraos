@@ -41,7 +41,7 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     );
     const row = await screen.findByTestId('q1-paid-pay-1');
     expect(api.payments).toHaveBeenCalledWith('p-js');
-    expect(row).toHaveTextContent(/Registration fee.*1 Dec 2026 · UPI · ref\. ending 4821.*₹499/);
+    expect(row).toHaveTextContent(/Interview fee.*1 Dec 2026 · UPI · ref\. ending 4821.*₹499/);
     expect(screen.getByTestId('q1-refund-rf-1')).toHaveTextContent(/₹499.*Expected by 20 Dec 2026.*Being sent/);
     expect(screen.getByTestId('q1-payout')).toHaveTextContent(/UPI · ra•••@okaxis/);
     for (const sample of [/LABOURA PRIVATE LIMITED/, /LB-R-2612/, /3,540/, /588/, /Waiting for your bank/]) expect(screen.queryByText(sample)).toBeNull();

@@ -85,7 +85,7 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
   it('job seeker: the server\'s amount and state, "not switched on", a real call back, Help, and no way to pay', async () => {
     const api = jsApi(jsHome({ payment: { status: 'not_paid', amountPaise: 59_900 } }));
     await draw(jsProfile, api);
-    expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Registration fee.*Not paid yet.*₹599/);
+    expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Interview fee.*Not paid yet.*₹599/);
     expect(screen.getByTestId('p1-pay-off')).toHaveTextContent('Nothing is paid in the app right now, and nothing is charged.');
     await fireEvent.press(screen.getByTestId('p1-call'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'payment', when: 'now', from: null, to: null, note: null }));

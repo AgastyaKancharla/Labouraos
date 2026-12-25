@@ -11,7 +11,7 @@ import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Col, DL, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
 import { addressOf, businessOf, directionsUrl, interviewKind, leftWords, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
-import { usePaySwitch } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -92,7 +92,8 @@ export default function LiveJ6Interview() {
   const directions = e ? directionsUrl(e) : null;
   const left = e ? leftWords(e.startsAt, now) : null;
   const payOn = usePaySwitch() === 'on';
-  const waiting = waitingOf(mine.home, payOn);
+  const meetings = useMeetingsOn();
+  const waiting = waitingOf(mine.home, payOn, meetings);
 
   return (
     <Screen testID="j6-interview" header={<Header back kicker="Interview" title={business ?? e?.trade ?? 'Your interview'} />}>
@@ -111,7 +112,7 @@ export default function LiveJ6Interview() {
             <Txt v="h2">{wanted ? 'This interview is not in your booked interviews now' : 'No interview is booked right now'}</Txt>
             <Txt v="small" muted>{wanted ? 'My jobs shows what happened to it.' : (waiting?.body ?? 'When you say yes to an interview offer, the interview shows here.')}</Txt>
           </Card>
-          <Btn label="See interview offers" onPress={() => nav.go('J5Requests')} testID="j6-offers" />
+          <Btn label="See my interviews" onPress={() => nav.go('J5Requests')} testID="j6-offers" />
           <Btn label="My jobs" variant="line" onPress={() => nav.go('J7MyJobs')} testID="j6-my-jobs" />
         </>
       ) : null}
@@ -154,6 +155,7 @@ export default function LiveJ6Interview() {
 
           <Txt v="tiny" muted center>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
 
+          <Btn label="I have a problem" variant="line" d={ic.warn} onPress={() => nav.go('Q3InterviewIssues')} testID="j6-problem" />
           <Btn label="Talk to Laboura" variant="line" d={ic.phone} onPress={() => nav.go('X2Help')} testID="j6-help" />
         </>
       ) : null}

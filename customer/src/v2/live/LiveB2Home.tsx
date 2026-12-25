@@ -7,6 +7,9 @@ import { useNav } from '../nav';
 import { Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
 import { useJobsAndPeople } from './interestParts';
+import { MatchNews } from './matchParts';
+import { useMeetingsOn } from './payParts';
+import { ShopNews } from './shopParts';
 
 /**
  * The business home, connected to Laboura's server (GET /me/profiles/:id/home): the normal home with its tabs, from
@@ -28,10 +31,10 @@ export function businessStatus(home: BusinessHome): HomeStatus {
   const tracker = home.tracker;
   if (tracker.approval === 'paused') return { tone: 'amber', pill: 'Paused', title: 'Your business is paused', next: 'Talk to Laboura to start again.' };
   if (tracker.approval === 'approved') {
-    return { tone: 'green', pill: 'Checked', title: 'Your business is checked', next: "Add your vacancies below. Laboura's team picks people who fit and fixes the interviews with you." };
+    return { tone: 'green', pill: 'Checked', title: 'Your business is checked', next: 'Add your vacancies below. People who fit show under People.' };
   }
   if (tracker.visit === 'booked') return { tone: 'blue', pill: 'Visit booked', title: 'A Laboura visit to your shop is booked', next: 'After the visit, Laboura checks your business.' };
-  if (tracker.agreement === 'signed') return { tone: 'blue', pill: 'Being checked', title: 'Laboura is checking your business', next: "The agreement is signed. The check is with Laboura's team." };
+  if (tracker.agreement === 'signed') return { tone: 'blue', pill: 'Signed', title: 'Your agreement is signed', next: 'Laboura calls you if anything else is needed.' };
   return {
     tone: 'amber',
     pill: 'Not checked yet',
@@ -45,6 +48,7 @@ export default function LiveB2Home() {
   const api = useCustomerApi();
   const mine = useMyProfile('business');
   const people = useJobsAndPeople();
+  const meetings = useMeetingsOn();
   const profileId = mine.profile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const data = home.data?.kind === 'business' ? home.data : null;
@@ -90,12 +94,15 @@ export default function LiveB2Home() {
             </Card>
           ) : null}
 
+          <MatchNews side="business" profileId={profileId} testID="b2-match" />
+          {stopped ? null : <ShopNews profileId={profileId} />}
+
           <Sec title="People for your vacancies" />
           {people === 'off' ? (
             <Card gap={6} testID="b2-people-off">
               <Txt v="lbl">No people to look through yet</Txt>
               <Txt v="small" muted>
-                {"Laboura's team finds people who suit your vacancies. The people they show you, and your interviews, are under Hiring."}
+                People who suit your vacancies will show here. Your interviews are under Hiring.
               </Txt>
             </Card>
           ) : (
@@ -112,7 +119,7 @@ export default function LiveB2Home() {
           </List>
 
           <List>
-            <Li title="Set up and vacancies" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
+            <Li title="Set up and vacancies" sub={meetings ? 'Your vacancies, your shop and the agreement' : status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
             <Li title="Talk to Laboura" sub="Help, phone and email" chevron last onPress={() => nav.go('X2Help')} testID="b2-help" />
           </List>
         </>

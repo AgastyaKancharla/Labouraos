@@ -4,6 +4,8 @@ import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
 import { liveInterestApi } from './interest';
+import { liveMeetingsApi } from './meetings';
+import { liveShopCheckApi } from './shopCheck';
 import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
   PinStartState,
@@ -616,7 +618,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -628,6 +630,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
         jobsAndPeople: c.jobsAndPeople === true,
+        appInterviews: c.appInterviews === true,
         appPayments: c.appPayments === true,
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
@@ -950,5 +953,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),
     // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
     ...liveInterestApi({ api, profilePath }),
+    ...liveMeetingsApi({ api, profilePath }),
+    ...liveShopCheckApi({ api, profilePath }),
   };
 }

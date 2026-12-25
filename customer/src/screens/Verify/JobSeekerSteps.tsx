@@ -318,8 +318,6 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
   );
 }
 
-const SHIFT: Record<string, MessageKey> = { day: 'pay.shift.day', night: 'pay.shift.night', rotational: 'pay.shift.rotational', any: 'pay.shift.any' };
-const JOB_TYPE: Record<string, MessageKey> = { full_time: 'pay.job.fullTime', part_time: 'pay.job.partTime', live_in: 'pay.job.liveIn' };
 
 function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid }: StepProps & { onPaid: () => void }) {
   const { t, language } = useI18n();
@@ -362,15 +360,6 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
   }
 
   const tr = terms.data;
-  const suitable = [
-    tr.trade,
-    tr.travelDistanceKm !== null ? (tr.locality ? t('pay.withinKmOf', { km: tr.travelDistanceKm, area: tr.locality }) : t('pay.withinKm', { km: tr.travelDistanceKm })) : null,
-    tr.shiftPreference ? t(SHIFT[tr.shiftPreference] ?? 'pay.shift.any') : null,
-    tr.jobType && JOB_TYPE[tr.jobType] ? t(JOB_TYPE[tr.jobType]!) : null,
-    t('pay.atLeast', { amount: rupees(tr.guaranteeFloorPaise) }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const accepted = Boolean(status.termsAcceptedAt) && Boolean(payPageToken);
   const pay = summary.data?.pay ?? null;
   const minutes = summary.data?.paymentOnlyLinkMinutes ?? 15;
@@ -392,8 +381,6 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
       <Card title={t('pay.guarantee')} accent="good">
         <View style={styles.gap}>
           <Text variant="bodyStrong">{t('pay.guaranteeLine', { days: tr.guaranteeDays, amount: rupees(tr.amountPaise) })}</Text>
-          <Text variant="small">{t('pay.suitableTitle')}</Text>
-          <Text variant="muted">{suitable}</Text>
           <Text variant="muted">{t('pay.rules')}</Text>
         </View>
       </Card>

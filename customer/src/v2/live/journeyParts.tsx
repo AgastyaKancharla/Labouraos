@@ -184,7 +184,7 @@ export function stepsLeft(home: JobSeekerHome): string[] {
  * Why no interview offer can come yet, from the server's own Home answer; null when nothing is missing
  * (or Home could not be read). `payOn`: the fee can be paid in this app now; else it says that it cannot yet.
  */
-export function waitingOf(home: JobSeekerHome | null, payOn = false): Waiting | null {
+export function waitingOf(home: JobSeekerHome | null, payOn = false, feeWithInterview = false): Waiting | null {
   if (!home) return null;
   if (home.guarantee.status === 'deactivated') {
     return {
@@ -192,13 +192,15 @@ export function waitingOf(home: JobSeekerHome | null, payOn = false): Waiting | 
       body: t2Join([t2('After {n} warnings interview offers stop. To start again, talk to Laboura from Help.', { n: home.guarantee.maxHits }), payOn ? null : "Laboura's team will tell you how to pay the fee."], ' '),
     };
   }
+  // Paid interviews on: looking and Interested wait for nothing, so no list of steps stands in the way.
+  if (feeWithInterview) return null;
   const left = stepsLeft(home);
   if (left.length === 0) return null;
   const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? (payOn ? 'The fee is under Me, My payments.' : "Laboura's team will tell you how to pay the fee.") : null;
   const s = home.steps;
   const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Go to Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
   return {
-    title: 'Interview offers start after your sign-up is complete',
+    title: 'Interviews start after your sign-up is complete',
     body: t2Join([t2('Still to do: {things}.', { things: t2Join(left) }), here, pay], ' '),
   };
 }

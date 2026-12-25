@@ -17,6 +17,8 @@ import { Between, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Not
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { FirstHireNote, PinConfirm, VACANCY_WORDS, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, peopleWord, shownStatus, type VacancyFields } from './bizParts';
 import { businessStatus } from './LiveB2Home';
+import { useMeetingsOn } from './payParts';
+import { ShopCheckSteps, useShopCheck } from './shopParts';
 
 /**
  * "Complete your profile", connected to Laboura's server, with only what can really be done today.
@@ -30,7 +32,7 @@ import { businessStatus } from './LiveB2Home';
  * - The list under it is the server's: drafts from the home answer, the rest from GET …/hiring.
  */
 
-type View = 'steps' | 'form' | 'confirm';
+type View = 'steps' | 'form' | 'confirm' | 'shop';
 
 /** What the vacancy form keeps on the phone until it is saved. */
 interface TypedVacancy {
@@ -85,7 +87,9 @@ export default function LiveB8Setup() {
   const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: !!profileId });
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
-  const [view, setView] = useState<View>(p.add === '1' ? 'form' : 'steps');
+  const [view, setView] = useState<View>(p.add === '1' ? 'form' : p.shop === '1' ? 'shop' : 'steps');
+  const meetings = useMeetingsOn();
+  const shop = useShopCheck(profileId);
   // Kept on this phone while it is being typed, so going to Help or answering a call loses nothing.
   const [typed, setTyped, draftReady] = useDraft<TypedVacancy>('vacancy_v2', emptyTyped());
   const { trade, fields } = typed;
@@ -262,6 +266,16 @@ export default function LiveB8Setup() {
     );
   }
 
+  // ---------------------------------------------------------------- show the shop
+
+  if (view === 'shop') {
+    return (
+      <Screen testID="b8-setup" header={<Header back onBack={p.shop === '1' ? () => nav.back() : toSteps} kicker="Business" title="Show us your shop" right={help} />}>
+        {profileId ? <ShopCheckSteps profileId={profileId} onDone={() => nav.replace('B2Home')} /> : mine.error ? <ErrorBody error={mine.error} onRetry={mine.retry} /> : <LoadingBody />}
+      </Screen>
+    );
+  }
+
   // ---------------------------------------------------------------- add a vacancy
 
   if (view === 'form' && !biz?.suspension) {
@@ -343,7 +357,7 @@ export default function LiveB8Setup() {
   const status = biz ? businessStatus(biz) : null;
   const approved = biz?.tracker.approval === 'approved';
   const drafts = (biz?.vacancies ?? []).filter((v) => v.status === 'draft');
-  const posted = (hiring.data?.vacancies ?? []).map((v) => ({ ...v, status: shownStatus(v.status, biz) }));
+  const posted = (hiring.data?.vacancies ?? []).map((v) => ({ ...v, status: shownStatus(v.status, biz, meetings) }));
   const visit = biz ? visitWords(biz.tracker) : null;
   const canAdd = !!biz && !biz.suspension;
   const owner = mine.profile !== null && isBusinessOwner(mine.profile);
@@ -367,11 +381,38 @@ export default function LiveB8Setup() {
                 </Txt>
               ) : null}
               <Txt v="small" muted>
-                {confirmed.status === 'open' && approved ? 'It is open.' : 'People are shown once the business agreement is signed and Laboura approves your business.'}
+                {meetings ? 'It is open. People who suit it show under People.' : confirmed.status === 'open' && approved ? 'It is open.' : 'People are shown once the business agreement is signed and Laboura approves your business.'}
               </Txt>
+              {meetings ? <Btn label="See people" size="sm" onPress={() => nav.replace('B3People')} testID="b8-see-people" /> : null}
             </Card>
           ) : null}
 
+          {meetings ? (
+            <>
+              <Sec title="Before your first interview" />
+              <List>
+                <Li
+                  title="Show us your shop"
+                  sub={shop.data?.state === 'done' ? undefined : shop.data?.state === 'call' ? 'Laboura will call you about it' : 'One photo at your shop'}
+                  right={shop.data?.state === 'done' ? <Pill tone="green">Done</Pill> : undefined}
+                  chevron={shop.data?.state !== 'done'}
+                  onPress={shop.data?.state === 'done' ? undefined : () => setView('shop')}
+                  testID="b8-shop"
+                />
+                <Li
+                  title="Business agreement"
+                  sub={biz.tracker.agreement === 'signed' ? undefined : 'Read it and sign it with your PIN or a code'}
+                  right={biz.tracker.agreement === 'signed' ? <Pill tone="green">Signed</Pill> : undefined}
+                  chevron={biz.tracker.agreement !== 'signed' && owner}
+                  onPress={biz.tracker.agreement !== 'signed' && owner ? () => nav.go('J9Verify', { for: 'business' }) : undefined}
+                  last
+                  testID="b8-agreement"
+                />
+              </List>
+              <Txt v="note">Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first interview.</Txt>
+            </>
+          ) : (
+            <>
           <Sec title="Business check" />
           <Card gap={8} testID="b8-check">
             <Pill tone={status.tone}>{status.pill}</Pill>
@@ -400,6 +441,8 @@ export default function LiveB8Setup() {
                 </>
               )}
               {biz.tracker.agreement !== 'signed' && !owner ? null : <AskForCall profileId={profileId} topic="registration" testID="b8-call" />}
+            </>
+          )}
             </>
           )}
           {biz.suspension ? (
