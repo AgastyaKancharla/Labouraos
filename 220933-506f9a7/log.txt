@@ -3259,3 +3259,11 @@ OK log in j2-home
   * q3-live-body-content / q3-call-112 "Call 112 (police) Call 112 (police)": opened com.google.android.dialer
   * q3-live-body-content / q3-call-laboura "Call Laboura Call Laboura": opened com.google.android.dialer
   * q3-live-body-content / The place is closed or nobody is there "The place is closed or nobody is there The place is closed o": changed the page
+  * q3-live-body-content / The business cancelled "The business cancelled The business cancelled": changed the page
+  * q3-live-body-content / They asked me for money "They asked me for money They asked me for money": changed the page
+  * q3-live-body-content / I feel unsafe here "I feel unsafe here I feel unsafe here": changed the page
+  * q3-live-body-content / The work is different from the job "The work is different from the job The work is different fro": changed the page
+  * q3-live-body-content / Something else "Something else Something else": changed the page
+  * q3-live-body-content / q3-send "Tell Laboura Tell Laboura": changed the page
+  * j6-interview-body-content / j6-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
+  * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / match-2bf88ced-b8a5-4106-a59c-418f388d2794-issue "I have a problem I have a problem": went to q3-live-body-content
