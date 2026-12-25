@@ -892,3 +892,16 @@ OK log in j2-home
   * j2-home-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body-content / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * j5-requests-body-content / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / j8-edit "Edit my details, Work, area, salary, languages": went to j2f-edit-body-content
+  * j2f-edit-body-content / Month: March "Month: March March": changed the page
+  * j2f-edit-body-content / January "January January": changed the page
+  * j2f-edit-body-content / Month: January "Month: January January": changed the page
+  * j2f-edit-body-content / February "February February": changed the page
+  * j2f-edit-body-content / Month: February "Month: February February": changed the page
+  * j2f-edit-body-content / March "March March": changed the page
+  * j2f-edit-body-content / Male "Male Male": NOTHING CHANGED
+  * j2f-edit-body-content / Female "Female Female": changed the page
+  * j2f-edit-body-content / Kannada "Kannada Kannada": changed the page
+  * j2f-edit-body-content / Hindi "Hindi Hindi": changed the page
+  * j2f-edit-body-content / English "English English": changed the page
