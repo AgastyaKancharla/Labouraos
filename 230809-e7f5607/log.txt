@@ -186,3 +186,12 @@ Real jobs nearby.
   * b1-you / Supervisor "Supervisor Supervisor": changed the page
   b1-you: 4 choices, silent: []
   tap b1-next "Continue Continue"
+  keyboard top 1517, box b1-name at [93, 799, 987, 859]
+  type b1-name "Meena Rao"
+  tap Owner "Owner Owner"
+  tap b1-next "Continue Continue"
+  * b1-shop / Restaurant "Restaurant Restaurant": changed the page
+  b1-shop: 1 choices, silent: []
+  tap b1-kind-change "Change"
+  keyboard top 1517, box b1-biz-name at [93, 706, 987, 766]
+  type b1-biz-name "Green Leaf Cafe"
