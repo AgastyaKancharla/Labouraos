@@ -666,3 +666,57 @@ Real jobs nearby.
      [s2-key-0|0
       |0
      [s2-key-del|Delete
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |1 of 5
+      |About you
+      b1-before|Did Laboura register you on a call before? Tap here
+      |Your name
+     [b1-name|Your name
+      |You are the
+     [|Owner
+      |Owner
+     [|Manager
+      |Manager
+     [|HR
+      |HR
+     [|Supervisor
+      |Supervisor
+      |The mobile number you logged in with is the contact number for this business.
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  keyboard top 682, box b1-name at [71, 415, 649, 461]
+  type b1-name "Meena Rao"
+  tap Owner "Owner Owner"
+  tap b1-next "Continue Continue"
+  keyboard top 682, box b1-biz-name at [71, 303, 649, 349]
+  type b1-biz-name "A home"
+  keyboard top 682, box b1-kind-search at [71, 404, 649, 450]
+  type b1-kind-search "Restaurant"
+  tap Restaurant "Restaurant Restaurant"
+  tap 1-5 people "1-5 people 1-5 people"
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area
+     [b1-area-search|Type your area or PIN code
+     [|Banashankari · 560070
+      |Banashankari · 560070
+     [|Banaswadi · 560043
+      |Banaswadi · 560043
+     [|Basavanagudi · 560004
+      |Basavanagudi · 560004
+     [|Bellandur · 560103
+     [b1-next|Continue
+      |Continue
