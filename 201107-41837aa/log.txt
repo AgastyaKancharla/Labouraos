@@ -780,3 +780,37 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000032"
   tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00032. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+FAILED five wrong PINs: not on the screen: 's2-key-1', screen live-s2-login-body-content
+OFFICE READY
+20:13:14 POST /customer-api/v1/auth/pin/code/check 400 23ms
+20:13:19 POST /customer-api/v1/auth/pin/code/check 400 19ms
+20:14:08 POST /customer-api/v1/auth/pin/code/check 400 25ms
+20:14:13 POST /customer-api/v1/auth/pin/code/check 400 15ms
+20:17:35 POST /customer-api/v1/auth/pin/code/send 502 1ms
+20:17:55 POST /customer-api/v1/auth/pin/start 503 1ms
+20:18:02 GET /customer-api/v1/config 503 0ms
+20:18:04 GET /customer-api/v1/config 503 1ms
+20:18:06 GET /customer-api/v1/config 503 1ms
+20:18:09 GET /customer-api/v1/config 503 1ms
+20:18:10 GET /customer-api/v1/config 503 0ms
+20:18:12 GET /customer-api/v1/config 503 0ms
+12-25 20:19:09.025 11259 11294 I ReactNativeJS: Running "main"
+exit 0
