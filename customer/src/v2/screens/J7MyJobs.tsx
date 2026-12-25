@@ -142,7 +142,7 @@ export default function J7MyJobs() {
           </Col>
         </Row>
         <Txt v="small" style={{ lineHeight: 23 }}>
-          <B>A warning comes only if you</B> miss an interview without telling us. Changing the time before it starts gives no warning. Saying no to a job gives no warning.
+          <B>A warning comes only if you</B> miss an interview without telling us. Changing the time before it starts gives no warning. Saying no to a job gives no warning, but saying no to a job that fits you, or not replying in 48 hours, ends your money-back choice.
         </Txt>
         <Txt v="link" onPress={() => nav.open('Q4Appeal')} testID="j7-appeal">Think a warning is wrong? Appeal ›</Txt>
       </Card>

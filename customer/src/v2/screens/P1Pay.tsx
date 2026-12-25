@@ -28,13 +28,15 @@ const JS: PayText = {
     { n: '2', t: 'Our team fixes every interview', s: 'We call you and the business, set the time and send you the address.' },
     { n: '3', t: 'Help until you join', s: 'Reminders, time changes and a person to talk to, Monday to Saturday, 9 am – 7 pm.' },
   ],
-  promise: 'If your 3 jobs do not work out and you missed no interview without telling us, you choose: your ₹499 back, or 3 more jobs. One time.',
+  promise: 'If your 3 jobs do not work out and it is not your fault, you choose: your ₹499 back, or 3 more jobs. One time.',
   clockT: 'Your 30 days start when both steps are done',
   clockS: 'ID check and payment. If you pay first, the days start only after your ID check.',
   checkName: 'ID check',
   rules: [
     { t: 'Miss an interview without telling us: 1 warning', s: '3 warnings end your plan with no refund. To go on, you pay ₹499 again.' },
-    { t: 'Change the time before it starts: no warning', s: 'Saying no to a job gives no warning either.' },
+    // Owner's call, 25 Dec 2026: saying no to a suitable job, or 48 hours of silence, ends the refund. Shown before payment.
+    { t: 'Say no to a job that fits you, or no reply in 48 hours: no money back', s: 'A job fits when it matches the work, area, salary and shift you gave us. This gives no warning, and you can still use your other jobs.' },
+    { t: 'Change the time before it starts: no warning', s: 'Tell us before the interview and we set a new time.' },
   ],
   free: 'Looking at jobs stays free.',
 };

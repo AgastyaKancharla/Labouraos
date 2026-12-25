@@ -43,7 +43,7 @@ const FITS = ['You cook South and North Indian', 'Pays above your ₹16,000', '2
 const HOW: readonly { n: string; t: string; s: string }[] = [
   { n: '1', t: 'Pay once: ₹499, GST included', s: 'Say Interested on up to 3 jobs. If a business says no, cancels or does not turn up, that one does not count. If you miss an interview without telling us, it counts and you get a warning.' },
   { n: '2', t: 'Our team fixes the interview', s: 'When you and the business both say yes, we call you both and set the time.' },
-  { n: '3', t: '3 jobs did not work out? You choose', s: '₹499 back, or 3 more jobs, one time. Only if you missed no interview without telling us.' },
+  { n: '3', t: '3 jobs did not work out? You choose', s: '₹499 back, or 3 more jobs, one time. Not if you missed an interview without telling us, said no to a job that fits you, or did not reply in 48 hours.' },
 ];
 
 const SHEET_GETS = ['Say Interested on up to 3 jobs', 'Our team fixes each interview for you', '3 did not work out? ₹499 back or 3 more jobs'] as const;

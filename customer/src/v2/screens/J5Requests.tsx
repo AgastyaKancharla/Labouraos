@@ -97,6 +97,7 @@ export default function J5Requests() {
           }
         >
           <Txt v="note">{"This helps us show you better jobs. The business won't see your reason."}</Txt>
+          <Note tone="warn">If this job fits the work, area, salary and shift you gave us, saying no ends your money-back choice.</Note>
           <Col gap={8}>
             {REASONS.map((name) => (
               <Chip key={name} label={name} on={reason === name} onPress={() => setReason(name)} block />
@@ -198,7 +199,7 @@ export default function J5Requests() {
             <Card>
               <Txt w={700}>You said no to this one.</Txt>
               <Txt v="small" muted>
-                {"We told the business you're not available. Saying no gives no warning. Your reason helps us show you better jobs: "}
+                {"We told the business you're not available. Saying no gives no warning. If this job fits what you gave us, it ends your money-back choice. Your reason helps us show you better jobs: "}
                 <B>{reason}</B>.
               </Txt>
               <Btn variant="sec2" label="Back to jobs" to="J3Jobs" />
@@ -209,7 +210,7 @@ export default function J5Requests() {
             <Row gap={12} align="flex-start">
               <Icon d={ic.warn} size={22} color="#7A5A06" sw={2} />
               <Txt v="note" color={NOTE_FG.warn} style={{ flex: 1 }}>
-                Reply within 24 hours. If you do not reply, the request closes and the business sees the next person. No warning.
+                Reply within 48 hours. If you do not reply, the request closes and the business sees the next person. No warning, but your money-back choice ends.
               </Txt>
             </Row>
           </Note>
