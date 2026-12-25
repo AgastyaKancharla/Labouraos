@@ -38,7 +38,7 @@ def js_register(name='Ravi Kumar', trade='Cook', area='Jayanagar', years=3, pay=
 
 def fill(n, text):
     adb('shell', 'input', 'tap', *map(str, n.mid)); time.sleep(.5); adb('shell', 'input', 'text', text.replace(' ', '%s')); time.sleep(.4)
-    if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'): adb('shell', 'input', 'keyevent', '111'); time.sleep(.4)
+    hide_keyboard()
 
 def ticks(limit=99):
     # Every box that asks for a yes, one after the other, scrolling down as a person would.

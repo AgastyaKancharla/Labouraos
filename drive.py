@@ -148,6 +148,8 @@ def best(hit, q):
 
 def size(): return [int(x) for x in re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1]]
 W, H = size()
+# A real on-screen keyboard, as on a person's phone (until 26 Dec the test phones hid it).
+adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'); adb('shell', 'settings', 'put', 'secure', 'stylus_handwriting_enabled', '0')
 
 def swipe(up=True, part=.45):
     a, b = int(H * .72), int(H * (.72 - part)); a, b = (a, b) if up else (int(H * .38), int(H * min(.38 + part, .8)))  # on a small phone the blue top reaches a third of the way down
@@ -186,10 +188,26 @@ def press(n):
 
 def tap(q, **k): n = find(q, **k); print(f'  tap {q if isinstance(q, str) else q.pattern} "{n.words()[:50]}"'); press(n); return n
 
+def hide_keyboard():
+    for key in ('111', '4'):
+        if 'mInputShown=true' not in adb('shell', 'dumpsys', 'input_method'): return
+        adb('shell', 'input', 'keyevent', key); time.sleep(.6)
+
+KEYS = set()
+def under_keyboard(q):
+    """A real keyboard is open: the box being typed in must stay in sight above it."""
+    m = re.search(r'type=ime[^\n]*?frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\][^\n]*visible=true', adb('shell', 'dumpsys', 'window') or '')
+    if not m: return
+    top = int(m[2]); k = [n for n in dump() if isinstance(q, str) and n.id == q]
+    name = q if isinstance(q, str) else 'box'
+    if name not in KEYS: KEYS.add(name); shot('kb-' + re.sub('[^a-zA-Z0-9]+', '-', name)); print(f'  keyboard top {top}, box {name} at {k[0].box if k else "?"}')
+    if not k or k[0].box[3] > top or not seen(k[0]): print(f'  !! HIDDEN BY THE KEYBOARD: {name}')
+
 def type_(q, text, **k):
     n = find(q, **k); adb('shell', 'input', 'tap', *map(str, n.mid)); time.sleep(.5)
     adb('shell', 'input', 'text', text.replace(' ', '%s').replace("'", "\\'").replace('&', '\\&')); time.sleep(.4)
-    if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'): adb('shell', 'input', 'keyevent', '111'); time.sleep(.4)
+    under_keyboard(q)
+    hide_keyboard()
     print(f'  type {q} "{text}"')
     if isinstance(q, str):
         m = [k for k in dump() if k.id == q]
