@@ -1,0 +1,39 @@
+# The Play Store file (AAB) of the real app, signed with Laboura's own key as Expo keeps it, on GitHub's machine (uses none of
+# Expo's builds). Needs the secret EXPO_TOKEN, which only the owner can make (expo.dev > Access tokens). It uploads nothing to a
+# store. Runs only when store.env changes. Not tried yet: there is no token.
+name: Real app, store file
+
+on:
+  push:
+    branches: [build/real-app-apk]
+    paths: [store.env]
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/store.env >> "$GITHUB_ENV"
+      - name: The owner's token
+        env: { T: '${{ secrets.EXPO_TOKEN }}' }
+        run: '[ -n "$T" ] || { echo "The secret EXPO_TOKEN is not saved yet."; exit 1; }'
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.APP_REF }}', path: repo, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - working-directory: repo/customer
+        run: npm ci --include=dev --no-audit --no-fund
+      - name: Build and sign
+        working-directory: repo/customer
+        env: { EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}', EAS_NO_VCS: '1' }
+        run: npx --yes eas-cli@latest build --local --platform android --profile production --non-interactive --output "$GITHUB_WORKSPACE/Laboura.aab"
+      - run: ls -l Laboura.aab; sha256sum Laboura.aab
+      - uses: actions/upload-artifact@v4
+        with: { name: 'laboura-store-${{ env.APP_REF }}', path: Laboura.aab, retention-days: 5, compression-level: 0 }

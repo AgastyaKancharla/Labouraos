@@ -3,13 +3,13 @@
 # - Every phone type (32-bit and 64-bit).
 # - google-services.json comes only from the secret GOOGLE_SERVICES_JSON (never in the repository, never printed). Without it
 #   the app builds and works, but phone notifications do not come.
-# - Signing: with the secret EXPO_TOKEN it is built by `eas build --local`, signed with Laboura's own key as Expo keeps it
-#   (the Play Store file). Without it: the Android test key, for trying by hand only.
+# - Signed with the Android test key: for trying by hand only. The Play Store file is real-app-store.yml.
 name: Real app, final
 
 on:
   push:
     branches: [build/real-app-apk]
+    paths: [refs.env]
 
 permissions:
   contents: read
