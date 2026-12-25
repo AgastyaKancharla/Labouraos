@@ -505,3 +505,11 @@ OK job seeker sign-up
   * j2f-edit-body-content / Night "Night Night": changed the page
   * j2f-edit-body-content / Changes "Changes Changes": changed the page
   * j2f-edit-body-content / Any shift "Any shift Any shift": changed the page
+  * j2f-edit-body-content / Full time "Full time Full time": NOTHING CHANGED
+  * j2f-edit-body-content / Part time "Part time Part time": changed the page
+  * j2f-edit-body-content / Stay at the workplace "Stay at the workplace Stay at the workplace": changed the page
+  * j2f-edit-body-content / Each month "Each month Each month": NOTHING CHANGED
+  * j2f-edit-body-content / Each day "Each day Each day": changed the page
+  * j8-me-body-content / j8-checks "My photo and ID check, What is done and what is left My phot": went to reg-resume
+  * j8-me-body-content / j8-payments "My payments, What you paid, and your receipts My payments Wh": went to q1-payment-live-body-content
+  * q1-payment-live-body-content / q1-fee "See my fee See my fee": went to p1-pay-live-body-content
