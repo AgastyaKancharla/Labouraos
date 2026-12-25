@@ -493,3 +493,33 @@ Real jobs nearby.
       |Save PIN
   tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
   tap s2-pin-save "Save PIN Save PIN"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |1 of 5
+      |About you
+      b1-before|Did Laboura register you on a call before? Tap here
+      |Your name
+     [b1-name|Your name
+      |You are the
+     [|Owner
+      |Owner
+     [|Manager
+      |Manager
+     [|HR
+      |HR
+     [|Supervisor
+      |Supervisor
+      |The mobile number you logged in with is the contact number for this business.
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  type b1-name "Meena Rao"
+  tap Owner "Owner Owner"
+  tap b1-next "Continue Continue"
+  type b1-biz-name "Green Leaf Cafe"
+  type b1-kind-search "Restaurant"
+  tap Restaurant "Restaurant Restaurant"
+  tap 1-5 people "1-5 people 1-5 people"
+  tap b1-next "Continue Continue"
