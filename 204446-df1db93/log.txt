@@ -813,3 +813,42 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^Set up and vacancies "Set up and vacancies, Your vacancies, your shop an"
+  tap b8-shop "Show us your shop, One photo at your shop Show us "
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      shop-why|Your phone did not give its location. Switch location on, stand at your shop and take the photo again.
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Type the name of your shop
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  type shop-search "Green Leaf Cafe"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      shop-why|Your phone did not give its location. Switch location on, stand at your shop and take the photo again.
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Green Leaf Cafe
+     [shop-place-0|Green Leaf Cafe, Jayanagar, Bengaluru
+      |Green Leaf Cafe
+      |Jayanagar, Bengaluru
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
