@@ -18,7 +18,7 @@ def business_opens_job():
     find('b8-confirmed', wait=15); page('b8-open'); tap('b8-see-people'); page('b3-people')
 def business_interested():
     biz(); goto('People'); page('b3-people')
-    n = find(RX('^b3-pick-'), must=False, wait=2); n and press(n); page('b3-list'); tap(RX('^b3-person-')); page('b4-person'); tap(RX('^Interested')); page('b4-interested')
+    n = find(RX('^b3-pick-'), must=False, wait=2); n and press(n); page('b3-list'); tap(RX('^b3-person-')); page('b4-person'); tap('b4-interested'); find('b4-take-back', wait=10); page('b4-interested')
 def seeker_interested():
     js(); page('j2-with-news'); goto('Jobs'); page('j3-jobs'); tap(RX('^j3-job-')); page('j4-job')
     f = find('j4-finish', must=False, wait=1)
@@ -30,7 +30,7 @@ def seeker_interested():
         n = find('reg-consent-agree', must=False, wait=2)
         if n: [press(x) for x in dump() if x.id.startswith('reg-consent-tick')]; tap('reg-consent-agree'); page('j9-consent')
         photo('reg-selfie-camera'); page('j9-after-selfie'); js(); goto('Jobs'); tap(RX('^j3-job-')); page('j4-job-again')
-    tap(RX('^Interested')); page('j4-interested')
+    tap('j4-interested'); find(RX('^You both|^It.s a match|^Match|^You are both'), must=False, wait=6); page('j4-said')
 
 def business_fixes():
     biz(); page('b2-match'); tap('b2-match-go'); page('b5-match'); tap(RX('^match-.*-open$')); page('b5-open')

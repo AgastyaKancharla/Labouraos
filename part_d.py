@@ -16,8 +16,17 @@ def partner():
 def delete(phone, home, row, name):
     login(phone, home); goto(name); page('account'); tap(row); page('x3-first'); tap('x3-continue'); page('x3-pin')
     type_('x3-pin', '1357'); tap('x3-delete'); page('x3-wrong-pin'); type_('x3-pin', '4826'); shot('x3-pin-typed'); tap('x3-delete'); find('x3-close', wait=15); page('x3-asked'); tap('x3-close'); page('x3-out')
+def same_phone(phone, home, pin='4826'):
+    # The same phone, nothing cleared: only there can an account being deleted be opened again.
+    adb('shell', 'am', 'force-stop', PKG); start(); time.sleep(2)
+    if find('s1-continue', must=False, wait=3, scroll=False): welcome()
+    if find('s1-login', must=False, wait=3): tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next')
+    find('s2-key-1', scroll=False); shot('pin-same-phone'); pad(pin); tap('s2-log-in', scroll=False); find(home, wait=20); time.sleep(2); look()
+def other_phone(phone):
+    # Another phone: it says how to stop the deletion, with a call to Laboura.
+    fresh(); welcome(); tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next'); find('s2-key-1', scroll=False); pad('4826'); tap('s2-log-in', scroll=False); find('s2-error', wait=10); page('deleting-on-another-phone')
 def take_back(phone, home, row, name):
-    login(phone, home); page('home-being-deleted'); goto(name); tap(row); page('x3-open'); tap('x3-take-back'); page('x3-kept')
+    same_phone(phone, home); page('home-being-deleted'); goto(name); tap(row); page('x3-open'); tap('x3-take-back'); page('x3-kept')
 if __name__ == '__main__':
     warm()
     if stage('partner sign-up', partner):
