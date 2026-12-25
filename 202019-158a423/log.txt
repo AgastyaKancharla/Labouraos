@@ -436,3 +436,8 @@ You pay ₹499 once to register. Laboura is not your employer. The business that
       |Interviews
      [|Me
       |Me
+OK seeker signs up
+
+### business signs up
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
