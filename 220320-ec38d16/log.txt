@@ -1096,3 +1096,7 @@ OK log in b2-home
   * com.android.systemui / English "English English": went to b7-account-body-content
   * b7-account-body-content / Home "Home Home": went to b2-home-body-content
   * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
+  * b2-home-body-content / b2-staff "Your staff, People you hired through Laboura Your staff Peop": went to b6-staff-body
+  * b2-home-body-content / b2-setup "Set up and vacancies, Your vacancies, your shop and the agre": went to b8-setup-body-content
+  * b8-setup-body-content / b8-agreement "Business agreement, Read it and sign it with your PIN or a c": went to agree
+  * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
