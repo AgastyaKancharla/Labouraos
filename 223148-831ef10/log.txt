@@ -3590,3 +3590,5 @@ OK log in j2-home
 
 ### every button from j2-home
   * j2-home-body-content / j2-jobs-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
+stopped: newer steps
+exit 143
