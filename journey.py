@@ -72,6 +72,10 @@ def seeker_pays():
     js(); page('j2-fixed'); goto('Interviews'); page('j5-fixed')
 def both_see():
     biz(); goto('Hiring'); page('b5-fixed')
+def refund_place():
+    # Where a refund goes: a UPI ID, saved with a code to the number on record.
+    js(); goto('Me'); tap('j8-payments'); page('q1-payments'); tap('payout-open'); tap('payout-send'); page('q1-upi-missing'); type_('payout-upi', 'ravi.test@okaxis'); page('q1-upi'); tap('payout-send'); find('payout-code'); page('q1-code')
+    type_('payout-code', '000000'); tap('payout-save'); page('q1-wrong-code'); type_('payout-code', office('code', phone='')['code']); tap('payout-save'); find('payout-saved'); page('q1-saved')
 def answers():
     office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(RX(r'^match-.*-salary$'), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
     js(); page('j2-selected'); goto('Interviews'); page('j5-how')
@@ -80,7 +84,7 @@ def answers():
     goto('Home'); tap('j2-my-jobs'); page('j7-selected')
     print(json.dumps(office('meetings'))[:1500])
 
-ALL = [seeker_signs_up, business_signs_up, business_opens_job, business_interested, seeker_interested, business_shop, business_agreement, business_pays, seeker_accepts, seeker_id, seeker_pays, both_see, answers]
+ALL = [seeker_signs_up, business_signs_up, business_opens_job, business_interested, seeker_interested, business_shop, business_agreement, business_pays, seeker_accepts, seeker_id, seeker_pays, both_see, refund_place, answers]
 def run(first=None):
     names = [f.__name__ for f in ALL]
     for f in ALL[names.index(first) if first else 0:]:
