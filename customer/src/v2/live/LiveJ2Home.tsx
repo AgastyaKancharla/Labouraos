@@ -177,7 +177,9 @@ export default function LiveJ2Home() {
   const code = data?.code ?? me.profile?.code ?? null;
   // A fixed interview of a match has its own card, with the details a tap away: it is not said twice.
   const { matches } = useMatches(profileId);
-  const news = data ? newsOf(fixedNext(matches) ? { ...data, interview: null, interviewAccepted: null } : data) : null;
+  // The jobs part already says "You have a job", with the way to it.
+  const told = feeWithInterview && data?.guarantee.status === 'placed' && !data.interview && !data.offer;
+  const news = data && !told ? newsOf(fixedNext(matches) ? { ...data, interview: null, interviewAccepted: null } : data) : null;
   // With paid interviews on, the fee is asked for only when an interview waits (its own card), never here.
   const line = data ? leftToDo(data, payOn, feeWithInterview) : null;
   const interview = data?.interview ?? null;

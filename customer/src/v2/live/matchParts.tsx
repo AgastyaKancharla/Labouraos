@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
+import { interestQueryKeys } from '@/api/interest';
 import { meetingQueryKeys, type Match, type MeetingAnswer, type MeetingPlans, type MeetingTime, type PlanOffer, type PositionPlan } from '@/api/meetings';
 import { queryKeys } from '@/api/queryClient';
 import type { ProfileSummary } from '@/api/types';
+import { v3bQueryKeys } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2, t2Join } from '../i18n';
@@ -91,6 +93,11 @@ function useMeetingAction<A>(profileId: string, call: (input: A) => Promise<unkn
     void client.invalidateQueries({ queryKey: meetingQueryKeys.matches(profileId) });
     void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
     void client.invalidateQueries({ queryKey: queryKeys.payments(profileId) });
+    // The same step also shows on the vacancies, the interviews and the lists of people and jobs.
+    void client.invalidateQueries({ queryKey: v3bQueryKeys.hiring(profileId) });
+    void client.invalidateQueries({ queryKey: queryKeys.journey(profileId) });
+    void client.invalidateQueries({ queryKey: interestQueryKeys.jobs(profileId) });
+    void client.invalidateQueries({ queryKey: ['suitable-people', profileId] });
   };
   return useMutation({ mutationFn: call, onSuccess: () => { onDone?.(); refresh(); }, onError: refresh });
 }
