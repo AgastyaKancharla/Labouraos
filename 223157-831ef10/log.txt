@@ -2518,3 +2518,59 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^match-.*-selected$ "Selected Selected"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-bselGMZCGCAip1tj5wVJfE7H-selected|Selected
+      |Selected
+     [match-bselGMZCGCAip1tj5wVJfE7H-not-selected|Not selected
+      |Not selected
+     [match-bselGMZCGCAip1tj5wVJfE7H-no-show|The person did not come
+      |The person did not come
+      |Monthly pay you agreed
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  keyboard top 770, box box at ?
+  !! HIDDEN BY THE KEYBOARD: box
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26 Dec 2026"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |₹
+     [match-bselGMZCGCAip1tj5wVJfE7H-salary|16000
+      |When does the person start?
+     [|Sat 26 Dec 2026
+      |Sat 26 Dec 2026
+     [|Sun 27 Dec 2026
+      |Sun 27 Dec 2026
+     [|Mon 28 Dec 2026
+      |Mon 28 Dec 2026
+     [|Tue 29 Dec 2026
+      |Tue 29 Dec 2026
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
