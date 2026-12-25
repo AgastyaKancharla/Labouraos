@@ -382,3 +382,57 @@ Real jobs nearby.
      [j1-next|Continue
       |Continue
   type j1-salary-min "14000"
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  tap Day "Day Day"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 / 10
+      |When can you work?
+      |When can you work?
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Any shift
+      |Any shift
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|फुल टाइम, रोज़ काम, काम के बाद घर
+      |Full time
+      |Work every day, go home after work
+     [|पार्ट टाइम, दिन में कुछ घंटे, या हफ्ते में कुछ दिन
+      |Part time
+      |A few hours a day, or some days a week
+     [|Stay at the workplace, The workplace gives you a room. You live there.
+      |Stay at the workplace
+      |The workplace gives you a room. You live there.
+     [j1-next|Continue
+      |Continue
+  tap ^(Now|Today|This week|At once) "Now Now"
+  tap Full time "Full time"
+  tap j1-next "Continue Continue"
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-reading
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 / 10
+      |Your permission
+      |In short
+      |• रजिस्टर करना, नौकरियां देखना and "रुचि है" दबाना मुफ्त है। आप ₹499 एक बार देते हैं, and सिर्फ तब जब एक असली 
+     [j1-next|Enter Laboura
+      |Enter Laboura
