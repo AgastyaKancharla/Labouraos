@@ -388,3 +388,5 @@ Real jobs nearby.
       |Office boy / peon
      [b1-next|Continue
       |Continue
+  type b1-staff-min-0 "15000"
+  type b1-staff-max-0 "18000"
