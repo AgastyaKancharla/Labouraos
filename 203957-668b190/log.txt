@@ -459,3 +459,10 @@ OK partner sign-up
   * r6-me-body-content / r6-me-payouts "Payouts, Money Laboura sent you Payouts Money Laboura sent y": went to r4-payouts-body-content
   * r4-payouts-body-content / r4-refer "Refer someone Refer someone": went to r3-refer-body-content
   * r6-me-body-content / r6-me-alerts "Alerts Alerts": went to x1-alerts-live-body-content
+  * r6-me-body-content / r6-me-language "Language, English Language English": went to com.laboura.app
+  * com.laboura.app / Close "Close": went to r6-me-body-content
+  * r6-me-body-content / r6-me-help "Help and talk to Laboura Help and talk to Laboura": went to x2-help-live-body-content
+  * r6-me-body-content / r6-me-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
+  * x4-privacy-live-body-content / x4-privacy-open "Read the privacy policy Read the privacy policy": opened com.android.chrome
+  * r6-me-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / r2-ready "Before you can be paid, 1 of 4 checks done Before you can be": went to r5-ready-body-content
