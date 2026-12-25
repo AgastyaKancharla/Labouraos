@@ -3439,3 +3439,92 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-help|Laboura से बात करें, मदद, फोन and Email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Selected
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Home "Home Home"
+  tap j2-my-jobs "मेरी नौकरियां, आपके ऑफर, interviews and Results My"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your offers, interviews and results
+      |Your 30-day guarantee
+      |Day 1 / 30
+      |Ends Mon 25 Jan
+      |0
+      |Profile sent
+      |1
+      |Offer
+      |1
+      |Interviews
+      |Everything so far
+      |Selected
+      |Sat 26 Dec
+      |Selected at Green Leaf Cafe
+      |Pay ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 / 3
+      |No warnings.
+      |3 warnings pause your profile, with no refund. You have 3 left.
+      j7-warning-help|Think a warning is wrong? Ask us to check
+     [j7-offers|Interviews, Your matches and interviews
+      |Interviews
+  office meetings {} -> {'meetings': [{'id': '6c86b0d4-7538-4db9-accf-ad9547ead4b8', 'positionId': '43cdf38f-7200-4eb8-bf79-3807bbcd4864', 'matchInterestId': '50e88575-a0ca-4449-938f-6369eb31c13b', 'vacancyId': 'aeb28efb-79e3-4b06-9141-e439b6f700b9', 'businessId': 'ecb65277-c562-4685-b7eb-c45c7c2f9ac7', 'jobSeekerId': 'd8a
+{"meetings": [{"id": "6c86b0d4-7538-4db9-accf-ad9547ead4b8", "positionId": "43cdf38f-7200-4eb8-bf79-3807bbcd4864", "matchInterestId": "50e88575-a0ca-4449-938f-6369eb31c13b", "vacancyId": "aeb28efb-79e3-4b06-9141-e439b6f700b9", "businessId": "ecb65277-c562-4685-b7eb-c45c7c2f9ac7", "jobSeekerId": "d8a7cd7e-fa5b-4fc8-9eae-f953a05ae595", "status": "selected", "timesOffered": ["2026-12-27T05:00:00.000Z"], "timeChosen": "2026-12-27T05:00:00.000Z", "seekerAskedAt": "2026-12-25T22:45:32.195Z", "seekerPayBy": "2026-12-26T22:45:32.195Z", "seekerAcceptedAt": "2026-12-25T22:46:12.569Z", "interviewId": "2ed797c8-e121-4c12-8cff-06af2a8909fa", "bookedAt": "2026-12-25T22:48:31.803Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-25T22:51:48.258Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-25T22:45:04.565Z", "updatedAt": "2026-12-25T22:51:48.486Z"}], "positions": [{"id": "43cdf38f-7200-4eb8-bf79-3807bbcd4864", "vacancyId": "aeb28efb-79e3-4b06-9141-e439b6f700b9", "businessId": "ecb65277-c562-4685-b7eb-c45c7c2f9ac7", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "69878bf2-b7bc-4ed0-ad4a-9b905e8346b8", "paidAt": "2026-12-25T22:45:32.142Z", "boughtByAccountId": "bb18b35a-8ae2-4205-ac0c-a112420880be", "closedAt": "2026-12-25T22:51:48.488Z", "createdAt": "2026-12-25T22:45
+OK answers
+
+### log in j2-home
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
