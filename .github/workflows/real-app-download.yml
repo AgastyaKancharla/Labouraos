@@ -1,0 +1,32 @@
+# Puts the APK of an earlier run into a DRAFT release, which only people who can change this repository see.
+# It makes the file easy to open on a phone. It publishes nothing and makes no tag.
+name: Real app APK, private download
+
+on:
+  push:
+    branches: [build/real-app-apk]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: laboura-real-app
+          run-id: 51796393735
+          github-token: ${{ github.token }}
+          path: out
+      - name: Draft release
+        run: |
+          mv out/app-release.apk out/Laboura.apk
+          echo "2b95abadd13016b96ffc9a2532da1f0d10df397dcc081de33532903b9bd60afe  out/Laboura.apk" | sha256sum -c
+          gh release create real-app-2026-12-25 out/Laboura.apk --draft --prerelease --target "$GITHUB_SHA" --title "Laboura app for your phone (25 Dec)" --notes "For trying the app by hand. Not for the Play Store."
+          strings out/Laboura.apk >/dev/null
+          unzip -p out/Laboura.apk assets/index.android.bundle | grep -aoE "https://app\.laboura\.(in|com)" | sort | uniq -c

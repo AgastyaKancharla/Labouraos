@@ -8,6 +8,7 @@ name: Real app APK
 on:
   push:
     branches: [build/real-app-apk]
+    paths-ignore: [.github/**]
 
 permissions:
   contents: read
