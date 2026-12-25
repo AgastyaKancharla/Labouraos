@@ -1,0 +1,14 @@
+Test Suites: 13 failed, 99 passed, 112 total
+Tests:       25 failed, 1286 passed, 1311 total
+Snapshots:   0 total
+Time:        54.267 s
+Ran all test suites.
+PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
+PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+
+Test Suites: 1 failed, 2 passed, 3 total
+Tests:       7 failed, 16 passed, 23 total
+Snapshots:   0 total
+Time:        45.2 s
+Ran all test suites matching /src\/modules\/app-meeting/i.
+exit 0 for c5c7184
