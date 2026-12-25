@@ -46,3 +46,5 @@ restarting adbd as root
      [manage_text|Manage
      [clock|8:01 
   warm-up: not on the screen: 's1-lang-English', screen com.android.systemui
+stopped: newer steps
+exit 143
