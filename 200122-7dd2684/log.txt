@@ -1,0 +1,30 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+Success
+model name	: AMD EPYC 7763 64-Core Processor
+
+  Use -gpu <mode> to override the mode of GPU emulation indicated by the
+  AVD's hardware-qemu.inifile.
+
+     auto (default)       -> Auto-select the renderer, recommended.
+     host                 -> Use the host system's GPU drivers.
+     software             -> Use default software renderer.
+     lavapipe             -> Use Lavapipe software renderer for Vulkan and
+                             auto-select software backend for GLES.
+     swiftshader          -> Use SwiftShader software renderer for GLES
+                             and Vulkan.
+     swangle              -> Use ANGLE with Swiftshader backend for GLES and
+                             Swiftshader for Vulkan.
+
+
+
+#### drawing: guest
