@@ -88,3 +88,78 @@ Real jobs nearby.
 OK a number that is not one
 
 ### job seeker: wrong code, old code, new code, send again, PIN
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 2 of 4
+      |Your mobile number
+      |Use your WhatsApp mobile number
+      |Mobile number
+      |+91
+     [s2-phone|10-digit number
+      s2-code-note|We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+      |We use this number to sign you in and to reach you. Read the privacy policy.
+     [|Read the privacy policy
+     [s2-next|Get the code on WhatsApp
+      |Get the code on WhatsApp
+  type s2-phone "9000000031"
+  tap s2-next "Get the code on WhatsApp Get the code on WhatsApp"
+  office code {'phone': '9000000031'} -> {'code': '339835'}
+  type s2-code "111111"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+  office oldcodes {} -> {'old': 1}
+  type s2-code "339835"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+  !! says wrong, not too old
+  -- live-s2-login-body-content
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00031. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+      |Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send the code again
+      |Send the code again
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
