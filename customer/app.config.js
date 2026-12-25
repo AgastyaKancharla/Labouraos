@@ -93,7 +93,7 @@ module.exports = () => ({
     },
     // Camera: the native selfie, Aadhaar QR scan and ID card photo (21 Nov). Location only for "Use my location".
     permissions: ['CAMERA', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
-    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION'],
+    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW'],
   },
   web: {
     output: 'single',
