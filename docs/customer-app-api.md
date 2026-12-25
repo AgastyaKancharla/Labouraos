@@ -172,6 +172,8 @@ the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEA
 absent means the feature is off.
 `appPayments`: paying by UPI in the app (§25, the CEO's switch `app_upi_payment`); false or absent means the app makes no payment
 request and shows no UPI link or QR code.
+`pinNeedsCode` (25 Dec 2026): with `signInMode: "pin"`, a WhatsApp code comes once before the PIN is set, and "Forgot PIN" works by a
+code (§3.1c, the CEO's switch `app_signup_code`); false or absent means no code is ever sent.
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
@@ -263,6 +265,26 @@ Rules:
 - **Connect to the app (owner's call, 25 Dec 2026):** a person the office registered on a call sees a fresh, empty account until a Team Lead, Manager or the CEO checks on a call that the number is theirs and calls `POST /customer-accounts/connect-records` `{ phone, reason }` (staff route) → `{ accountId, allowedUntil, linked: [{ kind, code }] }`. It links the office's records with that number to the number's account (making the account when the person has not opened the app yet; `linkedVia: "staff_confirmed"`), **clears the account's PIN and signs every phone out** (whoever set that PIN was never checked), and opens the same 30-minute window in which `create_pin` is offered. After the window the number answers `needs_help` until staff open it again. `404` when the office has no unlinked record with the number (nothing changes); `409 NOT_ALLOWED` for a blocked or deleting account. Audited with the reason. Known and open until codes are back: on a number with no office record and no account, whoever sets the first PIN owns the account.
 - **Staff screen for both routes: "App sign-in help"** (web, `screens/shared/App-SignInHelp`, `/app-sign-in-help` in each portal): Team Lead (a card on Records), Manager (menu, under App sign-ups) and CEO (a tab of Job Seekers), and a button on a person's or business's own page for those three roles that fills the number in. The staff member picks "Join a call record to the app" or "They forgot their PIN", ticks that they called the number and it is the person, writes how they checked, and confirms on the last 4 digits. The screen then says until when (India time) the person can set a new PIN and what to tell them. The whole number is not shown again once the request is sent, and no PIN is ever shown.
 - Changing the mobile in the app answers `409 SIGN_IN_BY_PIN` (an agent changes it after a call).
+
+### 3.1c A code once, then the PIN (switch `app_signup_code`, off by default; owner, 25 Dec 2026)
+
+With `CUSTOMER_SIGNIN_MODE=pin` and the switch on, a WhatsApp code proves the number once. The person then makes the PIN, and every
+later sign-in is number + PIN with no code. `RUNTIME_SWITCH_APP_SIGNUP_CODE=off` on the server forces it off. Off: §3.1b exactly as it stands.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /auth/pin/start` | `{ phone }` | as in §3.1b, plus `codeNeeded: true` with `create_pin` (send a code first) and `resetByCode: true` with `enter_pin` and `locked` ("Forgot PIN" by code) |
+| `POST /auth/pin/code/send` (public) | `{ phone, requestId?, channel?, humanCheckToken? }` | `{ requestId, resendAvailableAt, resendsLeft }`. `requestId` asks again for the same request (after 30 seconds, 3 times). `409 SIGN_IN_BY_PIN` (switch off), `409 CODE_NOT_DELIVERED` (WhatsApp did not take it), `403 PIN_NEEDS_HELP` (blocked), `403 HUMAN_CHECK_REQUIRED`, `429 OTP_LIMIT`, `503 OTP_PAUSED` |
+| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true }`. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
+| `POST /auth/pin/set` | §3.1b + `otpRequestId` | the session answer, with `linked`. `403 PIN_CODE_NEEDED` with no checked code; `400 OTP_EXPIRED` when the code was used, is older than 5 minutes, or belongs to another number or installation |
+
+Rules:
+- **Who types a code:** a new number; an account with no PIN; an account whose number was never proven, also when it has a PIN (its old PIN answers `403 PIN_CODE_NEEDED` and a new one is set); and "Forgot PIN".
+- A PIN set with a code gives `phoneVerified: true`, clears a lock, signs every other phone out, and links the records the office made with that number (`phone_match`), so nobody has to call. A record made on a call later joins at `POST /me/signups` (`409 PROFILE_EXISTS` with `profileId`). Records registered in the app then have `phoneVerified=true`.
+- **No WhatsApp on the number:** staff check the person on a call and open the 30 minutes (`/customer-accounts/pin-reset`; with the switch on it also makes the account of a number the app has never seen). No code is asked for in that window or later: the number is kept as checked by staff (`CustomerIdentity.provider = staff_call`, never listed in `signInMethods`).
+- **New phone, same number:** number + PIN, no code. **New number:** staff change it, as in §3.1b.
+- Codes for anything else in the app (step-up, add or change a number) stay off in PIN mode.
+- The limits are the ones of every customer code (§3.1). From the 4th code in an hour a human check is asked for; while the live site has none, that means waiting, or calling Laboura.
 
 ### 3.2 Google
 

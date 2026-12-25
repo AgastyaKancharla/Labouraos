@@ -23,6 +23,9 @@ export const APP_JOBS_AND_PEOPLE_SWITCH = 'app_jobs_and_people';
 /** Paying by UPI inside the Laboura app (`appPayments` in the customer app's GET /config; common/customer-auth/app-payment.ts). */
 export const APP_UPI_PAYMENT_SWITCH = 'app_upi_payment';
 
+/** PIN sign-in: a WhatsApp code proves the number once, before the PIN is set (customer-pin.service.ts). */
+export const APP_SIGNUP_CODE_SWITCH = 'app_signup_code';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'outcome_gate',
@@ -174,6 +177,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: APP_UPI_PAYMENT_SWITCH,
     label: 'Paying by UPI in the Laboura app',
     description: 'On: in the Laboura app a job seeker can pay the registration fee and a business owner can pay the first hire fee and any fee already asked, by UPI into the company account. Finance matches the money by hand, as for the links staff send; nothing counts as paid before that. Amounts, GST and refund rules do not change. Off: the app makes no payment request and shows no UPI link or QR code. Links staff send and the web pages work the same either way. Turn it on only after the new terms are read by the lawyer and are live.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_SIGNUP_CODE_SWITCH,
+    label: 'WhatsApp code when signing up in the Laboura app',
+    description: 'On: a person signing up in the Laboura app gets a 6-digit code on WhatsApp once, types it, and then makes a PIN. After that they sign in with the PIN only. A person who forgot the PIN gets a code too. Records we made on a call with that number join their app by themselves. A person with no WhatsApp calls us, and a Team Lead, Manager or you open "App sign-in help" for them. Off: no code is sent, and anyone who types a number can make its first PIN. Turn it on only after a real code has reached a phone, and after people have the app version that asks for the code.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],
