@@ -2453,3 +2453,84 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [b2-match-go|Give your answer
+      |Give your answer
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-selected|Selected
+      |Selected
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-not-selected|Not selected
+      |Not selected
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-no-show|The person did not come
+      |The person did not come
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-selected$ "Selected Selected"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-selected|Selected
+      |Selected
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-not-selected|Not selected
+      |Not selected
+     [match-PDKTy4PwBrwZWFIFuyVGsCY8-no-show|The person did not come
+      |The person did not come
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
