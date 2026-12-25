@@ -6,6 +6,8 @@ import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Q1Payment from '../screens/Q1Payment';
+import { mockStepsApi } from '@/verify/mockSteps';
+import { StepsApiProvider } from '@/verify/StepsApiProvider';
 import { V2Provider } from '../store';
 import LiveQ1Payment, { paidLine, refundWords } from './LiveQ1Payment';
 import { paymentWords } from './paymentWords';
@@ -31,6 +33,24 @@ beforeEach(() => {
 });
 
 describe('connected "My payments" (LiveQ1Payment)', () => {
+  it('while the server sends codes, the person saves here where a refund goes', async () => {
+    const steps = mockStepsApi(0);
+    const submit = jest.spyOn(steps, 'submitPayout');
+    const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const, pinNeedsCode: true });
+    const api = fakeApi({ config, payments: jest.fn(async () => view({})), payoutLink: jest.fn(async () => ({ url: 'https://app.test/p/payout/payouttoken0000001' })) });
+    searchParams.current = {};
+    await renderWithApp(<StepsApiProvider api={steps}><V2Provider><LiveQ1Payment /></V2Provider></StepsApiProvider>, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await fireEvent.press(await screen.findByTestId('payout-open'));
+    expect(screen.getByTestId('q1-payout')).toHaveTextContent('Not added yetAdd it here, so a refund can reach you.');
+    await fireEvent.changeText(screen.getByTestId('payout-upi'), 'ravi@okaxis');
+    await fireEvent.press(screen.getByTestId('payout-send'));
+    await fireEvent.changeText(await screen.findByTestId('payout-code'), '123456');
+    await fireEvent.press(screen.getByTestId('payout-save'));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('payouttoken0000001', expect.any(String), '123456', { method: 'upi', upiId: 'ravi@okaxis' }));
+    expect(await screen.findByTestId('payout-saved')).toHaveTextContent(/^Saved: ra•••@okaxis/);
+    expect(api.payoutLink).toHaveBeenCalledWith(jsProfile.id);
+  });
+
   it('job seeker: what was paid in rupees, with its receipt; the refund and where it goes; no sample value', async () => {
     const api = await draw(jsProfile, async () =>
       view({

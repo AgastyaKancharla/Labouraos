@@ -14,6 +14,7 @@ import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { kindOf } from './LiveJ9Verify';
+import { PayoutForm } from './PayoutForm';
 import { usePaySwitch } from './payParts';
 import { paymentWords } from './paymentWords';
 
@@ -123,6 +124,8 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
   const nav = useNav();
   const { activeProfile, setActiveProfileId } = useAuth();
   const paySwitch = usePaySwitch();
+  // With codes on, the person saves the place for a refund here; before that the team does it on a call.
+  const codes = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config() }).data?.pinNeedsCode === true;
   const query = useQuery({ queryKey: queryKeys.payments(profile.id), queryFn: () => api.payments(profile.id), refetchOnMount: 'always' });
   const data = query.data;
 
@@ -192,9 +195,10 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
         {details ? (
           <Li title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
         ) : (
-          <Li title="Not added yet" sub="Adding it needs a code that this app cannot send yet. Our team can help you from Help." last testID="q1-payout" />
+          <Li title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
         )}
       </List>
+      {codes ? <PayoutForm profileId={profile.id} onSaved={() => void query.refetch()} /> : null}
 
       <Btn label={kind === 'business' ? 'See my first hire fee' : 'See my fee'} variant="line" onPress={() => nav.go('P1Pay', { for: kind })} testID="q1-fee" />
       <Btn label="Help with a payment" variant="ghost" onPress={() => nav.go('X2Help')} testID="q1-help" />

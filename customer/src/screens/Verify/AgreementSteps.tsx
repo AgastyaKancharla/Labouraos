@@ -6,7 +6,7 @@ import { apiBaseUrl } from '@/api/config';
 import { Banner, Button, Card, ErrorState, ListRow, LoadingState, Text, TextField } from '@/components';
 import { Checkbox } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatStampIst } from '@/lib/format';
+import { formatStampIst } from '@/v2/i18n/format';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { stepErrorText } from '@/verify/errors';

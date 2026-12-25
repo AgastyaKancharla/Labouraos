@@ -48,6 +48,7 @@ export const PAY_LINES: readonly Line[] = [
   ['Bank account', 'बैंक खाता', 'ಬ್ಯಾಂಕ್ ಖಾತೆ'],
   ['From Laboura\'s records', 'Laboura के रिकॉर्ड से', 'Laboura ದಾಖಲೆಯಿಂದ'],
   ['Not added yet', 'अभी नहीं जोड़ा गया', 'ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ'],
+  ['Add it here, so a refund can reach you.', 'इसे यहां जोड़ें, ताकि रिफंड आप तक पहुंच सके।', 'ರಿಫಂಡ್ ನಿಮಗೆ ತಲುಪಲು ಇದನ್ನು ಇಲ್ಲಿ ಸೇರಿಸಿ.'],
   ['Adding it needs a code that this app cannot send yet. Our team can help you from Help.', 'इसे जोड़ने के लिए कोड चाहिए, जो यह ऐप अभी नहीं भेज सकता। "मदद" से हमारी टीम आपकी मदद कर सकती है।', 'ಇದನ್ನು ಸೇರಿಸಲು ಕೋಡ್ ಬೇಕು, ಅದನ್ನು ಈ ಆ್ಯಪ್ ಇನ್ನೂ ಕಳುಹಿಸಲು ಆಗುವುದಿಲ್ಲ. "ಸಹಾಯ"ದಿಂದ ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಸಹಾಯ ಮಾಡಬಹುದು.'],
   ['See my fee', 'मेरी फीस देखें', 'ನನ್ನ ಶುಲ್ಕ ನೋಡಿ'],
   ['Help with a payment', 'पेमेंट में मदद', 'ಪಾವತಿಗೆ ಸಹಾಯ'],
