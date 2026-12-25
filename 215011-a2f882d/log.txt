@@ -1,0 +1,22 @@
+server now 32c4f82e: 0
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51853038280
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:54 app-2bbed07addaf02a027bedeb56a464b057ba08199.apk
+-rw-r--r-- 1 runner runner 47555148 Dec 25 21:51 app-6098139f210b0349b3ef5148be031f4f76b77e45.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:16 app-6f95e1b8d3030b386c3852a10d4a7842b13f61cf.apk
+-rw-r--r-- 1 runner runner 47518284 Dec 25 20:32 app-75dfddd7575e8aae860d4c9303d91d9a3a3211b9.apk
+-rw-r--r-- 1 runner runner 47530572 Dec 25 21:15 app-7fdbfec292fd83a31abb0a1180ebc76b615d162b.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:05 app-b610f4423d6389e5f982ff8a91a88bb3ba4da2dc.apk
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:58 app-d4c08702bb6c37fba87c51fba67ecc90843517fa.apk
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+adb: failed to install app-6098139f210b0349b3ef5148be031f4f76b77e45.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
+
