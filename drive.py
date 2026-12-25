@@ -54,6 +54,9 @@ def english(t, deep=0):
             if sep in t and deep < 3:
                 bits = [english(x, deep + 1) for x in t.split(sep)]
                 if all(re.search(r'[\u0900-\u0cff]', x) is None for x in bits): r = sep.join(bits); break
+    if r is None and re.match(r'^\S+ \d{1,2} \S+', t):  # a day: "सोम 28 दिसंबर"
+        bits = [_words.get(x, x) for x in re.split(r'( |, )', t)]
+        if not re.search(r'[\u0900-\u0cff]', ''.join(bits)): r = ''.join(bits)
     if r is None and re.search(r'[\u0900-\u0cff]', t):
         for rx, names, e in _slots:
             m = rx.match(t)

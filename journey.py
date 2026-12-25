@@ -73,7 +73,7 @@ def seeker_pays():
 def both_see():
     biz(); goto('Hiring'); page('b5-fixed')
 def answers():
-    office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow|\d+ )')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
+    office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
     js(); goto('Interviews'); page('j5-how'); tap(RX('^match-.*-selected$')); page('j5-selected'); tap(RX('^match-.*-send$')); page('j5-answered')
     print(json.dumps(office('meetings'))[:1500])
 
