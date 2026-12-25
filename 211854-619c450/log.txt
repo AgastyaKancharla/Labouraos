@@ -3271,3 +3271,7 @@ OK log in j2-home
   * x1-alerts-live-body-content / x1-item-638198f2-c381-4890-8c61-41003c41b691 "An interview is waiting for you. Pick a time in Laboura with": went to j2-home-body-content
   * x1-alerts-live-body-content / x1-item-fb144709-d3fe-4b5c-9678-b0b0823444d6 "Both of you are interested. Open Laboura to see the next ste": went to j2-home-body-content
   * x1-alerts-live-body-content / x1-item-74cba87c-f03f-4c10-a601-6722d04a7426 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
+  * j3-jobs-live-body / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * x1-alerts-live-body-content / Job updates "Job updates": changed the page
+  * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
