@@ -13,3 +13,5 @@ Success
 WARM
 
 ### agreement
+stopped: newer steps
+exit 143
