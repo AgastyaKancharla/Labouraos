@@ -7,6 +7,8 @@ import { fakeApi, renderWithApp } from '@/test/render';
 import { earningsAnswer, referralTracks } from '@/test/v3bFixtures';
 import R4Payouts from '../screens/R4Payouts';
 import { V2Provider } from '../store';
+import { mockStepsApi } from '@/verify/mockSteps';
+import { StepsApiProvider } from '@/verify/StepsApiProvider';
 import LiveR4Payouts, { personLine, personStage } from './LiveR4Payouts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -104,6 +106,28 @@ describe('connected payouts (LiveR4Payouts)', () => {
     expect(await screen.findByTestId('r4-payout-none')).toHaveTextContent(/No payout details yet/);
     expect(screen.queryByTestId('r4-payout')).toBeNull();
     expect(elementTypes()).not.toContain('TextInput');
+  });
+
+  it('while the server sends codes, the person saves a UPI ID with a WhatsApp code; only the masked value shows after', async () => {
+    const steps = mockStepsApi(0);
+    const send = jest.spyOn(steps, 'sendPayoutOtp');
+    const submit = jest.spyOn(steps, 'submitPayout');
+    const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const, pinNeedsCode: true });
+    const api = fakeApi({ config, earnings: async () => earningsAnswer(), referrals: async () => [], home: async () => refHome(), payoutLink: jest.fn(async () => ({ url: 'https://app.test/p/payout/payouttoken0000001' })) });
+    await renderWithApp(<StepsApiProvider api={steps}><V2Provider><LiveR4Payouts /></V2Provider></StepsApiProvider>, { api, account: refAccount() });
+    await fireEvent.press(await screen.findByTestId('payout-open'));
+    expect(screen.queryByTestId('r4-payout-help')).toBeNull();
+    await fireEvent.press(screen.getByTestId('payout-send'));
+    expect(screen.getByTestId('payout-error')).toHaveTextContent('Type your UPI ID, like name@okaxis.');
+    expect(send).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('payout-upi'), ' ravi@okaxis ');
+    await fireEvent.press(screen.getByTestId('payout-send'));
+    await fireEvent.changeText(await screen.findByTestId('payout-code'), '123456');
+    expect(api.payoutLink).toHaveBeenCalledWith('p-ref');
+    await fireEvent.press(screen.getByTestId('payout-save'));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('payouttoken0000001', expect.any(String), '123456', { method: 'upi', upiId: 'ravi@okaxis' }));
+    expect(await screen.findByTestId('payout-saved')).toHaveTextContent(/^Saved: ra•••@okaxis\. For your safety/);
+    expect(screen.queryByText(/ravi@okaxis/)).toBeNull();
   });
 
   it('with nothing earned and no one referred it says so and shows zero, not a made-up amount', async () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -9,12 +10,13 @@ import { formatDateKey } from '../i18n/format';
 import { Btn, C, Card, DL, Grid, Header, Li, List, Pill, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { HelpNote, PAYOUT_CALL_TEXT, dayOf, rewardWords } from './partnerParts';
+import { PayoutForm } from './PayoutForm';
 
 /**
  * Partner "Payouts", connected to Laboura's server: the money (GET /me/profiles/:id/earnings) and the people
  * referred (GET …/referrals). Every amount is the server's, in rupees from its paise. Payout details (UPI or
- * bank) are shown as the server masks them, read-only: adding or changing them needs a code that cannot be
- * sent today, so this screen has no field for a UPI ID or a bank number.
+ * bank) are shown as the server masks them. Adding or changing them needs a WhatsApp code: while the server sends
+ * codes (`pinNeedsCode`) the person does it here (PayoutForm); until then there is no field and the team helps on a call.
  */
 
 const NEXT_WORDS: Record<string, string> = {
@@ -43,7 +45,7 @@ export function personLine(person: ReferralTrack): string {
   return t2Join([next, reward, since ? t2('Since {day}', { day: since }) : null], ' · ');
 }
 
-function Money({ earnings }: { earnings: EarningsAnswer }) {
+function Money({ earnings, form }: { earnings: EarningsAnswer; form: ReactNode }) {
   const coming = earnings.duePaise + earnings.approvedPaise;
   const details = earnings.payoutDetails;
   const changeDay = dayOf(earnings.changePendingUntil);
@@ -112,11 +114,7 @@ function Money({ earnings }: { earnings: EarningsAnswer }) {
           <Li title="No payout details yet" sub="Laboura needs a UPI ID or bank account before it can pay a reward." last testID="r4-payout-none" />
         )}
       </List>
-      <HelpNote
-        tone="info"
-        text={PAYOUT_CALL_TEXT}
-        testID="r4-payout-help"
-      />
+      {form ?? <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r4-payout-help" />}
     </>
   );
 }
@@ -160,6 +158,7 @@ export default function LiveR4Payouts() {
   const profileId = mine.profile?.id ?? '';
   const earnings = useQuery({ queryKey: v3bQueryKeys.earnings(profileId), queryFn: () => api.earnings(profileId), enabled: !!profileId });
   const people = useQuery({ queryKey: v3bQueryKeys.referrals(profileId), queryFn: () => api.referrals(profileId), enabled: !!profileId });
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
   // Only for the rule line: the reward is the server's own figure, or the line is left out.
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const rewardPaise = home.data?.kind === 'referral_partner' && home.data.money.rewardPaise > 0 ? home.data.money.rewardPaise : null;
@@ -172,7 +171,7 @@ export default function LiveR4Payouts() {
         <>
           {earnings.isError ? <ErrorBody error={earnings.error} onRetry={() => void earnings.refetch()} /> : null}
           {!earnings.isError && !earnings.data ? <LoadingBody /> : null}
-          {earnings.data ? <Money earnings={earnings.data} /> : null}
+          {earnings.data ? <Money earnings={earnings.data} form={config.data?.pinNeedsCode ? <PayoutForm profileId={profileId} onSaved={() => void earnings.refetch()} /> : null} /> : null}
 
           <Sec title="Your people" />
           {people.isError ? <ErrorBody error={people.error} onRetry={() => void people.refetch()} /> : null}

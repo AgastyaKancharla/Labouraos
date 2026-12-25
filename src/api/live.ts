@@ -616,7 +616,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -624,6 +624,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         appleSignIn: c.appleSignIn === true,
         otpTestMode: !!c.otpTestMode,
         signInMode: c.signInMode === 'pin' ? 'pin' : 'otp',
+        pinNeedsCode: c.signInMode === 'pin' && c.pinNeedsCode === true,
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
         jobsAndPeople: c.jobsAndPeople === true,
@@ -637,11 +638,15 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     sendSignInOtp: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/otp/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
     pinStart: async (phone) => {
-      const r = await api.post<{ state: PinStartState; lockedUntil?: string | null }>('/auth/pin/start', { phone }, { auth: false });
-      return { state: r.state, lockedUntil: r.lockedUntil ?? null };
+      const r = await api.post<{ state: PinStartState; lockedUntil?: string | null; codeNeeded?: boolean; resetByCode?: boolean }>('/auth/pin/start', { phone }, { auth: false });
+      return { state: r.state, lockedUntil: r.lockedUntil ?? null, ...(r.codeNeeded === true ? { codeNeeded: true } : {}), ...(r.resetByCode === true ? { resetByCode: true } : {}) };
     },
-    pinSet: async ({ phone, pin, pinAgain, contactConsent }) => {
-      const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, device: await device(), language: await language() }, { auth: false });
+    sendPinCode: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/pin/code/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
+    checkPinCode: async ({ phone, requestId, code }) => {
+      await api.post('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+    },
+    pinSet: async ({ phone, pin, pinAgain, contactConsent, otpRequestId }) => {
+      const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, ...(otpRequestId ? { otpRequestId } : {}), device: await device(), language: await language() }, { auth: false });
       return toAuth(await withContactConsent(session, contactConsent));
     },
     pinSignIn: async ({ phone, pin }) => toAuth(await api.post<WireSession>('/auth/pin/verify', { phone, pin, device: await device() }, { auth: false })),

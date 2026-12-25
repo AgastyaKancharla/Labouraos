@@ -94,6 +94,8 @@ export interface AppConfig {
   otpTestMode: boolean;
   /** "pin": number + 4-digit PIN, no codes (owner, 10 Dec 2026); "otp": codes. Missing = "otp". */
   signInMode?: 'otp' | 'pin';
+  /** PIN sign-in: a WhatsApp code comes once before the PIN is made, and "Forgot PIN" works by a code (contract 3.1c). */
+  pinNeedsCode?: boolean;
   /** Referral partners' "Send a lead" form is switched on (contract 7.3b). */
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
@@ -164,6 +166,15 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 
 /** POST /auth/pin/start: what the sign-in screen shows next for this number. */
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
+
+export interface PinStart {
+  state: PinStartState;
+  lockedUntil: string | null;
+  /** The number is proven with a WhatsApp code first (contract 3.1c). */
+  codeNeeded?: boolean;
+  /** "Forgot PIN" works by a code. */
+  resetByCode?: boolean;
+}
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
 export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
