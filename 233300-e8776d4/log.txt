@@ -2658,3 +2658,19 @@ Real jobs nearby.
   keyboard top 1633, box reg-paid-utr at [53, 1141, 1028, 1288]
   type reg-paid-utr "431212008878"
   tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Paid — confirming.
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+      |Thank you. We'll match it when the money reaches our bank.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [|Back to home
+      |Back to home
+  office money {'phone': '9000000081'} -> {'done': [{'id': '88cbb2ae-71e6-48a4-99af-bb308f4e0545', 'amount': 49900}]}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
