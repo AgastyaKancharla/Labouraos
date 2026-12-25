@@ -523,3 +523,65 @@ Real jobs nearby.
   tap Restaurant "Restaurant Restaurant"
   tap 1-5 people "1-5 people 1-5 people"
   tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+      |Type a few letters to see more areas.
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|Street
+      |Landmark (optional)
+     [b1-next|Continue
+      |Continue
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+FAILED business signs up: not on the screen: 'b1-area-search', screen b1-register-body-content
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+
+### log in j2-home
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
