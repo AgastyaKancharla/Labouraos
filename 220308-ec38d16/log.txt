@@ -944,3 +944,95 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Enter your PIN
+      |Type your 4-digit PIN
+      |+91 90000 00021 ಗೆ
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-log-in|Log in
+      |Log in
+FAILED log in b2-home: not on the screen: 's2-log-in', screen live-s2-login-body-content
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Enter your PIN
+      |Type your 4-digit PIN
+      |+91 90000 00021 ಗೆ
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-log-in|Log in
+      |Log in
+ENGLISH LEFT ON SCREENS: 19
+  ?? Banashankari
+  ?? Banashankari · 560070
+  ?? Banashankari, 560070
+  ?? Banaswadi
+  ?? Banaswadi · 560043
+  ?? Banaswadi, 560043
+  ?? Basavanagudi
+  ?? Basavanagudi · 560004
+  ?? Basavanagudi, 560004
+  ?? Bellandur
+  ?? Bellandur, 560103
+  ?? Green Leaf Cafe
+  ?? Jayanagar
+  ?? Jayanagar · 560041
+  ?? Jayanagar, 560041
+  ?? PIN code
+  ?? Vijayanagar
+  ?? Vijayanagar · 560040
+  ?? Vijayanagar, 560040
+fees {"count":1}
+OFFICE READY
+exit 0
