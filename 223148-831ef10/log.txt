@@ -1337,3 +1337,76 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |See all 1
+     [j3-job-aeb28efb-79e3-4b06-9141-e439b6f700b9|Cook, They are interested, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift
+      |Cook
+      |They are interested
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-left|Your photo and ID जांच, इसे अभी कर लें, ताकि कोई इंटरव्यू इसके लिए न रुके
+      |Your photo and ID check
+      |Do it now, and no interview has to wait for it
+     [j2-help|Laboura से बात करें, मदद, फोन and Email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Jobs "Jobs Jobs"
+  -- j3-jobs-live-body
+      |Laboura
+      |Jobs for you
+      |Nearest first
+      j3-count|1 job suits you
+     [j3-job-aeb28efb-79e3-4b06-9141-e439b6f700b9|Cook, They are interested, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift
+      |Cook
+      |They are interested
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^j3-job- "Cook, They are interested, Restaurant · Jayanagar "
+  -- j4-job-live-body
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |This business is interested in you
+      |Tap Interested if you like this job. It is free.
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Shift
+      |Any shift
+      j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+     [j4-interested|I'm interested
+      |I'm interested
+  tap j4-interested "I'm interested I'm interested"
