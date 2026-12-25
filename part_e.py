@@ -1,6 +1,10 @@
 # The shop check: too far, the place refused by the phone, the same shop twice, not on Google Maps, and one that passes. Then a business deletes its account.
 from flows import *
 RX = re.compile
+def wait_sent():
+    for _ in range(15):
+        time.sleep(2)
+        if not any('Saving the photo' in n.words() or 'Checking' in n.words() for n in dump()): return
 def shop(name, near=True, deny=False, n=1):
     adb('emu', 'geo', 'fix', '77.5838', '12.9308')
     if find('shop-place', must=False, wait=2, scroll=False): tap('shop-place')
@@ -9,7 +13,7 @@ def shop(name, near=True, deny=False, n=1):
     if n: press(n); allow()
     if deny: adb('shell', 'pm', 'revoke', 'com.laboura.app', 'android.permission.ACCESS_FINE_LOCATION'); adb('shell', 'pm', 'revoke', 'com.laboura.app', 'android.permission.ACCESS_COARSE_LOCATION'); start(); return
     find('shop-photo-take', wait=20); time.sleep(3); shot('shop-camera'); tap('shop-photo-take'); time.sleep(3)
-    n = find('shop-photo-use', must=False, wait=5); n and press(n); allow(); time.sleep(4); page('shop-answer')
+    n = find('shop-photo-use', must=False, wait=5); n and press(n); allow(); wait_sent(); page('shop-answer')
     print('  THE APP SAYS:', inside('shop-why') or inside('shop-done') or inside('shop-call') or inside('shop-problem'))
 def signs_up(phone, name):
     def f(): fresh(); welcome(); number(phone, 'biz'); code_and_pin(phone); biz_register(shop=name)
@@ -29,7 +33,7 @@ def refuse():
     for _ in range(2):
         n = find(RX(r"^Don.t allow$"), must=False, wait=4, scroll=False)
         if n: shot('android-asks-place'); press(n)
-    time.sleep(3); page('place-refused')
+    wait_sent(); page('place-refused')
 def far(): to_shop(A); shop('Far Away Stores')
 def passes(): to_shop(A); shop('Green Leaf Cafe'); login(A, 'b2-home')
 def twice(): to_shop(B); shop('Green Leaf Cafe')

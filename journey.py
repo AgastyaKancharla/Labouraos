@@ -50,8 +50,8 @@ def business_agreement():
     look(); [press(x) for x in dump() if x.id.startswith('agree-tick')]; swipe(); [press(x) for x in dump() if x.id.startswith('agree-tick') and not x.checked]
     if find('agree-name', must=False, wait=1): type_('agree-name', 'Meena Rao')
     page('agree-ready'); tap('agree-sign'); page('agree-after-sign')
-def business_pays():
-    business_fixes(); tap(RX(r'^\d+:\d\d (AM|PM)$')); page('b5-time'); tap(RX('-plan-single$')); shot('b5-plan'); tap(RX('-start$')); time.sleep(3); page('b5-pay')
+def business_pays(plan='single'):
+    business_fixes(); tap(RX(r'^\d+:\d\d (AM|PM)$')); page('b5-time'); tap(RX(f'-plan-{plan}$')); shot('b5-plan'); tap(RX('-start$')); time.sleep(3); page('b5-pay')
     utr(); r = office('money', phone=B); assert r.get('done'), r
     time.sleep(1); c = find('pay-check', must=False, wait=2); c and press(c); page('b5-paid')
 def utr():
@@ -69,7 +69,7 @@ def seeker_pays():
 def both_see():
     biz(); goto('Hiring'); page('b5-fixed')
 def answers():
-    office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX('^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow|\d+ )')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
+    office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow|\d+ )')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
     js(); goto('Interviews'); page('j5-how'); tap(RX('^match-.*-selected$')); page('j5-selected'); tap(RX('^match-.*-send$')); page('j5-answered')
     print(json.dumps(office('meetings'))[:1500])
 

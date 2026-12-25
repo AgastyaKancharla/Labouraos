@@ -139,3 +139,10 @@ def photo(cam):
     find(f'{cam}-take', wait=20); time.sleep(3); shot(f'{cam}'); tap(f'{cam}-take'); find(f'{cam}-use', wait=20); shot(f'{cam}-preview'); tap(f'{cam}-use'); time.sleep(3)
 def page(name): time.sleep(1.5); look(); shot(name)
 def goto(tab): tap(tab, scroll=False); time.sleep(2)
+def stand_at(lng='77.5838', lat='12.9308'):
+    """The phone is standing somewhere: its satellites answer again and again, as on a real phone."""
+    import threading
+    def keep():
+        while True: adb('emu', 'geo', 'fix', lng, lat); time.sleep(3)
+    threading.Thread(target=keep, daemon=True).start()
+stand_at()
