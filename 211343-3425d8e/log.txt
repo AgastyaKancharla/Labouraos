@@ -323,3 +323,48 @@ Real jobs nearby.
      [s1-change-lang|Language: हिन्दी · change
       |Language: हिन्दी · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00021. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+FAILED log in b2-home: not on the screen: 's2-key-1', screen live-s2-login-body-content
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00021. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 21 seconds (off)
+      |Send again in 21 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+ENGLISH LEFT ON SCREENS: 1
+  ?? What are you looking for?
+fees {"count":1}
+OFFICE READY
+12-25 21:18:19.331 23360 23386 I ReactNativeJS: Running "main"
+exit 0
