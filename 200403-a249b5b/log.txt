@@ -20,3 +20,14 @@ Success
 13701740 Pkg.Revision=36.1.6
 
 ####  13701740 swiftshader_indirect
+ WRMSR(0xc0010007) = 0xffff
+[  971.998457] kvm: kvm [10082]: vcpu0, guest rIP: 0xffffffffa3003a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1072.618123] kvm: kvm [10968]: vcpu0, guest rIP: 0xffffffff98e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1221.950077] kvm: kvm [12376]: vcpu0, guest rIP: 0xffffffffb2e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1328.820100] kvm: kvm [13492]: vcpu0, guest rIP: 0xffffffff95e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        5001        4318          84        7093       10981
+ 20:05:31 up 25 min,  0 users,  load average: 1.88, 2.24, 1.83
+phone up again: device
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+
