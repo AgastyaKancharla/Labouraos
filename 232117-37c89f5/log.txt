@@ -930,3 +930,58 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000053"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |A home
+      |Business ID BZ-00005
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^Set up and vacancies "Set up and vacancies, Your vacancies, your shop an"
+  tap b8-shop "Show us your shop, One photo at your shop Show us "
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Type the name of your shop
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  tap shop-no-place "My shop is not on Google Maps My shop is not on Go"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Laboura will call you about your shop
+      |We call Monday to Saturday, 9:00 AM to 7:00 PM.
+      |You can keep looking at people and tapping Interested. You pay for your first interview after this call.
+OK not on Google Maps
+
+### it deletes its account
