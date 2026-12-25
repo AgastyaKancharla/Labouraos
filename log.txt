@@ -1,14 +1,14 @@
 Test Suites: 1 failed, 114 passed, 115 total
-Tests:       1 failed, 1332 passed, 1333 total
+Tests:       1 failed, 1333 passed, 1334 total
 Snapshots:   0 total
-Time:        35.256 s
+Time:        34.621 s, estimated 35 s
 Ran all test suites.
-PASS src/common/otp/store-review-login.spec.ts
-PASS src/modules/finance/ca-pack/ca-pack-files.unit.spec.ts
+PASS src/jobs/legacy-queues.spec.ts
+PASS src/modules/customer-app/customer-interview-type.spec.ts
 
 Test Suites: 85 passed, 85 total
 Tests:       1117 passed, 1117 total
 Snapshots:   0 total
-Time:        83.177 s, estimated 92 s
+Time:        82.524 s, estimated 83 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview/i.
-exit 0 for b0b0e4e
+exit 0 for ed02cc5
