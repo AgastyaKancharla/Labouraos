@@ -594,3 +594,18 @@ Real jobs nearby.
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
   tap ^While using the app "While using the app"
+  tap shop-photo-take "Take photo Take photo"
+  -- shop-photo-camera
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Hold the phone steady so the name or the licence can be read.
+     [shop-photo-take|Take photo
+      |Take photo
+      |Uses your camera — photos from the gallery aren't accepted.
+OK the phone does not give the place
+
+### a shop too far away
