@@ -31,7 +31,9 @@ function businessRole(role: string | null | undefined): string {
 
 /**
  * Attaches an account to the records an agent already made with the same
- * OTP-verified mobile (proposal 3.4): the job seeker, the referral partner,
+ * mobile, once that mobile is proven: by a code (`phone_match`, proposal 3.4)
+ * or, while sign-in is by PIN, by a Team Lead, Manager or the CEO who checked
+ * the person on a call (`staff_confirmed`, owner's call 25 Dec 2026): the job seeker, the referral partner,
  * a business whose contact mobile it is, or a branch whose contact person it
  * is (that profile sees only the branch). Never creates a record and never a
  * second link: a record linked to another account stays with it.
@@ -40,7 +42,7 @@ function businessRole(role: string | null | undefined): string {
 export class CustomerLinkingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async linkByVerifiedPhone(accountId: string, phone: string, tx: Tx = this.prisma): Promise<LinkedProfile[]> {
+  async linkByVerifiedPhone(accountId: string, phone: string, tx: Tx = this.prisma, linkedVia: 'phone_match' | 'staff_confirmed' = 'phone_match'): Promise<LinkedProfile[]> {
     const variants = mobileLookupValues(phone);
     const linked: LinkedProfile[] = [];
 
@@ -50,9 +52,9 @@ export class CustomerLinkingService {
     });
     if (seeker && seeker.customerProfiles.length === 0) {
       const p = await createOrSkip(() => tx.customerProfile.create({
-        data: { accountId, kind: 'job_seeker', jobSeekerId: seeker.id, role: 'self', linkedVia: 'phone_match' },
+        data: { accountId, kind: 'job_seeker', jobSeekerId: seeker.id, role: 'self', linkedVia },
       }));
-      if (p) linked.push({ profileId: p.id, kind: 'job_seeker', code: seeker.code, linkedVia: 'phone_match' });
+      if (p) linked.push({ profileId: p.id, kind: 'job_seeker', code: seeker.code, linkedVia });
     }
 
     const referral = await tx.referral.findFirst({
@@ -61,9 +63,9 @@ export class CustomerLinkingService {
     });
     if (referral && referral.customerProfiles.length === 0) {
       const p = await createOrSkip(() => tx.customerProfile.create({
-        data: { accountId, kind: 'referral', referralId: referral.id, role: 'self', linkedVia: 'phone_match' },
+        data: { accountId, kind: 'referral', referralId: referral.id, role: 'self', linkedVia },
       }));
-      if (p) linked.push({ profileId: p.id, kind: 'referral', code: referral.code, linkedVia: 'phone_match' });
+      if (p) linked.push({ profileId: p.id, kind: 'referral', code: referral.code, linkedVia });
     }
 
     // Only the business's own OTP-verified contact mobile (Business.phone) links a
@@ -80,9 +82,9 @@ export class CustomerLinkingService {
       });
       if (existing) continue;
       const p = await createOrSkip(() => tx.customerProfile.create({
-        data: { accountId, kind: 'business', businessId: business.id, role: businessRole(business.contactRole), linkedVia: 'phone_match' },
+        data: { accountId, kind: 'business', businessId: business.id, role: businessRole(business.contactRole), linkedVia },
       }));
-      if (p) linked.push({ profileId: p.id, kind: 'business', code: business.code, linkedVia: 'phone_match' });
+      if (p) linked.push({ profileId: p.id, kind: 'business', code: business.code, linkedVia });
     }
 
     const branches = await tx.businessBranch.findMany({
@@ -101,9 +103,9 @@ export class CustomerLinkingService {
       const role = branch.contactPersonRole === 'owner' ? 'manager'
         : (CUSTOMER_BUSINESS_ROLES as readonly string[]).includes(branch.contactPersonRole ?? '') ? branch.contactPersonRole! : 'supervisor';
       const p = await createOrSkip(() => tx.customerProfile.create({
-        data: { accountId, kind: 'business', businessId: branch.businessId, branchId: branch.id, role, linkedVia: 'phone_match' },
+        data: { accountId, kind: 'business', businessId: branch.businessId, branchId: branch.id, role, linkedVia },
       }));
-      if (p) linked.push({ profileId: p.id, kind: 'business', code: branch.business.code, linkedVia: 'phone_match' });
+      if (p) linked.push({ profileId: p.id, kind: 'business', code: branch.business.code, linkedVia });
     }
     return linked;
   }

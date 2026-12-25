@@ -146,6 +146,84 @@ describe('Customer PIN sign-in', () => {
     await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '6048', device: device() }).expect(409);
   });
 
+  describe('25 Dec 2026: the office record joins the app only after a staff check on a call', () => {
+    let n = 0;
+    const officeSeeker = async (phone: string) => {
+      n += 1;
+      return prisma.jobSeeker.create({
+        data: { code: `JS-C${String(stamp).slice(-5)}${n}`, name: 'Call Record', phone: `+91${phone}`, phoneVerified: true, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' },
+        select: { id: true, code: true },
+      });
+    };
+    const staff = { id: 'staff-test', role: 'team_lead' };
+    const reason = 'Checked name and date of birth on a call';
+
+    it('typing the number and making a PIN shows nothing of the record; after the check the person sets a new PIN and has it', async () => {
+      const phone = newPhone();
+      const seeker = await officeSeeker(phone);
+      // Anyone can make the first PIN on this number: they get an empty account.
+      const first = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '4826', device: device() }).expect(200);
+      expect(first.body.linked ?? []).toEqual([]);
+      const account = await prisma.customerAccount.findUniqueOrThrow({ where: { phone: `+91${phone}` }, select: { id: true } });
+      expect(await prisma.customerProfile.count({ where: { accountId: account.id } })).toBe(0);
+
+      const pins = app.get(CustomerPinService);
+      await expect(pins.connectOfficeRecords(staff, { phone, reason: 'ok' })).rejects.toMatchObject({ status: 400 });
+      const done = await pins.connectOfficeRecords(staff, { phone, reason });
+      expect(done.linked).toEqual([{ kind: 'job_seeker', code: seeker.code }]);
+      expect(done.accountId).toBe(account.id);
+
+      // Whoever made that first PIN is out: the phone is signed out and the old PIN is gone.
+      await auth(http().get(`${API}/me`), first.body.accessToken as string).expect(401);
+      const old = await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '4826', device: device() }).expect(400);
+      expect(old.body.code).toBe('PIN_INVALID');
+
+      // The person on the call sets a new PIN and the record is theirs.
+      expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'create_pin' });
+      const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '5937', device: device() }).expect(200);
+      expect(set.body.next).toBe('home');
+      const profile = await prisma.customerProfile.findFirstOrThrow({ where: { accountId: account.id } });
+      expect(profile).toMatchObject({ kind: 'job_seeker', jobSeekerId: seeker.id, linkedVia: 'staff_confirmed', status: 'active' });
+      const log = await prisma.auditLog.findFirst({ where: { action: 'customer.records_connected', entityCode: account.id } });
+      expect(log?.actorId).toBe('staff-test');
+
+      // A second check finds nothing left to connect and changes nothing: the new PIN still works.
+      await expect(pins.connectOfficeRecords(staff, { phone, reason })).rejects.toMatchObject({ status: 404 });
+      await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '5937', device: device() }).expect(200);
+    });
+
+    it('a person who never opened the app: the check makes the account, and after the 30 minutes the number needs help again', async () => {
+      const phone = newPhone();
+      await officeSeeker(phone);
+      const pins = app.get(CustomerPinService);
+      const done = await pins.connectOfficeRecords(staff, { phone, reason });
+      expect(done.linked).toHaveLength(1);
+      expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'create_pin' });
+      // The window passes with no PIN set: a stranger typing the number cannot take the account.
+      await prisma.customerAccount.update({ where: { id: done.accountId }, data: { pinSetupAllowedUntil: new Date(Date.now() - 60_000) } });
+      expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'needs_help' });
+      const refused = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '5937', device: device() }).expect(403);
+      expect(refused.body.code).toBe('PIN_NEEDS_HELP');
+    });
+
+    it('a number the office has no record of: nothing is made and a PIN already set still works', async () => {
+      const pins = app.get(CustomerPinService);
+      const unknown = newPhone();
+      await expect(pins.connectOfficeRecords(staff, { phone: unknown, reason })).rejects.toMatchObject({ status: 404 });
+      expect(await prisma.customerAccount.findUnique({ where: { phone: `+91${unknown}` } })).toBeNull();
+
+      const phone = newPhone();
+      await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '7315', device: device() }).expect(200);
+      await expect(pins.connectOfficeRecords(staff, { phone, reason })).rejects.toMatchObject({ status: 404 });
+      await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '7315', device: device() }).expect(200);
+    });
+
+    it('a customer token never opens the staff route', async () => {
+      const other = await json(http().post(`${API}/auth/pin/set`)).send({ phone: newPhone(), pin: '8264', device: device() }).expect(200);
+      await http().post('/customer-accounts/connect-records').set('Authorization', `Bearer ${other.body.accessToken}`).send({ phone: newPhone(), reason }).expect(401);
+    });
+  });
+
   it('registers a job seeker without a code; the record says the number was not checked', async () => {
     const phone = newPhone();
     const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '7315', device: device() }).expect(200);
