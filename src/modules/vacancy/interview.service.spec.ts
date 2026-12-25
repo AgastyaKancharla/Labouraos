@@ -592,6 +592,34 @@ describe('InterviewService booking', () => {
     expect(hits.recordHit).not.toHaveBeenCalled();
   });
 
+  describe('25 Dec 2026: the job seeker hears selected / not selected in the app', () => {
+    const interviewResultRecorded = jest.fn();
+    const meta = { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop', source: 'field_otp' as const };
+    beforeEach(() => {
+      interviewResultRecorded.mockReset().mockResolvedValue(undefined);
+      (service as unknown as { customerNotifications: { interviewResultRecorded: jest.Mock } }).customerNotifications = { interviewResultRecorded };
+    });
+
+    it('tells the hook once the result is saved, from the owner\'s link and from staff', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected', selectedSalaryPaise: 1600000, selectedJoiningDate: '2026-11-20',
+      });
+      expect(interviewResultRecorded.mock.calls).toEqual([['interview-id']]);
+      expect(tx.interview.updateMany.mock.invocationCallOrder[0]).toBeLessThan(interviewResultRecorded.mock.invocationCallOrder[0]);
+      await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' }, meta, confirmedInterview() as never);
+      expect(interviewResultRecorded).toHaveBeenCalledTimes(2);
+    });
+
+    it('never for a no-show, and never when the result was not saved', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never);
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' }, meta, confirmedInterview() as never)).rejects.toThrow('no longer awaiting');
+      expect(interviewResultRecorded).not.toHaveBeenCalled();
+    });
+  });
+
   describe('12 Dec 2026: who recorded a result and how (matchmaker console)', () => {
     const auditLog = () => (service as unknown as { auditService: { log: jest.Mock } }).auditService.log;
 

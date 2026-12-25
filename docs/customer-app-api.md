@@ -1145,8 +1145,8 @@ notifySafely(...)   // same, never throws (for calls from other services)
   sending; a message whose profile or consent is gone is cancelled (not pushed,
   not listed).
 - `CustomerNotificationHooks` turns existing events into notifications (payment
-  confirmed, fee paid, refund/payout approved and paid, offer, visit
-  booked, business approved, vacancy confirmed).
+  confirmed, fee paid, refund/payout approved and paid, offer, interview
+  result, visit booked, business approved, vacancy confirmed).
 
 Events (`kind`, placeholders, category; all `service` unless said):
 
@@ -1165,6 +1165,8 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `interview_cancelled` | job seeker, business | | urgent; the business was suspended, so its upcoming interview is off |
 | `selection_cancelled` | job seeker | | the replacement he was selected for was cancelled (also by SMS) |
 | `interview_reminder_tomorrow`, `interview_reminder_soon` | job seeker, business | | |
+| `interview_selected` | job seeker | | sent once when the result "selected" is saved, whoever recorded it; says the team will call, promises nothing |
+| `interview_not_selected` | job seeker | | sent once when "not selected" is saved, only while he is `active` (still in matching); never the reason. A no-show sends neither |
 | `offer_check` | job seeker | | "Did they offer you?" |
 | `joining_confirmed`, `joining_moved`, `joining_day_check` | job seeker, business | | |
 | `hit_recorded` | job seeker | | |
@@ -1254,6 +1256,33 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
   number can sign up again as a new person.
 - A second request while one is open: `409 DELETION_PENDING`.
 
+### 11.1 The staff side (25 Dec 2026)
+
+`customer-deletion-desk.service.ts` / `.controller.ts`, staff routes (never `/customer-api`), **CEO only**, like the
+register of data requests. Screen: Consent & privacy (C-Privacy), card "Delete my account requests from the app".
+Nothing is deleted by itself: a person presses every step.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /data-requests/app-deletions` | The open requests, oldest first: who asked (name, mobile), each record's code and name, what they asked, age in days, the refund flags when they asked and now, the DR- codes, and what stands in the way |
+| `POST /data-requests/app-deletions/:id/start` | `requested` → `in_progress` (the person can no longer cancel). Logs an erasure request (DR-) for each of the person's records through `DataRequestService`, or takes the one already open; the first is `dataRequestId`. An account with no record has no DR- (the register names a person by code) |
+| `POST /data-requests/app-deletions/:id/erase` | Anonymises every record with `AnonymisationService`, the same erase as `POST /job-seekers/:id/erase` and `/businesses/:id/erase`; a referral partner's record too. All checks run first, so it erases all of them or none |
+| `POST /data-requests/app-deletions/:id/close` | `{ "outcome": "done" \| "refused", "outcomeNote": "…" }` (note required, no phone or ID numbers); closes the DR- rows with the same outcome |
+
+- **Done** is refused (`409`, with the reason) until every record is erased (here or from its own erase route) and no
+  refund is owed. It then sets the account to `deleted` with its mobile, email, name and PIN removed, removes its
+  sign-in identities, ends every session (`deleted`), removes push tokens, ends the profile links, and sets `accountId`
+  to null on "a worker left" reports and partners' leads. Payments, invoices, refunds and payouts stay.
+- **Refused** gives the account back (`active`), as after a cancel. It is not possible once a record is erased. The app
+  is not told by itself: somebody calls the person.
+- **Erase** is refused (`409`) while: a refund is owed; the guarantee runs and the person did not accept losing it; the
+  anonymise service refuses (open claim, bypass flag, unpaid money); an interview or vacancy is open. It is also refused
+  where **no rule exists yet** (the owner decides): a live placement, a business that other people use in the app, and a
+  person who only works for a business in the app.
+- Audit: `customer.deletion_started`, `customer.deletion_records_erased`, `customer.deletion_done`,
+  `customer.deletion_refused` (codes and statuses only, never the note), beside `data_request.*` and
+  `dpdp.erasure_requested`.
+
 ---
 
 ## 12. Tables (for the back office and notifications)
@@ -1275,7 +1304,7 @@ every one with row level security on.
 | `SignupTrackerEvent` | History of a sign-up | A (stage A/B), D (all else) |
 | `CustomerInboxMessage` | Inbox and push copies | C |
 | `CustomerNotificationSetting` | The three switches, quiet hours, cap | C |
-| `CustomerDeletionRequest` | Delete-my-account requests | A creates; D handles |
+| `CustomerDeletionRequest` | Delete-my-account requests | A creates; the CEO handles them on C-Privacy (§11.1) |
 | `CustomerCallbackRequest` | Call me back | A creates; D turns into call tasks |
 | `CustomerVacancyDraft` | Vacancies a business writes before confirming by OTP | A |
 | `CustomerWorkerLeftReport` | "A worker left" reports from businesses (§8.2), migration `20261204100000_customer_worker_left_reports` | A creates; the office session links the claim (`status`, `claimId`) |

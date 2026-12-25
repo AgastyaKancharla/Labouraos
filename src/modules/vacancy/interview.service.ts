@@ -1181,6 +1181,8 @@ export class InterviewService {
     });
     await this.closeResultReminders(interview.id, input.result);
     await this.closeResultChase(interview.id, now);
+    // Customer app notification: selected or not selected (never for a no-show). Never throws, so the saved result stands.
+    if (input.result !== 'candidate_no_show') await this.customerNotifications?.interviewResultRecorded(interview.id);
     if (input.result === 'not_selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }

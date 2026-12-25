@@ -64,6 +64,14 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   interview_reminder_soon: {
     en: { title: 'Interview in 2 hours', body: 'Your interview is in about 2 hours. Open Laboura for directions.' },
   },
+  interview_selected: {
+    // The business still has its part to do (its fee, the joining date), so no promise of the job here.
+    en: { title: 'Good news about your interview', body: 'You were selected. The Laboura team will call you with the next step.' },
+  },
+  interview_not_selected: {
+    // Never the reason. "Not selected" is never a hit (AGENTS.md section 6) and he stays in matching: the hook sends this only while he is active.
+    en: { title: 'About your interview', body: 'You were not selected this time. This is not a hit. Laboura keeps looking for other jobs for you.' },
+  },
   offer_check: {
     en: { title: 'Did they offer you the job?', body: 'Tell us in Laboura: yes or no.' },
   },
