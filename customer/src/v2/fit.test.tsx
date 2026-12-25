@@ -129,6 +129,20 @@ describe('a next step put into the same page opens at the top (small phone, 26 D
     expect(up).toHaveBeenCalledTimes(2);
   });
 
+  it('a card or a payment goes up only when its state changes, not when it is first known', async () => {
+    const up = scrolls();
+    const Pay = ({ state }: { state: string | null }) => {
+      useTopOn(state, false);
+      return <Text>pay</Text>;
+    };
+    const page = (state: string | null) => <FitScroll><Pay state={state} /></FitScroll>;
+    const { rerender } = await render(page(null));
+    await rerender(page('pending'));
+    expect(up).not.toHaveBeenCalled();
+    await rerender(page('confirming'));
+    expect(up).toHaveBeenCalledTimes(1);
+  });
+
   it('a screen with a new title is a new step', async () => {
     const up = scrolls();
     const { rerender } = await render(<Screen header={<Header title="Salary you want" />}><Text>a</Text></Screen>);
