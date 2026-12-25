@@ -395,3 +395,55 @@ Registering, looking at jobs and tapping Interested are free. You pay ₹499 onc
   ticked 4. ID check (Aadhaar or another ID): I consent to Laboura checking my 
   ticked 5. Job updates: I consent to receiving job alerts, interview schedules
   tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-register-body-content
+      |Laboura
+      |You are in
+      |Welcome
+      j1-done-name|You are in, Ravi Kumar
+      |Your details are with Laboura now.
+      |Your Laboura ID
+      j1-done-code|JS-00011
+      |Your permission is saved. Your photo and ID check are still to do. Do them now, or later from your home screen
+      |When Laboura finds an interview for you, it shows in the app.
+     [j1-home|Go to my home
+      |Go to my home
+     [j1-go-on|Do my photo and ID check now
+      |Do my photo and ID check now
+  tap j1-home "Go to my home Go to my home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |No job suits you right now
+      |New jobs that suit your work, pay and area will show here.
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-left|Your photo and ID check, Do it now, and no interview has to wait for it
+      |Your photo and ID check
+      |Do it now, and no interview has to wait for it
+     [j2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK job seeker sign-up
+
+### job seeker: every button from home
+  * j2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * j2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / Job updates "Job updates": changed the page
+  * j2-home-body-content / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body
