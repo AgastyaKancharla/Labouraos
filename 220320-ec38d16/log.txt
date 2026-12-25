@@ -1052,3 +1052,12 @@ Real jobs nearby.
 OK log in b2-home
 
 ### every button from b2-home
+  * b2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * b2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * b2-home-body-content / b2-people "See people, People who suit your open vacancies See people P": went to b3-people-live-body-content
+  * b3-people-live-body-content / b3-draft-go "Open my vacancy Open my vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / b8-later "Do it later Do it later": changed the page
+  * b8-setup-body-content / b8-shop "Show us your shop, One photo at your shop Show us your shop ": changed the page
+  * b8-setup-body-content / shop-by-link "Paste a Google Maps link instead Paste a Google Maps link in": changed the page
+  * b8-setup-body-content / shop-no-place "My shop is not on Google Maps My shop is not on Google Maps": changed the page
+  * b3-people-live-body-content / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
