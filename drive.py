@@ -154,7 +154,11 @@ def look(ns=None):
 
 def back(): adb('shell', 'input', 'keyevent', '4'); time.sleep(.7)
 def fresh(lang=None): adb('shell', 'pm', 'clear', PKG); start()
-def start(): adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(4)
+def start():
+    for i in range(6):
+        adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(4)
+        if any(n.pkg == PKG for n in dump()): return
+        time.sleep(5)
 def gone(text, wait=15):
     end = time.time() + wait
     while time.time() < end:

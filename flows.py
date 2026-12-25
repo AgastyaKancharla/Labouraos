@@ -34,7 +34,9 @@ def biz_register(name='Meena Rao', shop='Green Leaf Cafe', kind='Restaurant', tr
     find('b1-biz-name'); shot('b1-shop'); type_('b1-biz-name', shop); type_('b1-kind-search', kind); tap(kind); tap('1-5 people'); shot('b1-shop-kind'); tap('b1-next')
     find('b1-street'); look(); shot('b1-where'); type_('b1-area-search', 'Jayanagar'); look(); shot('b1-area-open'); tap(re.compile('^Jayanagar')); time.sleep(.6); type_('b1-street', '12 Test Street'); look(); shot('b1-area'); tap('b1-next'); time.sleep(1); look(); shot('b1-staff')
     type_('b1-trade-search', trade); tap(trade); time.sleep(.5); look(); shot('b1-staff-picked')
-    type_('b1-staff-min-0', pay[0]); type_('b1-staff-max-0', pay[1]); tap('Any'); look(); shot('b1-staff-filled'); tap('b1-next'); time.sleep(1); look(); shot('b1-last')
+    type_('b1-staff-min-0', pay[0]); type_('b1-staff-max-0', pay[1]); tap('Any shift'); tap('Now'); tap('1 year'); look(); shot('b1-staff-filled'); tap('b1-next'); time.sleep(1); look(); shot('b1-last')
+    boxes = [n for n in dump() if n.click and n.pkg == PKG and n.cls.endswith(('ViewGroup', 'View', 'CheckBox', 'Button')) and len(n.words()) > 40]
+    print('  boxes to tick:', [n.words()[:60] for n in boxes]); [press(n) for n in boxes[:3]]; shot('b1-ticked'); tap('b1-send'); find('b1-home', wait=20); look(); shot('b1-in'); tap('b1-home'); time.sleep(3); look(); shot('b2-home')
 
 def inside(q):
     n = find(q, must=False, wait=6, scroll=False)
