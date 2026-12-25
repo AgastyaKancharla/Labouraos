@@ -185,3 +185,8 @@ Real jobs nearby.
   type b1-name "Meena Rao"
   tap Owner "Owner Owner"
   tap b1-next "Continue Continue"
+  type b1-biz-name "Green Leaf Cafe"
+  type b1-kind-search "Restaurant"
+  tap Restaurant "Restaurant Restaurant"
+  tap 1-5 people "1-5 people 1-5 people"
+  tap b1-next "Continue Continue"
