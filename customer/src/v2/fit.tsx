@@ -87,8 +87,8 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
 
   const onView = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    // The tallest room seen counts: when the keyboard opens the room gets shorter, and the screen must not jump.
-    setView((v) => (Math.abs(v.w - width) > 1 ? { w: width, h: height } : height > v.h ? { w: v.w, h: height } : v));
+    // While the keyboard is open the room (shorter, or taller when the page's top makes way) does not count: the page must not jump.
+    setView((v) => (v.h > 0 && Keyboard.isVisible() ? v : v.w === width && v.h === height ? v : { w: width, h: height }));
   }, []);
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     at.current = e.nativeEvent.contentOffset.y;

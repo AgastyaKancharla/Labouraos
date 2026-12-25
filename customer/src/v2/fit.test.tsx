@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Keyboard, StyleSheet, Text } from 'react-native';
 import { FitScroll, MIN_FIT, fitScale, scroll, useTopOn } from './fit';
 import { Header, Screen } from './ui';
 
@@ -72,8 +72,13 @@ describe('FitScroll', () => {
     await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
     await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 680));
     expect(shrinkOf('fit')).toBe(1);
-    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 400));
+    const open = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 640));
     expect(shrinkOf('fit')).toBe(1);
+    open.mockReturnValue(false);
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 640));
+    expect(shrinkOf('fit')).toBeLessThan(1);
+    open.mockRestore();
   });
 
   it('stays one real screen part on Android, shrunk or not: a box being typed in never loses the keyboard', async () => {
