@@ -344,3 +344,23 @@ Real jobs nearby.
       |• Registering, looking at jobs and tapping Interested are free. You pay ₹499 once, and only when a real interv
      [j1-next|Enter Laboura
       |Enter Laboura
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. Profile sharing: I consent to Laboura sharing my work experience an
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID check (Aadhaar or another ID): I consent to Laboura checking my 
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
+  tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-register-body-content
+      |Laboura
+      |You are in
+      |Welcome
+      j1-done-name|You are in, Ravi Kumar
+      |Your details are with Laboura now.
+      |Your Laboura ID
+      j1-done-code|JS-00011
+      |Next: see the jobs that suit you and tap Interested. It is free. Your ID check comes only when a business also
+     [j1-jobs|See jobs
+      |See jobs
+     [j1-home|Go to my home
+      |Go to my home
+  tap j1-home "Go to my home Go to my home"
