@@ -342,3 +342,49 @@ Real jobs nearby.
      [|Read the privacy policy
      [s2-next|Get the code on WhatsApp
       |Get the code on WhatsApp
+  type s2-phone "9000000032"
+  tap s2-next "Get the code on WhatsApp Get the code on WhatsApp"
+  office code {'phone': '9000000032'} -> {'code': '999000'}
+  type s2-code "111111"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+  office oldcodes {} -> {'old': 3}
+  type s2-code "999000"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: This code is too old now. Ask for a new code.
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Get a code on WhatsApp
+      s2-code-where|For +91 90000 00032
+      |This code is too old now. Ask for a new code.
+     [s2-code-send|Send the code
+      |Send the code
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+  tap s2-code-send "Send the code Send the code"
+  office code {'phone': '9000000032'} -> {'code': '917939'}
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00032. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 28 seconds (off)
+      |Send again in 28 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+  again button: Send again in 28 seconds Send again in 28 seconds
