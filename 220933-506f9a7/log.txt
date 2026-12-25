@@ -3422,3 +3422,9 @@ Real jobs nearby.
 OK log in b2-home
 
 ### every button from b2-home
+  * b2-home-body-content / b2-match-fixed-go "See the details See the details": went to b5-hiring-body-content
+  * b5-hiring-body-content / match-r228ucPr518AHmqFMN4zG4Lw-call "Call through Laboura Call through Laboura": opened com.google.android.dialer
+  * b5-hiring-body-content / match-r228ucPr518AHmqFMN4zG4Lw-issue "I have a problem I have a problem": went to q3-live-body-content
+  * q3-live-body-content / The person did not come "The person did not come The person did not come": changed the page
+  * q3-live-body-content / I have to cancel or change the time "I have to cancel or change the time I have to cancel or chan": changed the page
+  * q3-live-body-content / The person asked me for money "The person asked me for money The person asked me for money": changed the page
