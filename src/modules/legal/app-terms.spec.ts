@@ -21,6 +21,10 @@ describe("the app's own terms wording (paid interviews)", () => {
     expect(t.html).toContain('24 hours');
     for (const old of ['once to register', 'at least <strong>one suitable job offer</strong>', 'comes after the payment', 'registration is paused. If your ID']) expect(t.summaryHtml + t.bodyHtml).not.toContain(old);
     expect(t.html).not.toMatch(/\{\{|unlock/i);
+    // Saying no in the app costs nothing: no offer rule from a call may read as if it did.
+    expect(t.summaryHtml).toContain('is not a hit and does not end your refund');
+    expect(t.summaryHtml).not.toContain('if you say no to a suitable offer');
+    expect(t.bodyHtml).toContain('letting its time pass, is not a hit');
   });
 
   it('business: pays after a match, one interview or up to 3 people with replacement', () => {

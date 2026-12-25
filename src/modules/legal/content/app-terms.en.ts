@@ -23,6 +23,21 @@ export const JOB_SEEKER_APP_CHANGES: readonly SentenceChange[] = [
     from: '**Your {{guaranteeDays}} days start only after your government ID is verified.** Until then your registration is paused. If your ID cannot be verified (or shows you are under 18), you can ask for the full {{fee}} back. A forged or altered ID gets no refund.',
     to: "**Your ID is checked before you pay**, never after. Your {{guaranteeDays}} days start when your {{fee}} is in Laboura's bank. A forged or altered ID gets no refund.",
   },
+  {
+    where: 'summary',
+    from: '"Suitable" means: your trade, a salary at or above the floor you saw and ticked before paying, within your travel distance, your shift, and a real business with a real interview time.',
+    to: "**You choose which interviews you take.** Saying no to an interview in the app, or not answering in time, is not a hit and does not end your refund.",
+  },
+  {
+    where: 'summary',
+    from: "**Your refund ends** if you say no to a suitable offer, don't reply to an offer within **{{offerReplyHours}} hours**, don't go to a booked interview, find a job on your own,",
+    to: "**Your refund ends** if you don't go to a booked interview, find a job on your own,",
+  },
+  {
+    where: 'summary',
+    from: 'saying no to a suitable offer, not replying in {{offerReplyHours}} hours, or not going to an interview.',
+    to: 'or not going to an interview. If our team offers you a suitable interview on a call, saying no or not replying in {{offerReplyHours}} hours is a hit too, and ends your refund.',
+  },
   { where: 'body', from: 'If the ID check (which comes after the payment) shows you are under 18, registration stops there, and you can ask for the full {{fee}} back (clause 9.5).', to: 'If the ID check (which comes before the payment in the app) shows you are under 18, registration stops there and nothing is charged.' },
   {
     where: 'body',
@@ -32,6 +47,7 @@ export const JOB_SEEKER_APP_CHANGES: readonly SentenceChange[] = [
 - **Free:** registering, looking at jobs and tapping **Interested**, as often as you like.
 - **A match** is when you and a business both tap Interested. The business then pays Laboura for the position and offers you interview times.
 - **You have {{seekerPayHours}} hours** to take the interview: you pick a time, your ID is checked if it was not checked before, and you pay the {{fee}}. While our team is still looking at your ID, the time does not run. If you do not take it in time, nothing is charged and the business can choose someone else.
+- **Saying no** to an interview in the app, or letting its time pass, is not a hit and does not end your refund.
 - **After both have paid**, you see the business's name, address, time and who to ask for. Phone numbers are not shown; calls go through Laboura's number.
 - **The {{fee}} is paid once and covers up to {{seekerInterviews}} interviews.**
 - **After the interview** you and the business each say Selected or Not selected. If the two answers differ, Laboura checks with both.`,
