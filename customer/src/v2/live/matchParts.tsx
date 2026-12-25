@@ -369,7 +369,7 @@ function HowDidItGo({ side, profile, match }: { side: Side; profile: ProfileSumm
   const [reason, setReason] = useState('other');
   const send = useMeetingAction(profile.id, (answer: MeetingAnswer) => api.answerMeeting(profile.id, m.id, answer));
   const busy = send.isPending;
-  const days = Array.from({ length: 10 }, (_, i) => istKey(Date.now() + i * DAY_MS));
+  const [days] = useState(() => Array.from({ length: 10 }, (_, i) => istKey(Date.now() + i * DAY_MS)));
   const salaryPaise = Number(pay) * 100;
   const business = side === 'business';
   const payload: MeetingAnswer | null = asking === null ? null
