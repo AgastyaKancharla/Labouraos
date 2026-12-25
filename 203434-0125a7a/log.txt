@@ -517,3 +517,8 @@ OK job seeker sign-up
   * p1-pay-live-body-content / p1-help "Help Help": went to x2-help-live-body-content
   * q1-payment-live-body-content / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
   * j8-me-body-content / j8-alerts "Alerts, Messages from Laboura Alerts Messages from Laboura": went to x1-alerts-live-body-content
+  * j8-me-body-content / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / Interviews "Interviews Interviews": went to j5-requests-body
