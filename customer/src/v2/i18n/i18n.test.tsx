@@ -79,7 +79,10 @@ function visibleIn(path: string): Found {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
     if (ts.isNewExpression(node) && node.expression.getText() === 'Error') return;
     if (ts.isJsxAttribute(node) && CODE_ATTRIBUTES.has(node.name.getText())) return;
-    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && CODE_FIELDS.has(node.name.text)) return;
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && CODE_FIELDS.has(node.name.text)) {
+      // `kind: 'What are you looking for?'` is a title filed under the step called "kind", not a code.
+      if (node.name.text !== 'kind' || !ts.isStringLiteral(node.initializer) || !/^[A-Z].* /.test(node.initializer.text)) return;
+    }
     if (ts.isJsxText(node)) {
       const text = node.text.replace(/\s+/g, ' ').trim();
       if (/[A-Za-z]/.test(text)) found.words.push({ text, at: at(node) });
