@@ -3151,3 +3151,45 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000051"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |The interview did not happen
+      |You can pick a new time or another person.
+     [b2-match-go|See the next step
+      |See the next step
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Ravi Kumar
+     [b2-match-fixed-go|See the details
+      |See the details
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring"
+  tap ^match-.*-call$ "Call through Laboura Call through Laboura"
+  * outside / business-call "business-call": opened com.google.android.dialer/com.android.dialer.main.impl.MainActivity
+OK directions and calls
+
+######## part g
