@@ -629,3 +629,13 @@ OK business sign-up
   * j2f-edit-body-content / School "School School": changed the page
   * j2f-edit-body-content / College "College College": changed the page
   * j2f-edit-body-content / Coaching / tuition centre "Coaching / tuition centre Coaching / tuition centre": changed the page
+  * j2f-edit-body-content / Hostel / PG "Hostel / PG Hostel / PG": changed the page
+  * j2f-edit-body-content / Apartment / society "Apartment / society Apartment / society": changed the page
+  * j2f-edit-body-content / Villa / gated community "Villa / gated community Villa / gated community": changed the page
+  * j2f-edit-body-content / Office / corporate "Office / corporate Office / corporate": changed the page
+  * j2f-edit-body-content / IT company "IT company IT company": changed the page
+  * j2f-edit-body-content / Co-working space "Co-working space Co-working space": changed the page
+  * j2f-edit-body-content / Bank / finance "Bank / finance Bank / finance": changed the page
+  * j2f-edit-body-content / Real estate company "Real estate company Real estate company": changed the page
+  * j2f-edit-body-content / Factory / manufacturing "Factory / manufacturing Factory / manufacturing": changed the page
+  * j2f-edit-body-content / Warehouse / godown "Warehouse / godown Warehouse / godown": changed the page
