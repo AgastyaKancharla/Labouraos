@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -60,7 +61,7 @@ export function ShopNews({ profileId }: { profileId: string }) {
 
 const WHY = {
   too_far: 'The photo was not taken near the place you picked. Stand at your shop and take it again.',
-  no_location: "Your phone did not give its location. Switch location on, stand at your shop and take the photo again.",
+  no_location: "Your phone did not give its location. Switch location on and allow it for Laboura, stand at your shop and take the photo again.",
   no_place: null,
   same_shop: null,
 } as const;
@@ -121,11 +122,21 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
   });
   const call = useMutation({ mutationFn: () => api.askShopCall(profileId), onSuccess: save });
   const why = data.reason ? WHY[data.reason] : null;
-  const problem = send.error ?? call.error;
+  const problem = send.error;
   const badPlace = isApiError(send.error) && send.error.code === 'VALIDATION_FAILED';
+  // Beside the camera once a shop is picked: a person who just sent a photo is looking there, not at the top of the page.
+  const said = (
+    <>
+      {why && !send.isPending ? <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-why">{why}</Txt></Note> : null}
+      {why && data.reason === 'no_location' && !send.isPending ? <Btn label="Open phone settings" variant="line" size="sm" onPress={() => void Linking.openSettings()} testID="shop-settings" /> : null}
+      {problem ? (
+        <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-problem">{badPlace ? 'This link did not open a shop on Google Maps. Pick your shop again.' : plainError(t, problem)}</Txt></Note>
+      ) : null}
+    </>
+  );
   return (
     <Col gap={14}>
-      {why ? <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-why">{why}</Txt></Note> : null}
+      {place ? null : said}
       <Txt v="lbl">1. Find your shop on Google Maps</Txt>
       {place ? (
         <List>
@@ -138,13 +149,12 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
         <>
           <Txt v="lbl">2. Take a photo of the front of your shop</Txt>
           <Txt v="note">Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see that the photo was taken at your shop. Your location is not followed.</Txt>
+          {said}
           <LiveCapture kind="card" tips={t('owner.shopTips')} takeLabel={t('owner.take')} savingLabel={t('owner.saving')} onCapture={async (photo) => { await send.mutateAsync(photo).catch(() => undefined); return 'retry'; }} testID="shop-photo" />
         </>
       ) : null}
-      {problem ? (
-        <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-problem">{badPlace ? 'This link did not open a shop on Google Maps. Pick your shop again.' : plainError(t, problem)}</Txt></Note>
-      ) : null}
       <Btn label={call.isPending ? 'Sending…' : 'My shop is not on Google Maps'} variant="ghost" disabled={call.isPending || send.isPending} onPress={() => call.mutate()} testID="shop-no-place" />
+      {call.error ? <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-call-problem">{plainError(t, call.error)}</Txt></Note> : null}
       <Txt v="tiny" muted center>For a home, a new shop, or if you want us to call you instead.</Txt>
     </Col>
   );
