@@ -25,14 +25,18 @@ export const scroll = { up: (scroller: Scroller | null) => scroller?.scrollTo({ 
 
 const ToTop = createContext<() => void>(() => {});
 
-/** Opens the page at its top again whenever this changes: a next step put into the same page must not open half way down. */
-export function useTopOn(page: string | number) {
+/**
+ * Opens the page at its top again whenever this changes: a next step put into the same page must not open half way down.
+ * `onOpen` false: only a change counts, not the first time it is known (a card among others, a payment being loaded).
+ */
+export function useTopOn(page: string | number | null, onOpen = true) {
   const toTop = useContext(ToTop);
   const last = useRef<string | number | null>(null);
   useEffect(() => {
-    if (last.current !== page) toTop();
+    if (page === null || last.current === page) return;
+    if (onOpen || last.current !== null) toTop();
     last.current = page;
-  }, [page, toTop]);
+  }, [page, onOpen, toTop]);
 }
 
 interface FitScrollProps {

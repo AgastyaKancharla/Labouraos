@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
+import { useTopOn } from '../fit';
 import { t2 } from '../i18n';
 import { Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, amountText } from './accountParts';
@@ -192,6 +193,8 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
   const [payAgain, setPayAgain] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const s = asked.data;
+  // The page gets much shorter once the number is sent: it opens at its top, where the state of the payment stands.
+  useTopOn(s?.state ?? null, false);
   const received = s?.state === 'received';
   useEffect(() => {
     if (received) refreshMoney();

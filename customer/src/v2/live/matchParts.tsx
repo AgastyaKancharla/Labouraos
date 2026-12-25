@@ -460,6 +460,7 @@ function MatchCard({ side, profile, match, now }: { side: Side; profile: Profile
   const [letGo, setLetGo] = useState(false);
   const m = match.meeting;
   const state = stateOf(match);
+  useTopOn(state, false);
   const words = matchWords(side, match, now);
   const id = `match-${match.key}`;
   const cancel = useMeetingAction(profile.id, () => api.cancelMeeting(profile.id, m?.id ?? ''));
