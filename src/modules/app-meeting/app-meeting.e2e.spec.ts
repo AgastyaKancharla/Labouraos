@@ -384,8 +384,10 @@ describe('Laboura app: paid interviews (API and database)', () => {
   });
 
   it('anonymising the job seeker removes his meetings; the paid position stays', async () => {
+    const before = await prisma.appPosition.count({ where: { businessId } });
+    expect(before).toBeGreaterThan(0);
     await app.get(AnonymisationService).anonymise('job_seeker', seekerId, 'test', ceoId);
     expect(await prisma.appMeeting.count({ where: { jobSeekerId: seekerId } })).toBe(0);
-    expect(await prisma.appPosition.count({ where: { businessId } })).toBe(3);
+    expect(await prisma.appPosition.count({ where: { businessId } })).toBe(before);
   });
 });
