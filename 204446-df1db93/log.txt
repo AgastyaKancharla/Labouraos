@@ -872,3 +872,17 @@ Real jobs nearby.
      [shop-no-place|My shop is not on Google Maps
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
+  tap shop-photo-take "Take photo Take photo"
+  -- shop-photo-preview
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Saving the photo…
+     [shop-photo-use|Use this photo, busy (off)
+     [shop-photo-retake|Take again (off)
+      |Take again
+     [shop-no-place|My shop is not on Google Maps (off)
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
