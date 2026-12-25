@@ -3157,3 +3157,67 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^b3-person- "Ravi, 30, Both said yes, Cook · 3 years of work, S"
+  -- b4-candidate-live-body-content
+     [|Back
+      |Laboura
+      |For your vacancy
+      |Ravi, 30
+      |Both said yes
+      |Pick the interview time under Hiring.
+     [b4-next|See the next step
+      |See the next step
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Kannada, Hindi
+      |Distance
+      |Less than 1 km away
+      |Shift
+      |Day shift
+      b4-no-number|Interested is free. Phone numbers are not shown. When you both say yes, you pick the interview time and pay fo
+  -- b4-candidate-live-body-content
+     [|Back
+      |Laboura
+      |For your vacancy
+      |Ravi, 30
+      |Both said yes
+      |Pick the interview time under Hiring.
+     [b4-next|See the next step
+      |See the next step
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Kannada, Hindi
+      |Distance
+      |Less than 1 km away
+      |Shift
+      |Day shift
+      b4-no-number|Interested is free. Phone numbers are not shown. When you both say yes, you pick the interview time and pay fo
+FAILED business says Interested: not on the screen: 'b4-interested', screen b4-candidate-live-body-content
+  -- b4-candidate-live-body-content
+     [|Back
+      |Laboura
+      |For your vacancy
+      |Ravi, 30
+      |Both said yes
+      |Pick the interview time under Hiring.
+     [b4-next|See the next step
+      |See the next step
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Kannada, Hindi
+      |Distance
+      |Less than 1 km away
+      |Shift
+      |Day shift
+      b4-no-number|Interested is free. Phone numbers are not shown. When you both say yes, you pick the interview time and pay fo
+fees {"count":1}
+OFFICE READY
+exit 0
