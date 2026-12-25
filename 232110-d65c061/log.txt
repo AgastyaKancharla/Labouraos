@@ -5007,3 +5007,5 @@ OK partner sign-up
   * r2-home-body-content / r2-help "Talk to Laboura, Help, phone and email Talk to Laboura Help,": went to x2-help-live-body-content
   * r2-home-body-content / Home "Home Home": NOTHING CHANGED
   * r2-home-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
+  * r2-home-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
