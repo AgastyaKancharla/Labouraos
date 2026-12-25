@@ -1865,3 +1865,117 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000052"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Two
+      |Business ID BZ-00005
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Two
+      |Business ID BZ-00005
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  tap ^Delete my account "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      x3-open-request|Your request to delete your account is already being handled. You can still take it back: tap Keep my account.
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-take-back|Keep my account
+      |Keep my account
+     [x3-keep|Go back
+      |Go back
+  tap x3-take-back "Keep my account Keep my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      x3-kept-account|Your account stays. Nothing was deleted.
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-continue|Continue to delete
+      |Continue to delete
+     [x3-keep|Go back
+      |Go back
+OK and takes it back
+OFFICE READY
+21:13:45 POST /customer-api/v1/auth/step-up/pin 400 166ms
+exit 0
