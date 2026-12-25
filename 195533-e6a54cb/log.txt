@@ -52,3 +52,16 @@ Real jobs nearby.
       |Language: English · change
   tap s1-start "Get started Get started"
   !! the phone does not answer
+phone stopped answering; its last words:
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 23462 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: 'adb: device 'emulator-5554' not found'
+Mem:           15983        1277       10104          84        5053       14705
+ 19:57:27 up 16 min,  0 users,  load average: 2.25, 2.16, 1.26
+phone up again: device
+
+FAILED a number that is not one: the phone had to start again
+
+### job seeker: wrong code, old code, new code, send again, PIN
