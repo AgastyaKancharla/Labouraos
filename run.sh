@@ -1,0 +1,13 @@
+cd "$ROOT"; . "$ROOT/phone/refs.env"
+source steps/server.sh
+if [ ! -f app-$APP_REF.apk ]; then
+  RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=phone-app-$APP_REF" --jq '.artifacts[0].workflow_run.id'); echo "app from run $RUN"
+  gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "phone-app-$APP_REF" -D .
+fi
+ls -l app-*.apk; adb install -r app-$APP_REF.apk
+pip list 2>/dev/null | grep -i pillow
+PYTHONPATH=steps python3 -u - <<'P'
+from drive import *
+fresh(); time.sleep(6); look(); shot('first')
+P
+tail -30 "$ROOT/server.log"; adb logcat -d -t 400 | grep -iE "ReactNativeJS|AndroidRuntime|FATAL" | tail -20
