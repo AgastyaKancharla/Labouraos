@@ -387,3 +387,52 @@ Real jobs nearby.
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |What are you looking for?
+      |Tap one. You are signed in with the number ending 0011.
+     [s2-role-job|I want a job. Cook, helper, waiter, driver, cleaner and more
+      |I want a job
+      |Cook, helper, waiter, driver, cleaner and more
+      |Free to join
+     [s2-role-biz|I need staff. For your shop, hotel, restaurant or office
+      |I need staff
+      |For your shop, hotel, restaurant or office
+      |Free to join
+     [s2-role-ref|I want to refer people. Bring people who need work
+      |I want to refer people
+FAILED log in j2-home: not on the screen: 'j2-home', screen live-s2-login-body-content
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |What are you looking for?
+      |Tap one. You are signed in with the number ending 0011.
+     [s2-role-job|I want a job. Cook, helper, waiter, driver, cleaner and more
+      |I want a job
+      |Cook, helper, waiter, driver, cleaner and more
+      |Free to join
+     [s2-role-biz|I need staff. For your shop, hotel, restaurant or office
+      |I need staff
+      |For your shop, hotel, restaurant or office
+      |Free to join
+     [s2-role-ref|I want to refer people. Bring people who need work
+      |I want to refer people
+
+### log in b2-home
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
