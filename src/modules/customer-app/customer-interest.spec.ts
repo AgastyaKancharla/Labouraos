@@ -1,6 +1,7 @@
 import { APP_JOBS_AND_PEOPLE_SWITCH, RUNTIME_SWITCHES } from '../../common/runtime-switch/runtime-switch.keys';
 import { CustomerApiError, CUSTOMER_ERROR_CODES } from '../../common/customer-auth/customer-auth.errors';
 import { CustomerAuthController } from '../customer-account/customer-auth.controller';
+import { ASK_SIGNED_UP } from '../vacancy/mutual-interest-task';
 import { CustomerInterestService, interestFor, PEOPLE_VIEWS_PER_HOUR } from './customer-interest.service';
 
 type Row = {
@@ -16,7 +17,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
   const NOW = new Date('2027-01-05T06:00:00.000Z');
   const VACANCY = {
     id: 'vac-1', code: 'VC-00018', city: 'Bengaluru', tradeSkill: 'Electrician', businessId: 'biz-1', branchId: null as string | null,
-    business: { accountAgentId: 'fa-1', leadCreatedByStaffId: null },
+    business: { accountAgentId: 'fa-1', leadCreatedByStaffId: null, phoneVerified: true },
   };
   const JOB = {
     vacancyId: 'vac-1', trade: 'Electrician', roleTitle: null, businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000,
@@ -47,7 +48,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
         }),
       },
       jobSeeker: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'JS-00007', assignedStaffId: null, registeredByStaffId: 'ca-1', ...opts.seeker }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'JS-00007', assignedStaffId: null, registeredByStaffId: 'ca-1', phoneVerified: true, ...opts.seeker }),
         findUnique: jest.fn().mockResolvedValue({ code: 'JS-00007' }),
       },
       matchInterest: {
@@ -260,6 +261,13 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       expect(await businessSays()).toEqual({ interest: 'both' });
       expect(tasks).toHaveLength(1);
       expect(audit.log).toHaveBeenCalledTimes(3);
+    });
+
+    it('a number no code ever checked (PIN sign-up): the agent is told to ask first whether they signed up themselves', async () => {
+      const { seekerSays, businessSays, tasks } = setup({ seeker: { phoneVerified: false } });
+      await seekerSays();
+      await businessSays();
+      expect(tasks[0]!.notes).toBe(`Both said Interested in the app: VC-00018, Electrician. Call both and fix the interview. ${ASK_SIGNED_UP}`);
     });
 
     it('both at the same moment, each tapped twice: still one task', async () => {

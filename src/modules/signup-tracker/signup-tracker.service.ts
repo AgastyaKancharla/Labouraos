@@ -32,6 +32,7 @@ import { blocksFor } from '../call/contact-block';
 import { onShiftAt, shiftFor } from '../attendance/staff-shift';
 import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 import { latest, linkLastSeenAt } from '../message/journey-activity';
+import { MUTUAL_INTEREST_TASK_KIND } from '../vacancy/mutual-interest-task';
 
 /** Outcomes that mean "closed without finishing". Only `no_response` is nudged again (gave_up never is). */
 export const REENGAGE_OUTCOMES = ['no_response', 'gave_up'];
@@ -141,7 +142,8 @@ export class SignupTrackerService {
 
   /**
    * One pass: the sign-ups that are due (never-looked-at ones first, then the
-   * longest overdue), then "Call me back" requests. Every sign-up processed
+   * longest overdue), then "Call me back" requests, then "Both said Interested"
+   * tasks nobody holds. Every sign-up processed
    * gets a later `nextActionAt`, so none is looked at again every 5 minutes.
    */
   async sweep(now: Date = this.clock.now()) {
@@ -173,7 +175,8 @@ export class SignupTrackerService {
       }
     }
     const callbacks = await this.takeCallbackRequests(ctx);
-    return { processed, failed, callbacks };
+    const interests = await this.takeUnassignedInterests(ctx);
+    return { processed, failed, callbacks, interests };
   }
 
   /**
@@ -909,6 +912,49 @@ export class SignupTrackerService {
       await this.event(tracker.id, 'call_task', { staffId: pick.staffId, note: 'Call me back' });
     }
     return true;
+  }
+
+  /**
+   * "Both said Interested" between a job seeker and a business that both signed up in the app: neither has an agent, so
+   * the task was made for nobody and would stand on no work list, although the app told both that Laboura calls them. It
+   * goes out by the sign-up desk's own rule: the agent the job seeker's sign-up is with, else the business's, when they
+   * are on shift; else whoever is on shift (language first, then fair share). Nobody on shift: the next sweep tries again.
+   */
+  async takeUnassignedInterests(ctx: TrackerRunContext): Promise<number> {
+    const open = await this.prisma.followUpTask.findMany({
+      where: { kind: MUTUAL_INTEREST_TASK_KIND, status: 'pending', assignedStaffId: null },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+      select: { id: true, subjectId: true, relatedId: true },
+    });
+    let given = 0;
+    for (const task of open) {
+      const vacancy = task.relatedId ? await this.prisma.vacancy.findUnique({ where: { id: task.relatedId }, select: { businessId: true } }) : null;
+      const signups = await this.prisma.signupTracker.findMany({
+        where: {
+          OR: [
+            { subjectType: 'job_seeker', subjectId: task.subjectId },
+            ...(vacancy ? [{ subjectType: 'business', subjectId: vacancy.businessId }] : []),
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { subjectType: true, assignedStaffId: true, language: true },
+      });
+      const seekerFirst = [...signups.filter((s) => s.subjectType === 'job_seeker'), ...signups.filter((s) => s.subjectType !== 'job_seeker')];
+      const pick = pickAgent({
+        candidates: await this.candidates(ctx.now),
+        existingAgentIds: [...new Set(seekerFirst.map((s) => s.assignedStaffId).filter((id): id is string => Boolean(id)))],
+        language: seekerFirst[0]?.language ?? null,
+      });
+      // Nobody on shift: the same answer for every other task, so stop here.
+      if (!pick) break;
+      const claimed = await this.prisma.followUpTask.updateMany({
+        where: { id: task.id, status: 'pending', assignedStaffId: null },
+        data: { assignedStaffId: pick.staffId },
+      });
+      given += claimed.count;
+    }
+    return given;
   }
 
   /**

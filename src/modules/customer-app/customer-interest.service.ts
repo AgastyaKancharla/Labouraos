@@ -26,7 +26,7 @@ type Said = { status: string; seekerSaidAt: Date | null; businessSaidAt: Date | 
 
 const VACANCY_SELECT = {
   id: true, code: true, city: true, tradeSkill: true, businessId: true, branchId: true,
-  business: { select: { accountAgentId: true, leadCreatedByStaffId: true } },
+  business: { select: { accountAgentId: true, leadCreatedByStaffId: true, phoneVerified: true } },
 } satisfies Prisma.VacancySelect;
 type VacancyRow = Prisma.VacancyGetPayload<{ select: typeof VACANCY_SELECT }>;
 
@@ -189,7 +189,7 @@ export class CustomerInterestService {
     const { id } = await this.ensureRow(vacancy, jobSeekerId);
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({
       where: { id: jobSeekerId },
-      select: { code: true, assignedStaffId: true, registeredByStaffId: true },
+      select: { code: true, assignedStaffId: true, registeredByStaffId: true, phoneVerified: true },
     });
     const saved = await this.prisma.$transaction(async (tx) => {
       // The row is locked, so two taps at the same moment (his and theirs) are taken one after the other.
@@ -210,7 +210,10 @@ export class CustomerInterestService {
         trade: vacancy.tradeSkill,
         jobSeekerId,
         // His agent (assigned, else who registered him), else the business's (account agent, else lead creator).
+        // Both signed up in the app and nobody has an agent: the sign-up desk's sweep hands it out within minutes
+        // (SignupTrackerService.takeUnassignedInterests).
         assignedStaffId: agentForJobSeeker(seeker, agentForBusiness(vacancy.business, null)),
+        unproven: !seeker.phoneVerified || !vacancy.business.phoneVerified,
         now,
       });
       await tx.matchInterest.update({ where: { id }, data: { status: 'both_yes', followUpTaskId: task.id } });

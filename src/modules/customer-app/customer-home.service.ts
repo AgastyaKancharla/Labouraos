@@ -225,7 +225,7 @@ export class CustomerHomeService {
     const [business, branch, agreement, visit, doneVisit, vacancies, drafts, workersPlaced, interviewRows] = await Promise.all([
       this.prisma.business.findUniqueOrThrow({
         where: { id: businessId },
-        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true },
+        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true },
       }),
       branchId ? this.prisma.businessBranch.findUnique({ where: { id: branchId }, select: { name: true } }) : null,
       this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { signedAt: true } }),
@@ -359,6 +359,8 @@ export class CustomerHomeService {
       suspension: suspended
         ? { until: business.suspendedUntil, permanent: !business.suspendedUntil, reason: business.suspensionReason }
         : null,
+      /** Paused by Laboura (business screen, "Pause"): no candidates are shown until staff resume it. The reason stays with staff. */
+      paused: Boolean(business.pausedAt),
       branch: branch ? { name: branch.name } : null,
       verificationStatus: business.verificationStatus ?? 'lead',
       tracker: {
@@ -374,11 +376,21 @@ export class CustomerHomeService {
         : visitDone ? { state: 'done', requestedFor: null, agentFirstName: null } : null,
       vacancies: vacancyRows,
       interviews,
-      drafts: drafts.map((d) => ({
-        id: d.id,
-        trade: typeof (d.form as Record<string, unknown> | null)?.tradeSkill === 'string' ? (d.form as Record<string, string>).tradeSkill : null,
-        updatedAt: d.updatedAt,
-      })),
+      drafts: drafts.map((d) => {
+        const form = (d.form ?? {}) as Record<string, unknown>;
+        const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+        const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+        return {
+          id: d.id,
+          trade: text(form.tradeSkill),
+          // What the owner typed, so the draft card can say it back before he confirms it.
+          headcount: count(form.headcount),
+          salaryMinPaise: count(form.salaryMinPaise),
+          salaryMaxPaise: count(form.salaryMaxPaise),
+          salaryPeriod: text(form.salaryPeriod),
+          updatedAt: d.updatedAt,
+        };
+      }),
       counts: {
         interviewsUpcoming: vacancyRows.reduce((sum, v) => sum + v.interviewsUpcoming, 0),
         placements: vacancyRows.reduce((sum, v) => sum + v.placements, 0),
