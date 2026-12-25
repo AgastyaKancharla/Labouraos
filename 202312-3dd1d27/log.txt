@@ -323,3 +323,5 @@ Real jobs nearby.
      [s2-next|Continue
       |Continue
       s2-new-here|New to Laboura? Join free
+  type s2-phone "9000000031"
+  tap s2-next "Continue Continue"
