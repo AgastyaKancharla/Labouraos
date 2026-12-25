@@ -3902,3 +3902,4 @@ OFFICE READY
 12-25 23:19:58.887  2789  2789 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
 12-25 23:19:58.985  2789  2789 I AndroidRuntime: VM exiting with result code 0.
 12-25 23:19:59.034  2100  2145 I ReactNativeJS: Running "main"
+exit 0
