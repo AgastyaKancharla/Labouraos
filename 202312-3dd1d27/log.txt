@@ -1,0 +1,28 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 23043 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb: device 'emulator-5554' not found'
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb: device 'emulator-5554' not found'
+12879 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-h
+[   32.615075] vetha2e5c6e: entered promiscuous mode
+[   32.635234] eth0: renamed from veth39e9d54
+[   32.635884] br-601000163f3f: port 2(vetha2e5c6e) entered blocking state
+[   32.635890] br-601000163f3f: port 2(vetha2e5c6e) entered forwarding state
+[   49.553767] hv_balloon: Max. dynamic memory size: 16384 MB
+[  109.114260] kvm: kvm [3826]: vcpu0, guest rIP: 0xffffffffad203a51 Unhandled WRMSR(0xc2) = 0xffff
+[  893.182401] kvm: kvm [9808]: vcpu0, guest rIP: 0xffffffffa3803a51 Unhandled WRMSR(0xc2) = 0xffff
+[ 1289.431246] kvm: kvm [12879]: vcpu0, guest rIP: 0xffffffff93803a51 Unhandled WRMSR(0xc2) = 0xffff
+Mem:           15982        5169        3997          85        7246       10813
+ 20:23:22 up 42 min,  0 users,  load average: 0.73, 0.78, 1.19
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
