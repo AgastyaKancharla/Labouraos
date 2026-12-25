@@ -805,3 +805,5 @@ Real jobs nearby.
       |Confirm with my PIN
      [b8-later|Do it later
   tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
