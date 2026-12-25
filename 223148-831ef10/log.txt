@@ -2751,3 +2751,114 @@ Real jobs nearby.
      [s1-change-lang|Language: हिन्दी · change
       |Language: हिन्दी · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-aeb28efb-79e3-4b06-9141-e439b6f700b9|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-aeb28efb-79e3-4b06-9141-e439b6f700b9|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  ?? ENGLISH ON THE SCREEN [] "12 Test Street, Jayanagar, 560041"
+  ?? ENGLISH ON THE SCREEN [] "Meena Rao"
+  -- match-aeb28efb-79e3-4b06-9141-e439b6f700b9
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Interview fixed
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      match-aeb28efb-79e3-4b06-9141-e439b6f700b9-when|Sun 27 Dec, 10:30 AM
+      |BUSINESS
+      |Green Leaf Cafe
+      |Address
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [match-aeb28efb-79e3-4b06-9141-e439b6f700b9-map|Directions
+      |Directions
+     [match-aeb28efb-79e3-4b06-9141-e439b6f700b9-call|Call through Laboura
+      |Call through Laboura
+      |Our team answers and connects you to the business. Numbers are not shown.
+     [match-aeb28efb-79e3-4b06-9141-e439b6f700b9-change|Change the time
+      |Change the time
+     [match-aeb28efb-79e3-4b06-9141-e439b6f700b9-issue|I have a problem
+      |I have a problem
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker pays
+
+### both see
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
