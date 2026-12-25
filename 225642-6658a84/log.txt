@@ -2309,3 +2309,77 @@ Real jobs nearby.
      [q1-fee|See my fee
       |See my fee
      [q1-help|Help with a payment
+  keyboard top 682, box payout-upi at [105, 456, 615, 502]
+  type payout-upi "ravi.test@okaxis"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+  keyboard top 770, box payout-code at [105, 544, 615, 590]
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+  office code {'phone': ''} -> {'code': '643822'}
+  type payout-code "643822"
+  tap payout-save "Save Save"
+  ?? ENGLISH ON THE SCREEN [] "UPI · r***@okaxis"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+     [q1-paid-b8452b7d-be53-439a-ad9e-f928174855de|Interview fee, 26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 3059 · ರಸೀದಿಗೆ ಒತ್ತಿ, ₹499
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 3059 · ರಸೀದಿಗೆ ಒತ್ತಿ
+      |₹499
+      |Where a refund is sent
+      |UPI · r***@okaxis
+      |From Laboura's records
+      |Saved: r***@okaxis. For your safety, new details are used 48 hours after you change them.
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+OK refund place
+
+### answers
+  office later {'phone': '9000000021'} -> {'moved': 1}
