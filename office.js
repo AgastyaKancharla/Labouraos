@@ -56,6 +56,8 @@ const ten = (p) => String(p || '').replace(/\D/g, '').slice(-10);
     const account = await prisma.customerAccount.findFirst({ where: { phone: { endsWith: ten(phone) } }, include: { profiles: true } });
     return { account, seekerId: account?.profiles.find((p) => p.jobSeekerId)?.jobSeekerId, businessId: account?.profiles.find((p) => p.businessId)?.businessId };
   };
+  // The fee and the GST as they will be on the live server: 15% and 18%.
+  try { console.log('fees', JSON.stringify(await prisma.pricingPolicy.updateMany({ data: { placementFeePercent: 15, gstPercent: 18 } }))); } catch (e) { console.log('fees not set', String(e).slice(0, 300)); } // as on the live server
   let utr = Date.now() % 1e9;
   const acts = {
     code: async (q) => ({ code: codes[ten(q.phone)] ?? codes.last ?? null }),

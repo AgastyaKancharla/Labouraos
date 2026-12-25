@@ -37,13 +37,14 @@ def refuse():
 def far(): to_shop(A); shop('Far Away Stores')
 def passes(): to_shop(A); shop('Green Leaf Cafe'); login(A, 'b2-home')
 def twice(): to_shop(B); shop('Green Leaf Cafe')
-def no_place(): to_shop(B); tap('shop-no-place'); page('shop-call')
+def no_place(): to_shop(C); tap('shop-no-place'); page('shop-call')
 if __name__ == '__main__':
     warm()
     if stage('first business signs up', signs_up(A, 'Green Leaf Cafe')):
         for n, f in (('the phone does not give the place', refuse), ('a shop too far away', far), ('the shop passes', passes)): stage(n, f, tries=2)
     if stage('second business signs up', signs_up(B, 'Green Leaf Two')):
-        for n, f in (('the same shop a second time', twice), ('not on Google Maps', no_place)): stage(n, f, tries=2)
+        for n, f in (('the same shop a second time', twice),): stage(n, f, tries=2)
+    if stage('third business signs up', signs_up(C, 'A home')): stage('not on Google Maps', no_place, tries=2)
     from part_d import delete, take_back
     stage('a business deletes its account', lambda: delete(B, 'b2-home', RX('^Delete my account'), 'Account'), tries=2)
     stage('and takes it back', lambda: take_back(B, 'b2-home', RX('^Delete my account'), 'Account'), tries=2)

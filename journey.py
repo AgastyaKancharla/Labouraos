@@ -74,7 +74,10 @@ def both_see():
     biz(); goto('Hiring'); page('b5-fixed')
 def answers():
     office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
-    js(); goto('Interviews'); page('j5-how'); tap(RX('^match-.*-selected$')); page('j5-selected'); tap(RX('^match-.*-send$')); page('j5-answered')
+    js(); page('j2-selected'); goto('Interviews'); page('j5-how')
+    # The business said Selected: that closes it, and the job seeker is told. He is asked only when the business has not answered yet.
+    if find(RX('^match-.*-selected$'), must=False, wait=1): tap(RX('^match-.*-selected$')); tap(RX('^match-.*-send$')); page('j5-answered')
+    goto('Home'); tap('j2-my-jobs'); page('j7-selected')
     print(json.dumps(office('meetings'))[:1500])
 
 ALL = [seeker_signs_up, business_signs_up, business_opens_job, business_interested, seeker_interested, business_shop, business_agreement, business_pays, seeker_accepts, seeker_id, seeker_pays, both_see, answers]
