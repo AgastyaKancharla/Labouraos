@@ -3213,3 +3213,15 @@ OK log in j2-home
   * j3-jobs-live-body / Home "Home Home": went to j2-home-body-content
   * j2-home-body-content / Me "Me Me": went to j8-me-body-content
   * j8-me-body-content / j8-edit "Edit my details, Work, the area, Pay, Languages Edit my deta": went to j2f-edit-body-content
+  * j2f-edit-body-content / Month: Mar "Month: Mar Mar": changed the page
+  * j2f-edit-body-content / Jan "Jan Jan": changed the page
+  * j2f-edit-body-content / Month: Jan "Month: Jan Jan": changed the page
+  * j2f-edit-body-content / Feb "Feb Feb": changed the page
+  * j2f-edit-body-content / Month: Feb "Month: Feb Feb": changed the page
+  * j2f-edit-body-content / Mar "Mar Mar": changed the page
+  * j2f-edit-body-content / Male "Male Male": NOTHING CHANGED
+  * j2f-edit-body-content / Female "Female Female": changed the page
+  * j2f-edit-body-content / Other "Other Other": changed the page
+  * j2f-edit-body-content / Kannada "Kannada Kannada": changed the page
+  * j2f-edit-body-content / Hindi "Hindi Hindi": changed the page
+  * j2f-edit-body-content / English "English English": changed the page
