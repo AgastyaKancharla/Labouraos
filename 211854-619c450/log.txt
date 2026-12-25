@@ -3180,3 +3180,12 @@ OK log in j2-home
   * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
   * x2-help-live-body-content / x2-email "Email Email": went to com.android.systemui
   * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.laboura.app
+  * com.laboura.app / Close "Close": went to x2-help-live-body-content
+  * j2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-356d6afc-540c-4d11-8741-5e66e16e5cce "Your interview is fixed. Open Laboura for the name, the time": went to j2-home-body-content
+  * j2-home-body-content / j3-job-4dfa37c6-c966-4853-8fe0-e52ee07d4acd "Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km": went to j4-job-live-body-content
+  * j4-job-live-body-content / j4-next "See the next step See the next step": went to j5-requests-body-content
+  * j5-requests-body-content / match-4dfa37c6-c966-4853-8fe0-e52ee07d4acd-selected "Selected Selected": changed the page
+  * j5-requests-body-content / match-4dfa37c6-c966-4853-8fe0-e52ee07d4acd-not-selected "Not selected Not selected": NOTHING CHANGED
+  * j5-requests-body-content / match-4dfa37c6-c966-4853-8fe0-e52ee07d4acd-send "Send my answer Send my answer": changed the page
+  * j5-requests-body-content / j5-my-jobs "मेरी नौकरियां, आपके ऑफर, interviews and Results My jobs Your": went to j7-my-jobs-body-content
