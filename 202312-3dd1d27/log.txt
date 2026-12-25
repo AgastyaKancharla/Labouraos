@@ -260,3 +260,25 @@ Real jobs nearby.
       s2-change|Use another number
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00032. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+      |Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send the code again
+      |Send the code again
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+FAILED business: wrong code, old code, new code, send again, PIN: not on the screen: 's2-code-send', screen live-s2-login-body-content
+
+### job seeker logs in later with the PIN only
