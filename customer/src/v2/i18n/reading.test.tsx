@@ -33,9 +33,8 @@ describe('what a person agrees to, read in their language', () => {
   });
 
   it('shows the reading first, says that the English text is what is agreed to, and opens it', async () => {
-    setV2Language('kn');
-    await renderWithApp(<LegalBox summaryHtml={SUMMARY} testID="legal" />, {});
-    expect(await screen.findByTestId('legal-reading')).toHaveTextContent(/ನಮ್ಮ ಭರವಸೆ.*₹499.*ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇಂಗ್ಲಿಷ್ ಪಠ್ಯಕ್ಕೆ/);
+    await renderWithApp(<LegalBox summaryHtml={SUMMARY} testID="legal" />, { language: 'kn' });
+    expect(await screen.findByTestId('legal-reading')).toHaveTextContent(/ನಮ್ಮ ಭರವಸೆ[\s\S]*₹499[\s\S]*ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇಂಗ್ಲಿಷ್ ಪಠ್ಯಕ್ಕೆ/);
     expect(screen.queryByTestId('legal-short')).toBeNull();
     await fireEvent.press(screen.getByTestId('legal-english'));
     expect(screen.getByTestId('legal-short')).toHaveTextContent(/Our promise: if you go to your interviews/);
