@@ -299,7 +299,7 @@ export default function LiveR1Register() {
               <Txt v="hs">for each person you refer who joins a job.</Txt>
             </Hero>
           ) : null}
-          <Note tone="info">After you sign up you can share your code from the app and do your ID check. For your payout details, ask {"Laboura's team"} for a call.</Note>
+          <Note tone="info">{"After you sign up you can share your code from the app and do your ID check. For your payout details, ask Laboura's team for a call."}</Note>
         </>
       ) : null}
 

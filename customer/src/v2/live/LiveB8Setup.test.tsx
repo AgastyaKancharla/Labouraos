@@ -218,7 +218,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     const api = fakeApi({ ...base, config: async () => ({ ...(await pinConfig()), signInMode: 'otp' as const }) });
     await show(api);
     await fireEvent.press(await screen.findByTestId('b8-draft-confirm-v-1'));
-    expect(await screen.findByTestId('b8-confirm-no-code')).toHaveTextContent(/Codes are not in this version of the app yet/);
+    expect(await screen.findByTestId('b8-confirm-no-code')).toHaveTextContent(/^This step cannot be done in the app right now\. Ask Laboura for a call and we will do it with you\.$/);
     expect(screen.queryByTestId('b8-confirm-pin')).toBeNull();
     expect(api.sendStepUp).not.toHaveBeenCalled();
   });

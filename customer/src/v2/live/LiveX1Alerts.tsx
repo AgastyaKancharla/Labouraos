@@ -211,7 +211,7 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
         <Between gap={12}>
           <Col grow gap={2}>
             <Txt v="small" w={700}>Job updates</Txt>
-            <Txt v="tiny" muted>A business is interested in you, and how your job is going.</Txt>
+            <Txt v="tiny" muted>News about jobs for you, and how your job is going.</Txt>
           </Col>
           <Toggle on={s.jobUpdates} onChange={(value) => change('jobUpdates', value)} label="Job updates" />
         </Between>
