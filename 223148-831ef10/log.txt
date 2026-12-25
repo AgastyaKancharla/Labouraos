@@ -3143,3 +3143,28 @@ Real jobs nearby.
      [q1-fee|See my fee
       |See my fee
      [q1-help|Help with a payment
+  office code {'phone': ''} -> {'code': '269374'}
+  type payout-code "269374"
+  tap payout-save "Save Save"
+  ?? ENGLISH ON THE SCREEN [] "UPI · r***@okaxis"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-547379eb-e396-4807-ba71-cd4491224129|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |UPI · r***@okaxis
+      |From Laboura's records
+      |Saved: r***@okaxis. For your safety, new details are used 48 hours after you change them.
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+OK refund place
+
+### answers
+  office later {'phone': '9000000021'} -> {'moved': 1}
