@@ -325,3 +325,22 @@ Real jobs nearby.
   type j1-name "Ravi Kumar"
   tap Male "Male Male"
   tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-reading
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 / 10
+      |Your permission
+      |In short
+      |• ನೋಂದಣಿ, ಕೆಲಸಗಳನ್ನು ನೋಡುವುದು and "ಆಸಕ್ತಿ ಇದೆ" ಒತ್ತುವುದು ಉಚಿತ. ನೀವು ₹499 ಒಮ್ಮೆ ಮಾತ್ರ ಪಾವತಿಸುತ್ತೀರಿ, ಅದೂ ನಿಜವಾದ
+     [j1-next|Enter Laboura
+      |Enter Laboura
+  ticked See the English text See the English text
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. ಪ್ರೊಫೈಲ್ ತೋರಿಸುವುದು: Laboura ನನ್ನ ಕೆಲಸದ ಅನುಭವ and ಪರಿಶೀಲಿಸಿದ ವಿವರಗಳ
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID ಪರಿಶೀಲನೆ (ಆಧಾರ್ ಅಥವಾ ಬೇರೆ ID): ನಾನು ಯಾರು and ನನಗೆ 18 ಅಥವಾ ಹೆಚ್ಚು
+  tap j1-next "Enter Laboura Enter Laboura"
