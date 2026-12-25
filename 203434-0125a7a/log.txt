@@ -460,3 +460,14 @@ OK job seeker sign-up
   * j2-home-body-content / j2-help "Talk to Laboura, Help, phone and email Talk to Laboura Help,": went to x2-help-live-body-content
   * j2-home-body-content / Home "Home Home": NOTHING CHANGED
   * j2-home-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / Interviews "Interviews Interviews": went to j5-requests-body
+  * j5-requests-body / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / Jobs "Jobs Jobs": NOTHING CHANGED
+  * j3-jobs-live-body / Interviews "Interviews Interviews": went to j5-requests-body
+  * j5-requests-body / Interviews "Interviews Interviews": NOTHING CHANGED
+  * j5-requests-body / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / j8-edit "Edit my details, Work, area, salary, languages Edit my detai": went to j2f-edit-body-content
+  * j2f-edit-body-content / Month: March "Month: March March": changed the page
+  * j2f-edit-body-content / January "January January": changed the page
+  * j2f-edit-body-content / Month: January "Month: January January": changed the page
