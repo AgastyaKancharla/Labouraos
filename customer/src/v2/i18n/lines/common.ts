@@ -43,6 +43,7 @@ export const COMMON_LINES: readonly Line[] = [
   ['Overtime', 'ओवरटाइम', 'ಓವರ್‌ಟೈಮ್'],
   ['Incentives', 'इंसेंटिव', 'ಇನ್ಸೆಂಟಿವ್'],
   ['PF and ESI', 'PF और ESI', 'PF ಮತ್ತು ESI'],
+  ['Less than 1 km away', '1 km से कम दूर', '1 ಕಿ.ಮೀ ಗಿಂತ ಕಡಿಮೆ ದೂರ'],
   ['{n} km away', '{n} km दूर', '{n} ಕಿ.ಮೀ ದೂರ'],
   ['New to this work', 'इस काम में नए', 'ಈ ಕೆಲಸಕ್ಕೆ ಹೊಸಬರು'],
   ['You are interested', 'आपको रुचि है', 'ನಿಮಗೆ ಆಸಕ್ತಿ ಇದೆ'],

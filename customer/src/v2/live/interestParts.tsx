@@ -282,6 +282,7 @@ export function extraWords(extra: string): string {
 }
 
 export function distanceWords(km: number | null): string | null {
+  if (km !== null && km < 1) return t2('Less than 1 km away');
   return km === null ? null : t2('{n} km away', { n: Math.round(km * 10) / 10 });
 }
 
