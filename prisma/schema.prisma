@@ -4065,7 +4065,7 @@ model CustomerDeletionRequest {
   id                     String          @id @default(uuid())
   accountId              String
   account                CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  /// requested, in_progress, done, cancelled
+  /// requested, in_progress (the CEO started on it), done, refused, cancelled (by the person)
   status                 String          @default("requested")
   reason                 String?
   /// A job seeker guarantee was running when they asked: deleting ends the refund.

@@ -30,6 +30,10 @@ import { CustomerAgreementService } from './customer-agreement.service';
 import { CustomerDetailChangeController } from './customer-detail-change.controller';
 import { CustomerDetailChangeService } from './customer-detail-change.service';
 import { CustomerHiringService } from './customer-hiring.service';
+import { CustomerDeletionDeskController } from './customer-deletion-desk.controller';
+import { CustomerDeletionDeskService } from './customer-deletion-desk.service';
+import { DataRequestModule } from '../data-request/data-request.module';
+import { AnonymisationModule } from '../../common/anonymisation/anonymisation.module';
 import { NotificationModule } from '../notification/notification.module';
 // Customer app v3 (6 Dec 2026): job seeker journey, payments, partner referrals and earnings.
 import { CustomerJourneyController } from './customer-journey.controller';
@@ -45,9 +49,9 @@ import { CustomerPartnerService } from './customer-partner.service';
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule],
-  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, DataRequestModule, AnonymisationModule],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerDeletionDeskController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerDeletionDeskService],
 })
 export class CustomerAppModule {}

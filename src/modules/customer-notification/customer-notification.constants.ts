@@ -64,6 +64,9 @@ export const CUSTOMER_EVENTS = {
   interview_booked: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_reminder_soon: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  /** 25 Dec 2026: the interview result was recorded (owner's link, field or office agent). Never for "did not come". */
+  interview_selected: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  interview_not_selected: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   offer_check: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   joining_confirmed: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: ['joiningDay'] },
   joining_moved: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },

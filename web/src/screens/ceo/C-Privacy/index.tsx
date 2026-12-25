@@ -11,6 +11,7 @@ import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { DateFilter, FilterPanel, PagedTable, SearchField, SelectFilter, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { DataRequestsCard, dataRequestsKey, type DataRequestList } from './DataRequests';
+import { AppDeletionsCard } from './AppDeletions';
 import { BreachesCard, useBreaches } from './Breaches';
 import { CompanyDetailsCard } from './CompanyDetails';
 
@@ -129,6 +130,7 @@ export default function PrivacyScreen() {
             </Card>
           </div>
           <CompanyDetailsCard />
+          <AppDeletionsCard />
           <DataRequestsCard />
           <BreachesCard />
           <div className="two-col">
