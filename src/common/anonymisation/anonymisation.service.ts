@@ -305,6 +305,15 @@ export class AnonymisationService {
       changedFields.push('identityVerificationLast4', 'identityVerificationReference');
     }
 
+    // Laboura app "Interested": every pair of this person or business goes (the rows hold no name or number, but they link the two).
+    // (Older test doubles of the client have no such delegate.)
+    if (subjectType !== 'referral' && (this.prisma as Partial<PrismaService>).matchInterest) {
+      const interests = subjectType === 'job_seeker'
+        ? await this.prisma.matchInterest.deleteMany({ where: { jobSeekerId: id } })
+        : await this.prisma.matchInterest.deleteMany({ where: { businessId: id } });
+      if (interests?.count) changedFields.push('appInterests');
+    }
+
     // Wipe payout accounts
     await this.prisma.payoutAccount.updateMany({
       where: { ownerType: subjectType, ownerId: id },

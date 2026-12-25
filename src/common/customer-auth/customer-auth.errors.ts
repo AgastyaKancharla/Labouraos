@@ -66,6 +66,14 @@ export const CUSTOMER_ERROR_CODES = {
   PIN_ALREADY_SET: 'PIN_ALREADY_SET',
   /** This number has profiles but no PIN: Laboura checks the person on a call first (403). */
   PIN_NEEDS_HELP: 'PIN_NEEDS_HELP',
+  /** "Jobs for me" / "People for my vacancy" (switch app_jobs_and_people) is off (404; `GET /config` says jobsAndPeople: false). */
+  FEATURE_OFF: 'FEATURE_OFF',
+  /** Interested needs a finished sign-up: paid and ID checked (409). */
+  SIGN_UP_NOT_FINISHED: 'SIGN_UP_NOT_FINISHED',
+  /** The job seeker and the vacancy no longer pass the matching rules (409): load the list again. */
+  NO_LONGER_SUITABLE: 'NO_LONGER_SUITABLE',
+  /** Both already said Interested, so it cannot be taken back in the app (409): Laboura calls both. */
+  ALREADY_BOTH: 'ALREADY_BOTH',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];
