@@ -153,3 +153,5 @@ Real jobs nearby.
       |Language: English · change
   tap s1-start "Get started Get started"
   !! the phone does not answer
+stopped: newer steps
+exit 143
