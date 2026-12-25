@@ -1148,3 +1148,42 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000053"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Enter your PIN
+      |Type your 4-digit PIN
+      |For +91 90000 00053
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+      |This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call 
+OK log in on another phone
+fees {"count":1}
+OFFICE READY
+23:30:30 POST /customer-api/v1/auth/step-up/pin 400 76ms
+23:31:08 POST /customer-api/v1/auth/pin/verify 409 137ms
+exit 0
