@@ -405,3 +405,50 @@ Real jobs nearby.
      [j1-next|Continue
       |Continue
   tap Jayanagar "Jayanagar"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 of 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+      |Your area
+      j1-area|Jayanagar
+      |PIN code
+     [j1-pincode|560011
+     [j1-area-search|Not right? Type another area
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  tap j1-next "Continue Continue"
+  tap ^10 km "10 km 10 km"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |6 of 10
+      |Salary you want
+      |How do you want to be paid?
+     [|Each month
+      |Each month
+     [|Each day
+      |Each day
+      |Usual pay for Cook in Bengaluru: ₹18,000 to ₹30,000 a month.
+      |What is the lowest salary you will take each month?
+      |Lowest salary, per month
+      |₹
+     [j1-salary-min|Lowest salary, per month
+      |And what salary do you hope for?
+      |Salary you hope for, per month
+      |₹
+     [j1-salary-max|Salary you hope for, per month
+      |A business may still offer you more.
+     [j1-next|Continue
+      |Continue
+  keyboard top 1633, box j1-salary-min at [139, 1140, 987, 1200]
+  type j1-salary-min "14000"
+  keyboard top 1633, box j1-salary-max at [139, 1184, 987, 1244]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
