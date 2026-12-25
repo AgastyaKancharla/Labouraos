@@ -998,3 +998,54 @@ Real jobs nearby.
   tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
   type b8-confirm-pin "4826"
   tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Set up and vacancies
+      |Business ID BZ-00004
+      |Your Cook vacancy is confirmed
+      b8-confirmed-code|Vacancy VC-00007
+      |It is open. People who suit it show under People.
+     [b8-see-people|See people
+      |See people
+      |Before your first interview
+     [b8-shop|Show us your shop, One photo at your shop
+      |Show us your shop
+      |One photo at your shop
+     [b8-agreement|Business agreement, Read it and sign it with your PIN or a code
+      |Business agreement
+      |Read it and sign it with your PIN or a code
+      |Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first int
+      |Your vacancies
+     [b8-vac-013165ce-c4eb-4bc3-8778-55f65dc11325|Cook · 1 person, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, Open
+      |Cook · 1 person
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |Open
+     [b8-add|Add a vacancy
+      |Add a vacancy
+  tap b8-see-people "See people See people"
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-TfkEp4akAf5zCAzGsSzJtjYs|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business opens the job
+
+### business says Interested
