@@ -8,8 +8,10 @@ import { Between, Btn, Card, Col, Header, Input, List, Note, Pill, Row, Screen, 
  * registered on a call checks what was written down, corrects it, and answers only what is missing. It is not in
  * the design prototype. Sample data only.
  *
- * In the real app this comes only after the number is proven to be this person's: until then nothing about the
- * record may be shown, not even that there is one.
+ * It opens only when the sign-in rules allow it (`mayShowCallRecord` in signIn.ts): after the number is proven by
+ * a code, or after the team confirmed on a call that it is them. Today both are off (owner, 25 Dec 2026: number
+ * entry for now, OTP later), so no sign-in leads here; the screen is in the list of all screens. Until the number
+ * is proven nothing about the record may be shown, not even that there is one.
  */
 
 interface Detail {

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams, type V2Route } from '../nav';
-import { isSampleBuild } from '../sampleBuild';
+import { CODE_LENGTH, mayShowCallRecord, signInRules } from '../signIn';
 import { useV2 } from '../store';
-import { Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tile, Toggle, Txt, ic, soon, tileFg } from '../ui';
+import { Btn, C, Card, Col, Grid, Header, Icon, Input, Row, Screen, Tile, Toggle, Txt, ic, soon, tileFg } from '../ui';
 
 type Role = 'job' | 'biz' | 'ref';
 
@@ -54,8 +54,8 @@ const TARGET: Record<Role, V2Route> = { job: 'J1Register', biz: 'B1Register', re
 const HOME: Record<Role, V2Route> = { job: 'J2Home', biz: 'B2Home', ref: 'R2Home' };
 
 /**
- * Sample only: the made-up number of a person (or a business) the team already registered on a call. The real
- * app asks the server, and only after the number is proven to be this person's.
+ * Sample only: the made-up number of a person (or a business) the team already registered on a call. Their
+ * details show only when the sign-in rules allow it (signIn.ts): never on the typed number alone.
  */
 export const REGISTERED_SAMPLE = '9000000001';
 
@@ -117,8 +117,15 @@ export default function S2Login() {
   // Logging in asks the number first (the field starts empty), then the PIN: the phone may be shared or new.
   const [phone, setPhone] = useState(returning ? '' : '83284 44057');
   const [asked, setAsked] = useState(false);
+  // The SMS code step: shown between the number and the PIN only when the rules ask for a code (not today).
+  const [code, setCode] = useState('');
+  const [codePassed, setCodePassed] = useState(false);
+  const [codeStep, setCodeStep] = useState(false);
+  const withCode = signInRules.numberProof === 'otp';
+  const total = withCode ? 4 : 3;
   const s = returning ? (asked ? 2 : 1) : step;
   const ten = tenDigits(phone);
+  const codeReady = code.length === CODE_LENGTH && /^\d+$/.test(code);
   const pinReady = pin.length === 4;
 
   const pick = (next: Role) => {
@@ -126,12 +133,32 @@ export default function S2Login() {
     set({ role: next });
     setStep(1);
   };
-  const next = () => {
+  const toPin = () => {
     if (returning) setAsked(true);
+    else setStep(2);
+  };
+  const next = () => {
+    // After the number: the code step when the rules ask for one and it is not passed yet, else the PIN.
+    if (s === 1 && withCode && !codePassed) setCodeStep(true);
+    else if (s === 1) toPin();
     else setStep(Math.min(2, s + 1));
   };
+  const passCode = () => {
+    setCodePassed(true);
+    setCodeStep(false);
+    toPin();
+  };
+  /** A changed number has to be proven again. */
+  const typePhone = (text: string) => {
+    setPhone(text);
+    setCode('');
+    setCodePassed(false);
+  };
   const back = () => {
-    if (returning && asked) {
+    if (codeStep) {
+      setCodeStep(false);
+      setCode('');
+    } else if (returning && asked) {
       setAsked(false);
       setPin('');
     } else if (returning || s === 0) nav.back();
@@ -139,9 +166,13 @@ export default function S2Login() {
   };
   /** After the PIN: someone the team registered on a call sees those details first; everyone else fills the form. */
   const afterPin = () => {
-    if (ten === REGISTERED_SAMPLE && role !== 'ref') nav.go('J0Details', role === 'biz' ? { who: 'Business' } : undefined);
+    // In the sample nobody is "confirmed by the team" yet: that word will come from the server.
+    const showRecord = ten === REGISTERED_SAMPLE && role !== 'ref' && mayShowCallRecord(signInRules, { codePassed, staffConfirmed: false });
+    if (showRecord) nav.go('J0Details', role === 'biz' ? { who: 'Business' } : undefined);
     else nav.go(TARGET[role]);
   };
+  // Where the person is, counted from 1: with a code step the PIN is the fourth.
+  const place = codeStep ? 3 : s === 2 && withCode ? 4 : s + 1;
   const tap = (key: string) => {
     if (key === 'del') setPin(pin.slice(0, -1));
     else if (key && pin.length < 4) setPin(pin + key);
@@ -151,18 +182,18 @@ export default function S2Login() {
     <Screen
       testID="s2-login"
       header={
-        <Header back onBack={back} kicker={returning ? (asked ? `+91 ${ten.slice(0, 5)} ${ten.slice(5)}` : 'Log in') : `Step ${s + 1} of 3`} title={returning ? (asked ? 'Welcome back' : 'Your mobile number') : (TITLES[s] ?? TITLES[0])}>
+        <Header back onBack={back} kicker={returning ? (asked ? `+91 ${ten.slice(0, 5)} ${ten.slice(5)}` : 'Log in') : `Step ${place} of ${total}`} title={codeStep ? 'Type the code' : returning ? (asked ? 'Welcome back' : 'Your mobile number') : (TITLES[s] ?? TITLES[0])}>
           {returning ? null : (
             <Row gap={6} style={styles.dots}>
-              {[0, 1, 2].map((i) => (
-                <View key={i} style={[styles.dot, i <= s ? { backgroundColor: C.white } : null]} />
+              {[0, 1, 2, 3].slice(0, total).map((i) => (
+                <View key={i} style={[styles.dot, i < place ? { backgroundColor: C.white } : null]} />
               ))}
             </Row>
           )}
         </Header>
       }
     >
-      {s === 0 ? (
+      {s === 0 && !codeStep ? (
         <>
           <Txt muted>Tap one. You can add another later from Me.</Txt>
           {ROLE_CARDS.map((card) => (
@@ -174,13 +205,22 @@ export default function S2Login() {
         </>
       ) : null}
 
-      {s === 1 ? (
+      {codeStep ? (
+        <>
+          <Txt v="big">{`We sent a ${CODE_LENGTH}-digit code by SMS`}</Txt>
+          <Txt v="note">{`To +91 ${ten.slice(0, 5)} ${ten.slice(5)}. It shows that this number is yours.`}</Txt>
+          <Input label="Code" value={code} onChangeText={setCode} placeholder={`${CODE_LENGTH} digits`} keyboardType="number-pad" maxLength={CODE_LENGTH} testID="s2-code" />
+          <Btn label="Continue" onPress={passCode} disabled={!codeReady} testID="s2-code-next" />
+          <Txt v="link" center onPress={soon} testID="s2-code-again" style={styles.link}>
+            Send the code again
+          </Txt>
+        </>
+      ) : null}
+
+      {s === 1 && !codeStep ? (
         <>
           <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
-          <Input label="Mobile number" prefix="+91" value={phone} onChangeText={setPhone} placeholder="10-digit number" keyboardType="number-pad" maxLength={16} testID="s2-phone" />
-          {!returning && isSampleBuild() ? (
-            <Note tone="warn">Sample: type 90000 00001 to see what a person your team registered on a call will see.</Note>
-          ) : null}
+          <Input label="Mobile number" prefix="+91" value={phone} onChangeText={typePhone} placeholder="10-digit number" keyboardType="number-pad" maxLength={16} testID="s2-phone" />
           {returning ? null : <Row align="flex-start">
             <Tile small tone="green">
               <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
@@ -202,7 +242,7 @@ export default function S2Login() {
         </>
       ) : null}
 
-      {s === 2 ? (
+      {s === 2 && !codeStep ? (
         <>
           <Col gap={4}>
             <Txt v="h2" center>

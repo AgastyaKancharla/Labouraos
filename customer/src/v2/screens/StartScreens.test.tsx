@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
+import { mayShowCallRecord, signInRules } from '../signIn';
 import Q2Problems from './Q2Problems';
 import S1Welcome from './S1Welcome';
 import S2Login, { tenDigits } from './S2Login';
@@ -186,14 +187,73 @@ describe('v2 start screens', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/J2Home');
   });
 
-  it('login: a number the team registered on a call goes to "We have your details" after the PIN', async () => {
+  it('login: today a number alone never shows what the team wrote down on a call', async () => {
     searchParams.current = { step: '1' };
     await render(<S2Login />);
     await fireEvent.changeText(screen.getByTestId('s2-phone'), '90000 00001');
     await fireEvent.press(screen.getByTestId('s2-next'));
+    // No code is asked today: the PIN comes straight after the number.
+    expect(screen.queryByTestId('s2-code')).toBeNull();
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
     await typePin();
     await fireEvent.press(screen.getByTestId('s2-pin-continue'));
-    expect(router.push).toHaveBeenCalledWith('/v2/J0Details');
+    expect(router.push).toHaveBeenCalledWith('/v2/J1Register');
+    expect(router.push).not.toHaveBeenCalledWith('/v2/J0Details');
+  });
+
+  describe('when SMS codes are switched on later', () => {
+    const today = { ...signInRules };
+    beforeEach(() => {
+      signInRules.numberProof = 'otp';
+      signInRules.callRecordJoin = 'otp';
+    });
+    afterEach(() => Object.assign(signInRules, today));
+
+    it('login: the code step comes between the number and the PIN, and needs all 6 digits', async () => {
+      searchParams.current = { step: '1' };
+      await render(<S2Login />);
+      expect(screen.getByText('Step 2 of 4')).toBeTruthy();
+      await fireEvent.changeText(screen.getByTestId('s2-phone'), '90000 00001');
+      await fireEvent.press(screen.getByTestId('s2-next'));
+      expect(screen.getByText('Type the code')).toBeTruthy();
+      expect(screen.getByText('Step 3 of 4')).toBeTruthy();
+      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      await fireEvent.changeText(screen.getByTestId('s2-code'), '12345');
+      await fireEvent.press(screen.getByTestId('s2-code-next'));
+      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      await fireEvent.changeText(screen.getByTestId('s2-code'), '123456');
+      await fireEvent.press(screen.getByTestId('s2-code-next'));
+      expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+      expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+      // The number is proven, so the person the team registered sees those details.
+      await typePin();
+      await fireEvent.press(screen.getByTestId('s2-pin-continue'));
+      expect(router.push).toHaveBeenCalledWith('/v2/J0Details');
+    });
+
+    it('login: a returning person also types the code before the PIN', async () => {
+      searchParams.current = { mode: 'Returning user' };
+      await render(<S2Login />);
+      await fireEvent.changeText(screen.getByTestId('s2-phone'), '9000000002');
+      await fireEvent.press(screen.getByTestId('s2-next'));
+      expect(screen.queryByText('Enter your PIN')).toBeNull();
+      await fireEvent.changeText(screen.getByTestId('s2-code'), '123456');
+      await fireEvent.press(screen.getByTestId('s2-code-next'));
+      expect(screen.getByText('Enter your PIN')).toBeTruthy();
+    });
+  });
+
+  it('call details are never shown on a typed number alone, whatever the settings', () => {
+    const nothing = { codePassed: false, staffConfirmed: false };
+    expect(mayShowCallRecord({ numberProof: 'none', callRecordJoin: 'off' }, { codePassed: true, staffConfirmed: true })).toBe(false);
+    // A wrong setting (join by code while no code is asked) still shows nothing.
+    expect(mayShowCallRecord({ numberProof: 'none', callRecordJoin: 'otp' }, { codePassed: true, staffConfirmed: false })).toBe(false);
+    expect(mayShowCallRecord({ numberProof: 'otp', callRecordJoin: 'otp' }, nothing)).toBe(false);
+    expect(mayShowCallRecord({ numberProof: 'otp', callRecordJoin: 'otp' }, { codePassed: true, staffConfirmed: false })).toBe(true);
+    expect(mayShowCallRecord({ numberProof: 'none', callRecordJoin: 'staff_confirmed' }, nothing)).toBe(false);
+    expect(mayShowCallRecord({ numberProof: 'none', callRecordJoin: 'staff_confirmed' }, { codePassed: false, staffConfirmed: true })).toBe(true);
+    // Today's settings.
+    expect(signInRules).toEqual({ numberProof: 'none', callRecordJoin: 'off' });
   });
 
   it('login: a number is read with or without spaces and +91, and a wrong one is not', () => {
