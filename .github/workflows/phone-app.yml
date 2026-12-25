@@ -35,7 +35,7 @@ jobs:
         run: npm ci --include=dev --no-audit --no-fund
       - name: The same native parts as before?
         id: native
-        run: echo "key=phone-native-$(cat repo/customer/package-lock.json repo/customer/app.config.js | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "key=phone-native-sw-$(cat repo/customer/package-lock.json repo/customer/app.config.js | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: apk
         with: { path: native.apk, key: '${{ steps.native.outputs.key }}' }
@@ -45,8 +45,8 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           M=android/app/src/main/AndroidManifest.xml
-          # Plain http to this computer, and no over-the-air update that could replace the code under test.
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$M"
+          # Drawn without the graphics chip (the virtual phone's own graphics crash). Plain http to this computer, and no over-the-air update that could replace the code under test.
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" android:hardwareAccelerated="false" /' "$M"
           sed -i 's/\(expo.modules.updates.ENABLED" android:value=\)"true"/\1"false"/' "$M"
           grep -n "usesCleartextTraffic\|updates.ENABLED" "$M"
           test "$(grep -c 'updates.ENABLED" android:value="false"' "$M")" = 1
