@@ -2328,3 +2328,62 @@ Real jobs nearby.
       |Kept: verified or not, how and when, the last 4 digits of your Aadhaar and the QR’s time stamp, your name, dat
       |Never kept: your full Aadhaar number, any picture of your Aadhaar card, the e-Aadhaar PDF or XML, your full ad
   tap id-other "Another ID Another ID"
+  -- id-panel
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 3 of 4 · ID check
+      |75.0
+      |Check your ID
+     [id-scan|Aadhaar: scan the QR code
+      |Aadhaar: scan the QR code
+     [id-other|Another ID
+      |Another ID
+      |PAN card, driving licence or voter ID. You can always use one of these instead of Aadhaar. You take a photo of
+     [id-type-pan|PAN card
+      |PAN card
+     [id-type-driving_licence|Driving licence
+      |Driving licence
+     [id-type-voter_id|Voter ID
+      |Voter ID
+      |Read: the QR code on your Aadhaar, on your own phone. Only its data is sent — never a picture of the card or y
+      |Kept: verified or not, how and when, the last 4 digits of your Aadhaar and the QR’s time stamp, your name, dat
+  kinds ['id-type-pan', 'id-type-driving_licence', 'id-type-voter_id']
+  tap id-type-pan "PAN card PAN card"
+  tap id-type-driving_licence "Driving licence Driving licence"
+  tap id-type-voter_id "Voter ID Voter ID"
+  tap id-type-voter_id "Voter ID Voter ID"
+  keyboard top 1517, box id-number at [100, 552, 982, 699]
+  type id-number "ABC1234567"
+  -- id-other-form
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+     [id-type-pan|PAN card
+      |PAN card
+     [id-type-driving_licence|Driving licence
+      |Driving licence
+     [id-type-voter_id|Voter ID
+      |Voter ID
+      |Voter ID number (like ABC1234567)
+     [id-number|ABC1234567
+     [id-next|Next: photo of the card
+      |Next: photo of the card
+      |Read: the QR code on your Aadhaar, on your own phone. Only its data is sent — never a picture of the card or y
+      |Kept: verified or not, how and when, the last 4 digits of your Aadhaar and the QR’s time stamp, your name, dat
+      |Never kept: your full Aadhaar number, any picture of your Aadhaar card, the e-Aadhaar PDF or XML, your full ad
+  tap id-next "Next: photo of the card Next: photo of the card"
+  -- id-card-camera-camera
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |75.0
+      |Check your ID
+      |Take a photo of the card
+      |Voter ID · ABC1234567
+      |The whole card inside the frame, good light, no shine, the number readable. Our team compares it with your sel
+     [id-card-camera-take|Take photo of the card
+      |Take photo of the card
