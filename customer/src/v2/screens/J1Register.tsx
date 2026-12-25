@@ -64,6 +64,10 @@ const SALARY_BAR: readonly (readonly [flex: number, color: string])[] = [
 
 const LOCATE_ICON = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
 
+/** What Laboura's server asks for besides the design's questions: paid by month or day, and when they can start. */
+const PAY_PERIODS = ['Each month', 'Each day'] as const;
+const STARTS = ['Now', 'In 1 week', 'In 1 month'] as const;
+
 type SelectKey = 'day' | 'month' | 'year';
 type WorkRow = { head: true; n: string } | { head: false; n: string; aka: string; on: boolean };
 
@@ -128,6 +132,11 @@ export default function J1Register() {
   const [dist, setDist] = useState('5 km');
   const [move, setMove] = useState(false);
   const [sal, setSal] = useState(16000);
+  const [hope, setHope] = useState(20000);
+  const [per, setPer] = useState<string>(PAY_PERIODS[0]);
+  const [daySal, setDaySal] = useState(600);
+  const [dayHope, setDayHope] = useState(800);
+  const [start, setStart] = useState<string>(STARTS[0]);
   const [shift, setShift] = useState('Day');
   const [jtype, setJtype] = useState('Full time');
   const [name, setName] = useState('Ravi Kumar');
@@ -194,6 +203,18 @@ export default function J1Register() {
   const fitsLine = fits === 0 ? 'You will see 0 jobs.' : fits + ' jobs pay ' + rupees(sal) + ' or more.';
   const nudge = fits === 0 ? 'No business near you pays this much for a ' + tradeLower + '. Most pay ₹15,000 to ₹22,000.' : fits >= 9 ? 'Good. You will see most jobs.' : 'If you ask less, you see more jobs.';
   const nudgeTone = fits >= 9 ? 'ok' : 'warn';
+
+  const byDay = per === 'Each day';
+  // The hoped-for salary is never below the lowest one.
+  const lowest = (next: number) => {
+    setSal(next);
+    setHope((cur) => Math.max(cur, next));
+  };
+  const lowerDay = (by: number) => {
+    const next = Math.max(300, Math.min(5000, daySal + by));
+    setDaySal(next);
+    setDayHope((cur) => Math.max(cur, next));
+  };
 
   // Step 9: the first three permissions are needed.
   const ready = ticks.slice(0, 3).every(Boolean);
@@ -355,15 +376,13 @@ export default function J1Register() {
               <Card key={t} gap={12}>
                 <Txt v="h2">{`How many years have you worked as a ${t.toLowerCase()}?`}</Txt>
                 <Stepper
-                  value={y === 0 ? 'New' : y === 0.5 ? 'Under 1' : String(y)}
-                  unit={y === 0 ? 'no experience yet' : y === 0.5 || y === 1 ? 'year' : 'years'}
-                  onDown={() => setY(y <= 1 ? (y === 1 ? 0.5 : 0) : y - 1)}
-                  onUp={() => setY(y < 1 ? 1 : Math.min(45, y + 1))}
+                  value={y === 0 ? 'New' : String(y)}
+                  unit={y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
+                  onDown={() => setY(Math.max(0, y - 1))}
+                  onUp={() => setY(Math.min(45, y + 1))}
                 />
-                <Row gap={8}>
-                  <Chip label="I am new" on={y === 0} onPress={() => setY(0)} center style={{ flex: 1 }} />
-                  <Chip label="Less than 1 year" on={y === 0.5} onPress={() => setY(0.5)} center style={{ flex: 1 }} />
-                </Row>
+                {/* One choice: Laboura's server keeps whole years, so new and under a year are both 0. */}
+                <Chip label="I am new, or less than 1 year" on={y === 0} onPress={() => setY(0)} center style={{ alignSelf: 'stretch' }} />
               </Card>
             );
           })}
@@ -457,11 +476,19 @@ export default function J1Register() {
 
       {step === 5 ? (
         <>
+          <Txt v="lbl">How do you want to be paid?</Txt>
+          <Seg options={PAY_PERIODS} value={per} onChange={setPer} />
           <Txt v="note" size={16}>
-            What is the <B>lowest</B> salary you will take each month? Jobs that pay this or more will show.
+            What is the <B>lowest</B> salary you will take {byDay ? 'each day' : 'each month'}? Jobs that pay this or more will show.
           </Txt>
+          {byDay ? (
+            <Card gap={10}>
+              <Stepper value={rupees(daySal)} unit="per day" onDown={() => lowerDay(-50)} onUp={() => lowerDay(50)} downLabel="Lower" upLabel="Raise" />
+            </Card>
+          ) : (
+          <>
           <Card gap={10}>
-            <Stepper value={rupees(sal)} unit="per month" onDown={() => setSal(Math.max(8000, sal - 1000))} onUp={() => setSal(Math.min(99000, sal + 1000))} downLabel="Lower" upLabel="Raise" />
+            <Stepper value={rupees(sal)} unit="per month" onDown={() => lowest(Math.max(8000, sal - 1000))} onUp={() => lowest(Math.min(99000, sal + 1000))} downLabel="Lower" upLabel="Raise" />
             <View style={styles.salBar}>
               <View style={styles.salTrack}>
                 {SALARY_BAR.map(([flex, color]) => (
@@ -481,7 +508,17 @@ export default function J1Register() {
               <B>{fitsLine}</B> {nudge}
             </Txt>
           </Note>
-          {fits === 0 ? <Btn label="Set to ₹22,000 and see jobs" variant="line" size="sm" onPress={() => setSal(22000)} testID="j1-set-top" /> : null}
+          {fits === 0 ? <Btn label="Set to ₹22,000 and see jobs" variant="line" size="sm" onPress={() => lowest(22000)} testID="j1-set-top" /> : null}
+          </>
+          )}
+          <Txt v="note" size={16}>And what salary do you <B>hope</B> for?</Txt>
+          <Card gap={10} testID="j1-hope">
+            {byDay ? (
+              <Stepper value={rupees(dayHope)} unit="per day" onDown={() => setDayHope(Math.max(daySal, dayHope - 50))} onUp={() => setDayHope(Math.min(5000, dayHope + 50))} downLabel="Hope for less" upLabel="Hope for more" />
+            ) : (
+              <Stepper value={rupees(hope)} unit="per month" onDown={() => setHope(Math.max(sal, hope - 1000))} onUp={() => setHope(Math.min(99000, hope + 1000))} downLabel="Hope for less" upLabel="Hope for more" />
+            )}
+          </Card>
           <Txt v="tiny" muted center>You can change this any time. A business may still offer you more.</Txt>
         </>
       ) : null}
@@ -490,6 +527,8 @@ export default function J1Register() {
         <>
           <Txt v="lbl">When can you work?</Txt>
           <Seg options={SHIFTS} value={shift} onChange={setShift} />
+          <Txt v="lbl">When can you start?</Txt>
+          <Seg options={STARTS} value={start} onChange={setStart} />
           <Txt v="lbl">What kind of job?</Txt>
           <Col gap={8}>
             {JOB_TYPES.map(([n, sub]) => (

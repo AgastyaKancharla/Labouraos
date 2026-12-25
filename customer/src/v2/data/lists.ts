@@ -525,7 +525,6 @@ export const ALL_BUSINESS_KINDS: readonly WorkGroup[] = [
     ["Farm or dairy", ""],
     ["Temple, trust or NGO", ""],
     ["Transport or fleet owner", ""],
-    ["Home (family)", ""],
     ["Other business", ""],
   ]],
 ];

@@ -182,6 +182,21 @@ describe('v2 business profile set-up (B8Setup)', () => {
     expect(screen.getByText('Friday off')).toBeTruthy();
   });
 
+  it('step 3: a vacancy keeps its pay by the day, its start and the experience needed', async () => {
+    searchParams.current = { step: '3' };
+    await render(<B8Setup />);
+    await fireEvent.press(screen.getByText('Each day'));
+    await fireEvent.press(screen.getByText('In 1 month'));
+    await fireEvent.press(screen.getByLabelText('More experience'));
+    await fireEvent.press(screen.getByTestId('b8-next'));
+    expect(screen.getByText('SALARY / DAY')).toBeTruthy();
+    expect(screen.getByText('Start: in 1 month · 1+ year')).toBeTruthy();
+    // Editing it shows the same answers, so saving again keeps them.
+    await fireEvent.press(screen.getByTestId('b8-edit-3'));
+    await fireEvent.press(screen.getByTestId('b8-next'));
+    expect(screen.getByText('Start: in 1 month · 1+ year')).toBeTruthy();
+  });
+
   it('step 4: check all vacancies', async () => {
     searchParams.current = { step: '4' };
     await render(<B8Setup />);

@@ -87,6 +87,41 @@ describe('v2 job seeker sign-up and ID check', () => {
     expect(screen.getByText('14 jobs pay ₹16,000 or more.')).toBeTruthy();
   });
 
+  it('sign-up: new and under a year are one choice, and years stay whole numbers', async () => {
+    searchParams.current = { step: '2' };
+    await render(<J1Register />);
+    expect(screen.queryByText('Less than 1 year')).toBeNull();
+    await fireEvent.press(screen.getByText('I am new, or less than 1 year'));
+    expect(screen.getByText('New')).toBeTruthy();
+    expect(screen.getByText('or less than 1 year')).toBeTruthy();
+  });
+
+  it('sign-up: the hoped-for salary never falls below the lowest one', async () => {
+    searchParams.current = { step: '5' };
+    await render(<J1Register />);
+    expect(screen.getByText('₹20,000')).toBeTruthy();
+    for (let i = 0; i < 5; i += 1) await fireEvent.press(screen.getByLabelText('Raise'));
+    expect(screen.getAllByText('₹21,000').length).toBe(2);
+    await fireEvent.press(screen.getByLabelText('Hope for less'));
+    expect(screen.getAllByText('₹21,000').length).toBe(2);
+  });
+
+  it('sign-up: the salary can be by the day', async () => {
+    searchParams.current = { step: '5' };
+    await render(<J1Register />);
+    await fireEvent.press(screen.getByText('Each day'));
+    expect(screen.getByText('₹600')).toBeTruthy();
+    expect(screen.getByText('₹800')).toBeTruthy();
+    expect(screen.queryByText('14 jobs pay ₹16,000 or more.')).toBeNull();
+  });
+
+  it('sign-up: asks when the person can start', async () => {
+    searchParams.current = { step: '6' };
+    await render(<J1Register />);
+    expect(screen.getByText('When can you start?')).toBeTruthy();
+    expect(screen.getByText('In 1 week')).toBeTruthy();
+  });
+
   it('sign-up: Enter Laboura without the three needed ticks asks for them', async () => {
     searchParams.current = { step: '9' };
     await render(<J1Register />);

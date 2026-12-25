@@ -15,8 +15,8 @@ describe('the remade app (v2): every artboard of the design has a screen', () =>
     jest.clearAllMocks();
   });
 
-  it('the design has 89 artboards and each one names a screen that exists', () => {
-    expect(ARTBOARDS).toHaveLength(89);
+  it('the 89 artboards of the design and the 2 added after it each name a screen that exists', () => {
+    expect(ARTBOARDS).toHaveLength(91);
     for (const board of ARTBOARDS) expect(isV2Route(board.screen)).toBe(true);
     expect(Object.keys(V2_REGISTRY).sort()).toEqual([...V2_SCREENS].sort());
   });

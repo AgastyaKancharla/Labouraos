@@ -18,6 +18,9 @@ const PCT = [0, 25, 55, 75, 90, 100];
 const QUICK_WORK = ['Cook', 'Kitchen helper', 'Waiter', 'Cleaner', 'Car driver'];
 const JOB_TYPES = ['Full time', 'Part time', 'Stay at work'];
 const SHIFTS = ['Day', 'Night', 'Any shift'];
+/** What Laboura's server also needs for a vacancy: paid by month or day, and when the person should start. */
+const PAY_PERIODS = ['Each month', 'Each day'];
+const STARTS = ['Now', 'In 1 week', 'In 1 month'];
 const GIVES = ['Food', 'Stay', 'Uniform'];
 const VAC_COLORS = [C.blue, '#E85D00', '#0E7A55', '#7A3FC0', C.red];
 /** What a saved vacancy says where a field was left empty. */
@@ -26,13 +29,13 @@ const NO_PAY = 'Not set';
 const NO_OFF = 'No weekly';
 const GIVEN = ' given';
 
-/** One saved vacancy: work, how many people, kind of job, shift, timing, salary, weekly off, what they give. */
-type Vac = readonly [work: string, n: number, kind: string, shift: string, time: string, pay: string, off: string, gives: string];
+/** One saved vacancy: work, how many people, kind of job, shift, timing, salary, weekly off, what they give, paid by month or day, start, years of experience needed. */
+type Vac = readonly [work: string, n: number, kind: string, shift: string, time: string, pay: string, off: string, gives: string, per: string, start: string, years: number];
 
 const START_VACS: readonly Vac[] = [
-  ['Cook', 2, 'Full time', 'Day', '7 am – 4 pm', '₹15,000–18,000', 'Sunday', 'Food given'],
-  ['Kitchen helper', 1, 'Full time', 'Day', '7 am – 4 pm', '₹12,000–14,000', 'Sunday', 'Food given'],
-  ['Waiter', 3, 'Part time', 'Night', '6 pm – 11 pm', '₹9,000–11,000', 'Monday', 'Food given'],
+  ['Cook', 2, 'Full time', 'Day', '7 am – 4 pm', '₹15,000–18,000', 'Sunday', 'Food given', 'Each month', 'Now', 2],
+  ['Kitchen helper', 1, 'Full time', 'Day', '7 am – 4 pm', '₹12,000–14,000', 'Sunday', 'Food given', 'Each month', 'In 1 week', 0],
+  ['Waiter', 3, 'Part time', 'Night', '6 pm – 11 pm', '₹9,000–11,000', 'Monday', 'Food given', 'Each month', 'Now', 0],
 ];
 
 /** The shop front, as drawn on the camera box. */
@@ -209,6 +212,9 @@ export default function B8Setup() {
   const [timing, setTiming] = useState('7 am – 4 pm');
   const [weeklyOff, setWeeklyOff] = useState('Sunday');
   const [about, setAbout] = useState('');
+  const [per, setPer] = useState('Each month');
+  const [start, setStart] = useState('Now');
+  const [years, setYears] = useState(0);
 
   // The business check is done once the result shown is "Verified" (the sample store remembers it).
   useEffect(() => {
@@ -240,7 +246,7 @@ export default function B8Setup() {
 
   const save = () => {
     // What was typed is what is saved: the timing, the salary from / up to and the weekly off.
-    const row: Vac = [work[0] || 'Cook', count, jt, shift, timing.trim() || NO_TIMING, payRange(payFrom, payTo), weeklyOff.trim() || NO_OFF, gives.length ? gives.join(' + ') + GIVEN : 'No food or stay'];
+    const row: Vac = [work[0] || 'Cook', count, jt, shift, timing.trim() || NO_TIMING, payRange(payFrom, payTo), weeklyOff.trim() || NO_OFF, gives.length ? gives.join(' + ') + GIVEN : 'No food or stay', per, start, years];
     const list = vacs.slice();
     if (editing !== null) list[editing] = row;
     else list.push(row);
@@ -276,12 +282,18 @@ export default function B8Setup() {
     setPayTo(to ? '₹' + to : '');
     setWeeklyOff(v[6] === NO_OFF ? '' : v[6]);
     setGives(v[7].endsWith(GIVEN) ? v[7].slice(0, v[7].length - GIVEN.length).split(' + ') : []);
+    setPer(v[8]);
+    setStart(v[9]);
+    setYears(v[10]);
     setEditing(i);
   };
   const addMore = () => {
     setStep(3);
     setWork([]);
     setCount(1);
+    setPer('Each month');
+    setStart('Now');
+    setYears(0);
     setEditing(null);
   };
 
@@ -457,7 +469,8 @@ export default function B8Setup() {
               </Col>
             </Col>
           </Grid>
-          <Txt v="lbl">4. Salary each month</Txt>
+          <Txt v="lbl">4. Salary</Txt>
+          <Seg options={PAY_PERIODS} value={per} onChange={setPer} />
           <Grid cols={2}>
             <Col gap={4}>
               <Txt v="tiny" muted>
@@ -472,7 +485,7 @@ export default function B8Setup() {
               <Input value={payTo} onChangeText={setPayTo} placeholder="Salary up to" testID="b8-pay-to" />
             </Col>
           </Grid>
-          <Note tone="ok">5 cooks near you ask for up to ₹18,000. Good range.</Note>
+          {per === 'Each month' ? <Note tone="ok">5 cooks near you ask for up to ₹18,000. Good range.</Note> : null}
           <Txt v="lbl">5. Shift and timing</Txt>
           <Seg options={SHIFTS} value={shift} onChange={setShift} />
           <Grid cols={2}>
@@ -489,7 +502,11 @@ export default function B8Setup() {
               <Input value={weeklyOff} onChangeText={setWeeklyOff} placeholder="Weekly off" testID="b8-weekly-off" />
             </Col>
           </Grid>
-          <Txt v="lbl">6. What do you give?</Txt>
+          <Txt v="lbl">6. When should they start?</Txt>
+          <Seg options={STARTS} value={start} onChange={setStart} />
+          <Txt v="lbl">7. Experience needed</Txt>
+          <Stepper value={years === 0 ? 'New is OK' : String(years)} unit={years === 0 ? 'no experience needed' : years === 1 ? 'year' : 'years'} onDown={() => setYears(Math.max(0, years - 1))} onUp={() => setYears(Math.min(30, years + 1))} downLabel="Less experience" upLabel="More experience" />
+          <Txt v="lbl">8. What do you give?</Txt>
           <Row wrap gap={8}>
             {GIVES.map((n) => (
               <Chip key={n} label={n} on={gives.includes(n)} onPress={() => setGives(toggle(gives, n, Number.MAX_SAFE_INTEGER))} />
@@ -514,7 +531,8 @@ export default function B8Setup() {
                     <Txt v="big" size={20}>
                       {v[0]}
                     </Txt>
-                    <Txt v="small" muted>{`${v[2]} · ${v[3]} shift · ${v[4]}`}</Txt>
+                    <Txt v="small" muted>{`${v[2]} · ${v[3] === 'Any shift' ? v[3] : `${v[3]} shift`} · ${v[4]}`}</Txt>
+                    <Txt v="tiny" muted>{`Start: ${v[9].toLowerCase()} · ${v[10] === 0 ? 'new is OK' : `${v[10]}+ ${v[10] === 1 ? 'year' : 'years'}`}`}</Txt>
                   </Col>
                   <View style={[st.vacCount, { backgroundColor: c }]}>
                     <Text style={st.vacCountN}>{v[1]}</Text>
@@ -523,7 +541,7 @@ export default function B8Setup() {
                 </Between>
                 <Between style={st.vacPay}>
                   <Col grow>
-                    <Text style={st.payCap}>SALARY / MONTH</Text>
+                    <Text style={st.payCap}>{v[8] === 'Each day' ? 'SALARY / DAY' : 'SALARY / MONTH'}</Text>
                     <Text style={st.pay}>{v[5]}</Text>
                   </Col>
                   <Col gap={4} style={st.end}>

@@ -8,6 +8,7 @@ import B5Hiring from './screens/B5Hiring';
 import B6Staff from './screens/B6Staff';
 import B7Account from './screens/B7Account';
 import B8Setup from './screens/B8Setup';
+import J0Details from './screens/J0Details';
 import J1Register from './screens/J1Register';
 import J2Home from './screens/J2Home';
 import J2fSalaryNudge from './screens/J2fSalaryNudge';
@@ -49,6 +50,7 @@ export const V2_REGISTRY: Record<V2Route, ComponentType> = {
   Q3InterviewIssues,
   Q4Appeal,
   Q6Vacancy,
+  J0Details,
   J1Register,
   J9Verify,
   J9jOtherID,

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 import { useNav, useParams, type V2Route } from '../nav';
+import { isSampleBuild } from '../sampleBuild';
 import { useV2 } from '../store';
-import { Btn, C, Card, Col, Grid, Header, Icon, Input, Row, Screen, Tile, Toggle, Txt, ic, soon, tileFg } from '../ui';
+import { Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tile, Toggle, Txt, ic, soon, tileFg } from '../ui';
 
 type Role = 'job' | 'biz' | 'ref';
 
@@ -49,6 +50,22 @@ const ROLE_CARDS: readonly RoleCardData[] = [
 
 const TARGET: Record<Role, V2Route> = { job: 'J1Register', biz: 'B1Register', ref: 'R1Register' };
 
+/** Where a person who logs in lands. */
+const HOME: Record<Role, V2Route> = { job: 'J2Home', biz: 'B2Home', ref: 'R2Home' };
+
+/**
+ * Sample only: the made-up number of a person (or a business) the team already registered on a call. The real
+ * app asks the server, and only after the number is proven to be this person's.
+ */
+export const REGISTERED_SAMPLE = '9000000001';
+
+/** The ten digits of a number as typed ("83284 44057", "+91 83284 44057"), or '' when it is not a full mobile number. */
+export function tenDigits(typed: string): string {
+  const digits = typed.replace(/\D/g, '');
+  const ten = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(ten) ? ten : '';
+}
+
 const TITLES = ['What are you looking for?', 'Your mobile number', 'Create a PIN'] as const;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
@@ -90,26 +107,40 @@ function RoleCard({ card, onPress }: { card: RoleCardData; onPress: () => void }
 export default function S2Login() {
   const nav = useNav();
   const p = useParams();
-  const { set } = useV2();
+  const { s: saved, set } = useV2();
   const startStep = Number(p.step ?? 0);
   const [step, setStep] = useState(startStep === 1 || startStep === 2 ? startStep : 0);
   const [role, setRole] = useState<Role>('job');
   const [pin, setPin] = useState('');
   const [bio, setBio] = useState(true);
-  const [phone, setPhone] = useState('83284 44057');
-
   const returning = (p.mode ?? 'New user') === 'Returning user';
-  const s = returning ? 2 : step;
+  // Logging in asks the number first (the field starts empty), then the PIN: the phone may be shared or new.
+  const [phone, setPhone] = useState(returning ? '' : '83284 44057');
+  const [asked, setAsked] = useState(false);
+  const s = returning ? (asked ? 2 : 1) : step;
+  const ten = tenDigits(phone);
+  const pinReady = pin.length === 4;
 
   const pick = (next: Role) => {
     setRole(next);
     set({ role: next });
     setStep(1);
   };
-  const next = () => setStep(Math.min(2, s + 1));
+  const next = () => {
+    if (returning) setAsked(true);
+    else setStep(Math.min(2, s + 1));
+  };
   const back = () => {
-    if (returning || s === 0) nav.back();
+    if (returning && asked) {
+      setAsked(false);
+      setPin('');
+    } else if (returning || s === 0) nav.back();
     else setStep(s - 1);
+  };
+  /** After the PIN: someone the team registered on a call sees those details first; everyone else fills the form. */
+  const afterPin = () => {
+    if (ten === REGISTERED_SAMPLE && role !== 'ref') nav.go('J0Details', role === 'biz' ? { who: 'Business' } : undefined);
+    else nav.go(TARGET[role]);
   };
   const tap = (key: string) => {
     if (key === 'del') setPin(pin.slice(0, -1));
@@ -120,7 +151,7 @@ export default function S2Login() {
     <Screen
       testID="s2-login"
       header={
-        <Header back onBack={back} kicker={returning ? '+91 83284 44057' : `Step ${s + 1} of 3`} title={returning ? 'Welcome back, Ravi' : (TITLES[s] ?? TITLES[0])}>
+        <Header back onBack={back} kicker={returning ? (asked ? `+91 ${ten.slice(0, 5)} ${ten.slice(5)}` : 'Log in') : `Step ${s + 1} of 3`} title={returning ? (asked ? 'Welcome back' : 'Your mobile number') : (TITLES[s] ?? TITLES[0])}>
           {returning ? null : (
             <Row gap={6} style={styles.dots}>
               {[0, 1, 2].map((i) => (
@@ -145,9 +176,12 @@ export default function S2Login() {
 
       {s === 1 ? (
         <>
-          <Txt v="big">Use your WhatsApp mobile number</Txt>
-          <Input label="Mobile number" prefix="+91" value={phone} onChangeText={setPhone} keyboardType="number-pad" testID="s2-phone" />
-          <Row align="flex-start">
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
+          <Input label="Mobile number" prefix="+91" value={phone} onChangeText={setPhone} placeholder="10-digit number" keyboardType="number-pad" maxLength={16} testID="s2-phone" />
+          {!returning && isSampleBuild() ? (
+            <Note tone="warn">Sample: type 90000 00001 to see what a person your team registered on a call will see.</Note>
+          ) : null}
+          {returning ? null : <Row align="flex-start">
             <Tile small tone="green">
               <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
             </Tile>
@@ -158,8 +192,13 @@ export default function S2Login() {
               </Txt>
               .
             </Txt>
-          </Row>
-          <Btn label="Continue" onPress={next} testID="s2-next" />
+          </Row>}
+          <Btn label="Continue" onPress={next} disabled={!ten} testID="s2-next" />
+          {returning ? (
+            <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
+              New to Laboura? Join free
+            </Txt>
+          ) : null}
         </>
       ) : null}
 
@@ -200,7 +239,7 @@ export default function S2Login() {
           </Grid>
           {returning ? (
             <>
-              <Btn label="Log in" to="J2Home" testID="s2-log-in" />
+              <Btn label="Log in" onPress={() => nav.go(HOME[saved.role])} disabled={!pinReady} testID="s2-log-in" />
               <Btn label="Use fingerprint" variant="line" d={FINGERPRINT} onPress={soon} testID="s2-fingerprint" />
               <Txt v="link" center onPress={() => nav.open('X2Help')} testID="s2-forgot" style={styles.link}>
                 Forgot PIN? Get help
@@ -225,7 +264,7 @@ export default function S2Login() {
                 </Col>
                 <Toggle on={bio} onChange={setBio} label="Fingerprint login" />
               </Card>
-              <Btn label="Continue" to={TARGET[role]} testID="s2-pin-continue" />
+              <Btn label="Continue" onPress={afterPin} disabled={!pinReady} testID="s2-pin-continue" />
             </>
           )}
         </>

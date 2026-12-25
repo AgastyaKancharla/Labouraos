@@ -3,13 +3,18 @@ import { Alert } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
 import Q2Problems from './Q2Problems';
 import S1Welcome from './S1Welcome';
-import S2Login from './S2Login';
+import S2Login, { tenDigits } from './S2Login';
 import X4Privacy from './X4Privacy';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 /** Catches the "Not in this sample yet" notice, so a test can see that a button answered. */
 const catchNotice = () => jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+
+/** Types a 4-digit PIN on the login keypad. */
+async function typePin() {
+  for (const digit of ['1', '2', '3', '4']) await fireEvent.press(screen.getByTestId(`s2-key-${digit}`));
+}
 
 describe('v2 start screens', () => {
   let notice: ReturnType<typeof catchNotice>;
@@ -148,24 +153,61 @@ describe('v2 start screens', () => {
     await render(<S2Login />);
     await fireEvent.press(screen.getByTestId('s2-role-biz'));
     await fireEvent.press(screen.getByTestId('s2-next'));
+    // Without 4 digits the button does nothing.
+    await fireEvent.press(screen.getByTestId('s2-pin-continue'));
+    expect(router.push).not.toHaveBeenCalled();
+    await typePin();
     await fireEvent.press(screen.getByTestId('s2-pin-continue'));
     expect(router.push).toHaveBeenCalledWith('/v2/B1Register');
   });
 
-  it('login: a returning person is asked for the PIN', async () => {
+  it('login: a returning person types the number first, and no name shows before the PIN', async () => {
     searchParams.current = { mode: 'Returning user' };
     await render(<S2Login />);
-    expect(screen.getByText('Welcome back, Ravi')).toBeTruthy();
+    expect(screen.getByText('Type the number you signed up with')).toBeTruthy();
+    expect(screen.queryByText('Enter your PIN')).toBeNull();
+    // No number, or half a number, does not go on.
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    await fireEvent.changeText(screen.getByTestId('s2-phone'), '98765');
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    expect(screen.queryByText('Enter your PIN')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('s2-phone'), '9000000002');
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    expect(screen.getByText('Welcome back')).toBeTruthy();
+    expect(screen.getByText('+91 90000 00002')).toBeTruthy();
+    expect(screen.queryByText(/Ravi/)).toBeNull();
     expect(screen.getByText('Enter your PIN')).toBeTruthy();
     expect(screen.getByText('5 wrong PINs lock the app for 30 minutes.')).toBeTruthy();
     expect(screen.queryByText('Step 3 of 3')).toBeNull();
     await fireEvent.press(screen.getByTestId('s2-log-in'));
+    expect(router.push).not.toHaveBeenCalled();
+    await typePin();
+    await fireEvent.press(screen.getByTestId('s2-log-in'));
     expect(router.push).toHaveBeenCalledWith('/v2/J2Home');
+  });
+
+  it('login: a number the team registered on a call goes to "We have your details" after the PIN', async () => {
+    searchParams.current = { step: '1' };
+    await render(<S2Login />);
+    await fireEvent.changeText(screen.getByTestId('s2-phone'), '90000 00001');
+    await fireEvent.press(screen.getByTestId('s2-next'));
+    await typePin();
+    await fireEvent.press(screen.getByTestId('s2-pin-continue'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J0Details');
+  });
+
+  it('login: a number is read with or without spaces and +91, and a wrong one is not', () => {
+    expect(tenDigits('90000 00001')).toBe('9000000001');
+    expect(tenDigits('+91 90000 00001')).toBe('9000000001');
+    expect(tenDigits('12345 67890')).toBe('');
+    expect(tenDigits('90000')).toBe('');
   });
 
   it('login: Use fingerprint says it is not in this sample yet', async () => {
     searchParams.current = { mode: 'Returning user' };
     await render(<S2Login />);
+    await fireEvent.changeText(screen.getByTestId('s2-phone'), '9000000002');
+    await fireEvent.press(screen.getByTestId('s2-next'));
     await fireEvent.press(screen.getByTestId('s2-fingerprint'));
     expect(notice).toHaveBeenCalledTimes(1);
   });

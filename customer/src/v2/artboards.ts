@@ -1,8 +1,8 @@
 /**
  * Every artboard of the design "Laboura app redesign prototype" (25 Dec 2026), and the screen and
- * starting state that draws it. Made from the design's own index: do not edit by hand.
+ * starting state that draws it. Made from the design's own index; screens added after it say so.
  */
-export const V2_SCREENS = ['S1Welcome', 'S2Login', 'X1Alerts', 'X2Help', 'Q1Payment', 'Q2Problems', 'Q3InterviewIssues', 'Q4Appeal', 'Q6Vacancy', 'J1Register', 'J9Verify', 'J9jOtherID', 'J2Home', 'J2fSalaryNudge', 'J3Jobs', 'J4Job', 'J5Requests', 'J6Interview', 'J7MyJobs', 'J8Me', 'P1Pay', 'B1Register', 'B8Setup', 'B2Home', 'B3People', 'B4Candidate', 'B5Hiring', 'B6Staff', 'B7Account', 'R1Register', 'R5Ready', 'R2Home', 'R3Refer', 'R4Payouts', 'R6Me', 'X3Delete', 'X4Privacy'] as const;
+export const V2_SCREENS = ['S1Welcome', 'S2Login', 'X1Alerts', 'X2Help', 'Q1Payment', 'Q2Problems', 'Q3InterviewIssues', 'Q4Appeal', 'Q6Vacancy', 'J0Details', 'J1Register', 'J9Verify', 'J9jOtherID', 'J2Home', 'J2fSalaryNudge', 'J3Jobs', 'J4Job', 'J5Requests', 'J6Interview', 'J7MyJobs', 'J8Me', 'P1Pay', 'B1Register', 'B8Setup', 'B2Home', 'B3People', 'B4Candidate', 'B5Hiring', 'B6Staff', 'B7Account', 'R1Register', 'R5Ready', 'R2Home', 'R3Refer', 'R4Payouts', 'R6Me', 'X3Delete', 'X4Privacy'] as const;
 
 export type V2Route = (typeof V2_SCREENS)[number];
 
@@ -31,6 +31,8 @@ export const ARTBOARDS: readonly Artboard[] = [
   { name: 'Q3InterviewIssues', screen: 'Q3InterviewIssues', params: {}, title: '3 · Interview day: safety, cancelled, closed', page: 'states' },
   { name: 'Q4Appeal', screen: 'Q4Appeal', params: {}, title: '4 · Appeal a warning', page: 'states' },
   { name: 'Q6Vacancy', screen: 'Q6Vacancy', params: {}, title: '5 · Edit vacancy, expiry, managers', page: 'states' },
+  // Added after the design (25 Dec, gap 3 of the owner's list): a person or business the team registered on a call.
+  { name: 'J0Details', screen: 'J0Details', params: {}, title: 'A0 · Registered on a call: we have your details', page: 'js' },
   { name: 'J1Register', screen: 'J1Register', params: {}, title: 'A1 · Date of birth', page: 'js' },
   { name: 'J1b_Work', screen: 'J1Register', params: { step: '1' }, title: 'A2 · What work do you do?', page: 'js' },
   { name: 'J1b2_AllWork', screen: 'J1Register', params: { step: '1', open: '1' }, title: 'A2 · same screen: list opened', page: 'js' },
@@ -67,6 +69,7 @@ export const ARTBOARDS: readonly Artboard[] = [
   { name: 'J7MyJobs', screen: 'J7MyJobs', params: {}, title: 'C6 · My jobs and warnings', page: 'js' },
   { name: 'J8Me', screen: 'J8Me', params: {}, title: 'C7 · Me tab: change details', page: 'js' },
   { name: 'P1Pay', screen: 'P1Pay', params: {}, title: 'C8 · New: pay once to start the job search', page: 'js' },
+  { name: 'B0Details', screen: 'J0Details', params: { who: 'Business' }, title: 'A0 · Registered on a call: we have your details', page: 'biz' },
   { name: 'B1Register', screen: 'B1Register', params: {}, title: 'A1 · Your name and role', page: 'biz' },
   { name: 'B1b_Business', screen: 'B1Register', params: { step: '1' }, title: 'A2 · Business name and kind', page: 'biz' },
   { name: 'B1b2_BusinessList', screen: 'B1Register', params: { step: '1', open: '1' }, title: 'A2 · same screen: list opened', page: 'biz' },
