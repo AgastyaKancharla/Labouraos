@@ -1,14 +1,14 @@
 Test Suites: 1 failed, 114 passed, 115 total
-Tests:       1 failed, 1337 passed, 1338 total
+Tests:       1 failed, 1338 passed, 1339 total
 Snapshots:   0 total
-Time:        34.978 s
+Time:        35.466 s
 Ran all test suites.
-PASS src/jobs/legacy-queues.spec.ts
-PASS src/modules/customer-app/customer-interview-type.spec.ts
+PASS src/modules/customer-app/customer-reuse.spec.ts
+PASS src/modules/finance/payroll-window.unit.spec.ts
 
 Test Suites: 85 passed, 85 total
 Tests:       1117 passed, 1117 total
 Snapshots:   0 total
-Time:        84.822 s
+Time:        97.4 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview/i.
-exit 0 for c09c03a
+exit 0 for 5e5fe10
