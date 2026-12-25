@@ -45,4 +45,19 @@ describe('build profiles: which server the app talks to', () => {
     expect(envOf('preview').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.com');
     expect(envOf('development').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.com');
   });
+
+  it('the connected build (v2-apk: the remade screens with the real server) talks to the production server and has its own update channel', () => {
+    // Owner, 21 Dec 2026: "everything goes to the production only". Never the test server.
+    expect(envOf('v2-apk').EXPO_PUBLIC_API_URL).toBe('https://app.laboura.in');
+    expect(envOf('v2-apk').EXPO_PUBLIC_API_MODE).toBe('live');
+    expect(envOf('v2-apk').EXPO_PUBLIC_V2).toBe('1');
+    // Never a sample build: its sign-ups are real.
+    expect(envOf('v2-apk').EXPO_PUBLIC_SAMPLE_BUILD).toBeUndefined();
+    const profile = eas.build['v2-apk'] as { android?: { buildType?: string }; channel?: string };
+    expect(profile.android?.buildType).toBe('apk');
+    // Its own channel: an update for the store app must never replace it, nor the other way round.
+    expect(profile.channel).toBe('v2');
+    // No other build shows the remade screens to real people yet.
+    for (const name of ['production', 'production-apk', 'preview', 'development', 'sample-apk']) expect(envOf(name).EXPO_PUBLIC_V2).toBeUndefined();
+  });
 });

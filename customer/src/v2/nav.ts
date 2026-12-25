@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ARTBOARDS, type V2Route } from './artboards';
+import { isV2Connected } from './connected';
 
 export type { V2Route } from './artboards';
 
@@ -32,7 +33,7 @@ export interface V2Nav {
   replace: (screen: V2Route, params?: V2Params) => void;
   /** Open the screen that draws this artboard of the design, e.g. `open('J9g_TeamLead')`. */
   open: (artboard: string) => void;
-  /** Go back; from the first screen, to the list of every screen. */
+  /** Go back; from the first screen, to the list of every screen (the connected build: to the start). */
   back: () => void;
 }
 
@@ -48,7 +49,7 @@ export function useNav(): V2Nav {
       },
       back: () => {
         if (router.canGoBack()) router.back();
-        else router.replace(V2_ALL);
+        else router.replace(isV2Connected() ? ('/' as Href) : V2_ALL);
       },
     }),
     [router],

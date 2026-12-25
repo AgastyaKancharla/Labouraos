@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '@/theme';
+import { isV2Connected } from '@/v2/connected';
 import { V2_ALL } from '@/v2/nav';
 import { isSampleBuild } from '@/v2/sampleBuild';
 import { V2Provider } from '@/v2/store';
@@ -10,12 +11,14 @@ import { C } from '@/v2/ui';
 /**
  * The remade app's screens (design "Laboura app redesign prototype", 25 Dec 2026). They sit beside the
  * present screens until the server can serve them. In the sample build an amber strip on every screen
- * says the data is made up; a tap on it opens the list of every screen.
+ * says the data is made up; a tap on it opens the list of every screen. In the connected build a line
+ * says that sign-ups are real and that no payment is taken.
  */
 export default function V2Layout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const sample = isSampleBuild();
+  const connected = isV2Connected();
   return (
     <V2Provider>
       <View style={styles.flex}>
@@ -26,6 +29,11 @@ export default function V2Layout() {
                 Sample data · nothing is sent or paid · <Text style={styles.stripLink}>All screens</Text>
               </Text>
             </Pressable>
+          ) : null}
+          {connected ? (
+            <Text style={styles.liveText} accessibilityRole="text" testID="v2-live-strip">
+              Test build · sign-ups are real · no payment is taken
+            </Text>
           ) : null}
         </View>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page } }} />
@@ -40,4 +48,5 @@ const styles = StyleSheet.create({
   plain: { backgroundColor: C.blue },
   stripText: { fontFamily: fonts.body700, fontSize: 12.5, color: C.amberText, textAlign: 'center', paddingVertical: 6 },
   stripLink: { textDecorationLine: 'underline' },
+  liveText: { fontFamily: fonts.body700, fontSize: 12.5, color: C.white, textAlign: 'center', paddingVertical: 6 },
 });

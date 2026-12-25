@@ -25,6 +25,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
+import { isV2Connected } from './connected';
 import { FitScroll } from './fit';
 import { useNav, type V2Params, type V2Route } from './nav';
 
@@ -94,7 +95,8 @@ const TONE_FG: Record<Tone, string> = {
  * another app: `onPress={soon}` says so plainly, so no button is ever dead.
  */
 export function soon(): void {
-  Alert.alert('Not in this sample yet', 'This button will work once the app is connected to Laboura.');
+  if (isV2Connected()) Alert.alert('Coming soon', 'This part of the app is not ready yet. Nothing was sent.');
+  else Alert.alert('Not in this sample yet', 'This button will work once the app is connected to Laboura.');
 }
 
 // ------------------------------------------------------------------ icons

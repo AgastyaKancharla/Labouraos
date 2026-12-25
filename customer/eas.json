@@ -73,6 +73,19 @@
       },
       "environment": "production",
       "channel": "sample"
+    },
+    "v2-apk": {
+      "extends": "base",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.laboura.in",
+        "EXPO_PUBLIC_V2": "1"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "environment": "production",
+      "channel": "v2"
     }
   },
   "submit": {
