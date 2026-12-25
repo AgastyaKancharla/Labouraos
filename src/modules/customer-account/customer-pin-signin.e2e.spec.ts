@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CUSTOMER_OTP_LIMITS } from './customer-otp-limiter.service';
 import { CustomerPinService } from './customer-pin.service';
 
 jest.setTimeout(240000);
@@ -43,7 +44,7 @@ describe('Customer PIN sign-in', () => {
   });
 
   beforeEach(async () => {
-    await prisma.customerOtpAttempt.deleteMany({ where: { kind: { in: ['send', 'verify_failed'] } } });
+    await prisma.customerOtpAttempt.deleteMany({ where: { kind: { in: ['send', 'verify_failed', 'pin_new'] } } });
     seq += 1;
     installation = `pin-${stamp}-${seq}`;
   });
@@ -144,6 +145,23 @@ describe('Customer PIN sign-in', () => {
     expect(after.pinSetupAllowedUntil).toBeNull();
     // The window is used up: the next attempt is refused.
     await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '6048', device: device() }).expect(409);
+  });
+
+  it('one phone can start only so many new accounts an hour; people who already have one still sign in', async () => {
+    const mine = newPhone();
+    await json(http().post(`${API}/auth/pin/set`)).send({ phone: mine, pin: '2580', device: device() }).expect(200);
+    for (let i = 1; i < CUSTOMER_OTP_LIMITS.newPinsPerDevicePerHour; i += 1) {
+      await json(http().post(`${API}/auth/pin/set`)).send({ phone: newPhone(), pin: '2580', device: device() }).expect(200);
+    }
+    const oneMore = newPhone();
+    const refused = await json(http().post(`${API}/auth/pin/set`)).send({ phone: oneMore, pin: '2580', device: device() }).expect(429);
+    expect(refused.body).toEqual(expect.objectContaining({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) }));
+    expect(await prisma.customerAccount.findUnique({ where: { phone: `+91${oneMore}` } })).toBeNull();
+    // The limit is on new numbers only.
+    await json(http().post(`${API}/auth/pin/verify`)).send({ phone: mine, pin: '2580', device: device() }).expect(200);
+    // Another phone is not held up by it, and the number was not taken.
+    installation = `${installation}-other`;
+    await json(http().post(`${API}/auth/pin/set`)).send({ phone: oneMore, pin: '2580', device: device() }).expect(200);
   });
 
   it('a blocked account: staff are told no PIN can be set, and no window opens', async () => {

@@ -8,6 +8,12 @@ type Client = PrismaService | Prisma.TransactionClient;
 export const MUTUAL_INTEREST_TASK_KIND = 'mutual_interest';
 
 /**
+ * While the app signs people in with a number and a PIN, no code proves the number, so a stranger could have signed up with
+ * it. Nothing of either side has been shared yet at this point: this call is where it comes out.
+ */
+export const ASK_SIGNED_UP = 'The app number is not checked by a code: ask first whether they signed up in the app themselves.';
+
+/**
  * Opens the "Both said Interested" follow-up task for an agent (the existing follow-up mechanism: My follow-ups, the call
  * agent's work list and Laboura Field's Today). Staff call both and book the interview exactly as today; the app books
  * nothing. One task per job seeker and vacancy, ever: the caller holds the pair's MatchInterest row locked, and a task that
@@ -16,7 +22,7 @@ export const MUTUAL_INTEREST_TASK_KIND = 'mutual_interest';
 export async function openMutualInterestTask(
   prisma: Client,
   ids: IdService,
-  input: { vacancyId: string; vacancyCode: string; trade: string; jobSeekerId: string; assignedStaffId: string | null; now: Date },
+  input: { vacancyId: string; vacancyCode: string; trade: string; jobSeekerId: string; assignedStaffId: string | null; unproven?: boolean; now: Date },
 ): Promise<{ id: string; code: string; created: boolean }> {
   const existing = await prisma.followUpTask.findFirst({
     where: { kind: MUTUAL_INTEREST_TASK_KIND, relatedType: 'vacancy', relatedId: input.vacancyId, subjectType: 'job_seeker', subjectId: input.jobSeekerId },
@@ -35,7 +41,7 @@ export async function openMutualInterestTask(
       dueAt: input.now,
       assignedStaffId: input.assignedStaffId,
       // Codes and the trade only: no name and no phone number.
-      notes: `Both said Interested in the app: ${input.vacancyCode}, ${input.trade}. Call both and fix the interview.`,
+      notes: `Both said Interested in the app: ${input.vacancyCode}, ${input.trade}. Call both and fix the interview.${input.unproven ? ` ${ASK_SIGNED_UP}` : ''}`,
     },
     select: { id: true, code: true },
   });

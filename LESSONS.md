@@ -724,3 +724,14 @@ Format:
 **Symptom:** `POST /customer-accounts/pin-reset` for a blocked account answered 200 with a time, but the app kept answering "needs help", so staff would tell the person something that cannot work.
 **Cause:** `allowPinReset` refused only a missing or deleted account; `state()` answers `needs_help` for a blocked one whatever the window says.
 **Fix:** a blocked account answers `409 NOT_ALLOWED` and no window opens. Found while building the "App sign-in help" screen, which shows staff the time.
+
+## "Both said Interested" between two app sign-ups stood on nobody's work list (25 Dec 2026)
+**Symptom:** The app told a job seeker and a business "Laboura will call you", but when both had signed up in the app the follow-up task had no agent, and no agent, Team Lead or field list shows a task nobody holds.
+**Cause:** The task took the record's own agent (assigned, registering, account agent, lead creator). A record made in the app has none of the four; its agent is on `SignupTracker.assignedStaffId`, and often not yet.
+**Fix:** `SignupTrackerService.takeUnassignedInterests`, part of the sign-up desk's sweep, gives such a task out by that desk's own rule (existing agent on shift, else language, else fair share). Nobody on shift: the next sweep tries again.
+**Watch out:** any new task about an app sign-up needs the same question: who holds it when `assignedStaffId`, `registeredByStaffId`, `accountAgentId` and `leadCreatedByStaffId` are all empty?
+
+## An app account kept a record after staff corrected the record's number (25 Dec 2026)
+**Symptom:** A profile linked by staff on a call (`linkedVia: staff_confirmed`) stayed in the app account of the old number after the number on the record was corrected and the account could not follow it.
+**Cause:** `CustomerScopeService.stillMine` cuts profiles that rest on the mobile, but its list named only `phone_match` and `self_registered`; the new way of linking was not added.
+**Fix:** `PHONE_BOUND_LINKS` holds all three. A new `linkedVia` value must be put there or left out on purpose.

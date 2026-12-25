@@ -248,7 +248,7 @@ While WhatsApp codes wait for Meta's approval the server runs in PIN mode: `GET 
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST /auth/pin/start` (public) | `{ phone }` | `{ state }`: `create_pin` (new number, or a staff reset window is open), `enter_pin`, `locked` (+ `lockedUntil`), `needs_help` (the number has profiles but no PIN: call Laboura) |
-| `POST /auth/pin/set` (public) | `{ phone, pin, pinAgain?, device, language? }` | the session answer (§3.3). `400` weak PIN (`0000`, `1234`… field `pin`) or mismatch (field `pinAgain`); `409 PIN_ALREADY_SET`; `403 PIN_NEEDS_HELP` |
+| `POST /auth/pin/set` (public) | `{ phone, pin, pinAgain?, device, language? }` | the session answer (§3.3). `400` weak PIN (`0000`, `1234`… field `pin`) or mismatch (field `pinAgain`); `409 PIN_ALREADY_SET`; `403 PIN_NEEDS_HELP`; `429 OTP_LIMIT` (`retryAfterSeconds`) after 10 new accounts an hour from one installation or 60 from one address (25 Dec 2026: nothing proves the number, so nobody may take many) |
 | `POST /auth/pin/verify` (public) | `{ phone, pin, device }` | the session answer. `400 PIN_INVALID` (+ `attemptsLeft`; an unknown number gets the same answer); `429 PIN_LOCKED` (+ `lockedUntil`) |
 | `POST /auth/step-up/pin` | `{ purpose, pin }` | `{ purpose, validUntil }`: the same step-up as §3.6, for deleting the account, confirming a vacancy, accepting updated terms and the rest |
 
@@ -768,7 +768,8 @@ The answer depends on the profile kind (`kind`).
   "vacancies": [
     { "code": "VC-00078", "trade": "Baker", "headcount": 1, "status": "open", "belowLegalMinimum": false, "interviewsUpcoming": 0, "placements": 0 }
   ],
-  "drafts": [ { "id": "uuid", "trade": "Helper", "updatedAt": "…" } ],
+  "paused": false,  // paused by Laboura (25 Dec 2026): no candidates until staff resume it; the reason is never sent
+  "drafts": [ { "id": "uuid", "trade": "Helper", "headcount": 2, "salaryMinPaise": 1500000, "salaryMaxPaise": 1800000, "salaryPeriod": "monthly", "updatedAt": "…" } ],
   "counts": { "interviewsUpcoming": 0, "placements": 0, "workersPlaced": 0 },
   "nextAction": "sign_agreement"
 }
@@ -1945,3 +1946,10 @@ agent. It closes after an answered call with `interview_booked` (the pair become
 `not_going_ahead` (the pair becomes `closed`: the two are no longer shown to each other for this vacancy; staff can still match them).
 Audited with codes only: `customer.interest_said`, `customer.interest_withdrawn`, `customer.interest_both`.
 Anonymising the person or the business deletes the pair.
+
+
+**Who gets it (25 Dec 2026).** The job seeker's agent, else the business's. Two people who both signed up in the app have
+neither: the task is then made for nobody and the sign-up desk's sweep (every few minutes) gives it to the agent the job
+seeker's sign-up is with, else the business's, when on shift, else to whoever is on shift
+(`SignupTrackerService.takeUnassignedInterests`). While a number was never checked by a code (PIN sign-up), the task's note
+also tells the agent to ask first whether the person signed up in the app themselves.

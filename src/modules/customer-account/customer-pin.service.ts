@@ -73,7 +73,8 @@ const PIN_SELECT = {
  *    one an agent's records joined) cannot be claimed here: Laboura checks the
  *    person on a call and opens a short window to set a PIN (staff route);
  *  - wrong PINs lock the account (15 min, 1 hour, then 24 hours) and also count
- *    against the phone, address and installation limits used for codes.
+ *    against the phone, address and installation limits used for codes;
+ *  - one installation or address can make only so many new accounts an hour.
  */
 @Injectable()
 export class CustomerPinService {
@@ -158,6 +159,8 @@ export class CustomerPinService {
         await this.prisma.customerSession.updateMany({ where: { accountId, revokedAt: null }, data: { revokedAt: now, endedReason: 'pin_reset' } });
       }
     } else {
+      // Nothing proves the number, so one phone or connection may take only so many new ones an hour.
+      await this.limiter.claimNewPin(this.caller(phone, ctx), now);
       try {
         const account = await this.prisma.customerAccount.create({
           data: {
