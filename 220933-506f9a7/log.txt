@@ -3250,3 +3250,6 @@ OK log in j2-home
 ### every button from j2-home
   * j2-home-body-content / j2-match-fixed-go "See the details See the details": went to match-2bf88ced-b8a5-4106-a59c-418f388d2794
   * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / match-2bf88ced-b8a5-4106-a59c-418f388d2794-map "Directions Directions": opened com.google.android.apps.maps
+  * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / match-2bf88ced-b8a5-4106-a59c-418f388d2794-call "Call through Laboura Call through Laboura": opened com.google.android.dialer
+  * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / match-2bf88ced-b8a5-4106-a59c-418f388d2794-change "Change the time Change the time": went to j6-interview-body-content
+  * j6-interview-body-content / j6-directions "Directions Directions": opened com.google.android.apps.maps
