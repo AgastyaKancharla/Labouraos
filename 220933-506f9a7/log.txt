@@ -1872,3 +1872,27 @@ Real jobs nearby.
       |If you hire anyone we introduced within 12 months without paying: 22.5% of their first month’s salary + GST
       |You are the employer
       |You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces can
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |• Laboura आपको जांचे हुए नौकरी ढूंढने वालों से मिलवाता है। मालिक आप हैं, Laboura नहीं।
+• साइन करना, नौकरी डालन
+      |This is the English text in your language, to help you read it. You agree to the English text.
+     [agree-legal-english|See the English text
+      |See the English text
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree that my calls with Laboura are recorded
+      |I agree that my calls with Laboura are recorded
+      |Write your name and tick the three boxes first.
+     [agree-sign|Sign the agreement (off)
+      |Sign the agreement
