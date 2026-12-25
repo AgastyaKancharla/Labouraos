@@ -282,3 +282,58 @@ Real jobs nearby.
      [j1-next|Continue
       |Continue
   type j1-salary-min "14000"
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 of 10
+      |When can you work?
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|Full time, Work every day, go home after work
+      |Full time
+      |Work every day, go home after work
+     [|Part time, A few hours a day, or some days a week
+      |Part time
+      |A few hours a day, or some days a week
+     [|Stay at the workplace, The workplace gives you a room. You live there.
+      |Stay at the workplace
+      |The workplace gives you a room. You live there.
+     [j1-next|Continue
+      |Continue
+FAILED seeker signs up: not on the screen: 'Day', screen j1-register-body-content
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 of 10
+      |When can you work?
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|Full time, Work every day, go home after work
+      |Full time
+      |Work every day, go home after work
+     [|Part time, A few hours a day, or some days a week
+      |Part time
+      |A few hours a day, or some days a week
+     [|Stay at the workplace, The workplace gives you a room. You live there.
+      |Stay at the workplace
+      |The workplace gives you a room. You live there.
+     [j1-next|Continue
+      |Continue
+
+### log in j2-home
