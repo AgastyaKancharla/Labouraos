@@ -2962,3 +2962,25 @@ Real jobs nearby.
   tap ^(Now|Today|This week|At once) "Now Now"
   tap Full time "Full time"
   tap j1-next "Continue Continue"
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-short
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 of 10
+      |Your permission
+      |IN SHORT
+      |In short
+• Registering, looking at jobs and tapping Interested are free. You pay ₹499 once, and only when a re
+     [j1-next|Enter Laboura
+      |Enter Laboura
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. Profile sharing: I consent to Laboura sharing my work experience an
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID check (Aadhaar or another ID): I consent to Laboura checking my 
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
