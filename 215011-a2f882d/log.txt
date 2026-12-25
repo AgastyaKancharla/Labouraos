@@ -448,3 +448,50 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00021. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+FAILED log in b2-home: not on the screen: 's2-key-1', screen live-s2-login-body-content
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00021. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 21 seconds (off)
+      |Send again in 21 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+ENGLISH LEFT ON SCREENS: 12
+  ?? Banashankari
+  ?? Banashankari, 560070
+  ?? Banaswadi
+  ?? Banaswadi, 560043
+  ?? Basavanagudi
+  ?? Basavanagudi, 560004
+  ?? Bellandur
+  ?? Bellandur, 560103
+  ?? Jayanagar
+  ?? Jayanagar, 560041
+  ?? Vijayanagar
+  ?? Vijayanagar, 560040
+fees {"count":1}
+OFFICE READY
+exit 0
