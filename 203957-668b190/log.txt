@@ -442,3 +442,14 @@ OK partner sign-up
   * r5-ready-body-content / To add or change your payout details, ask Laboura's team for a call. Tap here to open Help. "To add or change your payout details, ask Laboura's team for": went to x2-help-live-body-content
   * r5-ready-body-content / r5-call "Ask Laboura to call me Ask Laboura to call me": changed the page
   * r5-ready-body-content / r5-payouts "See payouts See payouts": went to r4-payouts-body-content
+  * r4-payouts-body-content / payout-open "Add or change payout details Add or change payout details": changed the page
+  * r4-payouts-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / r2-payouts "Payouts and your people, What Laboura paid you and what is c": went to r4-payouts-body-content
+  * r4-payouts-body-content / Payouts "Payouts Payouts": changed the page
+  * r4-payouts-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / r6-me-details "Edit my details, Your name, what you do and your area Edit m": went to j2f-edit-body-content
+  * j2f-edit-body-content / Shop owner "Shop owner Shop owner": changed the page
+  * j2f-edit-body-content / Shop staff "Shop staff Shop staff": changed the page
+  * j2f-edit-body-content / Auto or cab driver "Auto or cab driver Auto or cab driver": changed the page
+  * j2f-edit-body-content / Security guard "Security guard Security guard": changed the page
+  * j2f-edit-body-content / Working person "Working person Working person": changed the page
