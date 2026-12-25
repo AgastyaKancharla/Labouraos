@@ -161,7 +161,11 @@ def find(q, scroll=True, wait=8, must=True):
     end = time.time() + wait
     while True:
         ns = dump(); note(ns); hit = best([n for n in ns if match(n, q) and seen(n)], q)
-        if hit: return hit[0]
+        if hit:
+            n = hit[0]
+            if scroll and n.box[3] > H * .95 and n.box[3] - n.box[1] < 70 and n.click:  # only its upper edge shows: bring it up as a person would
+                swipe(True, .2); m = best([k for k in dump() if match(k, q) and seen(k)], q); n = m[0] if m else n
+            return n
         if time.time() > end: break
         time.sleep(.4)
     if scroll:

@@ -53,7 +53,7 @@ def ticks(limit=99):
 
 def login(phone, home, pin='4826'):
     """An old number: the number, then the PIN."""
-    fresh(); welcome(); tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next'); find('s2-key-1', scroll=False); shot('pin'); pad(pin); tap('s2-log-in', scroll=False); find(home, wait=20); time.sleep(2); look(); shot('home')
+    fresh(); welcome(); tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next'); find('s2-key-1', scroll=False); shot('pin'); pad(pin); tap('s2-log-in'); find(home, wait=20); time.sleep(2); look(); shot('home')
 
 def stage(name, f, back_in=None, tries=3):
     """One part of a journey. When the virtual phone itself stops, start again from where the server knows the person."""
