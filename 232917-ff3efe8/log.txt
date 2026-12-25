@@ -1739,3 +1739,121 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |Jobs for you
+      |See all 1
+     [j3-job-b56b26f4-b8c2-4249-8b6b-c1ba062197dd|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |Jobs for you
+      |See all 1
+     [j3-job-b56b26f4-b8c2-4249-8b6b-c1ba062197dd|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |An interview is waiting
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      |Pick the time you can go
+     [match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd-time-2026-12-27T05:00:00.000Z|Sun 27 Dec, 10:30 AM
+      |Sun 27 Dec, 10:30 AM
+     [match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd-no|I cannot take this interview
+      |I cannot take this interview
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-time- "Sun 27 Dec, 10:30 AM Sun 27 Dec, 10:30 AM"
+  -- match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Almost there
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd-chosen|You picked Sun 27 Dec, 10:30 AM.
+      |Next: your ID check. It comes before the fee, so you never pay before it is done.
+     [match-b56b26f4-b8c2-4249-8b6b-c1ba062197dd-id|Do my ID check
+      |Do my ID check
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker accepts
+
+### seeker id
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
