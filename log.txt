@@ -1,14 +1,14 @@
-PASS src/modules/business/quick-onboarding.spec.ts
 PASS src/modules/business/business-candidate-access-paid.spec.ts
+PASS src/modules/job-seeker/pay-warning.spec.ts
 
 Test Suites: 176 passed, 176 total
 Tests:       1812 passed, 1812 total
 Snapshots:   0 total
-Time:        238.161 s
+Time:        231.339 s, estimated 235 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 116 passed, 116 total
 Tests:       1351 passed, 1351 total
 Snapshots:   0 total
-Time:        46.884 s
+Time:        45.461 s, estimated 46 s
 Ran all test suites.
-exit 0 for 64011de
+exit 0 for ad197b2
