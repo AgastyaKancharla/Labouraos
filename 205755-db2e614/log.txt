@@ -477,3 +477,54 @@ Real jobs nearby.
       |If you hire anyone we introduced within 12 months without paying: 75% of their first month’s salary + GST
       |You are the employer
       |You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces can
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |In short
+Laboura introduces verified job seekers to you. You are the employer, not Laboura.
+Signing, posting j
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |I agree my calls with Laboura are recorded
+      |Write your name and tick the three boxes first.
+     [agree-sign|Sign the agreement (off)
+      |Sign the agreement
+  type agree-name "Meena Rao"
+  !! TYPED WRONG: the box agree-name holds "Meena RaoMeena Rao"
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |In short
+Laboura introduces verified job seekers to you. You are the employer, not Laboura.
+Signing, posting j
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena RaoMeena Rao
+     [agree-tick-terms|I agree to these terms
+      |✓
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |✓
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |✓
+      |I agree my calls with Laboura are recorded
+     [agree-sign|Sign the agreement
+      |Sign the agreement
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap agree-sign "Sign the agreement Sign the agreement"
