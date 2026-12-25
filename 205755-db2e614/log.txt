@@ -1146,3 +1146,113 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |Jobs for you
+      |See all 1
+     [j3-job-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, Both said yes, Restaurant · Jayanagar · 0 km away, ₹15,000 to ₹18,000 a month, Any shift, See this job
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · 0 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-left|Your photo, Do it now, and no interview has to wait for it
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-f9ae2720-df8e-4bf7-925e-3bc468e659d0
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Almost there
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      match-f9ae2720-df8e-4bf7-925e-3bc468e659d0-chosen|You picked Sun 27 Dec, 10:30 AM.
+      |Last step: confirm your interview by paying the interview fee. You pay it once, and it covers up to 3 intervie
+     [match-f9ae2720-df8e-4bf7-925e-3bc468e659d0-pay|Confirm your interview
+      |Confirm your interview
+     [match-f9ae2720-df8e-4bf7-925e-3bc468e659d0-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Your fee
+      |For Ravi · JS-00011
+      |Interview fee
+      |Not paid yet
+      |₹499
+      |First come your permission, your selfie, your ID check and Laboura's terms, if they are not done yet. Then you
+     [p1-go|Go to the payment
+      |Go to the payment
+     [p1-help|Help
+      |Help
+  tap p1-go "Go to the payment Go to the payment"
+  -- reg-resume
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Welcome back, Ravi
+      |You've already done 2 of 4 steps. You won't be asked again.
+      |1. Your permission
+      |Done
+      |2. A selfie
+      |To do
+      |3. Check your ID
+      |Done
+      |4. Pay ₹499
+      |To do
+     [reg-resume-continue|Continue to the selfie
+      |Continue to the selfie
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
