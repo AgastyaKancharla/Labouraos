@@ -63,3 +63,24 @@ jobs:
           unzip -p Laboura.apk assets/index.android.bundle | strings | grep -oE "https?://(app\.laboura\.(in|com)|10\.0\.2\.2)" | sort | uniq -c
       - uses: actions/upload-artifact@v4
         with: { name: 'laboura-real-${{ env.APP_REF }}', path: Laboura.apk, retention-days: 5, compression-level: 0 }
+
+  # Into a DRAFT release, which only people who can change this repository see. It publishes nothing and makes no tag.
+  draft:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/refs.env >> "$GITHUB_ENV"
+      - run: grep -q '^HAND_OVER=yes$' b/refs.env && echo GO=1 >> "$GITHUB_ENV" || echo "built only"
+      - if: env.GO == '1'
+        uses: actions/download-artifact@v4
+        with: { name: 'laboura-real-${{ env.APP_REF }}', path: out }
+      - if: env.GO == '1'
+        run: |
+          sha256sum out/Laboura.apk
+          gh release create "real-app-${APP_REF:0:7}" out/Laboura.apk --draft --prerelease --target "$GITHUB_SHA" --title "Laboura app for your phone (26 Dec, ${APP_REF:0:7})" --notes "For trying by hand only. Signed with the Android test key. Remove an older Laboura first."
