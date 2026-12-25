@@ -526,3 +526,5 @@ ENGLISH LEFT ON SCREENS: 12
   ?? Vijayanagar, 560040
 fees {"count":1}
 OFFICE READY
+stopped: newer steps
+exit 0
