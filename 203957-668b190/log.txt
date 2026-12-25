@@ -771,3 +771,76 @@ Real jobs nearby.
   type s2-phone "9000000041"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Enter your PIN
+      |Type your 4-digit PIN
+      |For +91 90000 00041
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+      |Your request to delete your account is already being handled.
+     [s2-log-in|Log in (off)
+      |Log in
+      s2-forgot|Forgot PIN? Get a code on WhatsApp
+      |5 wrong PINs lock sign-in for 15 minutes, then longer.
+      s2-change|Use another number
+FAILED partner takes it back: not on the screen: 'r2-home', screen live-s2-login-body-content
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Enter your PIN
+      |Type your 4-digit PIN
+      |For +91 90000 00041
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+      |Your request to delete your account is already being handled.
+     [s2-log-in|Log in (off)
+      |Log in
+      s2-forgot|Forgot PIN? Get a code on WhatsApp
+      |5 wrong PINs lock sign-in for 15 minutes, then longer.
+      s2-change|Use another number
+OFFICE READY
+20:46:38 POST /customer-api/v1/auth/step-up/pin 400 112ms
+20:47:10 POST /customer-api/v1/auth/pin/verify 409 92ms
+exit 0
