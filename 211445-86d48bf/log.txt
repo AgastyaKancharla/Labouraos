@@ -2864,3 +2864,93 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap Jobs "Jobs Jobs"
+  tap Interviews "Interviews Interviews"
+  -- j5-requests-body
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Could not reach Laboura. Check your internet and try again.
+     [j5-retry|Try again
+      |Try again
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Me "Me Me"
+  -- j8-me-body-content
+      |Laboura
+      |Me
+      j8-name|Ravi
+      |Mobile number
+      |+91 ••••••0081
+      |Laboura ID
+      |JS-00011
+      |Could not reach Laboura. Check your internet and try again.
+     [j8-details-retry|Try again
+      |Try again
+     [j8-edit|Edit my details, Work, area, salary, languages
+      |Edit my details
+      |Work, area, salary, languages
+     [j8-checks|My photo and ID check, What is done and what is left
+      |My photo and ID check
+      |What is done and what is left
+     [j8-payments|My payments, What you paid, and your receipts
+      |My payments
+      |What you paid, and your receipts
+     [j8-alerts|Alerts, Messages from Laboura
+      |Alerts
+      |Messages from Laboura
+     [j8-language|Language, English
+      |Language
+      |English
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Home "Home Home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
