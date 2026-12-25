@@ -2252,3 +2252,48 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 12:30 PM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-11342ece-e958-4052-ae18-ffff7291dcdc|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Me "Me Me"
+  tap j8-payments "My payments, What you paid, and your receipts My p"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-836e3301-87d0-4fee-8b4c-3e9ad92c45ca|Interview fee, 26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 5540 · ರಸೀದಿಗೆ ಒತ್ತಿ, ₹499
+      |Interview fee
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 5540 · ರಸೀದಿಗೆ ಒತ್ತಿ
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+  tap payout-open "Add or change payout details Add or change payout "
