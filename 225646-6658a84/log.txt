@@ -2671,3 +2671,5 @@ OK log in j2-home
   * j5-requests-body-content / match-841da6e3-d9ed-4d1a-8586-1de71c77299d-selected "Selected Selected": changed the page
   * j5-requests-body-content / match-841da6e3-d9ed-4d1a-8586-1de71c77299d-not-selected "Not selected Not selected": NOTHING CHANGED
   * j5-requests-body-content / match-841da6e3-d9ed-4d1a-8586-1de71c77299d-send "Send my answer Send my answer": changed the page
+  * j5-requests-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body-content
+  * j3-jobs-live-body-content / Home "Home Home": went to j2-home-body-content
