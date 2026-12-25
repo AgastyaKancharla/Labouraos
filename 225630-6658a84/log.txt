@@ -739,3 +739,134 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  keyboard top 1517, box b1-street at [141, 1031, 939, 1085]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area:
+     [|Jayanagar
+      |Jayanagar
+      b1-area-change|Change
+      |PIN code
+     [b1-area-pincode|560041
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |the street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [|Housekeeping
+      |Housekeeping
+     [|Cook
+      |Cook
+     [|Kitchen helper
+      |Kitchen helper
+     [|Waiter
+      |Waiter
+     [|Driver
+      |Driver
+     [|Delivery rider
+      |Delivery rider
+     [|Security guard
+      |Security guard
+     [|Electrician
+      |Electrician
+     [|Plumber
+      |Plumber
+     [|Carpenter
+      |Carpenter
+     [|Painter
+      |Painter
+     [|AC technician
+      |AC technician
+     [|Helper / loader
+      |Helper / loader
+     [|Warehouse packer
+      |Warehouse packer
+     [|Shop staff
+      |Shop staff
+     [|Caretaker / nanny
+      |Caretaker / nanny
+     [|Barista
+      |Barista
+     [|Bakery / pastry chef
+      |Bakery / pastry chef
+     [|Head chef
+      |Head chef
+     [|Restaurant captain
+      |Restaurant captain
+     [|Housekeeping supervisor
+      |Housekeeping supervisor
+     [|Office boy / peon
+      |Office boy / peon
+     [|Car washer
+      |Car washer
+     [|Gardener
+      |Gardener
+     [|Pest control technician
+     [|Laundry / ironing
+     [b1-next|Continue
+      |Continue
+  keyboard top 1517, box b1-trade-search at [93, 914, 987, 974]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |Person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|Pay from (₹ a month)
+     [b1-staff-max-0|Pay up to (₹ a month)
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+     [b1-next|Continue
+      |Continue
+  keyboard top 1633, box b1-staff-min-0 at [138, 1140, 488, 1200]
+  type b1-staff-min-0 "15000"
+  keyboard top 1633, box b1-staff-max-0 at [594, 1140, 944, 1200]
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
