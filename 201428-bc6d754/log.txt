@@ -392,3 +392,20 @@ Real jobs nearby.
   tap Full time "Full time"
   tap j1-next "Continue Continue"
   type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-short
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 of 10
+      |Your permission
+      |IN SHORT
+      |In short
+You pay ₹499 once to register. Laboura is not your employer. The business that hires you is your empl
+     [j1-next|Enter Laboura
+      |Enter Laboura
+  tap j1-next "Enter Laboura Enter Laboura"
