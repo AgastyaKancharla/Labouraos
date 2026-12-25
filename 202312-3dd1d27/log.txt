@@ -1,0 +1,28 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 20810 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: 'adb: device 'emulator-5554' not found'
+13222 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-h
+[   48.836181] hv_balloon: Max. dynamic memory size: 16384 MB
+[  105.178515] kvm: kvm [3613]: vcpu0, guest rIP: 0xffffffffa5603a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  513.963182] RenderThread[6679]: segfault at 55a8d2a47e00 ip 000055a9494aac5c sp 00007f6879e32c40 error 4 likely on CPU 1 (core 0, socket 0)
+[  513.963201] Code: 04 00 00 66 44 0f 7f 84 24 f0 03 00 00 44 0f 29 a4 24 b0 04 00 00 0f 29 b4 24 d0 00 00 00 66 0f 3a 17 f0 00 c1 e0 04 48 63 c0 <f3> 0f 6f a4 08 f0 84 01 00 f3 0f 6f 84 08 30 85 01 00 66 0f 70 d4
+[  740.955421] kvm: kvm [8181]: vcpu0, guest rIP: 0xffffffffabe03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  905.783670] kvm: kvm [9794]: vcpu0, guest rIP: 0xffffffffaba03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1010.938802] kvm: kvm [10726]: vcpu0, guest rIP: 0xffffffffb1a03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1356.612715] kvm: kvm [13222]: vcpu0, guest rIP: 0xffffffff99403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        5215        5101          85        6096       10767
+ 20:23:22 up 42 min,  0 users,  load average: 0.55, 1.49, 1.85
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
