@@ -239,9 +239,9 @@ export class CustomerPinService {
         },
         data: {
           pinHash, pinSetAt: now, pinFailedAttempts: 0, pinLockedUntil: null, pinSetupAllowedUntil: null,
-          ...(proof === 'code' ? { phoneVerifiedAt: now, pinLockCount: 0 } : {}),
-          // Nobody checked who sets this first PIN, so an older proof of the number does not speak for them.
-          ...(proof === 'none' ? { phoneVerifiedAt: null } : {}),
+          pinLockCount: proof === 'code' ? 0 : undefined,
+          // Nobody checked who sets a first PIN with no proof, so an older proof of the number does not speak for them.
+          phoneVerifiedAt: proof === 'code' ? now : proof === 'none' ? null : undefined,
         },
       });
       if (updated.count !== 1) throw err(CUSTOMER_ERROR_CODES.PIN_ALREADY_SET, 'This number already has a PIN. Enter it.', HttpStatus.CONFLICT);
@@ -271,7 +271,7 @@ export class CustomerPinService {
     if (proof !== 'code') await this.limiter.claimNewPin(this.caller(phone, ctx), now);
     try {
       const account = await this.prisma.customerAccount.create({
-        data: { phone, createdVia: 'pin', language: 'en', pinHash, pinSetAt: now, pinFailedAttempts: 0, ...(proof === 'code' ? { phoneVerifiedAt: now } : {}) },
+        data: { phone, createdVia: 'pin', language: 'en', pinHash, pinSetAt: now, pinFailedAttempts: 0, phoneVerifiedAt: proof === 'code' ? now : null },
         select: { id: true },
       });
       return account.id;
