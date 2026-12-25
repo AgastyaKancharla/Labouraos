@@ -2387,3 +2387,24 @@ Real jobs nearby.
       |The whole card inside the frame, good light, no shine, the number readable. Our team compares it with your sel
      [id-card-camera-take|Take photo of the card
       |Take photo of the card
+  tap id-card-camera-take "Take photo of the card Take photo of the card"
+  tap id-card-camera-use "Use this photo Use this photo"
+  -- id-panel
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 3 of 4 · ID check
+      |75.0
+      |Check your ID
+      |We have your ID.
+      |You can go on using the app. Our team compares the photo of your card with your selfie and tells you in Alerts
+      |Have your Aadhaar with you? Scan its QR code to continue now.
+     [id-scan|Aadhaar: scan the QR code
+      |Aadhaar: scan the QR code
+     [id-other|Another ID
+      |Another ID
+      |Read: the QR code on your Aadhaar, on your own phone. Only its data is sent — never a picture of the card or y
+      |Kept: verified or not, how and when, the last 4 digits of your Aadhaar and the QR’s time stamp, your name, dat
+      |Never kept: your full Aadhaar number, any picture of your Aadhaar card, the e-Aadhaar PDF or XML, your full ad
+  tap s1-lang-English "English English English"
