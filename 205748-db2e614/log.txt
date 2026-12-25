@@ -736,3 +736,4 @@ Real jobs nearby.
      [shop-no-place|My shop is not on Google Maps
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
+  tap shop-photo-take "Take photo Take photo"
