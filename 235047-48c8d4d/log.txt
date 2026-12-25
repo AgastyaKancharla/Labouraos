@@ -412,3 +412,47 @@ Real jobs nearby.
       |A business may still offer you more.
      [j1-next|Continue
       |Continue
+  keyboard top 1633, box j1-salary-min at [139, 1141, 987, 1201]
+  type j1-salary-min "14000"
+  keyboard top 1633, box j1-salary-max at [139, 1184, 987, 1244]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  tap Day "Day Day"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 of 10
+      |When can you work?
+      |When can you work?
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Any shift
+      |Any shift
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|Full time, Work every day, go home after work
+      |Full time
+      |Work every day, go home after work
+     [|Part time, A few hours a day, or some days a week
+      |Part time
+      |A few hours a day, or some days a week
+     [|Stay at the workplace, The workplace gives you a room. You live there.
+      |Stay at the workplace
+      |The workplace gives you a room. You live there.
+     [j1-next|Continue
+      |Continue
+  tap ^(Now|Today|This week|At once) "Now Now"
+  tap Full time "Full time"
+  tap j1-next "Continue Continue"
+  keyboard top 1517, box j1-name at [93, 706, 987, 766]
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
