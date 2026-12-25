@@ -20,3 +20,9 @@ app from run 51853038280
 Performing Streamed Install
 adb: failed to install app-6098139f210b0349b3ef5148be031f4f76b77e45.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
 
+Success
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
