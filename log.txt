@@ -1,14 +1,14 @@
-PASS src/modules/customer-app/customer-interview-type.spec.ts
-PASS src/modules/business/quick-onboarding.spec.ts
 
-Test Suites: 177 passed, 177 total
-Tests:       1816 passed, 1816 total
+
+
+Test Suites: 1 failed, 176 passed, 177 total
+Tests:       1 failed, 1815 passed, 1816 total
 Snapshots:   0 total
-Time:        233.938 s, estimated 236 s
+Time:        229.278 s, estimated 233 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 116 passed, 116 total
-Tests:       1353 passed, 1353 total
+Tests:       1354 passed, 1354 total
 Snapshots:   0 total
-Time:        45.941 s
+Time:        45.924 s
 Ran all test suites.
-exit 0 for 5d1eff7
+exit 0 for e6c0b71
