@@ -563,3 +563,13 @@ OK business sign-up
   * b2-home-body-content / People "People People": went to b3-people-live-body
   * b3-people-live-body / People "People People": NOTHING CHANGED
   * b3-people-live-body / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / Hiring "Hiring Hiring": NOTHING CHANGED
+  * b5-hiring-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / b7-account-details "Edit my details, Your business, address and bills Edit my de": went to j2f-edit-body-content
+  * j2f-edit-body-content / Restaurant "Restaurant Restaurant": changed the page
+  * j2f-edit-body-content / Hotel / lodge "Hotel / lodge Hotel / lodge": changed the page
+  * j2f-edit-body-content / Dhaba "Dhaba Dhaba": changed the page
+  * j2f-edit-body-content / Bakery "Bakery Bakery": changed the page
+  * j2f-edit-body-content / Sweet shop "Sweet shop Sweet shop": changed the page
+  * j2f-edit-body-content / Tea / coffee stall "Tea / coffee stall Tea / coffee stall": changed the page
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
