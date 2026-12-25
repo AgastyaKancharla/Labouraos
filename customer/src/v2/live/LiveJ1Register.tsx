@@ -673,8 +673,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           ) : null}
           <Note tone="info">
             {account?.contactMe === true
-              ? 'Your ID check and photo are still to do. Laboura\'s team will call you to finish them. You can also ask for a call from your home screen.'
-              : 'Your ID check and photo are still to do. Ask for a call from your home screen and our team will help you finish them.'}
+              ? 'Your permission, photo and ID check are still to do. Finish them from your home screen, or with Laboura\'s team on a call.'
+              : 'Your permission, photo and ID check are still to do. Finish them from your home screen.'}
           </Note>
           <Txt v="note" center>Jobs and interviews will show in the app soon.</Txt>
         </>

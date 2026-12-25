@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveJ9Verify from '../live/LiveJ9Verify';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, BigIcon, Btn, C, Card, Col, Header, Icon, IdCard, Input, Li, List, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Tag, Tick, Tile, Txt, ic, tileFg } from '../ui';
@@ -30,7 +32,12 @@ function startStep(raw: string | undefined, gate: boolean): number {
   return Number.isFinite(n) ? Math.min(4, Math.max(0, Math.round(n))) : gate ? 0 : 1;
 }
 
+/** The connected build does the real steps; every other build draws the sample. No hook here. */
 export default function J9Verify() {
+  return isV2Connected() ? <LiveJ9Verify /> : <SampleJ9Verify />;
+}
+
+export function SampleJ9Verify() {
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();

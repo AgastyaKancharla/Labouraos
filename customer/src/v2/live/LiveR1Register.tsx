@@ -143,7 +143,7 @@ export default function LiveR1Register() {
         </Card>
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            <B>Still to do:</B> the partner terms, your photo, the ID check and your UPI ID. These come in the next version of the app. Nothing is signed here, and no money can be paid until they are done.
+            <B>Still to do:</B> the partner terms, your photo, the ID check and your UPI ID. Do the first three from your home screen. No money can be paid until all of them are done.
           </Txt>
         </Note>
         {done.willCall ? (
@@ -289,7 +289,7 @@ export default function LiveR1Register() {
               <Txt v="hs">for each person you refer who joins a job.</Txt>
             </Hero>
           ) : null}
-          <Note tone="info">Sharing your code from the app, the ID check and your UPI ID come in the next version of the app.</Note>
+          <Note tone="info">After you sign up you can share your code from the app and do your ID check. Your UPI ID needs a code that this app cannot send yet.</Note>
         </>
       ) : null}
 
@@ -407,7 +407,7 @@ export default function LiveR1Register() {
             );
           })}
           <Txt v="tiny" muted>
-            This sends your details to Laboura. The partner terms and the ID check are later steps. They are not in this version of the app, so nothing is signed here.{' '}
+            This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on this page.{' '}
             <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="r1-privacy">
               Read the privacy notice
             </Txt>

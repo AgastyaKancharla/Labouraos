@@ -54,11 +54,11 @@ describe('connected business set-up (LiveB8Setup)', () => {
   it('shows where the check stands and the server\'s vacancies, says what cannot be done here, and no sample value', async () => {
     await show(fakeApi(base));
     expect(await screen.findByTestId('b8-check')).toHaveTextContent(/Not checked yet/);
-    expect(screen.getByTestId('b8-step-photo')).toHaveTextContent(/Not in this app yet/);
-    expect(screen.getByTestId('b8-step-owner')).toHaveTextContent(/Not in this app yet/);
     expect(screen.getByTestId('b8-step-agreement')).toHaveTextContent(/Not signed/);
     expect(screen.getByTestId('b8-step-visit')).toHaveTextContent(/Asked for/);
-    expect(screen.getByTestId('b8-not-here')).toHaveTextContent(/cannot be done in this version of the app/);
+    expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in this app/);
+    await fireEvent.press(screen.getByTestId('b8-sign'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=business');
     expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook · 2 people/);
     // Not approved yet, so a confirmed vacancy is not called open.
     expect(await screen.findByTestId('b8-vac-v-1')).toHaveTextContent(/Housekeeping · 2 people.*Waiting for approval/);

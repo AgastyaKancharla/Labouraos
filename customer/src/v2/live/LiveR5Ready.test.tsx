@@ -44,8 +44,11 @@ describe('connected "before you can be paid" (LiveR5Ready)', () => {
     expect(screen.getByTestId('r5-check-selfie')).toHaveTextContent(/Your photo.*Done$/);
     expect(screen.getByTestId('r5-check-idCheck')).toHaveTextContent(/ID check.*Waiting$/);
     expect(screen.getByTestId('r5-check-upi')).toHaveTextContent(/Payout details.*Started$/);
-    expect(screen.getByTestId('r5-needs-code')).toHaveTextContent("These steps need a 6-digit code that this app cannot send yet. Laboura's team will help you finish them. Tap here to open Help.");
+    expect(screen.getByTestId('r5-needs-code')).toHaveTextContent("Your payout details need a 6-digit code that this app cannot send yet. Laboura's team will help you with them. Tap here to open Help.");
 
+    // The terms, the photo and the ID check are done in the app.
+    await fireEvent.press(screen.getByTestId('r5-do'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=referral_partner');
     // Help is the real Help screen; the call back is a real request.
     await fireEvent.press(screen.getByTestId('r5-needs-code'));
     expect(router.push).toHaveBeenCalledWith('/v2/X2Help');

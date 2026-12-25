@@ -18,8 +18,8 @@ import { businessStatus } from './LiveB2Home';
 
 /**
  * "Complete your profile", connected to Laboura's server, with only what can really be done today.
- * - The shop photo and the owner ID and selfie need a 6-digit code, which cannot be sent yet: the screen says so
- *   and shows where the business check stands from the server's own tracker (GET …/home). No camera is drawn.
+ * - The owner's selfie, the shop photo and the agreement are done in J9Verify (`?for=business`); this screen
+ *   shows where the business check stands from the server's own tracker (GET …/home).
  * - A vacancy is real: it is saved as a draft (POST …/vacancy-drafts) with the work from the server's list, the
  *   people, the pay, one of the business's own shifts, the start and the experience, then confirmed with the
  *   PIN as the proof (POST …/vacancy-drafts/:id/confirm), as the old app's Add vacancy does call for call.
@@ -62,8 +62,6 @@ export function visitWords(tracker: BusinessHome['tracker']): { pill: string; to
   if (tracker.visit === 'requested') return { pill: 'Asked for', tone: 'blue' };
   return { pill: 'Not booked', tone: 'grey' };
 }
-
-const CODE_NEEDED = 'Needs a code sent to your phone. Codes cannot be sent yet.';
 
 export default function LiveB8Setup() {
   const nav = useNav();
@@ -367,23 +365,22 @@ export default function LiveB8Setup() {
             </Txt>
           </Card>
           <List>
-            {approved ? null : (
-              <>
-                <Li title="Photo of your shop" sub={CODE_NEEDED} right={<Pill tone="grey">Not in this app yet</Pill>} testID="b8-step-photo" />
-                <Li title="Owner ID and selfie" sub={CODE_NEEDED} right={<Pill tone="grey">Not in this app yet</Pill>} testID="b8-step-owner" />
-              </>
-            )}
-            <Li title="Business agreement" right={<Pill tone={AGREEMENT_WORDS[biz.tracker.agreement].tone}>{AGREEMENT_WORDS[biz.tracker.agreement].pill}</Pill>} testID="b8-step-agreement" />
+            <Li title="Your photos and the business agreement" right={<Pill tone={AGREEMENT_WORDS[biz.tracker.agreement].tone}>{AGREEMENT_WORDS[biz.tracker.agreement].pill}</Pill>} testID="b8-step-agreement" />
             <Li title="Laboura's visit to your shop" sub={visit.sub} right={<Pill tone={visit.tone}>{visit.pill}</Pill>} testID="b8-step-visit" />
             <Li title="Laboura's approval" last right={<Pill tone={APPROVAL_WORDS[biz.tracker.approval].tone}>{APPROVAL_WORDS[biz.tracker.approval].pill}</Pill>} testID="b8-step-approval" />
           </List>
           {approved ? null : (
             <>
-              <Note tone="info">
-                <Txt v="note" color={NOTE_FG.info} testID="b8-not-here">
-                  The shop photo, the owner check and the business agreement cannot be done in this version of the app. Nothing is signed and nothing is paid here. Ask Laboura for a call and we will do these steps with you.
-                </Txt>
-              </Note>
+              {biz.tracker.agreement === 'signed' ? null : (
+                <>
+                  <Btn label="Take my photos and sign" variant="line" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="b8-sign" />
+                  <Note tone="info">
+                    <Txt v="note" color={NOTE_FG.info} testID="b8-sign-note">
+                      You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid in this app. Want help? Ask for a call.
+                    </Txt>
+                  </Note>
+                </>
+              )}
               <AskForCall profileId={profileId} topic="registration" testID="b8-call" />
             </>
           )}

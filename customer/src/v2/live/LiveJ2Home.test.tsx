@@ -36,7 +36,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(screen.getByTestId('j2-steps')).toHaveTextContent(/Your details.*Done.*Permission.*Not done yet.*Photo.*Not done yet.*ID check.*Not done yet/);
     expect(screen.getByText('Jobs to look through will show here soon. Your interview offers are under Interview offers.')).toBeTruthy();
     // He did not tick "Laboura may call me": no call is promised.
-    expect(screen.getByText('Ask for a call below and our team will help you finish your ID check and photo.')).toBeTruthy();
+    expect(screen.getByText('Finish your permission, photo and ID check here. If you get stuck, ask for a call below.')).toBeTruthy();
   });
 
   it('shows no sample value: no made-up name, job, money, badge or tab', async () => {
@@ -48,13 +48,29 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
 
   it('promises the team\'s call only to someone who agreed to be called', async () => {
     await draw(undefined, account({ contactMe: true, profiles: [meena] }));
-    expect(await screen.findByText('Laboura\'s team will call you to finish your ID check and photo. You can also ask for a call below.')).toBeTruthy();
+    expect(await screen.findByText('Finish your permission, photo and ID check here. Laboura\'s team can also help you on a call.')).toBeTruthy();
   });
 
   it('a finished and paid sign-up reads as the server says', async () => {
     await draw(fakeApi({ home: async () => runningJsHome({ firstName: 'Meena', code: 'JS-7001' }) }));
     expect(await screen.findByText('Your sign-up is complete')).toBeTruthy();
     expect(screen.getByTestId('j2-steps')).toHaveTextContent(/Fee of ₹499.*Paid/);
+  });
+
+  it('"Finish my sign-up" opens the real steps, and is gone once they are done', async () => {
+    const first = await draw();
+    await fireEvent.press(await screen.findByTestId('j2-finish'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');
+    await first.unmount();
+    await draw(fakeApi({ home: async () => runningJsHome({ firstName: 'Meena', code: 'JS-7001' }) }));
+    await screen.findByText('Your sign-up is complete');
+    expect(screen.queryByTestId('j2-finish')).toBeNull();
+  });
+
+  it('with only the fee left it says so, and that nothing is paid here', () => {
+    const left = standingOf(meenaHome({ steps: { ...meenaHome().steps, consent: 'done', selfie: 'done', idCheck: 'done' } }), false);
+    expect(left.title).toBe('Only the fee is left');
+    expect(left.body).toMatch(/nothing is paid here/);
   });
 
   it('says where the person stands in plain words', () => {

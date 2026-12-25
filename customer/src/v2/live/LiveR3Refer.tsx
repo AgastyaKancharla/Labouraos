@@ -15,7 +15,7 @@ import { rupees } from '@/lib/money';
 import { shareOnWhatsApp } from '@/screens/partner/share';
 import { Btn, C, Card, Chip, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
-import { HelpNote, NEEDS_CODE_TEXT, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerParts';
+import { HelpNote, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerParts';
 
 /**
  * Partner "Refer someone", connected to Laboura's server. The partner's own code and link are the server's
@@ -31,6 +31,7 @@ type LeadBody = Parameters<CustomerApi['sendReferralLead']>[1];
 
 export const LEADS_OFF_TEXT = "Sending a person's number to Laboura from this app is not switched on yet. Share your code or link instead.";
 export const LEADS_UNFINISHED_TEXT = "You can send a person's number after your four partner checks are done.";
+const LEADS_WHERE_TEXT = "Do your terms, photo and ID check under Before you can be paid. Your payout details need a 6-digit code that this app cannot send yet, so Laboura's team will help you with them.";
 const OWN_NUMBER_TEXT = 'This is your own number. Type the number of the person you are referring.';
 const PHONE_TEXT = 'Type their 10-digit mobile number.';
 const NAME_TEXT = "Type their name: 2 to 80 letters, with no phone or ID number in it. A person's name has no numbers.";
@@ -79,7 +80,7 @@ export function leadProblem(t: Translate, err: unknown): string {
   if (code === 'REFERRAL_PAUSED') return PAUSED_TEXT;
   if (code === 'NOT_ALLOWED') {
     return err.field<string>('reason') === 'registration_unfinished'
-      ? `${LEADS_UNFINISHED_TEXT} ${NEEDS_CODE_TEXT}`
+      ? `${LEADS_UNFINISHED_TEXT} ${LEADS_WHERE_TEXT}`
       : 'This is not open for your partner account. Ask Laboura in Help.';
   }
   if (code === 'VALIDATION_FAILED' || (code === null && err.status === 400)) {
@@ -359,7 +360,7 @@ export default function LiveR3Refer() {
                 </Note>
               ) : unfinished ? (
                 <>
-                  <HelpNote tone="warn" text={`${LEADS_UNFINISHED_TEXT} ${NEEDS_CODE_TEXT}`} testID="r3-leads-unfinished" />
+                  <HelpNote tone="warn" text={`${LEADS_UNFINISHED_TEXT} ${LEADS_WHERE_TEXT}`} testID="r3-leads-unfinished" />
                   <Btn label="See what is left" variant="line" to="R5Ready" testID="r3-ready" />
                 </>
               ) : (

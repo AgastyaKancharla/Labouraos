@@ -263,7 +263,7 @@ export default function LiveB1Register() {
         ) : null}
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info}>
-            <B>Still to do:</B> the shop photo, the owner check, the business agreement and your vacancies. These come in the next version of the app. Nothing is signed and nothing is paid here.
+            <B>Still to do:</B> the shop photo, the owner check, the business agreement and your vacancies. Do them from your home screen, under Set up and vacancies. Nothing is paid in this app.
           </Txt>
         </Note>
         {done.willCall ? (
@@ -556,7 +556,7 @@ export default function LiveB1Register() {
             );
           })}
           <Txt v="tiny" muted>
-            This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. That is a later step and is not in this version of the app, so nothing is signed here.{' '}
+            This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. That is a later step, so nothing is signed on this page.{' '}
             <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="b1-privacy">
               Read the privacy notice
             </Txt>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,8 +14,8 @@ import { LegalBox } from '@/verify/LegalBox';
 import { LiveCapture } from '@/verify/LiveCapture';
 import { StepHeader } from '@/verify/StepHeader';
 import { useStepsApi } from '@/verify/StepsApiProvider';
-import { isCodeExpired, receiptUrl } from '@/verify/stepsApi';
-import type { AadhaarQrResult, OtherIdResult, RegistrationOpen } from '@/verify/types';
+import { isCodeExpired, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl } from '@/verify/stepsApi';
+import type { AadhaarQrResult, OtherIdResult, RegistrationOpen, RegistrationStep } from '@/verify/types';
 import { useRun } from '@/verify/useRun';
 import { DoneChip, LinkCode } from './LinkCode';
 
@@ -30,13 +30,18 @@ import { DoneChip, LinkCode } from './LinkCode';
  */
 export interface FlowProps {
   token: string;
-  /** Opens this same step on the Laboura page in the browser sheet (e-Aadhaar PDF). */
-  openInBrowser: () => void;
+  /** Opens this same step on the Laboura page in the browser sheet (e-Aadhaar PDF). Not given: not offered. */
+  openInBrowser?: () => void;
   browserBusy: boolean;
   onFinished: () => void;
+  /**
+   * A build that takes no payment: what to show where the money step is (the ₹499, the payout details,
+   * the first hire after signing). Given: that step is never opened, and nothing is asked or paid.
+   */
+  moneyLater?: ReactNode;
 }
 
-export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }: FlowProps) {
+export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, moneyLater }: FlowProps) {
   const { t } = useI18n();
   const api = useStepsApi();
   const client = useQueryClient();
@@ -45,6 +50,7 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
   const [resumeSeen, setResumeSeen] = useState(false);
   const [paidTapped, setPaidTapped] = useState(false);
   const [idNow, setIdNow] = useState(false);
+  const [entered, setEntered] = useState(false);
   const key = ['verify', 'registration', token, requestId] as const;
   const status = useQuery({
     queryKey: key,
@@ -66,7 +72,8 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
   if (status.isError || !status.data) return <ErrorState error={status.error} onRetry={() => void status.refetch()} />;
   const data = status.data;
 
-  if (data.otpRequired || !requestId) {
+  // The page gate on the server: his own link opens without a code. A closed gate, or none, asks the code as before.
+  if (data.otpRequired || (requestId === null && !openWithoutCode(data))) {
     return (
       <LinkCode
         testID="reg-code"
@@ -82,8 +89,7 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
           const opened = await api.verifyRegistrationOtp(token, id, code);
           client.setQueryData(['verify', 'registration', token, id], opened);
           // A first visit goes straight to consent; a return visit first shows what is done.
-          const anyDone = opened.steps.consent || opened.steps.selfie || opened.steps.idCheck || opened.steps.payment;
-          setResumeSeen(!anyDone || opened.currentStep === 'complete');
+          setResumeSeen(!anyStepDone(opened) || opened.currentStep === 'complete');
           setCodeRanOut(false);
           setRequestId(id);
         }}
@@ -100,12 +106,21 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
     );
   }
 
-  const step = data.currentStep;
-  if (!resumeSeen && step !== 'complete' && !paidTapped) {
-    return <Resume status={data} onContinue={() => setResumeSeen(true)} />;
+  // Opened without a code: the same choice as after a code, made once.
+  if (requestId === null && !entered) {
+    setEntered(true);
+    if (!anyStepDone(data)) setResumeSeen(true);
   }
 
-  const common = { token, requestId, status: data, onCodeExpired: codeExpired, refresh };
+  // No payment in this build: the ID check is next (the server needs only his consent and selfie for it).
+  const payLater = moneyLater !== undefined;
+  const step: RegistrationStep = payLater && data.currentStep === 'payment' && !data.steps.idCheck ? 'id_check' : data.currentStep;
+  if (!resumeSeen && step !== 'complete' && !paidTapped) {
+    return <Resume status={data} step={step} payLater={payLater} onContinue={() => setResumeSeen(true)} />;
+  }
+
+  const common = { token, requestId: requestId ?? PAGE_PASS_REQUEST_ID, status: data, onCodeExpired: codeExpired, refresh };
+  if (payLater && step === 'payment') return <View testID="reg-pay-later">{moneyLater}</View>;
   // Rev 211: paid while the bank confirms → he can do the ID check straight away.
   if (idNow && !data.steps.idCheck && step !== 'complete') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
   if (step === 'complete' || (paidTapped && step === 'payment')) {
@@ -117,6 +132,10 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished }
   return <PaymentStep {...common} onPaid={() => setPaidTapped(true)} />;
 }
 
+function anyStepDone(data: RegistrationOpen): boolean {
+  return data.steps.consent || data.steps.selfie || data.steps.idCheck || data.steps.payment;
+}
+
 interface StepProps {
   token: string;
   requestId: string;
@@ -125,10 +144,10 @@ interface StepProps {
   refresh: () => Promise<void>;
 }
 
-function Resume({ status, onContinue }: { status: RegistrationOpen; onContinue: () => void }) {
+function Resume({ status, step, payLater, onContinue }: { status: RegistrationOpen; step: RegistrationStep; payLater: boolean; onContinue: () => void }) {
   const { t } = useI18n();
   const done = [status.steps.consent, status.steps.selfie, status.steps.idCheck, status.steps.payment].filter(Boolean).length;
-  const payLabel = status.payment.state === 'failed' ? t('reg.lastTryFailed') : status.payment.state === 'confirming' ? t('reg.confirming') : status.payment.state === 'pending' ? t('reg.notPaidYet') : undefined;
+  const payLabel = payLater && status.payment.state !== 'confirming' ? 'Coming soon' : status.payment.state === 'failed' ? t('reg.lastTryFailed') : status.payment.state === 'confirming' ? t('reg.confirming') : status.payment.state === 'pending' ? t('reg.notPaidYet') : undefined;
   const next: Record<string, MessageKey> = { consent: 'reg.continueConsent', selfie: 'reg.continueSelfie', id_check: 'reg.continueId', payment: 'reg.continuePayment' };
   return (
     <View style={styles.gap} testID="reg-resume">
@@ -141,7 +160,7 @@ function Resume({ status, onContinue }: { status: RegistrationOpen; onContinue: 
         <ListRow title={t('reg.step4', { amount: rupees(status.payment.amountPaise) })} trailing={<DoneChip done={status.steps.payment} label={status.steps.payment ? undefined : payLabel} />} />
         <ListRow title={t('reg.step4Plain')} trailing={<DoneChip done={status.steps.idCheck} />} last />
       </Card>
-      <Button label={t(next[status.currentStep] ?? 'rp.continue')} onPress={onContinue} testID="reg-resume-continue" />
+      <Button label={t((payLater && step === 'payment' ? undefined : next[step]) ?? 'rp.continue')} onPress={onContinue} testID="reg-resume-continue" />
     </View>
   );
 }
@@ -224,7 +243,7 @@ function SelfieStep({ token, requestId, onCodeExpired, refresh }: StepProps) {
   );
 }
 
-function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser: () => void; browserBusy: boolean }) {
+function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser?: () => void; browserBusy: boolean }) {
   const { t } = useI18n();
   const api = useStepsApi();
   const { busy, error, run } = useRun(onCodeExpired);

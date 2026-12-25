@@ -34,7 +34,7 @@ export function businessStatus(home: BusinessHome): HomeStatus {
     tone: 'amber',
     pill: 'Not checked yet',
     title: 'Your details are with Laboura',
-    next: 'Next come the business agreement and the owner check. These steps are not in this version of the app yet. Nothing is signed and nothing is paid.',
+    next: 'Next come your photos and the business agreement. Do them under Set up and vacancies. Nothing is paid in this app.',
   };
 }
 

@@ -178,7 +178,7 @@ export function stepsLeft(home: JobSeekerHome): string[] {
 
 /**
  * Why no interview offer can come yet, from the server's own Home answer; null when nothing is missing
- * (or Home could not be read). None of these steps can be done in this app today, so it says who helps.
+ * (or Home could not be read). The fee cannot be paid in this app yet, so it says so.
  */
 export function waitingOf(home: JobSeekerHome | null): Waiting | null {
   if (!home) return null;
@@ -191,9 +191,11 @@ export function waitingOf(home: JobSeekerHome | null): Waiting | null {
   const left = stepsLeft(home);
   if (left.length === 0) return null;
   const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? ' Paying in this app is coming soon.' : '';
+  const s = home.steps;
+  const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Tap Finish my sign-up on Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
   return {
     title: 'Interview offers start after your sign-up is complete',
-    body: `Still to do: ${left.join(', ')}. These steps cannot be done in this app yet. Ask for a call from Home, or talk to Laboura from Help, and our team will help you.${pay}`,
+    body: `Still to do: ${left.join(', ')}. ${here}${pay}`,
   };
 }
 

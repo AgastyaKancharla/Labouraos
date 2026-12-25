@@ -27,6 +27,12 @@ interface Standing {
   tone: 'good' | 'due' | undefined;
 }
 
+/** Permission, photo and ID check can be done in the app; true while one of them is left. */
+export function canFinishHere(home: JobSeekerHome): boolean {
+  const s = home.steps;
+  return s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done';
+}
+
 /** Where the person stands, in plain words, from the server's own answer. */
 export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing {
   if (home.interview) {
@@ -40,7 +46,10 @@ export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing
   }
   if (home.guarantee.status === 'placed') return { title: 'You have joined a job', body: null, tone: 'good' };
   const s = home.steps;
-  if (s.profile === 'done' && s.consent === 'done' && s.selfie === 'done' && s.idCheck === 'done') {
+  if (!canFinishHere(home) && s.profile === 'done') {
+    if (home.payment.status === 'not_paid') {
+      return { title: 'Only the fee is left', body: 'Paying in this app is coming soon, so nothing is paid here. Ask for a call below and our team will tell you the next step.', tone: 'due' };
+    }
     return { title: 'Your sign-up is complete', body: null, tone: 'good' };
   }
   if (home.stuckReason) {
@@ -49,8 +58,8 @@ export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing
   return {
     title: 'Your sign-up is not finished yet',
     body: teamWillCall
-      ? 'Laboura\'s team will call you to finish your ID check and photo. You can also ask for a call below.'
-      : 'Ask for a call below and our team will help you finish your ID check and photo.',
+      ? 'Finish your permission, photo and ID check here. Laboura\'s team can also help you on a call.'
+      : 'Finish your permission, photo and ID check here. If you get stuck, ask for a call below.',
     tone: undefined,
   };
 }
@@ -107,6 +116,8 @@ export default function LiveJ2Home() {
               <Btn label="See your interview" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J6Interview', interview.id ? { interviewId: interview.id } : undefined)} testID="j2-interview" />
             ) : data.offer ? (
               <Btn label="Answer the offer" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J5Requests')} testID="j2-answer" />
+            ) : canFinishHere(data) && data.guarantee.status !== 'placed' ? (
+              <Btn label="Finish my sign-up" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J9Verify')} testID="j2-finish" />
             ) : null}
           </Card>
 

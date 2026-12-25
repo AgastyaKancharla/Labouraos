@@ -2,7 +2,7 @@ import { ImageManipulator } from 'expo-image-manipulator';
 import { ApiError } from '@/api/errors';
 import { stepProblemKey } from './errors';
 import { preparePhoto } from './photo';
-import { agreementCopyUrl, isCodeExpired, isLinkUsed, liveStepsApi, receiptUrl, tokenFromLink } from './stepsApi';
+import { agreementCopyUrl, isCodeExpired, isLinkUsed, liveStepsApi, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl, tokenFromLink } from './stepsApi';
 
 const TOKEN = 'f'.repeat(64);
 
@@ -92,6 +92,25 @@ describe('liveStepsApi', () => {
     await api.signAgreement(TOKEN, 'r-2', '123456', 'Manjunath');
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body)).purposes).toEqual(['agreement_terms', 'call_recording', 'aadhaar_verification']);
     expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]!.body))).toEqual({ token: TOKEN, otpRequestId: 'r-2', otpCode: '123456', signedName: 'Manjunath', purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] });
+  });
+
+  it('keeps the page pass of a link and sends it back with every later call for that link only', async () => {
+    const fetchImpl = fakeFetch({ otpRequired: false, pageGate: { state: 'open', pass: 'pass-1' } });
+    const api = liveStepsApi('https://api.test', fetchImpl);
+    const headersOf = (call: number) => fetchImpl.mock.calls[call]![1]!.headers as Record<string, string>;
+    const status = await api.registrationStatus(TOKEN);
+    expect(openWithoutCode(status)).toBe(true);
+    expect(headersOf(0)['x-page-pass']).toBeUndefined();
+    await api.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, ['job_matching'], 'h');
+    expect(headersOf(1)['x-page-pass']).toBe('pass-1');
+    await api.agreementDetails('e'.repeat(64));
+    expect(headersOf(2)['x-page-pass']).toBeUndefined();
+    await api.signAgreementWithoutCode('e'.repeat(64), 'Manjunath');
+    expect(headersOf(3)['x-page-pass']).toBe('pass-1');
+    expect(JSON.parse(String(fetchImpl.mock.calls[3]![1]!.body))).toEqual({ token: 'e'.repeat(64), signedName: 'Manjunath', purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] });
+    // No code, a closed gate or no gate at all: the code is asked as before.
+    expect(openWithoutCode({ pageGate: { state: 'too_many_browsers' } })).toBe(false);
+    expect(openWithoutCode({})).toBe(false);
   });
 
   it('builds the signed copy and receipt addresses', () => {

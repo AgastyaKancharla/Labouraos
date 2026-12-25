@@ -12,8 +12,9 @@ import { routes } from '@/navigation/routes';
 import { stepErrorText } from '@/verify/errors';
 import { LegalBox } from '@/verify/LegalBox';
 import { useStepsApi } from '@/verify/StepsApiProvider';
-import { agreementCopyUrl, isLinkUsed } from '@/verify/stepsApi';
+import { agreementCopyUrl, isLinkUsed, openWithoutCode } from '@/verify/stepsApi';
 import type { OwnerPhotoState, SignedAgreement } from '@/verify/types';
+import { useRun } from '@/verify/useRun';
 import type { FlowProps } from './JobSeekerSteps';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
 import { OwnerPhotos } from './OwnerPhotos';
@@ -24,9 +25,12 @@ import { OwnerPhotos } from './OwnerPhotos';
  * never the field agent. The numbers are the ones frozen on the link. Their
  * name and three ticks (terms, authority, call recording; v1.1) come first;
  * "Send code to sign" sends the code and typing it signs (rev 193: one
- * button). After signing it shows when, and the signed copy.
+ * button). After signing it shows when, and the signed copy. When the server opened the link without
+ * a code (its page gate), "Sign the agreement" signs at once, as on the link page.
  */
-export function AgreementSteps({ token, onFinished }: FlowProps) {
+const noCodeToAsk = () => undefined;
+
+export function AgreementSteps({ token, onFinished, moneyLater }: FlowProps) {
   const { t } = useI18n();
   const api = useStepsApi();
   const details = useQuery({ queryKey: ['verify', 'agreement', token], queryFn: () => api.agreementDetails(token), retry: false });
@@ -42,6 +46,8 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
   // Rev 211 (B1): the owner's two live photos come first; signing waits for both.
   const [photos, setPhotos] = useState<OwnerPhotoState | null>(null);
 
+  const signing = useRun(noCodeToAsk);
+
   const done = signed ?? signedQuery.data ?? null;
   if (done) {
     return (
@@ -52,9 +58,15 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
           <ListRow title={t('agree.download')} onPress={() => void Linking.openURL(agreementCopyUrl(apiBaseUrl(), token))} last testID="agree-copy" />
         </Card>
         {/* 1–2 Dec 2026: after signing, the ₹499 first hire is the next step (then profiles on WhatsApp). */}
-        <Text variant="muted">{t('agree.nextFirstHire')}</Text>
-        <Button label={t('agree.toFirstHire')} arrow onPress={() => router.replace(routes.firstHire)} testID="agree-first-hire" />
-        <Button label={t('verify.backHome')} variant="secondary" onPress={onFinished} testID="agree-home" />
+        {moneyLater !== undefined ? (
+          moneyLater
+        ) : (
+          <>
+            <Text variant="muted">{t('agree.nextFirstHire')}</Text>
+            <Button label={t('agree.toFirstHire')} arrow onPress={() => router.replace(routes.firstHire)} testID="agree-first-hire" />
+            <Button label={t('verify.backHome')} variant="secondary" onPress={onFinished} testID="agree-home" />
+          </>
+        )}
       </View>
     );
   }
@@ -93,22 +105,43 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
       <Checkbox label={t('agree.agreeTerms')} checked={agreeTerms} onChange={setAgreeTerms} testID="agree-tick-terms" />
       <Checkbox label={t('agree.authority')} checked={agreeAuthority} onChange={setAgreeAuthority} testID="agree-tick-authority" />
       <Checkbox label={t('agree.agreeRecording')} checked={agreeRecording} onChange={setAgreeRecording} testID="agree-tick-recording" />
-      <Text variant="muted">{ready ? t('agree.codeSigns', { phone: d.maskedPhone }) : !photosDone ? t('owner.missing') : t('agree.fillFirst')}</Text>
-      <OtpCodeCard
-        testID="agree-otp"
-        send={() => api.sendLinkOtp(token)}
-        submit={async (proof) => {
-          if (!ready) throw new Error('NOT_READY');
-          const result = await api.signAgreement(token, proof.requestId, proof.code, name.trim());
-          setSigned({ signedAt: result.signedAt, signedName: name.trim(), businessName: d.businessName });
-        }}
-        sendLabel={t('agree.sendToSign')}
-        submitLabel={t('agree.sendToSign')}
-        sentText={t('agree.codeSigns', { phone: d.maskedPhone })}
-        disabled={!ready}
-        codeSubmits
-        describeError={(err) => stepErrorText(t, err)}
-      />
+      {!ready ? <Text variant="muted">{!photosDone ? t('owner.missing') : t('agree.fillFirst')}</Text> : null}
+      {openWithoutCode(d) ? (
+        <>
+          {signing.error ? <Banner tone="error" message={signing.error} testID="agree-sign-error" /> : null}
+          <Button
+            label={t('bizHome.signAgreement')}
+            disabled={!ready}
+            loading={signing.busy}
+            onPress={() =>
+              void signing.run(async () => {
+                const result = await api.signAgreementWithoutCode(token, name.trim());
+                setSigned({ signedAt: result.signedAt, signedName: name.trim(), businessName: d.businessName });
+              })
+            }
+            testID="agree-sign"
+          />
+        </>
+      ) : (
+        <>
+          {ready ? <Text variant="muted">{t('agree.codeSigns', { phone: d.maskedPhone })}</Text> : null}
+          <OtpCodeCard
+            testID="agree-otp"
+            send={() => api.sendLinkOtp(token)}
+            submit={async (proof) => {
+              if (!ready) throw new Error('NOT_READY');
+              const result = await api.signAgreement(token, proof.requestId, proof.code, name.trim());
+              setSigned({ signedAt: result.signedAt, signedName: name.trim(), businessName: d.businessName });
+            }}
+            sendLabel={t('agree.sendToSign')}
+            submitLabel={t('agree.sendToSign')}
+            sentText={t('agree.codeSigns', { phone: d.maskedPhone })}
+            disabled={!ready}
+            codeSubmits
+            describeError={(err) => stepErrorText(t, err)}
+          />
+        </>
+      )}
     </View>
   );
 }

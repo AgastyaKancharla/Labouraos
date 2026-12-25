@@ -251,7 +251,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
   it('a partner whose checks are not finished gets no form: it says why and opens what is left', async () => {
     const api = fakeApi({ config: leadsOn, home: async () => refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } }), referralLeads: async () => answer({ leads: [] }) });
     await show(api);
-    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. These steps need a 6-digit code that this app cannot send yet\./);
+    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. Do your terms, photo and ID check under Before you can be paid\. Your payout details need a 6-digit code/);
     expect(screen.queryByTestId('r3-form')).toBeNull();
     // The code and the link can still be shared.
     expect(screen.getByTestId('r3-code')).toHaveTextContent('RF-0042');

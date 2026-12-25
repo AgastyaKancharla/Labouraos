@@ -122,7 +122,9 @@ describe('connected partner home (LiveR2Home)', () => {
   it('says which checks are still to do', () => {
     const waiting = partnerStatus(refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' } }));
     expect(waiting.title).toBe('Your details are with Laboura');
-    expect(waiting.next).toBe('Before you can be paid, these are still to do: your photo, the ID check, your payout details. They need a 6-digit code that this app cannot send yet. Nothing is signed here.');
+    expect(waiting.next).toBe('Before you can be paid, these are still to do: your photo, the ID check, your payout details. Do them under Before you can be paid.');
+    const last = partnerStatus(refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'done', upi: 'not_started' } }));
+    expect(last.next).toBe('Before you can be paid, these are still to do: your payout details. They need a 6-digit code that this app cannot send yet.');
     expect(partnerStatus(refHome({ paused: true })).title).toBe('Your partner account is paused');
   });
 

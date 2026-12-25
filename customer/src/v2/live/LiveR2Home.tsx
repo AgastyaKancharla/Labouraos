@@ -6,7 +6,7 @@ import { rupees } from '@/lib/money';
 import { useNav } from '../nav';
 import { Card, Header, IconBtn, Li, List, Pill, Screen, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import { checksDone, rewardOf } from './partnerParts';
+import { checksDone, checksLeftHere, rewardOf } from './partnerParts';
 
 /**
  * The referral partner's home, connected to Laboura's server (GET /me/profiles/:id/home): the real name,
@@ -37,7 +37,7 @@ export function partnerStatus(home: ReferralHome): PartnerStatus {
     tone: 'amber',
     pill: 'Checks not finished',
     title: 'Your details are with Laboura',
-    next: `Before you can be paid, these are still to do: ${left.join(', ')}. They need a 6-digit code that this app cannot send yet. Nothing is signed here.`,
+    next: `Before you can be paid, these are still to do: ${left.join(', ')}. ${checksLeftHere(home) ? 'Do them under Before you can be paid.' : 'They need a 6-digit code that this app cannot send yet.'}`,
   };
 }
 

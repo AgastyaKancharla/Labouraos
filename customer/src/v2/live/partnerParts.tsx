@@ -101,7 +101,13 @@ export function rewardWords(status: 'due' | 'approved' | 'paid', paidAt: string 
 
 export const PAUSED_TEXT = 'Your partner account is paused. New referrals are not taken for now. Money you already earned is still paid.';
 
-export const NEEDS_CODE_TEXT = "These steps need a 6-digit code that this app cannot send yet. Laboura's team will help you finish them.";
+export const NEEDS_CODE_TEXT = "Your payout details need a 6-digit code that this app cannot send yet. Laboura's team will help you with them.";
+
+/** The partner terms, the photo and the ID check can be done in the app; true while one of them is left. */
+export function checksLeftHere(home: ReferralHome): boolean {
+  const s = home.steps;
+  return s.terms !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done';
+}
 
 /** A message that opens the real Help screen when tapped. */
 export function HelpNote({ tone, text, testID }: { tone: 'warn' | 'info' | 'bad'; text: string; testID: string }) {
