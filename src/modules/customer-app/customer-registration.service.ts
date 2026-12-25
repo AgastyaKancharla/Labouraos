@@ -10,7 +10,7 @@ import {
   VISIT_PURPOSE_BUSINESS_SIGNUP,
 } from '../../common/customer-auth/customer-app.constants';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
-import { mobileLookupValues, sameIndianMobile } from '../../common/phone/indian-mobile';
+import { sameIndianMobile } from '../../common/phone/indian-mobile';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
 import { BusinessService } from '../business/business.service';
@@ -171,21 +171,8 @@ export class CustomerRegistrationService {
       // No language: the app is English only (rev 193), so sign-up help goes by fair share, not a language.
       language: null,
     });
-    const withTeam = pinSignInOn() && (await this.teamHasRecord(kind as CustomerProfileKind, account.phone));
+    const withTeam = pinSignInOn() && (await this.linking.teamHasRecord(kind as CustomerProfileKind, account.phone));
     return { created, body: { signupId: tracker.id, kind, stage: tracker.stage, withTeam } };
-  }
-
-  /**
-   * PIN sign-in: did the team already register this number for this kind? The form would be refused at its end
-   * ("Already registered"), so the app says it before the first question (owner's phone test, 25 Dec 2026).
-   * Yes or no only: never whose number it is, a code or any detail, because a PIN does not prove the number.
-   */
-  private async teamHasRecord(kind: CustomerProfileKind, phone: string): Promise<boolean> {
-    // The same look-up the three forms refuse on.
-    const where = { phone: { in: mobileLookupValues(phone) } };
-    if (kind === 'job_seeker') return (await this.prisma.jobSeeker.findFirst({ where, select: { id: true } })) !== null;
-    if (kind === 'business') return (await this.prisma.business.findFirst({ where, select: { id: true } })) !== null;
-    return (await this.prisma.referral.findFirst({ where, select: { id: true } })) !== null;
   }
 
   private async ensureTracker(

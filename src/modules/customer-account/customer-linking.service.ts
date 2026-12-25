@@ -109,4 +109,17 @@ export class CustomerLinkingService {
     }
     return linked;
   }
+
+  /**
+   * PIN sign-in: did the team already register this number for this kind? The form would be refused at its end
+   * ("Already registered"), so the app says it before the first question (owner's phone test, 25 Dec 2026).
+   * Yes or no only: never whose number it is, a code or any detail, because a PIN does not prove the number.
+   */
+  async teamHasRecord(kind: 'job_seeker' | 'business' | 'referral', phone: string): Promise<boolean> {
+    // The same look-up the three forms refuse on.
+    const where = { phone: { in: mobileLookupValues(phone) } };
+    if (kind === 'job_seeker') return (await this.prisma.jobSeeker.findFirst({ where, select: { id: true } })) !== null;
+    if (kind === 'business') return (await this.prisma.business.findFirst({ where, select: { id: true } })) !== null;
+    return (await this.prisma.referral.findFirst({ where, select: { id: true } })) !== null;
+  }
 }
