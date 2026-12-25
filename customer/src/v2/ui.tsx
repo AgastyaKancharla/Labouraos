@@ -744,14 +744,15 @@ export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?
   );
 }
 
-/** `.seg`: two to four choices in one bar. `onDark` = inside a header. */
+/** `.seg`: two to four choices in one bar. `onDark` = inside a header. Four choices with a long word (Kannada) stand two in a row, so that no word breaks on a small phone. */
 export function Seg({ options, value, onChange, onDark }: { options: readonly string[]; value: string; onChange: (next: string) => void; onDark?: boolean }) {
+  const twoRows = options.length === 4 && options.some((option) => t2(option).split(' ').some((word) => word.length > 8));
   return (
-    <View style={[styles.seg, onDark ? { backgroundColor: 'rgba(255,255,255,0.18)' } : null]}>
+    <View style={[styles.seg, twoRows ? { flexWrap: 'wrap' } : null, onDark ? { backgroundColor: 'rgba(255,255,255,0.18)' } : null]}>
       {options.map((option) => {
         const on = option === value;
         return (
-          <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, on ? styles.segOn : null]}>
+          <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, twoRows ? { flexGrow: 1, flexBasis: '46%' } : null, on ? styles.segOn : null]}>
             <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{t2(option)}</Text>
           </Pressable>
         );
