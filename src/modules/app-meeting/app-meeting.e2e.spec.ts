@@ -210,8 +210,8 @@ describe('Laboura app: paid interviews (API and database)', () => {
       },
     });
     // Looking and Interested never waited for the business check; paying does, and only while the CEO wants that check.
-    expect((await get('owner', `${pairPath(ref)}/plans`).expect(200)).body.check).toBe('needed');
-    expect((await post('owner', `${pairPath(ref)}/meeting`).send({ plan: 'single', times: [noon(3)] }).expect(409)).body.code).toBe('CHECK_FIRST');
+    expect((await get('owner', `${pairPath(ref)}/plans`).expect(200)).body.check).toBe('photo');
+    expect((await post('owner', `${pairPath(ref)}/meeting`).send({ plan: 'single', times: [noon(3)] }).expect(409)).body).toMatchObject({ code: 'CHECK_FIRST', check: 'photo' });
     await setSwitch(CHECK, 'off');
     const { plans, check } = (await get('owner', `${pairPath(ref)}/plans`).expect(200)).body;
     expect(check).toBe('done');

@@ -72,6 +72,7 @@ const FOLLOW_UP_KINDS = [
   'interview_result_chase',
   'fee_chase',
   'mutual_interest',
+  'app_shop_check',
 ] as const;
 
 export function followUpKindLabel(kind: string, t: Translate): string {
@@ -197,6 +198,7 @@ export function whyText(item: WorkItem, t: Translate): string {
       if (d.followUpKind === 'mutual_interest') {
         return d.businessName ? t('ca.why.mutual_interest', { business: String(d.businessName) }) : t('ca.why.mutual_interest_plain');
       }
+      if (d.followUpKind === 'app_shop_check') return t('ca.why.app_shop_check');
       if (d.followUpKind === 'joining_tomorrow') return t('ca.why.joining_tomorrow', { business: String(d.businessName ?? '') });
       return d.businessName
         ? t('ca.why.follow_up', { business: String(d.businessName), kind: followUpKindLabel(String(d.followUpKind), t) })

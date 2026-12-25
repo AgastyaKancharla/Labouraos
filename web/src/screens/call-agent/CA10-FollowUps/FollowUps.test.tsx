@@ -136,6 +136,33 @@ describe('Follow-up answer (CA10b): the joining date passed before the fee was p
   });
 });
 
+describe('Shop check of a new business in the Laboura app', () => {
+  it('shows why, offers two answers, and "not OK" needs a note', async () => {
+    const task = row({ id: 'f13', kind: 'app_shop_check', subjectType: 'business', subjectId: 'b9', call: { purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f13' } });
+    const api = mockApi({
+      'GET /call-work/follow-ups/f13': { ...task, introducedBusinesses: [], interviewId: null, note: 'Shop check in the app: there is no Google Maps place for this shop (it can be a home).' },
+      'GET /call-work/calls/c13': {
+        id: 'c13', code: 'CR-13', subjectType: 'business', subjectId: 'b9', purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f13',
+        status: 'answered', answered: true, final: false, startedAt: '2026-11-11T05:58:00Z', answeredAt: '2026-11-11T05:58:20Z', endedAt: null,
+        durationSec: null, recorded: true, agentOutcome: null, noAnswer: null, next: null,
+      },
+      'POST /follow-up-tasks/f13/complete': { ok: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<FollowUpAnswer />, { portal: 'call-agent', path: '/call-agent/follow-ups/f13?call=c13', route: '/call-agent/follow-ups/:id', now: NOW });
+    expect(await screen.findByTestId('fua-shop-check-note')).toHaveTextContent('no Google Maps place');
+    await userEvent.click(await screen.findByLabelText('Not OK: do not show its jobs in the app'));
+    expect(screen.queryByLabelText('Not working')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    expect(await screen.findByText('Write in the note why this shop is not OK.')).toBeInTheDocument();
+    expect(api.calls('POST /follow-up-tasks/f13/complete')).toHaveLength(0);
+    await userEvent.click(screen.getByLabelText('The shop is real: confirm it'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    await waitFor(() => expect(api.calls('POST /follow-up-tasks/f13/complete')).toHaveLength(1));
+    expect(api.calls('POST /follow-up-tasks/f13/complete')[0]!.body).toEqual({ callRecordId: 'c13', answer: 'shop_ok' });
+  });
+});
+
 describe('Both said Interested in the Laboura app', () => {
   const task = row({ id: 'f12', kind: 'mutual_interest', businessName: 'Green Leaf Café', call: { purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f12' } });
 

@@ -14,12 +14,12 @@ import { PricingService } from '../pricing/pricing.service';
 import { UpiCollectionService } from '../payment/upi-collection.service';
 import { PaymentSucceededHooks } from '../payment/payment-succeeded-hooks';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { businessCandidateAccess } from '../business/business-candidate-access';
 import { idPassedAt } from '../job-seeker/guarantee-start';
-import { MatchingService, monthlyAmount, NOT_CHECKED_YET_STATUSES } from '../vacancy/matching.service';
+import { MatchingService, monthlyAmount } from '../vacancy/matching.service';
 import { InterviewService, NOT_SELECTED_REASONS } from '../vacancy/interview.service';
 import { rescheduleSlot } from '../vacancy/interview-change';
 import { RESULT_SOURCE_OWNER_APP } from '../vacancy/interview-result-source';
+import { AppShopCheckService, type ShopCheckNeed } from './app-shop-check.service';
 import {
   afterMeeting, COUNTED_FOR_SEEKER, isPositionPlan, LIVE_MEETING, MAX_TIMES, POSITION_PAYMENT_TYPE, positionOpenForNext, positionPrice,
   waitingForSeekerAnswer, type PositionPlan,
@@ -74,6 +74,7 @@ export class AppMeetingService {
     private readonly interviews: InterviewService,
     private readonly flags: ReviewFlagService,
     private readonly notifications: CustomerNotificationService,
+    private readonly shop: AppShopCheckService,
     hooks: PaymentSucceededHooks,
   ) {
     hooks.on(POSITION_PAYMENT_TYPE, (paymentId, at) => this.onPositionPaid(paymentId, at));
@@ -91,6 +92,8 @@ export class AppMeetingService {
       where: {
         ...(profile.kind === 'business' ? { businessId: profile.businessId!, ...(profile.branchId ? { vacancy: { branchId: profile.branchId } } : {}) } : { jobSeekerId: profile.jobSeekerId! }),
         seekerSaidAt: { not: null }, businessSaidAt: { not: null }, status: { not: 'closed' },
+        // The shop check failed on staff's call: its jobs are not shown, so neither are its matches (tellResults told him).
+        ...(profile.kind === 'job_seeker' ? { vacancy: { business: { OR: [{ appCheckStatus: null }, { appCheckStatus: { not: 'failed' } }] } } } : {}),
       },
       orderBy: { updatedAt: 'desc' },
       take: 100,
@@ -219,9 +222,9 @@ export class AppMeetingService {
     if (vacancy.replacementForPlacementId) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This is a replacement. Laboura fixes this interview with you, and you do not pay for it.');
     if (!(await this.agreement(vacancy.businessId))) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.AGREEMENT_NEEDED, 'Sign the agreement first. Then you can fix interviews.');
     const check = await this.checkOf(vacancy, now);
-    if (check === 'blocked') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This cannot be done now. Talk to Laboura in Help.');
+    if (check === 'blocked' || check === 'failed') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This cannot be done now. Talk to Laboura in Help.');
     // Before the payment, never after it: nobody pays and then waits for us.
-    if (check === 'needed') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.CHECK_FIRST, 'One short check of your business comes first. Nothing is paid before it.');
+    if (check !== 'done') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.CHECK_FIRST, 'One short check comes first. Nothing is paid before it.', { check });
     await this.assertSeekerFree(vacancy.id, pair.jobSeekerId, policy.appSeekerInterviews);
     const openings = (await this.matching.openingsLeft([{ id: vacancy.id, headcount: vacancy.headcount }])).get(vacancy.id) ?? 0;
 
@@ -486,6 +489,7 @@ export class AppMeetingService {
   /** Every two minutes or so with the interview deadlines (interview-reply.job.ts), and for one profile whenever it looks. */
   async sweep(): Promise<number> {
     if (!(await appInterviewsOn(this.switches))) return 0;
+    await this.shop.tellResults();
     return this.settle({});
   }
 
@@ -678,14 +682,11 @@ export class AppMeetingService {
     return [...new Set(times.map((t) => t.getTime()))].sort((a, b) => a - b).map((t) => new Date(t));
   }
 
-  /** done: may pay for an interview; needed: the business (or this unusual vacancy) is checked first; blocked: suspended, paused or turned down. */
-  private async checkOf(vacancy: VacancyRow, now: Date): Promise<'done' | 'needed' | 'blocked'> {
-    const free = { ...vacancy.business, firstHireRequired: false };
-    if (businessCandidateAccess(free, now).allowed) return vacancy.status === 'pending_tl_check' && (await businessCheckNeeded(this.switches)) ? 'needed' : 'done';
-    const onlyNotChecked = NOT_CHECKED_YET_STATUSES.includes(vacancy.business.verificationStatus ?? 'lead')
-      && businessCandidateAccess({ ...free, verificationStatus: 'verified' }, now).allowed;
-    if (!onlyNotChecked) return 'blocked';
-    return (await businessCheckNeeded(this.switches)) ? 'needed' : 'done';
+  /** done: may pay for an interview; vacancy: only this unusual vacancy is still looked at; the rest is the business's shop check. */
+  private async checkOf(vacancy: VacancyRow, now: Date): Promise<ShopCheckNeed | 'vacancy'> {
+    const shop = await this.shop.needOf(vacancy.business, now);
+    if (shop !== 'done') return shop;
+    return vacancy.status === 'pending_tl_check' && (await businessCheckNeeded(this.switches)) ? 'vacancy' : 'done';
   }
 
   private agreement(businessId: string) {

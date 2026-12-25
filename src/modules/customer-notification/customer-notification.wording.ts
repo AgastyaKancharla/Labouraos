@@ -67,6 +67,15 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   meeting_not_taken: {
     en: { title: 'This person did not take the interview', body: 'Open Laboura to pick the next person. You do not pay again for this position.' },
   },
+  shop_check_ok: {
+    en: { title: 'Your shop is confirmed', body: 'Open Laboura to fix an interview with the people who are interested.' },
+  },
+  shop_check_not_ok: {
+    en: { title: 'We could not confirm your shop', body: 'Your jobs are not shown now. Talk to us in Help in Laboura.' },
+  },
+  match_gone: {
+    en: { title: 'A job is no longer open', body: 'One job you matched with is closed. You paid nothing for it. Open Laboura to see other jobs.' },
+  },
   meeting_needs_times: {
     en: { title: 'Please pick new interview times', body: 'The times you picked have passed. Open Laboura to pick new ones.' },
   },

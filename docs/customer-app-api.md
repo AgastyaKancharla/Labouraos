@@ -2039,9 +2039,10 @@ Interested nobody gets a staff task; both get `meeting_match` and the pair shows
    the business, or answers that differ (`check`), keep the next person locked. After Not selected the job seeker has 24 hours to say
    something else. A no-show gives one free rebooking for the position.
 
-**Nobody waits for us to come in.** While this is on, a new business and an unusual vacancy hold back nothing in §24. The switch
-`app_business_check` (on by default) asks for the business check before the business pays: `check` in `…/plans` is `done`, `needed` or
-`blocked`, and `POST …/meeting` answers `409 CHECK_FIRST` for `needed`. Off: no check. Banned, suspended and paused businesses stay blocked.
+**Nobody waits for us to come in.** While this is on, a new business and an unusual vacancy hold back nothing in §24. Before the
+business pays, `check` in `…/plans` must be `done`; `POST …/meeting` else answers `409 CHECK_FIRST` with the same `check`:
+`photo` or `call` (the shop check, §27), `vacancy` (an unusual vacancy the Team Lead still looks at). `failed` and `blocked` answer
+`409 NOT_ALLOWED`. The switch `app_business_check` (on by default) turns `photo`, `call` and `vacancy` off.
 
 **His hours stop while our team looks at another ID.** `payBy` is then null and `needs.idWithTeam` is true (job seeker only). Once the ID
 passes, the time that was left when he sent it is his again. The business is never told that a person is checked or not.
@@ -2065,3 +2066,25 @@ when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only 
 
 Errors: `CHECK_FIRST`, `MEETING_NOT_FOUND`, `MEETING_CHANGED`, `POSITION_LOCKED`, `AGREEMENT_NEEDED`, `PERSON_NOT_AVAILABLE`, `FIRST_HIRE_NOT_USED`,
 `NO_LONGER_SUITABLE`, `PAYMENTS_OFF`.
+
+## 27. Shop check of a business (switches `app_interviews` and `app_business_check`)
+
+At its first job the owner takes a live photo at the shop, with the phone's location, and picks the shop on Google Maps. The app
+passes it by itself when the photo was taken within 200 m of that place, no other business has the same shop and the business is not
+blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not pass becomes one call (follow-up kind
+`app_shop_check`, answers `shop_ok` and `shop_not_ok`). The business waits only before its first payment.
+
+- **Same shop:** the same Google Maps place, or the same FSSAI, trade or shop licence. Two places in one building are two shops. Where
+  the places cannot be compared, the same name within 30 m is the same shop.
+- **Not asked:** a business staff already visited or called.
+- **Tries:** a photo that was too far or had no location can be taken again; after three tries, or for the same shop, staff call.
+- **Agreement:** signed in the app before the first payment, on the owner's own code. The selfie and shop photo of the agreement page
+  are not asked again once this check was done.
+- **Failed on the call:** its jobs and matches are not shown, the owner and the matched job seekers are told, and nobody has paid.
+
+| Route | What |
+|---|---|
+| `GET me/profiles/:id/shop-check` | `state` (`done`, `photo`, `call`, `failed`, `blocked`), `asked` (a job is posted and the step is due), `canDo` (the owner), `reason` (`too_far`, `no_location`, `no_place`, `same_shop`), `placeName`, `placeSearch`, `home`, `calls` (`days`, `from`, `to`) |
+| `POST …/shop-check/places` | `{ text, sessionToken }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`); `enabled: false` without a Google key |
+| `POST …/shop-check` | multipart: `photo`, `captureSource=live_camera`, `latitude`, `longitude`, `accuracyMeters` or `locationStatus`, and `placeId` + `sessionToken` + `placeName`, or `mapsLink` (the short link Share gives) |
+| `POST …/shop-check/call` | no Google Maps place, a home, or "call me": staff call |

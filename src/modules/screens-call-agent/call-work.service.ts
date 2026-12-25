@@ -81,6 +81,7 @@ const FOLLOW_UP_PURPOSE: Record<string, string> = {
   interview_result_chase: 'follow_up',
   fee_chase: 'follow_up',
   mutual_interest: 'follow_up',
+  app_shop_check: 'follow_up',
 };
 
 interface SeekerSummary {
@@ -1660,7 +1661,7 @@ export class CallWorkService {
       // 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task) and the request's words.
       interviewId: task.kind === 'interview_time_change' && task.relatedType === 'interview' ? task.relatedId : null,
       // A "both said Interested" task carries its vacancy code and trade.
-      note: task.kind === 'interview_time_change' || task.kind === 'mutual_interest' ? task.notes : null,
+      note: ['interview_time_change', 'mutual_interest', 'app_shop_check'].includes(task.kind) ? task.notes : null,
     };
   }
 

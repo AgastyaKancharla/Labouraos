@@ -73,3 +73,11 @@ ALTER TABLE "Placement" ADD COLUMN "appPositionId" TEXT;
 -- Row level security on the new tables, like every other table (row-level-security.spec.ts).
 ALTER TABLE "AppPosition" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AppMeeting" ENABLE ROW LEVEL SECURITY;
+
+-- Laboura app shop check: five empty columns on Business and one index. No existing row changes.
+ALTER TABLE "Business" ADD COLUMN "mapsPlaceKey" TEXT,
+ADD COLUMN "appCheckStatus" TEXT,
+ADD COLUMN "appCheckReason" TEXT,
+ADD COLUMN "appCheckedAt" TIMESTAMP(3),
+ADD COLUMN "appCheckedByStaffId" TEXT;
+CREATE INDEX "Business_mapsPlaceKey_idx" ON "Business"("mapsPlaceKey");

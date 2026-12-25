@@ -68,6 +68,11 @@ export const CUSTOMER_EVENTS = {
   meeting_waiting: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   meeting_fixed: { category: 'service', priority: 'urgent', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   meeting_not_taken: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app shop check: what staff decided on the call. */
+  shop_check_ok: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  shop_check_not_ok: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** A business he matched with did not pass the shop check: the job is gone and he paid nothing for it. */
+  match_gone: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   meeting_needs_times: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   interview_booked: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },

@@ -342,7 +342,10 @@ export class ConsentLinkService {
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
-  private async ownerPhotosRequired(record: { onboardingOnly?: boolean }): Promise<boolean> {
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string }): Promise<boolean> {
+    // 26 Dec 2026: the shop check in the Laboura app (its own live photo, or staff's call) comes before the agreement there.
+    const business = await this.prisma.business.findUnique({ where: { id: record.businessId }, select: { appCheckStatus: true } });
+    if (business?.appCheckStatus) return false;
     return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
   }
 

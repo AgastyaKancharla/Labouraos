@@ -619,6 +619,16 @@ model Business {
   mapsLatitude               Float?
   mapsLongitude              Float?
   mapsPlaceName              String?
+  /// Laboura app shop check (docs/customer-app-api.md §27): which Google Maps place the pin is ("place:<id>" picked on Google,
+  /// "ftid:<id>" from a shared link). Two shops in one building have two places; the same place twice is the same shop.
+  mapsPlaceKey               String?
+  /// Laboura app shop check: null (not done), passed, call (staff call the owner) or failed (staff said no on the call).
+  appCheckStatus             String?
+  /// Why it did not pass by itself: too_far, no_location, no_place or same_shop.
+  appCheckReason             String?
+  appCheckedAt               DateTime?
+  /// The staff member who decided on the call; null when the app passed it.
+  appCheckedByStaffId        String?
   /// B3: the automatic verification check (who: "automatic"): passed or failed, when, and
   /// every condition with its result (BusinessAutoCheckReason[] as JSON). Re-run when a
   /// missing proof or photo is added; a failed check waits in pending_tl_check.
@@ -660,6 +670,7 @@ model Business {
   @@index([verificationStatus])
   @@index([contactWhatsAppPhone])
   @@index([additionalContactPhone])
+  @@index([mapsPlaceKey])
 }
 
 /// 25 Nov (rev 211, B1): the owner's live photos before he signs the agreement — a selfie and
@@ -681,7 +692,7 @@ model BusinessOwnerPhoto {
   accuracyMeters Float?
   /// recorded, refused or unavailable (only the shop photo asks for a location)
   locationStatus String?
-  /// agreement_link or field_app
+  /// agreement_link, field_app or laboura_app
   takenVia       String
   takenByStaffId String?
   takenAt        DateTime

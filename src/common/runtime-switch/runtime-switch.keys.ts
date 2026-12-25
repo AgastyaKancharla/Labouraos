@@ -209,7 +209,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: APP_BUSINESS_CHECK_SWITCH,
     label: 'Check a business before its first interview in the Laboura app',
-    description: 'Works only with paid interviews in the Laboura app. Nobody waits to enter the app, look, post a vacancy or tap Interested, whatever this says. On: before a business pays for an interview it must have passed the usual check (automatic, or a field agent\'s visit), and an unusual vacancy its Team Lead check. Off: a new business can fix an interview without that check. Banned, suspended and paused businesses stay blocked.',
+    description: 'Works only with paid interviews in the Laboura app. Nobody waits to enter the app, look, post a vacancy or tap Interested, whatever this says. On: before its first payment the owner takes a live photo at the shop and picks it on Google Maps; the app passes it by itself, and only a shop it cannot pass gets one call from staff. An unusual vacancy is looked at by the Team Lead before that vacancy\'s first payment. Off: no check. Banned, suspended and paused businesses stay blocked.',
     allowed: ['on', 'off'],
     default: 'on',
     changeableBy: ['ceo'],

@@ -232,7 +232,8 @@ export const NOT_CHECKED_YET_STATUSES: readonly string[] = ['lead', 'pending_vis
  * (AppMeetingService, switch app_business_check).
  */
 function forFreeMatching(vacancy: VacancyForMatching): VacancyForMatching {
-  const status = vacancy.business.verificationStatus ?? 'lead';
+  const failed = (vacancy.business as { appCheckStatus?: string | null }).appCheckStatus === 'failed';
+  const status = failed ? 'rejected' : vacancy.business.verificationStatus ?? 'lead';
   return {
     ...vacancy,
     status: isVacancyWaitingForTeamLead(vacancy.status) ? 'open' : vacancy.status,

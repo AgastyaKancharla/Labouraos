@@ -33,6 +33,7 @@ import { onShiftAt, shiftFor } from '../attendance/staff-shift';
 import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 import { latest, linkLastSeenAt } from '../message/journey-activity';
 import { MUTUAL_INTEREST_TASK_KIND } from '../vacancy/mutual-interest-task';
+import { SHOP_CHECK_TASK_KIND } from '../vacancy/shop-check-task';
 
 /** Outcomes that mean "closed without finishing". Only `no_response` is nudged again (gave_up never is). */
 export const REENGAGE_OUTCOMES = ['no_response', 'gave_up'];
@@ -922,18 +923,18 @@ export class SignupTrackerService {
    */
   async takeUnassignedInterests(ctx: TrackerRunContext): Promise<number> {
     const open = await this.prisma.followUpTask.findMany({
-      where: { kind: MUTUAL_INTEREST_TASK_KIND, status: 'pending', assignedStaffId: null },
+      where: { kind: { in: [MUTUAL_INTEREST_TASK_KIND, SHOP_CHECK_TASK_KIND] }, status: 'pending', assignedStaffId: null },
       orderBy: { createdAt: 'asc' },
       take: 100,
-      select: { id: true, subjectId: true, relatedId: true },
+      select: { id: true, subjectType: true, subjectId: true, relatedId: true },
     });
     let given = 0;
     for (const task of open) {
-      const vacancy = task.relatedId ? await this.prisma.vacancy.findUnique({ where: { id: task.relatedId }, select: { businessId: true } }) : null;
+      const vacancy = task.subjectType === 'job_seeker' && task.relatedId ? await this.prisma.vacancy.findUnique({ where: { id: task.relatedId }, select: { businessId: true } }) : null;
       const signups = await this.prisma.signupTracker.findMany({
         where: {
           OR: [
-            { subjectType: 'job_seeker', subjectId: task.subjectId },
+            { subjectType: task.subjectType, subjectId: task.subjectId },
             ...(vacancy ? [{ subjectType: 'business', subjectId: vacancy.businessId }] : []),
           ],
         },

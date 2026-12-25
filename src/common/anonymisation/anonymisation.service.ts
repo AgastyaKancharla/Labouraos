@@ -164,6 +164,7 @@ export class AnonymisationService {
             mapsLatitude: null,
             mapsLongitude: null,
             mapsPlaceName: null,
+            mapsPlaceKey: null,
             anonymisedAt: now,
           },
         });

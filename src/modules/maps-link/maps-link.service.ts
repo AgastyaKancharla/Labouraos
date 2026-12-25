@@ -77,6 +77,10 @@ export const AUTOCOMPLETE_PER_MINUTE = 40;
 export const AUTOCOMPLETE_PER_DAY = 600;
 export const DETAILS_PER_MINUTE = 10;
 export const DETAILS_PER_DAY = 60;
+export interface PlacesLimits { autocompletePerMinute: number; autocompletePerDay: number; detailsPerMinute: number; detailsPerDay: number }
+const STAFF_PLACES_LIMITS: PlacesLimits = { autocompletePerMinute: AUTOCOMPLETE_PER_MINUTE, autocompletePerDay: AUTOCOMPLETE_PER_DAY, detailsPerMinute: DETAILS_PER_MINUTE, detailsPerDay: DETAILS_PER_DAY };
+/** An owner in the Laboura app picks one shop, his own: far less than an agent who registers shops all day. */
+export const OWNER_PLACES_LIMITS: PlacesLimits = { autocompletePerMinute: 30, autocompletePerDay: 90, detailsPerMinute: 4, detailsPerDay: 10 };
 /** Every Google call of this kind in a day, all staff together (GOOGLE_PLACES_DAILY_CAP, default 3000). */
 export const DEFAULT_PLACES_DAILY_CAP = 3000;
 const DETAILS_CACHE_MS = 60 * 60 * 1000;
@@ -141,6 +145,9 @@ export interface PlaceChosen {
   mapsLink: string;
 }
 
+/** A real place on Google Maps; `key` says which one. */
+export interface ShopPlace { key: string; latitude: number; longitude: number; name: string | null; link: string }
+
 export interface ResolvedMapsLink {
   latitude: number;
   longitude: number;
@@ -162,7 +169,7 @@ export interface ResolvedMapsLink {
 export class MapsLinkService {
   private readonly logger = new Logger(MapsLinkService.name);
   private readonly addressCache = new Map<string, { at: number; value: ReverseAddress | null }>();
-  private readonly linkCache = new Map<string, { at: number; value: MapsPin }>();
+  private readonly linkCache = new Map<string, { at: number; value: { pin: MapsPin; last: URL } }>();
   private readonly searchCache = new Map<string, { at: number; value: { latitude: number; longitude: number; address: ReverseAddress | null } | null }>();
   private readonly perAgent = new Map<string, number[]>();
   private readonly perAgentWhere = new Map<string, number[]>();
@@ -283,6 +290,32 @@ export class MapsLinkService {
     return { latitude: pin.latitude, longitude: pin.longitude, placeName: pin.placeName ?? name, link: url.toString() };
   }
 
+  /** While true, an owner can type his shop's name and pick it; else he pastes the link Google Maps shares. */
+  placeSearchOn(): boolean {
+    return this.googleKey() !== null;
+  }
+
+  /**
+   * The Google Maps place an owner says is his shop (Laboura app shop check). Only what Google itself answers counts: a place
+   * picked in the search (Place Details), or the short link "Share" makes in Google Maps, followed to the place's own page.
+   * A long link can be typed by hand and a dropped pin is no place, so both are null.
+   */
+  async shopPlace(who: string, input: { placeId?: unknown; sessionToken?: unknown; placeName?: unknown; mapsLink?: unknown }): Promise<ShopPlace | null> {
+    const name = typeof input.placeName === 'string' ? input.placeName.replace(/\s+/g, ' ').trim().slice(0, 120) || null : null;
+    if (input.placeId) {
+      const place = await this.placeDetails(who, input.placeId, input.sessionToken, OWNER_PLACES_LIMITS);
+      return { key: `place:${place.placeId}`, latitude: place.latitude, longitude: place.longitude, name, link: place.mapsLink };
+    }
+    const raw = typeof input.mapsLink === 'string' ? input.mapsLink.trim() : '';
+    const url = raw ? parseMapsUrl(withScheme(raw)) : null;
+    if (!url || !isShortMapsUrl(url)) return null;
+    this.claim(who, this.perAgent, OWNER_PLACES_LIMITS.detailsPerMinute, OWNER_PLACES_LIMITS.detailsPerDay);
+    const { pin, last } = await this.follow(url).catch(() => ({ pin: null, last: null }));
+    const feature = last ? decodeURIComponent(last.pathname + last.search).match(/!1s(0x[0-9a-f]+:0x[0-9a-f]+)/i) ?? last.search.match(/[?&]ftid=(0x[0-9a-f]+:0x[0-9a-f]+)/i) : null;
+    if (!pin || !feature) return null;
+    return { key: `ftid:${feature[1]!.toLowerCase()}`, latitude: pin.latitude, longitude: pin.longitude, name: pin.placeName ?? (last ? placeNameOf(last) : null), link: url.toString() };
+  }
+
   /** The pin a Google Maps link points at, and its address. */
   private async fromLink(text: string): Promise<ResolvedMapsLink> {
     const url = parseMapsUrl(text);
@@ -373,13 +406,13 @@ export class MapsLinkService {
    * Autocomplete. Never blocks a registration: no key → `enabled: false`; a Google failure → no suggestions.
    * The typed text is never logged.
    */
-  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown, kind?: unknown): Promise<PlaceSuggestions> {
+  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown, kind?: unknown, limits: PlacesLimits = STAFF_PLACES_LIMITS): Promise<PlaceSuggestions> {
     if (kind !== undefined && kind !== null && kind !== 'business' && kind !== 'area') throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_KIND_INVALID', 'kind is business or area');
     const input = typeof text === 'string' ? text.trim() : '';
     if (input.length < 3 || input.length > 120) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_TEXT_INVALID', 'Type 3 to 120 characters');
     if (typeof sessionToken !== 'string' || !UUID.test(sessionToken)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_SESSION_INVALID', 'Send a session token (a UUID)');
     if (!this.googleKey()) return { enabled: false, suggestions: [] };
-    this.claim(staffId, this.perStaffAutocomplete, AUTOCOMPLETE_PER_MINUTE, AUTOCOMPLETE_PER_DAY);
+    this.claim(staffId, this.perStaffAutocomplete, limits.autocompletePerMinute, limits.autocompletePerDay);
     this.placesCap();
     const body = await this.google(GOOGLE_PLACES_AUTOCOMPLETE_URL, 'POST', null, JSON.stringify({
       input,
@@ -406,13 +439,13 @@ export class MapsLinkService {
   }
 
   /** The chosen suggestion's address and pin (Essentials fields only; the name comes from the suggestion). */
-  async placeDetails(staffId: string, placeId: unknown, sessionToken: unknown): Promise<PlaceChosen> {
+  async placeDetails(staffId: string, placeId: unknown, sessionToken: unknown, limits: PlacesLimits = STAFF_PLACES_LIMITS): Promise<PlaceChosen> {
     if (typeof placeId !== 'string' || !PLACE_ID.test(placeId)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_ID_INVALID', 'Send a place id');
     if (typeof sessionToken !== 'string' || !UUID.test(sessionToken)) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_SESSION_INVALID', 'Send a session token (a UUID)');
     if (!this.googleKey()) throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'PLACES_OFF', 'The Google search is switched off. Type the address instead.');
     const cached = this.detailsCache.get(placeId);
     if (cached && this.now() - cached.at < DETAILS_CACHE_MS) return cached.value;
-    this.claim(staffId, this.perStaffDetails, DETAILS_PER_MINUTE, DETAILS_PER_DAY);
+    this.claim(staffId, this.perStaffDetails, limits.detailsPerMinute, limits.detailsPerDay);
     this.placesCap();
     const url = `${GOOGLE_PLACES_DETAILS_URL}${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}&languageCode=en&regionCode=IN`;
     const body = await this.google(url, 'GET', PLACE_DETAILS_FIELDS);
@@ -485,7 +518,7 @@ export class MapsLinkService {
   private async follow(start: URL): Promise<{ pin: MapsPin | null; last: URL | null }> {
     const key = start.toString();
     const cached = this.linkCache.get(key);
-    if (cached && this.now() - cached.at < CACHE_TTL_MS) return { pin: cached.value, last: null };
+    if (cached && this.now() - cached.at < CACHE_TTL_MS) return cached.value;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
@@ -496,8 +529,9 @@ export class MapsLinkService {
         current.port = '';
         const found = extractPin(current);
         if (found) {
-          this.remember(this.linkCache, key, found);
-          return { pin: found, last: current };
+          const value = { pin: found, last: new URL(current.toString()) };
+          this.remember(this.linkCache, key, value);
+          return value;
         }
         if (hop === MAX_REDIRECTS) break;
         const ips = await this.addresses(current.hostname);
