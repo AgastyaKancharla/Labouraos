@@ -2412,3 +2412,56 @@ Real jobs nearby.
   keyboard top 770, box payout-code at [105, 544, 615, 590]
   type payout-code "000000"
   tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+     [q1-fee|See my fee
+  office code {'phone': ''} -> {'code': '408201'}
+  type payout-code "408201"
+  tap payout-save "Save Save"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+     [q1-paid-4f92d23b-8f68-4191-b29b-ea357eeb69f5|Interview fee, 26 Dec 2026 · UPI · ref. ending 5572 · Tap for the receipt, ₹499
+      |Interview fee
+      |26 Dec 2026 · UPI · ref. ending 5572 · Tap for the receipt
+      |₹499
+      |Where a refund is sent
+      |UPI · r***@okaxis
+      |From Laboura's records
+      |Saved: r***@okaxis. For your safety, new details are used 48 hours after you change them.
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+OK refund place
+
+### answers
+  office later {'phone': '9000000021'} -> {'moved': 1}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
