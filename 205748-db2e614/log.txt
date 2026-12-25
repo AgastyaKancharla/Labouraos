@@ -592,3 +592,48 @@ Real jobs nearby.
       |For a home, a new shop, or if you want us to call you instead.
   tap ^While using the app "While using the app"
   tap shop-photo-take "Take photo Take photo"
+  -- shop-photo-camera
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      shop-why|Your phone did not give its location. Switch location on and allow it for Laboura, stand at your shop and take
+     [shop-settings|Open phone settings
+      |Open phone settings
+      |Hold the phone steady so the name or the licence can be read.
+     [shop-photo-take|Take photo
+      |Take photo
+OK the phone does not give the place
+
+### a shop too far away
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000051"
+  tap s2-next "Continue Continue"
