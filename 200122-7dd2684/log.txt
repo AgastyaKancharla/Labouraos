@@ -37,3 +37,5 @@ Mem:           15983        5032        5754          84        5625       10950
  20:01:36 up 22 min,  0 users,  load average: 1.94, 2.42, 1.74
 phone up again: device
 
+stopped: newer steps
+exit 143
