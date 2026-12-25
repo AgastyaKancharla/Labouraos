@@ -87,3 +87,18 @@ restarting adbd as root
 * daemon not running; starting now at tcp:5037
 * daemon started successfully
 
+  -- com.android.systemui
+     [scrim_behind|
+     [|Internet, AndroidWifi
+     [|Bluetooth, On
+     [|Flashlight, Off
+     [|Do Not Disturb, Off
+     [header_label|Silent
+     [alternate_expand_target|
+     [expand_button|Expand
+     [manage_text|Manage
+     [clock|8:13 
+BAD 12414864 swiftshader_indirect after 0 not on the screen: 's1-lang-English', screen com.android.systemui
+12325540 Pkg.Revision=35.1.21
+
+####  12325540 swiftshader_indirect
