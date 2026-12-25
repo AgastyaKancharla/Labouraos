@@ -761,9 +761,9 @@ export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?
   );
 }
 
-/** `.seg`: two to four choices in one bar. `onDark` = inside a header. Four choices with a long word (Kannada) stand two in a row, so that no word breaks on a small phone. */
+/** `.seg`: two to four choices in one bar. `onDark` = inside a header. Four choices with a long word ("Changes", and Kannada) stand two in a row, so that no word breaks on a small phone. */
 export function Seg({ options, value, onChange, onDark }: { options: readonly string[]; value: string; onChange: (next: string) => void; onDark?: boolean }) {
-  const twoRows = options.length === 4 && options.some((option) => t2(option).split(' ').some((word) => word.length > 8));
+  const twoRows = options.length === 4 && options.some((option) => t2(option).split(' ').some((word) => word.length > 6));
   return (
     <View style={[styles.seg, twoRows ? { flexWrap: 'wrap' } : null, onDark ? { backgroundColor: 'rgba(255,255,255,0.18)' } : null]}>
       {options.map((option) => {

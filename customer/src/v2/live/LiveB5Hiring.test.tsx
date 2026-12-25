@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { networkError } from '@/api/errors';
+import type { Match } from '@/api/meetings';
 import type { BusinessInterview } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile } from '@/test/fixtures';
+import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer } from '@/test/v3bFixtures';
 import B5Hiring from '../screens/B5Hiring';
@@ -72,6 +74,19 @@ describe('connected Hiring (LiveB5Hiring)', () => {
     expect(await screen.findByTestId('b5-result-call')).toHaveTextContent('Tell Laboura how the interview went. Ask for a call, and our team will note your answer.');
     await fireEvent.press(screen.getByTestId('b5-call'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-biz', topic: 'interview', when: 'now', from: null, to: null, note: null }));
+  });
+
+  it('paid interviews on: what waits for the business stands above the numbers, and a due answer is asked once', async () => {
+    const config = async () => ({ ...(await configWith(true)()), appInterviews: true });
+    const due: Match = {
+      key: 'ref-1', vacancyId: 'v-1', job: { trade: 'Cook', roleTitle: null, area: null, salaryMinPaise: 1_500_000, salaryMaxPaise: null, salaryPeriod: 'monthly' }, person: { ref: 'ref-1', name: 'Deepa' }, place: null,
+      meeting: { id: 'm-1', state: 'answer_due', timesOffered: [], timeChosen: null, payBy: null, startsAt: '2026-12-25T05:30:00.000Z', needs: { payment: false, idCheck: false, idWithTeam: false } },
+    };
+    await show(fakeApi({ config, matches: async () => [due], shopCheck: async () => null as never, hiring: async () => hiringAnswer(), home: async () => approved([interview({ state: 'result_due' })]) }));
+    expect(await screen.findByTestId('match-ref-1')).toHaveTextContent(/Did you select this person/);
+    expect(screen.queryByTestId('b5-result-call')).toBeNull();
+    const page = JSON.stringify(screen.toJSON());
+    expect(page.indexOf('match-ref-1')).toBeLessThan(page.indexOf('b5-numbers'));
   });
 
   it('empty: no vacancies and no interviews', async () => {

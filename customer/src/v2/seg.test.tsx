@@ -13,5 +13,7 @@ describe('a bar of four choices', () => {
     expect(basis('Day')).not.toBe('46%');
     await rerender(<Seg options={['Day', 'Night', 'ಬದಲಾಗುತ್ತದೆ', 'Any shift']} value="Day" onChange={() => undefined} />);
     expect(basis('Day')).toBe('46%');
+    await rerender(<Seg options={['Day', 'Night', 'Changes', 'Any shift']} value="Day" onChange={() => undefined} />);
+    expect(basis('Day')).toBe('46%');
   });
 });

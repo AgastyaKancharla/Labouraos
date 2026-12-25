@@ -8,7 +8,8 @@ import { formatDateKey } from '../i18n/format';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import { Matches } from './matchParts';
+import { Matches, interviewTold, useMatches } from './matchParts';
+import { useShopCheck } from './shopParts';
 import { useMeetingsOn } from './payParts';
 import { FirstHireNote, NotOpenYet, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
 
@@ -46,6 +47,9 @@ export default function LiveB5Hiring() {
   const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: !!profileId });
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
 
+  // The shop is shown on this page: when that step is done the page opens at its top, where the next step stands.
+  const { data: shop } = useShopCheck(profileId);
+  const told = interviewTold(useMatches(profileId).matches);
   const data = hiring.data;
   const biz = home.data?.kind === 'business' ? home.data : null;
   const interviews = biz?.interviews ?? [];
@@ -58,19 +62,20 @@ export default function LiveB5Hiring() {
   const resultDue = interviews.some((iv) => iv.state === 'result_due');
 
   return (
-    <Screen testID="b5-hiring" header={<Header kicker="Business" title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
+    <Screen testID="b5-hiring" page={shop?.state ?? ''} header={<Header kicker="Business" title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void hiring.refetch())} /> : null}
       {!failed && !data ? <LoadingBody /> : null}
       {!failed && data ? (
         <>
+          {/* What waits for the business comes first: on a small phone the numbers would hide it. */}
+          {meetings ? <NotOpenYet home={biz} testID="b5-draft" /> : null}
+          <Matches side="business" profile={mine.profile} now={now} />
+          <FirstHireNote profileId={profileId} testID="b5-first-hire" />
           <Card gap={0} testID="b5-numbers">
             <DL k="Vacancies open now" v={String(openNow)} />
             <DL k="Interviews today" v={String(data.interviewsToday)} />
             <DL k="Staff under guarantee" v={String(data.staffUnderGuarantee)} last />
           </Card>
-          {meetings ? <NotOpenYet home={biz} testID="b5-draft" /> : null}
-          <Matches side="business" profile={mine.profile} now={now} />
-          <FirstHireNote profileId={profileId} testID="b5-first-hire" />
 
           <Sec title="Your vacancies" />
           {rows.length === 0 ? (
@@ -127,7 +132,7 @@ export default function LiveB5Hiring() {
               })}
             </List>
           ) : null}
-          {resultDue ? (
+          {resultDue && !told ? (
             <Col gap={8}>
               <Txt v="tiny" muted testID="b5-result-call">
                 Tell Laboura how the interview went. Ask for a call, and our team will note your answer.
