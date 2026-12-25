@@ -115,9 +115,9 @@ The app reads these lines from `src/v2/i18n/lines/review.ts`. Change a line ther
 | 101 | Laboura has your partner terms, photo, ID check and payout details. | Laboura के पास आपकी पार्टनर शर्तें, फोटो, ID जांच और पैसे पाने की जानकारी है। | ನಿಮ್ಮ ಪಾರ್ಟ್ನರ್ ನಿಯಮಗಳು, ಫೋಟೋ, ID ಪರಿಶೀಲನೆ ಮತ್ತು ಹಣ ಪಡೆಯುವ ವಿವರ Laboura ಬಳಿ ಇವೆ. |
 | 102 | Laboura needs all four before it can pay you. You can still share your code and link. | आपको पैसे देने से पहले Laboura को ये चारों चाहिए। आप अपना कोड और लिंक तब भी शेयर कर सकते हैं। | ನಿಮಗೆ ಹಣ ಪಾವತಿಸುವ ಮೊದಲು Laboura ಗೆ ಈ ನಾಲ್ಕೂ ಬೇಕು. ನಿಮ್ಮ ಕೋಡ್ ಮತ್ತು ಲಿಂಕ್ ಅನ್ನು ಈಗಲೂ ಹಂಚಿಕೊಳ್ಳಬಹುದು. |
 | 103 | Free to join and look around | जुड़ना और देखना मुफ्त है | ಸೇರುವುದು ಮತ್ತು ನೋಡುವುದು ಉಚಿತ |
-| 104 | You pay once, only when you want to meet a business or a worker. | आप एक ही बार पैसे देते हैं, तभी जब आप किसी बिज़नेस या कामगार से मिलना चाहें। | ನೀವು ಒಂದೇ ಬಾರಿ ಪಾವತಿಸುತ್ತೀರಿ, ಬಿಸಿನೆಸ್ ಅಥವಾ ಕೆಲಸಗಾರರನ್ನು ಭೇಟಿಯಾಗಲು ಬಯಸಿದಾಗ ಮಾತ್ರ. |
-| 105 | Everyone is checked | सबकी जांच होती है | ಎಲ್ಲರ ಪರಿಶೀಲನೆ |
-| 106 | Government ID and live selfie. Shops are checked too. | सरकारी ID और लाइव सेल्फी। दुकानों की भी जांच होती है। | ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. |
+| 104 | You pay only when an interview is ready for you. | आप तभी पैसे देते हैं जब आपका इंटरव्यू तैयार हो। | ನಿಮ್ಮ ಸಂದರ್ಶನ ಸಿದ್ಧವಾದಾಗ ಮಾತ್ರ ನೀವು ಹಣ ಕೊಡುತ್ತೀರಿ. |
+| 105 | Checked before an interview | इंटरव्यू से पहले जांच | ಸಂದರ್ಶನಕ್ಕೆ ಮೊದಲು ಪರಿಶೀಲನೆ |
+| 106 | Workers show a government ID and a live selfie. Shops are checked too. | कामगार सरकारी ID और लाइव सेल्फी दिखाते हैं। दुकानों की भी जांच होती है। | ಕೆಲಸಗಾರರು ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ ತೋರಿಸುತ್ತಾರೆ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ. |
 | 107 | Never pay anyone outside the app | ऐप के बाहर किसी को कभी पैसे न दें | ಆ್ಯಪ್ ಹೊರಗೆ ಯಾರಿಗೂ ಎಂದೂ ಹಣ ಕೊಡಬೇಡಿ |
 | 108 | Anyone who asks is not from Laboura. | जो भी मांगे, वह Laboura से नहीं है। | ಕೇಳುವವರು ಯಾರೇ ಆದರೂ Laboura ದವರಲ್ಲ. |
 | 109 | Laboura may call or WhatsApp me to help me finish registering. | रजिस्ट्रेशन पूरा करने में मदद के लिए Laboura मुझे कॉल या WhatsApp कर सकता है। | ನೋಂದಣಿ ಮುಗಿಸಲು ಸಹಾಯ ಮಾಡಲು Laboura ನನಗೆ ಕರೆ ಅಥವಾ WhatsApp ಮಾಡಬಹುದು. |
