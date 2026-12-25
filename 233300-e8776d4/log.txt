@@ -3215,3 +3215,111 @@ Real jobs nearby.
      [|Me
       |Me
   tap Interviews "Interviews"
+  tap ^match-.*-change$ "Change the time Change the time"
+  -- j6-interview-body-content
+     [|Back
+      |Laboura
+      |Interview
+      |Green Leaf Cafe
+      |Sun 27 Dec
+      |10:30 AM
+      |Starts in 29 hours
+      |Walk-in
+      |Green Leaf Cafe
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 – ₹18,000 a month
+      |Area
+      |Jayanagar
+      |Address
+      |12 Test Street, Jayanagar, 560041
+     [j6-directions|Directions
+      |Directions
+     [j6-change|Cannot go? Ask to change the time
+      |Cannot go? Ask to change the time
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [j6-problem|I have a problem
+      |I have a problem
+     [j6-help|Talk to Laboura
+      |Talk to Laboura
+  tap j6-change "Cannot go? Ask to change the time Cannot go? Ask t"
+  -- j6-interview-body-content
+     [|Back
+      |Laboura
+      |Interview
+      |Green Leaf Cafe
+      |Sun 27 Dec
+      |10:30 AM
+      |Starts in 29 hours
+      |Walk-in
+      |Green Leaf Cafe
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 – ₹18,000 a month
+      |Area
+      |Jayanagar
+      |Address
+      |12 Test Street, Jayanagar, 560041
+     [j6-directions|Directions
+      |Directions
+      |Ask to change the time
+      |Our team will call you to fix a new time. Your time stays the same until then.
+      |Tell us more (you can leave this empty)
+     [j6-change-words|Tell us more (you can leave this empty)
+  -- j6-interview-body-content
+     [|Back
+      |Laboura
+      |Interview
+      |Green Leaf Cafe
+      |Sun 27 Dec
+      |10:30 AM
+      |Starts in 29 hours
+      |Walk-in
+      |Green Leaf Cafe
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 – ₹18,000 a month
+      |Area
+      |Jayanagar
+      |Address
+      |12 Test Street, Jayanagar, 560041
+     [j6-directions|Directions
+      |Directions
+      |Ask to change the time
+      |Our team will call you to fix a new time. Your time stays the same until then.
+      |Tell us more (you can leave this empty)
+     [j6-change-words|Tell us more (you can leave this empty)
+  tap j6-change-send "Send request Send request"
+  -- j6-interview-body-content
+     [|Back
+      |Laboura
+      |Interview
+      |Green Leaf Cafe
+      |Sun 27 Dec
+      |10:30 AM
+      |Starts in 29 hours
+      |Walk-in
+      |Green Leaf Cafe
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 – ₹18,000 a month
+      |Area
+      |Jayanagar
+      |Address
+      |12 Test Street, Jayanagar, 560041
+     [j6-directions|Directions
+      |Directions
+      |You asked to change the time. Our team will call you. Your time stays the same until then.
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [j6-problem|I have a problem
+      |I have a problem
+     [j6-help|Talk to Laboura
+      |Talk to Laboura
+OK asking for another time
+
+### the answers differ
+  office later {'phone': '9000000091'} -> {'moved': 1}
