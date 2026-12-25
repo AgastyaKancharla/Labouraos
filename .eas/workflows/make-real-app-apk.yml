@@ -10,10 +10,6 @@ name: Make the real app as an APK
 on:
   workflow_dispatch: {}
 
-defaults:
-  run:
-    working_directory: ./customer
-
 jobs:
   real_app_apk:
     name: Laboura, the real app (APK)

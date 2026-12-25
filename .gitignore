@@ -1,33 +1,15 @@
-# Compiled output
-dist/
-build/
-*.tsbuildinfo
-
-# Node dependencies
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Environment variables
-.env
-.env.local
-.env.*.local
-
-# Test and coverage
+dist/
+.expo/
+expo-env.d.ts
 coverage/
-.nyc_output/
-
-# OS and Editor
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Scratch / temp
-/scratch
-/backups
-*.sql.gz
-*.sql.gz.sha256
+*.log
+web-build/
+ios/
+android/
+# EAS / Google files the owner downloads: never commit them
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+credentials.json

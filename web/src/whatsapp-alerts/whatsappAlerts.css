@@ -1,6 +1,0 @@
-.wa-alerts-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 12px; }
-.wa-alerts-bar__note { display: flex; flex: 1 1 320px; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; background: #fff7e0; border: 1px solid #f0d58a; color: #5a4300; font-size: 14px; }
-.wa-alerts-bar__x { margin-left: auto; background: none; border: 0; font-size: 18px; line-height: 1; cursor: pointer; color: inherit; }
-.wa-alerts-bar__sound { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 14px; cursor: pointer; }
-.wa-alert-toast { display: inline-flex; align-items: center; gap: 12px; }
-.wa-alert-toast__open { background: #fff; color: #0b2a5b; border: 0; border-radius: 6px; padding: 2px 10px; font-weight: 600; cursor: pointer; }

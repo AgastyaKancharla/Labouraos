@@ -1,3 +1,0 @@
-/* Agent scorecards (owner, 21 Dec 2026). */
-.sc-link { background: none; border: 0; padding: 0; color: var(--royal, #1f4fd1); cursor: pointer; font: inherit; text-align: left; }
-.sc-link:hover { text-decoration: underline; }
