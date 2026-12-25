@@ -2028,3 +2028,36 @@ Real jobs nearby.
      [reg-pay-agree|I have read and agree to these terms (off)
       |✓
       |I have read and agree to these terms
+  tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr|Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr-send|Send reference number (off)
+      |Send reference number
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [|Back to home
+      |Back to home
+  keyboard top 770, box reg-paid-utr at [40, 478, 680, 590]
+  type reg-paid-utr "431212008878"
+  tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Paid — confirming.
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+      |Thank you. We'll match it when the money reaches our bank.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [|Back to home
+      |Back to home
+  office money {'phone': '9000000011'} -> {'done': [{'id': 'b8452b7d-be53-439a-ad9e-f928174855de', 'amount': 49900}]}
