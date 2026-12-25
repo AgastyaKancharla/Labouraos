@@ -549,3 +549,9 @@ OK business sign-up
   * q6-vacancy-body-content / q6-close-yes "Yes, close this vacancy Yes, close this vacancy": changed the page
   * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
   * b5-hiring-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
+  * b2-home-body-content / b2-hiring "Hiring, Your vacancies, the people shown and interviews Hiri": went to b5-hiring-body-content
+  * b5-hiring-body-content / People "People People": went to b3-people-live-body
+  * b3-people-live-body / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-staff "Your staff, People you hired through Laboura Your staff Peop": went to b6-staff-body
+  * b2-home-body-content / b2-setup "Set up and vacancies, Your vacancies, your shop and the agre": went to b8-setup-body-content
