@@ -282,7 +282,8 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(await screen.findByText('One interview: ₹499')).toBeTruthy();
     expect(screen.getByText("With replacement: 15% of one month's salary")).toBeTruthy();
     expect(screen.getByText('For one person and one interview, with no replacement. The next person is a new payment.')).toBeTruthy();
-    expect(screen.queryByText(/paid when you select/)).toBeNull();
+    // The rows on top only: the full text under them comes from the server.
+    expect(screen.queryByText('Our fee')).toBeNull();
     expect(screen.queryByText('Your first hire')).toBeNull();
   });
 
