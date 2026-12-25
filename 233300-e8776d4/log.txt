@@ -3486,3 +3486,65 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000081"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [j2-match-go|Give your answer
+      |Give your answer
+      |Jobs for you
+      |No job suits you right now
+      |New jobs that suit your work, pay and area will show here.
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  tap ^match-.*-selected$ "Selected Selected"
+  tap ^match-.*-send$ "Send my answer Send my answer"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Our team is checking
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |The two answers are not the same, so our team calls both sides.
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
