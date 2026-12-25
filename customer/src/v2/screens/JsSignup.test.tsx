@@ -59,14 +59,6 @@ describe('v2 job seeker sign-up and ID check', () => {
     expect(screen.getByText('Add "pat" as my work')).toBeTruthy();
   });
 
-  it('sign-up: I am new sets the experience to none', async () => {
-    searchParams.current = { step: '2' };
-    await render(<J1Register />);
-    expect(screen.getByText('How many years have you worked as a cook?')).toBeTruthy();
-    await fireEvent.press(screen.getByText('I am new'));
-    expect(screen.getByText('no experience yet')).toBeTruthy();
-  });
-
   it('sign-up: a Bengaluru person sees jobs near home and in the other places', async () => {
     searchParams.current = { step: '4' };
     await render(<J1Register />);
@@ -90,6 +82,7 @@ describe('v2 job seeker sign-up and ID check', () => {
   it('sign-up: new and under a year are one choice, and years stay whole numbers', async () => {
     searchParams.current = { step: '2' };
     await render(<J1Register />);
+    expect(screen.getByText('How many years have you worked as a cook?')).toBeTruthy();
     expect(screen.queryByText('Less than 1 year')).toBeNull();
     await fireEvent.press(screen.getByText('I am new, or less than 1 year'));
     expect(screen.getByText('New')).toBeTruthy();
