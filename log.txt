@@ -1,14 +1,14 @@
-Test Suites: 1 failed, 114 passed, 115 total
-Tests:       1 failed, 1338 passed, 1339 total
+Test Suites: 115 passed, 115 total
+Tests:       1339 passed, 1339 total
 Snapshots:   0 total
-Time:        35.466 s
+Time:        34.546 s, estimated 35 s
 Ran all test suites.
-PASS src/modules/customer-app/customer-reuse.spec.ts
-PASS src/modules/finance/payroll-window.unit.spec.ts
 
-Test Suites: 85 passed, 85 total
-Tests:       1117 passed, 1117 total
+
+
+Test Suites: 1 failed, 146 passed, 147 total
+Tests:       1 failed, 1629 passed, 1630 total
 Snapshots:   0 total
-Time:        97.4 s
-Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview/i.
-exit 0 for 5e5fe10
+Time:        169.188 s
+Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker/i.
+exit 0 for e9fe101
