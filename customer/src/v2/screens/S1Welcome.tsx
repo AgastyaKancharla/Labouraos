@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
+import { FILM_WORDS, filmLang } from '../data/howItWorks';
+import { FitScroll } from '../fit';
+import { HowItWorks } from '../HowItWorks';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic, soon } from '../ui';
+import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
 
 /** The languages of the first screen: its own name, then the English name. */
 const LANGS: readonly { n: string; en: string }[] = [
@@ -38,10 +41,13 @@ export default function S1Welcome() {
   const { set } = useV2();
   const [lang, setLang] = useState('हिन्दी');
   const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' ? 'welcome' : 'lang');
+  const [film, setFilm] = useState(false);
+  /** The film plays in English, Hindi or Kannada; any other language picked gets the English one for now. */
+  const filmIn = filmLang(lang);
 
   return (
     <View style={styles.app} testID="s1-welcome">
-      <ScrollView style={styles.fill} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />
           <Text style={styles.brand}>Laboura</Text>
@@ -100,12 +106,12 @@ export default function S1Welcome() {
               {'Verified workers.\nReal jobs nearby.'}
             </Text>
             <Text style={styles.leadBig}>For businesses that need staff, and for people who want work.</Text>
-            <Pressable onPress={soon} accessibilityRole="button" testID="s1-video" style={styles.video}>
+            <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
               </View>
               <Text style={styles.videoT}>How Laboura works · 30 sec</Text>
-              <Text style={styles.videoS}>{`In ${lang}`}</Text>
+              <Text style={styles.videoS}>{`In ${FILM_WORDS[filmIn].name}`}</Text>
             </Pressable>
             <Col gap={8} style={styles.promises}>
               {PROMISES.map((pr) => (
@@ -143,7 +149,8 @@ export default function S1Welcome() {
             </Pressable>
           </>
         )}
-      </ScrollView>
+      </FitScroll>
+      <HowItWorks visible={film} lang={filmIn} onClose={() => setFilm(false)} />
     </View>
   );
 }
@@ -151,7 +158,7 @@ export default function S1Welcome() {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: C.blueDark },
   fill: { flex: 1 },
-  page: { flexGrow: 1, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 26 },
+  page: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 26 },
   brand: { fontFamily: fonts.display800, fontSize: 30, color: C.white },
   stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
   spacer: { flex: 1, minHeight: 18 },

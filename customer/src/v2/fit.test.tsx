@@ -1,0 +1,88 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, Text } from 'react-native';
+import { FitScroll, MIN_FIT, fitScale } from './fit';
+
+const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+
+/** The shrink now applied to the content (1 when none). */
+function shrinkOf(testID: string): number {
+  const style = StyleSheet.flatten(screen.getByTestId(`${testID}-content`).props.style) as { transform?: { scale?: number }[] } | undefined;
+  return style?.transform?.[0]?.scale ?? 1;
+}
+
+describe('fitScale: a screen a little taller than the phone shrinks to fit', () => {
+  it('leaves a screen that already fits', () => {
+    expect(fitScale(600, 700)).toBe(1);
+    expect(fitScale(700, 700)).toBe(1);
+    expect(fitScale(700.8, 700)).toBe(1);
+  });
+
+  it('shrinks a screen that is a little too tall, and the result fits', () => {
+    const scale = fitScale(760, 700);
+    expect(scale).toBeLessThan(1);
+    expect(scale).toBeGreaterThanOrEqual(MIN_FIT);
+    expect(760 * scale).toBeLessThanOrEqual(700);
+  });
+
+  it('keeps the scroll of a screen that is much longer than the phone', () => {
+    expect(fitScale(700 / MIN_FIT + 20, 700)).toBe(1);
+    expect(fitScale(2400, 700)).toBe(1);
+  });
+
+  it('does nothing before the sizes are known', () => {
+    expect(fitScale(0, 700)).toBe(1);
+    expect(fitScale(700, 0)).toBe(1);
+  });
+});
+
+describe('FitScroll', () => {
+  it('shrinks the content once it knows the phone is a little short, and gives the scroll nothing extra', async () => {
+    await render(
+      <FitScroll testID="fit">
+        <Text>Last small line</Text>
+      </FitScroll>,
+    );
+    expect(shrinkOf('fit')).toBe(1);
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
+    await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 760));
+    const scale = shrinkOf('fit');
+    expect(scale).toBe(fitScale(760, 700));
+    expect(scale).toBeLessThan(1);
+    expect(screen.getByText('Last small line')).toBeTruthy();
+  });
+
+  it('leaves a long screen alone', async () => {
+    await render(
+      <FitScroll testID="fit">
+        <Text>A long list</Text>
+      </FitScroll>,
+    );
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
+    await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 1900));
+    expect(shrinkOf('fit')).toBe(1);
+  });
+
+  it('does not jump when the keyboard makes the room shorter', async () => {
+    await render(
+      <FitScroll testID="fit">
+        <Text>A form</Text>
+      </FitScroll>,
+    );
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
+    await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 680));
+    expect(shrinkOf('fit')).toBe(1);
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 400));
+    expect(shrinkOf('fit')).toBe(1);
+  });
+
+  it('with grow, the content is at least as tall as the phone', async () => {
+    await render(
+      <FitScroll testID="fit" grow>
+        <Text>Short page</Text>
+      </FitScroll>,
+    );
+    await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
+    const style = StyleSheet.flatten(screen.getByTestId('fit-content').props.style) as { minHeight?: number };
+    expect(style.minHeight).toBe(700);
+  });
+});

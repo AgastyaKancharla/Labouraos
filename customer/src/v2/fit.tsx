@@ -1,0 +1,67 @@
+/**
+ * A screen that is only a little taller than the phone shrinks to fit, so nobody has to scroll for one last line
+ * (owner, 25 Dec 2026: "in some screens there is a small scroll down, just a small text"). A screen that is much
+ * longer than the phone keeps its scroll.
+ */
+import { useCallback, useState, type ReactNode } from 'react';
+import { ScrollView, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+
+/** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
+export const MIN_FIT = 0.86;
+
+/** How much to shrink content of this height so it fits a phone of that height: 1 means "leave it as it is". */
+export function fitScale(content: number, view: number): number {
+  if (!(content > 0) || !(view > 0)) return 1;
+  if (content <= view + 1) return 1;
+  const scale = Math.floor((view / content) * 1000) / 1000;
+  return scale >= MIN_FIT ? scale : 1;
+}
+
+interface FitScrollProps {
+  style?: StyleProp<ViewStyle>;
+  /** The padding and gaps of the content (what a ScrollView takes as `contentContainerStyle`). */
+  contentStyle?: StyleProp<ViewStyle>;
+  /** The content is at least as tall as the phone, so a `flex: 1` spacer inside it pushes the last buttons down. */
+  grow?: boolean;
+  testID?: string;
+  children?: ReactNode;
+}
+
+/**
+ * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
+ * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
+ */
+export function FitScroll({ style, contentStyle, grow, testID, children }: FitScrollProps) {
+  const [view, setView] = useState({ w: 0, h: 0 });
+  const [content, setContent] = useState(0);
+
+  const onView = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    // The tallest room seen counts: when the keyboard opens the room gets shorter, and the screen must not jump.
+    setView((v) => (Math.abs(v.w - width) > 1 ? { w: width, h: height } : height > v.h ? { w: v.w, h: height } : v));
+  }, []);
+  const onContent = useCallback((e: LayoutChangeEvent) => {
+    const height = Math.round(e.nativeEvent.layout.height);
+    setContent((c) => (c === height ? c : height));
+  }, []);
+
+  const scale = fitScale(content, view.h);
+  const shrunk = scale < 1;
+  return (
+    <ScrollView style={style} onLayout={onView} keyboardShouldPersistTaps="handled" testID={testID}>
+      <View style={shrunk ? { height: Math.floor(content * scale), overflow: 'hidden' } : null}>
+        <View
+          onLayout={onContent}
+          testID={testID ? `${testID}-content` : undefined}
+          style={[
+            contentStyle,
+            grow && view.h > 0 ? { minHeight: view.h } : null,
+            shrunk ? { transform: [{ scale }], transformOrigin: ['50%', '0%', 0] } : null,
+          ]}
+        >
+          {children}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}

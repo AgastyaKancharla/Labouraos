@@ -25,6 +25,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
+import { FitScroll } from './fit';
 import { useNav, type V2Params, type V2Route } from './nav';
 
 const logoMark = require('../../assets/logo-mark.png');
@@ -354,16 +355,19 @@ interface ScreenProps {
   children?: ReactNode;
 }
 
-/** `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. */
+/**
+ * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
+ * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
+ */
 export function Screen({ header, footer, tabs, sheet, bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
       {header}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: pad }]} keyboardShouldPersistTaps="handled">
+      <FitScroll style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
         {children}
-      </ScrollView>
+      </FitScroll>
       {footer ? <View style={[styles.cta, { paddingBottom: 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}
       {tabs}
       {sheet}

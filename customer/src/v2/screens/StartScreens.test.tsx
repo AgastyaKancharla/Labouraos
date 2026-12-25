@@ -74,12 +74,32 @@ describe('v2 start screens', () => {
     expect(screen.getByText('Choose your language')).toBeTruthy();
   });
 
-  it('welcome: the video box says it is not in this sample yet', async () => {
+  it('welcome: the play button opens the film "How Laboura works", and Close shuts it', async () => {
     searchParams.current = { step: 'welcome' };
     await render(<S1Welcome />);
+    expect(screen.queryByTestId('film')).toBeNull();
     await fireEvent.press(screen.getByTestId('s1-video'));
-    expect(notice).toHaveBeenCalledTimes(1);
-    expect(notice.mock.calls[0][0]).toBe('Not in this sample yet');
+    expect(notice).not.toHaveBeenCalled();
+    expect(screen.getByTestId('film')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('film-close'));
+    expect(screen.queryByTestId('film')).toBeNull();
+  });
+
+  it('welcome: the film plays in the language picked, and in English for a language it does not have yet', async () => {
+    await render(<S1Welcome />);
+    await fireEvent.press(screen.getByTestId('s1-lang-Kannada'));
+    await fireEvent.press(screen.getByTestId('s1-continue'));
+    expect(screen.getByText('In ಕನ್ನಡ')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('s1-video'));
+    expect(screen.getByText('Laboura ಏನು ಮಾಡುತ್ತದೆ')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('film-close'));
+
+    await fireEvent.press(screen.getByTestId('s1-change-lang'));
+    await fireEvent.press(screen.getByTestId('s1-lang-Tamil'));
+    await fireEvent.press(screen.getByTestId('s1-continue'));
+    expect(screen.getByText('In English')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('s1-video'));
+    expect(screen.getByText('What Laboura does')).toBeTruthy();
   });
 
   // ------------------------------------------------------------ S2Login
