@@ -2210,3 +2210,37 @@ Real jobs nearby.
      [|Me
       |Me
   tap ^match-.*-time- "Sun 27 Dec, 10:30 AM Sun 27 Dec, 10:30 AM"
+  -- match-90bea03a-2915-4843-ba34-3ecc63236c50
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Almost there
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      match-90bea03a-2915-4843-ba34-3ecc63236c50-chosen|You picked Sun 27 Dec, 10:30 AM.
+      |Next: your ID check. It comes before the fee, so you never pay before it is done.
+     [match-90bea03a-2915-4843-ba34-3ecc63236c50-id|Do my ID check
+      |Do my ID check
+     [match-90bea03a-2915-4843-ba34-3ecc63236c50-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK the job seeker accepts
+
+### another ID, checked by the team
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
