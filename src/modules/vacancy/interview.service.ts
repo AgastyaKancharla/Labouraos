@@ -51,6 +51,7 @@ import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
 import { PayGateService } from '../pay-gates/pay-gate.service';
 import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
 import { formatClock12IST, formatDateTime12IST } from '../../common/time/clock12';
+import { APP_INTERVIEW_SOURCE } from './app-interview';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 /** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
@@ -582,7 +583,7 @@ export class InterviewService {
           slotEndsAt: slot.endsAt,
           proposedByStaffId: staffId,
           proposedAt: input.now,
-          suitabilitySnapshot: { source: 'laboura_app', trade: { vacancy: vacancy.tradeSkill }, slot: { id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), passed: true } },
+          suitabilitySnapshot: { source: APP_INTERVIEW_SOURCE, trade: { vacancy: vacancy.tradeSkill }, slot: { id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), passed: true } },
           status: 'confirmed',
           offerSentAt: input.now,
           replyDueAt: input.startsAt,

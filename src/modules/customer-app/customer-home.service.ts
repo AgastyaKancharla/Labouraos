@@ -21,6 +21,7 @@ import { loadStandingWithdrawals, REFUND_ENDING_CONSENT_PURPOSES } from '../cons
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, type CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { candidateAge, interviewResultOpensAt } from '../vacancy/interview-result-window';
 import { financialYear } from '../finance/finance-rules';
+import { businessDetailsShown } from '../vacancy/app-interview';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A recorded interview result stays on the business Home card for 3 days. */
@@ -136,7 +137,7 @@ export class CustomerHomeService {
 
     // The business is named only once the interview is booked and its details
     // were sent (no-bypass rule); an offer waiting for a reply shows the time only.
-    const booked = Boolean(interview?.businessDetailsSentAt);
+    const booked = interview ? businessDetailsShown(interview) : false;
     const timeChangeAsked = interview
       ? await this.prisma.followUpTask.count({ where: { kind: TIME_CHANGE_TASK_KIND, relatedType: 'interview', relatedId: interview.id, subjectType: 'job_seeker', status: 'pending' } })
       : 0;
@@ -156,9 +157,9 @@ export class CustomerHomeService {
           replyBy: interview.status === 'offered' && !interview.needsNewTimeAt ? interview.replyDueAt : null,
           area: booked ? (interview.vacancy.locality ?? null) : null,
           businessName: booked ? interview.business.name : null,
-          address: booked ? interview.business.address : null,
-          latitude: booked ? interview.business.latitude : null,
-          longitude: booked ? interview.business.longitude : null,
+          address: booked ? (interview.vacancy.branch?.address ?? interview.business.address) : null,
+          latitude: booked ? (interview.vacancy.branch?.latitude ?? interview.business.latitude) : null,
+          longitude: booked ? (interview.vacancy.branch?.longitude ?? interview.business.longitude) : null,
         }
       : null;
 
@@ -498,10 +499,10 @@ export class CustomerHomeService {
    */
   private async jobSeekerHomeInterview(jobSeekerId: string, now: Date) {
     const select = {
-      id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
+      id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, suitabilitySnapshot: true, resultRecordedAt: true, needsNewTimeAt: true,
       interviewType: true,
       business: { select: { name: true, address: true, latitude: true, longitude: true } },
-      vacancy: { select: { locality: true, interviewType: true } },
+      vacancy: { select: { locality: true, interviewType: true, branch: { select: { address: true, latitude: true, longitude: true } } } },
     } as const;
     const upcoming = await this.prisma.interview.findFirst({
       where: { jobSeekerId, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },

@@ -68,6 +68,7 @@ import { isHouseholdBusiness } from './business-auto-check.service';
 import { quickOnboardingOn } from './quick-onboarding';
 import { proofFormatError } from './business-proofs';
 import { parseOtherLicences } from './other-licences';
+import { shopAddressFrom } from './shop-address';
 
 /**
  * The only columns PATCH /businesses/:id writes (security AC-1). Not here, on
@@ -640,7 +641,8 @@ export class BusinessService {
           code,
           name: isStoreReviewPhone(phone) ? storeReviewName(dto.name.trim()) : dto.name.trim(),
           storeReview: isStoreReviewPhone(phone),
-          address: dto.address?.trim() ?? null,
+          // The app's form asks for the parts only: the messages, the bill and the visit need them in one line.
+          address: dto.address?.trim() || (staff ? null : shopAddressFrom({ shopNumber: dto.shopNumber, street: dto.street, landmark: dto.landmark, locality, pincode: dto.pincode })),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
           phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),

@@ -354,6 +354,9 @@ describe('Laboura app: paid interviews (API and database)', () => {
     await app.get(AppMeetingService).sweep();
     expect((await prisma.appMeeting.findUniqueOrThrow({ where: { id: late.id } })).status).toBe('not_taken');
     expect(await prisma.appPosition.findUniqueOrThrow({ where: { id: position.id } })).toMatchObject({ status: 'open', peopleUsed: 0 });
+    // An interview that is over leaves the lists to look through, where it would still read "Both said yes".
+    const jobs = await http().get(`${API}/me/profiles/${people.seeker.profile}/suitable-jobs`).set('Authorization', people.seeker.bearer).expect(200);
+    expect(jobs.body.jobs.map((j: { id: string }) => j.id)).not.toContain(vacancyId);
   });
 
   it('staff give an interview fee back by hand: with a reason, once, never while an interview is open, and the position closes', async () => {

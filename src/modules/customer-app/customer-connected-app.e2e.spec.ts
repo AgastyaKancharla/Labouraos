@@ -374,7 +374,7 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
       ids.ownerProfile = made.body.profileId;
       ids.ownerCode = made.body.code;
       expect(await prisma.business.findUniqueOrThrow({ where: { code: ids.ownerCode } })).toMatchObject({
-        name: shop, businessType: 'bakery', employeeCountBand: '1-5', shopNumber: '12', street: '4th Main', openingTime: '09:00', closingTime: '21:00', phoneVerified: false,
+        name: shop, businessType: 'bakery', employeeCountBand: '1-5', shopNumber: '12', street: '4th Main', address: expect.stringMatching(/^12, 4th Main, /), openingTime: '09:00', closingTime: '21:00', phoneVerified: false,
       });
       const first = await home(owner, ids.ownerProfile);
       expect(first).toMatchObject({ kind: 'business', role: 'owner', nextAction: 'sign_agreement', paused: false, tracker: { agreement: false, approved: false }, drafts: [] });

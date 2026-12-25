@@ -21,6 +21,9 @@ export const PEOPLE_VIEWS_PER_HOUR = 60;
 const PEOPLE_VIEW_KIND = 'suitable_people_view';
 const PAGE_MAX = 1000;
 
+/** AppMeeting.status of an interview that is over without a hire. */
+const MEETING_OVER = ['not_taken', 'declined', 'cancelled', 'not_selected', 'no_show'];
+
 export type InterestState = 'none' | 'you' | 'other_side' | 'both';
 type Side = 'job_seeker' | 'business';
 type Said = { status: string; seekerSaidAt: Date | null; businessSaidAt: Date | null };
@@ -76,12 +79,14 @@ export class CustomerInterestService {
     const jobSeekerId = await this.ownJobSeeker(accountId, profileId);
     const rows = await this.prisma.matchInterest.findMany({
       where: { jobSeekerId },
-      select: { vacancyId: true, status: true, seekerSaidAt: true, businessSaidAt: true },
+      select: { id: true, vacancyId: true, status: true, seekerSaidAt: true, businessSaidAt: true },
     });
+    const freeMatching = await appInterviewsOn(this.switches);
+    const over = freeMatching ? await this.pairsOver({ jobSeekerId }) : new Set<string>();
     const list = await this.matching.appJobsForSeeker(jobSeekerId, {
       page,
-      freeMatching: await appInterviewsOn(this.switches),
-      hiddenVacancyIds: rows.filter((r) => r.status === 'closed').map((r) => r.vacancyId),
+      freeMatching,
+      hiddenVacancyIds: rows.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.vacancyId),
     });
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
     return {
@@ -130,11 +135,11 @@ export class CustomerInterestService {
     const page = pageOf(pageText);
     const vacancy = await this.ownVacancy(await this.scope.profile(accountId, profileId, 'business'), vacancyId);
     await this.claimPeopleView(accountId);
-    const closed = await this.prisma.matchInterest.findMany({
-      where: { vacancyId: vacancy.id, status: 'closed' },
-      select: { jobSeekerId: true },
-    });
-    const list = await this.matching.appPeopleForVacancy(vacancy.id, { page, freeMatching: await appInterviewsOn(this.switches), hiddenJobSeekerIds: closed.map((r) => r.jobSeekerId) });
+    const freeMatching = await appInterviewsOn(this.switches);
+    const over = freeMatching ? await this.pairsOver({ vacancyId: vacancy.id }) : new Set<string>();
+    const pairs = await this.prisma.matchInterest.findMany({ where: { vacancyId: vacancy.id }, select: { id: true, status: true, jobSeekerId: true } });
+    const hidden = pairs.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.jobSeekerId);
+    const list = await this.matching.appPeopleForVacancy(vacancy.id, { page, freeMatching, hiddenJobSeekerIds: hidden });
     const people = [];
     for (const person of list.people) {
       const row = await this.ensureRow(vacancy, person.jobSeekerId);
@@ -332,6 +337,16 @@ export class CustomerInterestService {
   }
 
   /** The pair's row, made on first use with its random ref (the ref never changes afterwards). */
+  /**
+   * The pairs whose interview is over (not taken, no, cancelled, not selected, did not come). They leave the lists to look
+   * through, where they would still read "Both said yes"; what happened stays under Interviews and Hiring.
+   */
+  private async pairsOver(where: { jobSeekerId: string } | { vacancyId: string }): Promise<Set<string>> {
+    const meetings = await this.prisma.appMeeting.findMany({ where, orderBy: { createdAt: 'asc' }, select: { matchInterestId: true, status: true } });
+    const last = new Map(meetings.map((m) => [m.matchInterestId, m.status]));
+    return new Set([...last].filter(([, status]) => MEETING_OVER.includes(status)).map(([id]) => id));
+  }
+
   private async ensureRow(vacancy: { id: string; businessId: string }, jobSeekerId: string) {
     const pair = { vacancyId_jobSeekerId: { vacancyId: vacancy.id, jobSeekerId } };
     const select = { id: true, ref: true, status: true, seekerSaidAt: true, businessSaidAt: true } as const;
