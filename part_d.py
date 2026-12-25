@@ -12,7 +12,7 @@ def partner():
     if n: press(n)
     else: type_('r1-area-search', 'Jayanagar'); tap(re.compile('^Jayanagar'))
     page('r1-area'); tap('r1-cta'); page('r1-last')
-    [press(n) for n in boxes()[:3]]; page('r1-ticked'); tap('r1-cta'); find('r1-done-name', wait=20); page('r1-in'); tap('r1-home'); page('r2-home')
+    ticks(3); page('r1-ticked'); tap('r1-cta'); find('r1-done-name', wait=20); page('r1-in'); tap('r1-home'); page('r2-home')
 def delete(phone, home, row, name):
     login(phone, home); goto(name); page('account'); tap(row); page('x3-first'); tap('x3-continue'); page('x3-pin')
     type_('x3-pin', '1357'); tap('x3-delete'); page('x3-wrong-pin'); type_('x3-pin', '4826'); shot('x3-pin-typed'); tap('x3-delete'); find('x3-close', wait=15); page('x3-asked'); tap('x3-close'); page('x3-out')

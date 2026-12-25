@@ -28,8 +28,8 @@ def js_register(name='Ravi Kumar', trade='Cook', area='Jayanagar', years=3, pay=
     n = find(re.compile('^More years as')); [press(n) for _ in range(years)]; shot('j1-years'); tap('j1-next')
     find('j1-area-search'); look(); type_('j1-area-search', area); look(); tap(area); shot('j1-area'); tap('j1-next')
     find(re.compile('^How far from home')); shot('j1-travel'); tap(re.compile(r'^10 km')); tap('j1-next')
-    find('Lowest salary, per month', must=False) or find(re.compile('^How do you want to be paid')); look(); shot('j1-pay'); boxes = [n for n in dump() if n.cls.endswith('EditText')]
-    fill(boxes[0], str(pay[0])); fill([n for n in dump() if n.cls.endswith('EditText')][1], str(pay[1])); shot('j1-pay-filled'); tap('j1-next')
+    find('Lowest salary, per month', must=False) or find(re.compile('^How do you want to be paid')); look(); shot('j1-pay')
+    type_('j1-salary-min', str(pay[0])); type_('j1-salary-max', str(pay[1])); shot('j1-pay-filled'); tap('j1-next')
     find(re.compile('^When can you work')); shot('j1-when'); tap('Day'); look(); tap(re.compile('^(Now|Today|This week|At once)')); tap('Full time'); shot('j1-when-filled'); tap('j1-next')
     find('j1-name'); shot('j1-you'); type_('j1-name', name); tap('Male'); shot('j1-you-filled'); tap('j1-next')
     find('Kannada'); shot('j1-languages'); tap('Kannada'); tap('Hindi'); shot('j1-languages-picked'); tap('j1-next')
@@ -40,13 +40,14 @@ def fill(n, text):
     adb('shell', 'input', 'tap', *map(str, n.mid)); time.sleep(.5); adb('shell', 'input', 'text', text.replace(' ', '%s')); time.sleep(.4)
     if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'): adb('shell', 'input', 'keyevent', '111'); time.sleep(.4)
 
-def ticks():
+def ticks(limit=99):
     # Every box that asks for a yes, one after the other, scrolling down as a person would.
     done = set()
     for _ in range(14):
         for n in dump():
             w = n.words()
-            if n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w: press(n); done.add(w); print('  ticked', w[:70])
+            if len(done) < limit and n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w: press(n); done.add(w); print('  ticked', w[:70])
+        if len(done) >= limit: break
         swipe(True)
     return done
 
@@ -110,8 +111,7 @@ def biz_register(name='Meena Rao', shop='Green Leaf Cafe', kind='Restaurant', tr
     find('b1-street'); look(); shot('b1-where'); type_('b1-area-search', 'Jayanagar'); look(); shot('b1-area-open'); tap(re.compile('^Jayanagar')); time.sleep(.6); type_('b1-street', '12 Test Street'); look(); shot('b1-area'); tap('b1-next'); time.sleep(1); look(); shot('b1-staff')
     type_('b1-trade-search', trade); tap(trade); time.sleep(.5); look(); shot('b1-staff-picked')
     type_('b1-staff-min-0', pay[0]); type_('b1-staff-max-0', pay[1]); tap('Any shift'); tap('Now'); tap('1 year'); look(); shot('b1-staff-filled'); tap('b1-next'); time.sleep(1); look(); shot('b1-last')
-    boxes = [n for n in dump() if n.click and n.pkg == PKG and n.cls.endswith(('ViewGroup', 'View', 'CheckBox', 'Button')) and len(n.words()) > 40]
-    print('  boxes to tick:', [n.words()[:60] for n in boxes]); [press(n) for n in boxes[:3]]; shot('b1-ticked'); tap('b1-send'); find('b1-home', wait=20); look(); shot('b1-in'); tap('b1-home'); time.sleep(3); look(); shot('b2-home')
+    ticks(3); shot('b1-ticked'); tap('b1-send'); find('b1-home', wait=20); look(); shot('b1-in'); tap('b1-home'); time.sleep(3); look(); shot('b2-home')
 
 def inside(q):
     n = find(q, must=False, wait=6, scroll=False)
