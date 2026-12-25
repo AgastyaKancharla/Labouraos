@@ -540,3 +540,12 @@ OK business sign-up
   * q6-vacancy-body-content / Fewer people "Fewer people": NOTHING CHANGED
   * q6-vacancy-body-content / More people "More people": changed the page
   * q6-vacancy-body-content / Each month "Each month Each month": NOTHING CHANGED
+  * q6-vacancy-body-content / Each day "Each day Each day": changed the page
+  * q6-vacancy-body-content / q6-save "Save changes Save changes": changed the page
+  * q6-vacancy-body-content / q6-close-open "Close this vacancy Close this vacancy": changed the page
+  * q6-vacancy-body-content / I found someone myself "I found someone myself I found someone myself": changed the page
+  * q6-vacancy-body-content / I do not need staff any more "I do not need staff any more I do not need staff any more": changed the page
+  * q6-vacancy-body-content / Another reason "Another reason Another reason": changed the page
+  * q6-vacancy-body-content / q6-close-yes "Yes, close this vacancy Yes, close this vacancy": changed the page
+  * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b5-hiring-body-content / Home "Home Home": went to b2-home-body-content
