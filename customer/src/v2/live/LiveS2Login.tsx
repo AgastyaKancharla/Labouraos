@@ -95,6 +95,8 @@ const CODE_TRIES = 5;
 const CODE_LIVES_MS = 5 * 60_000;
 const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
+/** Being deleted, and this is not the phone it was used on (the server opens it only there). */
+const BEING_DELETED = 'This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.';
 const SERVER_AWAY = 'Laboura is not answering right now. Try again in a few minutes, or call us.';
 /** The server answered that it is not working (or something in between did). */
 const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;
@@ -437,8 +439,9 @@ export default function LiveS2Login() {
         return;
       }
     }
-    setError(away(err) ? SERVER_AWAY : errorText(t, err));
-    setCallUs(away(err) || (isApiError(err) && err.isNetworkError));
+    const deleting = isApiError(err) && err.code === 'DELETION_PENDING';
+    setError(away(err) ? SERVER_AWAY : deleting ? BEING_DELETED : errorText(t, err));
+    setCallUs(away(err) || deleting || (isApiError(err) && err.isNetworkError));
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -601,6 +604,7 @@ export default function LiveS2Login() {
   const problem = error ? (
     <View testID="s2-error">
       <Note tone="bad">{error}</Note>
+      {callUs && step === 'enter_pin' ? <CallLaboura phone={supportPhone} /> : null}
     </View>
   ) : null;
   // Laboura's server is away or cannot be reached: the page must still say what to do next.

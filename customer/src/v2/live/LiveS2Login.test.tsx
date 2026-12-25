@@ -404,6 +404,24 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('an account being deleted, on another phone: says how to stop it, with a call to Laboura', async () => {
+    searchParams.current = { mode: 'Returning user' };
+    const api = fakeApi({
+      config: async () => ({ ...(await pinConfig()), support: { phone: '+91 80000 00000', email: null } }),
+      pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null }),
+      pinSignIn: async () => {
+        throw new ApiError({ status: 409, messages: ['staff words'], body: { statusCode: 409, code: 'DELETION_PENDING' } });
+      },
+    });
+    await draw(api);
+    await giveNumber();
+    await screen.findByText('Type your 4-digit PIN');
+    await typePin('1111');
+    await fireEvent.press(screen.getByTestId('s2-log-in'));
+    expect(await screen.findByTestId('s2-error')).toHaveTextContent(/This account is being deleted, as you asked\. To stop that, open the app on the phone you used before, or call us\./);
+    expect(screen.getByTestId('s2-call')).toBeTruthy();
+  });
+
   it('a lock with no time from the server says "later", not a made-up time', async () => {
     searchParams.current = { mode: 'Returning user' };
     const api = fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'locked' as const, lockedUntil: null }) });
