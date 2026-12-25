@@ -3236,3 +3236,13 @@ OK log in j2-home
   * j2f-edit-body-content / Jayanagar "Jayanagar Jayanagar": NOTHING CHANGED
   * j2f-edit-body-content / 2 km "2 km 2 km": changed the page
   * j2f-edit-body-content / 3 km "3 km 3 km": changed the page
+  * j2f-edit-body-content / 5 km "5 km 5 km": changed the page
+  * j2f-edit-body-content / 8 km "8 km 8 km": changed the page
+  * j2f-edit-body-content / 10 km "10 km 10 km": changed the page
+  * j2f-edit-body-content / 15 km "15 km 15 km": changed the page
+  * j2f-edit-body-content / 20 km "20 km 20 km": changed the page
+  * j2f-edit-body-content / 30 km "30 km 30 km": changed the page
+  * j2f-edit-body-content / Fewer years as Cook "Fewer years as Cook": changed the page
+  * j2f-edit-body-content / More years as Cook "More years as Cook": changed the page
+  * j2f-edit-body-content / Day "Day Day": NOTHING CHANGED
+  * j2f-edit-body-content / Night "Night Night": changed the page
