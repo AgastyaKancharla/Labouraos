@@ -1,0 +1,248 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as request from 'supertest';
+import { AppModule } from '../../app.module';
+import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
+import { OTP_PROVIDER } from '../../common/otp/otp.interface';
+import { CodeNotDeliveredException } from '../../common/otp/off-otp.provider';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { APP_SIGNUP_CODE_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { CustomerPinService } from './customer-pin.service';
+
+jest.setTimeout(240000);
+
+const API = '/customer-api/v1';
+
+/**
+ * A code once, then the PIN only (owner, 25 Dec 2026; switch app_signup_code). Against a real database, with the
+ * pretend code sender. The switch is turned on for this app instance alone: other test files share the database.
+ */
+describe('Customer PIN sign-in with a code before the PIN', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let otp: MockOtpProvider;
+  let pins: CustomerPinService;
+  let codesOn = true;
+  const stamp = Date.now();
+  let seq = 0;
+  const phones: string[] = [];
+  const savedMode = process.env.CUSTOMER_SIGNIN_MODE;
+  let installation = '';
+  const staff = { id: 'staff-test', role: 'team_lead' };
+  const reason = 'Checked name and date of birth on a call';
+
+  function newPhone(): string {
+    seq += 1;
+    const digits = `7${String((stamp + seq * 7919) % 1_000_000_000).padStart(9, '0')}`;
+    phones.push(`+91${digits}`);
+    return digits;
+  }
+
+  const http = () => request(app.getHttpServer());
+  const json = (r: request.Test, from = installation) => r.set('Accept', 'application/json').set('X-Laboura-Installation', from);
+  const auth = (r: request.Test, token: string) => json(r).set('Authorization', `Bearer ${token}`);
+  const start = async (phone: string) => (await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body;
+  const send = (phone: string, body: Record<string, unknown> = {}) => json(http().post(`${API}/auth/pin/code/send`)).send({ phone, ...body });
+  const check = (phone: string, requestId: string, code: string) => json(http().post(`${API}/auth/pin/code/check`)).send({ phone, requestId, code });
+  const setPin = (phone: string, pin: string, otpRequestId?: string, from = installation) =>
+    json(http().post(`${API}/auth/pin/set`), from).send({ phone, pin, pinAgain: pin, ...(otpRequestId ? { otpRequestId } : {}), device: { installationId: from, platform: 'android' } });
+  const signIn = (phone: string, pin: string) => json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin, device: { installationId: installation, platform: 'android' } });
+  const wrongOf = (code: string) => (code === '111111' ? '222222' : '111111');
+  /** A checked code for this number, ready to set a PIN with. */
+  const proven = async (phone: string): Promise<string> => {
+    const { requestId } = (await send(phone).expect(200)).body as { requestId: string };
+    await check(phone, requestId, otp.getCode(requestId)!).expect(200);
+    return requestId;
+  };
+  const account = (phone: string) => prisma.customerAccount.findUniqueOrThrow({ where: { phone: `+91${phone}` } });
+  let n = 0;
+  const officeSeeker = (phone: string) => {
+    n += 1;
+    return prisma.jobSeeker.create({
+      data: { code: `JS-K${String(stamp).slice(-5)}${n}`, name: 'Call Record', phone: `+91${phone}`, phoneVerified: true, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' },
+      select: { id: true, code: true },
+    });
+  };
+  const seekerForm = {
+    name: 'Code Seeker', messageLanguage: 'kn', gender: 'female', locality: 'Indiranagar', pincode: '560038', latitude: 12.9784, longitude: 77.6408,
+    travelDistanceKm: 10, trades: [{ trade: 'Housekeeping', yearsExperience: 2 }], availableFrom: '2026-12-28', lookingSince: '2026-11-01',
+    minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', shiftPreference: 'any', jobType: 'full_time',
+    spokenLanguages: ['Kannada'], dateOfBirth: '1995-05-17', bestTimeToCall: '09-21',
+  };
+
+  beforeAll(async () => {
+    process.env.CUSTOMER_SIGNIN_MODE = 'pin';
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+    otp = app.get(OTP_PROVIDER) as MockOtpProvider;
+    pins = app.get(CustomerPinService);
+    const switches = app.get(RuntimeSwitchService);
+    const real = switches.isOn.bind(switches);
+    jest.spyOn(switches, 'isOn').mockImplementation(async (key: string) => (key === APP_SIGNUP_CODE_SWITCH ? codesOn : real(key)));
+  });
+
+  beforeEach(() => {
+    codesOn = true;
+    seq += 1;
+    // A new phone (and address) each time, so the hourly limits of one test do not reach the next.
+    installation = `code-${stamp}-${seq}`;
+  });
+
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    if (savedMode === undefined) delete process.env.CUSTOMER_SIGNIN_MODE;
+    else process.env.CUSTOMER_SIGNIN_MODE = savedMode;
+    const ids = (await prisma.customerAccount.findMany({ where: { phone: { in: phones } }, select: { id: true } })).map((a) => a.id);
+    await prisma.signupTracker.deleteMany({ where: { accountId: { in: ids } } });
+    await prisma.customerAccount.deleteMany({ where: { id: { in: ids } } });
+    await prisma.jobSeeker.deleteMany({ where: { phone: { in: phones } } });
+    await app.close();
+  });
+
+  it('switch off: nothing changes, and no code can be asked for', async () => {
+    codesOn = false;
+    const phone = newPhone();
+    expect((await json(http().get(`${API}/config`)).expect(200)).body).toMatchObject({ signInMode: 'pin', pinNeedsCode: false });
+    expect(await start(phone)).toEqual({ state: 'create_pin' });
+    expect((await send(phone).expect(409)).body.code).toBe('SIGN_IN_BY_PIN');
+    await setPin(phone, '4826').expect(200);
+    expect((await account(phone)).phoneVerifiedAt).toBeNull();
+  });
+
+  it('sign-up: the code comes first, once; after that the PIN alone signs in', async () => {
+    const phone = newPhone();
+    expect((await json(http().get(`${API}/config`)).expect(200)).body).toMatchObject({ signInMode: 'pin', pinNeedsCode: true });
+    expect(await start(phone)).toEqual({ state: 'create_pin', codeNeeded: true });
+    // No code, no PIN: a stranger cannot take the number.
+    expect((await setPin(phone, '4826').expect(403)).body.code).toBe('PIN_CODE_NEEDED');
+    expect(await prisma.customerAccount.findUnique({ where: { phone: `+91${phone}` } })).toBeNull();
+
+    const sent = await send(phone).expect(200);
+    expect(sent.body).toEqual({ requestId: expect.any(String), resendAvailableAt: expect.any(String), resendsLeft: 3 });
+    const requestId = sent.body.requestId as string;
+    const code = otp.getCode(requestId)!;
+    const wrong = await check(phone, requestId, wrongOf(code)).expect(400);
+    expect(wrong.body).toMatchObject({ code: 'OTP_INVALID', attemptsLeft: expect.any(Number) });
+    // Sent but not typed right yet: still no PIN.
+    expect((await setPin(phone, '4826', requestId).expect(400)).body.code).toBe('OTP_EXPIRED');
+    const ok = await check(phone, requestId, code).expect(200);
+    // The code alone opens no session.
+    expect(ok.body).toEqual({ checked: true });
+
+    // A PIN that is refused does not use up the code.
+    await setPin(phone, '1234', requestId).expect(400);
+    const set = await setPin(phone, '4826', requestId).expect(200);
+    expect(set.body.next).toBe('choose_role');
+    expect(set.body.account).toMatchObject({ phoneVerified: true, pinSet: true, signInMethods: ['phone'] });
+
+    expect(await start(phone)).toEqual({ state: 'enter_pin', resetByCode: true });
+    // A sign-in on the same phone replaces the session from before.
+    const later = await signIn(phone, '4826').expect(200);
+    // One code sets one PIN.
+    expect((await setPin(phone, '5937', requestId).expect(400)).body.code).toBe('OTP_EXPIRED');
+    expect((await setPin(phone, '5937').expect(409)).body.code).toBe('PIN_ALREADY_SET');
+
+    // The record made in the app says the number was checked.
+    const res = await auth(http().post(`${API}/me/register/job-seeker`), later.body.accessToken as string).send(seekerForm).expect(201);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { code: res.body.code } })).phoneVerified).toBe(true);
+  });
+
+  it('a code works only for the number and the phone that asked for it', async () => {
+    const phone = newPhone();
+    const requestId = await proven(phone);
+    expect((await setPin(newPhone(), '4826', requestId).expect(400)).body.code).toBe('OTP_EXPIRED');
+    expect((await setPin(phone, '4826', requestId, `${installation}-thief`).expect(400)).body.code).toBe('OTP_EXPIRED');
+    // The other code routes stay shut in PIN mode.
+    expect((await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(409)).body.code).toBe('SIGN_IN_BY_PIN');
+    const asSignIn = await json(http().post(`${API}/auth/otp/verify`)).send({ phone, requestId, code: '123456' }).expect(400);
+    expect(asSignIn.body.code).toBe('OTP_INVALID');
+    await setPin(phone, '4826', requestId).expect(200);
+  });
+
+  it('a person registered on a call finds their own record after the code', async () => {
+    const phone = newPhone();
+    const seeker = await officeSeeker(phone);
+    const set = await setPin(phone, '4826', await proven(phone)).expect(200);
+    expect(set.body.next).toBe('home');
+    expect(set.body.linked).toEqual([expect.objectContaining({ kind: 'job_seeker', code: seeker.code, linkedVia: 'phone_match' })]);
+  });
+
+  it('a record the team makes after the sign-up joins when the person picks that kind', async () => {
+    const phone = newPhone();
+    const set = await setPin(phone, '4826', await proven(phone)).expect(200);
+    await officeSeeker(phone);
+    const started = await auth(http().post(`${API}/me/signups`), set.body.accessToken as string).send({ kind: 'job_seeker' }).expect(409);
+    expect(started.body).toMatchObject({ code: 'PROFILE_EXISTS', profileId: expect.any(String) });
+  });
+
+  it('a PIN made before codes: the old PIN stops, the code comes once, and the old phone is signed out', async () => {
+    codesOn = false;
+    const phone = newPhone();
+    const seeker = await officeSeeker(phone);
+    const old = await setPin(phone, '4826').expect(200);
+    const id = (await account(phone)).id;
+    codesOn = true;
+    expect(await start(phone)).toEqual({ state: 'create_pin', codeNeeded: true });
+    expect((await signIn(phone, '4826').expect(403)).body.code).toBe('PIN_CODE_NEEDED');
+    const set = await setPin(phone, '5937', await proven(phone)).expect(200);
+    expect(set.body.account.id).toBe(id);
+    expect(set.body.linked).toEqual([expect.objectContaining({ code: seeker.code })]);
+    await auth(http().get(`${API}/me`), old.body.accessToken as string).expect(401);
+    await signIn(phone, '5937').expect(200);
+  });
+
+  it('forgot PIN, also while locked: a code and a new PIN, with no call', async () => {
+    const phone = newPhone();
+    const first = await setPin(phone, '4826', await proven(phone)).expect(200);
+    for (let i = 0; i < 4; i += 1) await signIn(phone, '0007').expect(400);
+    await signIn(phone, '0007').expect(429);
+    expect(await start(phone)).toEqual({ state: 'locked', lockedUntil: expect.any(String), resetByCode: true });
+    expect((await setPin(phone, '5937').expect(429)).body.code).toBe('PIN_LOCKED');
+    await setPin(phone, '5937', await proven(phone)).expect(200);
+    await auth(http().get(`${API}/me`), first.body.accessToken as string).expect(401);
+    await signIn(phone, '5937').expect(200);
+    const log = await prisma.auditLog.findFirst({ where: { action: 'customer.pin_reset_done', entityCode: (await account(phone)).id } });
+    expect(log?.after).toMatchObject({ proof: 'code' });
+  });
+
+  it('no WhatsApp: the code is refused plainly, staff help makes the account, and no code is asked for later', async () => {
+    const phone = newPhone();
+    const sender = jest.spyOn(otp, 'sendOtp').mockRejectedValueOnce(new CodeNotDeliveredException());
+    expect((await send(phone).expect(409)).body.code).toBe('CODE_NOT_DELIVERED');
+    sender.mockRestore();
+
+    await pins.allowPinReset(staff, { phone, reason });
+    expect(await start(phone)).toEqual({ state: 'create_pin' });
+    const set = await setPin(phone, '4826').expect(200);
+    // Checked by staff, not by a code; and it is no way to sign in.
+    expect(set.body.account).toMatchObject({ phoneVerified: false, signInMethods: [] });
+    expect(await start(phone)).toEqual({ state: 'enter_pin', resetByCode: true });
+    await signIn(phone, '4826').expect(200);
+  });
+
+  it('the 30 minutes pass with no PIN: the number asks for a code again', async () => {
+    const phone = newPhone();
+    const { accountId } = await pins.allowPinReset(staff, { phone, reason });
+    await prisma.customerAccount.update({ where: { id: accountId }, data: { pinSetupAllowedUntil: new Date(Date.now() - 60_000) } });
+    expect(await start(phone)).toEqual({ state: 'create_pin', codeNeeded: true });
+    expect((await setPin(phone, '4826').expect(403)).body.code).toBe('PIN_CODE_NEEDED');
+  });
+
+  it('a blocked account gets no code', async () => {
+    const phone = newPhone();
+    await prisma.customerAccount.create({ data: { phone: `+91${phone}`, createdVia: 'pin', language: 'en', status: 'blocked' } });
+    expect(await start(phone)).toEqual({ state: 'needs_help' });
+    expect((await send(phone).expect(403)).body.code).toBe('PIN_NEEDS_HELP');
+  });
+
+  it('too many codes: a wait in plain words, not a dead end', async () => {
+    const phone = newPhone();
+    for (let i = 0; i < 3; i += 1) await send(phone).expect(200);
+    expect((await send(phone).expect(403)).body.code).toBe('HUMAN_CHECK_REQUIRED');
+    for (let i = 0; i < 2; i += 1) await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(200);
+    expect((await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
+  });
+});

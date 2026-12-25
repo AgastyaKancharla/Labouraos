@@ -735,3 +735,9 @@ Format:
 **Symptom:** A profile linked by staff on a call (`linkedVia: staff_confirmed`) stayed in the app account of the old number after the number on the record was corrected and the account could not follow it.
 **Cause:** `CustomerScopeService.stillMine` cuts profiles that rest on the mobile, but its list named only `phone_match` and `self_registered`; the new way of linking was not added.
 **Fix:** `PHONE_BOUND_LINKS` holds all three. A new `linkedVia` value must be put there or left out on purpose.
+
+## A code before the PIN must also cover PINs that were set without one (25 Dec 2026)
+**Symptom:** (design trap, found while adding the switch `app_signup_code`) asking for a code only from NEW numbers would leave every PIN made before the switch working, although nobody had checked who made it; and linking the office's records to "an account that has a PIN" would hand them to a stranger.
+**Cause:** `pinHash` says that somebody set a PIN, not that the number is theirs. Only `phoneVerifiedAt` (a code) or a staff check on a call says that.
+**Fix:** `CustomerPinService.state` asks for a code whenever the number is not known to be the person's, whatever PIN is there; a PIN set with a code signs all other phones out. A first PIN set with no proof at all clears an older `phoneVerifiedAt`, which was about somebody else's sign-in.
+**Watch out:** test files share one database, so a runtime switch that changes sign-in is turned on by a spy on `RuntimeSwitchService.isOn` in that one app instance, never by writing the row.

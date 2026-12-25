@@ -13,7 +13,7 @@ import { CustomerSignInService } from './customer-sign-in.service';
 import { PricingService } from '../pricing/pricing.service';
 import { publicCompanyDetails } from '../legal/legal-document.service';
 import { CustomerPinService } from './customer-pin.service';
-import { customerSignInMode } from '../../common/customer-auth/customer-signin-mode';
+import { customerSignInMode, signupCodeOn } from '../../common/customer-auth/customer-signin-mode';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
 import { referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
@@ -49,6 +49,8 @@ export class CustomerAuthController {
       /** "pin": mobile number + 4-digit PIN, no codes (CUSTOMER_SIGNIN_MODE=pin); "otp": codes on WhatsApp. */
       signInMode: customerSignInMode(),
       pinLength: 4,
+      /** PIN sign-in: a WhatsApp code comes once before the PIN is set, and "Forgot PIN" works by code (CEO switch app_signup_code). */
+      pinNeedsCode: await signupCodeOn(this.switches).catch(() => false),
       otpTestMode: customerOtpTestModeEnabled(),
       /** "Send by SMS" may be offered (false while SMS_PROVIDER_MODE=off: codes go on WhatsApp only). */
       smsCodes: smsCodesAvailable(),
@@ -101,6 +103,20 @@ export class CustomerAuthController {
   @Public('Customer PIN sign-in: a new number (or an open staff reset window) sets its 4-digit PIN and opens a session')
   pinSet(@Body() body: Body_, @Req() req: Request) {
     return this.pin.setPin(body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/pin/code/send')
+  @HttpCode(200)
+  @Public('Customer PIN sign-in: sends the code that proves the number before a PIN is set; same limits as codes (CustomerOtpLimiter)')
+  pinCodeSend(@Body() body: Body_, @Req() req: Request) {
+    return this.pin.sendCode(body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/pin/code/check')
+  @HttpCode(200)
+  @Public('Customer PIN sign-in: checks that code; it opens no session, it only lets this phone set the PIN')
+  pinCodeCheck(@Body() body: Body_, @Req() req: Request) {
+    return this.pin.checkCode(body ?? {}, requestContext(req));
   }
 
   @Post('auth/pin/verify')

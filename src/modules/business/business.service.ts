@@ -283,7 +283,7 @@ export class BusinessService {
     await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
   }
 
-  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -641,7 +641,7 @@ export class BusinessService {
           address: dto.address?.trim() ?? null,
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           city,
           legalName: isHousehold ? null : (dto.legalName?.trim() || null),
           familyName: isHousehold ? dto.familyName!.trim() : null,
