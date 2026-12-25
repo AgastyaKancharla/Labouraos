@@ -358,3 +358,14 @@ Real jobs nearby.
       |A business may still offer you more.
      [j1-next|Continue
       |Continue
+  tap Each day "Each day Each day"
+  tap Each month "Each month Each month"
+  keyboard top 1633, box j1-salary-min at [139, 1141, 987, 1201]
+  type j1-salary-min "14000"
+  keyboard top 1633, box j1-salary-max at [139, 1184, 987, 1244]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  * j1-when / Day "Day Day": changed the page
+  * j1-when / Night "Night Night": changed the page
+  * j1-when / Any shift "Any shift Any shift": changed the page
+  * j1-when / Now "Now Now": changed the page
