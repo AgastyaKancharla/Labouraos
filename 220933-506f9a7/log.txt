@@ -2777,3 +2777,105 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-2bf88ced-b8a5-4106-a59c-418f388d2794|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  ?? ENGLISH ON THE SCREEN [] "12 Test Street, Jayanagar, 560041"
+  ?? ENGLISH ON THE SCREEN [] "Meena Rao"
+  -- match-2bf88ced-b8a5-4106-a59c-418f388d2794
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Interview fixed
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      match-2bf88ced-b8a5-4106-a59c-418f388d2794-when|Sun 27 Dec, 10:30 AM
+      |BUSINESS
+      |Green Leaf Cafe
+      |Address
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [match-2bf88ced-b8a5-4106-a59c-418f388d2794-map|Directions
+      |Directions
+     [match-2bf88ced-b8a5-4106-a59c-418f388d2794-call|Call through Laboura
+      |Call through Laboura
+      |Our team answers and connects you to the business. Numbers are not shown.
+     [match-2bf88ced-b8a5-4106-a59c-418f388d2794-change|Change the time
+      |Change the time
+     [match-2bf88ced-b8a5-4106-a59c-418f388d2794-issue|I have a problem
+      |I have a problem
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker pays
+
+### both see
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|Laboura कैसे काम करता है · 30 सेकंड, हिन्दी में
+      |How Laboura works · 30 sec
+      |हिन्दी में
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: हिन्दी · change
+      |Language: हिन्दी · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
