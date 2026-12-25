@@ -166,6 +166,12 @@ describe('paid interviews: the words and the days', () => {
     expect(screen.getByTestId('news')).not.toHaveTextContent(/A match is waiting/);
   });
 
+  it('on the homes: when nobody came, the business reads that, and not that a match is waiting', async () => {
+    const api = fakeApi({ config, matches: async () => [match({ meeting: meeting({ state: 'no_show' }) })] });
+    await renderWithApp(<V2Provider><MatchNews side="business" profileId={jsProfile.id} testID="news" /></V2Provider>, { api, account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByTestId('news')).toHaveTextContent(/The interview did not happen.*pick a new time or another person.*See the next step/);
+  });
+
   it('an interview that is fixed or already held is told by its own card, not a second time by the home', () => {
     for (const state of ['booked', 'answer_due', 'waiting_other_answer', 'check'] as const) expect(interviewTold([match(), match({ meeting: meeting({ state }) })])).toBe(true);
     for (const state of ['waiting_seeker', 'not_taken', 'not_selected'] as const) expect(interviewTold([match({ meeting: meeting({ state }) })])).toBe(false);

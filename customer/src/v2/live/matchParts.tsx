@@ -541,7 +541,10 @@ export const fixedNext = (matches: Match[]): Match | null =>
 export function MatchNews({ side, profileId, testID }: { side: Side; profileId: string; testID: string }) {
   const nav = useNav();
   const { matches } = useMatches(profileId);
-  const waiting = matches.filter((m) => needsYou(m, side)).length;
+  const due = matches.filter((m) => needsYou(m, side));
+  const waiting = due.length;
+  // Every one of them ended without an interview: a new time or another person is what is left to do.
+  const ended = side === 'business' && waiting > 0 && due.every((m) => ['not_taken', 'declined', 'no_show', 'cancelled'].includes(stateOf(m)));
   const answer = matches.some((m) => stateOf(m) === 'answer_due');
   const fixed = fixedNext(matches);
   const go = () => nav.go(side === 'business' ? 'B5Hiring' : 'J5Requests');
@@ -550,8 +553,8 @@ export function MatchNews({ side, profileId, testID }: { side: Side; profileId: 
     <>
       {waiting > 0 ? (
         <Card variant="focus" tone="due" gap={6} testID={testID}>
-          <Txt v="h2">{answer ? 'How did the interview go?' : side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
-          <Txt v="small" muted>{answer ? 'Tell us: Selected or Not selected.' : side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
+          <Txt v="h2">{answer ? 'How did the interview go?' : ended ? 'The interview did not happen' : side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
+          <Txt v="small" muted>{answer ? 'Tell us: Selected or Not selected.' : ended ? 'You can pick a new time or another person.' : side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
           <Btn label={answer ? 'Give your answer' : 'See the next step'} size="sm" style={{ marginTop: 6 }} onPress={go} testID={`${testID}-go`} />
         </Card>
       ) : null}

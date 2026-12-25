@@ -122,6 +122,7 @@ export const INTERVIEW_LINES: readonly Line[] = [
   ['A match is waiting for you', 'एक मैच आपका इंतज़ार कर रहा है', 'ಒಂದು ಮ್ಯಾಚ್ ನಿಮಗಾಗಿ ಕಾಯುತ್ತಿದೆ'],
   ['An interview is waiting for you', 'एक इंटरव्यू आपका इंतज़ार कर रहा है', 'ಒಂದು ಇಂಟರ್ವ್ಯೂ ನಿಮಗಾಗಿ ಕಾಯುತ್ತಿದೆ'],
   ['You and a person both said yes. See the next step.', 'आपने और एक व्यक्ति ने, दोनों ने हां कहा है। अगला स्टेप देखें।', 'ನೀವು ಮತ್ತು ಒಬ್ಬ ವ್ಯಕ್ತಿ ಇಬ್ಬರೂ ಹೌದು ಎಂದಿದ್ದೀರಿ. ಮುಂದಿನ ಹಂತ ನೋಡಿ.'],
+  ['The interview did not happen', 'इंटरव्यू नहीं हुआ', 'ಇಂಟರ್ವ್ಯೂ ನಡೆಯಲಿಲ್ಲ'],
   ['How did the interview go?', 'इंटरव्यू कैसा रहा?', 'ಇಂಟರ್ವ್ಯೂ ಹೇಗಾಯಿತು?'],
   ['Tell us: Selected or Not selected.', 'हमें बताएं: चुने गए या नहीं चुने गए।', 'ನಮಗೆ ತಿಳಿಸಿ: ಆಯ್ಕೆಯಾಗಿದೆ ಅಥವಾ ಆಯ್ಕೆಯಾಗಿಲ್ಲ.'],
   ['Give your answer', 'अपना जवाब दें', 'ನಿಮ್ಮ ಉತ್ತರ ಕೊಡಿ'],
