@@ -1,14 +1,14 @@
 Test Suites: 112 passed, 112 total
 Tests:       1311 passed, 1311 total
 Snapshots:   0 total
-Time:        33.764 s
+Time:        33.663 s
 Ran all test suites.
+PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
+PASS src/modules/app-meeting/app-meeting.e2e.spec.ts
 
-PASS src/modules/app-meeting/app-meeting.rules.spec.ts
-
-Test Suites: 4 failed, 7 passed, 11 total
-Tests:       1 failed, 90 passed, 91 total
+Test Suites: 11 passed, 11 total
+Tests:       111 passed, 111 total
 Snapshots:   0 total
-Time:        13.651 s, estimated 16 s
+Time:        28.657 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching/i.
-exit 0 for d989b01
+exit 0 for 231c1e6
