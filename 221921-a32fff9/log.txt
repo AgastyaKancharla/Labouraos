@@ -152,3 +152,108 @@ Real jobs nearby.
      [s2-key-del|Delete
   tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
   tap s2-pin-save "Save PIN Save PIN"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |1 / 10
+      |How old are you?
+      |Tell us your date of birth. You must be 18 or older to get a job here.
+      |Day
+      |Month
+      |year
+     [j1-dob-day|DD
+     [|Month: Choose
+      |Choose
+     [j1-dob-year|YYYY
+      |The same date as on your ID card.
+      j1-before|Did Laboura register you on a call before? Tap here
+     [j1-next|Continue
+      |Continue
+  keyboard top 770, box j1-dob-day at [71, 439, 158, 485]
+  type j1-dob-day "12"
+  tap ^Month:  "Month: Choose Choose"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |1 / 10
+      |How old are you?
+      |Tell us your date of birth. You must be 18 or older to get a job here.
+      |Day
+      |Month
+      |year
+     [j1-dob-day|12
+     [|Month: Choose
+      |Choose
+     [j1-dob-year|YYYY
+     [|Jan
+      |Jan
+     [|Feb
+      |Feb
+     [|Mar
+      |Mar
+     [|Apr
+     [j1-next|Continue
+      |Continue
+  tap March "Mar Mar"
+  keyboard top 770, box j1-dob-year at [518, 439, 649, 485]
+  type j1-dob-year "1996"
+  tap j1-next "Continue Continue"
+  keyboard top 682, box j1-work-search at [127, 325, 649, 371]
+  type j1-work-search "Cook"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 / 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef
+      |Head chef
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-next|Continue
+      |Continue
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
+  tap j1-next "Continue Continue"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banashankari] "Banashankari, 560070"
+  ?? ENGLISH ON THE SCREEN [] "Banashankari"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banaswadi] "Banaswadi, 560043"
+  ?? ENGLISH ON THE SCREEN [] "Banaswadi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Basavanagudi] "Basavanagudi, 560004"
+  ?? ENGLISH ON THE SCREEN [] "Basavanagudi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Bellandur] "Bellandur, 560103"
+  ?? ENGLISH ON THE SCREEN [] "Bellandur"
+  ?? ENGLISH ON THE SCREEN [j1-area-Bommanahalli] "Bommanahalli, 560068"
+  ?? ENGLISH ON THE SCREEN [] "Bommanahalli"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 / 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Type your area or PIN code
+     [j1-area-Banashankari|Banashankari, 560070
+      |Banashankari
+      |560070
+     [j1-area-Banaswadi|Banaswadi, 560043
+      |Banaswadi
+      |560043
+     [j1-area-Basavanagudi|Basavanagudi, 560004
+      |Basavanagudi
+      |560004
+     [j1-area-Bellandur|Bellandur, 560103
+      |Bellandur
+      |560103
+     [j1-area-Bommanahalli|Bommanahalli, 560068
+      |Bommanahalli
+      |560068
+     [j1-next|Continue
+      |Continue
