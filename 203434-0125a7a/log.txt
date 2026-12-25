@@ -455,3 +455,8 @@ OK job seeker sign-up
   * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * j2-home-body-content / j2-left "Your photo and ID check, Do it now, and no interview has to ": went to reg-resume
   * reg-resume / reg-resume-continue "Continue to the selfie Continue to the selfie": went to j9-verify-live-body
+  * j9-verify-live-body / reg-selfie-camera-allow "Allow camera Allow camera": opened com.google.android.permissioncontroller
+  * j9-verify-live-body / reg-selfie-camera-settings "Open phone settings Open phone settings": went to com.android.systemui
+  * j2-home-body-content / j2-help "Talk to Laboura, Help, phone and email Talk to Laboura Help,": went to x2-help-live-body-content
+  * j2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * j2-home-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
