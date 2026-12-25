@@ -188,3 +188,119 @@ Real jobs nearby.
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Selected
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Home "Home Home"
+  tap j2-my-jobs "My jobs, Your offers, interviews and results"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your offers, interviews and results
+      |0
+      |Profile sent
+      |1
+      |Offers
+      |1
+      |Interviews
+      |Everything so far
+      |Selected
+      |Sat 26 Dec
+      |Selected at Green Leaf Cafe
+      |Salary ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 of 3
+      |No warnings.
+      |3 warnings pause your profile, with no refund. You have 3 left.
+      j7-warning-help|Think a warning is wrong? Ask us to check
+  office meetings {} -> {'meetings': [{'id': '48e4c9cf-edc8-4334-9970-68ee23e62bf9', 'positionId': '8993366c-23a5-4c8f-a9f2-5e6bfc9ef89c', 'matchInterestId': '342f9584-ffb0-4462-afe9-ed9b0ffc6a59', 'vacancyId': '841da6e3-d9ed-4d1a-8586-1de71c77299d', 'businessId': 'f96d5029-f4a5-4eb4-b034-5e0d795111fb', 'jobSeekerId': '363
+{"meetings": [{"id": "48e4c9cf-edc8-4334-9970-68ee23e62bf9", "positionId": "8993366c-23a5-4c8f-a9f2-5e6bfc9ef89c", "matchInterestId": "342f9584-ffb0-4462-afe9-ed9b0ffc6a59", "vacancyId": "841da6e3-d9ed-4d1a-8586-1de71c77299d", "businessId": "f96d5029-f4a5-4eb4-b034-5e0d795111fb", "jobSeekerId": "363fae72-6cf9-4642-9d56-b04842858ac5", "status": "selected", "timesOffered": ["2026-12-27T05:00:00.000Z"], "timeChosen": "2026-12-27T05:00:00.000Z", "seekerAskedAt": "2026-12-25T23:10:16.823Z", "seekerPayBy": "2026-12-26T23:10:16.823Z", "seekerAcceptedAt": "2026-12-25T23:11:00.125Z", "interviewId": "17815560-0874-492f-9b6c-f082c33d0922", "bookedAt": "2026-12-25T23:13:42.667Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-25T23:22:30.128Z", "seekerAnswer": "not_selected", "seekerAnsweredAt": "2026-12-25T23:18:21.743Z", "createdAt": "2026-12-25T23:09:52.230Z", "updatedAt": "2026-12-25T23:22:30.338Z"}], "positions": [{"id": "8993366c-23a5-4c8f-a9f2-5e6bfc9ef89c", "vacancyId": "841da6e3-d9ed-4d1a-8586-1de71c77299d", "businessId": "f96d5029-f4a5-4eb4-b034-5e0d795111fb", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "56877b0c-5d14-4f09-83e3-456c6f5d5fb6", "paidAt": "2026-12-25T23:10:16.788Z", "boughtByAccountId": "06114e58-eb27-4f87-8fc5-0dc28d720bd9", "closedAt": "2026-12-25T23:22:30.340Z"
+OK answers
+
+### log in j2-home
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
