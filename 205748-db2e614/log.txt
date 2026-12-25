@@ -1545,3 +1545,13 @@ Real jobs nearby.
      [shop-no-place|My shop is not on Google Maps
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
+  tap shop-photo-take "Take photo Take photo"
+  -- b8-setup-body
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Laboura will call you about your shop
+      |We call Monday to Saturday, 9:00 AM to 7:00 PM.
+      |You can keep looking at people and tapping Interested. You pay for your first interview after this call.
