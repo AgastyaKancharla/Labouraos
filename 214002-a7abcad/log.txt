@@ -306,3 +306,119 @@ Real jobs nearby.
       |Gandhinagar (Majestic) · 560009
      [r1-cta|Continue
       |Continue
+  -- r1-register-body
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |3 of 4
+      |Your area
+     [r1-locate|Use my location
+      |Use my location
+      |Area:
+     [|Jayanagar
+      |Jayanagar
+      r1-area-change|Change
+      |PIN code
+     [r1-area-pincode|560041
+      |Your area is saved with your partner details.
+     [r1-cta|Continue
+      |Continue
+  tap r1-cta "Continue Continue"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |4 of 4
+      |Rules and your yes
+      |!
+      |Never take money from anyone for Laboura.
+      |1
+      |You earn when a person you referred joins a job.
+      |2
+      |Your own code never pays you for yourself.
+      |3
+      |You see only first names, never their number.
+      |Please tick · the first 2 are needed
+     [|Use my details (name, what I do, area and mobile number) to make me a referral partner.
+      |Use my details (name, what I do, area and mobile number) to make me a referral partner.
+     [|I have read the rules above.
+      |I have read the rules above.
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on t
+     [|Read the privacy notice
+     [r1-cta|Become a partner
+      |Become a partner
+  boxes to tick: ['Use my details (name, what I do, area and mobile number) to ', 'I have read the rules above. I have read the rules above.', 'Laboura may call or message me to help me finish this sign-u']
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |4 of 4
+      |Rules and your yes
+      |!
+      |Never take money from anyone for Laboura.
+      |1
+      |You earn when a person you referred joins a job.
+      |2
+      |Your own code never pays you for yourself.
+      |3
+      |You see only first names, never their number.
+      |Please tick · the first 2 are needed
+     [|Use my details (name, what I do, area and mobile number) to make me a referral partner.
+      |Use my details (name, what I do, area and mobile number) to make me a referral partner.
+     [|I have read the rules above.
+      |I have read the rules above.
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on t
+     [|Read the privacy notice
+     [r1-cta|Become a partner
+      |Become a partner
+  tap r1-cta "Become a partner Become a partner"
+  -- r1-register-body-content
+      r1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |REFERRAL PARTNER
+      r1-done-name|Suma Devi
+      r1-done-code|Your code RF-00002
+      |Your details are with Laboura.
+      |Still to do: the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later fro
+      |Laboura's team will call you to help you finish these steps.
+     [r1-home|Go to Home
+      |Go to Home
+     [r1-go-on|Do my checks now
+      |Do my checks now
+  tap r1-home "Go to Home Go to Home"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Referral partner
+      |Suma
+      |Your code RF-00002
+      |Refer someone
+      r2-reward|You earn ₹200 when a person you referred joins a job.
+     [r2-refer|Share your code
+      |Share your code
+      |Your money
+     [r2-payouts|Payouts and your people, What Laboura paid you and what is coming
+      |Payouts and your people
+      |What Laboura paid you and what is coming
+     [r2-ready|Before you can be paid, 0 of 4 checks done
+      |Before you can be paid
+      |0 of 4 checks done
+     [r2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+OK partner sign-up
+
+### partner: every button from home
