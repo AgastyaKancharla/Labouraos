@@ -974,3 +974,8 @@ Real jobs nearby.
       |Day shift
      [b4-take-back|Take back my interest
       |Take back my interest
+OK business interested
+
+### seeker interested
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
