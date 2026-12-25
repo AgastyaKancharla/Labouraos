@@ -1633,3 +1633,5 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap shop-photo-take "Take photo Take photo"
+  tap shop-photo-use "Use this photo Use this photo"
