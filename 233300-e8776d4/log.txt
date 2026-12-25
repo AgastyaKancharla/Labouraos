@@ -1004,3 +1004,82 @@ Real jobs nearby.
   keyboard top 1633, box b8-confirm-pin at [93, 1338, 987, 1398]
   type b8-confirm-pin "4826"
   tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Set up and vacancies
+      |Business ID BZ-00004
+      |Your Cook vacancy is confirmed
+      b8-confirmed-code|Vacancy VC-00007
+      |It is open. People who suit it show under People.
+     [b8-see-people|See people
+      |See people
+      |Before your first interview
+     [b8-shop|Show us your shop, One photo at your shop
+      |Show us your shop
+      |One photo at your shop
+     [b8-agreement|Business agreement, Read it and sign it with your PIN or a code
+      |Business agreement
+      |Read it and sign it with your PIN or a code
+      |Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first int
+      |Your vacancies
+     [b8-vac-2235200c-3da2-4798-a5bc-308ad2028f50|Cook · 1 person, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, Open
+      |Cook · 1 person
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |Open
+     [b8-add|Add a vacancy
+      |Add a vacancy
+  tap b8-see-people "See people See people"
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-Ye_p-NBiTvOZ2COrApuKuRgP|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business opens the job
+
+### business says Interested
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
