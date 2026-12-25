@@ -1,14 +1,14 @@
-PASS src/modules/job-seeker/pay-warning.spec.ts
-PASS src/modules/business/quick-onboarding.spec.ts
+PASS src/modules/legal/legal-copy-link.spec.ts
+PASS src/modules/legal/acceptance-list.unit.spec.ts
 
 Test Suites: 177 passed, 177 total
 Tests:       1816 passed, 1816 total
 Snapshots:   0 total
-Time:        225.671 s, estimated 236 s
+Time:        238.327 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
-Test Suites: 118 passed, 118 total
-Tests:       1362 passed, 1362 total
+Test Suites: 119 passed, 119 total
+Tests:       1363 passed, 1363 total
 Snapshots:   0 total
-Time:        45.478 s, estimated 46 s
+Time:        47.825 s
 Ran all test suites.
-exit 0 for f34fdce
+exit 0 for c738f98
