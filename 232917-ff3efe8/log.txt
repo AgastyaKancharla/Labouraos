@@ -1170,3 +1170,96 @@ Real jobs nearby.
      [|Account
       |Account
   tap b2-match-go "See the next step See the next step"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+     [match-XoGG5CU835GRWjaxCVoOOUtw-open|Fix an interview
+      |Fix an interview
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+      |Before your first payment, we make sure that your shop is real.
+      |1. Find your shop on Google Maps
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  keyboard top 682, box shop-search at [105, 456, 615, 502]
+  type shop-search "Green Leaf"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [shop-search|Green Leaf
+     [shop-place-0|Green Leaf Cafe, Jayanagar, Bengaluru
+      |Green Leaf Cafe
+      |Jayanagar, Bengaluru
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [shop-place|Green Leaf Cafe, Tap to change
+      |Tap to change
+      |2. Take a photo of the front of your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
