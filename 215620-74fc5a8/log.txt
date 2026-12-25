@@ -344,3 +344,18 @@ Real jobs nearby.
   ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
   ticked 4. ID ಪರಿಶೀಲನೆ (ಆಧಾರ್ ಅಥವಾ ಬೇರೆ ID): ನಾನು ಯಾರು and ನನಗೆ 18 ಅಥವಾ ಹೆಚ್ಚು
   tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 / 10
+      |Your permission
+      |This is the English text in your language, to help you read it. You agree to the English text.
+      j1-english-toggle|See the English text
+      |Partner code (only if someone sent you)
+     [j1-partner-code|RF-…
+      |ನೀವು "Laboura ಗೆ ಬನ್ನಿ" ಒತ್ತುವವರೆಗೆ ಏನನ್ನೂ ಕಳುಹಿಸುವುದಿಲ್ಲ. ನಿಮ್ಮ ವಿವರ ಅಳಿಸಲು "ನಾನು" ಪುಟದಿಂದ ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಬ
+     [|Read the privacy notice
+     [j1-next|Enter Laboura
+      |Enter Laboura
+FAILED seeker signs up: not on the screen: 'j1-home', screen j1-register-body-content
