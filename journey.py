@@ -9,7 +9,9 @@ def seeker_signs_up(): fresh(); welcome(); number(J, 'job'); code_and_pin(J); js
 def business_signs_up(): fresh(); welcome(); number(B, 'biz'); code_and_pin(B); biz_register()
 
 def business_opens_job():
-    biz(); tap('b2-draft-go'); page('b8-confirm')
+    biz()
+    if not find('b2-draft-go', must=False, wait=3): return print('  the job opened with the sign-up')
+    tap('b2-draft-go'); page('b8-confirm')
     if find(RX('^I know the legal minimum wage'), must=False, wait=1): tap(RX('^I know the legal minimum wage'))
     type_('b8-confirm-pin', '4826'); shot('b8-pin'); tap('b8-confirm-go'); find('b8-confirmed', wait=15); page('b8-open'); tap('b8-see-people'); page('b3-people')
 def business_interested():
