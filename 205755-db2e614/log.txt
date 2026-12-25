@@ -528,3 +528,22 @@ Signing, posting j
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
   tap agree-sign "Sign the agreement Sign the agreement"
+  -- agree-signed
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Agreement signed, Meena RaoMeena Rao
+      |Signed
+      |26 Dec 2026, 2:32 AM IST
+     [agree-copy|Download the signed copy
+      |Download the signed copy
+      |Your agreement is signed
+      |Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.
+     [j9-home|Back to home
+      |Back to home
+OK business agreement
+
+### business pays
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
