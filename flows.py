@@ -43,16 +43,16 @@ def fill(n, text):
 def ticks():
     # Every box that asks for a yes, one after the other, scrolling down as a person would.
     done = set()
-    for _ in range(8):
+    for _ in range(14):
         for n in dump():
             w = n.words()
-            if n.pkg == PKG and n.click and len(w) > 40 and re.match(r'^(I |My |Laboura may|I am|Yes)', w) and w not in done and seen(n): press(n); done.add(w); print('  ticked', w[:70])
+            if n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w: press(n); done.add(w); print('  ticked', w[:70])
         swipe(True)
     return done
 
 def login(phone, home, pin='4826'):
     """An old number: the number, then the PIN."""
-    fresh(); welcome(); tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next'); find('s2-key-1'); look(); shot('pin'); pad(pin); find(home, wait=20); time.sleep(2); look(); shot('home')
+    fresh(); welcome(); tap('s1-login'); find('s2-phone'); type_('s2-phone', phone); tap('s2-next'); find('s2-key-1', scroll=False); shot('pin'); pad(pin); tap('s2-log-in', scroll=False); find(home, wait=20); time.sleep(2); look(); shot('home')
 
 def stage(name, f, back_in=None, tries=3):
     """One part of a journey. When the virtual phone itself stops, start again from where the server knows the person."""
@@ -121,3 +121,19 @@ def try_(name, f):
     print(f'\n### {name}')
     try: f(); print(f'OK {name}'); return True
     except Exception as e: print(f'FAILED {name}: {e}'); shot('FAILED'); return False
+
+def pin_box(box, pin='4826'):
+    type_(box, pin)
+def allow():
+    # Android's own question about the camera or the place.
+    for _ in range(3):
+        n = find(re.compile(r'^(While using the app|Allow|ALLOW|Only this time)$'), must=False, wait=3, scroll=False)
+        if not n or n.pkg == PKG: return
+        shot('android-asks'); press(n)
+def photo(cam):
+    """The live camera: allow, take, look, use."""
+    n = find(f'{cam}-allow', must=False, wait=4)
+    if n: press(n); allow()
+    find(f'{cam}-take', wait=20); time.sleep(3); shot(f'{cam}'); tap(f'{cam}-take'); find(f'{cam}-use', wait=20); shot(f'{cam}-preview'); tap(f'{cam}-use'); time.sleep(3)
+def page(name): time.sleep(1.5); look(); shot(name)
+def goto(tab): tap(tab, scroll=False); time.sleep(2)

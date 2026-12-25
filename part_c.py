@@ -12,7 +12,7 @@ def wrong_and_old(phone, kind):
     fresh(); welcome(); number(phone, kind); find('s2-code'); shot(f'{kind}-code-box')
     c = office('code', phone=phone)['code']; bad = '111111' if c != '111111' else '222222'
     type_('s2-code', bad); tap('s2-code-check'); e = err(); shot(f'{kind}-wrong-code'); assert e
-    office('oldcodes'); type_('s2-code', c); tap('s2-code-check'); e = err(); shot(f'{kind}-old-code'); assert e; look()
+    office('oldcodes'); adb('shell', 'settings', 'put', 'global', 'auto_time', '0'); adb('shell', 'date', '@' + str(int(time.time()) + 330)); type_('s2-code', c); tap('s2-code-check'); e = err(); shot(f'{kind}-old-code'); assert 'too old' in e; look(); adb('shell', 'date', '@' + str(int(time.time())))
     tap('s2-code-send'); time.sleep(1); find('s2-code'); shot(f'{kind}-new-code'); n = office('code', phone=phone)['code']; assert n != c or True
     look(); print('  again button:', find('s2-code-again').words()); time.sleep(31); office('resendnow'); shot(f'{kind}-can-send-again'); tap('s2-code-again'); time.sleep(1.5); look()
     code_and_pin(phone); look(); shot(f'{kind}-signed-in')

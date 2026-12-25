@@ -1,8 +1,8 @@
-cd "$ROOT"; . "$ROOT/steps/refs.env"
+cd "$ROOT"; . "$ROOT/steps/refs.env"; A="APP_$PHONE"; APP_REF=${!A:-$APP_REF}
 if [ "$(git -C server rev-parse HEAD)" != "$SERVER_REF" ]; then
   (cd server && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$SERVER_REF" && git reset -q --hard FETCH_HEAD && npm ci --no-audit --no-fund && npx prisma generate && npm run build:api) > server-build.log 2>&1; echo "server now $(git -C server rev-parse --short HEAD): $?"
 fi
-source steps/server.sh
+K="KEEP_$PHONE"; [ -n "${!K:-}" ] && source steps/server.sh keep || source steps/server.sh
 export PATH=$ANDROID_HOME/platform-tools:$PATH; rm -rf emu-old; [ -f swangle2 ] && [ "$(timeout 15 adb shell echo ok 2>/dev/null | tr -d '\r')" = ok ] || { bash steps/phone.sh; touch swangle2; }
 if [ ! -f app-$APP_REF.apk ]; then
   for i in $(seq 1 100); do
