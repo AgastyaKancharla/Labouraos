@@ -4973,3 +4973,10 @@ Real jobs nearby.
 OK partner sign-up
 
 ### partner: every button from home
+  * r2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * r2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * r2-home-body-content / r2-refer "Share your code Share your code": went to r3-refer-body-content
+  * r3-refer-body-content / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
+  * r3-refer-body-content / r3-qr-toggle "Show QR Show QR": went to r3-share
+  * r3-share / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
+  * r3-share / r3-qr-toggle "Hide QR Hide QR": went to r3-refer-body-content
