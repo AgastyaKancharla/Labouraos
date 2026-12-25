@@ -62,6 +62,9 @@ export default function LiveJ7MyJobs() {
   // After the last warning the server stops offers: said even when there are earlier steps to show.
   const paused = mine.home?.guarantee.status === 'deactivated';
 
+  // Paid interviews on: the promise is the fee back when nobody selects the person in 30 days. Selected, it has done its work.
+  const selected = meetings && entries.some((e) => e.kind === 'interview_done' && e.result === 'selected');
+
   const open = (e: JourneyEntry): (() => void) | undefined => {
     if (e.kind === 'offer' && e.canReply) return () => nav.go('J5Requests');
     const interviewId = e.interviewId;
@@ -82,7 +85,7 @@ export default function LiveJ7MyJobs() {
 
       {data ? (
         <>
-          {guarantee && !paused ? (
+          {guarantee && !paused && !selected ? (
             <View testID="j7-guarantee">
               <Hero gap={10}>
                 <Txt v="title" size={18} color={C.white}>{t2('Your {n}-day guarantee', { n: guarantee.of })}</Txt>

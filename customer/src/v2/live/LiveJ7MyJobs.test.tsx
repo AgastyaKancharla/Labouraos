@@ -148,6 +148,18 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(screen.queryByText(/Hidden Road/)).toBeNull();
   });
 
+  it('paid interviews on: once the person is selected, the 30-day count is no longer shown', async () => {
+    const config = async () => ({ ...(await fakeApi({}).config()), appInterviews: true });
+    const done = (result: 'selected' | 'not_selected') => async () =>
+      journey({ entries: [entry({ id: 'e-res', kind: 'interview_done', at: '2026-12-08T06:00:00Z', result, businessName: 'Test Tiffins' })] });
+    const { unmount } = await draw(apiWith({ config, journey: done('selected') }));
+    expect(await screen.findByTestId('j7-entry-e-res')).toHaveTextContent(/Selected at Test Tiffins/);
+    await waitFor(() => expect(screen.queryByTestId('j7-guarantee')).toBeNull());
+    await unmount();
+    await draw(apiWith({ config, journey: done('not_selected') }));
+    expect(await screen.findByTestId('j7-guarantee')).toBeTruthy();
+  });
+
   it('shows a result as the server gave it, and leaves out the reasons written for staff', async () => {
     await draw(
       apiWith({

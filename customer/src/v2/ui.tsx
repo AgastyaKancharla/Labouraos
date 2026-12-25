@@ -399,7 +399,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, te
         {children}
       </FitScroll>
       {footer && !tight ? <View style={[styles.cta, { paddingBottom: keyboard === 'open' ? 8 : 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}
-      {tight ? null : tabs}
+      {keyboard === 'closed' ? tabs : null}
       {sheet}
     </View>
   );
