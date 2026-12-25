@@ -2079,3 +2079,81 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-39b141c6-adcb-4b8e-92f7-82e7efb4052d|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-39b141c6-adcb-4b8e-92f7-82e7efb4052d|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  ?? ENGLISH ON THE SCREEN [] "12 Test Street, Jayanagar, 560041"
+  ?? ENGLISH ON THE SCREEN [] "Meena Rao"
+  -- match-39b141c6-adcb-4b8e-92f7-82e7efb4052d
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Interview fixed
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      match-39b141c6-adcb-4b8e-92f7-82e7efb4052d-when|Sun 27 Dec, 10:30 AM
+      |BUSINESS
+      |Green Leaf Cafe
+      |Address
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker pays
+
+### both see
