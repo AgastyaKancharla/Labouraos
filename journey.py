@@ -31,7 +31,7 @@ def business_fixes():
     biz(); page('b2-match'); tap('b2-match-go'); page('b5-match'); tap(RX('^match-.*-open$')); page('b5-open')
 def shop_check():
     if find('shop-search', must=False, wait=3): type_('shop-search', 'Green Leaf'); time.sleep(2); page('shop-found'); tap(RX('^Green Leaf Cafe'))
-    page('shop-photo'); adb('emu', 'geo', 'fix', '77.5838', '12.9308'); photo('shop-camera'); allow(); page('shop-result')
+    page('shop-photo'); adb('emu', 'geo', 'fix', '77.5838', '12.9308'); photo('shop-photo'); allow(); page('shop-result')
 def business_shop():
     business_fixes(); shop_check(); n = find('shop-continue', must=False, wait=3); n and press(n); page('b5-after-shop')
 def business_agreement():
