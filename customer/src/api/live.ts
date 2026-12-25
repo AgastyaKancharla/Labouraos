@@ -606,8 +606,9 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
   /** A registration answer, or the profile that already exists (409 PROFILE_EXISTS). */
   async function register(path: string, body: object, kind: ProfileKind, displayName: string) {
     try {
-      const r = await api.post<{ profileId: string; code?: string | null }>(path, body);
-      return { profile: { id: r.profileId, kind, code: r.code ?? null, displayName }, existing: false };
+      const r = await api.post<{ profileId: string; code?: string | null; vacancies?: { opened?: unknown; waiting?: unknown } }>(path, body);
+      const jobs = Array.isArray(r.vacancies?.opened) && typeof r.vacancies.waiting === 'number' ? { jobs: { opened: r.vacancies.opened.length, waiting: r.vacancies.waiting } } : {};
+      return { profile: { id: r.profileId, kind, code: r.code ?? null, displayName }, existing: false, ...jobs };
     } catch (err) {
       if (isApiError(err) && err.code === 'PROFILE_EXISTS' && err.field<string>('profileId')) {
         return { profile: { id: err.field<string>('profileId') as string, kind, code: null, displayName }, existing: true };

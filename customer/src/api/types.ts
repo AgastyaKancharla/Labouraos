@@ -336,6 +336,8 @@ export interface RegisterResult {
   profile: ProfileSummary;
   /** True when the number already had a record: the app continues it, no second record. */
   existing: boolean;
+  /** A business with paid interviews on: how many of the jobs it typed are open now, and how many wait for its PIN. */
+  jobs?: { opened: number; waiting: number };
 }
 
 // ---------------------------------------------------------------- secure browser sheet

@@ -10,7 +10,7 @@ import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs,
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { Matches } from './matchParts';
 import { useMeetingsOn } from './payParts';
-import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
+import { FirstHireNote, NotOpenYet, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
 
 /**
  * The Hiring tab, connected to Laboura's server: every vacancy with its state and how far it got
@@ -63,6 +63,7 @@ export default function LiveB5Hiring() {
             <DL k="Interviews today" v={String(data.interviewsToday)} />
             <DL k="Staff under guarantee" v={String(data.staffUnderGuarantee)} last />
           </Card>
+          {meetings ? <NotOpenYet home={biz} testID="b5-draft" /> : null}
           <Matches side="business" profile={mine.profile} now={now} />
           <FirstHireNote profileId={profileId} testID="b5-first-hire" />
 

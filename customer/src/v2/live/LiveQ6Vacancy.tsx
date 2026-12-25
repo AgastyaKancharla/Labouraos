@@ -34,7 +34,7 @@ import {
   vacancyChanges,
   type VacancyFields,
 } from './bizParts';
-import { useJobsAndPeople } from './interestParts';
+import { shiftName, useJobsAndPeople } from './interestParts';
 import { useMeetingsOn } from './payParts';
 
 /**
@@ -355,7 +355,7 @@ export default function LiveQ6Vacancy() {
   const status = shownStatus(v.status, home.data?.kind === 'business' ? home.data : null, meetings);
   const openish = v.status !== 'closed' && v.status !== 'filled';
   const pay = payLine(v);
-  const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : asTyped(v.shiftName)) : null;
+  const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : shiftName(v.shiftName)) : null;
   const experience = experienceWords(v.experienceYears);
   const facts: { k: string; v: string }[] = [
     { k: 'People', v: t2('{n} of {total} filled', { n: v.filled, total: v.openings }) },
@@ -409,6 +409,15 @@ export default function LiveQ6Vacancy() {
             This vacancy waits for its contact person to confirm it.
           </Txt>
         </Note>
+      ) : null}
+      {v.status === 'draft' ? (
+        <Card variant="focus" tone="due" gap={6} testID="q6-draft">
+          <Txt v="title">{t2('Your {work} vacancy is not open yet', { work: t2(v.trade) })}</Txt>
+          <Txt v="small" muted>
+            Open it with your PIN. Then you see the people who suit it.
+          </Txt>
+          <Btn label="Open my vacancy" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="q6-draft-go" />
+        </Card>
       ) : null}
       {problemNote}
 

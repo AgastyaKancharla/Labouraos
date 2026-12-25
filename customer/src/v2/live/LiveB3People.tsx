@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitablePerson } from '@/api/interest';
+import { queryKeys } from '@/api/queryClient';
+import type { BusinessHome } from '@/api/types';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, Screen, Tabs, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
-import { payLine } from './bizParts';
+import { NotOpenYet, payLine } from './bizParts';
 import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, useSuitablePeople, yearsWords } from './interestParts';
 
 /**
@@ -49,12 +51,13 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
 }
 
 /** Which open vacancy? From the server's own list (GET …/hiring). */
-function PickVacancy({ vacancies }: { vacancies: HiringVacancy[] }) {
+function PickVacancy({ vacancies, home }: { vacancies: HiringVacancy[]; home: BusinessHome | null }) {
   const nav = useNav();
   const open = vacancies.filter((v) => v.status === 'open');
   if (open.length === 0) {
     return (
       <>
+        <NotOpenYet home={home} testID="b3-draft" />
         <Card gap={6} testID="b3-no-vacancy">
           <Txt v="h2">You have no open vacancy</Txt>
           <Txt v="small" muted>
@@ -68,6 +71,7 @@ function PickVacancy({ vacancies }: { vacancies: HiringVacancy[] }) {
   }
   return (
     <>
+      <NotOpenYet home={home} testID="b3-draft" />
       <Txt v="lbl">For which vacancy?</Txt>
       <List>
         {open.map((v, i) => (
@@ -97,6 +101,8 @@ export default function LiveB3People() {
   const on = feature === 'on';
   // Without a vacancy it is the list to pick from; with one it only gives the header its name, so the page works without it.
   const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: on && profileId !== '' });
+  // Only for a vacancy that is not open yet; the page works without it.
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: on && vacancyId === '' && profileId !== '' });
   const { list, first, people } = useSuitablePeople(profileId, vacancyId, on);
 
   const picking = vacancyId === '';
@@ -126,7 +132,7 @@ export default function LiveB3People() {
       ) : !ready ? (
         <LoadingBody />
       ) : picking ? (
-        <PickVacancy vacancies={hiring.data?.vacancies ?? []} />
+        <PickVacancy vacancies={hiring.data?.vacancies ?? []} home={home.data?.kind === 'business' ? home.data : null} />
       ) : first === null ? null : first.waiting !== null ? (
         <PeopleWaitingCard waiting={first.waiting} vacancyId={vacancyId} testID="b3-waiting" />
       ) : people.length === 0 ? (

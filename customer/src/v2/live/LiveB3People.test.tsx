@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
 import type { PeopleWaiting } from '@/api/interest';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { account, bizProfile } from '@/test/fixtures';
+import { account, bizHome, bizProfile } from '@/test/fixtures';
 import { configWith, peoplePage, suitablePerson } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer } from '@/test/v3bFixtures';
@@ -12,7 +12,7 @@ import LiveB3People from './LiveB3People';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
-const base = { config: configWith(true), hiring: async () => hiringAnswer() };
+const base = { config: configWith(true), hiring: async () => hiringAnswer(), home: async () => bizHome({ vacancies: [] }) };
 const refused = (status: number, body: Record<string, unknown>) => new ApiError({ status, messages: ['staff words'], body });
 const show = (api: ReturnType<typeof fakeApi>) => renderWithApp(<V2Provider><LiveB3People /></V2Provider>, { api, account: account({ profiles: [bizProfile] }) });
 
@@ -61,6 +61,14 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('b3-pick-v-1'));
     expect(router.push).toHaveBeenCalledWith('/v2/B3People?vacancyId=v-1');
+  });
+
+  it('a vacancy the business has not opened yet: it says so and leads to opening it, never "Open"', async () => {
+    searchParams.current = {};
+    await show(fakeApi({ ...base, hiring: async () => hiringAnswer({ vacancies: [] }), home: async () => bizHome({ vacancies: [{ id: 'd-1', code: null, trade: 'Cook', openings: 1, status: 'draft', belowLegalMinimum: true }] }) }));
+    expect(await screen.findByTestId('b3-draft')).toHaveTextContent(/Your Cook vacancy is not open yet/);
+    await fireEvent.press(screen.getByTestId('b3-draft-go'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B8Setup?open=1');
   });
 
   it('with no open vacancy it says so and leads to adding one', async () => {

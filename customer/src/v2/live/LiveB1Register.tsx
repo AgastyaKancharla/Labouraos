@@ -188,6 +188,8 @@ interface Done {
   owner: boolean;
   /** Staff rows went with the details. */
   staffSent: number;
+  /** All of them are open already (the server's own word). */
+  opened: number;
 }
 
 export default function LiveB1Register() {
@@ -234,12 +236,12 @@ export default function LiveB1Register() {
       await refreshAccount().catch(() => null);
       setActiveProfileId(result.profile.id);
       await clearDraft('business');
-      return { result, willCall, staffSent: rows.length, owner: draft.contactRole === 'owner' };
+      return { result, willCall, staffSent: rows.length, opened: result.jobs && result.jobs.waiting === 0 ? result.jobs.opened : 0, owner: draft.contactRole === 'owner' };
     },
-    onSuccess: ({ result, willCall, staffSent, owner }) => {
+    onSuccess: ({ result, willCall, staffSent, opened, owner }) => {
       setDraft(startDraft());
       if (result.existing) nav.replace(HOME_SCREEN.business);
-      else setDone({ profile: result.profile, willCall, staffSent, owner });
+      else setDone({ profile: result.profile, willCall, staffSent, opened, owner });
     },
     onError: (err) => setProblem(registerProblem(t, err)),
   });
@@ -257,7 +259,7 @@ export default function LiveB1Register() {
         header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
         footer={
           <>
-            {meetings && done.staffSent > 0 ? <Btn label="Open my vacancy now" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : null}
+            {meetings && done.opened > 0 ? <Btn label="See people" onPress={() => nav.replace('B3People')} testID="b1-people" /> : meetings && done.staffSent > 0 ? <Btn label="Open my vacancy now" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : null}
             <Btn label="Go to Home" variant={meetings && done.staffSent > 0 ? 'line' : 'primary'} onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
             {meetings ? null : done.owner ? <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" /> : <Btn label="See what is still to do" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />}
           </>
@@ -281,7 +283,11 @@ export default function LiveB1Register() {
         </Card>
         {meetings ? (
           <Note tone="info">
-            {done.staffSent > 0
+            {done.opened > 0
+              ? done.opened === 1
+                ? 'Your vacancy is open. Now you can see the people who suit it. Looking and tapping Interested is free.'
+                : 'Your vacancies are open. Now you can see the people who suit them. Looking and tapping Interested is free.'
+              : done.staffSent > 0
               ? 'One step is left: open your vacancy with your PIN. Then you see the people who suit it. Looking and tapping Interested is free.'
               : 'Next: add a vacancy. Then you see the people who suit it. Looking and tapping Interested is free.'}
           </Note>

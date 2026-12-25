@@ -6,6 +6,7 @@ import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Btn, Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
+import { NotOpenYet } from './bizParts';
 import { useJobsAndPeople } from './interestParts';
 import { MatchNews } from './matchParts';
 import { useMeetingsOn } from './payParts';
@@ -60,9 +61,6 @@ export default function LiveB2Home() {
 
   const stopped = data !== null && (Boolean(data.suspension) || data.tracker.approval === 'paused');
 
-  // Kept as a draft with the sign-up: nobody sees it before the business opens it.
-  const drafts = meetings && !stopped ? (data?.vacancies ?? []).filter((v) => v.status === 'draft') : [];
-
   return (
     <Screen
       testID="b2-home"
@@ -98,13 +96,7 @@ export default function LiveB2Home() {
           ) : null}
 
           <MatchNews side="business" profileId={profileId} testID="b2-match" />
-          {drafts.length > 0 ? (
-            <Card variant="focus" tone="due" gap={6} testID="b2-draft">
-              <Txt v="h2">{drafts.length === 1 && drafts[0]?.trade ? t2('Your {work} vacancy is not open yet', { work: t2(drafts[0].trade) }) : 'Your vacancies are not open yet'}</Txt>
-              <Txt v="small" muted>Open it with your PIN. Then you see the people who suit it.</Txt>
-              <Btn label="Open my vacancy" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="b2-draft-go" />
-            </Card>
-          ) : null}
+          {meetings && !stopped ? <NotOpenYet home={data} testID="b2-draft" /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
 
           <Sec title="People for your vacancies" />

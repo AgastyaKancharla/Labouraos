@@ -202,6 +202,21 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
   });
 
+  it('with the new interviews and the vacancy open already: it says so and leads to the people', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: async () => ({ ...(await pinConfig()), appInterviews: true }), registerBusiness: async () => ({ ...registered, jobs: { opened: 1, waiting: 0 } }) });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fillCook();
+    await tickNeeded();
+    await send();
+    expect(await screen.findByText(/^Your vacancy is open\. Now you can see/)).toBeTruthy();
+    expect(screen.queryByTestId('b1-open-vacancy')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-people'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/B3People');
+  });
+
   it('a missing answer sends nothing and says what to add', async () => {
     const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
     await show(api);

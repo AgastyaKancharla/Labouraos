@@ -16,7 +16,7 @@ import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, C, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody } from './accountParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
@@ -30,7 +30,7 @@ export type Translate = Parameters<typeof errorText>[0];
 // ------------------------------------------------------------------ plain words
 
 export const VACANCY_WORDS: Record<VacancyStatus, { pill: string; tone: Tone }> = {
-  draft: { pill: 'Draft, not confirmed', tone: 'amber' },
+  draft: { pill: 'Not open yet', tone: 'amber' },
   awaiting_otp: { pill: 'Waiting to be confirmed', tone: 'amber' },
   waiting_for_visit: { pill: 'Waiting for approval', tone: 'blue' },
   open: { pill: 'Open', tone: 'green' },
@@ -47,6 +47,26 @@ export function shownStatus(status: VacancyStatus, home: BusinessHome | null, me
   // Paid interviews on: a confirmed vacancy is shown to people at once, whatever is still looked at before the first payment.
   if (meetings) return status === 'being_checked' || status === 'waiting_for_visit' ? 'open' : status;
   return status === 'open' && home !== null && home.tracker.approval !== 'approved' ? 'waiting_for_visit' : status;
+}
+
+/**
+ * A vacancy the business typed but has not opened yet (pay under the legal minimum needs the owner's tick, or it left
+ * the page half way): nobody sees it, so it is said on Home, People and Hiring, with the one button that opens it.
+ */
+export function NotOpenYet({ home, testID }: { home: BusinessHome | null; testID: string }) {
+  const nav = useNav();
+  const waiting = (home?.vacancies ?? []).filter((v) => v.status === 'draft');
+  if (waiting.length === 0) return null;
+  const only = waiting.length === 1 ? waiting[0]?.trade : null;
+  return (
+    <Card variant="focus" tone="due" gap={6} testID={testID}>
+      <Txt v="h2">{only ? t2('Your {work} vacancy is not open yet', { work: t2(only) }) : 'Your vacancies are not open yet'}</Txt>
+      <Txt v="small" muted>
+        Open it with your PIN. Then you see the people who suit it.
+      </Txt>
+      <Btn label="Open my vacancy" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
+    </Card>
+  );
 }
 
 export const STAGE_WORDS: Record<PipelineStage, string> = {
