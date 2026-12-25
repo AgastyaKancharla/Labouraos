@@ -367,6 +367,7 @@ describe('MatchingService', () => {
       { subjectId: id, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
       { subjectId: id, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
     ]);
+    policy = { ...policy, matchPageSize: 10 }; // four people: the default page of 3 would hide one
     const open = await run(seekers, { shift: 'any' });
     expect(open.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'day', 'night', 'rotational']);
     // A rotational vacancy includes nights: only people who chose rotational or any.
