@@ -49,3 +49,14 @@ BAD 13701740 swiftshader_indirect after 0 not on the screen: 's1-lang-English', 
 12658423 Pkg.Revision=35.4.2
 
 ####  12658423 swiftshader_indirect
+ WRMSR(0xc0010007) = 0xffff
+[ 1072.618123] kvm: kvm [10968]: vcpu0, guest rIP: 0xffffffff98e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1221.950077] kvm: kvm [12376]: vcpu0, guest rIP: 0xffffffffb2e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1328.820100] kvm: kvm [13492]: vcpu0, guest rIP: 0xffffffff95e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1562.765341] kvm: kvm [15534]: vcpu0, guest rIP: 0xffffffffbcc03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        5071        4162          84        7178       10911
+ 20:08:19 up 28 min,  0 users,  load average: 0.72, 1.76, 1.73
+phone up again: device
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+
