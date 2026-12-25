@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveB4Candidate from '../live/LiveB4Candidate';
 import { useParams } from '../nav';
 import { useV2 } from '../store';
 import { Avatar, Bar, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Note, Num, Pill, Row, Screen, Sec, Sheet, Step, Tile, Txt, ic, soon, tileFg } from '../ui';
@@ -47,7 +49,7 @@ function money(n: number): string {
   return '₹' + grouped + (paise ? '.' + paise : '');
 }
 
-export default function B4Candidate() {
+function SampleB4Candidate() {
   const p = useParams();
   const { s, set } = useV2();
   const [stage, setStage] = useState(0);
@@ -235,6 +237,11 @@ export default function B4Candidate() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function B4Candidate() {
+  return isV2Connected() ? <LiveB4Candidate /> : <SampleB4Candidate />;
 }
 
 const st = StyleSheet.create({

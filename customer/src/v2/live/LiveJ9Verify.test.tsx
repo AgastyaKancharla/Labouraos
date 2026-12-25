@@ -143,6 +143,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(await screen.findByTestId('agree-signed')).toHaveTextContent(/nothing is paid here/);
     // The first-hire payment is not offered in this build.
     expect(screen.queryByTestId('agree-first-hire')).toBeNull();
+    expect(screen.queryByTestId('j9-first-hire')).toBeNull();
     await fireEvent.press(screen.getByTestId('j9-home'));
     expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
   });
@@ -155,6 +156,73 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await fireEvent.press(retry);
     expect(await screen.findByTestId('reg-consent')).toBeTruthy();
     expect(sheetLink).toHaveBeenCalledTimes(2);
+  });
+
+  describe('with paying switched on', () => {
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_V2 = '1';
+      process.env.EXPO_PUBLIC_V2_PAY = '1';
+    });
+    afterEach(() => {
+      delete process.env.EXPO_PUBLIC_V2;
+      delete process.env.EXPO_PUBLIC_V2_PAY;
+    });
+
+    it("job seeker: after the selfie comes the server's own payment step, and only the bank makes it paid", async () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      const steps = spied();
+      await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+      await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+      await draw('job_seeker', steps);
+      expect(await screen.findByTestId('reg-resume')).not.toHaveTextContent(/Coming soon/);
+      await fireEvent.press(screen.getByTestId('reg-resume-continue'));
+
+      // The terms and the amount are the server's; there is nothing to pay with before the tick.
+      expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/₹499/);
+      expect(steps.registrationTerms).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID);
+      expect(steps.acceptRegistrationTerms).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('reg-pay-qr')).toBeNull();
+      expect(screen.queryByTestId('j9-later')).toBeNull();
+
+      await fireEvent.press(await screen.findByTestId('reg-pay-agree'));
+      await waitFor(() => expect(steps.acceptRegistrationTerms).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID));
+      await fireEvent.press(await screen.findByTestId('reg-pay-upi'));
+      expect(openURL).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId('reg-confirming')).toBeTruthy();
+      expect(screen.queryByTestId('reg-paid')).toBeNull();
+    });
+
+    it('business: after signing, the button goes to the fee page of this app, never the old first hire screen', async () => {
+      const steps = spied();
+      await draw('business', steps);
+      await fireEvent.press(await screen.findByTestId('owner-selfie-take'));
+      await fireEvent.press(await screen.findByTestId('owner-selfie-use'));
+      await screen.findByTestId('owner-selfie-done');
+      await fireEvent.press(await screen.findByTestId('owner-shop-take'));
+      await fireEvent.press(await screen.findByTestId('owner-shop-use'));
+      await screen.findByTestId('owner-shop-done');
+      await fireEvent.changeText(screen.getByTestId('agree-name'), 'Test Owner');
+      for (const tick of ['terms', 'authority', 'recording']) await fireEvent.press(screen.getByTestId(`agree-tick-${tick}`));
+      await fireEvent.press(screen.getByTestId('agree-sign'));
+      await fireEvent.press(await screen.findByTestId('j9-first-hire'));
+      expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+      expect(screen.queryByTestId('agree-first-hire')).toBeNull();
+      expect(router.replace).not.toHaveBeenCalledWith('/first-hire');
+    });
+
+    it('partner: the payout details are still never asked', async () => {
+      const steps = spied();
+      await draw('referral_partner', steps);
+      await screen.findByTestId('rp-terms');
+      for (const tick of ['terms', 'recording', 'id']) await fireEvent.press(screen.getByTestId(`rp-terms-tick-${tick}`));
+      await fireEvent.press(screen.getByTestId('rp-terms-agree'));
+      await fireEvent.press(await screen.findByTestId('rp-selfie-camera-take'));
+      await fireEvent.press(await screen.findByTestId('rp-selfie-camera-use'));
+      await screen.findByTestId('rp-id');
+      await scan('<partner qr>');
+      expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Only your payout details are left/);
+      expect(screen.queryByTestId('rp-upi-id')).toBeNull();
+    });
   });
 
   it('reads who the steps are for; anything else is the job seeker', () => {

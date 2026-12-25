@@ -437,6 +437,7 @@ export default function LiveQ6Vacancy() {
       {openish && v.canClose ? <Btn label="Close this vacancy" variant="lineDanger" onPress={askToClose} testID="q6-close-open" /> : null}
 
       <Sec title="People for this vacancy" />
+      {status === 'open' ? <Btn label="See people who suit this vacancy" onPress={() => nav.go('B3People', { vacancyId: v.id })} testID="q6-people" /> : null}
       {v.pipeline.length === 0 ? (
         <Txt v="note" testID="q6-no-people">
           {"No one shown yet. Laboura's team picks people who fit and shows them to you."}

@@ -9,3 +9,12 @@ import { isSampleBuild } from './sampleBuild';
 export function isV2Connected(): boolean {
   return process.env.EXPO_PUBLIC_V2 === '1' && !isSampleBuild();
 }
+
+/**
+ * Paying inside the connected build (the job seeker's fee, the business's first hire). Built but switched
+ * off: no build profile in eas.json sets EXPO_PUBLIC_V2_PAY, and it counts only in the connected build.
+ * Off: no screen makes a payment request or shows a UPI link or QR code.
+ */
+export function isPayOn(): boolean {
+  return process.env.EXPO_PUBLIC_V2_PAY === '1' && isV2Connected();
+}

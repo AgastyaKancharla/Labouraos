@@ -31,8 +31,11 @@ export function alertTime(iso: string): string {
 /** The remade screen a job seeker's message is about; null when it has none of its own. */
 function jobSeekerScreen(kind: string): V2Route | null {
   const k = kind.toLowerCase();
+  // A business tapped Interested, or both did.
+  if (k.startsWith('interest_')) return 'J3Jobs';
   // An interview offer waits for a yes or no.
   if (k === 'interview_booked' || k.startsWith('offer_') || k === 'job_match') return 'J5Requests';
+  if (k === 'interview_selected' || k === 'interview_not_selected') return 'J7MyJobs';
   if (k.startsWith('interview_')) return 'J6Interview';
   if (k.startsWith('joining_') || k.startsWith('hit_') || k.startsWith('guarantee_') || k === 'job_checkin' || k === 'selection_cancelled') return 'J7MyJobs';
   return null;
@@ -43,7 +46,7 @@ function jobSeekerScreen(kind: string): V2Route | null {
  * home of that kind of profile. A message can never open an address of its own.
  */
 export function alertScreen(kind: string, role: ProfileKind, live: ReadonlySet<V2Route> = LIVE_SCREENS): V2Route {
-  const own = role === 'job_seeker' ? jobSeekerScreen(kind) : null;
+  const own = role === 'job_seeker' ? jobSeekerScreen(kind) : role === 'business' && kind.toLowerCase().startsWith('interest_') ? 'B3People' : null;
   return own && live.has(own) ? own : HOME_SCREEN[role];
 }
 

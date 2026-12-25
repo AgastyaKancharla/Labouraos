@@ -7,13 +7,14 @@ import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { useNav } from '../nav';
 import { Btn, Card, Col, DL, Header, IconBtn, Li, List, Note, Screen, Txt, ic } from '../ui';
+import { useJobsAndPeople } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
  * Job seeker home, connected (the remade J2Home on Laboura's real server), and modest: the person's
  * name and Laboura ID, where the sign-up stands as the server says it, what happens next, a real
- * "Request a call back", and the way to Interview offers, My jobs, Me and Help. No jobs, counts, badges
- * or money are drawn here: the server has no list of jobs for the app yet, and nothing is paid in this build.
+ * "Request a call back", and the way to Jobs for you, Interview offers, My jobs, Me and Help. No jobs, counts,
+ * badges or money are drawn here: the jobs are on their own screen, and nothing is paid in this build.
  */
 
 const STEP_WORDS: Record<StepState, string> = { done: 'Done', in_progress: 'Started', not_started: 'Not done yet' };
@@ -69,6 +70,7 @@ export default function LiveJ2Home() {
   const { t } = useI18n();
   const api = useCustomerApi();
   const me = useMyJobSeeker();
+  const jobs = useJobsAndPeople();
   const profileId = me.profile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: profileId !== '' });
   // A real request to Laboura's team (POST /me/callback-requests); one open request at a time on the server.
@@ -139,9 +141,8 @@ export default function LiveJ2Home() {
             {callback.isError ? <Note tone="bad">{plainError(t, callback.error)}</Note> : null}
           </Col>
 
-          <Note tone="info">Jobs to look through will show here soon. Your interview offers are under Interview offers.</Note>
-
           <List>
+            <Li title="Jobs for you" sub={jobs === 'off' ? 'Coming soon in the app' : 'Jobs that suit your work and area'} chevron onPress={() => nav.go('J3Jobs')} testID="j2-jobs" />
             <Li title="Interview offers" sub="Say yes or no to an interview" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
             <Li title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-my-jobs" />
             <Li title="Me" sub="Your details, privacy, log out" chevron onPress={() => nav.go('J8Me')} testID="j2-me" />

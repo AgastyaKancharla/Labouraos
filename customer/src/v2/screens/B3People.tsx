@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
+import LiveB3People from '../live/LiveB3People';
 import { useNav } from '../nav';
 import { Avatar, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
@@ -53,7 +55,7 @@ function VerifiedBadge() {
   );
 }
 
-export default function B3People() {
+function SampleB3People() {
   const nav = useNav();
   const [top, setTop] = useState(20000);
   const [f, setF] = useState('All');
@@ -165,6 +167,11 @@ export default function B3People() {
       <Note tone="info">You see the photo, work and salary for free. The name shows after you both say yes. Then Laboura fixes the interview.</Note>
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function B3People() {
+  return isV2Connected() ? <LiveB3People /> : <SampleB3People />;
 }
 
 const st = StyleSheet.create({

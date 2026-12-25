@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveP1Pay from '../live/LiveP1Pay';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Li, List, NOTE_FG, Note, Num, Pill, Row, Screen, Txt, ic } from '../ui';
@@ -78,8 +80,12 @@ function money(n: number): string {
   return rest ? `₹${grouped}.${String(rest).padStart(2, '0')}` : `₹${grouped}`;
 }
 
-/** Pay once: what the fee pays for, the promise, and the UPI payment (design P1Pay and P1b_PayBusiness). */
+/** The connected build shows the real fee; every other build draws the design P1Pay and P1b_PayBusiness (what the fee pays for, the promise, the UPI payment). No hook here. */
 export default function P1Pay() {
+  return isV2Connected() ? <LiveP1Pay /> : <SampleP1Pay />;
+}
+
+export function SampleP1Pay() {
   const nav = useNav();
   const p = useParams();
   const { s, set } = useV2();

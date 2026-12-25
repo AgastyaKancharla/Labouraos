@@ -3,6 +3,7 @@ import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
+import { liveInterestApi } from './interest';
 import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
   PinStartState,
@@ -611,7 +612,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -621,6 +622,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         signInMode: c.signInMode === 'pin' ? 'pin' : 'otp',
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
+        jobsAndPeople: c.jobsAndPeople === true,
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
         company: toCompany(c.company),
@@ -931,5 +933,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
     ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),
+    // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
+    ...liveInterestApi({ api, profilePath }),
   };
 }

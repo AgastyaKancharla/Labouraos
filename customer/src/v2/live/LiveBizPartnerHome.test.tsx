@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ApiError } from '@/api/errors';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refHome, refProfile } from '@/test/fixtures';
+import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import B7Account from '../screens/B7Account';
 import R2Home from '../screens/R2Home';
@@ -71,6 +72,20 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
     await fireEvent.press(screen.getByTestId('b2-staff'));
     expect(router.push).toHaveBeenCalledWith('/v2/B6Staff');
+  });
+
+  it('"People for your vacancies" is always there: coming soon while it is off, and it asks for no people here', async () => {
+    const api = fakeApi({ home: async () => bizHome() });
+    const off = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
+    await screen.findByTestId('b2-people');
+    await waitFor(() => expect(screen.getByTestId('b2-people')).toHaveTextContent('People for your vacanciesComing soon in the app'));
+    await fireEvent.press(screen.getByTestId('b2-people'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B3People');
+    expect(api.suitablePeople).not.toHaveBeenCalled();
+    await off.unmount();
+
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome() }), account: bizAccount() });
+    expect(await screen.findByTestId('b2-people')).toHaveTextContent('People for your vacanciesPeople who suit your open vacancies');
   });
 
   it('a failed load can be tried again', async () => {

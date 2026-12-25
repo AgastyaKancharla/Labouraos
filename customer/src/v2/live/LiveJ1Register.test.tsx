@@ -173,7 +173,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     // "You are in": the name he typed and the code the server gave.
     expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('You are in, Meena Kumari');
     expect(screen.getByTestId('j1-done-code')).toHaveTextContent('JS-2001');
-    expect(screen.getByText(/Ask for a call from your home screen/)).toBeTruthy();
+    expect(screen.getByText(/Finish them from your home screen\./)).toBeTruthy();
     expect(screen.queryByText(/VERIFIED|Verified|LB-/)).toBeNull();
     expect(api.me).toHaveBeenCalled();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
@@ -244,7 +244,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
       heardFrom: 'laboura_app',
     });
     // He ticked "Laboura may call me" at sign-in: the team's call is promised.
-    expect(await screen.findByText(/Laboura's team will call you to finish them/)).toBeTruthy();
+    expect(await screen.findByText(/or with Laboura's team on a call/)).toBeTruthy();
   });
 
   it('under 18 stops on the first step: nothing is sent, not even the age check', async () => {

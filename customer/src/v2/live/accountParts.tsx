@@ -7,8 +7,10 @@ import { errorText } from '@/api/errorText';
 import type { Area, CallbackTopic, CustomerAccount, FormOptions, ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
+import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
+import { rupeesExact } from '@/screens/Receipt/receipt';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Txt, ic } from '../ui';
@@ -274,11 +276,29 @@ export function AskForCall({ profileId, topic, testID }: { profileId: string; to
   );
 }
 
+// ------------------------------------------------------------------ money: read only
+
+/** Said wherever money is due while paying is switched off (`isPayOn`). */
+export const PAY_OFF_TEXT = 'Paying in this app is not switched on yet. Nothing is charged.';
+
+/** "₹499", and "₹588.82" when the server's amount has paise (GST), so it matches what the bank shows. */
+export function amountText(paise: number): string {
+  return paise % 100 === 0 ? rupees(paise) : rupeesExact(paise);
+}
+
+/** The owner of the business itself: the server lets nobody else see its payments, choose its plan or pay. */
+export function isBusinessOwner(profile: ProfileSummary): boolean {
+  return profile.kind === 'business' && (profile.businessRole ?? 'owner') === 'owner' && !profile.branchName;
+}
+
 // ------------------------------------------------------------------ account (business "Account", partner "Me")
 
 const KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
 
-/** The connected account page: the real name, mobile number and code; Alerts, Help, Privacy, Delete my account (the remade screens); Log out. */
+/**
+ * The connected account page: the real name, mobile number and code; Edit my details; the money page (a business's
+ * payments, a partner's payouts); Alerts, Help, Privacy, Delete my account; Log out.
+ */
 export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; title: string; testID: string }) {
   const router = useRouter();
   const nav = useNav();
@@ -320,6 +340,12 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
           ) : null}
         </Card>
         <List>
+          <Li title="Edit my details" sub={kind === 'business' ? 'Your business, address and bills' : 'Your name, what you do and your area'} chevron onPress={() => nav.go('J2fSalaryNudge', { for: kind })} testID={`${testID}-details`} />
+          {kind === 'referral_partner' ? (
+            <Li title="Payouts" sub="Money Laboura sent you" chevron onPress={() => nav.go('R4Payouts')} testID={`${testID}-payouts`} />
+          ) : (
+            <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment', { for: kind })} testID={`${testID}-payments`} />
+          )}
           <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
           <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
           <Li title="Privacy and my data" chevron onPress={() => router.push(routes.privacy)} testID={`${testID}-privacy`} />
@@ -329,9 +355,6 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
             </Txt>
           </Li>
         </List>
-        <Txt v="tiny" muted>
-          Changing your details and other settings come in the next version of the app. Until then, ask Laboura in Help.
-        </Txt>
         <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID={`${testID}-logout`} />
       </>
     );

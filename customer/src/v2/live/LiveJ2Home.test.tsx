@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { networkError } from '@/api/errors';
 import { router } from '@/test/expo-router-mock';
 import { account, bizProfile, jsHome, jsProfile, runningJsHome } from '@/test/fixtures';
+import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import J2Home from '../screens/J2Home';
 import { V2Provider } from '../store';
@@ -34,7 +35,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(api.home).toHaveBeenCalledWith('p-9');
     expect(screen.getByText('Your sign-up is not finished yet')).toBeTruthy();
     expect(screen.getByTestId('j2-steps')).toHaveTextContent(/Your details.*Done.*Permission.*Not done yet.*Photo.*Not done yet.*ID check.*Not done yet/);
-    expect(screen.getByText('Jobs to look through will show here soon. Your interview offers are under Interview offers.')).toBeTruthy();
+    expect(screen.queryByText(/Jobs to look through will show here soon/)).toBeNull();
     // He did not tick "Laboura may call me": no call is promised.
     expect(screen.getByText('Finish your permission, photo and ID check here. If you get stuck, ask for a call below.')).toBeTruthy();
   });
@@ -122,6 +123,20 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     // Nothing waits and nothing is booked: no button for an offer or an interview.
     expect(screen.queryByTestId('j2-answer')).toBeNull();
     expect(screen.queryByTestId('j2-interview')).toBeNull();
+  });
+
+  it('"Jobs for you" is always there: coming soon while it is off, and it asks for no jobs here', async () => {
+    const api = fakeApi({ home: async () => meenaHome() });
+    const off = await draw(api);
+    await screen.findByText('Hello, Meena');
+    await waitFor(() => expect(screen.getByTestId('j2-jobs')).toHaveTextContent('Jobs for youComing soon in the app'));
+    await fireEvent.press(screen.getByTestId('j2-jobs'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J3Jobs');
+    expect(api.suitableJobs).not.toHaveBeenCalled();
+    await off.unmount();
+
+    await draw(fakeApi({ config: configWith(true), home: async () => meenaHome() }));
+    expect(await screen.findByTestId('j2-jobs')).toHaveTextContent('Jobs for youJobs that suit your work and area');
   });
 
   it('an offer the server reports leads to Interview offers', async () => {

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
+import LiveJ2fSalaryNudge from '../live/LiveJ2fSalaryNudge';
 import { useNav } from '../nav';
 import { Between, Btn, C, Card, Col, Icon, Logo, NOTE_FG, Note, Row, Stepper, Tile, Txt, ic, tileFg } from '../ui';
 
@@ -31,8 +33,12 @@ const SCALE: readonly { color: string; flex: number }[] = [
   { color: '#D64545', flex: 25 },
 ];
 
-/** The reminder shown when the salary asked is far above what businesses pay (design J2f_SalaryNudge). */
+/** The connected build opens "Edit my details"; every other build draws the design J2f_SalaryNudge (the salary asked is far above what businesses pay). No hook here. */
 export default function J2fSalaryNudge() {
+  return isV2Connected() ? <LiveJ2fSalaryNudge /> : <SampleJ2fSalaryNudge />;
+}
+
+export function SampleJ2fSalaryNudge() {
   const nav = useNav();
   const [sal, setSal] = useState(40000);
   const n = jobsAt(sal);

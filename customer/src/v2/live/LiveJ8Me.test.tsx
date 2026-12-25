@@ -76,6 +76,16 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     for (const old of ['/help', '/inbox', '/delete-account']) expect(router.push).not.toHaveBeenCalledWith(old);
   });
 
+  it('Edit my details and My payments open their connected screens', async () => {
+    await draw();
+    await fireEvent.press(await screen.findByTestId('j8-edit'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
+    await fireEvent.press(screen.getByTestId('j8-payments'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/Q1Payment');
+    // Changing a detail no longer goes through Help.
+    expect(screen.queryByText(/To change a detail, ask our team/)).toBeNull();
+  });
+
   it('the Alerts entry shows the real number of messages not read yet, and none when all are read', async () => {
     // The push API is its own object: tests read the pretend inbox of the test setup, never the network.
     const inbox = jest.spyOn(defaultPushApi(), 'inbox').mockResolvedValue({ items: [], nextCursor: null, unreadCount: 3 });

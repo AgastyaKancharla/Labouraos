@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { isV2Connected } from '../connected';
+import LiveQ1Payment from '../live/LiveQ1Payment';
 import { useParams } from '../nav';
 import { useV2 } from '../store';
 import { Bar, Between, BigIcon, Btn, Card, Col, Header, Li, List, Note, Pill, Screen, Txt, ic } from '../ui';
@@ -10,8 +12,12 @@ function startState(value: string | undefined): PayState {
   return STATES.find((state) => state === value) ?? 'Pending';
 }
 
-/** Payment: waiting for the bank, failed, paid (design Q1Payment). */
+/** The connected build lists the real payments; every other build draws the design Q1Payment (waiting for the bank, failed, paid). No hook here. */
 export default function Q1Payment() {
+  return isV2Connected() ? <LiveQ1Payment /> : <SampleQ1Payment />;
+}
+
+export function SampleQ1Payment() {
   const p = useParams();
   const { s, set } = useV2();
   const [state, setState] = useState<PayState>(() => startState(p.state));

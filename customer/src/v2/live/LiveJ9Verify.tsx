@@ -7,6 +7,7 @@ import { AgreementSteps } from '@/screens/Verify/AgreementSteps';
 import { JobSeekerSteps } from '@/screens/Verify/JobSeekerSteps';
 import { PartnerSteps } from '@/screens/Verify/PartnerSteps';
 import { tokenFromLink } from '@/verify/stepsApi';
+import { isPayOn } from '../connected';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Header, Screen, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
@@ -22,7 +23,9 @@ import { HOME_SCREEN } from './liveScreens';
  * same ones the link pages use, so each check stays on the server. When the server opens the link without
  * a code there is no code step; when it asks for one, the code step shows as before.
  *
- * No payment is taken in this build: the ₹499, the first hire and the payout details are never opened.
+ * Paying is switched off (`isPayOn`): the job seeker's fee and the first hire are then never opened. Switched on,
+ * the job seeker goes on to the server's own terms and UPI payment, and a business gets a button to its fee page
+ * after signing. The partner's payout details are never opened here: they need a code.
  */
 
 const PURPOSE: Record<ProfileKind, Exclude<SheetPurpose, 'document'>> = { job_seeker: 'registration', business: 'business_agreement', referral_partner: 'referral_registration' };
@@ -38,8 +41,12 @@ const LATER: Record<ProfileKind, { title: string; body: string }> = {
   referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. They need a 6-digit code that this app cannot send yet. Ask for a call and our team will help you.' },
 };
 
+/** What follows the agreement once paying is switched on. */
+const BUSINESS_PAY_NEXT = { title: 'What happens next', body: "Laboura's team checks your business. Your first hire fee is on the next page. Nothing is paid until you pay there." };
+
 export default function LiveJ9Verify() {
   const nav = useNav();
+  const payOn = isPayOn();
   const api = useCustomerApi();
   const client = useQueryClient();
   const kind = kindOf(useParams().for);
@@ -73,7 +80,8 @@ export default function LiveJ9Verify() {
 
   const token = link.data ? tokenFromLink(link.data.url) : null;
   const failed: unknown = mine.error ?? (link.isError ? link.error : link.data && !token ? new Error('not a link the app can open') : null);
-  const later = LATER[kind];
+  const businessPay = payOn && kind === 'business';
+  const later = businessPay ? BUSINESS_PAY_NEXT : LATER[kind];
 
   const moneyLater: ReactNode = (
     <>
@@ -81,6 +89,7 @@ export default function LiveJ9Verify() {
         <Txt v="h2">{later.title}</Txt>
         <Txt v="small" muted>{later.body}</Txt>
       </Card>
+      {businessPay ? <Btn label="See my first hire fee" onPress={() => nav.go('P1Pay', { for: 'business' })} testID="j9-first-hire" /> : null}
       {kind === 'business' ? null : <AskForCall profileId={profileId} topic={kind === 'job_seeker' ? 'payment' : 'registration'} testID="j9-call" />}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
     </>
@@ -91,7 +100,8 @@ export default function LiveJ9Verify() {
   else if (!token) body = <LoadingBody />;
   else {
     // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
-    const flow = { token, browserBusy: false, onFinished: finish, moneyLater };
+    // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.
+    const flow = { token, browserBusy: false, onFinished: finish, moneyLater: payOn && kind === 'job_seeker' ? undefined : moneyLater };
     body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} /> : kind === 'business' ? <AgreementSteps {...flow} /> : <PartnerSteps {...flow} />;
   }
 

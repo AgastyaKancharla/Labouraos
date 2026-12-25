@@ -22,6 +22,7 @@ import type {
   Journey, JourneyEntry, PaymentsView, CallbackRequestItem, CallbackTopic,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
+import { mockInterestApi } from './interest';
 import { mockBusinessPartnerApi } from './v3b';
 
 /**
@@ -470,7 +471,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
   return {
-    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
+    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, jobsAndPeople: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
 
     sendSignInOtp: (phone) =>
       wait(() => {
@@ -975,5 +976,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
       myProfileId: () => state.account?.lastProfileId ?? null,
       businessRole: (profileId) => state.account?.profiles.find((p) => p.id === profileId)?.businessRole ?? 'owner',
     }),
+    // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
+    ...mockInterestApi({ wait, fail, home: (profileId) => state.homes[profileId] }),
   };
 }

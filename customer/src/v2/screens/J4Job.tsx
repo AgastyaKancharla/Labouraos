@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
+import LiveJ4Job from '../live/LiveJ4Job';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, Between, Btn, C, Card, Chip, Col, Fact, Grid, Header, Icon, IconBtn, Li, List, NOTE_FG, Note, Num, Pill, Row, Screen, Sheet, Tile, Txt, ic, soon } from '../ui';
@@ -62,7 +64,7 @@ const BOOKMARK = 'M6 3h12v18l-6-4-6 4z';
 type Stage = 'locked' | 'sheet' | 'done';
 
 /** Job details, Interested and the pay sheet (design J4Job). */
-export default function J4Job() {
+function SampleJ4Job() {
   const nav = useNav();
   const p = useParams();
   const { s, set } = useV2();
@@ -333,6 +335,11 @@ export default function J4Job() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J4Job() {
+  return isV2Connected() ? <LiveJ4Job /> : <SampleJ4Job />;
 }
 
 const styles = StyleSheet.create({

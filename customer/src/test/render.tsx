@@ -27,6 +27,8 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
     'hiring', 'vacancyView', 'editVacancy', 'confirmVacancyEdit', 'closeVacancy', 'staff', 'team', 'removeTeamMember', 'referrals', 'earnings',
     // Redesign (7 Dec 2026): the business's signed agreement and its numbers
     'agreement',
+    // Jobs for me, people for my vacancy, Interested (src/api/interest.ts)
+    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'sayInterestedInPerson', 'takeBackInterestInPerson',
   ];
   const api = Object.fromEntries(names.map((n) => [n, unexpected(n)])) as unknown as jest.Mocked<CustomerApi>;
   // Harmless defaults most screens touch.

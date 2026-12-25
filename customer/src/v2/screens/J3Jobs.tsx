@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
+import LiveJ3Jobs from '../live/LiveJ3Jobs';
 import { useNav } from '../nav';
 import { B, Between, Btn, C, Card, Chip, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Stepper, Tabs, Tag, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
@@ -59,7 +61,7 @@ function WhiteTag({ label }: { label: string }) {
 }
 
 /** Jobs tab: filters, the salary wanted, sort, and the jobs that pay it (design J3Jobs). */
-export default function J3Jobs() {
+function SampleJ3Jobs() {
   const nav = useNav();
   const [want, setWant] = useState(16000);
   const [sort, setSort] = useState<string>('Best match');
@@ -237,6 +239,11 @@ export default function J3Jobs() {
       </Txt>
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J3Jobs() {
+  return isV2Connected() ? <LiveJ3Jobs /> : <SampleJ3Jobs />;
 }
 
 const styles = StyleSheet.create({

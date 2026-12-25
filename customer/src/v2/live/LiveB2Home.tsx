@@ -5,11 +5,12 @@ import type { BusinessHome } from '@/api/types';
 import { useNav } from '../nav';
 import { Card, Header, IconBtn, Li, List, Pill, Screen, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { useJobsAndPeople } from './interestParts';
 
 /**
  * The business home, connected to Laboura's server (GET /me/profiles/:id/home): the real name, the real
  * Business ID and where the business check stands, in plain words, and the way to the connected set-up and
- * vacancies, Hiring and Your staff screens. No person, vacancy or amount is drawn on this screen itself, and
+ * vacancies, People for your vacancies, Hiring and Your staff screens. No person, vacancy or amount is drawn on this screen itself, and
  * payment is not connected yet, so the screen says so.
  */
 
@@ -42,6 +43,7 @@ export default function LiveB2Home() {
   const nav = useNav();
   const api = useCustomerApi();
   const mine = useMyProfile('business');
+  const people = useJobsAndPeople();
   const profileId = mine.profile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const data = home.data?.kind === 'business' ? home.data : null;
@@ -70,6 +72,7 @@ export default function LiveB2Home() {
           <AskForCall profileId={mine.profile.id} topic={data?.tracker.approval === 'approved' ? 'business' : 'registration'} testID="b2-call" />
           <List>
             <Li title="Set up and vacancies" sub="Your business check, and add a vacancy" chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
+            <Li title="People for your vacancies" sub={people === 'off' ? 'Coming soon in the app' : 'People who suit your open vacancies'} chevron onPress={() => nav.go('B3People')} testID="b2-people" />
             <Li title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID="b2-hiring" />
             <Li title="Your staff" sub="People you hired through Laboura" chevron onPress={() => nav.go('B6Staff')} testID="b2-staff" />
             <Li title="Account" sub="Help, privacy and log out" chevron last onPress={() => nav.go('B7Account')} testID="b2-account" />

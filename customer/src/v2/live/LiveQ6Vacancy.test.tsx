@@ -50,6 +50,16 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     expect(screen.queryByText(/ends in 3 days/)).toBeNull();
   });
 
+  it('an open vacancy leads to the people who suit it; a closed one does not', async () => {
+    const open = await show(fakeApi(base));
+    await fireEvent.press(await screen.findByTestId('q6-people'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B3People?vacancyId=v-1');
+    await open.unmount();
+    await show(fakeApi({ ...base, vacancyView: async () => vacancyView({ status: 'closed', canEdit: false, canClose: false }) }));
+    await screen.findByTestId('q6-details');
+    expect(screen.queryByTestId('q6-people')).toBeNull();
+  });
+
   it('sends only what changed, then confirms the change with the PIN', async () => {
     const api = fakeApi({
       ...base,

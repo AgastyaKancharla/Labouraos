@@ -13,8 +13,8 @@ import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
  * "Me", connected (the remade J8Me on Laboura's real server): who is signed in, their saved details to
- * read, the remade Alerts, Help and Delete my account screens, Privacy, and Log out. Nothing is changed from
- * here yet, so there are no switches or steppers: a change goes through Help.
+ * read, the way to change them (Edit my details) and to their payments, the remade Alerts, Help and Delete my
+ * account screens, Privacy, and Log out. Nothing is changed on this page itself, so it has no switches or steppers.
  */
 
 /** A saved detail as text, or null when the server sent none. */
@@ -96,11 +96,12 @@ export default function LiveJ8Me() {
               {work ? <DL k="Work" v={work} /> : null}
               {area ? <DL k="Area" v={area} /> : null}
               {languages ? <DL k="Languages" v={languages} /> : null}
-              <Txt v="tiny" muted style={{ marginTop: 8 }}>To change a detail, ask our team from Help.</Txt>
             </Card>
           ) : null}
 
           <List>
+            <Li title="Edit my details" sub="Work, area, salary, languages" chevron onPress={() => nav.go('J2fSalaryNudge')} testID="j8-edit" />
+            <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
             <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
             <Li title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
             <Li title="Privacy" sub="How Laboura uses your details" chevron onPress={() => router.push(routes.privacy)} testID="j8-privacy" />

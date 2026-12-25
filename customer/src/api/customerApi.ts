@@ -25,6 +25,7 @@ import type {
   VacancySummary,
   LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
+import type { InterestApi } from './interest';
 import type { BusinessPartnerApi } from './v3b';
 
 /**
@@ -34,7 +35,7 @@ import type { BusinessPartnerApi } from './v3b';
  * EXPO_PUBLIC_API_MODE. Token refresh and the installation header happen in
  * the HTTP client, never in screens.
  */
-export interface CustomerApi extends BusinessPartnerApi {
+export interface CustomerApi extends BusinessPartnerApi, InterestApi {
   /** GET /config: is Google on, its client ids, OTP test mode. */
   config(): Promise<AppConfig>;
 

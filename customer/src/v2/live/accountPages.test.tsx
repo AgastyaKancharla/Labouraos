@@ -46,6 +46,37 @@ describe('the Alerts entry of the connected account pages', () => {
   });
 });
 
+describe('the details and money entries of the connected account pages', () => {
+  it('business: Edit my details and My payments open for the business', async () => {
+    await renderWithApp(
+      <V2Provider>
+        <LiveB7Account />
+      </V2Provider>,
+      { api: fakeApi(), account: account({ pinSet: true, phoneVerified: false, profiles: [bizProfile] }) },
+    );
+    await fireEvent.press(await screen.findByTestId('b7-account-details'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?for=business');
+    await fireEvent.press(screen.getByTestId('b7-account-payments'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/Q1Payment?for=business');
+    expect(screen.queryByText(/next version of the app/)).toBeNull();
+  });
+
+  it('partner: Edit my details opens for the partner; the money is under Payouts', async () => {
+    await renderWithApp(
+      <V2Provider>
+        <LiveR6Me />
+      </V2Provider>,
+      { api: fakeApi(), account: account({ pinSet: true, phoneVerified: false, profiles: [refProfile] }) },
+    );
+    await fireEvent.press(await screen.findByTestId('r6-me-details'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?for=referral_partner');
+    await fireEvent.press(screen.getByTestId('r6-me-payouts'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/R4Payouts');
+    expect(screen.queryByTestId('r6-me-payments')).toBeNull();
+    expect(screen.queryByText(/next version of the app/)).toBeNull();
+  });
+});
+
 describe('"Coming soon" (NotYet)', () => {
   it('"Talk to Laboura" opens the remade Help, not the old one', async () => {
     await render(<NotYet />);

@@ -169,6 +169,10 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(alertScreen('joining_confirmed', 'job_seeker', new Set<V2Route>(['J5Requests']))).toBe('J2Home');
     expect(alertScreen('interview_booked', 'job_seeker', none)).toBe('J2Home');
     expect(alertScreen('refund_paid', 'job_seeker', jobs)).toBe('J2Home');
+    expect(alertScreen('interview_selected', 'job_seeker', jobs)).toBe('J7MyJobs');
+    expect(alertScreen('interview_not_selected', 'job_seeker', jobs)).toBe('J7MyJobs');
+    expect(alertScreen('interest_from_business', 'job_seeker')).toBe('J3Jobs');
+    expect(alertScreen('interest_both', 'business')).toBe('B3People');
     expect(alertScreen('interview_reminder_soon', 'business', jobs)).toBe('B2Home');
     expect(alertScreen('payout_paid', 'referral_partner', jobs)).toBe('R2Home');
   });
