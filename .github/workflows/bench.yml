@@ -1,0 +1,40 @@
+# A test bench on GitHub's own machine: runs chosen tests of the app and the server, with a made-up database.
+# Everything is made up: the server and its database live only inside this job, the app file is a test build that can only
+# talk to that server, and Laboura's live addresses are blocked. Nothing is deployed, sent, paid or published.
+name: Test bench
+
+on:
+  push:
+    branches: [test/bench]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: test-bench
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: laboura_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: phone }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.21.0 }
+      - name: Laboura's live addresses cannot be reached from here
+        run: echo "127.0.0.1 app.laboura.in app.laboura.com laboura.in www.laboura.in laboura.com www.laboura.com u.expo.dev exp.host" | sudo tee -a /etc/hosts
+      - name: Run the chosen tests
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash phone/session.sh
