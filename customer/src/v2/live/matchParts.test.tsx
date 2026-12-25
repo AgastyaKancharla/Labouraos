@@ -12,7 +12,7 @@ jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 const NOW = Date.parse('2026-12-28T06:00:00.000Z');
 const TIME = '2026-12-30T06:30:00.000Z';
-const config = async () => ({ ...(await configWith(true)()), appInterviews: true });
+const config = async () => ({ ...(await configWith(true)()), appInterviews: true, support: { phone: '08048318000', email: 'hello@laboura.com' } });
 const meeting = (over: Partial<Meeting> = {}): Meeting => ({
   id: 'm-1', state: 'waiting_seeker', timesOffered: [TIME], timeChosen: null, payBy: '2026-12-29T06:00:00.000Z', startsAt: null,
   needs: { payment: true, idCheck: true, idWithTeam: false }, ...over,
