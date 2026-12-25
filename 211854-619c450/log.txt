@@ -3189,3 +3189,12 @@ OK log in j2-home
   * j5-requests-body-content / match-4dfa37c6-c966-4853-8fe0-e52ee07d4acd-not-selected "Not selected Not selected": NOTHING CHANGED
   * j5-requests-body-content / match-4dfa37c6-c966-4853-8fe0-e52ee07d4acd-send "Send my answer Send my answer": changed the page
   * j5-requests-body-content / j5-my-jobs "मेरी नौकरियां, आपके ऑफर, interviews and Results My jobs Your": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-entry-interview:d8458721-2910-4f5f-998e-421757705ef5 "Interview fixed, Sat 26 Dec, Interview booked for Cook, Sat ": went to j6-interview-body-content
+  * j6-interview-body-content / j6-problem "I have a problem I have a problem": went to q3-live-body-content
+  * q3-live-body-content / q3-call-112 "Call 112 (police) Call 112 (police)": opened com.google.android.dialer
+  * q3-live-body-content / q3-call-laboura "Call Laboura Call Laboura": opened com.google.android.dialer
+  * q3-live-body-content / The place is closed or nobody is there "The place is closed or nobody is there The place is closed o": changed the page
+  * q3-live-body-content / The business cancelled "The business cancelled The business cancelled": changed the page
+  * q3-live-body-content / They asked me for money "They asked me for money They asked me for money": changed the page
+  * q3-live-body-content / I feel unsafe here "I feel unsafe here I feel unsafe here": changed the page
+  * q3-live-body-content / The work is different from the job "The work is different from the job The work is different fro": changed the page
