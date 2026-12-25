@@ -276,6 +276,16 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     });
   });
 
+  it('business, paid interviews on: the agreement names the two plans paid before the interview, not a fee after selecting', async () => {
+    const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, appPayments: true, appInterviews: true });
+    await draw('business', spied(), undefined, { config });
+    expect(await screen.findByText('One interview: ₹499')).toBeTruthy();
+    expect(screen.getByText("With replacement: 15% of one month's salary")).toBeTruthy();
+    expect(screen.getByText('For one person and one interview, with no replacement. The next person is a new payment.')).toBeTruthy();
+    expect(screen.queryByText(/paid when you select/)).toBeNull();
+    expect(screen.queryByText('Your first hire')).toBeNull();
+  });
+
   it("Laboura's terms changed: the new terms come before every step, the payment included", async () => {
     const steps = spied();
     const legal = { documentKey: 'job_seeker_terms', currentVersion: '1.5', acceptedVersion: '1.4', needsReconsent: true };

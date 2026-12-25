@@ -8,6 +8,9 @@ import { JobSeekerSteps } from '@/screens/Verify/JobSeekerSteps';
 import { PartnerSteps } from '@/screens/Verify/PartnerSteps';
 import { UpdatedTerms } from '@/screens/UpdatedTerms';
 import { tokenFromLink } from '@/verify/stepsApi';
+import type { AgreementDetails } from '@/verify/types';
+import { rupees } from '@/lib/money';
+import { t2 } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Header, Screen, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
@@ -55,6 +58,24 @@ const FREE_TILL_MATCH = {
 } as const;
 
 /** The fee was paid already and is not matched yet (for example on a link Laboura's team sent), while paying here is off. */
+/** What a business pays with paid interviews on: one of two plans for a position, before the interview. The full text under it says the same. */
+function positionRows(d: AgreementDetails): [string, string][] {
+  const fee = d.terms.feePercent;
+  const gst = d.terms.gstPercent;
+  const one = d.firstHire ? rupees(d.firstHire.feePaise) : null;
+  return [
+    [t2('Free'), t2('Posting jobs, looking at people and tapping Interested. You pay for a position only after you and a person both say yes.')],
+    [
+      one === null ? t2('One interview') : gst > 0 ? t2('One interview: {amount} + {gst}% GST', { amount: one, gst }) : t2('One interview: {amount}', { amount: one }),
+      t2('For one person and one interview, with no replacement. The next person is a new payment.'),
+    ],
+    [
+      gst > 0 ? t2("With replacement: {fee}% of one month's salary + {gst}% GST", { fee, gst }) : t2("With replacement: {fee}% of one month's salary", { fee }),
+      t2('Paid in full before the first interview. If the first person does not fit, you meet the next one for the same position and do not pay again.'),
+    ],
+  ];
+}
+
 const FEE_BEING_CHECKED = { title: 'Your ID check is done', body: "Your payment is being checked: our team is looking for it in Laboura's bank. Do not pay again." };
 
 export default function LiveJ9Verify() {
@@ -130,7 +151,7 @@ export default function LiveJ9Verify() {
     // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
     // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.
     const flow = { token, browserBusy: false, onFinished: finish, moneyLater: feeNow && kind === 'job_seeker' ? undefined : moneyLater };
-    body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} idFirst={meetings} /> : kind === 'business' ? <AgreementSteps {...flow} /> : <PartnerSteps {...flow} />;
+    body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} idFirst={meetings} /> : kind === 'business' ? <AgreementSteps {...flow} planRows={meetings ? positionRows : undefined} /> : <PartnerSteps {...flow} />;
   }
 
   return (

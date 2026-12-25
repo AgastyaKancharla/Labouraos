@@ -13,7 +13,7 @@ import { stepErrorText } from '@/verify/errors';
 import { LegalBox } from '@/verify/LegalBox';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import { agreementCopyUrl, isLinkUsed, openWithoutCode } from '@/verify/stepsApi';
-import type { OwnerPhotoState, SignedAgreement } from '@/verify/types';
+import type { AgreementDetails, OwnerPhotoState, SignedAgreement } from '@/verify/types';
 import { useRun } from '@/verify/useRun';
 import type { FlowProps } from './JobSeekerSteps';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
@@ -30,7 +30,11 @@ import { OwnerPhotos } from './OwnerPhotos';
  */
 const noCodeToAsk = () => undefined;
 
-export function AgreementSteps({ token, onFinished, moneyLater }: FlowProps) {
+type Row = [string, string];
+/** `planRows`: what a business pays, in this app's own words, in place of the first hire and the fee after it. */
+type AgreementProps = FlowProps & { planRows?: (d: AgreementDetails) => Row[] };
+
+export function AgreementSteps({ token, onFinished, moneyLater, planRows }: AgreementProps) {
   const { t } = useI18n();
   const api = useStepsApi();
   const details = useQuery({ queryKey: ['verify', 'agreement', token], queryFn: () => api.agreementDetails(token), retry: false });
@@ -80,11 +84,12 @@ export function AgreementSteps({ token, onFinished, moneyLater }: FlowProps) {
   const gstOn = d.terms.gstPercent > 0;
   const bypassPercent = Math.round(fee * (100 + d.terms.noBypassPenaltyPercent)) / 100;
   // 1 Dec 2026: agreement 1.3+ asks for the ₹499 first hire; GST shows only once Laboura is GST-registered (gstPercent > 0).
-  const items: [string, string][] = [
-    ...(d.firstHire
-      ? ([[t('agree.firstHire'), t('agree.firstHireText', { amount: rupees(d.firstHire.feePaise), days: d.firstHire.refundDays, fee })]] as [string, string][])
-      : []),
+  const paidAfterSelecting = (): Row[] => [
+    ...(d.firstHire ? ([[t('agree.firstHire'), t('agree.firstHireText', { amount: rupees(d.firstHire.feePaise), days: d.firstHire.refundDays, fee })]] as Row[]) : []),
     [t('agree.fee'), d.firstHire ? (gstOn ? t('agree.feeTextLater', { fee, gst: d.terms.gstPercent }) : t('agree.feeTextLaterNoGst', { fee })) : gstOn ? t('agree.feeText', { fee, gst: d.terms.gstPercent }) : t('agree.feeTextNoGst', { fee })],
+  ];
+  const items: Row[] = [
+    ...(planRows ? planRows(d) : paidAfterSelecting()),
     [d.firstHire ? t('agree.replacementWith', { fee }) : t('agree.replacement'), t('agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements })],
     [t('agree.refund', { days: d.guarantee.replacementSearchDays }), t('agree.refundText')],
     [t('agree.noBypass'), gstOn ? t('agree.noBypassText', { months: d.terms.noBypassMonths, percent: bypassPercent }) : t('agree.noBypassTextNoGst', { months: d.terms.noBypassMonths, percent: bypassPercent })],
