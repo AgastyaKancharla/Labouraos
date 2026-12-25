@@ -64,6 +64,8 @@ export function PayoutForm({ profileId, onSaved }: { profileId: string; onSaved:
     try {
       await work();
     } catch (err) {
+      // A wrong code leaves the box empty: it takes six digits, so nothing more could be typed.
+      if (stepErrorText(t, err) === t('verr.code')) setCode('');
       if (isApiError(err) && err.code === 'CODE_NOT_DELIVERED') setError(NOT_SENT);
       else setError(isApiError(err) && err.isNetworkError ? errorText(t, err) : stepErrorText(t, err));
     } finally {

@@ -44,7 +44,11 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     expect(screen.getByTestId('q1-payout')).toHaveTextContent('Not added yetAdd it here, so a refund can reach you.');
     await fireEvent.changeText(screen.getByTestId('payout-upi'), 'ravi@okaxis');
     await fireEvent.press(screen.getByTestId('payout-send'));
-    await fireEvent.changeText(await screen.findByTestId('payout-code'), '123456');
+    submit.mockRejectedValueOnce(new ApiError({ status: 400, messages: ['Invalid or expired OTP code'], body: { statusCode: 400, message: 'Invalid or expired OTP code' } }));
+    await fireEvent.changeText(await screen.findByTestId('payout-code'), '000000');
+    await fireEvent.press(screen.getByTestId('payout-save'));
+    await waitFor(() => expect(screen.getByTestId('payout-code').props.value).toBe(''));
+    await fireEvent.changeText(screen.getByTestId('payout-code'), '123456');
     await fireEvent.press(screen.getByTestId('payout-save'));
     await waitFor(() => expect(submit).toHaveBeenCalledWith('payouttoken0000001', expect.any(String), '123456', { method: 'upi', upiId: 'ravi@okaxis' }));
     expect(await screen.findByTestId('payout-saved')).toHaveTextContent(/^Saved: ra•••@okaxis/);
