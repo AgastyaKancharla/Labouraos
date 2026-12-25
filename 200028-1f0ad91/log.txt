@@ -194,3 +194,11 @@ Real jobs nearby.
   office code {'phone': '9000000032'} -> {'code': '964224'}
   type s2-code "111111"
   tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+  office oldcodes {} -> {'old': 2}
+  type s2-code "964224"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: 
+FAILED business: wrong code, old code, new code, send again, PIN: 
+
+### job seeker logs in later with the PIN only
