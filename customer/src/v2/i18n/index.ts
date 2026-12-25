@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react';
-import type { Language } from '@/i18n/translate';
+import { LANGUAGES, type Language } from '@/i18n/translate';
 import { LINES } from './lines';
 
 /**
@@ -13,7 +13,7 @@ import { LINES } from './lines';
  * - What a person typed, a name or a message from the server goes through `asTyped`, so it is never translated.
  *
  * The language is the app's own choice (I18nProvider, saved on the phone); it tells this module each time it is drawn.
- * Tamil, Telugu and Malayalam show these screens in English, and so does any sentence without a line.
+ * Tamil, Telugu and Malayalam are not offered until their lines are written (`SPOKEN_LANGUAGES`); they would show English, and so does any sentence without a line.
  * `i18n.test.tsx` fails when a sentence on a connected screen has no line.
  */
 export type V2Vars = Record<string, string | number>;
@@ -38,6 +38,9 @@ export function v2Language(): Language {
 export function v2Speaks(language: Language): boolean {
   return language === 'en' || language in COLUMN;
 }
+
+/** The languages a person can pick: only those whose screens are written. */
+export const SPOKEN_LANGUAGES = LANGUAGES.filter((l) => v2Speaks(l.code));
 
 /** Hindi or Kannada is showing now: their letters are taller than English ones and need more room between lines. */
 export function tallScript(): boolean {

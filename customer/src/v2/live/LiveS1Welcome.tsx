@@ -7,7 +7,7 @@ import { fonts } from '@/theme';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
 import { FitScroll } from '../fit';
 import { HowItWorks } from '../HowItWorks';
-import { t2, t2In, tallScript, v2Speaks } from '../i18n';
+import { SPOKEN_LANGUAGES, t2, t2In, tallScript, v2Speaks } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
@@ -36,9 +36,9 @@ const PALE = '#C4D8F7';
 /**
  * The connected first screen: choose a language, then the welcome page.
  *
- * What is real here: the languages are the app's own six (`LANGUAGES`), and the choice goes to the app's
- * language setter, which saves it on the phone. The remade screens speak English, Hindi and Kannada; for the other
- * three the page says that most screens are in English for now. The help number comes from the server (`GET /config`), and is left out when it has none.
+ * What is real here: the languages the remade screens speak (English, Hindi and Kannada: `SPOKEN_LANGUAGES`; Telugu,
+ * Tamil and Malayalam come back once their lines are written, never as a half English app), and the choice goes to
+ * the app's language setter, which saves it on the phone. The help number comes from the server (`GET /config`), and is left out when it has none.
  */
 export default function LiveS1Welcome() {
   const nav = useNav();
@@ -53,7 +53,7 @@ export default function LiveS1Welcome() {
   const [film, setFilm] = useState(false);
 
   // Until a card is tapped, the language the phone already has (English the first time).
-  const current = picked ?? language;
+  const current = picked ?? (v2Speaks(language) ? language : 'en');
   const name = LANGUAGES.find((l) => l.code === current)?.name ?? 'English';
   /** The film plays in English, Hindi or Kannada; any other language gets the English one for now. */
   const filmIn = filmLang(name);
@@ -92,7 +92,7 @@ export default function LiveS1Welcome() {
             </Text>
             <Text style={styles.lead}>{t2In(current, 'You can change it later.')}</Text>
             <Grid cols={2} gap={8}>
-              {LANGUAGES.map((l) => {
+              {SPOKEN_LANGUAGES.map((l) => {
                 const on = current === l.code;
                 const fg = on ? C.blue : C.white;
                 return (
@@ -114,7 +114,7 @@ export default function LiveS1Welcome() {
               })}
             </Grid>
             <Text style={styles.soon} testID="s1-lang-note">
-              {t2In(current, v2Speaks(current) ? 'Your choice is saved on this phone.' : 'Most screens are in English for now. Your choice is saved on this phone.')}
+              {t2In(current, 'Your choice is saved on this phone.')}
             </Text>
             <View style={styles.spacer} />
             <Btn label={t2In(current, 'Continue')} variant="white" size="lg" onPress={keep} testID="s1-continue" />

@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { LANGUAGE_STORAGE_KEY, LANGUAGES, useI18n } from '@/i18n';
+import { LANGUAGE_STORAGE_KEY, useI18n } from '@/i18n';
 import { ApiError } from '@/api/errors';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account } from '@/test/fixtures';
@@ -46,16 +46,13 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
   it('starts on the language picker and offers only the languages the app really has', async () => {
     await draw();
     expect(screen.getByText('Choose your language')).toBeTruthy();
-    for (const l of LANGUAGES) expect(screen.getByTestId(`s1-lang-${l.english}`)).toBeTruthy();
-    // The sample's other languages are not in the app, so they are not offered and not promised.
-    for (const missing of ['Bengali', 'Odia', 'Marathi', 'Gujarati', 'Punjabi', 'Assamese', 'Urdu']) expect(screen.queryByTestId(`s1-lang-${missing}`)).toBeNull();
+    for (const spoken of ['English', 'Hindi', 'Kannada']) expect(screen.getByTestId(`s1-lang-${spoken}`)).toBeTruthy();
+    // A language whose screens are not written is not offered: the app would be half in English.
+    for (const missing of ['Telugu', 'Tamil', 'Malayalam', 'Bengali', 'Odia', 'Marathi', 'Gujarati', 'Punjabi', 'Assamese', 'Urdu']) expect(screen.queryByTestId(`s1-lang-${missing}`)).toBeNull();
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     // No sound exists, so nothing says "tap the speaker".
     expect(screen.queryByText(/speaker/i)).toBeNull();
     expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('Your choice is saved on this phone.');
-    // English, Hindi and Kannada are real on every screen; the other three say what they are for now.
-    await fireEvent.press(screen.getByTestId('s1-lang-Telugu'));
-    expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('Most screens are in English for now. Your choice is saved on this phone.');
     await fireEvent.press(screen.getByTestId('s1-lang-Hindi'));
     expect(screen.getByText('अपनी भाषा चुनें')).toBeTruthy();
     expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('आपकी पसंद इस फोन में सेव रहती है।');
@@ -88,11 +85,10 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
 
   it('the language line goes back to the picker, with the choice still marked', async () => {
     await draw();
-    await fireEvent.press(screen.getByTestId('s1-lang-Telugu'));
+    await fireEvent.press(screen.getByTestId('s1-lang-Kannada'));
     await fireEvent.press(screen.getByTestId('s1-continue'));
     await fireEvent.press(screen.getByTestId('s1-change-lang'));
-    expect(screen.getByText('Choose your language')).toBeTruthy();
-    expect(screen.getByTestId('s1-lang-Telugu')).toBeSelected();
+    expect(screen.getByTestId('s1-lang-Kannada')).toBeSelected();
     expect(screen.getByTestId('s1-lang-English')).not.toBeSelected();
   });
 
@@ -145,9 +141,8 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
     expect(screen.queryByText(/91803 12719|080-4831 8000/)).toBeNull();
   });
 
-  it('the film "How Laboura works" opens and shuts, in English for a language it does not have yet', async () => {
+  it('the film "How Laboura works" opens and shuts', async () => {
     await draw();
-    await fireEvent.press(screen.getByTestId('s1-lang-Tamil'));
     await fireEvent.press(screen.getByTestId('s1-continue'));
     expect(screen.getByText('In English')).toBeTruthy();
     expect(screen.queryByTestId('film')).toBeNull();
