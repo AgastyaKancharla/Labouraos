@@ -70,14 +70,16 @@ def stage(name, f, back_in=None, tries=3):
     return False
 
 SKIP = re.compile(r'log ?out|sign out|delete|^s1-|^s2-|change number|x3-', re.I)
-def crawl(home, limit=140, skip=SKIP):
+def crawl(home, limit=260, skip=SKIP):
     """Presses every button it can reach from here, once, and says what each one did. A button that changes nothing is written down."""
     start(); done = 0; stuck = 0
     sig = lambda ns: [(n.id, n.text, n.desc, n.sel, n.checked, n.on, n.box[1] // 8) for n in ns]
     def fresh_buttons():
         for _ in range(7):
             ns = dump(); sc = note(ns)
+            plain = sum(1 for k, v in book.get(sc, {}).items() if v.get('pressed') and v.get('did') == 'changed the page')
             for n in ns:
+                if not n.id and plain > 30: continue  # one of a long list of choices (areas, kinds of work): thirty are enough
                 if n.click and n.on and n.pkg == PKG and seen(n) and not n.cls.endswith(('EditText', 'ScrollView')) and not skip.search(n.name()) and not skip.search(n.words()) and n.name() not in ('Back',) and not book.get(sc, {}).get(n.name(), {}).get('pressed'): return n, sc, sig(ns)
             before = sig(ns); swipe(True)
             if sig(dump()) == before: return None, sc, before
