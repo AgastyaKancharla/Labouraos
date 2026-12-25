@@ -415,3 +415,15 @@ Real jobs nearby.
   * j1-you / Female "Female Female": changed the page
   * j1-you / Other "Other Other": changed the page
   j1-you: 3 choices, silent: []
+  keyboard top 1517, box j1-name at [93, 706, 987, 766]
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  * j1-languages / Kannada "Kannada Kannada": changed the page
+  * j1-languages / Hindi "Hindi Hindi": changed the page
+  * j1-languages / English "English English": changed the page
+  * j1-languages / Tamil "Tamil Tamil": changed the page
+  * j1-languages / Telugu "Telugu Telugu": changed the page
+  * j1-languages / Urdu "Urdu Urdu": changed the page
+  * j1-languages / Malayalam "Malayalam Malayalam": changed the page
+  * j1-languages / Marathi "Marathi Marathi": changed the page
