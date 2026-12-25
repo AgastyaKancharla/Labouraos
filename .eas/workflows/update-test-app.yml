@@ -13,6 +13,8 @@ jobs:
   update_v2:
     name: Send the screens to the test app (channel v2)
     environment: production
+    # The default image runs Node 18, which is too old for this Expo version.
+    image: latest
     env:
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_API_URL: https://app.laboura.in
@@ -23,7 +25,10 @@ jobs:
         working_directory: ./customer
     steps:
       - uses: eas/checkout
+      - name: Check Node is new enough
+        run: node -v && node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
       - name: Install the app's packages
         run: npm ci --no-audit --no-fund
       - name: Send the update
-        run: eas update --channel v2 --environment production --platform android --message "Screens from the test branch" --non-interactive
+        # The builder has no `eas` command of its own.
+        run: npx --yes eas-cli@latest update --channel v2 --environment production --platform android --message "Screens from the test branch" --non-interactive
