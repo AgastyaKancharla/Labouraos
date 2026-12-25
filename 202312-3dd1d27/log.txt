@@ -618,3 +618,14 @@ OK business sign-up
   * j2f-edit-body-content / Diagnostic lab / scan centre "Diagnostic lab / scan centre Diagnostic lab / scan centre": changed the page
   * j2f-edit-body-content / Pharmacy / medical store "Pharmacy / medical store Pharmacy / medical store": changed the page
   * j2f-edit-body-content / Home nursing / home care agency "Home nursing / home care agency Home nursing / home care age": changed the page
+  * j2f-edit-body-content / Old-age home / assisted living "Old-age home / assisted living Old-age home / assisted livin": changed the page
+  * j2f-edit-body-content / Dialysis centre "Dialysis centre Dialysis centre": changed the page
+  * j2f-edit-body-content / Physiotherapy / rehab centre "Physiotherapy / rehab centre Physiotherapy / rehab centre": changed the page
+  * j2f-edit-body-content / IVF / fertility centre "IVF / fertility centre IVF / fertility centre": changed the page
+  * j2f-edit-body-content / De-addiction / mental health centre "De-addiction / mental health centre De-addiction / mental he": changed the page
+  * j2f-edit-body-content / Ayurveda / naturopathy / AYUSH centre "Ayurveda / naturopathy / AYUSH centre Ayurveda / naturopathy": changed the page
+  * j2f-edit-body-content / Ambulance service "Ambulance service Ambulance service": changed the page
+  * j2f-edit-body-content / Veterinary hospital / pet clinic "Veterinary hospital / pet clinic Veterinary hospital / pet c": changed the page
+  * j2f-edit-body-content / School "School School": changed the page
+  * j2f-edit-body-content / College "College College": changed the page
+  * j2f-edit-body-content / Coaching / tuition centre "Coaching / tuition centre Coaching / tuition centre": changed the page
