@@ -160,7 +160,7 @@ export const BUSINESS_LINES: readonly Line[] = [
   ['Your vacancies', 'आपकी वैकेंसी', 'ನಿಮ್ಮ ಹುದ್ದೆಗಳು'],
   ['No vacancies yet. Add one below.', 'अभी कोई वैकेंसी नहीं है। नीचे एक जोड़ें।', 'ಇನ್ನೂ ಹುದ್ದೆ ಇಲ್ಲ. ಕೆಳಗೆ ಒಂದು ಸೇರಿಸಿ.'],
   ['Start {date}', 'शुरुआत {date}', 'ಶುರು {date}'],
-  ['Open this vacancy', 'यह वैकेंसी खोलें', 'ಈ ಹುದ್ದೆ ತೆರೆಯಿರಿ'],
+  ['See this vacancy', 'यह वैकेंसी देखें', 'ಈ ಹುದ್ದೆಯನ್ನು ನೋಡಿ'],
   ['Interviews', 'इंटरव्यू', 'ಇಂಟರ್ವ್ಯೂ'],
   ['The interviews could not be loaded just now. Open a vacancy to see its interviews.', 'इंटरव्यू अभी लोड नहीं हो पाए। किसी वैकेंसी के इंटरव्यू देखने के लिए उसे खोलें।', 'ಇಂಟರ್ವ್ಯೂಗಳು ಈಗ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಒಂದು ಹುದ್ದೆಯ ಇಂಟರ್ವ್ಯೂ ನೋಡಲು ಆ ಹುದ್ದೆ ತೆರೆಯಿರಿ.'],
   ['Fee due', 'फीस बाकी', 'ಶುಲ್ಕ ಬಾಕಿ'],

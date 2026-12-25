@@ -62,7 +62,7 @@ export const COMMON_LINES: readonly Line[] = [
   ['Other jobs do not show here while an offer is waiting for your answer or an interview is booked.', 'जब कोई ऑफर आपके जवाब के इंतज़ार में हो या इंटरव्यू तय हो, तब दूसरी नौकरियां यहां नहीं दिखतीं।', 'ಒಂದು ಆಫರ್ ನಿಮ್ಮ ಉತ್ತರಕ್ಕೆ ಕಾಯುತ್ತಿರುವಾಗ ಅಥವಾ ಇಂಟರ್ವ್ಯೂ ನಿಗದಿಯಾಗಿರುವಾಗ ಬೇರೆ ಕೆಲಸಗಳು ಇಲ್ಲಿ ಕಾಣುವುದಿಲ್ಲ.'],
   ['Jobs are not showing for you right now', 'अभी आपको नौकरियां नहीं दिख रही हैं', 'ಈಗ ನಿಮಗೆ ಕೆಲಸಗಳು ಕಾಣುತ್ತಿಲ್ಲ'],
   ['This vacancy is not confirmed yet', 'यह वैकेंसी अभी पक्की नहीं है', 'ಈ ಹುದ್ದೆ ಇನ್ನೂ ಖಚಿತವಾಗಿಲ್ಲ'],
-  ['People show here once the vacancy is confirmed and checked. Open the vacancy to see where it stands.', 'वैकेंसी पक्की और जांच होने के बाद लोग यहां दिखते हैं। यह कहां तक पहुंची, देखने के लिए वैकेंसी खोलें।', 'ಹುದ್ದೆ ಖಚಿತವಾಗಿ, ಪರಿಶೀಲನೆ ಆದ ನಂತರ ಜನ ಇಲ್ಲಿ ಕಾಣುತ್ತಾರೆ. ಎಲ್ಲಿಗೆ ಬಂದಿದೆ ಎಂದು ನೋಡಲು ಹುದ್ದೆ ತೆರೆಯಿರಿ.'],
+  ['People show here once the vacancy is confirmed. See the vacancy to know what is left.', 'वैकेंसी पक्की होने के बाद लोग यहां दिखते हैं। क्या बाकी है, यह जानने के लिए वैकेंसी देखें।', 'ಹುದ್ದೆ ಖಚಿತವಾದ ನಂತರ ಜನರು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತಾರೆ. ಏನು ಬಾಕಿ ಇದೆ ಎಂದು ತಿಳಿಯಲು ಹುದ್ದೆಯನ್ನು ನೋಡಿ.'],
   ['A fee is due first', 'पहले एक फीस देनी है', 'ಮೊದಲು ಒಂದು ಶುಲ್ಕ ಕಟ್ಟಬೇಕು'],
   ['People are not showing for your business right now', 'अभी आपके बिज़नेस को लोग नहीं दिख रहे हैं', 'ಈಗ ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ಗೆ ಜನ ಕಾಣುತ್ತಿಲ್ಲ'],
   ['Your business is on hold. Talk to Laboura to know why and what to do next.', 'आपका बिज़नेस रोका गया है। क्यों, और आगे क्या करना है, यह जानने के लिए Laboura से बात करें।', 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಯಾಕೆ, ಮುಂದೇನು ಮಾಡಬೇಕು ಎಂದು ತಿಳಿಯಲು Laboura ಜೊತೆ ಮಾತಾಡಿ.'],

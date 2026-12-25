@@ -298,6 +298,13 @@ export default function LiveQ6Vacancy() {
         header={header}
         footer={
           <>
+            {tried && missing.length > 0 ? (
+              <Note tone="bad">
+                <Txt v="note" color={NOTE_FG.bad} testID="q6-missing">
+                  {t2('Please add: {things}.', { things: t2Join(missing) })}
+                </Txt>
+              </Note>
+            ) : null}
             <Btn label={busy ? 'Saving…' : 'Save changes'} variant={busy ? 'dis' : 'primary'} onPress={() => void saveEdit()} testID="q6-save" />
             <Btn variant="line" label="Do not change" onPress={back} testID="q6-edit-cancel" />
           </>
@@ -308,13 +315,6 @@ export default function LiveQ6Vacancy() {
           {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
         </Txt>
         <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} testID="q6" />
-        {tried && missing.length > 0 ? (
-          <Note tone="bad">
-            <Txt v="note" color={NOTE_FG.bad} testID="q6-missing">
-              {t2('Please add: {things}.', { things: t2Join(missing) })}
-            </Txt>
-          </Note>
-        ) : null}
         {problemNote}
       </Screen>
     );

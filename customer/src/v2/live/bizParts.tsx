@@ -550,7 +550,8 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
         value={period}
         onChange={(label) => {
           const next = PERIODS.find((p) => p.label === label);
-          if (next) onChange({ salaryPeriod: next.value });
+          // A month's pay is never a day's pay: the amounts are typed again.
+          if (next && next.value !== value.salaryPeriod) onChange({ salaryPeriod: next.value, salaryMinPaise: null, salaryMaxPaise: null });
         }}
       />
       <Grid cols={2}>

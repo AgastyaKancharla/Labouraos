@@ -243,6 +243,20 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do my permission, photo and ID check now');
   });
 
+  it('with the new interviews: straight to the jobs, and the ID check is not asked for first', async () => {
+    const api = fakeApi({ registerJobSeeker: registered, sheetLink, config: async () => ({ ...(await withSupport()), appInterviews: true }) });
+    await draw(api, account(), spied());
+    await fillToPermission();
+    await tickAll();
+    await next();
+    expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
+    expect(screen.getByText(/Your ID check comes only when a business also says yes/)).toBeTruthy();
+    expect(screen.queryByText(/still to do|finds an interview/)).toBeNull();
+    expect(screen.queryByTestId('j1-go-on')).toBeNull();
+    await fireEvent.press(screen.getByTestId('j1-jobs'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/J3Jobs');
+  });
+
   it('the terms do not load: the three plain ticks, and nothing is called saved', async () => {
     const api = fakeApi({ registerJobSeeker: registered, sheetLink });
     const steps = spied();

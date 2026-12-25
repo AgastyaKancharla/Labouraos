@@ -88,7 +88,7 @@ export default function LiveB5Hiring() {
                   {countsLine(v)}
                 </Txt>
                 <Txt v="link" size={14}>
-                  Open this vacancy
+                  See this vacancy
                 </Txt>
               </Card>
             ))

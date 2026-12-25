@@ -48,6 +48,7 @@ import {
   tradeRows,
 } from './jobSeekerForm';
 import { HOME_SCREEN } from './liveScreens';
+import { useMeetingsOn } from './payParts';
 
 /**
  * Job seeker sign-up, connected (the remade J1Register on Laboura's real server). It starts empty and
@@ -146,6 +147,7 @@ interface StepNote {
 
 function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch<SetStateAction<JobSeekerDraft>> }) {
   const nav = useNav();
+  const meetings = useMeetingsOn();
   const { t, language } = useI18n();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
@@ -385,11 +387,25 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const shown = note && note.step === step ? note : null;
   const supportPhone = support.phone;
 
+  // Beside the button: at the top of a long page it was out of sight, and Continue looked dead (phone run, 26 Dec 2026).
+  const noteCard = shown ? (
+    <Note tone={shown.refused ? 'bad' : 'warn'}>
+      <Col gap={8}>
+        <Txt v="note" color={NOTE_FG[shown.refused ? 'bad' : 'warn']} testID="j1-note">
+          {shown.text}
+        </Txt>
+        {shown.call && supportPhone ? <Btn label={t2('Call Laboura {phone}', { phone: supportPhone })} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
+        {shown.call ? <AskForCall profileId={null} topic="registration" variant="line" note="Was registered by the team on a call before. Wants to use the app." testID="j1-ask" /> : null}
+      </Col>
+    </Note>
+  ) : null;
+
   const footer =
     step === LAST_STEP ? (
       <>
-        <Btn label="Go to my home" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
-        <Btn label={done?.permission ? 'Do my photo and ID check now' : 'Do my permission, photo and ID check now'} variant="line" onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />
+        {meetings ? <Btn label="See jobs" onPress={() => nav.replace('J3Jobs')} testID="j1-jobs" /> : null}
+        <Btn label="Go to my home" variant={meetings ? 'line' : 'primary'} onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+        {meetings && done?.permission ? null : <Btn label={meetings ? 'Give my permission' : done?.permission ? 'Do my photo and ID check now' : 'Do my permission, photo and ID check now'} variant="line" onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />}
       </>
     ) : step === STEP.permission ? (
       <Btn label={sending ? 'Sending…' : 'Enter Laboura'} variant={ready ? 'primary' : 'dis'} disabled={sending || listsLoading || listsFailed} onPress={() => void send()} testID="j1-next" />
@@ -416,20 +432,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           }
         />
       }
-      footer={footer}
+      footer={
+        <>
+          {noteCard}
+          {footer}
+        </>
+      }
     >
-      {shown ? (
-        <Note tone={shown.refused ? 'bad' : 'warn'}>
-          <Col gap={8}>
-            <Txt v="note" color={NOTE_FG[shown.refused ? 'bad' : 'warn']} testID="j1-note">
-              {shown.text}
-            </Txt>
-            {shown.call && supportPhone ? <Btn label={t2('Call Laboura {phone}', { phone: supportPhone })} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
-            {shown.call ? <AskForCall profileId={null} topic="registration" variant="line" note="Was registered by the team on a call before. Wants to use the app." testID="j1-ask" /> : null}
-          </Col>
-        </Note>
-      ) : null}
-
       {listsLoading ? <Txt v="note">Loading…</Txt> : null}
       {listsFailed ? (
         <>
@@ -714,16 +723,22 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               <Txt v="big" testID="j1-done-code">{done.code}</Txt>
             </Card>
           ) : null}
-          <Note tone="info">
-            {t2Join(
-              [
-                done.permission ? 'Your permission is saved. Your photo and ID check are still to do.' : 'Your permission, photo and ID check are still to do.',
-                account?.contactMe === true ? "Do them now, or later from your home screen, or with Laboura's team on a call." : 'Do them now, or later from your home screen.',
-              ],
-              ' ',
-            )}
-          </Note>
-          <Txt v="note" center>When Laboura finds an interview for you, it shows in the app.</Txt>
+          {meetings ? (
+            <Note tone="info">{done.permission ? 'Next: see the jobs that suit you and tap Interested. It is free. Your ID check comes only when a business also says yes.' : 'Next: give your permission. Then you see the jobs that suit you and tap Interested. It is free.'}</Note>
+          ) : (
+            <>
+              <Note tone="info">
+                {t2Join(
+                  [
+                    done.permission ? 'Your permission is saved. Your photo and ID check are still to do.' : 'Your permission, photo and ID check are still to do.',
+                    account?.contactMe === true ? "Do them now, or later from your home screen, or with Laboura's team on a call." : 'Do them now, or later from your home screen.',
+                  ],
+                  ' ',
+                )}
+              </Note>
+              <Txt v="note" center>When Laboura finds an interview for you, it shows in the app.</Txt>
+            </>
+          )}
         </>
       ) : null}
     </Screen>

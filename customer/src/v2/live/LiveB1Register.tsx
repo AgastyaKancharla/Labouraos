@@ -442,12 +442,26 @@ export default function LiveB1Register() {
     send.mutate();
   };
 
-  const footer =
+  const button =
     step < 4 ? (
       <Btn label="Continue" onPress={next} testID="b1-next" />
     ) : (
       <Btn label={send.isPending ? 'Sending…' : 'Send my details'} variant={send.isPending || !ticksReady ? 'dis' : 'primary'} onPress={submit} testID="b1-send" />
     );
+  // Beside the button, so it is seen whatever part of a long page is on the screen.
+  const footer = (
+    <>
+      {showMissing ? (
+        <Note tone="bad">
+          <Txt v="note" color={NOTE_FG.bad} testID="b1-missing">
+            {t2('Please add: {things}.', { things: t2Join(missing) })}
+          </Txt>
+        </Note>
+      ) : null}
+      {step === 4 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
+      {button}
+    </>
+  );
 
   return (
     <Screen testID="b1-register" footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 5 }), Math.round(((step + 1) / 5) * 100), back)}>
@@ -604,16 +618,7 @@ export default function LiveB1Register() {
               Read the privacy notice
             </Txt>
           </Txt>
-          {problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
         </>
-      ) : null}
-
-      {showMissing ? (
-        <Note tone="bad">
-          <Txt v="note" color={NOTE_FG.bad} testID="b1-missing">
-            {t2('Please add: {things}.', { things: t2Join(missing) })}
-          </Txt>
-        </Note>
       ) : null}
     </Screen>
   );

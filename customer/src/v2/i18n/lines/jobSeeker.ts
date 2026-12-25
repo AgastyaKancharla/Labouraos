@@ -2,6 +2,10 @@ import type { Line } from './line';
 
 /** The job seeker's screens (J1 to J9): English, Hindi, Kannada. */
 export const JOB_SEEKER_LINES: readonly Line[] = [
+  ['See jobs', 'नौकरियां देखें', 'ಕೆಲಸಗಳನ್ನು ನೋಡಿ'],
+  ['Give my permission', 'अपनी अनुमति दें', 'ನನ್ನ ಅನುಮತಿ ನೀಡಿ'],
+  ['Next: see the jobs that suit you and tap Interested. It is free. Your ID check comes only when a business also says yes.', 'आगे: अपने लिए सही नौकरियां देखें और रुचि दिखाएं। यह मुफ़्त है। आईडी की जांच तभी होगी जब कोई बिज़नेस भी हां कहे।', 'ಮುಂದೆ: ನಿಮಗೆ ಸರಿಹೊಂದುವ ಕೆಲಸಗಳನ್ನು ನೋಡಿ ಮತ್ತು ಆಸಕ್ತಿ ತೋರಿಸಿ. ಇದು ಉಚಿತ. ಒಂದು ವ್ಯಾಪಾರವೂ ಹೌದು ಎಂದಾಗ ಮಾತ್ರ ID ಪರಿಶೀಲನೆ ಬರುತ್ತದೆ.'],
+  ['Next: give your permission. Then you see the jobs that suit you and tap Interested. It is free.', 'आगे: अपनी अनुमति दें। फिर आपको अपने लिए सही नौकरियां दिखेंगी और आप रुचि दिखा सकते हैं। यह मुफ़्त है।', 'ಮುಂದೆ: ನಿಮ್ಮ ಅನುಮತಿ ನೀಡಿ. ನಂತರ ನಿಮಗೆ ಸರಿಹೊಂದುವ ಕೆಲಸಗಳನ್ನು ನೋಡಿ ಆಸಕ್ತಿ ತೋರಿಸಬಹುದು. ಇದು ಉಚಿತ.'],
   ['How old are you?', 'आपकी उम्र क्या है?', 'ನಿಮ್ಮ ವಯಸ್ಸು ಎಷ್ಟು?'],
   ['What work do you do?', 'आप क्या काम करते हैं?', 'ನೀವು ಯಾವ ಕೆಲಸ ಮಾಡುತ್ತೀರಿ?'],
   ['Your experience', 'आपका अनुभव', 'ನಿಮ್ಮ ಅನುಭವ'],

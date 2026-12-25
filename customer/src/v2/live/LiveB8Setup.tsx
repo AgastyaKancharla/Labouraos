@@ -298,7 +298,28 @@ export default function LiveB8Setup() {
       <Screen
         testID="b8-setup"
         header={<Header back onBack={toSteps} kicker="Vacancy" title="Add a vacancy" right={help} />}
-        footer={ready ? <Btn label={saving ? 'Saving…' : 'Save this vacancy'} variant={saving ? 'dis' : 'primary'} onPress={() => void save()} testID="b8-save" /> : undefined}
+        footer={
+          ready ? (
+            <>
+              {/* Beside the button: at the end of the form it was out of sight, and Save looked dead (phone run, 26 Dec 2026). */}
+              {tried && missing.length > 0 ? (
+                <Note tone="bad">
+                  <Txt v="note" color={NOTE_FG.bad} testID="b8-missing">
+                    {t2('Please add: {things}.', { things: t2Join(missing) })}
+                  </Txt>
+                </Note>
+              ) : null}
+              {problem ? (
+                <Note tone="bad">
+                  <Txt v="note" color={NOTE_FG.bad} testID="b8-problem">
+                    {problem}
+                  </Txt>
+                </Note>
+              ) : null}
+              <Btn label={saving ? 'Saving…' : 'Save this vacancy'} variant={saving ? 'dis' : 'primary'} onPress={() => void save()} testID="b8-save" />
+            </>
+          ) : undefined
+        }
       >
         {mine.error ? <ErrorBody error={mine.error} onRetry={mine.retry} /> : null}
         {!mine.error && options.isError ? <ErrorBody error={options.error} onRetry={() => void options.refetch()} /> : null}
@@ -342,20 +363,6 @@ export default function LiveB8Setup() {
             <Txt v="tiny" muted>
               The pay is offered by you, the employer. Laboura only introduces people. After you save, you confirm the vacancy with your PIN.
             </Txt>
-            {tried && missing.length > 0 ? (
-              <Note tone="bad">
-                <Txt v="note" color={NOTE_FG.bad} testID="b8-missing">
-                  {t2('Please add: {things}.', { things: t2Join(missing) })}
-                </Txt>
-              </Note>
-            ) : null}
-            {problem ? (
-              <Note tone="bad">
-                <Txt v="note" color={NOTE_FG.bad} testID="b8-problem">
-                  {problem}
-                </Txt>
-              </Note>
-            ) : null}
           </>
         ) : null}
       </Screen>

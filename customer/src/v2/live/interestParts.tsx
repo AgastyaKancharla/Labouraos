@@ -414,7 +414,7 @@ const JOBS_WAITING_WORDS: Record<JobsWaiting, WaitingWords> = {
 };
 
 const PEOPLE_WAITING_WORDS: Record<PeopleWaiting, WaitingWords> = {
-  not_confirmed: { title: 'This vacancy is not confirmed yet', body: 'People show here once the vacancy is confirmed and checked. Open the vacancy to see where it stands.', button: 'Open this vacancy', to: 'Q6Vacancy' },
+  not_confirmed: { title: 'This vacancy is not confirmed yet', body: 'People show here once the vacancy is confirmed. See the vacancy to know what is left.', button: 'See this vacancy', to: 'Q6Vacancy' },
   not_approved: { title: 'People are not showing for this vacancy right now', body: 'See what is left under Set up and vacancies, or talk to Laboura in Help.', button: 'Set up and vacancies', to: 'B8Setup' },
   fee_due: { title: 'A fee is due first', body: 'People show here after the fee for your first hire is paid.', ...TALK },
   paused: { title: 'People are not showing for your business right now', body: 'Your business is on hold. Talk to Laboura to know why and what to do next.', ...TALK },
