@@ -453,3 +453,9 @@ OK partner sign-up
   * j2f-edit-body-content / Auto or cab driver "Auto or cab driver Auto or cab driver": changed the page
   * j2f-edit-body-content / Security guard "Security guard Security guard": changed the page
   * j2f-edit-body-content / Working person "Working person Working person": changed the page
+  * j2f-edit-body-content / Other "Other Other": changed the page
+  * j2f-edit-body-content / Jayanagar "Jayanagar Jayanagar": NOTHING CHANGED
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * r6-me-body-content / r6-me-payouts "Payouts, Money Laboura sent you Payouts Money Laboura sent y": went to r4-payouts-body-content
+  * r4-payouts-body-content / r4-refer "Refer someone Refer someone": went to r3-refer-body-content
+  * r6-me-body-content / r6-me-alerts "Alerts Alerts": went to x1-alerts-live-body-content
