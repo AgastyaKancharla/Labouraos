@@ -63,3 +63,15 @@ Real jobs nearby.
   tap Hiring "Hiring Hiring"
 ROUND 0
   tap ^match-.*-selected$ "Selected Selected"
+  keyboard top 770, box match--salary at [140, 210, 615, 256]
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26 Dec 2026"
+after the day [('16000', 392), ('Sat 26 Dec 2026 Sa', 549), ('Sun 27 Dec 2026 Su', 649), ('Mon 28 Dec 2026 Mo', 749), ('Tue 29 Dec 2026 Tu', 849)]
+ swipe 0 804.6 [('Tue 29 Dec 2026 Tu', 392), ('Wed 30 Dec 2026 We', 432), ('Thu 31 Dec 2026 Th', 532), ('Fri 1 Jan 2027 Fri', 632), ('Sat 2 Jan 2027 Sat', 632), ('Sun 3 Jan 2027 Sun', 732)]
+ swipe 1 805.8 [('Send my answer Sen', 412)]
+ swipe 2 807.0 [('Cook, Open, VC-000', 614)]
+ swipe 3 808.2 [('Cook, Open, VC-000', 392)]
+ swipe 4 809.5 [('Cook, Open, VC-000', 392)]
+ swipe 5 810.6 [('Cook, Open, VC-000', 392)]
+ swipe 6 811.8 [('Cook, Open, VC-000', 392)]
+  SEND None
