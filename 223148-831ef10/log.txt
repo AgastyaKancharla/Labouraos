@@ -3044,3 +3044,102 @@ Real jobs nearby.
       |See my fee
      [q1-help|Help with a payment
       |Help with a payment
+  tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  ?? ENGLISH ON THE SCREEN [] "UPI ID"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-547379eb-e396-4807-ba71-cd4491224129|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+  keyboard top 1517, box payout-upi at [138, 1221, 944, 1281]
+  type payout-upi "ravi.test@okaxis"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+     [q1-paid-547379eb-e396-4807-ba71-cd4491224129|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं, ₹499
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-547379eb-e396-4807-ba71-cd4491224129|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|See my fee
+      |See my fee
+  keyboard top 1633, box payout-code at [138, 1337, 944, 1397]
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+     [q1-paid-547379eb-e396-4807-ba71-cd4491224129|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं, ₹499
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 8919 · रसीद के लिए दबाएं
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 20 seconds (off)
+      |Send again in 20 seconds
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
