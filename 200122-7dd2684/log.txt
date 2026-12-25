@@ -28,3 +28,12 @@ model name	: AMD EPYC 7763 64-Core Processor
 
 
 #### drawing: guest
+xffff
+[  908.712736] kvm: kvm [9294]: vcpu0, guest rIP: 0xffffffff82403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  971.998457] kvm: kvm [10082]: vcpu0, guest rIP: 0xffffffffa3003a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1072.618123] kvm: kvm [10968]: vcpu0, guest rIP: 0xffffffff98e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1221.950077] kvm: kvm [12376]: vcpu0, guest rIP: 0xffffffffb2e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        5032        5754          84        5625       10950
+ 20:01:36 up 22 min,  0 users,  load average: 1.94, 2.42, 1.74
+phone up again: device
+
