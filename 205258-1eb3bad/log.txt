@@ -1,0 +1,18 @@
+server now 52052ffe: 0
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51846209163
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:54 app-2bbed07addaf02a027bedeb56a464b057ba08199.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:16 app-6f95e1b8d3030b386c3852a10d4a7842b13f61cf.apk
+-rw-r--r-- 1 runner runner 47518284 Dec 25 20:32 app-75dfddd7575e8aae860d4c9303d91d9a3a3211b9.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:05 app-b610f4423d6389e5f982ff8a91a88bb3ba4da2dc.apk
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+adb: failed to install app-2bbed07addaf02a027bedeb56a464b057ba08199.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
+
+Success
+Performing Streamed Install
+Success
+/home/runner/work/Labouraos/Labouraos/steps/journey.py:72: SyntaxWarning: "\d" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\d"? A raw string is also an option.
+  office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(next(n.id for n in dump() if n.id.endswith('-salary')), '16000'); tap(RX('^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow|\d+ )')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
