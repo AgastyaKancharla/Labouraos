@@ -1268,3 +1268,4 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap shop-photo-take "Take photo Take photo"
