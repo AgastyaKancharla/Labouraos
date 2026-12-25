@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOptionalI18n } from '@/i18n';
 import { fonts } from '@/theme';
 import { isV2Connected } from '@/v2/connected';
+import { t2 } from '@/v2/i18n';
 import { V2_ALL } from '@/v2/nav';
 import { isSampleBuild } from '@/v2/sampleBuild';
 import { V2Provider } from '@/v2/store';
@@ -19,6 +21,8 @@ export default function V2Layout() {
   const router = useRouter();
   const sample = isSampleBuild();
   const connected = isV2Connected();
+  // The line below follows the language the person picks (the sample build has no language).
+  useOptionalI18n();
   return (
     <V2Provider>
       <View style={styles.flex}>
@@ -32,7 +36,7 @@ export default function V2Layout() {
           ) : null}
           {connected ? (
             <Text style={styles.liveText} accessibilityRole="text" testID="v2-live-strip">
-              Test build · sign-ups are real · no payment is taken
+              {t2('Test build · sign-ups are real · no payment is taken')}
             </Text>
           ) : null}
         </View>
