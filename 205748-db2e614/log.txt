@@ -520,3 +520,74 @@ Real jobs nearby.
   type s2-phone "9000000051"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^Set up and vacancies "Set up and vacancies, Your vacancies, your shop an"
+  tap b8-shop "Show us your shop, One photo at your shop Show us "
+  -- b8-setup-body
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Type the name of your shop
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  type shop-search "Green"
+  tap ^Green Leaf "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |1. Find your shop on Google Maps
+     [shop-place|Green Leaf Cafe, Tap to change
+      |Green Leaf Cafe
+      |Tap to change
+      |2. Take a photo of the front of your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [shop-photo-allow|Allow camera
+      |Allow camera
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  tap ^While using the app "While using the app"
