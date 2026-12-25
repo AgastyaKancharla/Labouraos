@@ -215,7 +215,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
   it('every refusal the server can give for a lead has plain words', () => {
     expect(leadProblem(t, refused(501, 'NOT_IMPLEMENTED', 'Sending leads is not switched on yet'))).toBe(LEADS_OFF_TEXT);
     expect(leadProblem(t, refused(403, 'REFERRAL_PAUSED', 'Your referral account is paused'))).toBe('Your partner account is paused. New referrals are not taken for now. Money you already earned is still paid.');
-    expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Finish your partner registration first', { reason: 'registration_unfinished' }))).toMatch(/after your four partner checks are done.*For your payout details, ask Laboura's team for a call/);
+    expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Finish your partner registration first', { reason: 'registration_unfinished' }))).toMatch(/after your four partner checks are done.*Your payout details are under Payouts/);
     expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Only the owner can do this'))).toBe('This is not open for your partner account. Ask Laboura in Help.');
     expect(leadProblem(t, refused(400, 'VALIDATION_FAILED', 'This is your own number', { field: 'phone' }))).toBe('This is your own number. Type the number of the person you are referring.');
     expect(leadProblem(t, refused(400, 'VALIDATION_FAILED', 'Give a 10-digit Indian mobile number', { field: 'phone' }))).toBe('Type their 10-digit mobile number.');
@@ -252,7 +252,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
   it('a partner whose checks are not finished gets no form: it says why and opens what is left', async () => {
     const api = fakeApi({ config: leadsOn, home: async () => refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } }), referralLeads: async () => answer({ leads: [] }) });
     await show(api);
-    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. Do your terms, photo and ID check under Before you can be paid\. For your payout details, ask Laboura's team for a call/);
+    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. Do your terms, photo and ID check under Before you can be paid\. Your payout details are under Payouts/);
     expect(screen.queryByTestId('r3-form')).toBeNull();
     // The code and the link can still be shared.
     expect(screen.getByTestId('r3-code')).toHaveTextContent('RF-0042');

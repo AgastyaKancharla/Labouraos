@@ -32,7 +32,7 @@ type LeadBody = Parameters<CustomerApi['sendReferralLead']>[1];
 
 export const LEADS_OFF_TEXT = "Laboura is not taking numbers from partners right now. Share your code or link instead.";
 export const LEADS_UNFINISHED_TEXT = "You can send a person's number after your four partner checks are done.";
-const LEADS_WHERE_TEXT = "Do your terms, photo and ID check under Before you can be paid. For your payout details, ask Laboura's team for a call.";
+const LEADS_WHERE_TEXT = 'Do your terms, photo and ID check under Before you can be paid. Your payout details are under Payouts.';
 const OWN_NUMBER_TEXT = 'This is your own number. Type the number of the person you are referring.';
 const PHONE_TEXT = 'Type their 10-digit mobile number.';
 const NAME_TEXT = "Type their name: 2 to 80 letters, with no phone or ID number in it. A person's name has no numbers.";

@@ -1,14 +1,17 @@
+import { useQuery } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { queryKeys } from '@/api/queryClient';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, Card, Header, Icon, Li, List, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, Card, Header, Icon, Li, List, Note, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody } from './accountParts';
 import { HelpNote, PAUSED_TEXT, PAYOUT_CALL_TEXT, checksDone, checksLeftHere, partnerChecks, usePartner, type PartnerCheck } from './partnerParts';
 
 /**
  * Partner "Before you can be paid", connected to Laboura's server (GET /me/profiles/:id/home `steps`):
  * the partner terms, the photo, the ID check and the payout details, each as the server reports it.
- * The first three are done in the app (J9Verify). The payout details need a code to the number, so they are never
- * typed here: the screen offers a real call-back request and Help. No UPI field.
+ * The first three are done in the app (J9Verify). The payout details need a code to the number: with codes on they
+ * are typed under Payouts; until then the screen offers a real call-back request and Help. No UPI field here.
  */
 
 function checkPill(check: PartnerCheck): { words: string; tone: Tone } {
@@ -20,6 +23,9 @@ function checkPill(check: PartnerCheck): { words: string; tone: Tone } {
 export default function LiveR5Ready() {
   const nav = useNav();
   const partner = usePartner();
+  const api = useCustomerApi();
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  const payoutHere = config.data?.pinNeedsCode === true;
   const home = partner.home;
   const checks = home ? partnerChecks(home) : [];
   const done = home ? checksDone(home) : 0;
@@ -63,8 +69,14 @@ export default function LiveR5Ready() {
           {allDone ? null : (
             <>
               {checksLeftHere(home) ? <Btn label="Do my checks now" onPress={() => nav.go('J9Verify', { for: 'referral_partner' })} testID="r5-do" /> : null}
-              <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r5-payout-help" />
-              <AskForCall profileId={partner.profile.id} topic="registration" testID="r5-call" />
+              {payoutHere ? (
+                <Note tone="info">You add your payout details under Payouts.</Note>
+              ) : (
+                <>
+                  <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r5-payout-help" />
+                  <AskForCall profileId={partner.profile.id} topic="registration" testID="r5-call" />
+                </>
+              )}
             </>
           )}
           <Btn label="See payouts" variant="line" to="R4Payouts" testID="r5-payouts" />
