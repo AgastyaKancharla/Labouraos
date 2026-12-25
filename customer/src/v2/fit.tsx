@@ -62,10 +62,11 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
   }, [page, toTop]);
   const at = useRef(0);
   useEffect(() => {
-    let wait: ReturnType<typeof setTimeout> | undefined;
+    let waits: ReturnType<typeof setTimeout>[] = [];
     const show = Keyboard.addListener('keyboardDidShow', () => {
       // After the page has made room for the keyboard: bring the box being typed in, and what is right under it, above it.
-      wait = setTimeout(() => {
+      // Twice, because a slow phone takes longer to make that room.
+      const look = () => {
         const box = TextInput.State.currentlyFocusedInput();
         const page = scroller.current;
         if (!box || !page) return;
@@ -75,10 +76,11 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
             if (by > 0) page.scrollTo({ y: at.current + by, animated: false });
           }),
         );
-      }, 120);
+      };
+      waits = [setTimeout(look, 120), setTimeout(look, 500)];
     });
     return () => {
-      if (wait) clearTimeout(wait);
+      waits.forEach(clearTimeout);
       show.remove();
     };
   }, []);
