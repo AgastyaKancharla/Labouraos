@@ -687,3 +687,5 @@ OK no internet
 
 ### a server that has no codes yet
   office switch {'key': 'app_signup_code', 'value': 'off'} -> {'key': 'app_signup_code', 'value': 'off'}
+stopped: newer steps
+exit 143
