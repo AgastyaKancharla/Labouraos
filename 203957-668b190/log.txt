@@ -119,3 +119,188 @@ Real jobs nearby.
       |Continue
       s2-change|Use another number
   tap s2-pin-continue "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+      |Type the PIN again
+      |Type the same 4 digits once more.
+      |For +91 90000 00041
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [|Laboura may call or WhatsApp me to help me finish registering.
+      |Laboura may call or WhatsApp me to help me finish registering.
+      s2-privacy|Read the privacy policy
+     [s2-pin-save|Save PIN
+      |Save PIN
+      s2-change|Use another number
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |1 of 4
+      |How you earn
+      r1-before|Did Laboura register you on a call before? Tap here
+      |1
+      |You get your own partner code
+      |It links the people you refer to you
+      |2
+      |They register on Laboura with your code
+      |3
+      |One of them joins a job
+      |Laboura confirms it
+      |₹
+      |₹200 for you
+      |Paid to your UPI ID after your ID check
+      r1-reward|₹200
+      |for each person you refer who joins a job.
+      |After you sign up you can share your code from the app and do your ID check. For your payout details, ask Labo
+     [r1-cta|Continue
+      |Continue
+  tap r1-cta "Continue Continue"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |2 of 4
+      |About you
+      |Your name
+     [r1-name|Your name
+      |You are a
+     [|Auto or cab driver
+      |Auto or cab driver
+     [|Shop staff
+      |Shop staff
+     [|Shop owner
+      |Shop owner
+     [|Security guard
+      |Security guard
+     [|Working person
+      |Working person
+     [|Other
+      |Other
+     [|A business
+      |A business
+     [r1-cta|Continue
+      |Continue
+  tap r1-cta "Continue Continue"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |2 of 4
+      |About you
+      |Your name
+     [r1-name|Your name
+      |You are a
+     [|Auto or cab driver
+      |Auto or cab driver
+     [|Shop staff
+      |Shop staff
+     [|Shop owner
+      |Shop owner
+     [|Security guard
+      |Security guard
+     [|Working person
+      |Working person
+     [|Other
+      |Other
+     [|A business
+      |A business
+      r1-missing|Please add: your name, what you do.
+     [r1-cta|Continue
+      |Continue
+  type r1-name "Suma Devi"
+  tap ^(Auto|Auto driver) "Auto or cab driver Auto or cab driver"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |2 of 4
+      |About you
+      |Your name
+     [r1-name|Suma Devi
+      |You are a
+     [|Auto or cab driver
+      |Auto or cab driver
+     [|Shop staff
+      |Shop staff
+     [|Shop owner
+      |Shop owner
+     [|Security guard
+      |Security guard
+     [|Working person
+      |Working person
+     [|Other
+      |Other
+     [|A business
+      |A business
+     [r1-cta|Continue
+      |Continue
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap r1-cta "Continue Continue"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |3 of 4
+      |Your area
+     [r1-locate|Use my location
+      |Use my location
+      |Area
+     [r1-area-search|Type your area or PIN code
+     [|Banashankari · 560070
+      |Banashankari · 560070
+     [|Banaswadi · 560043
+      |Banaswadi · 560043
+     [|Basavanagudi · 560004
+      |Basavanagudi · 560004
+     [|Bellandur · 560103
+      |Bellandur · 560103
+     [|Bommanahalli · 560068
+      |Bommanahalli · 560068
+     [|BTM Layout 2nd Stage · 560076
+      |BTM Layout 2nd Stage · 560076
+     [|Domlur · 560071
+      |Domlur · 560071
+     [|Electronic City · 560100
+      |Electronic City · 560100
+     [|Frazer Town · 560005
+      |Frazer Town · 560005
+     [|Gandhinagar (Majestic) · 560009
+      |Gandhinagar (Majestic) · 560009
+     [|Hebbal · 560024
+      |Hebbal · 560024
+     [|Hennur · 560043
+      |Hennur · 560043
+     [|HSR Layout · 560102
+      |HSR Layout · 560102
+     [|Indiranagar · 560038
+      |Indiranagar · 560038
