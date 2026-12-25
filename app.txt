@@ -1,10 +1,4 @@
-5a8c4fa App: the days to pick from are worked out once
-     [90m 78 |[39m     [36mawait[39m show(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 79 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b3-soon'[39m))[33m.[39mtoHaveTextContent([35m/No people to look through yet.*team finds people who suit your vacancies.*under Hiring/[39m)[33m;[39m
-     [90m    |[39m                                                  [31m[1m^[22m[39m
-     [90m 80 |[39m     expect(screen[33m.[39mqueryByText([35m/coming soon/i[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 81 |[39m     expect(api[33m.[39msuitablePeople)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 82 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b3-soon-hiring'[39m))[33m;[39m[0m
+f4af25c Tests: no 30-day line on a name being checked
   ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -13,33 +7,397 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-FAIL iOS src/v2/live/LiveB4Candidate.test.tsx
-  ● one connected person (LiveB4Candidate) › "I'm interested" sends it for that vacancy and person, and can be taken back
+      An update to TalkToLaboura inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to PartnerHome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to ContactSheet inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to TalkToLaboura inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to BizHome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+FAIL iOS src/screens/Verify/Verify.test.tsx (5.482 s)
+  ● Job seeker steps in the app › rev 211 order: code → consent → live selfie → terms and ₹499 → "Paid — confirming" → ID check now, all through his own link
     expect(instance).toHaveTextContent()
     Expected instance to have text content:
-      /We told this person. If they also say yes, Laboura's team calls you to fix the interview./
+      /Your 30 days start only after your government ID is verified/
     Received:
-      You said you are interestedWe told this person. If they also say yes, the next step shows under Hiring.
-    [0m [90m 47 |[39m     [36mawait[39m show(api)[33m;[39m
-     [90m 48 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 49 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([35m/We told this person. If they also say yes, Laboura's team calls you to fix the interview./[39m)[33m;[39m
-     [90m    |[39m                                                   [31m[1m^[22m[39m
-     [90m 50 |[39m     expect(api[33m.[39msayInterestedInPerson[33m.[39mmock[33m.[39mcalls)[33m.[39mtoEqual([[[32m'p-biz'[39m[33m,[39m [32m'v-1'[39m[33m,[39m [32m'ref-1'[39m]])[33m;[39m
-     [90m 51 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(api[33m.[39msuitablePeople)[33m.[39mtoHaveBeenCalledTimes([35m2[39m))[33m;[39m
-     [90m 52 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b4-take-back'[39m))[33m;[39m[0m
-  ● one connected person (LiveB4Candidate) › when the person was interested already, both said yes and nothing is left to press
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      Both said yesLaboura's team will call you to fix the interview.
-    Received:
-      Both said yesPick the interview time under Hiring.
-    [0m [90m 59 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([35m/This person is interested in your vacancy/[39m)[33m;[39m
-     [90m 60 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 61 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(screen[33m.[39mgetByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([32m"Both said yesLaboura's team will call you to fix the interview."[39m))[33m;[39m
-     [90m    |[39m                  [31m[1m^[22m[39m
-     [90m 62 |[39m     expect(screen[33m.[39mqueryByTestId([32m'b4-interested'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 63 |[39m     expect(screen[33m.[39mqueryByTestId([32m'b4-take-back'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 64 |[39m   })[33m;[39m[0m
+      Paid — confirming.If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows here once they find the money.Last step: your ID checkYour interview is fixed only after your government ID is checked.Do my ID check nowA screenshot is never proof of payment — only the money arriving in our bank counts.Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)Send reference numberHaven't paid yet? Back to paymentBack to home
+    [0m [90m 100 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'reg-confirming'[39m))[33m.[39mtoHaveTextContent([35m/Paid — confirming/[39m)[33m;[39m
+     [90m 101 |[39m     [90m// Rev 211: paid while the bank confirms → his ID check comes now; the 30 days start once it passes.[39m
+    [31m[1m>[22m[39m[90m 102 |[39m     expect(screen[33m.[39mgetByTestId([32m'reg-confirming'[39m))[33m.[39mtoHaveTextContent([35m/Your 30 days start only after your government ID is verified/[39m)[33m;[39m
+     [90m     |[39m                                                  [31m[1m^[22m[39m
+     [90m 103 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'reg-paid-id-now'[39m))[33m;[39m
+     [90m 104 |[39m     [90m// ID: the Aadhaar QR's text only.[39m
+     [90m 105 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'id-scan'[39m))[33m;[39m[0m
+  ● Console
+      An update to AccountScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ShiftPick inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 358 |[39m     }
+     [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+    [31m[1m>[22m[39m[90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 363 |[39m   }[33m;[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+     [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+    [31m[1m>[22m[39m[90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 363 |[39m   }[33m;[39m
+     [90m 364 |[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+    [31m[1m>[22m[39m[90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 363 |[39m   }[33m;[39m
+     [90m 364 |[39m
+     [90m 365 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
+  ● Console
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ProblemNote inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to AuthProvider inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 112 |[39m   [36mconst[39m setActiveProfileId [33m=[39m useCallback(
+     [90m 113 |[39m     (id[33m:[39m string) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 114 |[39m       setActiveId(id)[33m;[39m
+     [90m     |[39m       [31m[1m^[22m[39m
+     [90m 115 |[39m       [36mvoid[39m storage[33m.[39msetItem([33mACTIVE_PROFILE_KEY[39m[33m,[39m id)[33m;[39m
+     [90m 116 |[39m       [90m// Remembered on the server too, for the next sign-in on another phone (PUT /me/last-profile).[39m
+     [90m 117 |[39m       [36mvoid[39m api[33m.[39msetLastProfile(id)[33m.[39m[36mcatch[39m(() [33m=>[39m undefined)[33m;[39m[0m
+      The current testing environment is not configured to support act(...)
+      The current testing environment is not configured to support act(...)
+      An update to InboxScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      The current testing environment is not configured to support act(...)
+  ● Console
+      An update to StepUpCard inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ContactSheet inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to AskForCall inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -51,280 +409,7 @@ FAIL iOS src/v2/live/LiveB4Candidate.test.tsx
   ● Console
       The current testing environment is not configured to support act(...)
   ● Console
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
+      An update to Bell inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -347,355 +432,22 @@ FAIL iOS src/v2/live/LiveB4Candidate.test.tsx
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
 Summary of all failing tests
-FAIL src/screens/Home/Home.test.tsx (17.526 s)
-  ● Job seeker Home › 5 Dec: another ID sent — Home says a Team Lead checks it
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /Sent to a Team Lead/
-    Received:
-      We have your ID.You can go on using the app. Our team compares the photo of your card with your selfie and tells you in Alerts.
-    [0m [90m 187 |[39m     )[33m;[39m
-     [90m 188 |[39m     [36mconst[39m banner [33m=[39m [36mawait[39m screen[33m.[39mfindByTestId([32m'js-home-id-with-tl'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 189 |[39m     expect(banner)[33m.[39mtoHaveTextContent([35m/Sent to a Team Lead/[39m)[33m;[39m
-     [90m     |[39m                    [31m[1m^[22m[39m
-     [90m 190 |[39m     expect(banner)[33m.[39mnot[33m.[39mtoHaveTextContent([35m/charged/[39m)[33m;[39m
-     [90m 191 |[39m   })[33m;[39m
-     [90m 192 |[39m[0m
-FAIL src/v2/live/LiveP1Pay.test.tsx
-  ● connected "Pay the fee" with paying switched on by the server › job seeker: goes to the server's own payment step
-    expect(jest.fn()).toHaveBeenLastCalledWith(...expected)
-    Expected: "/v2/J9Verify"
-    Received: "/v2/J9Verify?pay=1"
-    Number of calls: 1
-    [0m [90m 161 |[39m     [36mawait[39m draw(jsProfile[33m,[39m jsApi(jsHome()[33m,[39m switchedOn))[33m;[39m
-     [90m 162 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'p1-go'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 163 |[39m     expect(router[33m.[39mpush)[33m.[39mtoHaveBeenLastCalledWith([32m'/v2/J9Verify'[39m)[33m;[39m
-     [90m     |[39m                         [31m[1m^[22m[39m
-     [90m 164 |[39m     expect(screen[33m.[39mqueryByTestId([32m'p1-pay-off'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 165 |[39m     expect(openURL)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 166 |[39m   })[33m;[39m[0m
-  ● one payment request in every state (the server's pay page) › job seeker who paid on a link our team sent: gives the UTR here; paying goes through the terms
-    expect(jest.fn()).toHaveBeenLastCalledWith(...expected)
-    Expected: "/v2/J9Verify"
-    Received: "/v2/J9Verify?pay=1"
-    Number of calls: 1
-    [0m [90m 271 |[39m     expect(screen[33m.[39mqueryByTestId([32m'p1-qr'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 272 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'p1-go'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 273 |[39m     expect(router[33m.[39mpush)[33m.[39mtoHaveBeenLastCalledWith([32m'/v2/J9Verify'[39m)[33m;[39m
-     [90m     |[39m                         [31m[1m^[22m[39m
-     [90m 274 |[39m   })[33m;[39m
-     [90m 275 |[39m
-     [90m 276 |[39m   it[33m.[39meach([[0m
-FAIL src/screens/Verify/Verify.test.tsx
+FAIL src/screens/Verify/Verify.test.tsx (5.482 s)
   ● Job seeker steps in the app › rev 211 order: code → consent → live selfie → terms and ₹499 → "Paid — confirming" → ID check now, all through his own link
     expect(instance).toHaveTextContent()
     Expected instance to have text content:
-      /within 5 km of BTM Layout/
+      /Your 30 days start only after your government ID is verified/
     Received:
-      Step 3 of 4 · PaymentPay ₹499 · Interview feeConfirm your interviewYou pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 comes back.If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offered by the business, not by Laboura.Version 1.1I have read and agree to these termsTick the box above to see how to pay.
-    [0m [90m 88 |[39m
-     [90m 89 |[39m     [90m// Terms and ₹499: the QR and the UPI button only after the box is ticked.[39m
-    [31m[1m>[22m[39m[90m 90 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'reg-pay'[39m))[33m.[39mtoHaveTextContent([35m/within 5 km of BTM Layout/[39m)[33m;[39m
-     [90m    |[39m                                                  [31m[1m^[22m[39m
-     [90m 91 |[39m     expect(screen[33m.[39mqueryByTestId([32m'reg-pay-upi'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 92 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'reg-pay-agree'[39m))[33m;[39m
-     [90m 93 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(steps[33m.[39macceptRegistrationTerms)[33m.[39mtoHaveBeenCalledWith([33mTOKEN[39m[33m,[39m requestId))[33m;[39m[0m
-  ● Job seeker steps in the app › another ID: the number, then a live photo of the card with its one-time capture token; then "Sent to a Team Lead"
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /Sent to a Team Lead/
-    Received:
-      We have your ID.You can go on using the app. Our team compares the photo of your card with your selfie and tells you in Alerts.Have your Aadhaar with you? Scan its QR code to continue now.
-    [0m [90m 153 |[39m       expect(steps[33m.[39mregistrationOtherId)[33m.[39mtoHaveBeenCalledWith([33mTOKEN[39m[33m,[39m expect[33m.[39many([33mString[39m)[33m,[39m [32m'pan'[39m[33m,[39m [32m'ABCDE1234F'[39m[33m,[39m { uri[33m:[39m [32m'file:///cache/prepared.jpg'[39m[33m,[39m name[33m:[39m [32m'id-card.jpg'[39m[33m,[39m type[33m:[39m [32m'image/jpeg'[39m }[33m,[39m [32m'nonce'[39m)[33m,[39m
-     [90m 154 |[39m     )[33m;[39m
-    [31m[1m>[22m[39m[90m 155 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'id-pending'[39m))[33m.[39mtoHaveTextContent([35m/Sent to a Team Lead/[39m)[33m;[39m
-     [90m     |[39m                                                     [31m[1m^[22m[39m
-     [90m 156 |[39m     [90m// No picture of the card stays on the phone: the camera file and the sent JPEG are deleted.[39m
-     [90m 157 |[39m     [36mconst[39m deleted [33m=[39m (jest[33m.[39mrequireMock([32m'expo-file-system'[39m) [36mas[39m { __deleted[33m:[39m string[] })[33m.[39m__deleted[33m;[39m
-     [90m 158 |[39m     expect(deleted)[33m.[39mtoEqual(expect[33m.[39marrayContaining([[32m'file:///camera/shot.jpg'[39m[33m,[39m [32m'file:///cache/prepared.jpg'[39m]))[33m;[39m[0m
-FAIL src/v2/live/LiveJ7MyJobs.test.tsx
-  ● the connected "My jobs" (LiveJ7MyJobs) › lists the warnings with their dates, newest first, and how many are left
-    expect(jest.fn()).toHaveBeenCalledWith(...expected)
-    Expected: "/v2/X2Help"
-    Received: "/v2/Q4Appeal"
-    Number of calls: 1
-    [0m [90m 121 |[39m     expect(screen[33m.[39mgetByTestId([32m'j7-warnings'[39m))[33m.[39mtoHaveTextContent([35m/Did not reply to an offer in time.*Thu 3 Dec · Removed by our team.*Did not go to an interview.*Tue 1 Dec.*3 warnings pause your profile, with no refund\. You have 2 left\./[39m)[33m;[39m
-     [90m 122 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'j7-warning-help'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 123 |[39m     expect(router[33m.[39mpush)[33m.[39mtoHaveBeenCalledWith([32m'/v2/X2Help'[39m)[33m;[39m
-     [90m     |[39m                         [31m[1m^[22m[39m
-     [90m 124 |[39m   })[33m;[39m
-     [90m 125 |[39m
-     [90m 126 |[39m   it([32m'says "No warnings." when the server has none'[39m[33m,[39m [36masync[39m () [33m=>[39m {[0m
-  ● the connected "My jobs" (LiveJ7MyJobs) › an empty journey while the server is matching says so in plain words
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /Nothing here yet.*Laboura's team is matching you with businesses\. Every step will show here\./
-    Received:
-      Nothing here yetEvery step of your job search will show here.
-    [0m [90m 196 |[39m   it([32m'an empty journey while the server is matching says so in plain words'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-     [90m 197 |[39m     [36mawait[39m draw(apiWith({ journey[33m:[39m [36masync[39m () [33m=>[39m none() }))[33m;[39m
-    [31m[1m>[22m[39m[90m 198 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j7-empty'[39m))[33m.[39mtoHaveTextContent([35m/Nothing here yet.*Laboura's team is matching you with businesses\. Every step will show here\./[39m)[33m;[39m
-     [90m     |[39m                                                   [31m[1m^[22m[39m
-     [90m 199 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j7-waiting'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 200 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j7-answer'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 201 |[39m   })[33m;[39m[0m
-  ● the connected "My jobs" (LiveJ7MyJobs) › an empty journey with a sign-up that is not finished says what is still to do
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /Interview offers start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./
-    Received:
-      Interviews start after your sign-up is completeStill to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Laboura's team will tell you how to pay the fee.
-    [0m [90m 204 |[39m     [36mawait[39m draw(apiWith({ journey[33m:[39m [36masync[39m () [33m=>[39m none({ guarantee[33m:[39m [36mnull[39m })[33m,[39m home[33m:[39m [36masync[39m () [33m=>[39m jsHome() }))[33m;[39m
-     [90m 205 |[39m     [36mconst[39m card [33m=[39m [36mawait[39m screen[33m.[39mfindByTestId([32m'j7-waiting'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 206 |[39m     expect(card)[33m.[39mtoHaveTextContent([35m/Interview offers start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./[39m)[33m;[39m
-     [90m     |[39m                  [31m[1m^[22m[39m
-     [90m 207 |[39m     expect(card)[33m.[39mtoHaveTextContent([35m/Laboura's team will tell you how to pay the fee\./[39m)[33m;[39m
-     [90m 208 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j7-empty'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 209 |[39m   })[33m;[39m[0m
-FAIL src/v2/live/LiveJ5Requests.test.tsx
-  ● the connected interview offers (LiveJ5Requests) › with no offer waiting it says so in plain words
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /No offer is waiting for your answer.*Laboura's team is matching you with businesses\. A new interview offer will show here\./
-    Received:
-      No offer is waiting for your answerA new interview offer will show here.
-    [0m [90m 181 |[39m   it([32m'with no offer waiting it says so in plain words'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-     [90m 182 |[39m     [36mawait[39m draw(apiWith({ journey[33m:[39m [36masync[39m () [33m=>[39m answered() }))[33m;[39m
-    [31m[1m>[22m[39m[90m 183 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j5-empty'[39m))[33m.[39mtoHaveTextContent([35m/No offer is waiting for your answer.*Laboura's team is matching you with businesses\. A new interview offer will show here\./[39m)[33m;[39m
-     [90m     |[39m                                                   [31m[1m^[22m[39m
-     [90m 184 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j5-waiting'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 185 |[39m   })[33m;[39m
-     [90m 186 |[39m[0m
-  ● the connected interview offers (LiveJ5Requests) › a sign-up that is not finished is the reason given for an empty list
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /Interview offers start after your sign-up is complete/
-    Received:
-      Interviews start after your sign-up is completeStill to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Laboura's team will tell you how to pay the fee.
-    [0m [90m 194 |[39m     [36mawait[39m draw(apiWith({ journey[33m:[39m [36masync[39m () [33m=>[39m journey({ guarantee[33m:[39m [36mnull[39m[33m,[39m entries[33m:[39m [] })[33m,[39m home[33m:[39m [36masync[39m () [33m=>[39m jsHome() }))[33m;[39m
-     [90m 195 |[39m     [36mconst[39m card [33m=[39m [36mawait[39m screen[33m.[39mfindByTestId([32m'j5-waiting'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 196 |[39m     expect(card)[33m.[39mtoHaveTextContent([35m/Interview offers start after your sign-up is complete/[39m)[33m;[39m
-     [90m     |[39m                  [31m[1m^[22m[39m
-     [90m 197 |[39m     expect(card)[33m.[39mtoHaveTextContent([35m/Still to do: permission, photo, fee, ID check\. Go to Home to do/[39m)[33m;[39m
-     [90m 198 |[39m     expect(card)[33m.[39mtoHaveTextContent([35m/Laboura's team will tell you how to pay the fee\./[39m)[33m;[39m
-     [90m 199 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j5-empty'[39m))[33m.[39mtoBeNull()[33m;[39m[0m
-FAIL src/v2/live/LiveBizPartnerHome.test.tsx
-  ● connected business home (LiveB2Home) › says where the business stands in plain words
-    expect(received).toBe(expected) // Object.is equality
-    Expected: "Laboura is checking your business"
-    Received: "Your agreement is signed"
-    [0m [90m 45 |[39m   it([32m'says where the business stands in plain words'[39m[33m,[39m () [33m=>[39m {
-     [90m 46 |[39m     expect(businessStatus(bizHome())[33m.[39mtitle)[33m.[39mtoBe([32m'Your photos and agreement are still to do'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 47 |[39m     expect(businessStatus(bizHome({ tracker[33m:[39m { [33m...[39mbizHome()[33m.[39mtracker[33m,[39m agreement[33m:[39m [32m'signed'[39m } }))[33m.[39mtitle)[33m.[39mtoBe([32m'Laboura is checking your business'[39m)[33m;[39m
-     [90m    |[39m                                                                                                       [31m[1m^[22m[39m
-     [90m 48 |[39m     expect(businessStatus(bizHome({ tracker[33m:[39m { [33m...[39mbizHome()[33m.[39mtracker[33m,[39m visit[33m:[39m [32m'booked'[39m } }))[33m.[39mtitle)[33m.[39mtoBe([32m'A Laboura visit to your shop is booked'[39m)[33m;[39m
-     [90m 49 |[39m     expect(businessStatus(bizHome({ tracker[33m:[39m { [33m...[39mbizHome()[33m.[39mtracker[33m,[39m approval[33m:[39m [32m'approved'[39m } }))[33m.[39mtitle)[33m.[39mtoBe([32m'Your business is checked'[39m)[33m;[39m
-     [90m 50 |[39m     expect(businessStatus(bizHome({ tracker[33m:[39m { [33m...[39mbizHome()[33m.[39mtracker[33m,[39m approval[33m:[39m [32m'paused'[39m } }))[33m.[39mtitle)[33m.[39mtoBe([32m'Your business is paused'[39m)[33m;[39m[0m
-FAIL src/v2/live/LiveJ2Home.test.tsx
-  ● the connected job seeker home (LiveJ2Home) › the small line follows the server: what is left, an ID being checked, the fee, nothing
-    expect(received).toEqual(expected) // deep equality
-    - Expected  - 2
-    + Received  + 2
-      Object {
-    -   "sub": "Laboura's team will tell you if they need anything else",
-    -   "title": "Your ID is being checked",
-    +   "sub": "You can use the app as usual. We tell you if anything else is needed.",
-    +   "title": "We have your ID",
-        "to": null,
-      }
-    [0m [90m 61 |[39m     expect(leftToDo(steps({ selfie[33m:[39m [32m'not_started'[39m[33m,[39m idCheck[33m:[39m [32m'not_started'[39m }))[33m?[39m[33m.[39mtitle)[33m.[39mtoBe([32m'Your photo and ID check'[39m)[33m;[39m
-     [90m 62 |[39m     expect(leftToDo(steps({ idCheck[33m:[39m [32m'in_progress'[39m }))[33m?[39m[33m.[39mtitle)[33m.[39mtoBe([32m'Your ID check'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 63 |[39m     expect(leftToDo({ [33m...[39msteps({ idCheck[33m:[39m [32m'in_progress'[39m })[33m,[39m idWaitingForTeamLead[33m:[39m [36mtrue[39m }))[33m.[39mtoEqual({ title[33m:[39m [32m'Your ID is being checked'[39m[33m,[39m sub[33m:[39m [32m"Laboura's team will tell you if they need anything else"[39m[33m,[39m to[33m:[39m [36mnull[39m })[33m;[39m
-     [90m    |[39m                                                                                            [31m[1m^[22m[39m
-     [90m 64 |[39m     expect(leftToDo({ [33m...[39msteps({ idCheck[33m:[39m [32m'in_progress'[39m })[33m,[39m idWaitingForTeamLead[33m:[39m [36mtrue[39m[33m,[39m anotherIdRequested[33m:[39m [36mtrue[39m })[33m?[39m[33m.[39mto)[33m.[39mtoBe([32m'J9Verify'[39m)[33m;[39m
-     [90m 65 |[39m     expect(leftToDo(steps({})))[33m.[39mtoEqual({ title[33m:[39m [32m'Your fee of ₹499'[39m[33m,[39m sub[33m:[39m [32m"Laboura's team will tell you how to pay. Nothing is charged in the app."[39m[33m,[39m to[33m:[39m [32m'P1Pay'[39m })[33m;[39m
-     [90m 66 |[39m     [90m// Paying switched on by the server, and a payment our team has not matched yet.[39m[0m
-  ● the connected job seeker home (LiveJ2Home) › jobs switched off: says there are none to look through yet, and asks the server for none
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /No jobs to look through yet.*starts looking for jobs that suit you when your sign-up steps below are done/
-    Received:
-      No jobs to look through yetJobs that suit you will show here when your sign-up steps below are done.
-    [0m [90m 101 |[39m     [36mconst[39m api [33m=[39m fakeApi({ home[33m:[39m [36masync[39m () [33m=>[39m meenaHome() })[33m;[39m
-     [90m 102 |[39m     [36mawait[39m draw(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 103 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j2-jobs-off'[39m))[33m.[39mtoHaveTextContent([35m/No jobs to look through yet.*starts looking for jobs that suit you when your sign-up steps below are done/[39m)[33m;[39m
-     [90m     |[39m                                                      [31m[1m^[22m[39m
-     [90m 104 |[39m     expect(api[33m.[39msuitableJobs)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 105 |[39m   })[33m;[39m
-     [90m 106 |[39m[0m
-  ● the connected job seeker home (LiveJ2Home) › jobs switched off and every step done: the team is really looking, and the page says where the offer shows
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /team looks for jobs that suit you.*the offer shows under Interviews/
-    Received:
-      No jobs to look through yetJobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
-    [0m [90m 107 |[39m   it([32m'jobs switched off and every step done: the team is really looking, and the page says where the offer shows'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-     [90m 108 |[39m     [36mawait[39m draw(fakeApi({ home[33m:[39m [36masync[39m () [33m=>[39m runningJsHome() }))[33m;[39m
-    [31m[1m>[22m[39m[90m 109 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j2-jobs-off'[39m))[33m.[39mtoHaveTextContent([35m/team looks for jobs that suit you.*the offer shows under Interviews/[39m)[33m;[39m
-     [90m     |[39m                                                      [31m[1m^[22m[39m
-     [90m 110 |[39m   })[33m;[39m
-     [90m 111 |[39m
-     [90m 112 |[39m   it([32m'a paused profile is told so, and nothing says that jobs are being looked for'[39m[33m,[39m [36masync[39m () [33m=>[39m {[0m
-FAIL src/v2/live/journeyParts.test.ts
-  ● the words of a journey (journeyParts) › says which sign-up steps the server still waits for
-    expect(received).toBe(expected) // Object.is equality
-    Expected: "Interview offers start after your sign-up is complete"
-    Received: "Interviews start after your sign-up is complete"
-    [0m [90m 94 |[39m     expect(stepsLeft(runningJsHome()))[33m.[39mtoEqual([])[33m;[39m
-     [90m 95 |[39m     [36mconst[39m waiting [33m=[39m waitingOf(jsHome())[33m;[39m
-    [31m[1m>[22m[39m[90m 96 |[39m     expect(waiting[33m?[39m[33m.[39mtitle)[33m.[39mtoBe([32m'Interview offers start after your sign-up is complete'[39m)[33m;[39m
-     [90m    |[39m                            [31m[1m^[22m[39m
-     [90m 97 |[39m     expect(waiting[33m?[39m[33m.[39mbody)[33m.[39mtoBe([32m"Still to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Laboura's team will tell you how to pay the fee."[39m)[33m;[39m
-     [90m 98 |[39m     expect(waitingOf(runningJsHome()))[33m.[39mtoBeNull()[33m;[39m
-     [90m 99 |[39m     expect(waitingOf([36mnull[39m))[33m.[39mtoBeNull()[33m;[39m[0m
-FAIL src/v2/i18n/i18n.test.tsx (8.101 s)
-  ● the lines themselves › Hindi is in Hindi letters and Kannada in Kannada letters
-    expect(received).toEqual(expected) // deep equality
-    - Expected  -  1
-    + Received  + 12
-    - Array []
-    + Array [
-    +   Array [
-    +     "{fee} + {gst} GST",
-    +     "{fee} + {gst} GST",
-    +     "{fee} + {gst} GST",
-    +   ],
-    +   Array [
-    +     "{what}, {date}",
-    +     "{what}, {date}",
-    +     "{what}, {date}",
-    +   ],
-    + ]
-    [0m [90m 166 |[39m   it([32m'Hindi is in Hindi letters and Kannada in Kannada letters'[39m[33m,[39m () [33m=>[39m {
-     [90m 167 |[39m     [36mconst[39m wrong [33m=[39m [33mLINES[39m[33m.[39mfilter(([en]) [33m=>[39m [33m![39m[33mSAME_EVERYWHERE[39m[33m.[39mhas(en))[33m.[39mfilter(([[33m,[39m hi[33m,[39m kn]) [33m=>[39m [33m![39m[35m/[\u0900-\u097F]/[39m[33m.[39mtest(hi) [33m||[39m [35m/[\u0C80-\u0CFF]/[39m[33m.[39mtest(hi) [33m||[39m [33m![39m[35m/[\u0C80-\u0CFF]/[39m[33m.[39mtest(kn) [33m||[39m [35m/[\u0900-\u0963\u0966-\u097F]/[39m[33m.[39mtest(kn))[33m;[39m
-    [31m[1m>[22m[39m[90m 168 |[39m     expect(wrong)[33m.[39mtoEqual([])[33m;[39m
-     [90m     |[39m                   [31m[1m^[22m[39m
-     [90m 169 |[39m   })[33m;[39m
-     [90m 170 |[39m
-     [90m 171 |[39m   it([32m'₹ amounts, Laboura and WhatsApp are never changed'[39m[33m,[39m () [33m=>[39m {[0m
-FAIL src/v2/live/LiveJ4Job.test.tsx
-  ● one connected job (LiveJ4Job) › shows the server's details, no business name, no call button and no payment
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      The name of the business is not shown yet. Laboura shares it when the interview is fixed.
-    Received:
-      The name of the business is not shown yet. You see it when the interview is fixed.
-    [0m [90m 37 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j4-facts'[39m))[33m.[39mtoHaveTextContent([35m/Pay₹17,100 to ₹19,300 a month.*ShiftDay shift.*Hours9:00 AM to 6:00 PM.*Weekly offMonday.*Also givenUniform, PF and ESI/[39m)[33m;[39m
-     [90m 38 |[39m     expect(screen[33m.[39mgetByText([32m'Hospital or clinic · Test Nagar · 1.7 km away'[39m))[33m.[39mtoBeTruthy()[33m;[39m
-    [31m[1m>[22m[39m[90m 39 |[39m     expect(screen[33m.[39mgetByTestId([32m'j4-name-later'[39m))[33m.[39mtoHaveTextContent([32m'The name of the business is not shown yet. Laboura shares it when the interview is fixed.'[39m)[33m;[39m
-     [90m    |[39m                                                 [31m[1m^[22m[39m
-     [90m 40 |[39m     [36mfor[39m ([36mconst[39m sample [36mof[39m [[35m/₹499/[39m[33m,[39m [35m/JP Nagar/[39m[33m,[39m [35m/₹15,000/[39m[33m,[39m [35m/Call/[39m[33m,[39m [35m/WhatsApp/[39m[33m,[39m [35m/Verified/i[39m[33m,[39m [35m/3 jobs/[39m[33m,[39m [35m/24 hours/[39m[33m,[39m [35m/address/i[39m]) expect(screen[33m.[39mqueryByText(sample))[33m.[39mtoBeNull()[33m;[39m
-     [90m 41 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j4-state'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 42 |[39m     expect(api[33m.[39mpayFirstHire)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m[0m
-  ● one connected job (LiveJ4Job) › "I'm interested" sends it once, says what happens next, and can be taken back
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /We told the business. If they also say yes, Laboura's team calls you to fix the interview./
-    Received:
-      You said you are interestedWe told the business. If they also say yes, the next step shows under Interviews.
-    [0m [90m 47 |[39m     [36mawait[39m show(api)[33m;[39m
-     [90m 48 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'j4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 49 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j4-state'[39m))[33m.[39mtoHaveTextContent([35m/We told the business. If they also say yes, Laboura's team calls you to fix the interview./[39m)[33m;[39m
-     [90m    |[39m                                                   [31m[1m^[22m[39m
-     [90m 50 |[39m     expect(api[33m.[39msayInterestedInJob[33m.[39mmock[33m.[39mcalls)[33m.[39mtoEqual([[[32m'p-js'[39m[33m,[39m [32m'job-1'[39m]])[33m;[39m
-     [90m 51 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j4-interested'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 52 |[39m     [90m// The list is read again after it.[39m[0m
-  ● one connected job (LiveJ4Job) › when the business was interested already, both said yes and nothing is left to press
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      Both said yesLaboura's team will call you to fix the interview.
-    Received:
-      Both said yesThe next step shows under Interviews. You pay nothing now.
-    [0m [90m 63 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j4-state'[39m))[33m.[39mtoHaveTextContent([35m/This business is interested in you/[39m)[33m;[39m
-     [90m 64 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'j4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 65 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(screen[33m.[39mgetByTestId([32m'j4-state'[39m))[33m.[39mtoHaveTextContent([32m"Both said yesLaboura's team will call you to fix the interview."[39m))[33m;[39m
-     [90m    |[39m                  [31m[1m^[22m[39m
-     [90m 66 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j4-interested'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 67 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j4-take-back'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 68 |[39m   })[33m;[39m[0m
-  ● one connected job (LiveJ4Job) › a sign-up that is not finished: the button finishes the sign-up, and nothing is ever sent
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      To say you are interested, your sign-up, ID check and fee are needed first. Laboura's team will tell you how to pay the fee.
-    Received:
-      Interested is free. Your permission and photo are needed first.
-    [0m [90m 87 |[39m     [36mconst[39m api [33m=[39m serverWith({ interest[33m:[39m [32m'other_side'[39m }[33m,[39m [36mfalse[39m)[33m;[39m
-     [90m 88 |[39m     [36mawait[39m show(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 89 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j4-why'[39m))[33m.[39mtoHaveTextContent([32m"To say you are interested, your sign-up, ID check and fee are needed first. Laboura's team will tell you how to pay the fee."[39m)[33m;[39m
-     [90m    |[39m                                                 [31m[1m^[22m[39m
-     [90m 90 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j4-interested'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 91 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'j4-finish'[39m))[33m;[39m
-     [90m 92 |[39m     expect(router[33m.[39mpush)[33m.[39mtoHaveBeenCalledWith([32m'/v2/J9Verify'[39m)[33m;[39m[0m
-FAIL src/v2/live/LiveJ3Jobs.test.tsx
-  ● connected Jobs for you (LiveJ3Jobs) › switched off in the config (false): an honest empty state, never "coming soon", and no list is asked for
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/
-    Received:
-      No jobs to look through yetJobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
-    [0m [90m 93 |[39m     [36mconst[39m api [33m=[39m fakeApi({ config[33m:[39m configWith(flag) })[33m;[39m
-     [90m 94 |[39m     [36mawait[39m show(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 95 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j3-soon'[39m))[33m.[39mtoHaveTextContent([35m/No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/[39m)[33m;[39m
-     [90m    |[39m                                                  [31m[1m^[22m[39m
-     [90m 96 |[39m     expect(screen[33m.[39mqueryByText([35m/coming soon/i[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 97 |[39m     expect(api[33m.[39msuitableJobs)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 98 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j3-retry'[39m))[33m.[39mtoBeNull()[33m;[39m[0m
-  ● connected Jobs for you (LiveJ3Jobs) › switched off in the config (undefined): an honest empty state, never "coming soon", and no list is asked for
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/
-    Received:
-      No jobs to look through yetJobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
-    [0m [90m 93 |[39m     [36mconst[39m api [33m=[39m fakeApi({ config[33m:[39m configWith(flag) })[33m;[39m
-     [90m 94 |[39m     [36mawait[39m show(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 95 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'j3-soon'[39m))[33m.[39mtoHaveTextContent([35m/No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/[39m)[33m;[39m
-     [90m    |[39m                                                  [31m[1m^[22m[39m
-     [90m 96 |[39m     expect(screen[33m.[39mqueryByText([35m/coming soon/i[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 97 |[39m     expect(api[33m.[39msuitableJobs)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 98 |[39m     expect(screen[33m.[39mqueryByTestId([32m'j3-retry'[39m))[33m.[39mtoBeNull()[33m;[39m[0m
-FAIL src/v2/live/LiveB3People.test.tsx
-  ● connected People for your vacancy (LiveB3People) › switched off in the config: an honest empty state, never "coming soon", and no list is asked for
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /No people to look through yet.*team finds people who suit your vacancies.*under Hiring/
-    Received:
-      No people to look through yetPeople who suit your vacancies will show here. Your interviews are under Hiring.
-    [0m [90m 77 |[39m     [36mconst[39m api [33m=[39m fakeApi({ config[33m:[39m configWith(undefined) })[33m;[39m
-     [90m 78 |[39m     [36mawait[39m show(api)[33m;[39m
-    [31m[1m>[22m[39m[90m 79 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b3-soon'[39m))[33m.[39mtoHaveTextContent([35m/No people to look through yet.*team finds people who suit your vacancies.*under Hiring/[39m)[33m;[39m
-     [90m    |[39m                                                  [31m[1m^[22m[39m
-     [90m 80 |[39m     expect(screen[33m.[39mqueryByText([35m/coming soon/i[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 81 |[39m     expect(api[33m.[39msuitablePeople)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
-     [90m 82 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b3-soon-hiring'[39m))[33m;[39m[0m
-FAIL src/v2/live/LiveB4Candidate.test.tsx
-  ● one connected person (LiveB4Candidate) › "I'm interested" sends it for that vacancy and person, and can be taken back
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      /We told this person. If they also say yes, Laboura's team calls you to fix the interview./
-    Received:
-      You said you are interestedWe told this person. If they also say yes, the next step shows under Hiring.
-    [0m [90m 47 |[39m     [36mawait[39m show(api)[33m;[39m
-     [90m 48 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 49 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([35m/We told this person. If they also say yes, Laboura's team calls you to fix the interview./[39m)[33m;[39m
-     [90m    |[39m                                                   [31m[1m^[22m[39m
-     [90m 50 |[39m     expect(api[33m.[39msayInterestedInPerson[33m.[39mmock[33m.[39mcalls)[33m.[39mtoEqual([[[32m'p-biz'[39m[33m,[39m [32m'v-1'[39m[33m,[39m [32m'ref-1'[39m]])[33m;[39m
-     [90m 51 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(api[33m.[39msuitablePeople)[33m.[39mtoHaveBeenCalledTimes([35m2[39m))[33m;[39m
-     [90m 52 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b4-take-back'[39m))[33m;[39m[0m
-  ● one connected person (LiveB4Candidate) › when the person was interested already, both said yes and nothing is left to press
-    expect(instance).toHaveTextContent()
-    Expected instance to have text content:
-      Both said yesLaboura's team will call you to fix the interview.
-    Received:
-      Both said yesPick the interview time under Hiring.
-    [0m [90m 59 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([35m/This person is interested in your vacancy/[39m)[33m;[39m
-     [90m 60 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'b4-interested'[39m))[33m;[39m
-    [31m[1m>[22m[39m[90m 61 |[39m     [36mawait[39m waitFor(() [33m=>[39m expect(screen[33m.[39mgetByTestId([32m'b4-state'[39m))[33m.[39mtoHaveTextContent([32m"Both said yesLaboura's team will call you to fix the interview."[39m))[33m;[39m
-     [90m    |[39m                  [31m[1m^[22m[39m
-     [90m 62 |[39m     expect(screen[33m.[39mqueryByTestId([32m'b4-interested'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 63 |[39m     expect(screen[33m.[39mqueryByTestId([32m'b4-take-back'[39m))[33m.[39mtoBeNull()[33m;[39m
-     [90m 64 |[39m   })[33m;[39m[0m
-Test Suites: 13 failed, 99 passed, 112 total
-Tests:       25 failed, 1286 passed, 1311 total
+      Paid — confirming.If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows here once they find the money.Last step: your ID checkYour interview is fixed only after your government ID is checked.Do my ID check nowA screenshot is never proof of payment — only the money arriving in our bank counts.Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)Send reference numberHaven't paid yet? Back to paymentBack to home
+    [0m [90m 100 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'reg-confirming'[39m))[33m.[39mtoHaveTextContent([35m/Paid — confirming/[39m)[33m;[39m
+     [90m 101 |[39m     [90m// Rev 211: paid while the bank confirms → his ID check comes now; the 30 days start once it passes.[39m
+    [31m[1m>[22m[39m[90m 102 |[39m     expect(screen[33m.[39mgetByTestId([32m'reg-confirming'[39m))[33m.[39mtoHaveTextContent([35m/Your 30 days start only after your government ID is verified/[39m)[33m;[39m
+     [90m     |[39m                                                  [31m[1m^[22m[39m
+     [90m 103 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'reg-paid-id-now'[39m))[33m;[39m
+     [90m 104 |[39m     [90m// ID: the Aadhaar QR's text only.[39m
+     [90m 105 |[39m     [36mawait[39m fireEvent[33m.[39mpress([36mawait[39m screen[33m.[39mfindByTestId([32m'id-scan'[39m))[33m;[39m[0m
+Test Suites: 1 failed, 111 passed, 112 total
+Tests:       1 failed, 1310 passed, 1311 total
 Snapshots:   0 total
-Time:        54.267 s
+Time:        35.073 s, estimated 54 s
 Ran all test suites.

@@ -1,144 +1,23 @@
-85cc988 Payments list spec: a position fee is one of the business's payments
+269385e Paid interviews charge the percent the business signed for
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
-      
-All migrations have been successfully applied.
-FAIL src/modules/app-meeting/app-meeting.e2e.spec.ts (43.554 s)
-  ● Laboura app: paid interviews (API and database) › the business signs, picks times and pays for the position first; nobody sees a name yet
 
-    expect(received).toEqual(expected) // deep equality
-
-    - Expected  -  4
-    + Received  + 11
-
-    @@ -6,14 +6,21 @@
-          "people": 1,
-          "plan": "single",
-          "replacement": null,
-          "totalPaise": 58882,
-        },
-    -   ObjectContaining {
-    -     "feePaise": 270000,
-    +   Object {
-    +     "feePaise": 900000,
-    +     "feePercent": 50,
-          "freeRebookings": 1,
-    -     "gstPaise": 48600,
-    +     "gstPaise": 162000,
-    +     "gstPercent": 18,
-          "people": 3,
-          "plan": "full",
-    -     "totalPaise": 318600,
-    +     "replacement": Object {
-    +       "days": 60,
-    +       "times": 2,
-    +     },
-    +     "salaryBasisPaise": 1800000,
-    +     "totalPaise": 1062000,
-        },
-      ]
-
-    [0m [90m 216 |[39m     [36mconst[39m { plans[33m,[39m check } [33m=[39m ([36mawait[39m [36mget[39m([32m'owner'[39m[33m,[39m [32m`${pairPath(ref)}/plans`[39m)[33m.[39mexpect([35m200[39m))[33m.[39mbody[33m;[39m
-     [90m 217 |[39m     expect(check)[33m.[39mtoBe([32m'done'[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 218 |[39m     expect(plans)[33m.[39mtoEqual([
-     [90m     |[39m                   [31m[1m^[22m[39m
-     [90m 219 |[39m       expect[33m.[39mobjectContaining({ plan[33m:[39m [32m'single'[39m[33m,[39m feePaise[33m:[39m [35m49900[39m[33m,[39m gstPaise[33m:[39m [35m8982[39m[33m,[39m totalPaise[33m:[39m [35m58882[39m[33m,[39m people[33m:[39m [35m1[39m[33m,[39m freeRebookings[33m:[39m [35m1[39m[33m,[39m replacement[33m:[39m [36mnull[39m })[33m,[39m
-     [90m 220 |[39m       expect[33m.[39mobjectContaining({ plan[33m:[39m [32m'full'[39m[33m,[39m feePaise[33m:[39m [35m270000[39m[33m,[39m gstPaise[33m:[39m [35m48600[39m[33m,[39m totalPaise[33m:[39m [35m318600[39m[33m,[39m people[33m:[39m [35m3[39m[33m,[39m freeRebookings[33m:[39m [35m1[39m })[33m,[39m
-     [90m 221 |[39m     ])[33m;[39m[0m
-
-
-  ● Laboura app: paid interviews (API and database) › paid: the business gets its invoice and the job seeker has 24 hours
-
-    PrismaClientKnownRequestError: 
-    Invalid `prisma.payment.findUniqueOrThrow()` invocation in
-    /home/runner/work/Labouraos/Labouraos/server/src/modules/app-meeting/app-meeting.e2e.spec.ts:161:42
-
-      158 
-      159 /** Finance types the bank line and matches it, as for every payment. */
-      160 async function payByBank(paymentId: string) {
-    → 161   const payment = await prisma.payment.findUniqueOrThrow(
-    An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
-
-    [0m [90m 159 |[39m   [90m/** Finance types the bank line and matches it, as for every payment. */[39m
-     [90m 160 |[39m   [36masync[39m [36mfunction[39m payByBank(paymentId[33m:[39m string) {
-    [31m[1m>[22m[39m[90m 161 |[39m     [36mconst[39m payment [33m=[39m [36mawait[39m prisma[33m.[39mpayment[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m paymentId } })[33m;[39m
-     [90m     |[39m                     [31m[1m^[22m[39m
-     [90m 162 |[39m     utrCount [33m+=[39m [35m1[39m[33m;[39m
-     [90m 163 |[39m     [36mconst[39m credit [33m=[39m [36mawait[39m app[33m.[39m[36mget[39m([33mPaymentService[39m)[33m.[39mrecordManualBankCredit(
-     [90m 164 |[39m       { bankUtr[33m:[39m [32m`77${stamp}${String(utrCount).padStart(2, '0')}`[39m[33m,[39m amountPaise[33m:[39m payment[33m.[39mexpectedAmountPaise [33m?[39m[33m?[39m payment[33m.[39mamount[33m,[39m receivedAt[33m:[39m [36mnew[39m [33mDate[39m()[33m.[39mtoISOString() }[33m,[39m ceoId[33m,[39m[0m
-
-
-  ● Laboura app: paid interviews (API and database) › he picks a time; it is fixed only after his payment and the ID check, and only then both see names and the place
-
-    TypeError: Cannot read properties of null (reading 'timesOffered')
-
-    [0m [90m 248 |[39m
-     [90m 249 |[39m   it([32m'he picks a time; it is fixed only after his payment and the ID check, and only then both see names and the place'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-    [31m[1m>[22m[39m[90m 250 |[39m     [36mconst[39m [time] [33m=[39m ([36mawait[39m mine([32m'seeker'[39m))[33m.[39mmeeting[33m.[39mtimesOffered[33m;[39m
-     [90m     |[39m                                                   [31m[1m^[22m[39m
-     [90m 251 |[39m     expect(([36mawait[39m post([32m'seeker'[39m[33m,[39m [32m`${meetingPath('seeker', meetingId)}/accept`[39m)[33m.[39msend({ time })[33m.[39mexpect([35m200[39m))[33m.[39mbody)[33m.[39mtoEqual({ booked[33m:[39m [36mfalse[39m })[33m;[39m
-     [90m 252 |[39m     expect(([36mawait[39m mine([32m'seeker'[39m))[33m.[39mmeeting[33m.[39mstate)[33m.[39mtoBe([32m'accepted'[39m)[33m;[39m
-     [90m 253 |[39m     [90m// Another ID waits for our team: his hours stop, the business reads nothing about it, and nothing expires.[39m[0m
-
-
-  ● Laboura app: paid interviews (API and database) › did not come: one free rebooking on the same payment
-
-    PrismaClientKnownRequestError: 
-    Invalid `prisma.appMeeting.findUniqueOrThrow()` invocation in
-    /home/runner/work/Labouraos/Labouraos/server/src/modules/app-meeting/app-meeting.e2e.spec.ts:171:53
-
-      168 
-      169 /** The interview hour has come and gone. */
-      170 async function afterTheInterview(meetingId: string) {
-    → 171   const { interviewId } = await prisma.appMeeting.findUniqueOrThrow(
-    An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
-
-    [0m [90m 169 |[39m   [90m/** The interview hour has come and gone. */[39m
-     [90m 170 |[39m   [36masync[39m [36mfunction[39m afterTheInterview(meetingId[33m:[39m string) {
-    [31m[1m>[22m[39m[90m 171 |[39m     [36mconst[39m { interviewId } [33m=[39m [36mawait[39m prisma[33m.[39mappMeeting[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m meetingId } })[33m;[39m
-     [90m     |[39m                             [31m[1m^[22m[39m
-     [90m 172 |[39m     [36mawait[39m prisma[33m.[39minterview[33m.[39mupdate({ where[33m:[39m { id[33m:[39m interviewId[33m![39m }[33m,[39m data[33m:[39m { slotStartsAt[33m:[39m [36mnew[39m [33mDate[39m([33mDate[39m[33m.[39mnow() [33m-[39m [35m2[39m [33m*[39m [33mHOUR[39m)[33m,[39m slotEndsAt[33m:[39m [36mnew[39m [33mDate[39m([33mDate[39m[33m.[39mnow() [33m-[39m [33mHOUR[39m) } })[33m;[39m
-     [90m 173 |[39m     [36mreturn[39m interviewId[33m![39m[33m;[39m
-     [90m 174 |[39m   }[0m
-
-
-  ● Laboura app: paid interviews (API and database) › the answers differ: staff are told and the position stays locked until they record what happened
-
-    PrismaClientKnownRequestError: 
-    Invalid `prisma.appMeeting.findUniqueOrThrow()` invocation in
-    /home/runner/work/Labouraos/Labouraos/server/src/modules/app-meeting/app-meeting.e2e.spec.ts:171:53
-
-      168 
-      169 /** The interview hour has come and gone. */
-      170 async function afterTheInterview(meetingId: string) {
-    → 171   const { interviewId } = await prisma.appMeeting.findUniqueOrThrow(
-    An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
-
-    [0m [90m 169 |[39m   [90m/** The interview hour has come and gone. */[39m
-     [90m 170 |[39m   [36masync[39m [36mfunction[39m afterTheInterview(meetingId[33m:[39m string) {
-    [31m[1m>[22m[39m[90m 171 |[39m     [36mconst[39m { interviewId } [33m=[39m [36mawait[39m prisma[33m.[39mappMeeting[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m meetingId } })[33m;[39m
-     [90m     |[39m                             [31m[1m^[22m[39m
-     [90m 172 |[39m     [36mawait[39m prisma[33m.[39minterview[33m.[39mupdate({ where[33m:[39m { id[33m:[39m interviewId[33m![39m }[33m,[39m data[33m:[39m { slotStartsAt[33m:[39m [36mnew[39m [33mDate[39m([33mDate[39m[33m.[39mnow() [33m-[39m [35m2[39m [33m*[39m [33mHOUR[39m)[33m,[39m slotEndsAt[33m:[39m [36mnew[39m [33mDate[39m([33mDate[39m[33m.[39mnow() [33m-[39m [33mHOUR[39m) } })[33m;[39m
-     [90m 173 |[39m     [36mreturn[39m interviewId[33m![39m[33m;[39m
-     [90m 174 |[39m   }[0m
-
-
+No pending migrations to apply.
+FAIL src/modules/app-meeting/app-meeting.e2e.spec.ts (14.124 s)
   ● Laboura app: paid interviews (API and database) › 15%: Selected closes the position, and the hire is already paid for
 
-    expect(received).toBe(expected) // Object.is equality
+    expected 200 "OK", got 409 "Conflict"
 
-    Expected: 318600
-    Received: 1062000
-
-    [0m [90m 312 |[39m   it([32m'15%: Selected closes the position, and the hire is already paid for'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-     [90m 313 |[39m     [36mconst[39m started [33m=[39m ([36mawait[39m post([32m'owner'[39m[33m,[39m [32m`${pairPath(ref)}/meeting`[39m)[33m.[39msend({ plan[33m:[39m [32m'full'[39m[33m,[39m times[33m:[39m [noon([35m3[39m)] })[33m.[39mexpect([35m200[39m))[33m.[39mbody[33m;[39m
-    [31m[1m>[22m[39m[90m 314 |[39m     expect(started[33m.[39mpayment[33m.[39mamountPaise)[33m.[39mtoBe([35m318600[39m)[33m;[39m
-     [90m     |[39m                                         [31m[1m^[22m[39m
+    [0m [90m 311 |[39m
+     [90m 312 |[39m   it([32m'15%: Selected closes the position, and the hire is already paid for'[39m[33m,[39m [36masync[39m () [33m=>[39m {
+    [31m[1m>[22m[39m[90m 313 |[39m     [36mconst[39m started [33m=[39m ([36mawait[39m post([32m'owner'[39m[33m,[39m [32m`${pairPath(ref)}/meeting`[39m)[33m.[39msend({ plan[33m:[39m [32m'full'[39m[33m,[39m times[33m:[39m [noon([35m3[39m)] })[33m.[39mexpect([35m200[39m))[33m.[39mbody[33m;[39m
+     [90m     |[39m                                                                                                               [31m[1m^[22m[39m
+     [90m 314 |[39m     expect(started[33m.[39mpayment[33m.[39mamountPaise)[33m.[39mtoBe([35m318600[39m)[33m;[39m
      [90m 315 |[39m     [36mawait[39m payByBank(started[33m.[39mpayment[33m.[39mid)[33m;[39m
-     [90m 316 |[39m     [36mconst[39m [time] [33m=[39m ([36mawait[39m mine([32m'seeker'[39m))[33m.[39mmeeting[33m.[39mtimesOffered[33m;[39m
-     [90m 317 |[39m     [36mawait[39m post([32m'seeker'[39m[33m,[39m [32m`${meetingPath('seeker', started.meetingId)}/accept`[39m)[33m.[39msend({ time })[33m.[39mexpect([35m200[39m)[33m;[39m[0m
+     [90m 316 |[39m     [36mconst[39m [time] [33m=[39m ([36mawait[39m mine([32m'seeker'[39m))[33m.[39mmeeting[33m.[39mtimesOffered[33m;[39m[0m
 
+      ----
 
   ● Laboura app: paid interviews (API and database) › anonymising the job seeker removes his meetings; the paid position stays
 
@@ -160,7 +39,7 @@ PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
 PASS src/modules/app-meeting/app-meeting.rules.spec.ts
 
 Test Suites: 1 failed, 2 passed, 3 total
-Tests:       7 failed, 16 passed, 23 total
+Tests:       2 failed, 21 passed, 23 total
 Snapshots:   0 total
-Time:        45.2 s
+Time:        15.859 s, estimated 46 s
 Ran all test suites matching /src\/modules\/app-meeting/i.
