@@ -141,11 +141,11 @@ describe('MatchingService', () => {
     it('asks the database for active people only, whatever the policy lists', async () => {
       candidates = [baseCandidate('candidate-1')];
       await run(candidates, {}, ['only']);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates, {}, []);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
     });
 
     it('without the policy a consented person is never matched (customer app and old specs unchanged)', async () => {

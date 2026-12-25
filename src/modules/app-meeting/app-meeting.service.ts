@@ -114,7 +114,7 @@ export class AppMeetingService {
     })).map((i) => [i.id, i]));
     const now = this.clock.now();
     const free = await jobSeekersFree(this.switches);
-    const idPassed = profile.kind === 'job_seeker' ? Boolean(await idPassedAt(this.prisma, profile.jobSeekerId!)) : false;
+    const idPassed = profile.kind === 'job_seeker' ? Boolean(await this.idPassed(profile.jobSeekerId!)) : false;
     const times = new Map<string, { stopped: boolean; until: Date | null }>();
     for (const m of latest.values()) if (m.status === 'waiting_seeker') times.set(m.id, await this.seekerTime(m));
 
@@ -399,7 +399,7 @@ export class AppMeetingService {
     const ready = seeker.status === 'active'
       || (['consented', 'pending_activation', 'paid_waiting_id'].includes(seeker.status) && (await jobSeekersFree(this.switches)));
     // The ID check is never skipped, whoever pays: a worker's ID is checked before he goes to any business.
-    if (!ready || !(await idPassedAt(this.prisma, meeting.jobSeekerId))) return false;
+    if (!ready || !(await this.idPassed(meeting.jobSeekerId))) return false;
     if (seeker.storeReview) {
       // An example only: the app shows the fixed interview, and no real interview, call or staff task is made.
       const shown = await this.prisma.appMeeting.updateMany({ where: { id: meeting.id, status: 'waiting_seeker' }, data: { status: 'booked', bookedAt: now } });
@@ -579,7 +579,7 @@ export class AppMeetingService {
   private async seekerTime(meeting: Pick<AppMeeting, 'jobSeekerId' | 'seekerAskedAt' | 'seekerPayBy'>): Promise<{ stopped: boolean; until: Date | null }> {
     const until = meeting.seekerPayBy;
     if (!until || !meeting.seekerAskedAt) return { stopped: false, until };
-    const passed = await idPassedAt(this.prisma, meeting.jobSeekerId);
+    const passed = await this.idPassed(meeting.jobSeekerId);
     const last = await this.prisma.identityVerification.findFirst({
       where: { jobSeekerId: meeting.jobSeekerId, status: { in: ['pending', 'verified'] } },
       orderBy: { createdAt: 'desc' },
@@ -589,6 +589,14 @@ export class AppMeetingService {
     if (!last?.verifiedAt || last.verifiedAt.getTime() <= meeting.seekerAskedAt.getTime()) return { stopped: false, until };
     const from = Math.max(meeting.seekerAskedAt.getTime(), last.createdAt.getTime());
     return { stopped: false, until: new Date(Math.max(until.getTime(), last.verifiedAt.getTime() + Math.max(0, until.getTime() - from))) };
+  }
+
+  /** When his ID passed. A store reviewer has no Indian ID to show and never goes to a real business, so nothing is asked of them. */
+  private async idPassed(jobSeekerId: string): Promise<Date | null> {
+    const passed = await idPassedAt(this.prisma, jobSeekerId);
+    if (passed) return passed;
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { storeReview: true, createdAt: true } });
+    return seeker?.storeReview ? seeker.createdAt : null;
   }
 
   /** Paid, or gave the UPI reference and Finance has not matched it yet. */

@@ -39,11 +39,7 @@ export async function idPassedAt(db: Db, jobSeekerId: string): Promise<Date | nu
     orderBy: [{ verifiedAt: 'asc' }, { createdAt: 'asc' }],
     select: { verifiedAt: true, createdAt: true },
   });
-  if (!passed) {
-    // A store reviewer has no Indian ID to show, and never goes to a real business.
-    const review = await db.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { storeReview: true, createdAt: true } });
-    return review?.storeReview ? review.createdAt : null;
-  }
+  if (!passed) return null;
   return passed.verifiedAt ?? passed.createdAt;
 }
 
