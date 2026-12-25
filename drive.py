@@ -202,8 +202,8 @@ def under_keyboard(q):
     """A real keyboard is open: the box being typed in must stay in sight above it."""
     m = re.search(r'type=ime[^\n]*?frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\][^\n]*visible=true', adb('shell', 'dumpsys', 'window') or '')
     if not m: return
-    top = int(m[2]); k = [n for n in dump() if isinstance(q, str) and n.id == q]
-    name = q if isinstance(q, str) else 'box'
+    top = int(m[2]); k = [n for n in dump() if match(n, q) and n.cls.endswith('EditText')]
+    name = q if isinstance(q, str) else re.sub('[^a-z-]', '', q.pattern)[:30]
     if name not in KEYS: KEYS.add(name); shot('kb-' + re.sub('[^a-zA-Z0-9]+', '-', name)); print(f'  keyboard top {top}, box {name} at {k[0].box if k else "?"}')
     if not k or k[0].box[3] > top or not seen(k[0]): print(f'  !! HIDDEN BY THE KEYBOARD: {name}')
 
