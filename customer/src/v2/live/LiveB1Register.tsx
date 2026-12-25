@@ -201,6 +201,7 @@ export default function LiveB1Register() {
   const [tried, setTried] = useState<readonly number[]>([]);
   const [kindQ, setKindQ] = useState('');
   const [tradeQ, setTradeQ] = useState('');
+  const [moreWork, setMoreWork] = useState(false);
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
   const [locating, setLocating] = useState(false);
   const [locateNote, setLocateNote] = useState('');
@@ -344,6 +345,7 @@ export default function LiveB1Register() {
       staffNeeded: d.staffNeeded.some((r) => r.trade === name) ? d.staffNeeded.filter((r) => r.trade !== name) : [...d.staffNeeded, { ...emptyStaffRow(), trade: name }],
     }));
     setTradeQ('');
+    setMoreWork(false);
   };
   const sameRow = (a: StaffRow, b: StaffRow) => a.trade === b.trade && staffTradeName(a) === staffTradeName(b);
   const setRow = (row: StaffRow, patch: Partial<StaffRow>) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.map((r) => (sameRow(r, row) ? { ...r, ...patch } : r)) }));
@@ -530,11 +532,16 @@ export default function LiveB1Register() {
         <>
           <Txt v="note">Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.</Txt>
           <Input label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
-          <Row wrap gap={8}>
-            {tradeHits.map((tr) => (
-              <Chip key={tr.id} label={tr.name} on={rows.some((r) => r.trade === tr.name)} onPress={() => toggleTrade(tr.name)} />
-            ))}
-          </Row>
+          {/* Once some work is picked its card comes right under the box, not under a long list. */}
+          {rows.length > 0 && !tradeQq && !moreWork ? (
+            <Btn variant="line" size="sm" label="Add another work" onPress={() => setMoreWork(true)} testID="b1-more-work" />
+          ) : (
+            <Row wrap gap={8}>
+              {tradeHits.map((tr) => (
+                <Chip key={tr.id} label={tr.name} on={rows.some((r) => r.trade === tr.name)} onPress={() => toggleTrade(tr.name)} />
+              ))}
+            </Row>
+          )}
           {tradeHits.length === 0 ? (
             <Txt v="tiny" muted>
               This work is not in our list yet. Skip it here and tell Laboura in Help.
