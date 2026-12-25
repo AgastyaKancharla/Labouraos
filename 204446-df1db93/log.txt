@@ -886,3 +886,4 @@ Real jobs nearby.
      [shop-no-place|My shop is not on Google Maps (off)
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
+  THE APP SAYS: 
