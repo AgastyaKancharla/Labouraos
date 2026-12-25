@@ -749,3 +749,7 @@ Real jobs nearby.
      [|Gardener
      [b1-next|Continue
       |Continue
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+stopped: newer steps
+exit 143
