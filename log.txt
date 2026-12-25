@@ -1,14 +1,14 @@
-PASS src/modules/business-journey/business-journey.rules.spec.ts
-PASS src/modules/legal/acceptance-list.unit.spec.ts
+PASS src/modules/business/business-candidate-access-paid.spec.ts
+PASS src/modules/legal/legal-copy-link.spec.ts
 
 Test Suites: 176 passed, 176 total
 Tests:       1812 passed, 1812 total
 Snapshots:   0 total
-Time:        227.064 s, estimated 231 s
+Time:        234.981 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
-Test Suites: 116 passed, 116 total
-Tests:       1349 passed, 1349 total
+Test Suites: 1 failed, 115 passed, 116 total
+Tests:       1 failed, 1349 passed, 1350 total
 Snapshots:   0 total
-Time:        42.98 s, estimated 46 s
+Time:        47.044 s
 Ran all test suites.
-exit 0 for 1705725
+exit 0 for 391a0a6
