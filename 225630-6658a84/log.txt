@@ -7,3 +7,27 @@ Database seeded successfully.
 OFFICE READY
 {"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
 {"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51860511638
+-rw-r--r-- 1 runner runner 47596108 Dec 25 22:32 app-019858ba6779a4c25220c2940d8e382a6f6e6ac6.apk
+-rw-r--r-- 1 runner runner 47596108 Dec 25 22:57 app-47727076732af142f7567aad0c851904697cae91.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:12 app-6f95e1b8d3030b386c3852a10d4a7842b13f61cf.apk
+-rw-r--r-- 1 runner runner 47518284 Dec 25 20:35 app-75dfddd7575e8aae860d4c9303d91d9a3a3211b9.apk
+-rw-r--r-- 1 runner runner 47530572 Dec 25 21:16 app-7fdbfec292fd83a31abb0a1180ebc76b615d162b.apk
+-rw-r--r-- 1 runner runner 47592012 Dec 25 22:09 app-89ca0f840090f896e140ceb90d3270ffe68535b1.apk
+-rw-r--r-- 1 runner runner 47596108 Dec 25 22:53 app-b05df9626dd14bb4da58d47f680b51111cf69231.apk
+-rw-r--r-- 1 runner runner 47530572 Dec 25 21:41 app-c8e1da7c1ef1605d32c644a774de7a24881ce887.apk
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:59 app-d4c08702bb6c37fba87c51fba67ecc90843517fa.apk
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+adb: failed to install app-47727076732af142f7567aad0c851904697cae91.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
+
+Success
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### seeker signs up
