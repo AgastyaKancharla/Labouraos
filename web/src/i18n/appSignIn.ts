@@ -18,7 +18,7 @@ export const appSignInEn = {
   'asi.reasonHint': 'At least 5 letters. It is kept with your name. Do not write a PIN, a phone number or an ID number here.',
   'asi.next': 'Next',
   'asi.confirmTitle': 'Check before you go on',
-  'asi.confirm.join': 'Join the call record to the app for the number ending {last4}?',
+  'asi.confirm.join': 'Join the call record for the number ending {last4} to the app?',
   'asi.confirm.forgot': 'Let the person with the number ending {last4} set a new PIN?',
   'asi.effect.join': 'The old PIN stops working and every phone signed in with this number is signed out. The person then has 30 minutes to set a new PIN.',
   'asi.effect.forgot': 'The person then has 30 minutes to set a new PIN. When they save it, every phone signed in before is signed out.',
