@@ -947,3 +947,40 @@ Real jobs nearby.
      [b1-home|Go to Home
       |Go to Home
   tap b1-home "Go to Home Go to Home"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|भर्ती, आपकी वैकेंसी, दिखाए गए people and Interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business signs up
+
+### business opens job
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
