@@ -436,3 +436,9 @@ OK partner sign-up
   * r3-refer-body-content / You can send a person's number after your four partner checks are done. Do your terms, photo and ID check under Before you can be paid. For your payout details, ask Laboura's team for a call. Tap here to open Help. "You can send a person's number after your four partner check": went to x2-help-live-body-content
   * r3-refer-body-content / r3-ready "See what is left See what is left": went to r5-ready-body-content
   * r5-ready-body-content / r5-do "Do my checks now Do my checks now": went to rp-terms
+  * rp-terms-legal-short / rp-terms-legal-toggle "Read the full terms Read the full terms": changed the page
+  * rp-terms-legal-full / rp-terms-legal-toggle "Hide the full terms Hide the full terms": went to rp-terms
+  * rp-terms / rp-terms-legal-toggle "Read the full terms Read the full terms": went to rp-terms-legal-full
+  * r5-ready-body-content / To add or change your payout details, ask Laboura's team for a call. Tap here to open Help. "To add or change your payout details, ask Laboura's team for": went to x2-help-live-body-content
+  * r5-ready-body-content / r5-call "Ask Laboura to call me Ask Laboura to call me": changed the page
+  * r5-ready-body-content / r5-payouts "See payouts See payouts": went to r4-payouts-body-content
