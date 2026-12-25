@@ -1620,3 +1620,5 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap -plan-single$ "ಒಂದು ಇಂಟರ್ವ್ಯೂ, ₹588.82, ₹499 + ₹89.82 GST, ಒಬ್ಬ ವ"
+  tap -start$ "Go to pay ₹588.82 Go to pay ₹588.82"
