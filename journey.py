@@ -17,7 +17,8 @@ def business_opens_job():
     if find('b8-confirm-ticked', must=False, wait=4): page('b8-tick'); tap(RX('^I know the legal minimum wage')); tap('b8-confirm-ticked')
     find('b8-confirmed', wait=15); page('b8-open'); tap('b8-see-people'); page('b3-people')
 def business_interested():
-    biz(); goto('People'); page('b3-people'); tap(RX('^b3-person-')); page('b4-person'); tap(RX('^Interested')); page('b4-interested')
+    biz(); goto('People'); page('b3-people')
+    n = find(RX('^b3-pick-'), must=False, wait=2); n and press(n); page('b3-list'); tap(RX('^b3-person-')); page('b4-person'); tap(RX('^Interested')); page('b4-interested')
 def seeker_interested():
     js(); page('j2-with-news'); goto('Jobs'); page('j3-jobs'); tap(RX('^j3-job-')); page('j4-job')
     f = find('j4-finish', must=False, wait=1)

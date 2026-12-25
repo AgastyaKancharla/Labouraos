@@ -1,3 +1,3 @@
 from journey import *
 warm()
-run('business_opens_job')
+run('business_interested')
