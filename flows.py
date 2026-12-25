@@ -22,3 +22,13 @@ def js_register(name='Ravi Kumar', trade='Cook', area='Jayanagar', years=3):
     n = find(re.compile('^More years as')); [press(n) for _ in range(years)]; shot('j1-years'); tap('j1-next')
     find('j1-area-search'); look(); type_('j1-area-search', area); look(); tap(area); shot('j1-area'); tap('j1-next')
     for i in range(4): time.sleep(1); look(); shot(f'j1-next-{i}'); break
+
+def biz_register(name='Meena Rao', shop='Green Leaf Cafe', kind='Restaurant', trade='Cook', pay=('15000', '18000')):
+    find('b1-name', wait=20); look(); shot('b1-you'); tap('b1-next'); shot('b1-you-missing'); type_('b1-name', name); tap('Owner'); shot('b1-you-filled'); tap('b1-next')
+    find('b1-biz-name'); look(); shot('b1-shop'); type_('b1-biz-name', shop); type_('b1-kind-search', kind); look(); tap(kind); look(); shot('b1-shop-kind')
+    n = find(re.compile(r'^1[- –]to|^1.{1,4}5|^1.{1,4}10|^1 to')); press(n); tap('b1-next')
+    find('b1-street'); look(); shot('b1-where'); type_('b1-street', '12 Test Street'); type_(re.compile('^b1-area'), 'Jayanagar'); look(); shot('b1-where-area')
+def try_(name, f):
+    print(f'\n### {name}')
+    try: f(); print(f'OK {name}'); return True
+    except Exception as e: print(f'FAILED {name}: {e}'); shot('FAILED'); return False

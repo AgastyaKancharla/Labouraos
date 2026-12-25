@@ -10,7 +10,7 @@ export COMPANY_UPI_VPA=madeup@upi COMPANY_UPI_PAYEE_NAME="Made Up Payee" SUPPORT
 pkill -f office.js; sleep 1
 cd "$SERVER_DIR"
 if [ "${1:-}" != keep ]; then
-  psql "$( echo "$DATABASE_URL" | sed 's/?schema.*//')" -qc 'drop schema public cascade; create schema public;' && npx prisma migrate deploy | tail -1
+  psql "$( echo "$DATABASE_URL" | sed 's/?schema.*//')" -qc 'drop schema public cascade; create schema public;' 2>/dev/null && npx prisma migrate deploy | tail -1
   npx ts-node prisma/seed.ts | tail -2
 fi
 nohup node "$ROOT/steps/office.js" > "$ROOT/server.log" 2>&1 &

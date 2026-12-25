@@ -1,4 +1,7 @@
 cd "$ROOT"; . "$ROOT/steps/refs.env"
+if [ "$(git -C server rev-parse HEAD)" != "$SERVER_REF" ]; then
+  (cd server && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$SERVER_REF" && git reset -q --hard FETCH_HEAD && npm ci --no-audit --no-fund && npx prisma generate && npm run build:api) > server-build.log 2>&1; echo "server now $(git -C server rev-parse --short HEAD): $?"
+fi
 source steps/server.sh
 if [ ! -f app-$APP_REF.apk ]; then
   for i in $(seq 1 100); do
@@ -7,6 +10,6 @@ if [ ! -f app-$APP_REF.apk ]; then
   gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "phone-app-$APP_REF" -D .
 fi
 ls -l app-*.apk; adb install -r app-$APP_REF.apk || (adb uninstall com.laboura.app; adb install app-$APP_REF.apk)
-python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow
-PYTHONPATH=steps python3 -u steps/today.py
+python3 -c "import PIL, uiautomator2" 2>/dev/null || pip install -q --break-system-packages pillow uiautomator2
+PYTHONPATH=steps python3 -u steps/part_$PHONE.py
 grep -vE " (200|201|204|304) " "$ROOT/server.log" | tail -30; adb logcat -d -t 600 | grep -iE "ReactNativeJS|AndroidRuntime|FATAL" | tail -20

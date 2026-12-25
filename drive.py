@@ -29,10 +29,17 @@ class N:
     def words(s): return ' '.join(x for x in [s.text or s.desc] + [k.words() for k in s.kids] if x).strip()
     def name(s): return s.id or s.desc or s.words()[:50] or '?'
 
+try:
+    import uiautomator2; U2 = uiautomator2.connect(); U2.dump_hierarchy()
+except Exception as e: U2 = None; print('  slow reading of the screen:', str(e)[:200])
+LAST = []
+
 def dump(tries=6):
+    global LAST
     for i in range(tries):
-        x = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
-        m = re.search(r'<\?xml.*</hierarchy>', x, re.S)
+        try: x = U2.dump_hierarchy() if U2 else adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+        except Exception as e: x = str(e)
+        m = re.search(r'<hierarchy.*</hierarchy>', x, re.S)
         if m:
             nodes = []
             def walk(e, p):
@@ -41,7 +48,7 @@ def dump(tries=6):
                     nodes.append(n)
                     if p: p.kids.append(n)
                 for c in e: walk(c, n or p)
-            walk(ET.fromstring(m.group(0)), None); return nodes
+            walk(ET.fromstring(m.group(0)), None); LAST = nodes; return nodes
         time.sleep(1)
     raise RuntimeError('the phone does not show its screen: ' + x[:200])
 
@@ -62,7 +69,7 @@ def save(): json.dump(book, open(BOOK, 'w'), indent=1, ensure_ascii=False)
 
 def shot(name):
     global shots
-    shots += 1; p = f'{OUT}/{shots:03d}-{name}.png'
+    shots += 1; p = f'{OUT}/{shots:03d}-{os.environ.get("PART", "")}{name}.png'
     open(p, 'wb').write(adb('exec-out', 'screencap', '-p', raw=True))
     subprocess.run(['python3', '-c', f"from PIL import Image; im=Image.open('{p}').convert('RGB'); im.thumbnail((540,1200)); im.save('{p[:-4]}.jpg', quality=70)"], capture_output=True)
     if os.path.exists(p[:-4] + '.jpg'): os.remove(p)
@@ -106,7 +113,7 @@ def press(n):
     p = n
     while p and not p.click: p = p.parent
     if p:
-        sc = screen(); book.setdefault(sc, {}).setdefault(p.name(), {'words': p.words()[:80], 'pressed': 0})['pressed'] += 1; save()
+        sc = screen(LAST); book.setdefault(sc, {}).setdefault(p.name(), {'words': p.words()[:80], 'pressed': 0})['pressed'] += 1; save()
     adb('shell', 'input', 'tap', *map(str, n.mid)); time.sleep(.7)
 
 def tap(q, **k): n = find(q, **k); print(f'  tap {q if isinstance(q, str) else q.pattern} "{n.words()[:50]}"'); press(n); return n
