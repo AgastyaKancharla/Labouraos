@@ -51,3 +51,4 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-start "Get started Get started"
+  !! the phone does not answer
