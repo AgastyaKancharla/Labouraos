@@ -596,3 +596,14 @@ OK business sign-up
   * j2f-edit-body-content / Gift / general store "Gift / general store Gift / general store": changed the page
   * j2f-edit-body-content / Salon / beauty parlour "Salon / beauty parlour Salon / beauty parlour": changed the page
   * j2f-edit-body-content / Spa / massage "Spa / massage Spa / massage": changed the page
+  * j2f-edit-body-content / Laundry / dry cleaning "Laundry / dry cleaning Laundry / dry cleaning": changed the page
+  * j2f-edit-body-content / Tailoring / boutique "Tailoring / boutique Tailoring / boutique": changed the page
+  * j2f-edit-body-content / Repair shop (mobile / electronics / appliances) "Repair shop (mobile / electronics / appliances) Repair shop ": changed the page
+  * j2f-edit-body-content / Auto garage / service centre "Auto garage / service centre Auto garage / service centre": changed the page
+  * j2f-edit-body-content / Car / bike wash "Car / bike wash Car / bike wash": changed the page
+  * j2f-edit-body-content / Petrol pump "Petrol pump Petrol pump": changed the page
+  * j2f-edit-body-content / Courier / logistics / delivery "Courier / logistics / delivery Courier / logistics / deliver": changed the page
+  * j2f-edit-body-content / Printing / xerox "Printing / xerox Printing / xerox": changed the page
+  * j2f-edit-body-content / Gym / fitness "Gym / fitness Gym / fitness": changed the page
+  * j2f-edit-body-content / Event management / decorators "Event management / decorators Event management / decorators": changed the page
+  * j2f-edit-body-content / Travel agency "Travel agency": changed the page
