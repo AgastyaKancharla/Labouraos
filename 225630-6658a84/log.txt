@@ -2990,3 +2990,134 @@ Real jobs nearby.
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-e5776c08-b16c-41bf-bffb-f4a289f191d0|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Me "Me Me"
+  tap j8-payments "मेरे पेमेंट, आपने क्या दिया, and Your Receipts My "
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-495f1e59-4f76-4e5e-9a80-3ee1fcac5abb|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  ?? ENGLISH ON THE SCREEN [] "UPI ID"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-495f1e59-4f76-4e5e-9a80-3ee1fcac5abb|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+  keyboard top 1517, box payout-upi at [172, 1108, 910, 1163]
+  type payout-upi "ravi.test@okaxis"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-495f1e59-4f76-4e5e-9a80-3ee1fcac5abb|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-495f1e59-4f76-4e5e-9a80-3ee1fcac5abb|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 9534 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|See my fee
+      |See my fee
