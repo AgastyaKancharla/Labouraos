@@ -700,3 +700,39 @@ Real jobs nearby.
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |You said yes to an interview
+      |Sat 26 Dec, 12:39 AM. The details of the business are on their way.
+      |Jobs for you
+      |See all 1
+     [j3-job-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, Both said yes, Restaurant · Jayanagar · 0 km away, ₹15,000 to ₹18,000 a month, Any shift, See this job
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · 0 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+stopped: newer steps
+exit 143
