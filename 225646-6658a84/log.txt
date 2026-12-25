@@ -2120,3 +2120,90 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-841da6e3-d9ed-4d1a-8586-1de71c77299d|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-841da6e3-d9ed-4d1a-8586-1de71c77299d|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  -- match-841da6e3-d9ed-4d1a-8586-1de71c77299d
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Interview fixed
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      match-841da6e3-d9ed-4d1a-8586-1de71c77299d-when|Sun 27 Dec, 10:30 AM
+      |Business
+      |Green Leaf Cafe
+      |Address
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [match-841da6e3-d9ed-4d1a-8586-1de71c77299d-map|Directions
+      |Directions
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker pays
+
+### both see
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
