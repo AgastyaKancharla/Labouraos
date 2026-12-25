@@ -36,6 +36,7 @@ describe('Laboura app: paid interviews (API and database)', () => {
   let ceoId = '';
   let tradeId = '';
   let seekerId = '';
+  let secondId = '';
   let businessId = '';
   let vacancyId = '';
   const people: Record<'seeker' | 'owner' | 'stranger', { account: string; profile: string; bearer: string }> = {
@@ -65,6 +66,26 @@ describe('Laboura app: paid interviews (API and database)', () => {
   const jobsPath = () => `/me/profiles/${people.seeker.profile}/suitable-jobs`;
   const peoplePath = () => `/me/profiles/${people.owner.profile}/vacancies/${vacancyId}/suitable-people`;
 
+  /** A job seeker who suits the vacancy and gave his permissions; not paid, ID not checked. */
+  async function newSeeker(n: number, name: string): Promise<string> {
+    const { id } = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-MT${n}${stamp}`, name, phone: phone(n), phoneVerified: true, status: 'consented', city: 'Bengaluru',
+        minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00',
+        registeredByStaffId: agentId, locality: 'Home Area', shiftPreference: 'any', dateOfBirth: new Date('1995-03-01'),
+        latitude: 12.93, longitude: 77.58, travelDistanceKm: 5,
+        trades: { create: [{ trade: tradeName, yearsExperience: 3, isPrimary: true }] },
+        languages: { create: [{ language: 'Kannada', speaks: true }] },
+      },
+    });
+    for (const purpose of ['job_matching', 'profile_sharing', 'job_updates']) {
+      await prisma.consent.create({
+        data: { subjectType: 'job_seeker', subjectId: id, purpose, granted: true, grantedAt: new Date(), noticeVersion: 'test', language: 'en', method: 'sms_link' },
+      });
+    }
+    return id;
+  }
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -85,22 +106,7 @@ describe('Laboura app: paid interviews (API and database)', () => {
     tradeId = (await prisma.trade.create({
       data: { name: tradeName, nameKey: tradeKey(tradeName), salaryMinPaise: 1000000, salaryMaxPaise: 2500000, category: 'test', fresherMinPaise: 1000000, fresherMaxPaise: 1500000 },
     })).id;
-    const seeker = await prisma.jobSeeker.create({
-      data: {
-        code: `JS-MT${stamp}`, name: 'Ravi Interested', phone: phone(1), phoneVerified: true, status: 'consented', city: 'Bengaluru',
-        minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00',
-        registeredByStaffId: agentId, locality: 'Home Area', shiftPreference: 'any', dateOfBirth: new Date('1995-03-01'),
-        latitude: 12.93, longitude: 77.58, travelDistanceKm: 5,
-        trades: { create: [{ trade: tradeName, yearsExperience: 3, isPrimary: true }] },
-        languages: { create: [{ language: 'Kannada', speaks: true }] },
-      },
-    });
-    seekerId = seeker.id;
-    for (const purpose of ['job_matching', 'profile_sharing', 'job_updates']) {
-      await prisma.consent.create({
-        data: { subjectType: 'job_seeker', subjectId: seekerId, purpose, granted: true, grantedAt: new Date(), noticeVersion: 'test', language: 'en', method: 'sms_link' },
-      });
-    }
+    seekerId = await newSeeker(1, 'Ravi Interested');
     const business = await prisma.business.create({
       data: { code: `BZ-MT${stamp}`, name: shopName, phone: phone(2), ownerName: 'Owner', accountAgentId: agentId, verificationStatus: 'lead', locality: 'Jayanagar', address: '1 Test Street' },
     });
@@ -117,6 +123,7 @@ describe('Laboura app: paid interviews (API and database)', () => {
   });
 
   afterAll(async () => {
+    await prisma.followUpTask.deleteMany({ where: { subjectId: secondId } });
     const accountIds = Object.values(people).map((p) => p.account);
     await prisma.runtimeSwitch.deleteMany({ where: { key: { in: SWITCHES } } });
     await prisma.followUpTask.deleteMany({ where: { subjectId: seekerId } });
@@ -128,30 +135,30 @@ describe('Laboura app: paid interviews (API and database)', () => {
     await prisma.appPosition.deleteMany({ where: { businessId } });
     const interviewIds = (await prisma.interview.findMany({ where: { businessId }, select: { id: true } })).map((i) => i.id);
     const placementIds = (await prisma.placement.findMany({ where: { businessId }, select: { id: true } })).map((p) => p.id);
-    await prisma.reviewFlag.deleteMany({ where: { subjectId: { in: [seekerId, businessId, vacancyId, ...interviewIds, ...placementIds] } } });
+    await prisma.reviewFlag.deleteMany({ where: { subjectId: { in: [seekerId, secondId, businessId, vacancyId, ...interviewIds, ...placementIds] } } });
     await prisma.followUpTask.deleteMany({ where: { OR: [{ subjectId: { in: [businessId, ...interviewIds] } }, { relatedId: { in: [vacancyId, ...interviewIds, ...placementIds] } }] } });
-    await prisma.messageLog.deleteMany({ where: { OR: [{ relatedId: { in: [...interviewIds, ...placementIds] } }, { subjectId: { in: [seekerId, businessId] } }] } });
-    await prisma.statusHistory.deleteMany({ where: { subjectId: { in: [seekerId, businessId, vacancyId, ...interviewIds, ...placementIds] } } });
+    await prisma.messageLog.deleteMany({ where: { OR: [{ relatedId: { in: [...interviewIds, ...placementIds] } }, { subjectId: { in: [seekerId, secondId, businessId] } }] } });
+    await prisma.statusHistory.deleteMany({ where: { subjectId: { in: [seekerId, secondId, businessId, vacancyId, ...interviewIds, ...placementIds] } } });
     await prisma.bankCredit.deleteMany({ where: { bankUtr: { startsWith: `77${stamp}` } } });
-    await prisma.payment.deleteMany({ where: { OR: [{ businessId }, { jobSeekerId: seekerId }] } });
+    await prisma.payment.deleteMany({ where: { OR: [{ businessId }, { jobSeekerId: { in: [seekerId, secondId] } }] } });
     await prisma.placement.deleteMany({ where: { businessId } });
     await prisma.interview.deleteMany({ where: { businessId } });
     await prisma.vacancyInterviewSlot.deleteMany({ where: { vacancyId } });
     await prisma.businessAgreement.deleteMany({ where: { businessId } });
-    await prisma.identityVerification.deleteMany({ where: { jobSeekerId: seekerId } });
+    await prisma.identityVerification.deleteMany({ where: { jobSeekerId: { in: [seekerId, secondId] } } });
     await prisma.vacancy.deleteMany({ where: { businessId } });
     await prisma.business.deleteMany({ where: { id: businessId } });
-    await prisma.consent.deleteMany({ where: { subjectId: seekerId } });
-    await prisma.jobSeeker.deleteMany({ where: { id: seekerId } });
+    await prisma.consent.deleteMany({ where: { subjectId: { in: [seekerId, secondId] } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: [seekerId, secondId] } } });
     await prisma.trade.deleteMany({ where: { id: tradeId } });
     await prisma.staff.deleteMany({ where: { id: { in: [agentId, ceoId] } } }).catch(() => undefined);
     await app.close();
   });
 
-  const matchesPath = (who: 'seeker' | 'owner') => `/me/profiles/${people[who].profile}/matches`;
-  const mine = async (who: 'seeker' | 'owner') => (await get(who, matchesPath(who)).expect(200)).body.matches[0];
+  const matchesPath = (who: keyof typeof people) => `/me/profiles/${people[who].profile}/matches`;
+  const mine = async (who: keyof typeof people) => (await get(who, matchesPath(who)).expect(200)).body.matches[0];
   const pairPath = (ref: string) => `/me/profiles/${people.owner.profile}/vacancies/${vacancyId}/matches/${ref}`;
-  const meetingPath = (who: 'seeker' | 'owner', id: string) => `/me/profiles/${people[who].profile}/meetings/${id}`;
+  const meetingPath = (who: keyof typeof people, id: string) => `/me/profiles/${people[who].profile}/meetings/${id}`;
   /** Noon in India, some days from now (inside the in-person hours). */
   const noon = (days: number) => ({ date: new Date(Date.now() + days * 24 * HOUR + 5.5 * HOUR).toISOString().slice(0, 10), time: '12:00' });
   let utrCount = 0;
@@ -307,14 +314,24 @@ describe('Laboura app: paid interviews (API and database)', () => {
     expect((await prisma.appMeeting.findUniqueOrThrow({ where: { id: meetingId } })).status).toBe('not_selected');
     // Rs 499 was one person: the next one is another payment.
     expect((await prisma.appPosition.findUniqueOrThrow({ where: { paymentId: positionPaymentId } })).status).toBe('used');
+    // They met and he was not selected: the same person is not sold to this business again.
+    expect((await post('owner', `${pairPath(ref)}/meeting`).send({ plan: 'single', times: [noon(3)] }).expect(409)).body.code).toBe('PERSON_NOT_AVAILABLE');
   });
 
   it('15%: Selected closes the position, and the hire is already paid for', async () => {
+    // The next person paid his own fee and passed the ID check for an earlier interview: a time he agrees to is fixed at once.
+    secondId = await newSeeker(3, 'Kiran Second');
+    await prisma.identityVerification.create({ data: { jobSeekerId: secondId, method: 'aadhaar_qr', vendor: 'test', status: 'verified', nameMatches: true, isAdult: true, verifiedAt: new Date() } });
+    await prisma.jobSeeker.update({ where: { id: secondId }, data: { status: 'active', paymentReceivedAt: new Date(), guaranteeStartsAt: new Date() } });
+    people.stranger.profile = (await prisma.customerProfile.create({ data: { accountId: people.stranger.account, kind: 'job_seeker', role: 'self', jobSeekerId: secondId, linkedVia: 'phone_match' } })).id;
+    await post('stranger', `/me/profiles/${people.stranger.profile}/suitable-jobs/${vacancyId}/interest`).expect(200);
+    ref = (await get('owner', peoplePath()).expect(200)).body.people[0].ref;
+    await post('owner', `${peoplePath()}/${ref}/interest`).expect(200);
     const started = (await post('owner', `${pairPath(ref)}/meeting`).send({ plan: 'full', times: [noon(3)] }).expect(200)).body;
     expect(started.payment.amountPaise).toBe(318600);
     await payByBank(started.payment.id);
-    const [time] = (await mine('seeker')).meeting.timesOffered;
-    await post('seeker', `${meetingPath('seeker', started.meetingId)}/accept`).send({ time }).expect(200);
+    const [time] = (await mine('stranger')).meeting.timesOffered;
+    await post('stranger', `${meetingPath('stranger', started.meetingId)}/accept`).send({ time }).expect(200);
     await afterTheInterview(started.meetingId);
     await post('owner', `${meetingPath('owner', started.meetingId)}/answer`).send({ answer: 'selected' }).expect(400);
     await post('owner', `${meetingPath('owner', started.meetingId)}/answer`).send({ answer: 'selected', salaryPaise: 1700000, joiningDate: noon(5).date }).expect(200);
@@ -326,7 +343,7 @@ describe('Laboura app: paid interviews (API and database)', () => {
   });
 
   it('nobody pays or answers in 24 hours: the business picks someone else on the same payment', async () => {
-    const pair = await prisma.matchInterest.findFirstOrThrow({ where: { vacancyId } });
+    const pair = await prisma.matchInterest.findFirstOrThrow({ where: { vacancyId, jobSeekerId: seekerId } });
     const position = await prisma.appPosition.create({
       data: { vacancyId, businessId, plan: 'full', status: 'open', peopleAllowed: 3, rebookingsAllowed: 1, feePaise: 270000, gstPaise: 48600, gstPercent: 18, paidAt: new Date(), boughtByAccountId: people.owner.account },
     });
