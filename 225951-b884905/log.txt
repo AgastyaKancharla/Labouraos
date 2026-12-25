@@ -1,0 +1,28 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 42399 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+4264 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-he
+[   92.004555] br-43fa49dc4ac2: port 2(veth247c3bb) entered blocking state
+[   92.004563] br-43fa49dc4ac2: port 2(veth247c3bb) entered disabled state
+[   92.004574] veth247c3bb: entered allmulticast mode
+[   92.004666] veth247c3bb: entered promiscuous mode
+[   92.028406] eth0: renamed from veth680b904
+[   92.029111] br-43fa49dc4ac2: port 2(veth247c3bb) entered blocking state
+[   92.029117] br-43fa49dc4ac2: port 2(veth247c3bb) entered forwarding state
+[  154.329300] kvm: kvm [4264]: vcpu0, guest rIP: 0xffffffffae403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        6443         700          77        9261        9539
+ 23:00:09 up 3 min,  0 users,  load average: 4.76, 1.81, 0.68
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
