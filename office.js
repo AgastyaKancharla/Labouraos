@@ -62,6 +62,8 @@ const ten = (p) => String(p || '').replace(/\D/g, '').slice(-10);
     mode: async (q) => ({ mode: (mode = q.m) }),
     oldcodes: async () => { const p = app.get(OTP_PROVIDER); for (const r of p.records.values()) r.expiresAt = Date.now() - 1; return { old: p.records.size }; },
     resendnow: async () => { const p = app.get(OTP_PROVIDER); for (const r of p.records.values()) r.lastSentAt -= 60000; return {}; },
+    /** An hour has gone by for the limits on codes and wrong PINs. */
+    hourpassed: async () => ({ moved: await prisma.$executeRawUnsafe(`UPDATE "CustomerOtpAttempt" SET "createdAt" = "createdAt" - interval '2 hours'`) }),
     switch: async (q) => { await setSwitch(q.key, q.value); return q; },
     switches: async () => prisma.runtimeSwitch.findMany(),
     who: async (q) => {

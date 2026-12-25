@@ -22,7 +22,7 @@ def pin_only(phone, kind):
     fresh(); welcome(); tap('s1-login'); find('s2-phone'); look(); shot(f'{kind}-log-in-number'); type_('s2-phone', phone); tap('s2-next'); find('s2-log-in'); look(); shot(f'{kind}-type-pin')
     pad('1357'); tap('s2-log-in'); assert err(); shot(f'{kind}-wrong-pin'); pad('4826'); tap('s2-log-in'); time.sleep(4); look(); shot(f'{kind}-logged-in-by-pin')
 def forgot(phone, kind):
-    fresh(); welcome(); tap('s1-login'); type_('s2-phone', phone); tap('s2-next'); tap('s2-forgot'); find('s2-code'); look(); shot(f'{kind}-forgot-code')
+    office('hourpassed'); fresh(); welcome(); tap('s1-login'); type_('s2-phone', phone); tap('s2-next'); tap('s2-forgot'); find('s2-code'); look(); shot(f'{kind}-forgot-code')
     type_('s2-code', office('code', phone=phone)['code']); tap('s2-code-check'); find('s2-pin-continue'); pad('7391'); tap('s2-pin-continue'); time.sleep(.6); pad('7391'); tap('s2-pin-save'); time.sleep(4); look(); shot(f'{kind}-new-pin-in')
 def not_sent():
     fresh(); welcome(); office('mode', m='nocode'); number('9000000033', 'job'); time.sleep(2); look(); err(); shot('code-not-sent')
@@ -36,7 +36,7 @@ def no_net():
 def old_server():
     office('switch', key='app_signup_code', value='off'); fresh(); welcome(); number('9000000035', 'job'); time.sleep(2); look(); shot('server-without-codes'); office('switch', key='app_signup_code', value='on')
 def locked(phone):
-    fresh(); welcome(); tap('s1-login'); type_('s2-phone', phone); tap('s2-next')
+    office('hourpassed'); fresh(); welcome(); tap('s1-login'); type_('s2-phone', phone); tap('s2-next')
     for i in range(5): pad('1357'); tap('s2-log-in'); time.sleep(1); n = find('s2-locked', must=False, wait=1, scroll=False); 
     look(); shot('locked-after-5')
 step('a number that is not one', bad_number)
