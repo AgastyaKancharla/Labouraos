@@ -21,3 +21,5 @@ Success
 WARM
 
 ### seeker signs up
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
