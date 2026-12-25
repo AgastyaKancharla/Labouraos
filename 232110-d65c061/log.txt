@@ -4994,3 +4994,9 @@ OK partner sign-up
   * r4-payouts-body-content / Payouts "Payouts Payouts": NOTHING CHANGED
   * r4-payouts-body-content / Me "Me Me": went to r6-me-body-content
   * r6-me-body-content / r6-me-details "Edit my details, Your name, what you do and your area Edit m": went to j2f-edit-body-content
+  * r6-me-body-content / r6-me-payouts "Payouts, Money Laboura sent you Payouts Money Laboura sent y": went to r4-payouts-body-content
+  * r4-payouts-body-content / r4-refer "Refer someone Refer someone": went to r3-refer-body-content
+  * r6-me-body-content / r6-me-alerts "Alerts Alerts": went to x1-alerts-live-body-content
+  * r6-me-body-content / r6-me-language "Language, English Language English": went to com.laboura.app
+  * com.laboura.app / English "English English": went to r6-me-body-content
+  * r6-me-body-content / r6-me-help "Help and talk to Laboura Help and talk to Laboura": went to x2-help-live-body-content
