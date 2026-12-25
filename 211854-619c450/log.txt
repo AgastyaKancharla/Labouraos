@@ -3459,3 +3459,13 @@ OK log in b2-home
   * j2f-ask / Change: Name on the board "Change: Name on the board Change: Name on the board": changed the page
   * j2f-ask / Change: Registered name "Change: Registered name Change: Registered name": changed the page
   * j2f-ask / Change: Owner's name "Change: Owner's name Change: Owner's name": changed the page
+  * j2f-ask / Change: the kind of business "Change: the kind of business Change: the kind of business": changed the page
+  * j2f-ask / Change: Shop number "Change: Shop number Change: Shop number": changed the page
+  * j2f-ask / Change: the street "Change: the street Change: the street": changed the page
+  * j2f-ask / j2f-save "Save Save": changed the page
+  * j2f-ask / Change: Landmark "Change: Landmark Change: Landmark": changed the page
+  * j2f-ask / Change: the area "Change: the area Change: the area": changed the page
+  * j2f-ask / Change: PIN code "Change: PIN code Change: PIN code": changed the page
+  * j2f-ask / Change: Full address "Change: Full address": changed the page
+  * b7-account-body-content / b7-account-payments "मेरे पेमेंट, आपने क्या दिया, and Your Receipts My payments W": went to q1-payment-live-body-content
+  * q1-payment-live-body-content / q1-receipt-2f29d88f-48f3-4be1-bfbe-78b5b9515857 "Receipt Receipt": opened com.android.chrome
