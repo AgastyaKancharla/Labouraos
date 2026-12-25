@@ -130,7 +130,7 @@ export default function LiveJ9Verify() {
     // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
     // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.
     const flow = { token, browserBusy: false, onFinished: finish, moneyLater: feeNow && kind === 'job_seeker' ? undefined : moneyLater };
-    body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} /> : kind === 'business' ? <AgreementSteps {...flow} /> : <PartnerSteps {...flow} />;
+    body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} idFirst={meetings} /> : kind === 'business' ? <AgreementSteps {...flow} /> : <PartnerSteps {...flow} />;
   }
 
   return (

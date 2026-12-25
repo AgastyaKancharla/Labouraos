@@ -39,9 +39,14 @@ export interface FlowProps {
    * the first hire after signing). Given: that step is never opened, and nothing is asked or paid.
    */
   moneyLater?: ReactNode;
+  /** Paid interviews: the ID check comes before the fee, so nobody pays and then fails it. */
+  idFirst?: boolean;
 }
 
-export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, moneyLater }: FlowProps) {
+/** "4. Check your ID" with the number this order gives it. */
+const numbered = (n: number, text: string): string => `${n}. ${text.replace(/^\d+\.\s*/, '')}`;
+
+export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, moneyLater, idFirst = false }: FlowProps) {
   const { t } = useI18n();
   const api = useStepsApi();
   const client = useQueryClient();
@@ -80,7 +85,7 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
         testID="reg-code"
         title={t('reg.title')}
         intro={t('reg.intro')}
-        steps={[t('reg.step1'), t('reg.step2'), t('reg.step3'), t('reg.step4Plain')]} // 3 = terms and payment, 4 = ID check (rev 211)
+        steps={idFirst ? [t('reg.step1'), t('reg.step2'), numbered(3, t('reg.step4Plain')), numbered(4, t('reg.step3'))] : [t('reg.step1'), t('reg.step2'), t('reg.step3'), t('reg.step4Plain')]} // 3 = terms and payment, 4 = ID check (rev 211)
         maskedPhone={data.maskedPhone}
         warning={data.otpRequired && data.registrationComplete ? t('reg.alreadyComplete') : null}
         // A code that ran out while on a step (the status answers "locked" again).
@@ -117,12 +122,12 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
   const payLater = moneyLater !== undefined;
   // He already gave the reference number of a payment: show that it is being checked, never the QR code again by itself.
   const paidTapped = paidSaid ?? (!payLater && data.payment.state === 'confirming');
-  const step: RegistrationStep = payLater && data.currentStep === 'payment' && !data.steps.idCheck ? 'id_check' : data.currentStep;
+  const step: RegistrationStep = (payLater || idFirst) && data.currentStep === 'payment' && !data.steps.idCheck ? 'id_check' : data.currentStep;
   if (!resumeSeen && step !== 'complete' && !paidTapped) {
-    return <Resume status={data} step={step} payLater={payLater} onContinue={() => setResumeSeen(true)} />;
+    return <Resume status={data} step={step} payLater={payLater} idFirst={idFirst} onContinue={() => setResumeSeen(true)} />;
   }
 
-  const common = { token, requestId: requestId ?? PAGE_PASS_REQUEST_ID, status: data, onCodeExpired: codeExpired, refresh };
+  const common = { idFirst, token, requestId: requestId ?? PAGE_PASS_REQUEST_ID, status: data, onCodeExpired: codeExpired, refresh };
   if (payLater && step === 'payment') return <View testID="reg-pay-later">{moneyLater}</View>;
   // Rev 211: paid while the bank confirms → he can do the ID check straight away.
   if (idNow && !data.steps.idCheck && step !== 'complete') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
@@ -140,6 +145,7 @@ function anyStepDone(data: RegistrationOpen): boolean {
 }
 
 interface StepProps {
+  idFirst: boolean;
   token: string;
   requestId: string;
   status: RegistrationOpen;
@@ -147,7 +153,7 @@ interface StepProps {
   refresh: () => Promise<void>;
 }
 
-function Resume({ status, step, payLater, onContinue }: { status: RegistrationOpen; step: RegistrationStep; payLater: boolean; onContinue: () => void }) {
+function Resume({ status, step, payLater, idFirst, onContinue }: { status: RegistrationOpen; step: RegistrationStep; payLater: boolean; idFirst: boolean; onContinue: () => void }) {
   const { t } = useI18n();
   const done = [status.steps.consent, status.steps.selfie, status.steps.idCheck, status.steps.payment].filter(Boolean).length;
   const payLabel = payLater && status.payment.state !== 'confirming' ? 'Later' : status.payment.state === 'failed' ? t('reg.lastTryFailed') : status.payment.state === 'confirming' ? t('reg.confirming') : status.payment.state === 'pending' ? t('reg.notPaidYet') : undefined;
@@ -160,8 +166,13 @@ function Resume({ status, step, payLater, onContinue }: { status: RegistrationOp
         <ListRow title={t('reg.step1')} trailing={<DoneChip done={status.steps.consent} />} />
         <ListRow title={t('reg.step2')} trailing={<DoneChip done={status.steps.selfie} />} />
         {/* Order since rev 211 (25 Nov): consent → selfie → payment → ID check. */}
-        <ListRow title={t('reg.step4', { amount: rupees(status.payment.amountPaise) })} trailing={<DoneChip done={status.steps.payment} label={status.steps.payment ? undefined : payLabel} />} />
-        <ListRow title={t('reg.step4Plain')} trailing={<DoneChip done={status.steps.idCheck} />} last />
+        {(idFirst ? (['id', 'pay'] as const) : (['pay', 'id'] as const)).map((which, i) =>
+          which === 'pay' ? (
+            <ListRow key="pay" title={numbered(3 + i, t('reg.step4', { amount: rupees(status.payment.amountPaise) }))} trailing={<DoneChip done={status.steps.payment} label={status.steps.payment ? undefined : payLabel} />} last={i === 1} />
+          ) : (
+            <ListRow key="id" title={numbered(3 + i, t('reg.step4Plain'))} trailing={<DoneChip done={status.steps.idCheck} />} last={i === 1} />
+          ),
+        )}
       </Card>
       <Button label={t((payLater && step === 'payment' ? undefined : next[step]) ?? 'rp.continue')} onPress={onContinue} testID="reg-resume-continue" />
     </View>
@@ -246,7 +257,7 @@ function SelfieStep({ token, requestId, onCodeExpired, refresh }: StepProps) {
   );
 }
 
-function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser?: () => void; browserBusy: boolean }) {
+function IdStep({ idFirst, token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser?: () => void; browserBusy: boolean }) {
   const { t } = useI18n();
   const api = useStepsApi();
   const { busy, error, run } = useRun(onCodeExpired);
@@ -256,7 +267,7 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
   if (status.stopped === 'under_18' || qrResult?.isAdult === false) {
     return (
       <View style={styles.gap} testID="reg-id-stopped">
-        <StepHeader current={4} total={4} label={t('id.label')} title={t('id.title')} />
+        <StepHeader current={idFirst ? 3 : 4} total={4} label={t('id.label')} title={t('id.title')} />
         <Banner tone="warn" title={t('id.under18Title')} message={t(qrResult?.dateOfBirthUnreadable ? 'id.dobUnreadable' : 'id.under18Body')} />
       </View>
     );
@@ -271,7 +282,7 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
 
   return (
     <View style={styles.gap} testID="reg-id">
-      <StepHeader current={4} total={4} label={t('id.label')} title={t('id.title')} />
+      <StepHeader current={idFirst ? 3 : 4} total={4} label={t('id.label')} title={t('id.title')} />
       {status.steps.payment || status.payment.state === 'confirming' ? (
         <Banner tone="ok" message={t('id.paidNote', { amount: rupees(status.payment.amountPaise) })} testID="reg-id-paid" />
       ) : null}
@@ -319,7 +330,7 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
 }
 
 
-function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid }: StepProps & { onPaid: () => void }) {
+function PaymentStep({ idFirst, token, requestId, status, onCodeExpired, refresh, onPaid }: StepProps & { onPaid: () => void }) {
   const { t, language } = useI18n();
   const api = useStepsApi();
   const blocked = status.waitingForTrade || status.stopped !== null;
@@ -339,7 +350,7 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
     if (termsCodeExpired) onCodeExpired();
   }, [termsCodeExpired, onCodeExpired]);
 
-  const header = <StepHeader current={3} total={4} label={t('pay.label')} title={t('pay.title', { amount: rupees(status.payment.amountPaise) })} />;
+  const header = <StepHeader current={idFirst ? 4 : 3} total={4} label={t('pay.label')} title={t('pay.title', { amount: rupees(status.payment.amountPaise) })} />;
   if (status.waitingForTrade) {
     return (
       <View style={styles.gap} testID="reg-pay">

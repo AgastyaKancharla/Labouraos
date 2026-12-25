@@ -23,8 +23,8 @@ function spied(withoutCode = true): jest.Mocked<StepsApi> {
   return steps as jest.Mocked<StepsApi>;
 }
 
-async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` }), more: Parameters<typeof fakeApi>[0] = {}, own: Partial<ProfileSummary> = {}) {
-  searchParams.current = kind === 'job_seeker' ? {} : { for: kind };
+async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` }), more: Parameters<typeof fakeApi>[0] = {}, own: Partial<ProfileSummary> = {}, extra: Record<string, string> = {}) {
+  searchParams.current = { ...(kind === 'job_seeker' ? {} : { for: kind }), ...extra };
   const profile = { ...(kind === 'job_seeker' ? jsProfile : kind === 'business' ? bizProfile : refProfile), ...own };
   const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }), ...(payOn ? { config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true }) } : {}), ...more });
   await renderWithApp(
@@ -216,6 +216,19 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       expect(openURL).toHaveBeenCalledTimes(1);
       expect(await screen.findByTestId('reg-confirming')).toBeTruthy();
       expect(screen.queryByTestId('reg-paid')).toBeNull();
+    });
+
+    it('paid interviews: the ID check comes before the fee, on the list and on the page', async () => {
+      const steps = spied();
+      await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+      await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+      const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, appPayments: true, appInterviews: true });
+      await draw('job_seeker', steps, undefined, { config }, {}, { pay: '1' });
+      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/3\. Check your ID.*4\. Pay ₹499/);
+      await fireEvent.press(screen.getByTestId('reg-resume-continue'));
+      expect(await screen.findByTestId('reg-id')).toBeTruthy();
+      expect(screen.queryByTestId('reg-pay')).toBeNull();
+      expect(steps.acceptRegistrationTerms).not.toHaveBeenCalled();
     });
 
     it('job seeker who already gave the reference number: it is being checked, and the QR code does not come back by itself', async () => {
