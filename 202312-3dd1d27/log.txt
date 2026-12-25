@@ -512,3 +512,10 @@ OK business sign-up
 ### business: every button from home
   * b2-home-body-content / Help "Help": went to x2-help-live-body-content
   * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
+  * x2-help-live-body-content / x2-email "Email Email": went to com.android.systemui
+  * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.laboura.app
+  * com.laboura.app / Close "Close": went to x2-help-live-body-content
+  * b2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
+  * b2-home-body-content / b2-people "See people, People who suit your open vacancies See people P": went to b3-people-live-body
+  * b3-people-live-body / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
