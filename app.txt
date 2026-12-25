@@ -1,4 +1,4 @@
-97ebf14 Hiring: what waits for the business comes first, and the page goes to it when the shop step is done
+b05df96 Matches use the same rule, with its test
   ● Console
       An update to Animated(View) inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -288,6 +288,13 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 365 |[39m     }
+     [90m 366 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+    [31m[1m>[22m[39m[90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 370 |[39m   }[33m;[39m[0m
       An update to SignUp inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -295,6 +302,27 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 366 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+     [90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+    [31m[1m>[22m[39m[90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 370 |[39m   }[33m;[39m
+     [90m 371 |[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+    [31m[1m>[22m[39m[90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 370 |[39m   }[33m;[39m
+     [90m 371 |[39m
+     [90m 372 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
   ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -310,21 +338,7 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to ContactSheet inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to TalkToLaboura inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to BizHome inside a test was not wrapped in act(...).
+      An update to PartnerHome inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -332,7 +346,14 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to AccountScreen inside a test was not wrapped in act(...).
+      An update to LiveJ9Verify inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to AskForCall inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -397,6 +418,13 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
+      An update to PayForPosition inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
       An update to PickThisPerson inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -404,7 +432,16 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Matches inside a test was not wrapped in act(...).
+  ● Console
+      An update to AlertSwitches inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -413,38 +450,6 @@
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to ProblemNote inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to ContactSheet inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to StepUpCard inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to LiveR4Payouts inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to Me inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -473,6 +478,14 @@
   ● Console
       The current testing environment is not configured to support act(...)
   ● Console
+      An update to Me inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
       An update to Bell inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -488,7 +501,8 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to SignedCopies inside a test was not wrapped in act(...).
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -496,7 +510,7 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
 Test Suites: 120 passed, 120 total
-Tests:       1367 passed, 1367 total
+Tests:       1368 passed, 1368 total
 Snapshots:   0 total
-Time:        48.696 s
+Time:        47.321 s, estimated 48 s
 Ran all test suites.
