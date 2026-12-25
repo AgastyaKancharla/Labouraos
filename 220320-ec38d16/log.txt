@@ -1100,3 +1100,4 @@ OK log in b2-home
   * b2-home-body-content / b2-setup "Set up and vacancies, Your vacancies, your shop and the agre": went to b8-setup-body-content
   * b8-setup-body-content / b8-agreement "Business agreement, Read it and sign it with your PIN or a c": went to agree
   * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
+  * b2-home-body-content / b2-help "Talk to Laboura, Help, phone and email": went to x2-help-live-body-content
