@@ -480,3 +480,5 @@ Real jobs nearby.
       |Continue
       s2-change|Use another number
   tap s2-pin-continue "Continue Continue"
+stopped: newer steps
+exit 143
