@@ -717,3 +717,5 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000032"
   tap s2-next "Continue Continue"
+stopped: newer steps
+exit 143
