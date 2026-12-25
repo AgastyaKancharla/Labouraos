@@ -502,3 +502,30 @@ Real jobs nearby.
      [s2-key-0|0
       |0
      [s2-key-del|Delete
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |1 / 5
+      |About you
+      b1-before|Did Laboura register you on a call before? Tap here
+      |your name
+     [b1-name|your name
+      |You are the
+     [|Owner
+      |Owner
+     [|Manager
+      |Manager
+     [|HR
+      |HR
+     [|Supervisor
+      |Supervisor
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  type b1-name "Meena Rao"
+  tap Owner "Owner Owner"
+  tap b1-next "Continue Continue"
+  type b1-biz-name "Green Leaf Cafe"
