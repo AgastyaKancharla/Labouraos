@@ -1,49 +1,6 @@
-2b05940 Business sign-up: the picked work's details come right under the box
-FAIL iOS src/v2/i18n/i18n.test.tsx
-  ● the lines themselves › the review sheet for a native speaker (store/TRANSLATION-REVIEW.md) has exactly the lines of review.ts
-    expect(received).toEqual(expected) // deep equality
-    - Expected  - 3
-    + Received  + 3
-    @@ -100,13 +100,13 @@
-        "| 99 | Laboura needs a UPI ID or bank account before it can pay a reward. | इनाम भेजने से पहले Laboura को UPI ID या बैंक खाता चाहिए। | ಬಹುಮಾನ ಪಾವತಿಸುವ ಮೊದಲು Laboura ಗೆ UPI ID ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆ ಬೇಕು. |",
-        "| 100 | First names only. You never see their number or details. | सिर्फ पहला नाम। आपको उनका नंबर या जानकारी कभी नहीं दिखती। | ಮೊದಲ ಹೆಸರು ಮಾತ್ರ. ಅವರ ನಂಬರ್ ಅಥವಾ ವಿವರ ನಿಮಗೆ ಎಂದೂ ಕಾಣುವುದಿಲ್ಲ. |",
-        "| 101 | Laboura has your partner terms, photo, ID check and payout details. | Laboura के पास आपकी पार्टनर शर्तें, फोटो, ID जांच और पैसे पाने की जानकारी है। | ನಿಮ್ಮ ಪಾರ್ಟ್ನರ್ ನಿಯಮಗಳು, ಫೋಟೋ, ID ಪರಿಶೀಲನೆ ಮತ್ತು ಹಣ ಪಡೆಯುವ ವಿವರ Laboura ಬಳಿ ಇವೆ. |",
-        "| 102 | Laboura needs all four before it can pay you. You can still share your code and link. | आपको पैसे देने से पहले Laboura को ये चारों चाहिए। आप अपना कोड और लिंक तब भी शेयर कर सकते हैं। | ನಿಮಗೆ ಹಣ ಪಾವತಿಸುವ ಮೊದಲು Laboura ಗೆ ಈ ನಾಲ್ಕೂ ಬೇಕು. ನಿಮ್ಮ ಕೋಡ್ ಮತ್ತು ಲಿಂಕ್ ಅನ್ನು ಈಗಲೂ ಹಂಚಿಕೊಳ್ಳಬಹುದು. |",
-        "| 103 | Free to join and look around | जुड़ना और देखना मुफ्त है | ಸೇರುವುದು ಮತ್ತು ನೋಡುವುದು ಉಚಿತ |",
-    -   "| 104 | You pay only when an interview is ready for you. | आप तभी पैसे देते हैं जब आपका इंटरव्यू तैयार हो। | ನಿಮ್ಮ ಸಂದರ್ಶನ ಸಿದ್ಧವಾದಾಗ ಮಾತ್ರ ನೀವು ಹಣ ಕೊಡುತ್ತೀರಿ. |",
-    -   "| 105 | Checked before an interview | इंटरव्यू से पहले जांच | ಸಂದರ್ಶನಕ್ಕೆ ಮೊದಲು ಪರಿಶೀಲನೆ |",
-    -   "| 106 | Workers show a government ID and a live selfie. Shops are checked too. | कामगार सरकारी ID और लाइव सेल्फी दिखाते हैं। दुकानों की भी जांच होती है। | ಕೆಲಸಗಾರರು ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ ತೋರಿಸುತ್ತಾರೆ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ. |",
-    +   "| 104 | You pay once, only when you want to meet a business or a worker. | आप एक ही बार पैसे देते हैं, तभी जब आप किसी बिज़नेस या कामगार से मिलना चाहें। | ನೀವು ಒಂದೇ ಬಾರಿ ಪಾವತಿಸುತ್ತೀರಿ, ಬಿಸಿನೆಸ್ ಅಥವಾ ಕೆಲಸಗಾರರನ್ನು ಭೇಟಿಯಾಗಲು ಬಯಸಿದಾಗ ಮಾತ್ರ. |",
-    +   "| 105 | Everyone is checked | सबकी जांच होती है | ಎಲ್ಲರ ಪರಿಶೀಲನೆ |",
-    +   "| 106 | Government ID and live selfie. Shops are checked too. | सरकारी ID और लाइव सेल्फी। दुकानों की भी जांच होती है। | ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. |",
-        "| 107 | Never pay anyone outside the app | ऐप के बाहर किसी को कभी पैसे न दें | ಆ್ಯಪ್ ಹೊರಗೆ ಯಾರಿಗೂ ಎಂದೂ ಹಣ ಕೊಡಬೇಡಿ |",
-        "| 108 | Anyone who asks is not from Laboura. | जो भी मांगे, वह Laboura से नहीं है। | ಕೇಳುವವರು ಯಾರೇ ಆದರೂ Laboura ದವರಲ್ಲ. |",
-        "| 109 | Laboura may call or WhatsApp me to help me finish registering. | रजिस्ट्रेशन पूरा करने में मदद के लिए Laboura मुझे कॉल या WhatsApp कर सकता है। | ನೋಂದಣಿ ಮುಗಿಸಲು ಸಹಾಯ ಮಾಡಲು Laboura ನನಗೆ ಕರೆ ಅಥವಾ WhatsApp ಮಾಡಬಹುದು. |",
-        "| 110 | We use this number to sign you in and to reach you. | इस नंबर से हम आपको लॉग इन कराते हैं और आपसे संपर्क करते हैं। | ನಿಮ್ಮನ್ನು ಲಾಗ್ ಇನ್ ಮಾಡಲು ಮತ್ತು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ಈ ನಂಬರ್ ಬಳಸುತ್ತೇವೆ. |",
-        "| 111 | 5 wrong PINs lock sign-in for 15 minutes, then longer. | 5 बार गलत PIN डालने पर लॉग इन 15 मिनट के लिए बंद हो जाता है, फिर उससे ज़्यादा समय के लिए। | 5 ಬಾರಿ ತಪ್ಪು PIN ಹಾಕಿದರೆ ಲಾಗ್ ಇನ್ 15 ನಿಮಿಷ ಲಾಕ್ ಆಗುತ್ತದೆ, ನಂತರ ಇನ್ನೂ ಹೆಚ್ಚು ಸಮಯ. |",
-    [0m [90m 178 |[39m     [36mconst[39m cell [33m=[39m (text[33m:[39m string) [33m=>[39m text[33m.[39mreplace([35m/\n/g[39m[33m,[39m [32m' / '[39m)[33m.[39mreplace([35m/\|/g[39m[33m,[39m [32m'\\|'[39m)[33m;[39m
-     [90m 179 |[39m     [36mconst[39m rows [33m=[39m readFileSync(join([33mV2[39m[33m,[39m [32m'../../store/TRANSLATION-REVIEW.md'[39m)[33m,[39m [32m'utf8'[39m)[33m.[39msplit([32m'\n'[39m)[33m.[39mfilter((row) [33m=>[39m [35m/^\| \d+ \|/[39m[33m.[39mtest(row))[33m;[39m
-    [31m[1m>[22m[39m[90m 180 |[39m     expect(rows)[33m.[39mtoEqual([33mREVIEW_LINES[39m[33m.[39mmap((line[33m,[39m i) [33m=>[39m [32m`| ${i + 1} | ${line.map(cell).join(' | ')} |`[39m))[33m;[39m
-     [90m     |[39m                  [31m[1m^[22m[39m
-     [90m 181 |[39m   })[33m;[39m
-     [90m 182 |[39m })[33m;[39m
-     [90m 183 |[39m[0m
+a5df6b5 Translation sheet follows the welcome page's words
   ● Console
-      An update to ContactSheet inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to TalkToLaboura inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to BizHome inside a test was not wrapped in act(...).
+      An update to AskForCall inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -51,65 +8,7 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to PickThisPerson inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Matches inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 358 |[39m     }
-     [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
-    [31m[1m>[22m[39m[90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m 363 |[39m   }[33m;[39m[0m
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
-     [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-    [31m[1m>[22m[39m[90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m 363 |[39m   }[33m;[39m
-     [90m 364 |[39m[0m
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-    [31m[1m>[22m[39m[90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 363 |[39m   }[33m;[39m
-     [90m 364 |[39m
-     [90m 365 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
-  ● Console
-      An update to LiveJ9Verify inside a test was not wrapped in act(...).
+      An update to HowDidItGo inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -173,15 +72,64 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to ContactSheet inside a test was not wrapped in act(...).
+      An update to Animated(View) inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to ContactSheet inside a test was not wrapped in act(...).
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ProblemNote inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -205,16 +153,10 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
      [90m 117 |[39m       [36mvoid[39m api[33m.[39msetLastProfile(id)[33m.[39m[36mcatch[39m(() [33m=>[39m undefined)[33m;[39m[0m
       The current testing environment is not configured to support act(...)
       The current testing environment is not configured to support act(...)
-      An update to InboxScreen inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      The current testing environment is not configured to support act(...)
       The current testing environment is not configured to support act(...)
   ● Console
-      An update to StepUpCard inside a test was not wrapped in act(...).
+      An update to DeleteAccount inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -222,176 +164,14 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to Animated(View) inside a test was not wrapped in act(...).
+      An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to Me inside a test was not wrapped in act(...).
+      An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -400,6 +180,14 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       The current testing environment is not configured to support act(...)
+  ● Console
+      An update to AccountScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to Bell inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -416,38 +204,15 @@ FAIL iOS src/v2/i18n/i18n.test.tsx
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-Summary of all failing tests
-FAIL src/v2/i18n/i18n.test.tsx
-  ● the lines themselves › the review sheet for a native speaker (store/TRANSLATION-REVIEW.md) has exactly the lines of review.ts
-    expect(received).toEqual(expected) // deep equality
-    - Expected  - 3
-    + Received  + 3
-    @@ -100,13 +100,13 @@
-        "| 99 | Laboura needs a UPI ID or bank account before it can pay a reward. | इनाम भेजने से पहले Laboura को UPI ID या बैंक खाता चाहिए। | ಬಹುಮಾನ ಪಾವತಿಸುವ ಮೊದಲು Laboura ಗೆ UPI ID ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆ ಬೇಕು. |",
-        "| 100 | First names only. You never see their number or details. | सिर्फ पहला नाम। आपको उनका नंबर या जानकारी कभी नहीं दिखती। | ಮೊದಲ ಹೆಸರು ಮಾತ್ರ. ಅವರ ನಂಬರ್ ಅಥವಾ ವಿವರ ನಿಮಗೆ ಎಂದೂ ಕಾಣುವುದಿಲ್ಲ. |",
-        "| 101 | Laboura has your partner terms, photo, ID check and payout details. | Laboura के पास आपकी पार्टनर शर्तें, फोटो, ID जांच और पैसे पाने की जानकारी है। | ನಿಮ್ಮ ಪಾರ್ಟ್ನರ್ ನಿಯಮಗಳು, ಫೋಟೋ, ID ಪರಿಶೀಲನೆ ಮತ್ತು ಹಣ ಪಡೆಯುವ ವಿವರ Laboura ಬಳಿ ಇವೆ. |",
-        "| 102 | Laboura needs all four before it can pay you. You can still share your code and link. | आपको पैसे देने से पहले Laboura को ये चारों चाहिए। आप अपना कोड और लिंक तब भी शेयर कर सकते हैं। | ನಿಮಗೆ ಹಣ ಪಾವತಿಸುವ ಮೊದಲು Laboura ಗೆ ಈ ನಾಲ್ಕೂ ಬೇಕು. ನಿಮ್ಮ ಕೋಡ್ ಮತ್ತು ಲಿಂಕ್ ಅನ್ನು ಈಗಲೂ ಹಂಚಿಕೊಳ್ಳಬಹುದು. |",
-        "| 103 | Free to join and look around | जुड़ना और देखना मुफ्त है | ಸೇರುವುದು ಮತ್ತು ನೋಡುವುದು ಉಚಿತ |",
-    -   "| 104 | You pay only when an interview is ready for you. | आप तभी पैसे देते हैं जब आपका इंटरव्यू तैयार हो। | ನಿಮ್ಮ ಸಂದರ್ಶನ ಸಿದ್ಧವಾದಾಗ ಮಾತ್ರ ನೀವು ಹಣ ಕೊಡುತ್ತೀರಿ. |",
-    -   "| 105 | Checked before an interview | इंटरव्यू से पहले जांच | ಸಂದರ್ಶನಕ್ಕೆ ಮೊದಲು ಪರಿಶೀಲನೆ |",
-    -   "| 106 | Workers show a government ID and a live selfie. Shops are checked too. | कामगार सरकारी ID और लाइव सेल्फी दिखाते हैं। दुकानों की भी जांच होती है। | ಕೆಲಸಗಾರರು ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ ತೋರಿಸುತ್ತಾರೆ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ. |",
-    +   "| 104 | You pay once, only when you want to meet a business or a worker. | आप एक ही बार पैसे देते हैं, तभी जब आप किसी बिज़नेस या कामगार से मिलना चाहें। | ನೀವು ಒಂದೇ ಬಾರಿ ಪಾವತಿಸುತ್ತೀರಿ, ಬಿಸಿನೆಸ್ ಅಥವಾ ಕೆಲಸಗಾರರನ್ನು ಭೇಟಿಯಾಗಲು ಬಯಸಿದಾಗ ಮಾತ್ರ. |",
-    +   "| 105 | Everyone is checked | सबकी जांच होती है | ಎಲ್ಲರ ಪರಿಶೀಲನೆ |",
-    +   "| 106 | Government ID and live selfie. Shops are checked too. | सरकारी ID और लाइव सेल्फी। दुकानों की भी जांच होती है। | ಸರ್ಕಾರಿ ID ಮತ್ತು ಲೈವ್ ಸೆಲ್ಫಿ. ಅಂಗಡಿಗಳನ್ನೂ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. |",
-        "| 107 | Never pay anyone outside the app | ऐप के बाहर किसी को कभी पैसे न दें | ಆ್ಯಪ್ ಹೊರಗೆ ಯಾರಿಗೂ ಎಂದೂ ಹಣ ಕೊಡಬೇಡಿ |",
-        "| 108 | Anyone who asks is not from Laboura. | जो भी मांगे, वह Laboura से नहीं है। | ಕೇಳುವವರು ಯಾರೇ ಆದರೂ Laboura ದವರಲ್ಲ. |",
-        "| 109 | Laboura may call or WhatsApp me to help me finish registering. | रजिस्ट्रेशन पूरा करने में मदद के लिए Laboura मुझे कॉल या WhatsApp कर सकता है। | ನೋಂದಣಿ ಮುಗಿಸಲು ಸಹಾಯ ಮಾಡಲು Laboura ನನಗೆ ಕರೆ ಅಥವಾ WhatsApp ಮಾಡಬಹುದು. |",
-        "| 110 | We use this number to sign you in and to reach you. | इस नंबर से हम आपको लॉग इन कराते हैं और आपसे संपर्क करते हैं। | ನಿಮ್ಮನ್ನು ಲಾಗ್ ಇನ್ ಮಾಡಲು ಮತ್ತು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ಈ ನಂಬರ್ ಬಳಸುತ್ತೇವೆ. |",
-        "| 111 | 5 wrong PINs lock sign-in for 15 minutes, then longer. | 5 बार गलत PIN डालने पर लॉग इन 15 मिनट के लिए बंद हो जाता है, फिर उससे ज़्यादा समय के लिए। | 5 ಬಾರಿ ತಪ್ಪು PIN ಹಾಕಿದರೆ ಲಾಗ್ ಇನ್ 15 ನಿಮಿಷ ಲಾಕ್ ಆಗುತ್ತದೆ, ನಂತರ ಇನ್ನೂ ಹೆಚ್ಚು ಸಮಯ. |",
-    [0m [90m 178 |[39m     [36mconst[39m cell [33m=[39m (text[33m:[39m string) [33m=>[39m text[33m.[39mreplace([35m/\n/g[39m[33m,[39m [32m' / '[39m)[33m.[39mreplace([35m/\|/g[39m[33m,[39m [32m'\\|'[39m)[33m;[39m
-     [90m 179 |[39m     [36mconst[39m rows [33m=[39m readFileSync(join([33mV2[39m[33m,[39m [32m'../../store/TRANSLATION-REVIEW.md'[39m)[33m,[39m [32m'utf8'[39m)[33m.[39msplit([32m'\n'[39m)[33m.[39mfilter((row) [33m=>[39m [35m/^\| \d+ \|/[39m[33m.[39mtest(row))[33m;[39m
-    [31m[1m>[22m[39m[90m 180 |[39m     expect(rows)[33m.[39mtoEqual([33mREVIEW_LINES[39m[33m.[39mmap((line[33m,[39m i) [33m=>[39m [32m`| ${i + 1} | ${line.map(cell).join(' | ')} |`[39m))[33m;[39m
-     [90m     |[39m                  [31m[1m^[22m[39m
-     [90m 181 |[39m   })[33m;[39m
-     [90m 182 |[39m })[33m;[39m
-     [90m 183 |[39m[0m
-Test Suites: 1 failed, 114 passed, 115 total
-Tests:       1 failed, 1328 passed, 1329 total
+      An update to SignedCopies inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+Test Suites: 115 passed, 115 total
+Tests:       1329 passed, 1329 total
 Snapshots:   0 total
-Time:        33.794 s, estimated 34 s
+Time:        33.379 s
 Ran all test suites.
