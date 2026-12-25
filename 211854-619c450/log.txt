@@ -3486,3 +3486,8 @@ OK log in b2-home
   * q6-vacancy-body-content / Another reason "Another reason Another reason": changed the page
   * q6-vacancy-body-content / q6-close-yes "Yes, close this vacancy Yes, close this vacancy": changed the page
   * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
+  * b2-home-body-content / b2-help "Laboura से बात करें, मदद, फोन and Email Talk to Laboura Help": went to x2-help-live-body-content
+  * x1-alerts-live-body-content / x1-item-88396497-ee68-4665-b1d6-d913b20bd84f "Both of you are interested. Open Laboura to see the next ste": went to b2-home-body-content
+  * x1-alerts-live-body-content / x1-item-bb36ef14-5f9a-4b91-9737-f73ab40b15d7 "Vacancy confirmed. Vacancy VC-00007 is confirmed. We will lo": went to b5-hiring-body-content
+  * b5-hiring-body-content / People "People People": went to b3-people-live-body
+  * b3-people-live-body / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
