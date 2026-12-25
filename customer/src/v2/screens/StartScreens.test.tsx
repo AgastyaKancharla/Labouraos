@@ -55,7 +55,7 @@ describe('v2 start screens', () => {
     searchParams.current = { step: 'welcome' };
     await render(<S1Welcome />);
     expect(screen.getByText('Free to join and look around')).toBeTruthy();
-    expect(screen.getByText('Everyone is checked')).toBeTruthy();
+    expect(screen.getByText('Checked before an interview')).toBeTruthy();
     expect(screen.getByText('Never pay anyone outside the app')).toBeTruthy();
   });
 

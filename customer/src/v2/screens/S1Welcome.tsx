@@ -28,8 +28,8 @@ const LANGS: readonly { n: string; en: string }[] = [
 ];
 
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
-  { t: 'Free to join and look around', s: 'You pay once, only when you want to meet a business or a worker.', bg: C.gold, icon: ic.rupee },
-  { t: 'Everyone is checked', s: 'Government ID and live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
+  { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', bg: C.gold, icon: ic.rupee },
+  { t: 'Checked before an interview', s: 'Workers show a government ID and a live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
   { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
 ];
 

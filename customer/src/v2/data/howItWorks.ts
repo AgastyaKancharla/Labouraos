@@ -53,7 +53,7 @@ export const FILM_SCENES: readonly FilmScene[] = [
   },
   {
     art: 'check',
-    title: { en: 'Everyone is checked', hi: 'सबकी जाँच होती है', kn: 'ಎಲ್ಲರ ಪರಿಶೀಲನೆ' },
+    title: { en: 'Checked before an interview', hi: 'इंटरव्यू से पहले जाँच', kn: 'ಸಂದರ್ಶನಕ್ಕೆ ಮೊದಲು ಪರಿಶೀಲನೆ' },
     line: {
       en: 'A worker’s government ID is checked before an interview is fixed. The shop is checked before it pays.',
       hi: 'इंटरव्यू तय होने से पहले कामगार की सरकारी ID जाँची जाती है। पैसे देने से पहले दुकान की जाँच होती है।',
