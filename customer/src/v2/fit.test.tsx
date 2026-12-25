@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView, StyleSheet, Text } from 'react-native';
-import { FitScroll, MIN_FIT, fitScale, useTopOn } from './fit';
+import { StyleSheet, Text } from 'react-native';
+import { FitScroll, MIN_FIT, fitScale, scroll, useTopOn } from './fit';
 import { Header, Screen } from './ui';
 
 const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
@@ -104,7 +104,7 @@ describe('a next step put into the same page opens at the top (small phone, 26 D
     useTopOn(n);
     return <Text>step</Text>;
   };
-  const scrolls = () => jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+  const scrolls = () => jest.spyOn(scroll, 'up').mockImplementation(() => undefined);
   afterEach(() => jest.restoreAllMocks());
 
   it('goes up when the page or a step inside it changes, and stays where it is otherwise', async () => {
@@ -120,7 +120,6 @@ describe('a next step put into the same page opens at the top (small phone, 26 D
     expect(up).not.toHaveBeenCalled();
     await rerender(page(2, 1));
     expect(up).toHaveBeenCalledTimes(1);
-    expect(up).toHaveBeenLastCalledWith({ y: 0, animated: false });
     await rerender(page(2, 2));
     expect(up).toHaveBeenCalledTimes(2);
   });

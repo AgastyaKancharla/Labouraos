@@ -3,7 +3,7 @@
  * (owner, 25 Dec 2026: "in some screens there is a small scroll down, just a small text"). A screen that is much
  * longer than the phone keeps its scroll.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 
 /** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
@@ -16,6 +16,11 @@ export function fitScale(content: number, view: number): number {
   const scale = Math.floor((view / content) * 1000) / 1000;
   return scale >= MIN_FIT ? scale : 1;
 }
+
+type Scroller = ComponentRef<typeof ScrollView>;
+
+/** An object, so that a test can see when a page goes up. */
+export const scroll = { up: (scroller: Scroller | null) => scroller?.scrollTo({ y: 0, animated: false }) };
 
 const ToTop = createContext<() => void>(() => {});
 
@@ -47,8 +52,8 @@ interface FitScrollProps {
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
 export function FitScroll({ page = '', style, contentStyle, grow, testID, children }: FitScrollProps) {
-  const scroller = useRef<ScrollView>(null);
-  const toTop = useCallback(() => scroller.current?.scrollTo?.({ y: 0, animated: false }), []);
+  const scroller = useRef<Scroller>(null);
+  const toTop = useCallback(() => scroll.up(scroller.current), []);
   const shown = useRef(page);
   useEffect(() => {
     if (shown.current !== page) toTop();
