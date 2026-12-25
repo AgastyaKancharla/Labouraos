@@ -59,7 +59,9 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     await screen.findByText('Meena Kumari');
     for (const sample of [/Ravi Kumar/, /83284/, /JP Nagar/, /₹/, /Verified/i, /Fingerprint/, /Change PIN/, /Refund/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByRole('tab')).toBeNull();
+    // The normal tabs, with no made-up number on them.
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.queryByText(/^1$/)).toBeNull();
   });
 
   it('Alerts, Help and Delete my account open the remade screens; Privacy stays as it is', async () => {

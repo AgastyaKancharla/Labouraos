@@ -231,7 +231,9 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     for (const sample of [/restaurant in JP Nagar/i, /JP Nagar/, /Cook\b/, /15,000/, /2\.1 km/, /23h 41m/, /We liked your profile/, /cooking trial/i, /Placement service fee/, /₹499/, /pay ₹499/, /3 jobs/, /money-back/, /Puttenahalli/, /\[Shop name\]/, /Message from the business/, /New · 1/]) {
       expect(screen.queryByText(sample)).toBeNull();
     }
-    expect(screen.queryByRole('tab')).toBeNull();
+    // The normal tabs, with no made-up number on them.
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.queryByText(/^1$/)).toBeNull();
   });
 
   it('an account with no job seeker profile goes to the start and asks the server nothing', async () => {
