@@ -184,3 +184,127 @@ Real jobs nearby.
       j1-before|Did Laboura register you on a call before? Tap here
      [j1-next|Continue
       |Continue
+  type j1-dob-day "12"
+  tap ^Month:  "Month: Choose Choose"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |1 of 10
+      |How old are you?
+      |Tell us your date of birth. You must be 18 or older to get a job here.
+      |Day
+      |Month
+      |Year
+     [j1-dob-day|12
+     [|Month: Choose
+      |Choose
+     [j1-dob-year|YYYY
+     [|January
+      |January
+     [|February
+      |February
+     [|March
+      |March
+     [|April
+      |April
+     [|May
+      |May
+     [|June
+      |June
+     [|July
+      |July
+     [|August
+      |August
+     [|September
+      |September
+     [|October
+      |October
+     [|November
+      |November
+     [|December
+      |December
+     [j1-next|Continue
+      |Continue
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap March "March March"
+  type j1-dob-year "1996"
+  tap j1-next "Continue Continue"
+  type j1-work-search "Cook"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 of 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef
+      |Head chef
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-next|Continue
+      |Continue
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 of 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Type your area or PIN code
+     [j1-area-Banashankari|Banashankari, 560070
+      |Banashankari
+      |560070
+     [j1-area-Banaswadi|Banaswadi, 560043
+      |Banaswadi
+      |560043
+     [j1-area-Basavanagudi|Basavanagudi, 560004
+      |Basavanagudi
+      |560004
+     [j1-area-Bellandur|Bellandur, 560103
+      |Bellandur
+      |560103
+     [j1-area-Bommanahalli|Bommanahalli, 560068
+      |Bommanahalli
+      |560068
+     [j1-area-BTM Layout 2nd Stage|BTM Layout 2nd Stage, 560076
+      |BTM Layout 2nd Stage
+      |560076
+     [j1-area-Domlur|Domlur, 560071
+      |Domlur
+      |560071
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  type j1-area-search "Jayanagar"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 of 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Jayanagar
+     [j1-area-Jayanagar|Jayanagar, 560041
+      |Jayanagar
+      |560041
+     [j1-area-Vijayanagar|Vijayanagar, 560040
+      |Vijayanagar
+      |560040
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap Jayanagar "Jayanagar"
