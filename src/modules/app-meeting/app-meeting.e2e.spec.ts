@@ -273,6 +273,10 @@ describe('Laboura app: paid interviews (API and database)', () => {
     expect(back).toBeLessThan(4.1 * HOUR);
     await prisma.identityVerification.delete({ where: { id: card.id } });
     await prisma.appMeeting.update({ where: { id: meetingId }, data: { seekerAskedAt: asked.seekerAskedAt, seekerPayBy: asked.seekerPayBy } });
+    // His receipt will call this ₹499 the interview fee; one he paid before any interview waited stays a registration fee.
+    const forInterviews = (createdAt: Date) => app.get(PaymentService).paidForInterviews({ type: 'activation', jobSeekerId: seekerId, createdAt });
+    expect(await forInterviews(new Date())).toBe(true);
+    expect(await forInterviews(new Date(asked.seekerAskedAt!.getTime() - 1000))).toBe(false);
     // Paid, ID not checked: not fixed yet.
     await prisma.jobSeeker.update({ where: { id: seekerId }, data: { status: 'paid_waiting_id', paymentReceivedAt: new Date() } });
     await app.get(AppMeetingService).sweep();
