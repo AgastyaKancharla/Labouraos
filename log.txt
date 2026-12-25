@@ -1,14 +1,14 @@
 Test Suites: 115 passed, 115 total
 Tests:       1330 passed, 1330 total
 Snapshots:   0 total
-Time:        33.552 s
+Time:        33.429 s
 Ran all test suites.
-PASS src/common/otp/store-review-login.spec.ts
 PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/common/otp/store-review-login.spec.ts
 
-Test Suites: 11 passed, 11 total
-Tests:       111 passed, 111 total
+Test Suites: 85 passed, 85 total
+Tests:       1117 passed, 1117 total
 Snapshots:   0 total
-Time:        18.556 s, estimated 19 s
-Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching/i.
-exit 0 for 8b85725
+Time:        91.672 s
+Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview/i.
+exit 0 for 83e7e5b
