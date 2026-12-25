@@ -39,3 +39,17 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-start "Get started Get started"
+Traceback (most recent call last):
+  File "/home/runner/work/Labouraos/Labouraos/steps/part_a.py", line 2, in <module>
+    fresh(); welcome(); number('9000000011', 'job'); code_and_pin('9000000011'); js_register()
+                        ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Labouraos/Labouraos/steps/flows.py", line 10, in number
+    tap('s1-start'); find('s2-role-job'); shot('what-are-you-looking-for'); tap(f's2-role-{kind}')
+                     ~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 93, in find
+    ns = dump(); note(ns); hit = [n for n in ns if match(n, q) and seen(n)]
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 53, in dump
+    raise RuntimeError('the phone does not show its screen: ' + x[:200])
+RuntimeError: the phone does not show its screen: device emulator-5554 not online
+OFFICE READY
+- waiting for device -
