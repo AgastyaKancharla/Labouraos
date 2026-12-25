@@ -94,15 +94,19 @@ export default function LiveB3People() {
   const nav = useNav();
   const { t } = useI18n();
   const api = useCustomerApi();
-  const vacancyId = useParams().vacancyId ?? '';
+  const asked = useParams().vacancyId ?? '';
   const mine = useMyProfile('business');
   const profileId = mine.profile?.id ?? '';
   const feature = useJobsAndPeople();
   const on = feature === 'on';
   // Without a vacancy it is the list to pick from; with one it only gives the header its name, so the page works without it.
   const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: on && profileId !== '' });
+  // One open vacancy: straight to its people, with nothing to pick.
+  const open = (hiring.data?.vacancies ?? []).filter((v) => v.status === 'open');
+  const vacancyId = asked !== '' ? asked : open.length === 1 ? (open[0]?.id ?? '') : '';
   // Only for a vacancy that is not open yet; the page works without it.
-  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: on && vacancyId === '' && profileId !== '' });
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: on && asked === '' && profileId !== '' });
+  const business = home.data?.kind === 'business' ? home.data : null;
   const { list, first, people } = useSuitablePeople(profileId, vacancyId, on);
 
   const picking = vacancyId === '';
@@ -122,6 +126,7 @@ export default function LiveB3People() {
       tabs={<Tabs kind="biz" active="people" plain />}
       header={<Header kicker="Business" title={picking ? 'People for your vacancies' : 'People for your vacancy'} sub={!off && vacancy ? [vacancyTitle(vacancy), vacancy.code].filter(Boolean).join(' · ') : undefined} />}
     >
+      {!failed && !off && !picking && asked === '' ? <NotOpenYet home={business} testID="b3-draft" /> : null}
       {failed ? (
         <>
           <Note tone="bad">{listProblem(t, failed)}</Note>
@@ -132,7 +137,7 @@ export default function LiveB3People() {
       ) : !ready ? (
         <LoadingBody />
       ) : picking ? (
-        <PickVacancy vacancies={hiring.data?.vacancies ?? []} home={home.data?.kind === 'business' ? home.data : null} />
+        <PickVacancy vacancies={hiring.data?.vacancies ?? []} home={business} />
       ) : first === null ? null : first.waiting !== null ? (
         <PeopleWaitingCard waiting={first.waiting} vacancyId={vacancyId} testID="b3-waiting" />
       ) : people.length === 0 ? (
