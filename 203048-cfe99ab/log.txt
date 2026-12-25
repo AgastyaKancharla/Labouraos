@@ -1159,3 +1159,4 @@ OFFICE READY
 20:39:20 POST /customer-api/v1/auth/pin/verify 400 79ms
 20:39:27 POST /customer-api/v1/auth/pin/verify 400 91ms
 20:39:33 POST /customer-api/v1/auth/pin/verify 429 97ms
+exit 0
