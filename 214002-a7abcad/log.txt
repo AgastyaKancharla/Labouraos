@@ -1801,3 +1801,69 @@ Real jobs nearby.
       |If you hire anyone we introduced within 12 months without paying: 22.5% of their first month’s salary + GST
       |You are the employer
       |You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces can
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |In short
+• Laboura introduces verified job seekers to you. You are the employer, not Laboura.
+• Signing, posti
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |I agree my calls with Laboura are recorded
+      |Write your name and tick the three boxes first.
+     [agree-sign|Sign the agreement (off)
+      |Sign the agreement
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |In short
+• Laboura introduces verified job seekers to you. You are the employer, not Laboura.
+• Signing, posti
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |✓
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |✓
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |✓
+      |I agree my calls with Laboura are recorded
+     [agree-sign|Sign the agreement
+      |Sign the agreement
+  tap agree-sign "Sign the agreement Sign the agreement"
+  -- agree-signed
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Agreement signed, Meena Rao
+      |Signed
+      |26 Dec 2026, 3:23 AM IST
+     [agree-copy|Download the signed copy
+      |Download the signed copy
+      |Your agreement is signed
+      |Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.
+     [j9-hiring|Go to Hiring
+      |Go to Hiring
+     [j9-home|Back to home
+      |Back to home
+OK business signs the agreement
+
+### the business leaves the payment page
