@@ -3246,3 +3246,11 @@ OK log in j2-home
   * j2f-edit-body-content / More years as Cook "More years as Cook": changed the page
   * j2f-edit-body-content / Day "Day Day": NOTHING CHANGED
   * j2f-edit-body-content / Night "Night Night": changed the page
+  * j2f-edit-body-content / Changes "Changes Changes": changed the page
+  * j2f-ask / Change: When you can start "Change: When you can start Change: When you can start": changed the page
+  * j2f-ask / Change: Salary for "Change: Salary for Change: Salary for": changed the page
+  * j2f-ask / Change: Lowest salary you will take "Change: Lowest salary you will take Change: Lowest salary yo": changed the page
+  * j2f-ask / Change: Salary you hope for "Change: Salary you hope for Change: Salary you hope for": changed the page
+  * j2f-ask / j2f-ask-send "Ask Laboura to call me Ask Laboura to call me": went to j2f-edit-body-content
+  * j8-me-body-content / j8-checks "My photo and ID check, What is done and what is left My phot": went to reg-paid
+  * reg-paid / reg-paid-receipt "View receipt View receipt": opened com.android.chrome
