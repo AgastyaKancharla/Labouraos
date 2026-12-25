@@ -1424,3 +1424,8 @@ Real jobs nearby.
       |Shift
       |Any shift
       j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+OK seeker interested
+
+### business shop
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
