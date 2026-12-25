@@ -1,45 +1,15 @@
-269385e Paid interviews charge the percent the business signed for
+a35ea97 Paid interviews: the 15% test meets a second person
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
 
 No pending migrations to apply.
-FAIL src/modules/app-meeting/app-meeting.e2e.spec.ts (14.124 s)
-  ● Laboura app: paid interviews (API and database) › 15%: Selected closes the position, and the hire is already paid for
-
-    expected 200 "OK", got 409 "Conflict"
-
-    [0m [90m 311 |[39m
-     [90m 312 |[39m   it([32m'15%: Selected closes the position, and the hire is already paid for'[39m[33m,[39m [36masync[39m () [33m=>[39m {
-    [31m[1m>[22m[39m[90m 313 |[39m     [36mconst[39m started [33m=[39m ([36mawait[39m post([32m'owner'[39m[33m,[39m [32m`${pairPath(ref)}/meeting`[39m)[33m.[39msend({ plan[33m:[39m [32m'full'[39m[33m,[39m times[33m:[39m [noon([35m3[39m)] })[33m.[39mexpect([35m200[39m))[33m.[39mbody[33m;[39m
-     [90m     |[39m                                                                                                               [31m[1m^[22m[39m
-     [90m 314 |[39m     expect(started[33m.[39mpayment[33m.[39mamountPaise)[33m.[39mtoBe([35m318600[39m)[33m;[39m
-     [90m 315 |[39m     [36mawait[39m payByBank(started[33m.[39mpayment[33m.[39mid)[33m;[39m
-     [90m 316 |[39m     [36mconst[39m [time] [33m=[39m ([36mawait[39m mine([32m'seeker'[39m))[33m.[39mmeeting[33m.[39mtimesOffered[33m;[39m[0m
-
-      ----
-
-  ● Laboura app: paid interviews (API and database) › anonymising the job seeker removes his meetings; the paid position stays
-
-    expect(received).toBe(expected) // Object.is equality
-
-    Expected: 3
-    Received: 2
-
-    [0m [90m 342 |[39m     [36mawait[39m app[33m.[39m[36mget[39m([33mAnonymisationService[39m)[33m.[39manonymise([32m'job_seeker'[39m[33m,[39m seekerId[33m,[39m [32m'test'[39m[33m,[39m ceoId)[33m;[39m
-     [90m 343 |[39m     expect([36mawait[39m prisma[33m.[39mappMeeting[33m.[39mcount({ where[33m:[39m { jobSeekerId[33m:[39m seekerId } }))[33m.[39mtoBe([35m0[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 344 |[39m     expect([36mawait[39m prisma[33m.[39mappPosition[33m.[39mcount({ where[33m:[39m { businessId } }))[33m.[39mtoBe([35m3[39m)[33m;[39m
-     [90m     |[39m                                                                       [31m[1m^[22m[39m
-     [90m 345 |[39m   })[33m;[39m
-     [90m 346 |[39m })[33m;[39m
-     [90m 347 |[39m[0m
-
-
+PASS src/modules/app-meeting/app-meeting.e2e.spec.ts (13.967 s)
 PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
 PASS src/modules/app-meeting/app-meeting.rules.spec.ts
 
-Test Suites: 1 failed, 2 passed, 3 total
-Tests:       2 failed, 21 passed, 23 total
+Test Suites: 3 passed, 3 total
+Tests:       23 passed, 23 total
 Snapshots:   0 total
-Time:        15.859 s, estimated 46 s
+Time:        15.597 s, estimated 16 s
 Ran all test suites matching /src\/modules\/app-meeting/i.
