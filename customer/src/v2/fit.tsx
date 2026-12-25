@@ -4,7 +4,8 @@
  * longer than the phone keeps its scroll.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, ScrollView, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { scrollFor } from './keyboard';
 
 /** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
 export const MIN_FIT = 0.86;
@@ -59,6 +60,28 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
     if (shown.current !== page) toTop();
     shown.current = page;
   }, [page, toTop]);
+  const at = useRef(0);
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      // After the page has made room for the keyboard: bring the box being typed in, and what is right under it, above it.
+      wait = setTimeout(() => {
+        const box = TextInput.State.currentlyFocusedInput();
+        const page = scroller.current;
+        if (!box || !page) return;
+        page.measureInWindow((_x, top, _w, height) =>
+          box.measureInWindow((_bx, boxTop, _bw, boxHeight) => {
+            const by = scrollFor({ top: boxTop, bottom: boxTop + boxHeight }, { top, bottom: top + height });
+            if (by > 0) page.scrollTo({ y: at.current + by, animated: false });
+          }),
+        );
+      }, 120);
+    });
+    return () => {
+      if (wait) clearTimeout(wait);
+      show.remove();
+    };
+  }, []);
   const [view, setView] = useState({ w: 0, h: 0 });
   const [content, setContent] = useState(0);
 
@@ -66,6 +89,9 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
     const { width, height } = e.nativeEvent.layout;
     // The tallest room seen counts: when the keyboard opens the room gets shorter, and the screen must not jump.
     setView((v) => (Math.abs(v.w - width) > 1 ? { w: width, h: height } : height > v.h ? { w: v.w, h: height } : v));
+  }, []);
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    at.current = e.nativeEvent.contentOffset.y;
   }, []);
   const onContent = useCallback((e: LayoutChangeEvent) => {
     const height = Math.round(e.nativeEvent.layout.height);
@@ -75,7 +101,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
   const scale = fitScale(content, view.h);
   const shrunk = scale < 1;
   return (
-    <ScrollView ref={scroller} style={style} onLayout={onView} keyboardShouldPersistTaps="handled" testID={testID}>
+    <ScrollView ref={scroller} style={style} onLayout={onView} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" testID={testID}>
       {/*
         `collapsable={false}` on both: Android leaves a View without a look of its own out of the real screen. These two get
         their look only while the page is shrunk, so a page that starts or stops shrinking (an error line comes or goes under

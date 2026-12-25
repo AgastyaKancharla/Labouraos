@@ -4,11 +4,10 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, type ReactNode } from 'react';
 import {
   Alert,
   Image,
-  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -27,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
+import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { useNav, type V2Params, type V2Route } from './nav';
@@ -322,6 +322,20 @@ interface HeaderProps {
 export function Header({ title, sub, kicker, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
   const nav = useNav();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
+  if (useContext(Tight)) {
+    return (
+      <LinearGradient colors={[C.blue, C.blueDark]} style={[styles.hd, { paddingTop: 8, paddingBottom: 8 }]}>
+        <Row gap={10}>
+          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+          {title ? (
+            <Text accessibilityRole="header" numberOfLines={1} style={[styles.h1, { flex: 1, fontSize: 18, lineHeight: 28 }]}>
+              {t2(title)}
+            </Text>
+          ) : null}
+        </Row>
+      </LinearGradient>
+    );
+  }
   return (
     <View>
       <LinearGradient colors={[C.blue, C.blueDark]} style={styles.hd}>
@@ -367,16 +381,6 @@ interface ScreenProps {
   children?: ReactNode;
 }
 
-/** While the keyboard is open nothing needs to keep clear of the phone's own bar: the room goes to what is being typed. */
-function useKeyboardOpen(): boolean {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const listeners = [Keyboard.addListener('keyboardDidShow', () => setOpen(true)), Keyboard.addListener('keyboardDidHide', () => setOpen(false))];
-    return () => listeners.forEach((l) => l.remove());
-  }, []);
-  return open;
-}
-
 /**
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
@@ -385,16 +389,17 @@ export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, te
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
   const title = isValidElement<{ title?: unknown }>(header) && typeof header.props.title === 'string' ? header.props.title : '';
-  const typing = useKeyboardOpen();
+  const keyboard = useKeyboardRoom();
+  const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
-      {header}
+      <Tight.Provider value={tight}>{header}</Tight.Provider>
       <FitScroll page={`${title}|${page}`} style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
         {children}
       </FitScroll>
-      {footer ? <View style={[styles.cta, { paddingBottom: typing ? 8 : 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}
-      {tabs}
+      {footer && !tight ? <View style={[styles.cta, { paddingBottom: keyboard === 'open' ? 8 : 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}
+      {tight ? null : tabs}
       {sheet}
     </View>
   );
