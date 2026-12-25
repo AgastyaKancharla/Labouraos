@@ -624,3 +624,5 @@ OK log in j2-home
   * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
   * j5-requests-body-content / j5-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
   * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+stopped: newer steps
+exit 143
