@@ -13,7 +13,7 @@ IMG="system-images;android-34;google_apis;x86_64"
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 echo no | "$SDK/avdmanager" create avd -n p -k "$IMG" -d pixel_6 --force
 printf 'hw.ramSize=4096\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.keyboard=yes\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/p.avd/config.ini"
-nohup emulator -avd p -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -accel on > "$ROOT/emulator.log" 2>&1 &
+nohup emulator -avd p -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -accel on -feature -Vulkan > "$ROOT/emulator.log" 2>&1 &
 adb wait-for-device; for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
 echo "phone started: $(adb shell getprop ro.build.version.release)"
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done

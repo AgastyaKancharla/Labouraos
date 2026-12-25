@@ -5,7 +5,7 @@ name: Virtual phone
 
 on:
   push:
-    branches: ['test/phone-a', 'test/phone-b', 'test/phone-c']
+    branches: ['test/phone-a', 'test/phone-b', 'test/phone-c', 'test/phone-d']
 
 permissions:
   contents: write
