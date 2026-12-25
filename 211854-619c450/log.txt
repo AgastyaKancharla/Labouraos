@@ -3478,3 +3478,11 @@ OK log in b2-home
   * q6-vacancy-body-content / More people "More people": changed the page
   * q6-vacancy-body-content / Each month "Each month Each month": NOTHING CHANGED
   * q6-vacancy-body-content / Each day "Each day Each day": changed the page
+  * q6-vacancy-body-content / q6-save "Save changes Save changes": changed the page
+  * q6-vacancy-body-content / q6-edit-cancel "Do not change Do not change": changed the page
+  * q6-vacancy-body-content / q6-close-open "Close this vacancy Close this vacancy": changed the page
+  * q6-vacancy-body-content / I found someone myself "I found someone myself I found someone myself": changed the page
+  * q6-vacancy-body-content / I do not need staff any more "I do not need staff any more I do not need staff any more": changed the page
+  * q6-vacancy-body-content / Another reason "Another reason Another reason": changed the page
+  * q6-vacancy-body-content / q6-close-yes "Yes, close this vacancy Yes, close this vacancy": changed the page
+  * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
