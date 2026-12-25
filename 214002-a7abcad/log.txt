@@ -4138,3 +4138,103 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000071"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [b2-match-go|Give your answer
+      |Give your answer
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring"
+  tap ^match-.*-no-show$ "The person did not come The person did not come"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Vacancies open now
+      |1
+      |Interviews today
+      |1
+      |Staff under guarantee
+      |0
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-vNL8ZWKhGMP834PQGuud1iDY-selected|Selected
+      |Selected
+     [match-vNL8ZWKhGMP834PQGuud1iDY-not-selected|Not selected
+      |Not selected
+     [match-vNL8ZWKhGMP834PQGuud1iDY-no-show|The person did not come
+      |The person did not come
+      |If the person says they came, our team checks first.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-send$ "Send my answer Send my answer"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [match-vNL8ZWKhGMP834PQGuud1iDY-open|Fix an interview
+      |Fix an interview
+      |Ravi
+      |Not taken
+      |Cook
+      |The person did not take the interview in time. You do not pay again for this position.
+     [match-TfkEp4akAf5zCAzGsSzJtjYs-open|Fix an interview
+      |Fix an interview
+      |Your vacancies
+     [b5-vac-013165ce-c4eb-4bc3-8778-55f65dc11325|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 1 interview · 0 sel
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |1 interview · 0 selected · 0 joined
+      |See this vacancy
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
