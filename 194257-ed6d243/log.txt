@@ -47,3 +47,5 @@ FAILED a number that is not one: the phone does not show its screen: device emul
 FAILED job seeker: wrong code, old code, new code, send again, PIN: the phone does not show its screen: device emulator-5554 not online
 
 ### business: wrong code, old code, new code, send again, PIN
+stopped: newer steps
+exit 143
