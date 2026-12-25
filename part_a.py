@@ -1,3 +1,3 @@
 from journey import *
 warm()
-run('business_shop')
+run('seeker_pays')

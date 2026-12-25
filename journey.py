@@ -48,7 +48,8 @@ def business_agreement():
         n = find(RX('^(Continue|Next)'), must=False, wait=2)
         if n: press(n); page(f'agree-{i}')
     look(); [press(x) for x in dump() if x.id.startswith('agree-tick')]; swipe(); [press(x) for x in dump() if x.id.startswith('agree-tick') and not x.checked]
-    if find('agree-name', must=False, wait=1): type_('agree-name', 'Meena Rao')
+    n = find('agree-name', must=False, wait=1)
+    if n and not n.text.strip(): type_('agree-name', 'Meena Rao')
     page('agree-ready'); tap('agree-sign'); page('agree-after-sign')
 def business_pays(plan='single'):
     business_fixes(); tap(RX(r'^\d+:\d\d (AM|PM)$')); page('b5-time'); tap(RX(f'-plan-{plan}$')); shot('b5-plan'); tap(RX('-start$')); time.sleep(3); page('b5-pay')
@@ -60,9 +61,12 @@ def seeker_accepts():
     js(); page('j2-interview-waits'); tap('j2-match-go'); page('j5-match'); tap(RX('^match-.*-time-')); page('j5-picked')
 def seeker_id():
     js(); tap('j2-match-go'); tap(RX('^match-.*-id$')); page('id-start'); n = find('reg-resume-continue', must=False, wait=2); n and press(n); page('id-page')
+    if find('reg-selfie-camera-take', must=False, wait=2) or find('reg-selfie-camera-allow', must=False, wait=1): photo('reg-selfie-camera'); time.sleep(3); page('id-after-selfie')
     office('idok', phone=J)
 def seeker_pays():
-    js(); tap('j2-match-go'); page('j5-to-pay'); tap(RX('^match-.*-pay$')); page('p1'); tap('p1-go'); page('p1-go'); n = find('reg-resume-continue', must=False, wait=2); n and press(n); page('pay-terms')
+    js(); tap('j2-match-go'); page('j5-to-pay'); tap(RX('^match-.*-pay$')); page('p1'); tap('p1-go'); page('p1-go'); n = find('reg-resume-continue', must=False, wait=2); n and press(n)
+    if find('reg-selfie-camera-allow', must=False, wait=3) or find('reg-selfie-camera-take', must=False, wait=1): photo('reg-selfie-camera'); time.sleep(3)
+    page('pay-terms')
     tap('reg-pay-agree'); page('pay-qr'); tap('reg-pay-paid'); page('pay-paid-said'); type_('reg-paid-utr', '431212008878'); tap('reg-paid-utr-send'); page('pay-utr-sent')
     r = office('money', phone=J); assert r.get('done'), r
     js(); page('j2-fixed'); goto('Interviews'); page('j5-fixed')
