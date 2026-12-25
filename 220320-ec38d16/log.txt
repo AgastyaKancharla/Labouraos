@@ -1090,3 +1090,9 @@ OK log in b2-home
   * payout-form / UPI ID "UPI ID UPI ID": changed the page
   * payout-form / Bank account "Bank account Bank account": changed the page
   * payout-form / payout-send "Send a code to save Send a code to save": changed the page
+  * payout-form / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
+  * b7-account-body-content / b7-account-alerts "Alerts Alerts": went to x1-alerts-live-body-content
+  * b7-account-body-content / b7-account-language "Language, English Language": went to com.android.systemui
+  * com.android.systemui / English "English English": went to b7-account-body-content
+  * b7-account-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
