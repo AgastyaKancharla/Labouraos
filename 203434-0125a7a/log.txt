@@ -513,3 +513,7 @@ OK job seeker sign-up
   * j8-me-body-content / j8-checks "My photo and ID check, What is done and what is left My phot": went to reg-resume
   * j8-me-body-content / j8-payments "My payments, What you paid, and your receipts My payments Wh": went to q1-payment-live-body-content
   * q1-payment-live-body-content / q1-fee "See my fee See my fee": went to p1-pay-live-body-content
+  * p1-pay-live-body-content / p1-go "Go to the payment Go to the payment": went to reg-resume
+  * p1-pay-live-body-content / p1-help "Help Help": went to x2-help-live-body-content
+  * q1-payment-live-body-content / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
+  * j8-me-body-content / j8-alerts "Alerts, Messages from Laboura Alerts Messages from Laboura": went to x1-alerts-live-body-content
