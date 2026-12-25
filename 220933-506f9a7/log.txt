@@ -3086,3 +3086,52 @@ Real jobs nearby.
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
   tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-b1a09b68-d827-4ef4-8d51-a1439729b61a|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2841 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2841 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 28 seconds (off)
+      |Send again in 28 seconds
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+     [q1-paid-b1a09b68-d827-4ef4-8d51-a1439729b61a|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2841 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2841 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|000000
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save
+      |Save
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  office code {'phone': ''} -> {'code': '512763'}
+  type payout-code "512763"
+  !! TYPED WRONG: the box payout-code holds "000000"
+  tap payout-save "Save Save"
