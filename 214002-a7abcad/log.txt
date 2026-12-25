@@ -710,3 +710,116 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000041"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Referral partner
+      |Suma
+      |Your code RF-00002
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+      |Refer someone
+      r2-reward|You earn ₹200 when a person you referred joins a job.
+     [r2-refer|Share your code
+      |Share your code
+      |Your money
+     [r2-payouts|Payouts and your people, What Laboura paid you and what is coming
+      |Payouts and your people
+      |What Laboura paid you and what is coming
+     [r2-ready|Before you can be paid, 0 of 4 checks done
+      |Before you can be paid
+      |0 of 4 checks done
+     [r2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Referral partner
+      |Suma
+      |Your code RF-00002
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+      |Refer someone
+      r2-reward|You earn ₹200 when a person you referred joins a job.
+     [r2-refer|Share your code
+      |Share your code
+      |Your money
+     [r2-payouts|Payouts and your people, What Laboura paid you and what is coming
+      |Payouts and your people
+      |What Laboura paid you and what is coming
+     [r2-ready|Before you can be paid, 0 of 4 checks done
+      |Before you can be paid
+      |0 of 4 checks done
+     [r2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap Me "Me Me"
+  tap ^Delete my account "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      x3-open-request|Your request to delete your account is already being handled. You can still take it back: tap Keep my account.
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-take-back|Keep my account
+      |Keep my account
+     [x3-keep|Go back
+      |Go back
+  tap x3-take-back "Keep my account Keep my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      x3-kept-account|Your account stays. Nothing was deleted.
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-continue|Continue to delete
+      |Continue to delete
+     [x3-keep|Go back
+      |Go back
+OK partner takes it back
+fees {"count":1}
+OFFICE READY
+21:44:18 POST /customer-api/v1/auth/step-up/pin 400 86ms
+exit 0
