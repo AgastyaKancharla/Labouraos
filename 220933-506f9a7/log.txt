@@ -3267,3 +3267,7 @@ OK log in j2-home
   * q3-live-body-content / q3-send "Tell Laboura Tell Laboura": changed the page
   * j6-interview-body-content / j6-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
   * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / match-2bf88ced-b8a5-4106-a59c-418f388d2794-issue "I have a problem I have a problem": went to q3-live-body-content
+  * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / j3-job-2bf88ced-b8a5-4106-a59c-418f388d2794 "Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km": went to j4-job-live-body-content
+  * j4-job-live-body-content / j4-next "See the next step See the next step": went to match-2bf88ced-b8a5-4106-a59c-418f388d2794
+  * match-2bf88ced-b8a5-4106-a59c-418f388d2794 / Jobs "Jobs Jobs": went to j3-jobs-live-body
