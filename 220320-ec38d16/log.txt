@@ -1061,3 +1061,13 @@ OK log in b2-home
   * b8-setup-body-content / shop-by-link "Paste a Google Maps link instead Paste a Google Maps link in": changed the page
   * b8-setup-body-content / shop-no-place "My shop is not on Google Maps My shop is not on Google Maps": changed the page
   * b3-people-live-body-content / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / Housekeeping "Housekeeping Housekeeping": changed the page
+  * b8-setup-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * b8-setup-body-content / More people "More people": changed the page
+  * b8-setup-body-content / Each month "Each month Each month": NOTHING CHANGED
+  * b8-setup-body-content / Each day "Each day Each day": changed the page
+  * b8-setup-body-content / b8-save "Save this vacancy Save this vacancy": changed the page
+  * b3-people-live-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
