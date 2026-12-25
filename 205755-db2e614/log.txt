@@ -1,0 +1,50 @@
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51846756115
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:54 app-2bbed07addaf02a027bedeb56a464b057ba08199.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:16 app-6f95e1b8d3030b386c3852a10d4a7842b13f61cf.apk
+-rw-r--r-- 1 runner runner 47518284 Dec 25 20:32 app-75dfddd7575e8aae860d4c9303d91d9a3a3211b9.apk
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:05 app-b610f4423d6389e5f982ff8a91a88bb3ba4da2dc.apk
+-rw-r--r-- 1 runner runner 47522380 Dec 25 20:58 app-d4c08702bb6c37fba87c51fba67ecc90843517fa.apk
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+adb: failed to install app-d4c08702bb6c37fba87c51fba67ecc90843517fa.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
+
+Success
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### business shop
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
