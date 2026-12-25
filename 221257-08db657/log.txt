@@ -84,3 +84,67 @@ Real jobs nearby.
   keyboard top 770, box s2-code at [71, 723, 649, 769]
   type s2-code "110310"
   tap s2-code-check "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-pin-continue|Continue (off)
+      |Continue
+      s2-change|Use another number
+  tap s2-pin-continue "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+      |Type the PIN again
+      |Type the same 4 digits once more.
+      |+91 90000 00011 ಗೆ
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
