@@ -55,4 +55,9 @@ export const PAY_LINES: readonly Line[] = [
   ['The money Laboura sends you for your referrals is under Payouts.', 'आपके रेफरल के लिए Laboura जो पैसा भेजता है, वह "कमाई" में है।', 'ನಿಮ್ಮ ರೆಫರಲ್‌ಗಳಿಗೆ Laboura ಕಳುಹಿಸುವ ಹಣ "ಗಳಿಕೆ"ಯಲ್ಲಿದೆ.'],
   ['Open Payouts', 'कमाई खोलें', 'ಗಳಿಕೆ ತೆರೆಯಿರಿ'],
   ['Only the owner of the business can see its payments.', 'बिज़नेस के पेमेंट सिर्फ उसके मालिक देख सकते हैं।', 'ಬಿಸಿನೆಸ್ ಪಾವತಿಗಳನ್ನು ಅದರ ಮಾಲೀಕರು ಮಾತ್ರ ನೋಡಬಹುದು.'],
+  ['Interview fee, for up to 3 interviews', '3 इंटरव्यू तक की इंटरव्यू फीस', '3 ಇಂಟರ್ವ್ಯೂಗಳವರೆಗಿನ ಇಂಟರ್ವ್ಯೂ ಶುಲ್ಕ'],
+  ['Included in the fee', 'फीस में शामिल है', 'ಶುಲ್ಕದಲ್ಲಿ ಸೇರಿದೆ'],
+  ['Cash', 'नकद', 'ನಗದು'],
+  ['Card', 'कार्ड', 'ಕಾರ್ಡ್'],
+  ['Bank transfer', 'बैंक ट्रांसफर', 'ಬ್ಯಾಂಕ್ ವರ್ಗಾವಣೆ'],
 ];
