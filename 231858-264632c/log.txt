@@ -87,3 +87,14 @@ after the day [('160001', 392), ('Sat 26 Dec 2026 Sa', 549), ('Sun 27 Dec 2026 S
  swipe 3 839.5 [('Cook, Open, VC-000', 392)]
  swipe 4 840.6 [('Cook, Open, VC-000', 392)]
  swipe 5 841.8 [('Cook, Open, VC-000', 392)]
+ swipe 6 843.0 [('Cook, Open, VC-000', 392)]
+  SEND None
+ top [('Selected Selected', 754), ('Not selected Not s', 754), ('The person did not', 882)]
+ROUND 2
+  tap ^match-.*-selected$ "Selected Selected"
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26 Dec 2026"
+after the day [('160001', 392), ('Sat 26 Dec 2026 Sa', 549), ('Sun 27 Dec 2026 Su', 649), ('Mon 28 Dec 2026 Mo', 749), ('Tue 29 Dec 2026 Tu', 849)]
+ swipe 0 866.7 [('Thu 31 Dec 2026', 392), ('Fri 1 Jan 2027 Fri', 421), ('Sat 2 Jan 2027 Sat', 421), ('Sun 3 Jan 2027 Sun', 521), ('Mon 4 Jan 2027 Mon', 621), ('Send my answer Sen', 725)]
+ swipe 1 867.8 [('Cook, Open, VC-000', 643)]
+ swipe 2 868.9 [('Cook, Open, VC-000', 392)]
