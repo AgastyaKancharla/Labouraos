@@ -1651,3 +1651,52 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  keyboard top 770, box pay-utr-input at [139, 544, 581, 590]
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+     [b5-vac-11342ece-e958-4052-ae18-ffff7291dcdc|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No interview yet, S
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No interview yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000021'} -> {'done': [{'id': '39fd77e9-61f1-4112-a2c5-c920919e0fe3', 'amount': 58882}]}
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+     [b5-vac-11342ece-e958-4052-ae18-ffff7291dcdc|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No interview yet, S
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No interview yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business pays
+
+### seeker accepts
