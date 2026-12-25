@@ -1421,3 +1421,28 @@ Real jobs nearby.
       |Carpenter
      [b1-next|Continue
       |Continue
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+     [|More: Cook
+     [b1-next|Continue
+      |Continue
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  type b1-staff-min-0 "15000"
+  type b1-staff-max-0 "18000"
