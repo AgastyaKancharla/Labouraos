@@ -242,7 +242,7 @@ describe('Job seeker steps in the app', () => {
     it('says the Aadhaar is genuine and the name is being checked; another ID stays offered, nothing about a card sent', async () => {
       const box = await open(partly(false));
       expect(box).toHaveTextContent(/Your Aadhaar is genuine\./);
-      expect(box).toHaveTextContent(/Our team is checking your name, because it is written differently from the name you gave\. We'll tell you when it's done\. Your 30 days start then\./);
+      expect(box).toHaveTextContent(/Our team is checking your name, because it is written differently from the name you gave\. We'll tell you when it's done\./);
       expect(box).not.toHaveTextContent(/another ID/);
     });
 

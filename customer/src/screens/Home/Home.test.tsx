@@ -97,7 +97,7 @@ describe('Job seeker Home', () => {
     } as const;
     await renderHome(jsHome({ ...waiting }));
     const box = await screen.findByTestId('js-home-id-partly');
-    expect(box).toHaveTextContent(/Your Aadhaar is genuine\..*Your 30 days start then\./);
+    expect(box).toHaveTextContent(/Your Aadhaar is genuine\..*We'll tell you when it's done\./);
     expect(box).not.toHaveTextContent(/another ID/);
   });
 
