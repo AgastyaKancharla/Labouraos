@@ -31,3 +31,35 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  keyboard top 770, box s2-phone at [141, 443, 649, 489]
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [b2-match-go|Give your answer
+      |Give your answer
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+ROUND 0
+  tap ^match-.*-selected$ "Selected Selected"
