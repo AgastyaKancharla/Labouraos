@@ -1124,3 +1124,33 @@ Real jobs nearby.
   tap Restaurant "Restaurant Restaurant"
   tap 1-5 people "1-5 people 1-5 people"
   tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [|Malleshwaram · 560003
+      |Malleshwaram · 560003
+     [|Marathahalli · 560037
+      |Marathahalli · 560037
+     [|Nagarbhavi · 560072
+      |Nagarbhavi · 560072
+     [|Peenya · 560058
+      |Peenya · 560058
+     [|Rajajinagar · 560010
+      |Rajajinagar · 560010
+     [|RT Nagar · 560032
+      |RT Nagar · 560032
+     [|Sarjapur Road · 560035
+      |Sarjapur Road · 560035
+      |Type a few letters to see more areas.
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|Street
+      |Landmark (optional)
+     [b1-next|Continue
+      |Continue
