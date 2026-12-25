@@ -123,3 +123,27 @@ Real jobs nearby.
   tap s2-code-check "Continue Continue"
   ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
   office oldcodes {} -> {'old': 1}
+  type s2-code "726427"
+  tap s2-code-check "Continue Continue"
+  ERROR ON SCREEN: Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00031. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+      |Wrong code. Look at the newest WhatsApp message from Laboura and type it again.
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 20 seconds (off)
+      |Send again in 20 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
