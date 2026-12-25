@@ -49,8 +49,14 @@ export function FitScroll({ style, contentStyle, grow, testID, children }: FitSc
   const shrunk = scale < 1;
   return (
     <ScrollView style={style} onLayout={onView} keyboardShouldPersistTaps="handled" testID={testID}>
-      <View style={shrunk ? { height: Math.floor(content * scale), overflow: 'hidden' } : null}>
+      {/*
+        `collapsable={false}` on both: Android leaves a View without a look of its own out of the real screen. These two get
+        their look only while the page is shrunk, so a page that starts or stops shrinking (an error line comes or goes under
+        a box) would move every box to a new parent, and the box being typed in would lose the keyboard after one letter.
+      */}
+      <View collapsable={false} style={shrunk ? { height: Math.floor(content * scale), overflow: 'hidden' } : null}>
         <View
+          collapsable={false}
           onLayout={onContent}
           testID={testID ? `${testID}-content` : undefined}
           style={[

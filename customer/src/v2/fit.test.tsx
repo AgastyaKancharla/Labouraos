@@ -75,6 +75,17 @@ describe('FitScroll', () => {
     expect(shrinkOf('fit')).toBe(1);
   });
 
+  it('stays one real screen part on Android, shrunk or not: a box being typed in never loses the keyboard', async () => {
+    await render(
+      <FitScroll testID="fit">
+        <Text>A form with an error line</Text>
+      </FitScroll>,
+    );
+    const inner = screen.getByTestId('fit-content');
+    expect(inner.props.collapsable).toBe(false);
+    expect(inner.parent?.props.collapsable).toBe(false);
+  });
+
   it('with grow, the content is at least as tall as the phone', async () => {
     await render(
       <FitScroll testID="fit" grow>

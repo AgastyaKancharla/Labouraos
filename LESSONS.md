@@ -717,3 +717,8 @@ Format:
 **Symptom:** Found while walking the connected screens: the receipt is the one old-app screen the remade app opens, and the old Privacy, Messages, Settings and Home could also be reached from it (a link page's "back to the app" went to the old Home).
 **Cause:** Every old screen sits under `customer/app/(app)/_layout.tsx`, which also draws `PushBridge` (it explains and asks for notification permission). The remade app has no phone notifications.
 **Fix:** In the connected build that layout opens only `/receipt`, with no `PushBridge`; every other old address goes to the start, and so does `app/sheet-done.tsx`. `customer/src/v2/live/oldScreens.test.tsx` covers it.
+
+## Customer app: the keyboard closed after one letter (26 Dec 2026)
+**Symptom:** On a real Android screen only: after a wrong code, the first digit typed again was kept and the rest was lost, because the box lost the keyboard. No jest test could show it. The virtual phone run found it.
+**Cause:** `FitScroll` (`customer/src/v2/fit.tsx`) wraps every page in two Views that get a style only while the page is shrunk to fit. Android leaves a View without a look of its own out of the native tree ("view flattening"), so when an error line came or went and the page started or stopped shrinking, every box below moved to a new native parent and lost its focus.
+**Fix:** `collapsable={false}` on both Views, so the native tree never changes. Watch out for the same in any wrapper around an `Input` whose style turns on and off.
