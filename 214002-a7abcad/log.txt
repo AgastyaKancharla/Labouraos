@@ -4238,3 +4238,5 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
