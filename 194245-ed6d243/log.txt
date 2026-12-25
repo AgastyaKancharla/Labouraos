@@ -53,3 +53,5 @@ Traceback (most recent call last):
 RuntimeError: the phone does not show its screen: device emulator-5554 not online
 OFFICE READY
 - waiting for device -
+stopped: newer steps
+exit 143
