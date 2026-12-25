@@ -86,6 +86,7 @@ export function useSuitablePeople(profileId: string, vacancyId: string, on: bool
 }
 
 interface MorePages {
+  data?: { pages: readonly unknown[] };
   hasNextPage: boolean;
   isFetching: boolean;
   isFetchingNextPage: boolean;
@@ -98,9 +99,11 @@ interface MorePages {
 export function useKeepLooking(list: MorePages, wanted: boolean): boolean {
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = list;
   const looking = wanted && hasNextPage && !isFetchNextPageError;
+  // Counted too: a page that comes back at once never shows as "fetching" here, and the next one must still be asked for.
+  const loaded = list.data?.pages.length ?? 0;
   useEffect(() => {
     if (looking && !isFetching) void fetchNextPage();
-  }, [looking, isFetching, fetchNextPage]);
+  }, [looking, isFetching, loaded, fetchNextPage]);
   return looking || (wanted && isFetching);
 }
 
