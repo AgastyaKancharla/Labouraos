@@ -3453,3 +3453,9 @@ OK log in b2-home
   * b5-hiring-body-content / match-0b5xIRiLajwFV05sakAFgexp-not-selected "Not selected Not selected": changed the page
   * b5-hiring-body-content / match-0b5xIRiLajwFV05sakAFgexp-no-show "The person did not come The person did not come": changed the page
   * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b5-hiring-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / b7-account-details "Edit my details, Your business, Address and Bills Edit my de": went to j2f-edit-body-content
+  * j2f-ask / Change: Name on the board "Change: Name on the board Change: Name on the board": changed the page
+  * j2f-ask / Change: Registered name "Change: Registered name Change: Registered name": changed the page
+  * j2f-ask / Change: Owner's name "Change: Owner's name Change: Owner's name": changed the page
