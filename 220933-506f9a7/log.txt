@@ -436,3 +436,8 @@ Real jobs nearby.
       |• रजिस्टर करना, नौकरियां देखना and "रुचि है" दबाना मुफ्त है। आप ₹499 एक बार देते हैं, and सिर्फ तब जब एक असली 
      [j1-next|Enter Laboura
       |Enter Laboura
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. प्रोफाइल दिखाना: मैं सहमत हूं कि Laboura मेरा काम का अनुभव and जांच
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID की जांच (आधार या दूसरी ID): मैं सहमत हूं कि Laboura मेरी ID जांच
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
