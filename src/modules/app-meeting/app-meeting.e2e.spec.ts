@@ -16,7 +16,8 @@ const API = '/customer-api/v1';
 const LISTS = 'app_jobs_and_people';
 const MEETINGS = 'app_interviews';
 const PAYMENTS = 'app_upi_payment';
-const SWITCHES = [LISTS, MEETINGS, PAYMENTS, 'app_job_seekers_free'];
+const CHECK = 'app_business_check';
+const SWITCHES = [LISTS, MEETINGS, PAYMENTS, CHECK, 'app_job_seekers_free'];
 const HOUR = 3_600_000;
 
 /**
@@ -61,7 +62,6 @@ describe('Laboura app: paid interviews (API and database)', () => {
 
   const get = (who: keyof typeof people, path: string) => http().get(`${API}${path}`).set('Authorization', people[who].bearer);
   const post = (who: keyof typeof people, path: string) => http().post(`${API}${path}`).set('Authorization', people[who].bearer);
-  const del = (who: keyof typeof people, path: string) => http().delete(`${API}${path}`).set('Authorization', people[who].bearer);
   const jobsPath = () => `/me/profiles/${people.seeker.profile}/suitable-jobs`;
   const peoplePath = () => `/me/profiles/${people.owner.profile}/vacancies/${vacancyId}/suitable-people`;
 
@@ -102,7 +102,7 @@ describe('Laboura app: paid interviews (API and database)', () => {
       });
     }
     const business = await prisma.business.create({
-      data: { code: `BZ-MT${stamp}`, name: shopName, phone: phone(2), ownerName: 'Owner', accountAgentId: agentId, verificationStatus: 'verified', locality: 'Jayanagar', address: '1 Test Street' },
+      data: { code: `BZ-MT${stamp}`, name: shopName, phone: phone(2), ownerName: 'Owner', accountAgentId: agentId, verificationStatus: 'lead', locality: 'Jayanagar', address: '1 Test Street' },
     });
     businessId = business.id;
     vacancyId = (await prisma.vacancy.create({
@@ -209,7 +209,12 @@ describe('Laboura app: paid interviews (API and database)', () => {
         signedName: 'Owner', signedPhone: phone(2), signedAt: new Date(), documentStoragePath: `test/${stamp}.pdf`,
       },
     });
-    const { plans } = (await get('owner', `${pairPath(ref)}/plans`).expect(200)).body;
+    // Looking and Interested never waited for the business check; paying does, and only while the CEO wants that check.
+    expect((await get('owner', `${pairPath(ref)}/plans`).expect(200)).body.check).toBe('needed');
+    expect((await post('owner', `${pairPath(ref)}/meeting`).send({ plan: 'single', times: [noon(3)] }).expect(409)).body.code).toBe('CHECK_FIRST');
+    await setSwitch(CHECK, 'off');
+    const { plans, check } = (await get('owner', `${pairPath(ref)}/plans`).expect(200)).body;
+    expect(check).toBe('done');
     expect(plans).toEqual([
       expect.objectContaining({ plan: 'single', feePaise: 49900, gstPaise: 8982, totalPaise: 58882, people: 1, freeRebookings: 1, replacement: null }),
       expect.objectContaining({ plan: 'full', feePaise: 270000, gstPaise: 48600, totalPaise: 318600, people: 3, freeRebookings: 1 }),
@@ -245,6 +250,21 @@ describe('Laboura app: paid interviews (API and database)', () => {
     const [time] = (await mine('seeker')).meeting.timesOffered;
     expect((await post('seeker', `${meetingPath('seeker', meetingId)}/accept`).send({ time }).expect(200)).body).toEqual({ booked: false });
     expect((await mine('seeker')).meeting.state).toBe('accepted');
+    // Another ID waits for our team: his hours stop, the business reads nothing about it, and nothing expires.
+    const asked = await prisma.appMeeting.findUniqueOrThrow({ where: { id: meetingId } });
+    const hour = (n: number) => new Date(Date.now() + n * HOUR);
+    await prisma.appMeeting.update({ where: { id: meetingId }, data: { seekerAskedAt: hour(-26), seekerPayBy: hour(-2) } });
+    const card = await prisma.identityVerification.create({ data: { jobSeekerId: seekerId, method: 'pan', vendor: 'team_lead_check', status: 'pending', createdAt: hour(-6) } });
+    await app.get(AppMeetingService).sweep();
+    expect((await mine('seeker')).meeting).toMatchObject({ state: 'accepted', payBy: null, needs: { idCheck: true, idWithTeam: true } });
+    expect(JSON.stringify(await mine('owner'))).not.toMatch(/idWithTeam|idCheck|checked|verified/i);
+    // Approved now: the four hours that were left when he sent it are his again.
+    await prisma.identityVerification.update({ where: { id: card.id }, data: { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: new Date() } });
+    const back = new Date((await mine('seeker')).meeting.payBy).getTime() - Date.now();
+    expect(back).toBeGreaterThan(3.9 * HOUR);
+    expect(back).toBeLessThan(4.1 * HOUR);
+    await prisma.identityVerification.delete({ where: { id: card.id } });
+    await prisma.appMeeting.update({ where: { id: meetingId }, data: { seekerAskedAt: asked.seekerAskedAt, seekerPayBy: asked.seekerPayBy } });
     // Paid, ID not checked: not fixed yet.
     await prisma.jobSeeker.update({ where: { id: seekerId }, data: { status: 'paid_waiting_id', paymentReceivedAt: new Date() } });
     await app.get(AppMeetingService).sweep();

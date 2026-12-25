@@ -7,7 +7,7 @@ import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.cloc
 import { CustomerScopeService, type ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError, type CustomerErrorCode } from '../../common/customer-auth/customer-auth.errors';
 import { appPaymentsOn, assertAppPaymentsOn } from '../../common/customer-auth/app-payment';
-import { appInterviewsOn, jobSeekersFree } from '../../common/customer-auth/app-interviews';
+import { appInterviewsOn, businessCheckNeeded, jobSeekersFree } from '../../common/customer-auth/app-interviews';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -16,7 +16,7 @@ import { PaymentSucceededHooks } from '../payment/payment-succeeded-hooks';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { businessCandidateAccess } from '../business/business-candidate-access';
 import { idPassedAt } from '../job-seeker/guarantee-start';
-import { MatchingService, monthlyAmount } from '../vacancy/matching.service';
+import { MatchingService, monthlyAmount, NOT_CHECKED_YET_STATUSES } from '../vacancy/matching.service';
 import { InterviewService, NOT_SELECTED_REASONS } from '../vacancy/interview.service';
 import { rescheduleSlot } from '../vacancy/interview-change';
 import { RESULT_SOURCE_OWNER_APP } from '../vacancy/interview-result-source';
@@ -110,6 +110,8 @@ export class AppMeetingService {
     const now = this.clock.now();
     const free = await jobSeekersFree(this.switches);
     const idPassed = profile.kind === 'job_seeker' ? Boolean(await idPassedAt(this.prisma, profile.jobSeekerId!)) : false;
+    const times = new Map<string, { stopped: boolean; until: Date | null }>();
+    for (const m of latest.values()) if (m.status === 'waiting_seeker') times.set(m.id, await this.seekerTime(m));
 
     return {
       matches: rows.map((row) => {
@@ -132,14 +134,15 @@ export class AppMeetingService {
             state: this.stateFor(profile.kind as 'business' | 'job_seeker', m, interview, now),
             timesOffered: m.timesOffered.filter((t) => t.getTime() > now.getTime() + FIX_AHEAD_MS),
             timeChosen: m.timeChosen,
-            payBy: m.status === 'waiting_seeker' ? m.seekerPayBy : null,
+            // Null while the hours are stopped (our team is looking at his ID): the business never reads that anything is "checked".
+            payBy: times.has(m.id) && !times.get(m.id)!.stopped ? times.get(m.id)!.until : null,
             startsAt: interview?.slotStartsAt ?? null,
             endsAt: interview?.slotEndsAt ?? null,
             myAnswer: isBusiness ? m.businessAnswer : m.seekerAnswer,
             ...(isBusiness && profile.role === 'owner' && !profile.branchId
               ? { plan: m.position.plan, totalPaise: m.position.feePaise + m.position.gstPaise, paid: m.position.paidAt !== null }
               : {}),
-            ...(isBusiness ? {} : { needs: { payment: !free && row.jobSeeker.paymentReceivedAt === null, idCheck: !idPassed } }),
+            ...(isBusiness ? {} : { needs: { payment: !free && row.jobSeeker.paymentReceivedAt === null, idCheck: !idPassed, idWithTeam: times.get(m.id)?.stopped ?? false } }),
           },
         };
       }),
@@ -192,6 +195,7 @@ export class AppMeetingService {
       covered: covered ? { plan: covered.plan, peopleLeft: covered.peopleAllowed - covered.peopleUsed } : null,
       plans,
       agreementSigned: Boolean(await this.agreement(vacancy.businessId)),
+      check: await this.checkOf(vacancy, now),
       paymentsOn: await appPaymentsOn(this.switches),
       seekerHours: policy.appSeekerPayHours,
       times: { max: MAX_TIMES, notBefore: new Date(now.getTime() + policy.appSeekerPayHours * HOUR_MS), from: policy.walkInStart, to: policy.walkInEnd },
@@ -206,17 +210,18 @@ export class AppMeetingService {
     await this.assertNotDeleting(accountId);
     await this.settle({ businessId: vacancy.businessId });
     const now = this.clock.now();
-    const policy = await this.pricing.current();
-    const times = this.readTimes(body?.times, policy, now);
-
+    // Already picked: the same meeting and payment, whatever is sent (the app opens the payment again this way).
     const running = await this.prisma.appMeeting.findFirst({ where: { matchInterestId: pair.id, status: { in: LIVE_MEETING } }, include: { position: true } });
     if (running) return this.answerFor(running, running.position);
-    if (vacancy.status !== 'open') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NO_LONGER_SUITABLE, 'This vacancy is not open any more.');
+    const policy = await this.pricing.current();
+    const times = this.readTimes(body?.times, policy, now);
+    if (!['open', 'pending_tl_check'].includes(vacancy.status)) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NO_LONGER_SUITABLE, 'This vacancy is not open any more.');
     if (vacancy.replacementForPlacementId) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This is a replacement. Laboura fixes this interview with you, and you do not pay for it.');
-    if (!businessCandidateAccess({ ...vacancy.business, firstHireRequired: false }, now).allowed) {
-      throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'Laboura must approve your business first.');
-    }
     if (!(await this.agreement(vacancy.businessId))) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.AGREEMENT_NEEDED, 'Sign the agreement first. Then you can fix interviews.');
+    const check = await this.checkOf(vacancy, now);
+    if (check === 'blocked') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This cannot be done now. Talk to Laboura in Help.');
+    // Before the payment, never after it: nobody pays and then waits for us.
+    if (check === 'needed') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.CHECK_FIRST, 'One short check of your business comes first. Nothing is paid before it.');
     await this.assertSeekerFree(vacancy.id, pair.jobSeekerId, policy.appSeekerInterviews);
     const openings = (await this.matching.openingsLeft([{ id: vacancy.id, headcount: vacancy.headcount }])).get(vacancy.id) ?? 0;
 
@@ -359,8 +364,10 @@ export class AppMeetingService {
     const at = typeof body?.time === 'string' ? new Date(body.time) : null;
     if (!at || !Number.isFinite(at.getTime()) || !meeting.timesOffered.some((t) => t.getTime() === at.getTime())) throw invalid('Pick one of the times', 'time');
     if (at.getTime() <= now.getTime() + FIX_AHEAD_MS) throw invalid('This time is too close now. Pick another one.', 'time');
+    const time = await this.seekerTime(meeting);
+    if (!time.stopped && time.until !== null && now.getTime() >= time.until.getTime()) throw changed();
     const saved = await this.prisma.appMeeting.updateMany({
-      where: { id: meeting.id, status: 'waiting_seeker', seekerPayBy: { gt: now } },
+      where: { id: meeting.id, status: 'waiting_seeker' },
       data: { timeChosen: at, seekerAcceptedAt: meeting.seekerAcceptedAt ?? now },
     });
     if (saved.count !== 1) throw changed();
@@ -499,9 +506,10 @@ export class AppMeetingService {
     if (await this.fixIfReady(meeting.id)) return true;
     const now = this.clock.now();
     const timeLeft = meeting.timesOffered.some((t) => t.getTime() > now.getTime() + FIX_AHEAD_MS);
-    if (meeting.seekerPayBy && now.getTime() < meeting.seekerPayBy.getTime() && timeLeft) return false;
+    const time = await this.seekerTime(meeting);
+    if ((time.stopped || (time.until !== null && now.getTime() < time.until.getTime())) && timeLeft) return false;
     // He did his part in time and only our check of the money or the ID is left: he keeps the place.
-    const didHisPart = meeting.seekerAcceptedAt !== null && (await this.paidOrPaying(meeting.jobSeekerId));
+    const didHisPart = time.stopped || (meeting.seekerAcceptedAt !== null && (await this.paidOrPaying(meeting.jobSeekerId)));
     if (didHisPart) {
       if (meeting.timeChosen && meeting.timeChosen.getTime() > now.getTime() + FIX_AHEAD_MS) return false;
       const saved = await this.prisma.appMeeting.updateMany({ where: { id: meeting.id, status: 'waiting_seeker' }, data: { status: 'needs_times' } });
@@ -511,6 +519,25 @@ export class AppMeetingService {
     const saved = await this.prisma.appMeeting.updateMany({ where: { id: meeting.id, status: 'waiting_seeker' }, data: { status: 'not_taken' } });
     if (saved.count === 1) await this.tellBusiness(meeting, 'meeting_not_taken');
     return saved.count === 1;
+  }
+
+  /**
+   * His hours stop while our team looks at a photo of another ID (PAN, driving licence, voter ID): he cannot pay before that,
+   * and it is our time, not his. What was left when he sent it is given back once the ID passes.
+   */
+  private async seekerTime(meeting: Pick<AppMeeting, 'jobSeekerId' | 'seekerAskedAt' | 'seekerPayBy'>): Promise<{ stopped: boolean; until: Date | null }> {
+    const until = meeting.seekerPayBy;
+    if (!until || !meeting.seekerAskedAt) return { stopped: false, until };
+    const passed = await idPassedAt(this.prisma, meeting.jobSeekerId);
+    const last = await this.prisma.identityVerification.findFirst({
+      where: { jobSeekerId: meeting.jobSeekerId, status: { in: ['pending', 'verified'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true, createdAt: true, verifiedAt: true },
+    });
+    if (!passed) return { stopped: last?.status === 'pending', until };
+    if (!last?.verifiedAt || last.verifiedAt.getTime() <= meeting.seekerAskedAt.getTime()) return { stopped: false, until };
+    const from = Math.max(meeting.seekerAskedAt.getTime(), last.createdAt.getTime());
+    return { stopped: false, until: new Date(Math.max(until.getTime(), last.verifiedAt.getTime() + Math.max(0, until.getTime() - from))) };
   }
 
   /** Paid, or gave the UPI reference and Finance has not matched it yet. */
@@ -649,6 +676,16 @@ export class AppMeetingService {
     });
     if (times.some((t) => t.getTime() < earliest)) throw invalid(`Pick times at least ${policy.appSeekerPayHours} hours from now, so the person can confirm`, 'times');
     return [...new Set(times.map((t) => t.getTime()))].sort((a, b) => a - b).map((t) => new Date(t));
+  }
+
+  /** done: may pay for an interview; needed: the business (or this unusual vacancy) is checked first; blocked: suspended, paused or turned down. */
+  private async checkOf(vacancy: VacancyRow, now: Date): Promise<'done' | 'needed' | 'blocked'> {
+    const free = { ...vacancy.business, firstHireRequired: false };
+    if (businessCandidateAccess(free, now).allowed) return vacancy.status === 'pending_tl_check' && (await businessCheckNeeded(this.switches)) ? 'needed' : 'done';
+    const onlyNotChecked = NOT_CHECKED_YET_STATUSES.includes(vacancy.business.verificationStatus ?? 'lead')
+      && businessCandidateAccess({ ...free, verificationStatus: 'verified' }, now).allowed;
+    if (!onlyNotChecked) return 'blocked';
+    return (await businessCheckNeeded(this.switches)) ? 'needed' : 'done';
   }
 
   private agreement(businessId: string) {

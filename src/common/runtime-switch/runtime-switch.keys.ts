@@ -32,6 +32,9 @@ export const APP_INTERVIEWS_SWITCH = 'app_interviews';
 /** Job seekers pay nothing for interviews fixed in the Laboura app (in case the lawyer says the fee may not be taken). */
 export const APP_FREE_JOB_SEEKERS_SWITCH = 'app_job_seekers_free';
 
+/** Is a new business checked before it fixes and pays for an interview in the Laboura app? */
+export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'outcome_gate',
@@ -201,6 +204,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     description: 'Works only while "Jobs and people in the Laboura app" is on. On: looking, tapping Interested and matching are free on both sides, before any fee or ID check. When both said Interested the business picks times and pays for that position, then the job seeker picks a time, pays the registration fee once and passes the ID check. Only then do both see the name, the time and the place; phone numbers are never shown. The interview shows on your screens like any other. Afterwards both tap Selected or Not selected, and staff look only when the answers differ. No "Both said Interested" task is made. How many people one payment covers, free rebookings and the hours to pay are in Pricing. Off: Interested works as before and agents fix the interview. Turn it on only after the lawyer has read the new terms and they are live.',
     allowed: ['on', 'off'],
     default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_BUSINESS_CHECK_SWITCH,
+    label: 'Check a business before its first interview in the Laboura app',
+    description: 'Works only with paid interviews in the Laboura app. Nobody waits to enter the app, look, post a vacancy or tap Interested, whatever this says. On: before a business pays for an interview it must have passed the usual check (automatic, or a field agent\'s visit), and an unusual vacancy its Team Lead check. Off: a new business can fix an interview without that check. Banned, suspended and paused businesses stay blocked.',
+    allowed: ['on', 'off'],
+    default: 'on',
     changeableBy: ['ceo'],
   },
   {

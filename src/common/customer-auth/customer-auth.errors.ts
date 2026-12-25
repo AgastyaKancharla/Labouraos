@@ -88,6 +88,8 @@ export const CUSTOMER_ERROR_CODES = {
   AGREEMENT_NEEDED: 'AGREEMENT_NEEDED',
   /** This person cannot take an interview now (409). */
   PERSON_NOT_AVAILABLE: 'PERSON_NOT_AVAILABLE',
+  /** The business (or an unusual vacancy) is not checked yet: nothing is paid before that (switch app_business_check). */
+  CHECK_FIRST: 'CHECK_FIRST',
   /** An earlier first-hire fee is paid and not used yet: Laboura uses it first, so nobody pays twice (409). */
   FIRST_HIRE_NOT_USED: 'FIRST_HIRE_NOT_USED',
 } as const;

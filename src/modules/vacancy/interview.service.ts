@@ -559,7 +559,8 @@ export class InterviewService {
     onCreated: (tx: Prisma.TransactionClient, interviewId: string) => Promise<void>,
   ): Promise<{ id: string; code: string }> {
     const vacancy = await this.prisma.vacancy.findUniqueOrThrow({ where: { id: input.vacancyId }, include: { business: true } });
-    if (vacancy.status !== 'open') throw new BadRequestException('This vacancy is not open any more');
+    // An unusual vacancy can still wait for its check when the CEO has that check off for the app (switch app_business_check).
+    if (!['open', 'pending_tl_check'].includes(vacancy.status)) throw new BadRequestException('This vacancy is not open any more');
     if (isBusinessSuspended(vacancy.business, input.now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: input.jobSeekerId } });
     await this.assertTermsCurrent(seeker.id);

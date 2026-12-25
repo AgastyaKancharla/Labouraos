@@ -222,9 +222,22 @@ function withoutLiveOffers(seeker: MatchCandidate): MatchCandidate {
   };
 }
 
-/** The same vacancy with no first-hire fee waiting (free matching: the business pays for a position later). */
-function withoutUpfrontFee(vacancy: VacancyForMatching): VacancyForMatching {
-  return { ...vacancy, business: { ...vacancy.business, firstHireRequired: false } };
+/** Not turned down, only not looked at yet. A match with a banned business waits in pending_tl_check and is not in this list. */
+export const NOT_CHECKED_YET_STATUSES: readonly string[] = ['lead', 'pending_visit'];
+
+/**
+ * Free matching (the owner, 26 Dec 2026: nobody waits for us to look, post a vacancy or tap Interested): the first-hire fee,
+ * the business check and the check of an unusual vacancy hold nothing here. Suspended, paused, turned-down and possibly banned
+ * businesses stay blocked. The check, when it is asked for, comes before the business pays for an interview
+ * (AppMeetingService, switch app_business_check).
+ */
+function forFreeMatching(vacancy: VacancyForMatching): VacancyForMatching {
+  const status = vacancy.business.verificationStatus ?? 'lead';
+  return {
+    ...vacancy,
+    status: isVacancyWaitingForTeamLead(vacancy.status) ? 'open' : vacancy.status,
+    business: { ...vacancy.business, firstHireRequired: false, verificationStatus: NOT_CHECKED_YET_STATUSES.includes(status) ? 'verified' : status },
+  };
 }
 
 @Injectable()
@@ -656,7 +669,7 @@ export class MatchingService {
       include: { business: true },
     })) as VacancyForMatching | null;
     if (!loaded) throw new NotFoundException('Vacancy not found');
-    const vacancy = options.freeMatching ? withoutUpfrontFee(loaded) : loaded;
+    const vacancy = options.freeMatching ? forFreeMatching(loaded) : loaded;
     const empty = (waiting: AppPeopleWaiting | null): AppPeoplePage => ({ page: options.page, pageSize, total: 0, waiting, people: [] });
     if (isUnconfirmedVacancyStatus(vacancy.status)) return empty('not_confirmed');
     if (isVacancyWaitingForTeamLead(vacancy.status)) return empty('not_approved');
@@ -761,7 +774,7 @@ export class MatchingService {
     const trades = await loadTradeResolver(this.prisma);
     const listedTrades = await this.listedTradeKeys();
     const vacancies = await this.prisma.vacancy.findMany({
-      where: { status: 'open', latitude: { not: null }, longitude: { not: null }, ...(onlyVacancyId ? { id: onlyVacancyId } : {}) },
+      where: { status: options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open', latitude: { not: null }, longitude: { not: null }, ...(onlyVacancyId ? { id: onlyVacancyId } : {}) },
       include: { business: true },
     });
     const full = await this.fullVacancyIds(vacancies);
@@ -770,7 +783,7 @@ export class MatchingService {
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
       const asStored = row as unknown as VacancyForMatching;
-      const vacancy = options.freeMatching ? withoutUpfrontFee(asStored) : asStored;
+      const vacancy = options.freeMatching ? forFreeMatching(asStored) : asStored;
       if (!listedTrades.has(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);

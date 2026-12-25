@@ -2039,6 +2039,13 @@ Interested nobody gets a staff task; both get `meeting_match` and the pair shows
    the business, or answers that differ (`check`), keep the next person locked. After Not selected the job seeker has 24 hours to say
    something else. A no-show gives one free rebooking for the position.
 
+**Nobody waits for us to come in.** While this is on, a new business and an unusual vacancy hold back nothing in §24. The switch
+`app_business_check` (on by default) asks for the business check before the business pays: `check` in `…/plans` is `done`, `needed` or
+`blocked`, and `POST …/meeting` answers `409 CHECK_FIRST` for `needed`. Off: no check. Banned, suspended and paused businesses stay blocked.
+
+**His hours stop while our team looks at another ID.** `payBy` is then null and `needs.idWithTeam` is true (job seeker only). Once the ID
+passes, the time that was left when he sent it is his again. The business is never told that a person is checked or not.
+
 People per payment, free rebookings, interviews per job seeker fee and the hours to pay are Pricing settings (`app*`), frozen on a position
 when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only the ID check.
 
@@ -2056,5 +2063,5 @@ when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only 
 `meeting.state`: `waiting_business`, `waiting_payment`, `needs_times`, `waiting_seeker`, `accepted`, `booked`, `answer_due`, `waiting_other_answer`,
 `check`, `selected`, `not_selected`, `no_show`, `not_taken`, `declined`, `cancelled`.
 
-Errors: `MEETING_NOT_FOUND`, `MEETING_CHANGED`, `POSITION_LOCKED`, `AGREEMENT_NEEDED`, `PERSON_NOT_AVAILABLE`, `FIRST_HIRE_NOT_USED`,
+Errors: `CHECK_FIRST`, `MEETING_NOT_FOUND`, `MEETING_CHANGED`, `POSITION_LOCKED`, `AGREEMENT_NEEDED`, `PERSON_NOT_AVAILABLE`, `FIRST_HIRE_NOT_USED`,
 `NO_LONGER_SUITABLE`, `PAYMENTS_OFF`.
