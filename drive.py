@@ -151,7 +151,8 @@ W, H = size()
 # A real on-screen keyboard, as on a person's phone (until 26 Dec the test phones hid it).
 adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'); adb('shell', 'settings', 'put', 'secure', 'stylus_handwriting_enabled', '0')
 
-def swipe(up=True, part=.45):
+def swipe(up=True, part=None):
+    part = part or (.45 if H > 1500 else .3)  # never further than what shows between the top and the foot, or a button can be passed unseen
     a, b = int(H * .72), int(H * (.72 - part)); a, b = (a, b) if up else (int(H * .38), int(H * min(.38 + part, .8)))  # on a small phone the blue top reaches a third of the way down
     adb('shell', 'input', 'swipe', str(W // 2), str(a), str(W // 2), str(b), '350'); time.sleep(.5)
 
