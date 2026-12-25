@@ -159,6 +159,13 @@ describe('paid interviews: the words and the days', () => {
     expect(router.push).toHaveBeenLastCalledWith('/v2/J5Requests');
   });
 
+  it('on the homes: after the interview the card asks how it went, not to look at a match', async () => {
+    const api = fakeApi({ config, matches: async () => [match({ meeting: meeting({ state: 'answer_due' }) })] });
+    await renderWithApp(<V2Provider><MatchNews side="business" profileId={jsProfile.id} testID="news" /></V2Provider>, { api, account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByTestId('news')).toHaveTextContent(/How did the interview go\?.*Selected or Not selected.*Give your answer/);
+    expect(screen.getByTestId('news')).not.toHaveTextContent(/A match is waiting/);
+  });
+
   it('offers only times the server allows', () => {
     const { days, clocks, open } = pickable(plans().times);
     expect(clocks).toEqual(['10:00', '11:00', '12:00']);
