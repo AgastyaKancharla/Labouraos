@@ -1117,3 +1117,45 @@ Real jobs nearby.
   type s2-phone "9000000032"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  tap s2-log-in "Log in Log in"
+  tap s2-log-in "Log in Log in"
+  tap s2-log-in "Log in Log in"
+  tap s2-log-in "Log in Log in"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Sign-in is locked
+      |For +91 90000 00032
+      |Too many wrong PINs. Try again after 2:24 AM.
+     [s2-forgot|Make a new PIN with a WhatsApp code
+      |Make a new PIN with a WhatsApp code
+      |Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.
+     [s2-call|Call 08048318000
+      |Call 08048318000
+     [s2-retry|Try again
+      |Try again
+      |5 wrong PINs lock sign-in for 15 minutes, then longer.
+      s2-change|Use another number
+OK five wrong PINs
+OFFICE READY
+20:32:43 POST /customer-api/v1/auth/pin/code/check 400 24ms
+20:32:48 POST /customer-api/v1/auth/pin/code/check 400 11ms
+20:34:27 POST /customer-api/v1/auth/pin/code/check 400 8ms
+20:34:32 POST /customer-api/v1/auth/pin/code/check 400 17ms
+20:35:50 POST /customer-api/v1/auth/pin/verify 400 140ms
+20:36:14 POST /customer-api/v1/auth/pin/code/send 403 5ms
+20:36:49 POST /customer-api/v1/auth/pin/verify 400 90ms
+20:37:16 POST /customer-api/v1/auth/pin/code/send 502 0ms
+20:37:37 POST /customer-api/v1/auth/pin/start 503 1ms
+20:37:43 GET /customer-api/v1/config 503 0ms
+20:37:45 GET /customer-api/v1/config 503 1ms
+20:37:47 GET /customer-api/v1/config 503 0ms
+20:37:50 GET /customer-api/v1/config 503 0ms
+20:37:51 GET /customer-api/v1/config 503 0ms
+20:37:53 GET /customer-api/v1/config 503 1ms
+20:39:06 POST /customer-api/v1/auth/pin/verify 400 91ms
+20:39:13 POST /customer-api/v1/auth/pin/verify 400 95ms
+20:39:20 POST /customer-api/v1/auth/pin/verify 400 79ms
+20:39:27 POST /customer-api/v1/auth/pin/verify 400 91ms
+20:39:33 POST /customer-api/v1/auth/pin/verify 429 97ms
