@@ -93,6 +93,9 @@ const HAS_PIN = 'This number already has a PIN. Enter it to log in.';
 const CODE_TRIES = 5;
 const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
+const SERVER_AWAY = 'Laboura is not answering right now. Try again in a few minutes, or call us.';
+/** The server answered that it is not working (or something in between did). */
+const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;
 const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura and type it again.';
 const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
 const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
@@ -271,6 +274,7 @@ export default function LiveS2Login() {
   const [help, setHelp] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [callUs, setCallUs] = useState(false);
 
   useEffect(() => {
     if (step !== 'code' || !sent) return;
@@ -427,7 +431,8 @@ export default function LiveS2Login() {
         return;
       }
     }
-    setError(errorText(t, err));
+    setError(away(err) ? SERVER_AWAY : errorText(t, err));
+    setCallUs(away(err) || (isApiError(err) && err.isNetworkError));
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -592,6 +597,8 @@ export default function LiveS2Login() {
       <Note tone="bad">{error}</Note>
     </View>
   ) : null;
+  // Laboura's server is away or cannot be reached: the page must still say what to do next.
+  const callInstead = error && callUs && step === 'number' ? <CallLaboura phone={supportPhone} /> : null;
   const notice = info ? (
     <View testID="s2-info">
       <Note tone="info">{info}</Note>
@@ -663,9 +670,10 @@ export default function LiveS2Login() {
         {view === 'offline' ? (
           <>
             <View testID="s2-error">
-              <Note tone="bad">{errorText(t, config.error)}</Note>
+              <Note tone="bad">{away(config.error) ? SERVER_AWAY : errorText(t, config.error)}</Note>
             </View>
             <Btn label="Try again" onPress={() => void config.refetch()} testID="s2-retry" />
+            <CallLaboura phone={supportPhone} />
           </>
         ) : null}
 
@@ -739,6 +747,7 @@ export default function LiveS2Login() {
           )}
           {problem}
           <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
+          {callInstead}
           {returning ? (
             <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
               New to Laboura? Join free

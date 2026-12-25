@@ -56,6 +56,25 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     signupIntent.clear();
   });
 
+  it.each([
+    ['the server is away', new ApiError({ status: 503, messages: ['down'] }), 'Laboura is not answering right now. Try again in a few minutes, or call us.'],
+    ['the phone has no internet', networkError(), 'Could not reach Laboura. Check your internet and try again.'],
+  ])('%s: the number page says what to do and offers a call', async (_what, problem, words) => {
+    await draw(fakeApi({ config: pinConfig, pinStart: async () => { throw problem; } }));
+    await fireEvent.press(await screen.findByTestId('s2-role-job'));
+    expect(screen.queryByTestId('s2-call')).toBeNull();
+    await giveNumber();
+    expect(await screen.findByTestId('s2-error')).toHaveTextContent(words);
+    expect(screen.getByTestId('s2-call')).toBeTruthy();
+  });
+
+  it('nothing could be read from the server at the start: try again, or call', async () => {
+    await draw(fakeApi({ config: async () => { throw new ApiError({ status: 502, messages: ['down'] }); } }));
+    expect(await screen.findByTestId('s2-retry')).toBeTruthy();
+    expect(screen.getByTestId('s2-error')).toHaveTextContent(/not answering right now/);
+    expect(screen.getByTestId('s2-call')).toBeTruthy();
+  });
+
   // ------------------------------------------------------------ a new person
 
   it('a new number: what are you looking for → number → PIN typed twice → pinSet → startSignup → that sign-up form', async () => {

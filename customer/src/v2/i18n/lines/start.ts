@@ -142,5 +142,6 @@ export const START_LINES: readonly Line[] = [
   ['4-digit PIN', '4 अंकों का PIN', '4 ಅಂಕಿಯ PIN'],
   ['Open Help', 'मदद खोलें', 'ಸಹಾಯ ತೆರೆಯಿರಿ'],
   ['Request received', 'अनुरोध मिल गया', 'ಕೋರಿಕೆ ತಲುಪಿದೆ'],
+  ['Laboura is not answering right now. Try again in a few minutes, or call us.', 'Laboura अभी जवाब नहीं दे रहा है। कुछ मिनट बाद फिर कोशिश करें, या हमें कॉल करें।', 'Laboura ಈಗ ಉತ್ತರಿಸುತ್ತಿಲ್ಲ. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ನಮಗೆ ಕರೆ ಮಾಡಿ.'],
   ['Get the code on WhatsApp', 'WhatsApp पर कोड पाएं', 'WhatsApp ನಲ್ಲಿ ಕೋಡ್ ಪಡೆಯಿರಿ'],
 ];
