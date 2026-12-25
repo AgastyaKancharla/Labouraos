@@ -28,3 +28,10 @@ adb: failed to install app-0c3932f9fc558b94f0757434f23dd486f0f6deec.apk: Failure
 Success
 Performing Streamed Install
 Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### seeker signs up
