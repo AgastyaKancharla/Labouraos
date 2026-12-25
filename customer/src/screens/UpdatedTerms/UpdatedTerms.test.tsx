@@ -56,6 +56,6 @@ describe('We have updated our terms (legal documents v1.1)', () => {
   });
 
   it('turns the server HTML into plain words', () => {
-    expect(htmlToText('<p>A &amp; <strong>B</strong></p><ul><li>one</li><li>two</li></ul>')).toBe('A & B\none\ntwo');
+    expect(htmlToText('<p>A &amp; <strong>B</strong></p><ul><li>one</li><li>two</li></ul>')).toBe('A & B\n• one\n• two');
   });
 });

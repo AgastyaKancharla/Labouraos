@@ -138,6 +138,8 @@ export default function LiveJ9Verify() {
       </Card>
       {businessPay ? <Btn label="See my first hire fee" onPress={() => nav.go('P1Pay', { for: 'business' })} testID="j9-first-hire" /> : null}
       {kind === 'business' || (meetings && kind === 'job_seeker') ? null : <AskForCall profileId={profileId} topic={kind === 'job_seeker' ? 'payment' : 'registration'} testID="j9-call" />}
+      {meetings && !businessPay && kind === 'business' ? <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
+      {meetings && kind === 'job_seeker' ? <Btn label="See the jobs that suit you" onPress={() => nav.go('J3Jobs')} testID="j9-jobs" /> : null}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
     </>
   );

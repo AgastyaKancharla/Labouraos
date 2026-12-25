@@ -20,8 +20,13 @@ import { FirstHireNote, NotOpenYet, VACANCY_WORDS, dayAndTime, interviewWords, p
  */
 
 /** How far a vacancy got, from the server's own counts. */
-export function countsLine(v: HiringVacancy): string {
+export function countsLine(v: HiringVacancy, meetings = false): string {
   const c = v.counts;
+  // Paid interviews on: the owner looks at people under People, so only what came of them is counted here.
+  if (meetings) {
+    if (c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No interview yet');
+    return [t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }), t2('{n} selected', { n: c.selected }), t2('{n} joined', { n: c.joined })].join(' · ');
+  }
   if (c.shown === 0 && c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No one shown yet');
   return [
     t2(c.shown === 1 ? '1 person shown' : '{n} people shown', { n: c.shown }),
@@ -85,7 +90,7 @@ export default function LiveB5Hiring() {
                   {[v.code, t2('{n} of {total} filled', { n: v.filled, total: v.openings }), payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
                 </Txt>
                 <Txt v="tiny" w={600}>
-                  {countsLine(v)}
+                  {countsLine(v, meetings)}
                 </Txt>
                 <Txt v="link" size={14}>
                   See this vacancy
