@@ -4980,3 +4980,10 @@ OK partner sign-up
   * r3-refer-body-content / r3-qr-toggle "Show QR Show QR": went to r3-share
   * r3-share / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
   * r3-share / r3-qr-toggle "Hide QR Hide QR": went to r3-refer-body-content
+  * r3-refer-body-content / r3-copy "Copy link Copy link": changed the page
+  * r3-refer-body-content / You can send a person's number after your four partner checks are done. Do your terms, photo and ID check under Before you can be paid. Your payout details are under Payouts. Tap here to open Help. "You can send a person's number after your four partner check": went to x2-help-live-body-content
+  * r3-refer-body-content / r3-ready "See what is left See what is left": went to r5-ready-body-content
+  * r5-ready-body-content / r5-do "Do my checks now Do my checks now": went to rp-terms
+  * rp-terms-legal-short / rp-terms-legal-toggle "Read the full terms Read the full terms": changed the page
+  * rp-terms-legal-full / rp-terms-legal-toggle "Hide the full terms Hide the full terms": went to rp-terms-legal
+  * rp-terms-legal / rp-terms-legal-toggle "Read the full terms Read the full terms": went to rp-terms-legal-full
