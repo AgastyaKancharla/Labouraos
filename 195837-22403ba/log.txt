@@ -14,3 +14,23 @@ Success
   tap s1-continue "Continue Continue"
   tap s1-start "Get started Get started"
   !! the phone does not answer
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 26001 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: 'adb: device offline'
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: 'adb: device 'emulator-5554' not found'
+[   90.528087] br-ca2701c1d36d: port 2(veth5d8030d) entered forwarding state
+[  148.824582] kvm: kvm [3761]: vcpu0, guest rIP: 0xffffffff9b403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  592.600787] RenderThread[6999]: segfault at 55ce45ca8b00 ip 000055ce14fc2c5c sp 00007f8d33407c40 error 4 likely on CPU 3 (core 1, socket 0)
+[  592.600801] Code: 04 00 00 66 44 0f 7f 84 24 f0 03 00 00 44 0f 29 a4 24 b0 04 00 00 0f 29 b4 24 d0 00 00 00 66 0f 3a 17 f0 00 c1 e0 04 48 63 c0 <f3> 0f 6f a4 08 f0 84 01 00 f3 0f 6f 84 08 30 85 01 00 66 0f 70 d4
+[  798.856767] kvm: kvm [8336]: vcpu0, guest rIP: 0xffffffffb9e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  908.712736] kvm: kvm [9294]: vcpu0, guest rIP: 0xffffffff82403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[  971.998457] kvm: kvm [10082]: vcpu0, guest rIP: 0xffffffffa3003a51 Unhandled WRMSR(0xc0010007) = 0xffff
+[ 1072.618123] kvm: kvm [10968]: vcpu0, guest rIP: 0xffffffff98e03a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        1305        9511          84        5595       14677
+ 19:59:49 up 20 min,  0 users,  load average: 1.46, 2.34, 1.62
+phone up again: device
+restarting adbd as root
+
+  warm-up: the phone had to start again
