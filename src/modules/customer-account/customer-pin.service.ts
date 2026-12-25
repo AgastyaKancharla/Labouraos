@@ -7,6 +7,7 @@ import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.cloc
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { parseIndianMobile } from '../../common/phone/indian-mobile';
+import { CustomerLinkingService } from './customer-linking.service';
 import { CustomerOtpLimiter, OtpCaller } from './customer-otp-limiter.service';
 import { CustomerSignInService, DeviceInput, RequestContext } from './customer-sign-in.service';
 
@@ -66,7 +67,8 @@ const PIN_SELECT = {
  * PIN sign-in (owner, 10 Dec 2026; CUSTOMER_SIGNIN_MODE=pin): the person types
  * the mobile number and sets a 4-digit PIN; later sign-ins and sensitive actions
  * ask for the PIN. No code is sent, so the number is not proven:
- *  - a new number gets a new, empty account (nothing the office made is linked);
+ *  - a new number gets a new, empty account (nothing the office made is linked
+ *    by typing a number; a staff check on a call links it, `connectOfficeRecords`);
  *  - an existing account WITH profiles but no PIN (made with a code before, or
  *    one an agent's records joined) cannot be claimed here: Laboura checks the
  *    person on a call and opens a short window to set a PIN (staff route);
@@ -81,6 +83,7 @@ export class CustomerPinService {
     private readonly signIn: CustomerSignInService,
     private readonly limiter: CustomerOtpLimiter,
     private readonly audit: AuditService,
+    private readonly linking: CustomerLinkingService,
   ) {}
 
   private caller(phone: string, ctx: RequestContext): OtpCaller {
@@ -260,6 +263,8 @@ export class CustomerPinService {
     if (reason.length < 5) throw err(CUSTOMER_ERROR_CODES.VALIDATION, 'Write how you checked it is the person (at least 5 letters)', HttpStatus.BAD_REQUEST, { field: 'reason' });
     const account = await this.prisma.customerAccount.findUnique({ where: { phone }, select: { id: true, status: true } });
     if (!account || account.status === 'deleted') throw err(CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'No app account has this number', HttpStatus.NOT_FOUND);
+    // A blocked account answers `needs_help` whatever the window says: never tell staff the person can set a PIN.
+    if (account.status === 'blocked') throw err(CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This app account is blocked. No new PIN can be set.', HttpStatus.CONFLICT);
     const now = this.clock.now();
     const until = new Date(now.getTime() + PIN_RESET_WINDOW_MINUTES * MINUTE_MS);
     await this.prisma.customerAccount.update({
@@ -271,5 +276,46 @@ export class CustomerPinService {
       after: { until: until.toISOString(), role: actor.role, reason },
     });
     return { accountId: account.id, allowedUntil: until };
+  }
+
+  /**
+   * Staff (Team Lead, Manager, CEO), owner's call of 25 Dec 2026: while sign-in is by PIN the number is not
+   * proven, so the records the office made on a call join a person's app account only after a staff member
+   * checked on a call that the number is theirs. This is that step. In one go it:
+   *  - links the office's records with this number to the number's app account (making the account when the
+   *    person has not opened the app yet), marked `staff_confirmed`;
+   *  - clears the account's PIN and signs every phone out, because whoever set that PIN was never checked
+   *    (a stranger may have set the first PIN on this number);
+   *  - opens the same 30-minute window as "forgot PIN", in which the person on the call sets a new PIN.
+   * After the window a number with records and no PIN answers `needs_help` again. Nothing changes when the
+   * office has no unlinked record with this number. The full number is needed; audited with the reason.
+   */
+  async connectOfficeRecords(actor: { id: string; role: string }, body: { phone?: unknown; reason?: unknown }) {
+    const phone = requirePhone(body?.phone);
+    const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+    if (reason.length < 5) throw err(CUSTOMER_ERROR_CODES.VALIDATION, 'Write how you checked it is the person (at least 5 letters)', HttpStatus.BAD_REQUEST, { field: 'reason' });
+    const now = this.clock.now();
+    const until = new Date(now.getTime() + PIN_RESET_WINDOW_MINUTES * MINUTE_MS);
+    const done = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.customerAccount.findUnique({ where: { phone }, select: { id: true, status: true } });
+      if (existing && existing.status !== 'active') {
+        throw err(CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This app account is blocked or being deleted. Nothing was connected.', HttpStatus.CONFLICT);
+      }
+      const account = existing ?? await tx.customerAccount.create({ data: { phone, createdVia: 'staff', language: 'en' }, select: { id: true, status: true } });
+      const linked = await this.linking.linkByVerifiedPhone(account.id, phone, tx, 'staff_confirmed');
+      // Throwing here also undoes the account made just above.
+      if (linked.length === 0) throw err(CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'The office has no record with this number that is not already in the app', HttpStatus.NOT_FOUND);
+      await tx.customerAccount.update({
+        where: { id: account.id },
+        data: { pinHash: null, pinSetAt: null, pinFailedAttempts: 0, pinLockedUntil: null, pinSetupAllowedUntil: until },
+      });
+      await tx.customerSession.updateMany({ where: { accountId: account.id, revokedAt: null }, data: { revokedAt: now, endedReason: 'records_connected' } });
+      return { accountId: account.id, newAccount: !existing, linked };
+    });
+    await this.audit.log({
+      actorId: actor.id, action: 'customer.records_connected', entityType: 'customer_account', entityCode: done.accountId,
+      after: { until: until.toISOString(), role: actor.role, reason, newAccount: done.newAccount, linked: done.linked.map(({ kind, code }) => ({ kind, code })) },
+    });
+    return { accountId: done.accountId, allowedUntil: until, linked: done.linked.map(({ kind, code }) => ({ kind, code })) };
   }
 }

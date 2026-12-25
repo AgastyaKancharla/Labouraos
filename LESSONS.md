@@ -713,3 +713,14 @@ Format:
 **Cause:** Matching treated `any` as a wildcard on the job seeker's side only; the vacancy's `any` was compared word for word with `day` or `night`. The same comparison was written in three places.
 **Fix:** ONE rule, `shiftFits()` in `src/modules/business/business-shift.ts`, used by matching, its "left out" count and the Matches preview. A `rotational` vacancy stays strict on purpose: it includes nights.
 **Watch out:** in `matching.service.spec.ts` the default page holds 3 people, so a test with 4 matches must raise `matchPageSize`.
+
+## People the office registered on a call could not get into the app under PIN sign-in (25 Dec 2026)
+**Symptom:** A job seeker or business registered by staff typed the number, made a PIN, got an empty account, and could not register (the number is already on the office's record).
+**Cause:** PIN sign-in does not prove the number, so by design it never links the office's records; there was no other way to link them.
+**Fix:** A staff step, `POST /customer-accounts/connect-records` (`CustomerPinService.connectOfficeRecords`): after a check on a call it links the records (`linkedVia: staff_confirmed`), clears the account's PIN, signs every phone out and opens the 30-minute "set a PIN" window.
+**Watch out:** never link on a typed number alone, and never keep the old PIN when linking: whoever set it was not checked.
+
+## "Let them set a new PIN" said yes for a blocked app account (25 Dec 2026)
+**Symptom:** `POST /customer-accounts/pin-reset` for a blocked account answered 200 with a time, but the app kept answering "needs help", so staff would tell the person something that cannot work.
+**Cause:** `allowPinReset` refused only a missing or deleted account; `state()` answers `needs_help` for a blocked one whatever the window says.
+**Fix:** a blocked account answers `409 NOT_ALLOWED` and no window opens. Found while building the "App sign-in help" screen, which shows staff the time.

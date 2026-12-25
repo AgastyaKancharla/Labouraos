@@ -160,7 +160,7 @@ export class CustomerRegistrationService {
     if (typeof kind !== 'string' || !(CUSTOMER_PROFILE_KINDS as readonly string[]).includes(kind)) {
       throw validation('kind must be job_seeker, business or referral', { field: 'kind' });
     }
-    await this.verifiedAccount(accountId);
+    const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, kind as CustomerProfileKind);
     if (existing) throw this.profileExists(existing.id);
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
@@ -171,7 +171,8 @@ export class CustomerRegistrationService {
       // No language: the app is English only (rev 193), so sign-up help goes by fair share, not a language.
       language: null,
     });
-    return { created, body: { signupId: tracker.id, kind, stage: tracker.stage } };
+    const withTeam = pinSignInOn() && (await this.linking.teamHasRecord(kind as CustomerProfileKind, account.phone));
+    return { created, body: { signupId: tracker.id, kind, stage: tracker.stage, withTeam } };
   }
 
   private async ensureTracker(

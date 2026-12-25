@@ -16,6 +16,7 @@ const LISTS: Array<{ screen: string; title: string; text: string }> = [
   { screen: 'C-Placements', title: 'Placements', text: 'People placed and their guarantee days.' },
   { screen: 'C-Referrals', title: 'Referral partners', text: 'Partners and the people they sent.' },
   { screen: 'T-AppSignups', title: 'App sign-ups', text: 'People who started in the Laboura app and stopped.' },
+  { screen: 'App-SignInHelp', title: 'App sign-in help', text: 'Join a call record to the app, or let a person set a new PIN.' },
   { screen: 'T-MissedCalls', title: 'Missed calls', text: 'Every missed call, who holds it and how long it has waited.' },
 ];
 
