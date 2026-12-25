@@ -716,7 +716,7 @@ export class JobSeekerService {
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
     // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, { ...(options.paymentKind ? { payment: options.paymentKind } : {}), app: options.method === 'in_app' }) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {
