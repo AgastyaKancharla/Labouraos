@@ -1,4 +1,4 @@
-c0af771 App sign-up: a business's own jobs open at once with paid interviews on
+6904d3b Paid interviews test: count what is there before anonymising
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
@@ -7,7 +7,6 @@ No pending migrations to apply.
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
-        "hitCount": 3,
         "status": "deactivated",
         "totalHitsRecorded": 3,
         "allHitReasons": [
@@ -27,7 +26,7 @@ For more information, see: https://pris.ly/prisma-config
       {
         "jobSeekerApiRefundGuaranteeFlag": false,
         "domainEvaluatorEligible": false,
-        "domainIneligibleReason": "Job seeker 'JS-00034' is deactivated and carries no refund entitlement",
+        "domainIneligibleReason": "Job seeker 'JS-00047' is deactivated and carries no refund entitlement",
         "foundOnRefundsDueListing": false,
         "totalDueRefundsListed": 8
       }
@@ -41,269 +40,270 @@ For more information, see: https://pris.ly/prisma-config
     console.log
       [
         {
-          "id": "9120ca31-efb0-498d-add8-430ee9c666b0",
+          "id": "9dd7b28c-57cd-4dfe-a331-002c8f075779",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 17,
+          "evaluated": 19,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:38:03.611Z",
-          "finishedAt": "2026-12-25T20:38:03.687Z"
+          "startedAt": "2026-12-25T20:46:22.594Z",
+          "finishedAt": "2026-12-25T20:46:22.704Z"
         },
         {
-          "id": "20a80716-5074-4ab5-9b37-079c885c6b0d",
+          "id": "cd2f7d71-b506-4c0c-8e6f-3a4fefecece0",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 17,
+          "evaluated": 19,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:38:03.517Z",
-          "finishedAt": "2026-12-25T20:38:03.599Z"
+          "startedAt": "2026-12-25T20:46:22.476Z",
+          "finishedAt": "2026-12-25T20:46:22.580Z"
         },
         {
-          "id": "10144b06-d394-4ed8-9393-b54f9846d021",
+          "id": "c9334bdd-ce59-4890-a60e-b5ab6fd9102e",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 17,
+          "evaluated": 19,
           "hitsRecorded": 0,
-          "startedAt": "2026-12-25T20:38:03.434Z",
-          "finishedAt": "2026-12-25T20:38:03.501Z"
+          "startedAt": "2026-12-25T20:46:22.356Z",
+          "finishedAt": "2026-12-25T20:46:22.460Z"
         },
         {
-          "id": "dd1b83cd-b925-4adf-854a-d0014d5a48bf",
+          "id": "386e0b6f-abf4-4986-8b95-11db5c5936d2",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 17,
+          "evaluated": 19,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:38:03.329Z",
-          "finishedAt": "2026-12-25T20:38:03.418Z"
+          "startedAt": "2026-12-25T20:46:22.203Z",
+          "finishedAt": "2026-12-25T20:46:22.339Z"
         }
       ]
 
 
-PASS src/modules/customer-app/customer-connected-app.e2e.spec.ts
-PASS src/modules/customer-account/customer-pin-signin.e2e.spec.ts
-PASS src/modules/customer-account/customer-pin-code.e2e.spec.ts
-PASS src/modules/job-seeker/phase-20-gate-e2e-proof.spec.ts
-PASS src/modules/job-seeker/consent-only-link.e2e.spec.ts
-PASS src/modules/finance/payroll-statutory.e2e.spec.ts
-PASS src/modules/job-seeker/phase-3-rbac-seed.spec.ts (5.121 s)
-  ● Console
-
-    console.log
-      Approved device for TL-00001 (team_lead): seed-device-TL-00001
-
-
-    console.log
-      Approved device for CA-00001 (call_agent): seed-device-CA-00001
-
-
-    console.log
-      Approved device for FA-00001 (field_agent): seed-device-FA-00001
-
-
-    console.log
-      Seeded staff log in with their staff code.
-
-
-PASS src/modules/consent/no-code-link-pages.spec.ts
-PASS src/modules/job-seeker/phase-3-hit-recording.spec.ts
+PASS src/common/otp/whatsapp-first-otp.provider.spec.ts
+PASS src/modules/finance/refund-reject.e2e.spec.ts
+PASS src/modules/job-seeker/jobseeker-hit-reversal.spec.ts
+PASS src/modules/job-seeker/phase-3-deactivation.spec.ts
+PASS src/modules/business/phase-13-gate-e2e-proof.spec.ts
+PASS src/modules/consent/security-ac3-public-otp.spec.ts
+PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
+PASS src/modules/job-seeker/guide-rules-job-seeker.spec.ts
+PASS src/modules/business/business-shift.e2e.spec.ts
+PASS src/jobs/job-run-now.controller.spec.ts
+PASS src/modules/business/business-field-visit-verification.e2e.spec.ts
+PASS src/modules/business/business-verification.spec.ts
+PASS src/modules/business-journey/business-journey-entry-points.e2e.spec.ts
+PASS src/modules/business/business-agent-view.spec.ts
+PASS src/modules/business-journey/business-journey-split.e2e.spec.ts
 PASS src/modules/consent/phase-12-gate-e2e-proof.spec.ts
 PASS src/modules/consent/consent-once.spec.ts
-PASS src/modules/finance/go-live.spec.ts
-PASS src/modules/job-seeker/phase-3-reactivation.spec.ts
-{"timestamp":"2026-12-25T20:38:43.423Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-{"timestamp":"2026-12-25T20:38:43.521Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-{"timestamp":"2026-12-25T20:38:43.620Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-PASS src/jobs/no-pickup-evaluation.job.spec.ts
-PASS src/modules/job-seeker/identity-verification.spec.ts
-PASS src/modules/job-seeker/job-seeker-flow-25nov.e2e.spec.ts
-PASS src/modules/finance/finance-invoice-actions.e2e.spec.ts
-PASS src/modules/job-seeker/phase-20-terms-and-payment.spec.ts
-PASS src/modules/finance/finance.e2e.spec.ts
-PASS src/modules/consent/consent-withdrawal.spec.ts
-PASS src/jobs/backup-restore.spec.ts
-FAIL src/modules/job-seeker/job-seeker.spec.ts
-  ● Job Seeker Registration (Phase 2 Task 2) › allows a call_agent token to register a job seeker with verified OTP
-
-    expect(received).toHaveLength(expected)
-
-    Expected length: 1
-    Received length: 2
-    Received array:  [{"action": "job_seeker.create", "actorId": "customer:23272d5e-3705-4214-866c-c7cdbfb108f7", "after": {"created": true, "status": "lead"}, "before": null, "changedFields": ["name", "phone", "messageLanguage", "bestTimeToCall", "dateOfBirth", "gender", "heardFrom", "locality", "pincode", "latitude", …], "city": "Bengaluru", "code": "AUD-03451", "createdAt": 2026-12-25T20:29:32.337Z, "deviceId": null, "deviceName": null, "entityCode": "JS-00017", "entityType": "job_seeker", "id": "eda663d0-f522-4483-856d-b482b01fae90", "network": null, "reason": null, "updatedAt": 2026-12-25T20:29:32.337Z}, {"action": "job_seeker.create", "actorId": "bb339542-a26f-4282-beee-9b12989874e3", "after": {"created": true, "status": "lead"}, "before": null, "changedFields": ["name", "phone", "messageLanguage", "bestTimeToCall", "dateOfBirth", "gender", "heardFrom", "locality", "pincode", "latitude", …], "city": "Bengaluru", "code": "AUD-05585", "createdAt": 2026-12-25T20:39:00.464Z, "deviceId": "test-device-bb339542-a26f-4282-beee-9b12989874e3", "deviceName": "Test device (web)", "entityCode": "JS-00017", "entityType": "job_seeker", "id": "606ec6bc-5335-4a47-81e4-feab1559d8ab", "network": null, "reason": null, "updatedAt": 2026-12-25T20:39:00.464Z}]
-
-    [0m [90m 161 |[39m       }[33m,[39m
-     [90m 162 |[39m     })[33m;[39m
-    [31m[1m>[22m[39m[90m 163 |[39m     expect(auditLogs)[33m.[39mtoHaveLength([35m1[39m)[33m;[39m
-     [90m     |[39m                       [31m[1m^[22m[39m
-     [90m 164 |[39m     expect(auditLogs[[35m0[39m][33m.[39mactorId)[33m.[39mtoBe(callAgentId)[33m;[39m
-     [90m 165 |[39m   })[33m;[39m
-     [90m 166 |[39m[0m
-
-
-PASS src/modules/job-seeker/split-registration-links.e2e.spec.ts
-PASS src/modules/job-seeker/dpdp-erasure.spec.ts
-PASS src/modules/job-seeker/phase-5-refund.spec.ts
-PASS src/common/otp/whatsapp-first-otp.provider.spec.ts
-PASS src/modules/finance/settlement.e2e.spec.ts
-PASS src/modules/job-seeker/phase-3-contact-attempts.spec.ts
-PASS src/modules/job-seeker/phase-2-rbac.spec.ts
-PASS src/modules/job-seeker/refunded-job-seeker.spec.ts
-PASS src/modules/app-meeting/app-store-review.e2e.spec.ts
-PASS src/modules/finance/petrol-allowance.e2e.spec.ts
-PASS src/modules/customer-app/app-upi-payment.e2e.spec.ts
-PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
-PASS src/modules/finance/refund-reject.e2e.spec.ts
-PASS src/jobs/job-run-now.controller.spec.ts
-PASS src/modules/consent/copy-links-everywhere.e2e.spec.ts
-PASS src/modules/job-seeker/jobseeker-hit-reversal.spec.ts
-PASS src/modules/customer-app/customer-interest.e2e.spec.ts
-PASS src/modules/job-seeker/guide-rules-job-seeker.spec.ts
-PASS src/modules/job-seeker/phase-3-deactivation.spec.ts
-PASS src/modules/consent/consent-capture.spec.ts
-PASS src/modules/consent/security-ac3-public-otp.spec.ts
-PASS src/modules/customer-app/customer-payments-partner.spec.ts
-PASS src/jobs/process-role-all.spec.ts
-PASS src/modules/job-seeker/age-ist-day.spec.ts
-PASS src/modules/job-seeker/team-lead-scope.spec.ts
 PASS src/modules/consent/business-agreement.spec.ts
+PASS src/modules/finance/statutory-settings.e2e.spec.ts
+{"timestamp":"2026-12-25T20:46:57.140Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+{"timestamp":"2026-12-25T20:46:57.260Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+{"timestamp":"2026-12-25T20:46:57.352Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+PASS src/jobs/no-pickup-evaluation.job.spec.ts
+PASS src/modules/consent/consent-withdrawal.spec.ts
+PASS src/modules/finance/ca-pack.e2e.spec.ts
 PASS src/modules/job-seeker/jobseeker-trade-language.spec.ts
 PASS src/modules/consent/consent.spec.ts
-PASS src/jobs/first-hire-daily.job.spec.ts
-PASS src/modules/finance/statutory-settings.e2e.spec.ts
-PASS src/modules/finance/ca-pack.e2e.spec.ts
 PASS src/modules/job-seeker/phase-12-task-7-deprecate-old-fields.spec.ts
-PASS src/modules/job-seeker/phase-12-task-2-fields.spec.ts
-PASS src/modules/consent/consent-withdrawal-state.spec.ts
-{"timestamp":"2026-12-25T20:40:00.001Z","level":"INFO","message":"Starting background worker application context...","context":"WorkerBootstrap"}
-{"timestamp":"2026-12-25T20:40:00.001Z","level":"INFO","message":"Worker application context initialized and running (PROCESS_ROLE=worker)","context":"WorkerBootstrap"}
+PASS src/modules/business-journey/business-journey-gate.e2e.spec.ts
+PASS src/modules/business/business-details-screens.spec.ts
+{"timestamp":"2026-12-25T20:47:08.479Z","level":"INFO","message":"Starting background worker application context...","context":"WorkerBootstrap"}
+{"timestamp":"2026-12-25T20:47:08.479Z","level":"INFO","message":"Worker application context initialized and running (PROCESS_ROLE=worker)","context":"WorkerBootstrap"}
 PASS src/jobs/worker.spec.ts
-PASS src/modules/job-seeker/security-link-phone-binding.spec.ts
+PASS src/modules/consent/consent-withdrawal-state.spec.ts
 PASS src/jobs/job-queue.spec.ts
+PASS src/modules/finance/finance-invoice-actions.e2e.spec.ts
+PASS src/modules/business/business-check-route.spec.ts
 PASS src/modules/consent/phase-18-task-2-referral-terms.spec.ts
 PASS src/jobs/worker-heartbeat.spec.ts
 PASS src/jobs/job-schedule-keeper.spec.ts
 PASS src/jobs/scheduler.spec.ts
-PASS src/jobs/interview-reply.job.spec.ts
-[31m[Nest] 31480  - [39m12/25/2026, 8:40:06 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
-PASS src/common/otp/real-otp.provider.spec.ts
-PASS src/jobs/job-catalog.spec.ts
 PASS src/jobs/manual-trigger.spec.ts
-PASS src/modules/finance/finance-must-5dec.unit.spec.ts
-PASS src/jobs/job-schedules.spec.ts
-PASS src/modules/finance/money-totals-audit.spec.ts
-PASS src/modules/customer-app/customer-home.spec.ts
-PASS src/modules/customer-account/google-id-token.verifier.spec.ts
-PASS src/modules/legal/legal-reconsent.spec.ts
-PASS src/jobs/deployment-config.spec.ts
-PASS src/modules/job-seeker/registration-public.spec.ts
 PASS src/modules/customer-app/customer-deletion-desk.spec.ts
-PASS src/modules/customer-app/customer-hiring.spec.ts
-PASS src/common/otp/otp.spec.ts
-{"timestamp":"2026-12-25T20:40:10.975Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-{"timestamp":"2026-12-25T20:40:10.979Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-PASS src/jobs/sweep-staleness.spec.ts
-PASS src/modules/legal/terms-two-part.spec.ts
-PASS src/modules/job-seeker/registration-duplicates.spec.ts
-PASS src/modules/legal/public-company-details.spec.ts
-PASS src/modules/customer-app/customer-journey.spec.ts
 PASS src/modules/customer-app/customer-interest.spec.ts
-PASS src/modules/consent/used-interview-link.spec.ts
-PASS src/modules/finance/finance-payouts.unit.spec.ts
-PASS src/modules/finance/finance-phase2-5dec.unit.spec.ts
-PASS src/modules/customer-app/customer-profile-details.spec.ts
-PASS src/modules/job-seeker/activation-pricing-required.spec.ts
-PASS src/modules/job-seeker/guarantee-start.spec.ts
-PASS src/modules/customer-app/customer-phone-change.spec.ts
-PASS src/modules/customer-app/customer-referral-leads.spec.ts
-PASS src/modules/customer-app/customer-partner-payout-link.spec.ts
-PASS src/modules/job-seeker/terms-version.spec.ts
-PASS src/modules/legal/legal-documents.spec.ts
+PASS src/jobs/job-catalog.spec.ts
+PASS src/modules/job-seeker/pay-warning.spec.ts
+PASS src/modules/customer-account/google-id-token.verifier.spec.ts
 PASS src/modules/vacancy/matching.service.spec.ts
-PASS src/modules/customer-app/customer-workers.spec.ts
-PASS src/jobs/job-queue-purge.spec.ts
-PASS src/modules/consent/public-otp-limit.spec.ts
-PASS src/modules/customer-app/customer-claim-state.spec.ts
-PASS src/modules/consent/registration-link-hours.spec.ts
-PASS src/modules/customer-app/customer-detail-change.spec.ts
+PASS src/modules/legal/legal-reconsent.spec.ts
+PASS src/modules/business/business-auto-check.unit.spec.ts
+PASS src/modules/customer-app/customer-home.spec.ts
+PASS src/jobs/deployment-config.spec.ts
+PASS src/jobs/job-schedules.spec.ts
+PASS src/common/otp/otp.spec.ts
+{"timestamp":"2026-12-25T20:47:19.827Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+{"timestamp":"2026-12-25T20:47:19.830Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+PASS src/jobs/sweep-staleness.spec.ts
+PASS src/modules/customer-app/customer-payments-partner.spec.ts
+PASS src/modules/legal/terms-two-part.spec.ts
+PASS src/modules/business/business-introductions.spec.ts
+[31m[Nest] 34563  - [39m12/25/2026, 8:47:22 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
+PASS src/common/otp/real-otp.provider.spec.ts
+PASS src/modules/finance/finance-must-5dec.unit.spec.ts
+PASS src/modules/customer-app/customer-hiring.spec.ts
 PASS src/modules/finance/payroll-rules.unit.spec.ts
-PASS src/modules/customer-app/customer-agreement.spec.ts
-PASS src/modules/consent/consent-method.spec.ts
-PASS src/modules/job-seeker/registration-journey-locked.spec.ts
-PASS src/modules/finance/finance-rules.unit.spec.ts
-PASS src/common/otp/sms-availability.spec.ts
-PASS src/jobs/placement-completion.job.spec.ts
+PASS src/modules/job-seeker/guarantee-start.spec.ts
+PASS src/modules/job-seeker/job-seeker-registration.validator.spec.ts
 PASS src/modules/legal/app-terms.spec.ts
+PASS src/jobs/interview-reply.job.spec.ts
+PASS src/modules/consent/used-interview-link.spec.ts
+PASS src/modules/job-seeker/registration-duplicates.spec.ts
+PASS src/modules/customer-app/customer-partner-payout-link.spec.ts
+PASS src/modules/customer-app/customer-profile-details.spec.ts
+PASS src/modules/customer-app/customer-journey.spec.ts
+PASS src/modules/finance/finance-phase2-5dec.unit.spec.ts
+PASS src/modules/legal/legal-documents.spec.ts
+PASS src/modules/customer-app/customer-phone-change.spec.ts
+PASS src/modules/consent/withdrawal-call-window.spec.ts
 PASS src/common/otp/otp-test-mode.spec.ts
+PASS src/modules/customer-app/customer-workers.spec.ts
+PASS src/modules/customer-app/customer-referral-leads.spec.ts
+PASS src/modules/consent/registration-link-hours.spec.ts
+PASS src/modules/business/area-auto-fill.spec.ts
+PASS src/modules/business/business-tl-own-approve.spec.ts
+PASS src/modules/finance/money-totals-audit.spec.ts
+PASS src/modules/business/business-candidate-access-paid.spec.ts
+PASS src/modules/customer-app/customer-detail-change.spec.ts
 PASS src/common/banned/not-banned.spec.ts
+PASS src/modules/job-seeker/terms-version.spec.ts
 PASS src/modules/finance/finance-browser-5dec.unit.spec.ts
-[31m[Nest] 31480  - [39m12/25/2026, 8:40:19 PM [31m  ERROR[39m [38;5;3m[JobRunRecorder] [39m[31mCould not record JobRun for daily-follow-up: no table[39m
+PASS src/modules/consent/public-otp-limit.spec.ts
+PASS src/modules/consent/consent-method.spec.ts
+[31m[Nest] 34563  - [39m12/25/2026, 8:47:28 PM [31m  ERROR[39m [38;5;3m[JobRunRecorder] [39m[31mCould not record JobRun for daily-follow-up: no table[39m
 PASS src/jobs/job-run-recording.spec.ts
 PASS src/jobs/claim-overdue.job.spec.ts
-PASS src/jobs/forgotten-logout-catch-up.spec.ts
+PASS src/modules/business/interview-attendance-visit.spec.ts
+PASS src/modules/legal/public-company-details.spec.ts
+PASS src/modules/customer-app/customer-claim-state.spec.ts
+PASS src/common/otp/sms-availability.spec.ts
+PASS src/modules/finance/finance-link-paid-outside.unit.spec.ts
+PASS src/modules/job-seeker/registration-journey.spec.ts
+PASS src/modules/legal/job-seeker-terms-clauses.spec.ts
+PASS src/modules/finance/finance-rules.unit.spec.ts
 PASS src/modules/customer-app/customer-first-hire.spec.ts
+PASS src/modules/finance/go-live.unit.spec.ts
+PASS src/jobs/legacy-queues.spec.ts
+PASS src/modules/finance/finance-payouts.unit.spec.ts
+PASS src/modules/customer-app/customer-agreement.spec.ts
+PASS src/modules/finance/finance-csv.unit.spec.ts
+PASS src/modules/customer-app/customer-reuse.spec.ts
+PASS src/modules/job-seeker/job-seeker-refund-guards.spec.ts
+PASS src/modules/finance/statutory-rules.unit.spec.ts
+PASS src/modules/business/business-shift.unit.spec.ts
+PASS src/modules/finance/settlement-rules.unit.spec.ts
+PASS src/modules/business-journey/business-journey.rules.spec.ts
+PASS src/modules/business/quick-onboarding.spec.ts
+PASS src/modules/job-seeker/preferred-areas.spec.ts
+PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/jobs/forgotten-logout-catch-up.spec.ts
 PASS src/modules/finance/payroll-window.unit.spec.ts
+PASS src/modules/job-seeker/registration-journey-locked.spec.ts
+PASS src/modules/legal/acceptance-list.unit.spec.ts
+PASS src/modules/customer-app/customer-interview-change.spec.ts
 PASS src/modules/job-seeker/id-payment-gate.spec.ts
 PASS src/modules/finance/ca-pack/ca-pack-files.unit.spec.ts
-PASS src/modules/job-seeker/registration-journey.spec.ts
-PASS src/modules/finance/statutory-rules.unit.spec.ts
-PASS src/modules/finance/settlement-rules.unit.spec.ts
-PASS src/modules/finance/finance-link-paid-outside.unit.spec.ts
-PASS src/modules/customer-app/customer-interview-change.spec.ts
-PASS src/modules/job-seeker/job-seeker-registration.validator.spec.ts
-PASS src/modules/finance/go-live.unit.spec.ts
+PASS src/modules/business/other-licences.spec.ts
+PASS src/modules/business/business-types.spec.ts
 PASS src/modules/job-seeker/photo-storage.spec.ts
-PASS src/modules/job-seeker/preferred-areas.spec.ts
-PASS src/modules/customer-app/customer-reuse.spec.ts
-PASS src/modules/finance/finance-csv.unit.spec.ts
-PASS src/common/otp/store-review-login.spec.ts
-PASS src/modules/job-seeker/pay-warning.spec.ts
-PASS src/modules/legal/job-seeker-terms-clauses.spec.ts
-PASS src/modules/job-seeker/job-seeker-refund-guards.spec.ts
-PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/modules/job-seeker/age-ist-day.spec.ts
+PASS src/jobs/job-queue-purge.spec.ts
 PASS src/modules/legal/legal-copy-link.spec.ts
-PASS src/modules/legal/acceptance-list.unit.spec.ts
-PASS src/modules/consent/withdrawal-call-window.spec.ts
-PASS src/jobs/legacy-queues.spec.ts
+PASS src/modules/business/business-stage.spec.ts
 PASS src/modules/customer-app/customer-interview-type.spec.ts
 
 Summary of all failing tests
-FAIL modules/app-meeting/app-meeting.e2e.spec.ts (15.796 s)
-  ● Laboura app: paid interviews (API and database) › anonymising the job seeker removes his meetings; the paid position stays
+FAIL modules/business/business-auto-verification.e2e.spec.ts
+  ● Business automatic verification (rev 211–212) › B3 pass: signed with photos within 200 m of the Maps pin and 2 proofs → verified automatically, no visit request
 
-    expect(received).toBe(expected) // Object.is equality
+    expect(received).toMatchObject(expected)
 
-    Expected: 3
-    Received: 4
+    - Expected  - 2
+    + Received  + 2
 
-    [0m [90m 387 |[39m     [36mawait[39m app[33m.[39m[36mget[39m([33mAnonymisationService[39m)[33m.[39manonymise([32m'job_seeker'[39m[33m,[39m seekerId[33m,[39m [32m'test'[39m[33m,[39m ceoId)[33m;[39m
-     [90m 388 |[39m     expect([36mawait[39m prisma[33m.[39mappMeeting[33m.[39mcount({ where[33m:[39m { jobSeekerId[33m:[39m seekerId } }))[33m.[39mtoBe([35m0[39m)[33m;[39m
-    [31m[1m>[22m[39m[90m 389 |[39m     expect([36mawait[39m prisma[33m.[39mappPosition[33m.[39mcount({ where[33m:[39m { businessId } }))[33m.[39mtoBe([35m3[39m)[33m;[39m
-     [90m     |[39m                                                                       [31m[1m^[22m[39m
-     [90m 390 |[39m   })[33m;[39m
-     [90m 391 |[39m })[33m;[39m
-     [90m 392 |[39m[0m
+      Object {
+    -   "autoCheckStatus": "passed",
+    +   "autoCheckStatus": "failed",
+        "verificationPath": "standard",
+    -   "verificationStatus": "verified",
+    +   "verificationStatus": "pending_visit",
+        "verifiedByStaffId": null,
+      }
 
-
-FAIL modules/job-seeker/job-seeker.spec.ts
-  ● Job Seeker Registration (Phase 2 Task 2) › allows a call_agent token to register a job seeker with verified OTP
-
-    expect(received).toHaveLength(expected)
-
-    Expected length: 1
-    Received length: 2
-    Received array:  [{"action": "job_seeker.create", "actorId": "customer:23272d5e-3705-4214-866c-c7cdbfb108f7", "after": {"created": true, "status": "lead"}, "before": null, "changedFields": ["name", "phone", "messageLanguage", "bestTimeToCall", "dateOfBirth", "gender", "heardFrom", "locality", "pincode", "latitude", …], "city": "Bengaluru", "code": "AUD-03451", "createdAt": 2026-12-25T20:29:32.337Z, "deviceId": null, "deviceName": null, "entityCode": "JS-00017", "entityType": "job_seeker", "id": "eda663d0-f522-4483-856d-b482b01fae90", "network": null, "reason": null, "updatedAt": 2026-12-25T20:29:32.337Z}, {"action": "job_seeker.create", "actorId": "bb339542-a26f-4282-beee-9b12989874e3", "after": {"created": true, "status": "lead"}, "before": null, "changedFields": ["name", "phone", "messageLanguage", "bestTimeToCall", "dateOfBirth", "gender", "heardFrom", "locality", "pincode", "latitude", …], "city": "Bengaluru", "code": "AUD-05585", "createdAt": 2026-12-25T20:39:00.464Z, "deviceId": "test-device-bb339542-a26f-4282-beee-9b12989874e3", "deviceName": "Test device (web)", "entityCode": "JS-00017", "entityType": "job_seeker", "id": "606ec6bc-5335-4a47-81e4-feab1559d8ab", "network": null, "reason": null, "updatedAt": 2026-12-25T20:39:00.464Z}]
-
-    [0m [90m 161 |[39m       }[33m,[39m
-     [90m 162 |[39m     })[33m;[39m
-    [31m[1m>[22m[39m[90m 163 |[39m     expect(auditLogs)[33m.[39mtoHaveLength([35m1[39m)[33m;[39m
-     [90m     |[39m                       [31m[1m^[22m[39m
-     [90m 164 |[39m     expect(auditLogs[[35m0[39m][33m.[39mactorId)[33m.[39mtoBe(callAgentId)[33m;[39m
-     [90m 165 |[39m   })[33m;[39m
-     [90m 166 |[39m[0m
+    [0m [90m 166 |[39m     [36mawait[39m sign(business[33m.[39mid)[33m;[39m
+     [90m 167 |[39m     [36mconst[39m after [33m=[39m [36mawait[39m prisma[33m.[39mbusiness[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m business[33m.[39mid } })[33m;[39m
+    [31m[1m>[22m[39m[90m 168 |[39m     expect(after)[33m.[39mtoMatchObject({ verificationStatus[33m:[39m [32m'verified'[39m[33m,[39m autoCheckStatus[33m:[39m [32m'passed'[39m[33m,[39m verifiedByStaffId[33m:[39m [36mnull[39m[33m,[39m verificationPath[33m:[39m [32m'standard'[39m })[33m;[39m
+     [90m     |[39m                   [31m[1m^[22m[39m
+     [90m 169 |[39m     expect(after[33m.[39mautoVerifiedAt)[33m.[39mnot[33m.[39mtoBeNull()[33m;[39m
+     [90m 170 |[39m     expect(after[33m.[39mautoCheckDistanceMeters)[33m.[39mtoBeLessThan([35m200[39m)[33m;[39m
+     [90m 171 |[39m     [90m// 1 Dec 2026: verified, but agreement 1.3 asks the ₹499 first hire before any candidate is shown.[39m[0m
 
 
+  ● Business automatic verification (rev 211–212) › rev 213: onboarded in the field — the visit photos count; no owner photos, signing works, verified automatically
 
-Test Suites: 2 failed, 174 passed, 176 total
-Tests:       2 failed, 1810 passed, 1812 total
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "autoCheckStatus": "passed",
+    -   "verificationStatus": "verified",
+    +   "autoCheckStatus": "failed",
+    +   "verificationStatus": "pending_visit",
+      }
+
+    [0m [90m 329 |[39m     [36mawait[39m consentLinks[33m.[39msubmitConsent({ token[33m:[39m link[33m.[39mtoken[33m,[39m otpRequestId[33m:[39m sent[33m.[39mrequestId[33m,[39m otpCode[33m:[39m code[33m,[39m signedName[33m:[39m [32m'Ravi Kumar'[39m[33m,[39m purposes[33m:[39m [[32m'agreement_terms'[39m[33m,[39m [32m'agreement_authority'[39m[33m,[39m [32m'call_recording'[39m] })[33m;[39m
+     [90m 330 |[39m     [36mconst[39m after [33m=[39m [36mawait[39m prisma[33m.[39mbusiness[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m business[33m.[39mid } })[33m;[39m
+    [31m[1m>[22m[39m[90m 331 |[39m     expect(after)[33m.[39mtoMatchObject({ verificationStatus[33m:[39m [32m'verified'[39m[33m,[39m autoCheckStatus[33m:[39m [32m'passed'[39m })[33m;[39m
+     [90m     |[39m                   [31m[1m^[22m[39m
+     [90m 332 |[39m     expect([33mJSON[39m[33m.[39mstringify(after[33m.[39mautoCheckReasons))[33m.[39mtoMatch([35m/in-person visit/[39m)[33m;[39m
+     [90m 333 |[39m     expect([36mawait[39m prisma[33m.[39mbusinessOwnerPhoto[33m.[39mcount({ where[33m:[39m { businessId[33m:[39m business[33m.[39mid } }))[33m.[39mtoBe([35m0[39m)[33m;[39m
+     [90m 334 |[39m   })[33m;[39m[0m
+
+
+  ● Business automatic verification (rev 211–212) › B3 again when a missing proof is added: 1 proof fails, adding the Maps link verifies it automatically
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "autoCheckStatus": "passed",
+    +   "autoCheckStatus": "failed",
+        "mapsLatitude": 12.9716,
+    -   "verificationStatus": "verified",
+    +   "verificationStatus": "pending_visit",
+      }
+
+    [0m [90m 370 |[39m       [33m.[39msend({ mapsLink[33m:[39m [32m'https://www.google.com/maps/place/X/@12.9716,77.5946,17z'[39m })[33m.[39mexpect([35m201[39m)[33m;[39m
+     [90m 371 |[39m     [36mconst[39m after [33m=[39m [36mawait[39m prisma[33m.[39mbusiness[33m.[39mfindUniqueOrThrow({ where[33m:[39m { id[33m:[39m business[33m.[39mid } })[33m;[39m
+    [31m[1m>[22m[39m[90m 372 |[39m     expect(after)[33m.[39mtoMatchObject({ verificationStatus[33m:[39m [32m'verified'[39m[33m,[39m autoCheckStatus[33m:[39m [32m'passed'[39m[33m,[39m mapsLatitude[33m:[39m [35m12.9716[39m })[33m;[39m
+     [90m     |[39m                   [31m[1m^[22m[39m
+     [90m 373 |[39m     expect([36mawait[39m prisma[33m.[39mreviewFlag[33m.[39mcount({ where[33m:[39m { kind[33m:[39m [32m'business_auto_check_failed'[39m[33m,[39m subjectId[33m:[39m business[33m.[39mid[33m,[39m status[33m:[39m [32m'open'[39m } }))[33m.[39mtoBe([35m0[39m)[33m;[39m
+     [90m 374 |[39m     [90m// The visit asked for while it waited is no longer needed.[39m
+     [90m 375 |[39m     expect([36mawait[39m prisma[33m.[39mvisitAssignment[33m.[39mcount({ where[33m:[39m { businessId[33m:[39m business[33m.[39mid[33m,[39m status[33m:[39m { [36min[39m[33m:[39m [[32m'pending'[39m[33m,[39m [32m'assigned'[39m] } } }))[33m.[39mtoBe([35m0[39m)[33m;[39m[0m
+
+
+  ● Business automatic verification (rev 211–212) › B9 (18 Dec 2026): fewer than 2 proofs → the small-business path; a visit is asked for, and a business left in the check is approved with no Team Lead steps
+
+    expect(received).toBeNull()
+
+    Received: {"businesses": [], "otherBusinesses": 1, "people": 0}
+
+    [0m [90m 462 |[39m     expect(row[33m.[39msmallBusiness[33m.[39mmissing)[33m.[39mtoEqual(expect[33m.[39marrayContaining([[32m'the video call with the Team Lead'[39m]))[33m;[39m
+     [90m 463 |[39m     [90m// 1 Dec (owner): another business owner with the same ID (type + last 4) is a warning on the check.[39m
+    [31m[1m>[22m[39m[90m 464 |[39m     expect(row[33m.[39msmallBusiness[33m.[39msameIdAs)[33m.[39mtoBeNull()[33m;[39m
+     [90m     |[39m                                        [31m[1m^[22m[39m
+     [90m 465 |[39m     [36mconst[39m twin [33m=[39m [36mawait[39m makeBusiness()[33m;[39m
+     [90m 466 |[39m     [36mawait[39m prisma[33m.[39mbusinessOwnerCheck[33m.[39mcreate({ data[33m:[39m { businessId[33m:[39m twin[33m.[39mid[33m,[39m idMethod[33m:[39m [32m'other_id'[39m[33m,[39m idType[33m:[39m [32m'pan'[39m[33m,[39m idLast4[33m:[39m [32m'234F'[39m[33m,[39m idResult[33m:[39m [32m'verified'[39m } })[33m;[39m
+     [90m 467 |[39m     [36mconst[39m twinRow [33m=[39m ([36mawait[39m request(app[33m.[39mgetHttpServer())[33m.[39m[36mget[39m([32m'/team-lead/business-checks'[39m)[33m.[39m[36mset[39m(auth(teamLead[33m.[39mtoken))[33m.[39mexpect([35m200[39m))[33m.[39mbody[33m.[39mbusinesses[33m.[39mfind((b[33m:[39m { id[33m:[39m string }) [33m=>[39m b[33m.[39mid [33m===[39m business[33m.[39mid)[33m;[39m[0m
+
+
+
+Test Suites: 1 failed, 175 passed, 176 total
+Tests:       4 failed, 1808 passed, 1812 total
 Snapshots:   0 total
-Time:        210.346 s
+Time:        204.497 s, estimated 210 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.

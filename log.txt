@@ -1,14 +1,14 @@
 Test Suites: 115 passed, 115 total
-Tests:       1341 passed, 1341 total
+Tests:       1342 passed, 1342 total
 Snapshots:   0 total
-Time:        35.581 s
+Time:        36.592 s
 Ran all test suites.
 
 
 
-Test Suites: 2 failed, 174 passed, 176 total
-Tests:       2 failed, 1810 passed, 1812 total
+Test Suites: 1 failed, 175 passed, 176 total
+Tests:       4 failed, 1808 passed, 1812 total
 Snapshots:   0 total
-Time:        210.346 s
+Time:        204.497 s, estimated 210 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
-exit 0 for c6b1ff9
+exit 0 for 1930d11
