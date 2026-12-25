@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n';
+import { t2Join } from '../i18n';
 import { useParams } from '../nav';
 import { Btn, Card, Col, DL, Header, Note, Screen, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
@@ -109,7 +110,7 @@ export default function LiveB4Candidate() {
   const facts: { k: string; v: string }[] = [
     ...(person.trade ? [{ k: 'Work', v: person.trade }] : []),
     ...(years ? [{ k: 'Experience', v: years }] : []),
-    ...(person.languages.length > 0 ? [{ k: 'Speaks', v: person.languages.join(', ') }] : []),
+    ...(person.languages.length > 0 ? [{ k: 'Speaks', v: t2Join(person.languages) }] : []),
     ...(distance ? [{ k: 'Distance', v: distance }] : []),
     ...(shift ? [{ k: 'Shift', v: shift }] : []),
   ];

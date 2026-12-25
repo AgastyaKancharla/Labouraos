@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
-import { formatDateKey } from '@/components/form';
+import { t2, t2Join } from '../i18n';
+import { formatDateKey } from '../i18n/format';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, peopleWord, personLine, shownStatus } from './bizParts';
+import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
 
 /**
  * The Hiring tab, connected to Laboura's server: every vacancy with its state and how far it got
@@ -18,12 +19,12 @@ import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, peop
 /** How far a vacancy got, from the server's own counts. */
 export function countsLine(v: HiringVacancy): string {
   const c = v.counts;
-  if (c.shown === 0 && c.interviews === 0 && c.selected === 0 && c.joined === 0) return 'No one shown yet';
+  if (c.shown === 0 && c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No one shown yet');
   return [
-    `${c.shown} ${peopleWord(c.shown)} shown`,
-    `${c.interviews} ${c.interviews === 1 ? 'interview' : 'interviews'}`,
-    `${c.selected} selected`,
-    `${c.joined} joined`,
+    t2(c.shown === 1 ? '1 person shown' : '{n} people shown', { n: c.shown }),
+    t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }),
+    t2('{n} selected', { n: c.selected }),
+    t2('{n} joined', { n: c.joined }),
   ].join(' · ');
 }
 
@@ -69,12 +70,12 @@ export default function LiveB5Hiring() {
               <Card key={v.id} gap={6} onPress={() => nav.go('Q6Vacancy', { vacancyId: v.id })} testID={`b5-vac-${v.id}`}>
                 <Between>
                   <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                    {`${v.trade}${v.role ? ` · ${v.role}` : ''}`}
+                    {t2Join([v.trade, v.role], ' · ')}
                   </Txt>
                   <Pill tone={VACANCY_WORDS[v.status].tone}>{VACANCY_WORDS[v.status].pill}</Pill>
                 </Between>
                 <Txt v="tiny" muted>
-                  {[v.code, `${v.filled} of ${v.openings} filled`, payLine(v), v.startDate ? `Start ${formatDateKey(v.startDate)}` : null].filter(Boolean).join(' · ')}
+                  {[v.code, t2('{n} of {total} filled', { n: v.filled, total: v.openings }), payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
                 </Txt>
                 <Txt v="tiny" w={600}>
                   {countsLine(v)}
@@ -105,7 +106,7 @@ export default function LiveB5Hiring() {
                   <Li
                     key={iv.id}
                     title={personLine({ firstName: iv.candidate.firstName, age: iv.candidate.age, trade: iv.candidate.trade, years: iv.candidate.yearsExperience })}
-                    sub={[dayAndTime(iv.startsAt), iv.trade, iv.vacancyCode].filter(Boolean).join(' · ')}
+                    sub={t2Join([dayAndTime(iv.startsAt), iv.trade, iv.vacancyCode], ' · ')}
                     right={<Pill tone={words.tone}>{words.pill}</Pill>}
                     last={i === interviews.length - 1}
                     testID={`b5-interview-${iv.id}`}

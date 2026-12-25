@@ -14,8 +14,10 @@ import { isPincode } from '@/lib/validate';
 import { routes } from '@/navigation/routes';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } from '@/screens/RegisterReferral/form';
 import { businessTypeChoices } from '@/screens/shared/choices';
+import { asTyped, t2, t2Join } from '../i18n';
+import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { B, Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, Tile, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, Tile, Txt, type Tone } from '../ui';
 import {
   AreaPicker,
   ErrorBody,
@@ -141,11 +143,11 @@ export default function LiveR1Register() {
             REFERRAL PARTNER
           </Txt>
           <Txt v="big" testID="r1-done-name">
-            {done.profile.displayName}
+            {asTyped(done.profile.displayName)}
           </Txt>
           {done.profile.code ? (
             <Txt v="title" testID="r1-done-code">
-              {`Your code ${done.profile.code}`}
+              {t2('Your code {code}', { code: done.profile.code })}
             </Txt>
           ) : null}
           <Txt v="small" muted>
@@ -154,7 +156,7 @@ export default function LiveR1Register() {
         </Card>
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            <B>Still to do:</B> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.
+            {rich('<b>Still to do:</b> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.')}
           </Txt>
         </Note>
         {done.willCall ? (
@@ -201,7 +203,7 @@ export default function LiveR1Register() {
   const groups: KindGroup[] = fromServer.length > 0 ? fromServer : [{ key: 'all', label: '', types: businessTypeChoices(t) }];
   const allKinds = groups.flatMap((g) => g.types);
   const kindQq = kindQ.trim().toLowerCase();
-  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
+  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq) || t2(k.label).includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
   const pickedKind = allKinds.find((k) => k.value === draft.businessType);
   const business = draft.partnerType === 'business';
 
@@ -284,7 +286,7 @@ export default function LiveR1Register() {
   };
 
   return (
-    <Screen testID="r1-register" header={header(TITLES[step] ?? '', `${step + 1} of 4`, Math.round(((step + 1) / 4) * 100), back)}>
+    <Screen testID="r1-register" header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 4 }), Math.round(((step + 1) / 4) * 100), back)}>
       {step === 0 ? (
         <>
           <RegisteredBefore testID="r1-before" />
@@ -292,7 +294,7 @@ export default function LiveR1Register() {
             <Li left={<Tile tone="blue">1</Tile>} title="You get your own partner code" sub="It links the people you refer to you" />
             <Li left={<Tile tone="blue">2</Tile>} title="They register on Laboura with your code" />
             <Li left={<Tile tone="blue">3</Tile>} title="One of them joins a job" sub="Laboura confirms it" />
-            <Li left={<Tile tone="green">₹</Tile>} title={reward ? `${reward} for you` : 'You earn a reward'} sub="Paid to your UPI ID after your ID check" last />
+            <Li left={<Tile tone="green">₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="Paid to your UPI ID after your ID check" last />
           </List>
           {reward ? (
             <Hero gap={8}>
@@ -432,7 +434,7 @@ export default function LiveR1Register() {
       {showMissing ? (
         <Note tone="bad">
           <Txt v="note" color={NOTE_FG.bad} testID="r1-missing">
-            {`Please add: ${missing.join(', ')}.`}
+            {t2('Please add: {things}.', { things: t2Join(missing) })}
           </Txt>
         </Note>
       ) : null}

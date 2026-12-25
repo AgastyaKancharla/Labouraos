@@ -5,9 +5,10 @@ import { queryKeys } from '@/api/queryClient';
 import type { CallbackRequest, CallbackRequestItem, CallbackTopic, ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
 import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { t2 } from '../i18n';
+import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { plainError } from './jobSeekerForm';
@@ -64,9 +65,9 @@ export function requestLine(r: CallbackRequestItem): string {
   const asked = dayAndTime(r.createdAt);
   const done = r.doneAt && !Number.isNaN(new Date(r.doneAt).getTime()) ? formatDayIst(r.doneAt) : '';
   return [
-    asked ? `Asked on ${asked}` : null,
-    r.preferredFrom && r.preferredTo ? `call between ${formatShiftTime(r.preferredFrom)} and ${formatShiftTime(r.preferredTo)}` : null,
-    done ? `done on ${done}` : null,
+    asked ? t2('Asked on {when}', { when: asked }) : null,
+    r.preferredFrom && r.preferredTo ? t2('call between {from} and {to}', { from: formatShiftTime(r.preferredFrom), to: formatShiftTime(r.preferredTo) }) : null,
+    done ? t2('done on {date}', { date: done }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -233,7 +234,7 @@ export default function LiveX2Help() {
         <Card variant="soft" gap={4} testID="x2-company">
           <Txt v="small" w={700}>{company.legalName}</Txt>
           {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
-          {officerLine ? <Txt v="tiny" muted>{`Grievance Officer: ${officerLine}`}</Txt> : null}
+          {officerLine ? <Txt v="tiny" muted>{t2('Grievance Officer: {who}', { who: officerLine })}</Txt> : null}
         </Card>
       ) : null}
       <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="x2-privacy">Privacy ›</Txt>

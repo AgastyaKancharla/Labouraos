@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { CustomerAccount, ProfileSummary, ReferralHome, StepState } from '@/api/types';
-import { formatDayIst } from '@/lib/format';
+import { t2 } from '../i18n';
+import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { NOTE_FG, Note, Txt } from '../ui';
 import { useMyProfile } from './accountParts';
@@ -89,12 +90,12 @@ export function dayOf(iso: string | null | undefined): string | null {
 
 /** Where a reward stands, from the server's status, in plain words. */
 export function rewardWords(status: 'due' | 'approved' | 'paid', paidAt: string | null, referenceLast4: string | null): string {
-  if (status === 'approved') return 'Approved, payment on its way';
+  if (status === 'approved') return t2('Approved, payment on its way');
   if (status === 'paid') {
     const day = dayOf(paidAt);
-    return [day ? `Paid ${day}` : 'Paid', referenceLast4 ? `ref …${referenceLast4}` : null].filter(Boolean).join(' · ');
+    return [day ? t2('Paid {day}', { day }) : t2('Paid'), referenceLast4 ? t2('ref …{last4}', { last4: referenceLast4 }) : null].filter(Boolean).join(' · ');
   }
-  return 'Waiting for Laboura to approve';
+  return t2('Waiting for Laboura to approve');
 }
 
 // ------------------------------------------------------------------ shared notes
@@ -115,7 +116,7 @@ export function HelpNote({ tone, text, testID }: { tone: 'warn' | 'info' | 'bad'
   return (
     <Note tone={tone} onPress={() => nav.go('X2Help')}>
       <Txt v="note" color={NOTE_FG[tone]} testID={testID}>
-        {`${text} Tap here to open Help.`}
+        {t2('{problem} Tap here to open Help.', { problem: t2(text) })}
       </Txt>
     </Note>
   );

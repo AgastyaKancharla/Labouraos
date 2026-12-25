@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { rupees } from '@/lib/money';
+import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Btn, Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
@@ -33,8 +34,8 @@ export default function LiveR2Home() {
       header={
         <Header
           kicker="Referral partner"
-          title={name || 'Home'}
-          sub={code ? `Your code ${code}` : undefined}
+          title={name ? asTyped(name) : 'Home'}
+          sub={code ? t2('Your code {code}', { code }) : undefined}
           right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
@@ -59,7 +60,7 @@ export default function LiveR2Home() {
           <Card variant="focus" gap={8}>
             <Txt v="title">Refer someone</Txt>
             <Txt v="small" muted testID="r2-reward">
-              {reward !== null ? `You earn ${rupees(reward)} when a person you referred joins a job.` : 'You earn when a person you referred joins a job.'}
+              {reward !== null ? t2('You earn {amount} when a person you referred joins a job.', { amount: rupees(reward) }) : 'You earn when a person you referred joins a job.'}
             </Txt>
             <Btn label="Share your code" onPress={() => nav.go('R3Refer')} testID="r2-refer" />
           </Card>
@@ -67,7 +68,7 @@ export default function LiveR2Home() {
           <Sec title="Your money" />
           <List>
             <Li title="Payouts and your people" sub="What Laboura paid you and what is coming" chevron onPress={() => nav.go('R4Payouts')} testID="r2-payouts" />
-            <Li title="Before you can be paid" sub={`${checksDone(data)} of 4 checks done`} chevron last onPress={() => nav.go('R5Ready')} testID="r2-ready" />
+            <Li title="Before you can be paid" sub={t2('{n} of {total} checks done', { n: checksDone(data), total: 4 })} chevron last onPress={() => nav.go('R5Ready')} testID="r2-ready" />
           </List>
 
           <List>

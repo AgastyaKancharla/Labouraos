@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JobSeekerHome, JourneyEntry } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { useNow } from '@/lib/useNow';
+import { asTyped, t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Chip, Col, DL, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { businessOf, interviewKind, leftWords, noBody, openOffers, replyError, salaryWords, upcomingInterviews, useMyJourney, useOfferAnswer, waitingOf, warningBody, whenIst } from './journeyParts';
@@ -43,10 +44,10 @@ function OfferCard({ profileId, e, now, home, onDone, onGone }: { profileId: str
   return (
     <Card variant="focus" tone="due" gap={12} testID={`j5-offer-${e.id}`}>
       <Between style={{ flexWrap: 'wrap' }}>
-        <Pill tone="orange" d={ic.clock}>{left ? `Reply ${left}` : 'Waiting for your answer'}</Pill>
-        {e.replyDueAt ? <Txt v="tiny" muted>{`Reply by ${whenIst(e.replyDueAt)}`}</Txt> : null}
+        <Pill tone="orange" d={ic.clock}>{left ? t2('Reply {left}', { left }) : 'Waiting for your answer'}</Pill>
+        {e.replyDueAt ? <Txt v="tiny" muted>{t2('Reply by {when}', { when: whenIst(e.replyDueAt) })}</Txt> : null}
       </Between>
-      <Txt v="title">{e.trade ? `Interview offer: ${e.trade}` : 'Interview offer'}</Txt>
+      <Txt v="title">{e.trade ? t2('Interview offer: {job}', { job: t2(e.trade) }) : 'Interview offer'}</Txt>
       {rows.length > 0 ? (
         <Col>
           {rows.map(([k, v], i) => (
@@ -149,8 +150,8 @@ export default function LiveJ5Requests() {
               {booked.map((e) => (
                 <Card key={e.id} gap={6} onPress={() => nav.go('J6Interview', e.interviewId ? { interviewId: e.interviewId } : undefined)} testID={`j5-booked-${e.id}`}>
                   {e.startsAt ? <Pill tone="blue">{whenIst(e.startsAt)}</Pill> : null}
-                  <Txt v="h2">{businessOf(e) ?? e.trade ?? 'Interview'}</Txt>
-                  <Txt v="small" muted>{[businessOf(e) ? e.trade : null, interviewKind(e), 'Tap to see the details'].filter(Boolean).join(' · ')}</Txt>
+                  <Txt v="h2">{businessOf(e) !== null ? asTyped(businessOf(e) ?? '') : (e.trade ?? 'Interview')}</Txt>
+                  <Txt v="small" muted>{t2Join([businessOf(e) ? e.trade : null, interviewKind(e), 'Tap to see the details'], ' · ')}</Txt>
                 </Card>
               ))}
             </>

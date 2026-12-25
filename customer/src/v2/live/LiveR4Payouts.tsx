@@ -3,8 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { v3bQueryKeys, type EarningsAnswer, type ReferralTrack } from '@/api/v3b';
-import { formatDateKey } from '@/components/form';
 import { rupees } from '@/lib/money';
+import { asTyped, t2, t2Join } from '../i18n';
+import { formatDateKey } from '../i18n/format';
 import { Btn, C, Card, DL, Grid, Header, Li, List, Pill, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { HelpNote, dayOf, rewardWords } from './partnerParts';
@@ -37,9 +38,9 @@ export function personStage(stage: ReferralTrack['stage']): { words: string; ton
 export function personLine(person: ReferralTrack): string {
   const lead = person.kind === 'lead' || person.stage === 'lead_sent';
   const next = person.stage === 'joined' || person.stage === 'not_joined' ? null : lead ? NEXT_WORDS.team_will_call : person.next ? NEXT_WORDS[person.next] : null;
-  const reward = person.earning ? `Reward ${rupees(person.earning.amountPaise)} · ${rewardWords(person.earning.status, person.earning.paidAt, person.earning.referenceLast4)}` : null;
+  const reward = person.earning ? `${t2('Reward {amount}', { amount: rupees(person.earning.amountPaise) })} · ${rewardWords(person.earning.status, person.earning.paidAt, person.earning.referenceLast4)}` : null;
   const since = dayOf(person.referredAt);
-  return [next ?? null, reward, since ? `Since ${since}` : null].filter(Boolean).join(' · ');
+  return t2Join([next, reward, since ? t2('Since {day}', { day: since }) : null], ' · ');
 }
 
 function Money({ earnings }: { earnings: EarningsAnswer }) {
@@ -84,8 +85,8 @@ function Money({ earnings }: { earnings: EarningsAnswer }) {
           {earnings.lines.map((line, i) => (
             <Li
               key={`${line.firstName}-${line.joinedOn ?? ''}-${i}`}
-              title={line.firstName ? `${line.firstName} joined a job` : 'A person you referred joined a job'}
-              sub={[line.joinedOn ? `Joined ${formatDateKey(line.joinedOn)}` : null, rewardWords(line.status, line.paidAt, line.referenceLast4)].filter(Boolean).join(' · ')}
+              title={line.firstName ? t2('{name} joined a job', { name: line.firstName }) : 'A person you referred joined a job'}
+              sub={[line.joinedOn ? t2('Joined {date}', { date: formatDateKey(line.joinedOn) }) : null, rewardWords(line.status, line.paidAt, line.referenceLast4)].filter(Boolean).join(' · ')}
               right={
                 <Txt v="small" w={700}>
                   {rupees(line.amountPaise)}
@@ -102,8 +103,8 @@ function Money({ earnings }: { earnings: EarningsAnswer }) {
       <List>
         {details ? (
           <Li
-            title={`${details.type === 'bank' ? 'Bank account' : 'UPI'} · ${details.masked}`}
-            sub={changeDay ? `A change is waiting. Your new details are used from ${changeDay}.` : "From Laboura's records"}
+            title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`}
+            sub={changeDay ? t2('A change is waiting. Your new details are used from {day}.', { day: changeDay }) : "From Laboura's records"}
             last
             testID="r4-payout"
           />
@@ -137,7 +138,7 @@ function People({ people }: { people: readonly ReferralTrack[] }) {
           return (
             <Li
               key={person.id}
-              title={person.firstName || 'Name not shown'}
+              title={person.firstName ? asTyped(person.firstName) : 'Name not shown'}
               sub={line || undefined}
               right={<Pill tone={stage.tone}>{stage.words}</Pill>}
               last={i === people.length - 1}
@@ -180,7 +181,7 @@ export default function LiveR4Payouts() {
 
           {rewardPaise !== null ? (
             <Txt v="note" testID="r4-rule">
-              {`You earn ${rupees(rewardPaise)} when a person you referred joins a job.`}
+              {t2('You earn {amount} when a person you referred joins a job.', { amount: rupees(rewardPaise) })}
             </Txt>
           ) : null}
           <Btn label="Refer someone" variant="line" to="R3Refer" testID="r4-refer" />

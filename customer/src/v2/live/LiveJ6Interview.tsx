@@ -5,8 +5,9 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { JourneyEntry } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
+import { asTyped, t2 } from '../i18n';
+import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Col, DL, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
 import { addressOf, businessOf, directionsUrl, interviewKind, leftWords, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
@@ -74,7 +75,8 @@ export default function LiveJ6Interview() {
   const booked = data ? data.entries.filter((x) => x.kind === 'interview_booked') : [];
   // The interview asked for by its id; with no id, the next one ahead.
   const e = wanted ? (booked.find((x) => x.interviewId === wanted || x.id === wanted) ?? null) : data ? (upcomingInterviews(data, now)[0] ?? null) : null;
-  const business = e ? businessOf(e) : null;
+  const named = e ? businessOf(e) : null;
+  const business = named === null ? null : asTyped(named);
   const address = e ? addressOf(e) : null;
   const all: [string, string | null][] = e
     ? [
@@ -120,7 +122,7 @@ export default function LiveJ6Interview() {
                 <>
                   <Txt v="hs" w={600}>{formatDayIst(e.startsAt)}</Txt>
                   <Txt v="big" size={26} color={C.white}>{formatTimeIst(e.startsAt)}</Txt>
-                  {left ? <Txt v="hs">{`Starts ${left}`}</Txt> : null}
+                  {left ? <Txt v="hs">{t2('Starts {left}', { left })}</Txt> : null}
                 </>
               ) : (
                 <Txt v="big" color={C.white}>The time is not fixed yet</Txt>
@@ -142,7 +144,7 @@ export default function LiveJ6Interview() {
                 ))}
               </Col>
             ) : null}
-            {e.interviewType === 'phone' && e.startsAt ? <Note tone="info">{`Keep your phone on and charged at ${formatTimeIst(e.startsAt)}. No travel needed.`}</Note> : null}
+            {e.interviewType === 'phone' && e.startsAt ? <Note tone="info">{t2('Keep your phone on and charged at {time}. No travel needed.', { time: formatTimeIst(e.startsAt) })}</Note> : null}
             {directions ? <Btn label="Directions" variant="sec2" d={ic.pin} onPress={() => void Linking.openURL(directions).catch(() => undefined)} testID="j6-directions" /> : null}
           </Card>
 

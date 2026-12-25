@@ -6,6 +6,7 @@ import type { CustomerAccount, ProfileSummary, Shift } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { addDays } from '@/components/form';
 import { routes } from '@/navigation/routes';
+import { t2 } from '../i18n';
 import { MAX_TRADES, OTHER_TRADE, validateJobSeeker, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 
 /**
@@ -154,7 +155,7 @@ export function stepProblem(step: number, d: JobSeekerDraft, todayKey: string): 
     case STEP.work:
       if (keys.some((k) => /^trade\d+$/.test(k))) return 'Pick the work you do.';
       if (keys.some((k) => k.startsWith('tradeOther'))) return 'Type the name of your work.';
-      if (d.trades.length > MAX_TRADES) return `Pick up to ${MAX_TRADES} kinds of work.`;
+      if (d.trades.length > MAX_TRADES) return t2('Pick up to {n} kinds of work.', { n: MAX_TRADES });
       return null;
     case STEP.years: {
       const years = keys.filter((k) => k.startsWith('years'));

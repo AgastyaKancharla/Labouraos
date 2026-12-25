@@ -9,11 +9,12 @@ import { numberReady, type AuthResult, type CustomerAccount, type PinStartState,
 import { useAuth } from '@/auth/AuthProvider';
 import { signupIntent } from '@/auth/signupIntent';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { isMobile } from '@/lib/validate';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
+import { t2 } from '../i18n';
+import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
 import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Txt, ic } from '../ui';
@@ -96,10 +97,10 @@ function mobileOf(typed: string): string {
 /** When a locked sign-in opens again, as a 12-hour India time; with the day when that is not today. */
 function lockText(lockedUntil: string | null | undefined, now: number): string {
   const until = lockedUntil ? new Date(lockedUntil).getTime() : Number.NaN;
-  if (Number.isNaN(until)) return 'Too many wrong PINs. Try again later.';
+  if (Number.isNaN(until)) return t2('Too many wrong PINs. Try again later.');
   const day = formatDayIst(until);
-  const when = day === formatDayIst(now) ? formatTimeIst(until) : `${formatTimeIst(until)} on ${day}`;
-  return `Too many wrong PINs. Try again after ${when}.`;
+  const when = day === formatDayIst(now) ? formatTimeIst(until) : t2('{time} on {day}', { time: formatTimeIst(until), day });
+  return t2('Too many wrong PINs. Try again after {when}.', { when });
 }
 
 /** The profile to open after sign-in: the kind just asked for if the account has it, else the one opened last, else the first. */
@@ -111,7 +112,7 @@ function pickProfile(account: CustomerAccount, wanted: ProfileKind | null): Prof
 
 function Loading() {
   return (
-    <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Loading" testID="s2-loading">
+    <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel={t2('Loading')} testID="s2-loading">
       <ActivityIndicator color={C.blue} />
       <Txt v="note">One moment</Txt>
     </View>
@@ -127,7 +128,7 @@ function KindCards({ onPick }: { onPick: (card: KindCard) => void }) {
           key={card.key}
           onPress={() => onPick(card)}
           accessibilityRole="button"
-          accessibilityLabel={`${card.t}. ${card.s}`}
+          accessibilityLabel={`${t2(card.t)}. ${t2(card.s)}`}
           testID={`s2-role-${card.key}`}
           style={({ pressed }) => [styles.role, { backgroundColor: card.bg, shadowColor: card.bg, opacity: pressed ? 0.9 : 1 }]}
         >
@@ -137,11 +138,11 @@ function KindCards({ onPick }: { onPick: (card: KindCard) => void }) {
             <Icon d={card.icon} size={36} color={card.ink} sw={2} />
           </View>
           <Col grow gap={4}>
-            <Text style={styles.roleT}>{card.t}</Text>
-            <Text style={styles.roleS}>{card.s}</Text>
+            <Text style={styles.roleT}>{t2(card.t)}</Text>
+            <Text style={styles.roleS}>{t2(card.s)}</Text>
             {card.tag ? (
               <View style={styles.roleTag}>
-                <Text style={styles.roleTagT}>{card.tag}</Text>
+                <Text style={styles.roleTagT}>{t2(card.tag)}</Text>
               </View>
             ) : null}
           </Col>
@@ -178,7 +179,7 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
               key={key}
               onPress={() => tap(key)}
               accessibilityRole="button"
-              accessibilityLabel={key === 'del' ? 'Delete' : key}
+              accessibilityLabel={key === 'del' ? t2('Delete') : key}
               testID={`s2-key-${key}`}
               style={({ pressed }) => [styles.key, pressed ? { backgroundColor: C.blue100 } : null]}
             >
@@ -194,7 +195,7 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
 /** Laboura's own number from the server, as a button that opens the dialler. Nothing when the server has none. */
 function CallLaboura({ phone }: { phone: string | null }) {
   if (!phone) return null;
-  return <Btn label={`Call ${phone}`} variant="line" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="s2-call" />;
+  return <Btn label={t2('Call {phone}', { phone })} variant="line" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="s2-call" />;
 }
 
 /**
@@ -310,7 +311,7 @@ export default function LiveS2Login() {
       const code = err.code;
       if (code === 'PIN_INVALID') {
         const left = err.field<number>('attemptsLeft');
-        setError(typeof left === 'number' && left > 0 ? `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Wrong number or PIN.');
+        setError(typeof left === 'number' && left > 0 ? t2(left === 1 ? 'Wrong PIN. 1 try left.' : 'Wrong PIN. {n} tries left.', { n: left }) : 'Wrong number or PIN.');
         return;
       }
       if (code === 'PIN_LOCKED') {
@@ -482,7 +483,7 @@ export default function LiveS2Login() {
         {view === 'home' && mine ? (
           <>
             <Txt v="big">You are already signed in on this phone</Txt>
-            {mine.phoneLast4 ? <Txt v="note">{`With the number ending ${mine.phoneLast4}.`}</Txt> : null}
+            {mine.phoneLast4 ? <Txt v="note">{t2('With the number ending {last4}.', { last4: mine.phoneLast4 })}</Txt> : null}
             <Btn
               label="Continue"
               testID="s2-continue-home"
@@ -499,7 +500,7 @@ export default function LiveS2Login() {
 
         {view === 'pick' && mine ? (
           <>
-            <Txt muted>{mine.phoneLast4 ? `Tap one. You are signed in with the number ending ${mine.phoneLast4}.` : 'Tap one.'}</Txt>
+            <Txt muted>{mine.phoneLast4 ? t2('Tap one. You are signed in with the number ending {last4}.', { last4: mine.phoneLast4 }) : 'Tap one.'}</Txt>
             {problem}
             <KindCards onPick={pick} />
             <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
@@ -547,7 +548,7 @@ export default function LiveS2Login() {
     <Screen
       testID="live-s2-login"
       header={
-        <Header back onBack={back} kicker={returning ? 'Log in' : `Step ${place} of 3`} title={TITLES[step]}>
+        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total: 3 })} title={TITLES[step]}>
           {returning ? null : (
             <Row gap={6} style={styles.dots}>
               {[1, 2, 3].map((i) => (
@@ -612,7 +613,7 @@ export default function LiveS2Login() {
             <Txt v="small" muted center>
               {first === null ? 'You will use it to open the app. Keep it secret.' : 'Type the same 4 digits once more.'}
             </Txt>
-            <Txt v="tiny" muted center>{`For ${shown}`}</Txt>
+            <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           </Col>
           {first === null ? notice : null}
           <PinPad pin={pin} onChange={setPin} />
@@ -649,7 +650,7 @@ export default function LiveS2Login() {
             <Txt v="h2" center>
               Type your 4-digit PIN
             </Txt>
-            <Txt v="tiny" muted center>{`For ${shown}`}</Txt>
+            <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           </Col>
           {notice}
           <PinPad pin={pin} onChange={setPin} />
@@ -673,7 +674,7 @@ export default function LiveS2Login() {
 
       {step === 'locked' ? (
         <>
-          <Txt v="tiny" muted>{`For ${shown}`}</Txt>
+          <Txt v="tiny" muted>{t2('For {number}', { number: shown })}</Txt>
           <View testID="s2-locked">
             <Note tone="bad">{lock}</Note>
           </View>
@@ -691,7 +692,7 @@ export default function LiveS2Login() {
       {step === 'needs_help' ? (
         <>
           <Txt v="big">We need to check it is you</Txt>
-          <Txt v="tiny" muted>{`For ${shown}`}</Txt>
+          <Txt v="tiny" muted>{t2('For {number}', { number: shown })}</Txt>
           <View testID="s2-needs-help">
             <Note tone="info">Call or WhatsApp Laboura. We will check it is you and help you set a PIN.</Note>
           </View>

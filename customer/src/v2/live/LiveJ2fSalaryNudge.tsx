@@ -5,7 +5,7 @@ import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
 import type { DetailsLockReason, FormOptions, ProfileDetails, ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { formatClock, formatDateKey, todayKeyIst } from '@/components/form';
+import { formatClock, todayKeyIst } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import { rupees } from '@/lib/money';
 import {
@@ -23,6 +23,8 @@ import {
   type TradeRow,
 } from '@/screens/EditDetails/fields';
 import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
+import { t2, t2Join } from '../i18n';
+import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Input, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Txt } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
@@ -168,21 +170,21 @@ function withSaved(choices: KindOption[], saved: readonly string[]): KindOption[
 
 const listOf = (value: unknown): string[] => (Array.isArray(value) ? (value as unknown[]).filter((x): x is string => typeof x === 'string') : []);
 const rowsOf = (draft: Draft): TradeRow[] => (draft.trades as TradeRow[] | null | undefined) ?? [];
-const yearsWords = (years: number | null): string => (years === null ? 'years not given' : years === 0 ? 'new' : years === 1 ? '1 year' : `${years} years`);
+const yearsWords = (years: number | null): string => t2(years === null ? 'years not given' : years === 0 ? 'new' : years === 1 ? '1 year' : '{n} years', { n: years ?? 0 });
 
 /** A detail as words, for one that cannot be edited here. */
 function shownValue(f: FieldSpec, draft: Draft, lists: FormOptions): string {
-  const none = 'Not given';
-  if (f.type === 'trades') return rowsOf(draft).map((row) => `${tradeLabel(row)} · ${yearsWords(row.years)}`).join(', ') || none;
+  const none = t2('Not given');
+  if (f.type === 'trades') return rowsOf(draft).map((row) => `${t2(tradeLabel(row))} · ${yearsWords(row.years)}`).join(', ') || none;
   const value = draft[f.key];
-  if (f.type === 'checkbox') return value ? 'Yes' : 'No';
+  if (f.type === 'checkbox') return t2(value ? 'Yes' : 'No');
   if (value === null || value === undefined || value === '') return none;
   if (f.type === 'money') return typeof value === 'number' ? rupees(value) : none;
   if (f.type === 'date') return formatDateKey(String(value));
   if (f.type === 'time') return formatClock(String(value));
   const choices = f.type === 'gender' ? GENDERS : f.type === 'period' ? PERIODS : choicesOf(f.choices, lists);
   const word = (v: string) => choices.find((c) => c.value === v)?.label ?? (choices.length > 0 ? readable(v) : v);
-  if (Array.isArray(value)) return listOf(value).map(word).join(', ') || none;
+  if (Array.isArray(value)) return t2Join(listOf(value).map(word)) || none;
   return word(String(value));
 }
 
@@ -295,8 +297,8 @@ function TradesField({ rows, listed, onChange }: { rows: TradeRow[]; listed: rea
   const low = own.toLowerCase();
   const full = rows.length >= MAX_TRADES;
   const has = (name: string) => rows.some((row) => tradeLabel(row).toLowerCase() === name.toLowerCase());
-  const hits = listed.filter((name) => name.toLowerCase().includes(low) && !has(name));
-  const canAddOwn = own.length > 1 && !has(own) && !listed.some((name) => name.toLowerCase() === low);
+  const hits = listed.filter((name) => (name.toLowerCase().includes(low) || t2(name).includes(low)) && !has(name));
+  const canAddOwn = own.length > 1 && !has(own) && !listed.some((name) => name.toLowerCase() === low || t2(name) === low);
   const add = (next: TradeRow[]) => {
     onChange(next);
     setQ('');
@@ -322,14 +324,14 @@ function TradesField({ rows, listed, onChange }: { rows: TradeRow[]; listed: rea
               unit={y === null ? 'tap + or −' : y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
               onDown={() => setYears(Math.max(0, (y ?? 0) - 1))}
               onUp={() => setYears(Math.min(50, (y ?? 0) + 1))}
-              downLabel={`Fewer years as ${tradeLabel(row)}`}
-              upLabel={`More years as ${tradeLabel(row)}`}
+              downLabel={t2('Fewer years as {work}', { work: t2(tradeLabel(row)) })}
+              upLabel={t2('More years as {work}', { work: t2(tradeLabel(row)) })}
             />
           </Col>
         );
       })}
       {full ? (
-        <Txt v="tiny" muted>{`You can have up to ${MAX_TRADES}. Remove one to add another.`}</Txt>
+        <Txt v="tiny" muted>{t2('You can have up to {n}. Remove one to add another.', { n: MAX_TRADES })}</Txt>
       ) : (
         <>
           <Input label="Add another work" placeholder="Type your work" value={q} onChangeText={setQ} testID="j2f-trade-search" />
@@ -338,7 +340,7 @@ function TradesField({ rows, listed, onChange }: { rows: TradeRow[]; listed: rea
               {hits.slice(0, WORKS_SHOWN).map((name) => (
                 <Chip key={name} label={name} onPress={() => add(toggleTrade(rows, name).rows)} />
               ))}
-              {canAddOwn ? <Chip label={`Add "${own}"`} onPress={() => add([...rows, { trade: OTHER_TRADE, otherName: own, years: null }])} /> : null}
+              {canAddOwn ? <Chip label={t2('Add "{words}"', { words: own })} onPress={() => add([...rows, { trade: OTHER_TRADE, otherName: own, years: null }])} /> : null}
             </Row>
           ) : null}
         </>
@@ -381,7 +383,7 @@ function AskToChange({ details, locked }: { details: ProfileDetails; locked: rea
             setPicked((list) => (list.includes(f.key) ? list.filter((key) => key !== f.key) : [...list, f.key]));
           }}
         >
-          {`Change: ${labelOf(details.kind, f.key)}`}
+          {t2('Change: {detail}', { detail: t2(labelOf(details.kind, f.key)) })}
         </Tick>
       ))}
       <Problem text={warn ? 'Tick at least one detail first.' : null} testID="j2f-ask-problem" />
@@ -464,10 +466,10 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
       const waiting = keys.filter((key) => saved.pending?.[key]);
       const parts = [
         waiting.length < keys.length ? 'Saved. Your details are up to date.' : null,
-        waiting.length > 0 ? `Sent to our team to check: ${waiting.map((key) => labelOf(kind, key).toLowerCase()).join(', ')}. What we have now stays until then.` : null,
+        waiting.length > 0 ? t2('Sent to our team to check: {details}. What we have now stays until then.', { details: waiting.map((key) => t2(labelOf(kind, key)).toLowerCase()).join(', ') }) : null,
       ];
       startAgain();
-      setMessage({ tone: 'ok', text: parts.filter(Boolean).join(' ') });
+      setMessage({ tone: 'ok', text: t2Join(parts, ' ') });
       // The name and area show at once on Home and Me.
       void refreshAccount();
       void client.invalidateQueries({ queryKey: queryKeys.homes });
@@ -475,8 +477,11 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
       const code = isApiError(err) ? err.code : null;
       const field = isApiError(err) ? err.field<unknown>('field') : null;
       if (code === 'FIELD_LOCKED') {
-        const what = typeof field === 'string' && LABEL[field] ? `${labelOf(kind, field)}: this` : 'This detail';
-        setMessage({ tone: 'bad', text: `${what} cannot be changed in the app any more. Nothing was saved. Ask us to change it.` });
+        const text =
+          typeof field === 'string' && LABEL[field]
+            ? t2('{detail}: this cannot be changed in the app any more. Nothing was saved. Ask us to change it.', { detail: t2(labelOf(kind, field)) })
+            : 'This detail cannot be changed in the app any more. Nothing was saved. Ask us to change it.';
+        setMessage({ tone: 'bad', text });
         await reload();
         startAgain();
       } else if (code === 'UNDER_18') {
@@ -522,7 +527,7 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
           <Col gap={6}>
             <Choices label={label} choices={STARTS.map((start) => ({ value: start, label: start }))} values={[startChoiceOf(text, today)]} onPick={(start) => set(f.key, startDate(STARTS.find((s) => s === start) ?? 'Now', today))} />
             <Txt v="tiny" muted testID={`${testID}-now`}>
-              {text ? `From ${formatDateKey(text)}` : 'Not given'}
+              {text ? t2('From {date}', { date: formatDateKey(text) }) : 'Not given'}
             </Txt>
           </Col>
         );
@@ -587,7 +592,7 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
   ) : undefined;
 
   return (
-    <Screen testID="j2f-edit" header={<Header back title="Edit my details" sub={details.code ? `Laboura ID ${details.code}` : undefined} />} footer={footer}>
+    <Screen testID="j2f-edit" header={<Header back title="Edit my details" sub={details.code ? t2('Laboura ID {code}', { code: details.code }) : undefined} />} footer={footer}>
       {details.canEdit ? null : (
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="j2f-owner-only">

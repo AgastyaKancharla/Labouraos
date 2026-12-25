@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { useNow } from '@/lib/useNow';
+import { t2 } from '../i18n';
+import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Bar, Between, Btn, C, Card, Col, Header, Hero, Li, List, Note, Pill, Row, Screen, Sec, Stat, Txt } from '../ui';
 import { WARNING_WORDS, addressOf, interviewKind, newestFirst, openOffers, salaryWords, statusOf, titleOf, useMyJourney, waitingOf, whenIst } from './journeyParts';
@@ -24,8 +25,8 @@ export function detailsOf(e: JourneyEntry, running: Journey['guarantee']): strin
   if (e.kind === 'offer') {
     const salary = salaryWords(e);
     if (salary) out.push(salary);
-    if (e.startsAt) out.push(`Interview: ${meet(e.startsAt)}`);
-    if (e.canReply && e.replyDueAt) out.push(`Reply by ${whenIst(e.replyDueAt)}`);
+    if (e.startsAt) out.push(t2('Interview: {when}', { when: meet(e.startsAt) }));
+    if (e.canReply && e.replyDueAt) out.push(t2('Reply by {when}', { when: whenIst(e.replyDueAt) }));
   }
   if (e.kind === 'interview_booked') {
     if (e.startsAt) out.push(meet(e.startsAt));
@@ -33,13 +34,13 @@ export function detailsOf(e: JourneyEntry, running: Journey['guarantee']): strin
     if (address) out.push(address);
   }
   if (e.kind === 'interview_done' && e.result === 'selected') {
-    if (e.selectedSalaryPaise) out.push(`Salary ${rupees(e.selectedSalaryPaise)}`);
-    if (e.joiningDate) out.push(`Joining on ${formatDayIst(e.joiningDate)}`);
+    if (e.selectedSalaryPaise) out.push(t2('Salary {amount}', { amount: rupees(e.selectedSalaryPaise) }));
+    if (e.joiningDate) out.push(t2('Joining on {date}', { date: formatDayIst(e.joiningDate) }));
   }
   if (e.kind === 'interview_done' && e.result === 'not_selected') {
-    out.push(running ? `Not selected this time. This is not a warning, and your ${running.of} days continue.` : 'Not selected this time. This is not a warning.');
+    out.push(running ? t2('Not selected this time. This is not a warning, and your {n} days continue.', { n: running.of }) : 'Not selected this time. This is not a warning.');
   }
-  if (e.kind === 'interview_rescheduled' && e.newStartsAt) out.push(`New time: ${whenIst(e.newStartsAt)}`);
+  if (e.kind === 'interview_rescheduled' && e.newStartsAt) out.push(t2('New time: {when}', { when: whenIst(e.newStartsAt) }));
   return out;
 }
 
@@ -81,10 +82,10 @@ export default function LiveJ7MyJobs() {
           {guarantee && !paused ? (
             <View testID="j7-guarantee">
               <Hero gap={10}>
-                <Txt v="title" size={18} color={C.white}>{`Your ${guarantee.of}-day guarantee`}</Txt>
+                <Txt v="title" size={18} color={C.white}>{t2('Your {n}-day guarantee', { n: guarantee.of })}</Txt>
                 <Between>
-                  <Txt v="hs" w={600}>{`Day ${guarantee.day} of ${guarantee.of}`}</Txt>
-                  <Txt v="hs" w={600}>{`${Date.parse(guarantee.endsAt) > now ? 'Ends' : 'Ended'} ${formatDayIst(guarantee.endsAt)}`}</Txt>
+                  <Txt v="hs" w={600}>{t2('Day {n} of {total}', { n: guarantee.day, total: guarantee.of })}</Txt>
+                  <Txt v="hs" w={600}>{t2(Date.parse(guarantee.endsAt) > now ? 'Ends {date}' : 'Ended {date}', { date: formatDayIst(guarantee.endsAt) })}</Txt>
                 </Between>
                 <Bar pct={guarantee.of > 0 ? (guarantee.day / guarantee.of) * 100 : 0} on="hero" />
               </Hero>
@@ -101,7 +102,7 @@ export default function LiveJ7MyJobs() {
 
           {waitingOffers > 0 ? (
             <Card variant="focus" tone="due" gap={4} onPress={() => nav.go('J5Requests')} testID="j7-answer">
-              <Txt v="h2">{waitingOffers === 1 ? '1 offer is waiting for your answer' : `${waitingOffers} offers are waiting for your answer`}</Txt>
+              <Txt v="h2">{waitingOffers === 1 ? '1 offer is waiting for your answer' : t2('{n} offers are waiting for your answer', { n: waitingOffers })}</Txt>
               <Txt v="small" muted>Tap to say yes or no.</Txt>
             </Card>
           ) : null}
@@ -146,7 +147,7 @@ export default function LiveJ7MyJobs() {
 
           <Between style={{ marginTop: 8, minHeight: 28 }}>
             <Txt v="h2">Warnings</Txt>
-            <Txt v="tiny" muted w={600} testID="j7-warning-count">{`${data.counts.hits} of ${data.counts.hitsMax}`}</Txt>
+            <Txt v="tiny" muted w={600} testID="j7-warning-count">{t2('{n} of {total}', { n: data.counts.hits, total: data.counts.hitsMax })}</Txt>
           </Between>
           <Card gap={10} testID="j7-warnings">
             {hits.length === 0 ? (
@@ -156,13 +157,13 @@ export default function LiveJ7MyJobs() {
                 {hits.map((h) => (
                   <Col key={h.id} gap={2}>
                     <Txt v="small" w={700} muted={h.reversed}>{WARNING_WORDS[h.reason]}</Txt>
-                    <Txt v="tiny" muted>{h.reversed ? `${formatDayIst(h.at)} · Removed by our team` : formatDayIst(h.at)}</Txt>
+                    <Txt v="tiny" muted>{h.reversed ? t2('{date} · Removed by our team', { date: formatDayIst(h.at) }) : formatDayIst(h.at)}</Txt>
                   </Col>
                 ))}
               </Col>
             )}
             <Txt v="small" muted>
-              {`${data.counts.hitsMax} warnings pause your profile, with no refund. You have ${Math.max(0, data.counts.hitsMax - data.counts.hits)} left.`}
+              {t2('{max} warnings pause your profile, with no refund. You have {left} left.', { max: data.counts.hitsMax, left: Math.max(0, data.counts.hitsMax - data.counts.hits) })}
             </Txt>
             <Txt v="link" onPress={() => nav.go('X2Help')} testID="j7-warning-help">Think a warning is wrong? Ask us to check</Txt>
           </Card>

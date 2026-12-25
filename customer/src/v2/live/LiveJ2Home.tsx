@@ -3,8 +3,9 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { JobSeekerHome } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
+import { t2, t2Join } from '../i18n';
+import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, Card, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
@@ -33,10 +34,10 @@ export function newsOf(home: JobSeekerHome): HomeNews | null {
     return { title: 'Your interview is booked', body: `${when(home.interview.startsAt)} · ${home.interview.businessName} · ${home.interview.address}`, tone: 'good' };
   }
   if (home.offer) {
-    return { title: 'A business wants to meet you', body: `Interview time: ${when(home.offer.startsAt)}. Say yes or no under Interviews.`, tone: 'due' };
+    return { title: 'A business wants to meet you', body: t2('Interview time: {when}. Say yes or no under Interviews.', { when: when(home.offer.startsAt) }), tone: 'due' };
   }
   if (home.interviewAccepted) {
-    return { title: 'You said yes to an interview', body: `${when(home.interviewAccepted.startsAt)}. The details of the business are on their way.`, tone: 'good' };
+    return { title: 'You said yes to an interview', body: t2('{when}. The details of the business are on their way.', { when: when(home.interviewAccepted.startsAt) }), tone: 'good' };
   }
   if (home.guarantee.status === 'placed') return { title: 'You have joined a job', body: null, tone: 'good' };
   // The server's note about why is for staff, and is never shown.
@@ -63,11 +64,12 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
   if (home.steps.selfie !== 'done') left.push('photo');
   if (home.steps.idCheck !== 'done' && !idBeingChecked(home)) left.push('ID check');
   if (left.length > 0) {
-    const words = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0]!;
-    return { title: `Your ${words}`, sub: 'Needed before you go to any business', to: 'J9Verify' };
+    const last = t2(left[left.length - 1]!);
+    const things = left.length > 1 ? t2('{first} and {last}', { first: t2Join(left.slice(0, -1)), last }) : last;
+    return { title: t2('Your {things}', { things }), sub: 'Needed before you go to any business', to: 'J9Verify' };
   }
   if (idBeingChecked(home)) return { title: 'Your ID is being checked', sub: "Laboura's team will tell you if they need anything else", to: null };
-  if (home.payment.status === 'not_paid') return { title: `Your fee of ${rupees(home.payment.amountPaise)}`, sub: 'Paying in the app is not open yet. Nothing is charged.', to: 'P1Pay' };
+  if (home.payment.status === 'not_paid') return { title: t2('Your fee of {amount}', { amount: rupees(home.payment.amountPaise) }), sub: 'Paying in the app is not open yet. Nothing is charged.', to: 'P1Pay' };
   return null;
 }
 
@@ -131,7 +133,7 @@ function JobsPart({ profileId }: { profileId: string }) {
   }
   return (
     <>
-      <Sec title="Jobs for you" link={`See all ${first.total}`} onLink={all} />
+      <Sec title="Jobs for you" link={t2('See all {n}', { n: first.total })} onLink={all} />
       {jobs.slice(0, HOME_JOBS).map((job) => (
         <JobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />
       ))}
@@ -162,8 +164,8 @@ export default function LiveJ2Home() {
       tabs={<Tabs kind="js" active="home" plain />}
       header={
         <Header
-          title={data ? `Hello, ${data.firstName}` : 'Home'}
-          sub={code ? `Laboura ID ${code}` : undefined}
+          title={data ? t2('Hello, {name}', { name: data.firstName }) : 'Home'}
+          sub={code ? t2('Laboura ID {code}', { code }) : undefined}
           right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />

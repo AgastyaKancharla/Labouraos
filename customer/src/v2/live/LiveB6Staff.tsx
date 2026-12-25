@@ -5,13 +5,14 @@ import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
 import type { PlacedWorker, WorkerLeftReport, WorkerState } from '@/api/types';
 import { v3bQueryKeys, type StaffClaim, type StaffMember } from '@/api/v3b';
-import { addDays, formatDateKey, formatTypedDate, todayKeyIst, typedToDateKey } from '@/components/form';
+import { addDays, formatTypedDate, todayKeyIst, typedToDateKey } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
+import { asTyped, t2 } from '../i18n';
+import { formatDateKey, formatDayIst } from '../i18n/format';
 import { Between, Btn, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import { PaySoon, bizProblem, peopleWord, type Translate } from './bizParts';
+import { PaySoon, bizProblem, type Translate } from './bizParts';
 
 /**
  * "Your staff", connected to Laboura's server: the people placed with this business (GET …/staff) by first
@@ -32,30 +33,31 @@ const STATE_WORDS: Partial<Record<string, { pill: string; tone: Tone }>> = {
 
 /** The guarantee on a hire, only as the server reports it; null when it reports none. */
 export function guaranteeLine(s: Pick<StaffMember, 'guarantee' | 'guaranteeEnded'>): string | null {
-  if (s.guaranteeEnded) return 'Guarantee over';
+  if (s.guaranteeEnded) return t2('Guarantee over');
   const g = s.guarantee;
   if (!g) return null;
-  if (g.plan === 'starter') return 'First hire option: no free replacement';
+  if (g.plan === 'starter') return t2('First hire option: no free replacement');
   const bits = [
-    g.day !== null ? `Guarantee day ${Math.max(0, Math.min(g.day, g.of))} of ${g.of}` : 'Under guarantee',
-    g.replacementsLeft !== null ? `${g.replacementsLeft} free ${g.replacementsLeft === 1 ? 'replacement' : 'replacements'} left` : null,
-    g.endsOn ? `ends ${formatDateKey(g.endsOn)}` : null,
+    g.day !== null ? t2('Guarantee day {n} of {total}', { n: Math.max(0, Math.min(g.day, g.of)), total: g.of }) : t2('Under guarantee'),
+    g.replacementsLeft !== null ? t2(g.replacementsLeft === 1 ? '1 free replacement left' : '{n} free replacements left', { n: g.replacementsLeft }) : null,
+    g.endsOn ? t2('ends {date}', { date: formatDateKey(g.endsOn) }) : null,
   ];
   return bits.filter(Boolean).join(' · ');
 }
 
 /** Where a replacement claim stands, from the server's own word for it. */
 export function claimWords(claim: StaffClaim): string {
-  const by = (iso: string | null) => (iso ? formatDayIst(iso) : null);
   switch (claim.state) {
     case 'reported':
-      return `You told us${by(claim.reportedAt) ? ` on ${by(claim.reportedAt)}` : ''}. Laboura's team calls you to check.`;
+      return claim.reportedAt ? t2("You told us on {day}. Laboura's team calls you to check.", { day: formatDayIst(claim.reportedAt) }) : t2("You told us. Laboura's team calls you to check.");
     case 'checking':
-      return `Laboura is checking this.${by(claim.decisionDueAt) ? ` A decision comes by ${by(claim.decisionDueAt)}.` : ''}`;
+      return claim.decisionDueAt ? t2('Laboura is checking this. A decision comes by {day}.', { day: formatDayIst(claim.decisionDueAt) }) : t2('Laboura is checking this.');
     case 'rejected':
       return 'A free replacement was not accepted for this person.';
     case 'accepted':
-      return `A free replacement is accepted. Laboura is looking for a person${by(claim.replacementDueAt) ? ` by ${by(claim.replacementDueAt)}` : ''}.`;
+      return claim.replacementDueAt
+        ? t2('A free replacement is accepted. Laboura is looking for a person by {day}.', { day: formatDayIst(claim.replacementDueAt) })
+        : t2('A free replacement is accepted. Laboura is looking for a person.');
     case 'replacing':
       return 'A replacement is on the way.';
     case 'replaced':
@@ -133,8 +135,8 @@ export function leftDay(typed: string, worker: Pick<PlacedWorker, 'leftOnEarlies
     return {
       key: null,
       problem: worker.leftOnEarliest
-        ? `The day must be from ${formatDateKey(worker.leftOnEarliest)} to ${formatDateKey(worker.leftOnLatest)}.`
-        : `The day cannot be after ${formatDateKey(worker.leftOnLatest)}.`,
+        ? t2('The day must be from {from} to {to}.', { from: formatDateKey(worker.leftOnEarliest), to: formatDateKey(worker.leftOnLatest) })
+        : t2('The day cannot be after {day}.', { day: formatDateKey(worker.leftOnLatest) }),
     };
   }
   return { key, problem: null };
@@ -183,10 +185,10 @@ export default function LiveB6Staff() {
   // ---------------------------------------------------------------- "a worker left"
 
   if (reportFor) {
-    const name = reportFor.firstName || 'This person';
+    const name = reportFor.firstName || t2('This person');
     const data = workers.data;
     const worker = data?.workers.find((w) => w.placementId === reportFor.placementId) ?? null;
-    const header = <Header back onBack={closeReport} kicker="Your staff" title={`${name} left the job?`} />;
+    const header = <Header back onBack={closeReport} kicker="Your staff" title={t2('{name} left the job?', { name })} />;
     if (workers.isError) {
       return (
         <Screen testID="b6-staff" header={header}>
@@ -207,7 +209,7 @@ export default function LiveB6Staff() {
         <Screen testID="b6-staff" header={header} footer={<Btn variant="line" label="Go back" onPress={closeReport} testID="b6-report-back" />}>
           <Note tone="info">
             <Txt v="note" color={NOTE_FG.info} testID="b6-report-closed">
-              {`${words} Ask Laboura for a call and we will help.`}
+              {t2('{problem} Ask Laboura for a call and we will help.', { problem: t2(words) })}
             </Txt>
           </Note>
           <AskForCall profileId={profileId} topic="business" testID="b6-report-call" />
@@ -262,7 +264,7 @@ export default function LiveB6Staff() {
       >
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="b6-report-how">
-            {`Laboura's team will call you to confirm. They then decide about a replacement. Tell us within ${data.reportWithinDays} days of the day the person left.`}
+            {t2("Laboura's team will call you to confirm. They then decide about a replacement. Tell us within {n} days of the day the person left.", { n: data.reportWithinDays })}
           </Txt>
         </Note>
         <Input
@@ -335,7 +337,7 @@ export default function LiveB6Staff() {
           {sent ? (
             <Note tone="ok">
               <Txt v="note" color={NOTE_FG.ok} testID="b6-report-done">
-                {`We have your report about ${sent}. Laboura's team will call you to confirm.`}
+                {t2("We have your report about {name}. Laboura's team will call you to confirm.", { name: sent })}
               </Txt>
             </Note>
           ) : null}
@@ -345,17 +347,17 @@ export default function LiveB6Staff() {
             </Txt>
           ) : (
             <Txt v="small" muted testID="b6-summary">
-              {`${list.length} ${peopleWord(list.length)} hired through Laboura`}
+              {t2(list.length === 1 ? '1 person hired through Laboura' : '{n} people hired through Laboura', { n: list.length })}
             </Txt>
           )}
           {list.map((s) => {
             const words = STATE_WORDS[s.state] ?? { pill: 'Hired', tone: 'grey' as const };
-            const name = s.firstName || 'A person';
+            const name = s.firstName ? asTyped(s.firstName) : t2('A person');
             const guarantee = guaranteeLine(s);
             const facts = [
-              s.trade,
-              s.joinedOn ? `Joined ${formatDateKey(s.joinedOn)}` : s.joiningOn ? `Joining ${formatDateKey(s.joiningOn)}` : null,
-              s.salaryPaise ? `Pay ${rupees(s.salaryPaise)}` : null,
+              s.trade ? t2(s.trade) : null,
+              s.joinedOn ? t2('Joined {date}', { date: formatDateKey(s.joinedOn) }) : s.joiningOn ? t2('Joining {date}', { date: formatDateKey(s.joiningOn) }) : null,
+              s.salaryPaise ? t2('Pay {amount}', { amount: rupees(s.salaryPaise) }) : null,
               s.vacancyCode,
             ].filter(Boolean);
             return (
@@ -391,7 +393,7 @@ export default function LiveB6Staff() {
                     </Txt>
                   </Note>
                 ) : null}
-                {s.canReportLeft && !s.claim ? <Btn label={`${name} left the job`} size="sm" variant="line" block onPress={() => openReport(s)} testID={`b6-left-${s.placementId}`} /> : null}
+                {s.canReportLeft && !s.claim ? <Btn label={t2('{name} left the job', { name })} size="sm" variant="line" block onPress={() => openReport(s)} testID={`b6-left-${s.placementId}`} /> : null}
               </Card>
             );
           })}
@@ -405,8 +407,8 @@ export default function LiveB6Staff() {
                   return (
                     <Li
                       key={r.id}
-                      title={`${r.workerFirstName ?? 'A person'}${r.placementCode ? ` · ${r.placementCode}` : ''}`}
-                      sub={[r.workerLeftOn ? `Left ${formatDateKey(r.workerLeftOn)}` : null, reasonWords(r.reason)].filter(Boolean).join(' · ')}
+                      title={`${r.workerFirstName ? asTyped(r.workerFirstName) : t2('A person')}${r.placementCode ? ` · ${r.placementCode}` : ''}`}
+                      sub={[r.workerLeftOn ? t2('Left {date}', { date: formatDateKey(r.workerLeftOn) }) : null, t2(reasonWords(r.reason))].filter(Boolean).join(' · ')}
                       right={<Pill tone={status.tone}>{status.pill}</Pill>}
                       last={i === reports.length - 1}
                       testID={`b6-told-${r.id}`}

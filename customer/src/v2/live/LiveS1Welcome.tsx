@@ -6,9 +6,11 @@ import { fonts } from '@/theme';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
 import { FitScroll } from '../fit';
 import { HowItWorks } from '../HowItWorks';
+import { t2, t2In, tallScript, v2Speaks } from '../i18n';
+import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
+import { Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
 
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
@@ -24,8 +26,8 @@ const PALE = '#C4D8F7';
  * The connected first screen: choose a language, then the welcome page.
  *
  * What is real here: the languages are the app's own six (`LANGUAGES`), and the choice goes to the app's
- * language setter, which saves it on the phone. The remade screens are written in English for now, and the
- * page says so. The help number comes from the server (`GET /config`), and is left out when it has none.
+ * language setter, which saves it on the phone. The remade screens speak English, Hindi and Kannada; for the other
+ * three the page says that most screens are in English for now. The help number comes from the server (`GET /config`), and is left out when it has none.
  */
 export default function LiveS1Welcome() {
   const nav = useNav();
@@ -65,9 +67,9 @@ export default function LiveS1Welcome() {
         {step === 'lang' ? (
           <>
             <Text accessibilityRole="header" style={styles.h1}>
-              Choose your language
+              {t2In(current, 'Choose your language')}
             </Text>
-            <Text style={styles.lead}>You can change it later.</Text>
+            <Text style={styles.lead}>{t2In(current, 'You can change it later.')}</Text>
             <Grid cols={2} gap={8}>
               {LANGUAGES.map((l) => {
                 const on = current === l.code;
@@ -91,23 +93,23 @@ export default function LiveS1Welcome() {
               })}
             </Grid>
             <Text style={styles.soon} testID="s1-lang-note">
-              Most screens are in English for now. Your choice is saved on this phone.
+              {t2In(current, v2Speaks(current) ? 'Your choice is saved on this phone.' : 'Most screens are in English for now. Your choice is saved on this phone.')}
             </Text>
             <View style={styles.spacer} />
-            <Btn label="Continue" variant="white" size="lg" onPress={keep} testID="s1-continue" />
+            <Btn label={t2In(current, 'Continue')} variant="white" size="lg" onPress={keep} testID="s1-continue" />
           </>
         ) : (
           <>
-            <Text accessibilityRole="header" style={styles.h1Big}>
-              {'Verified workers.\nReal jobs nearby.'}
+            <Text accessibilityRole="header" style={[styles.h1Big, tallScript() ? styles.h1BigTall : null]}>
+              {t2('Verified workers.\nReal jobs nearby.')}
             </Text>
-            <Text style={styles.leadBig}>For businesses that need staff, and for people who want work.</Text>
+            <Text style={styles.leadBig}>{t2('For businesses that need staff, and for people who want work.')}</Text>
             <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
               </View>
-              <Text style={styles.videoT}>How Laboura works · 30 sec</Text>
-              <Text style={styles.videoS}>{`In ${FILM_WORDS[filmIn].name}`}</Text>
+              <Text style={styles.videoT}>{t2('How Laboura works · 30 sec')}</Text>
+              <Text style={styles.videoS}>{t2('In {language}', { language: FILM_WORDS[filmIn].name })}</Text>
             </Pressable>
             <Col gap={8} style={styles.promises}>
               {PROMISES.map((pr) => (
@@ -116,8 +118,8 @@ export default function LiveS1Welcome() {
                     <Icon d={pr.icon} size={20} color={C.navy} />
                   </Tile>
                   <Col grow gap={4}>
-                    <Text style={styles.promiseT}>{pr.t}</Text>
-                    <Text style={styles.promiseS}>{pr.s}</Text>
+                    <Text style={styles.promiseT}>{t2(pr.t)}</Text>
+                    <Text style={styles.promiseS}>{t2(pr.s)}</Text>
                   </Col>
                 </Row>
               ))}
@@ -125,25 +127,22 @@ export default function LiveS1Welcome() {
             <View style={styles.spacer} />
             <Btn label="Get started" variant="white" size="lg" onPress={() => nav.go('S2Login')} testID="s1-start" />
             <Pressable onPress={() => nav.go('S2Login', { mode: 'Returning user' })} accessibilityRole="button" testID="s1-login" style={styles.login}>
-              <Text style={styles.loginT}>I already have an account · Log in</Text>
+              <Text style={styles.loginT}>{t2('I already have an account · Log in')}</Text>
             </Pressable>
             <Pressable onPress={() => nav.go('X4Privacy')} accessibilityRole="link" testID="s1-privacy" style={styles.privacy}>
               <Text style={styles.foot}>
-                {'Read our '}
-                <B color={C.white}>privacy policy and terms</B>
-                {' before you start.'}
+                {rich('Read our <b>privacy policy and terms</b> before you start.', undefined, C.white)}
               </Text>
             </Pressable>
             {phone ? (
               <Pressable onPress={() => openUrl(callUrl(phone))} accessibilityRole="button" testID="s1-help" style={styles.help}>
                 <Text style={styles.foot}>
-                  {'Need help? Call '}
-                  <B color={C.white}>{phone}</B>
+                  {rich('Need help? Call <b>{phone}</b>', { phone }, C.white)}
                 </Text>
               </Pressable>
             ) : null}
             <Pressable onPress={() => setStep('lang')} accessibilityRole="button" testID="s1-change-lang" style={styles.change}>
-              <Text style={styles.changeT}>{`Language: ${name} · change`}</Text>
+              <Text style={styles.changeT}>{t2('Language: {language} · change', { language: name })}</Text>
             </Pressable>
           </>
         )}
@@ -161,7 +160,7 @@ const styles = StyleSheet.create({
   stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
   spacer: { flex: 1, minHeight: 18 },
 
-  h1: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 31, color: C.white, marginTop: 26, marginBottom: 4 },
+  h1: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 36, color: C.white, marginTop: 24, marginBottom: 4 },
   lead: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.onHero, marginBottom: 16 },
   lang: {
     minHeight: 58,
@@ -183,6 +182,7 @@ const styles = StyleSheet.create({
   soon: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: PALE, marginTop: 12 },
 
   h1Big: { fontFamily: fonts.display800, fontSize: 30, lineHeight: 35, color: C.white, marginTop: 24 },
+  h1BigTall: { fontSize: 27, lineHeight: 40 },
   leadBig: { fontFamily: fonts.body400, fontSize: 16, lineHeight: 24, color: C.onHero, marginTop: 10 },
   video: {
     marginTop: 16,
@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
   videoS: { fontFamily: fonts.body400, fontSize: 14, color: C.onHero },
   promises: { marginTop: 14 },
   promise: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
-  promiseT: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 20, color: C.white },
-  promiseS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 19, color: C.onHero },
+  promiseT: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 22, color: C.white },
+  promiseS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 21, color: C.onHero },
   login: { marginTop: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   loginT: { fontFamily: fonts.body600, fontSize: 16, color: C.white, textAlign: 'center' },
   privacy: { marginTop: 4, minHeight: 36, alignItems: 'center', justifyContent: 'center' },

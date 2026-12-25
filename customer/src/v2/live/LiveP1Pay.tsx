@@ -5,10 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { FirstHirePayment, FirstHirePlan, FirstHireStatus, JobSeekerHome, ProfileSummary } from '@/api/types';
-import { formatDateKey } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst } from '@/lib/format';
 import { isPayOn } from '../connected';
+import { t2 } from '../i18n';
+import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Col, DL, Header, Icon, Note, NOTE_FG, Pill, Row, Screen, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
@@ -68,8 +68,8 @@ const FEE_STATE: Record<JobSeekerHome['payment']['status'], { pill: string; tone
 
 /** The days that follow the payment, as the server reports them; null when it reports none to say. */
 export function daysLine(g: JobSeekerHome['guarantee']): string | null {
-  if (g.status === 'waiting_id') return `Your ${g.totalDays} days start when your ID check is done.`;
-  if (g.status === 'running' && g.endsOn) return `Your ${g.totalDays} days end on ${formatDateKey(g.endsOn)}.`;
+  if (g.status === 'waiting_id') return t2('Your {n} days start when your ID check is done.', { n: g.totalDays });
+  if (g.status === 'running' && g.endsOn) return t2('Your {n} days end on {date}.', { n: g.totalDays, date: formatDateKey(g.endsOn) });
   return null;
 }
 
@@ -125,7 +125,7 @@ export function planChosen(s: FirstHireStatus): boolean {
 
 /** The first hire fee before tax, and the tax added to it when the server has a rate: "₹499 + 18% GST". */
 export function firstHireAmount(s: FirstHireStatus): string {
-  return s.gstPercent > 0 ? `${amountText(s.firstHireFeePaise)} + ${s.gstPercent}% GST` : amountText(s.firstHireFeePaise);
+  return s.gstPercent > 0 ? t2('{amount} + {percent}% GST', { amount: amountText(s.firstHireFeePaise), percent: s.gstPercent }) : amountText(s.firstHireFeePaise);
 }
 
 /** What each plan gives, with the server's own numbers (the rules of the signed agreement today). */
@@ -134,15 +134,15 @@ export function planPoints(s: FirstHireStatus, plan: FirstHirePlan): string[] {
     return [
       'One suitable person for your first vacancy',
       'No replacement, and no refund once the person is given',
-      `The full fee back if no one is selected within ${s.refund.days} days (not if you turned down ${s.refund.turnDowns} suitable people)`,
+      t2('The full fee back if no one is selected within {days} days (not if you turned down {n} suitable people)', { days: s.refund.days, n: s.refund.turnDowns }),
     ];
   }
   if (plan === 'guarantee') {
     return [
-      `${s.laterHireFeePercent}% of the first month's salary${s.gstPercent > 0 ? ` + ${s.gstPercent}% GST` : ''}`,
-      `Up to ${s.guarantee.freeReplacements} free replacements if they leave within ${s.guarantee.windowDays} days`,
-      `Full refund if we cannot replace within ${s.guarantee.searchDays} days`,
-      `${amountText(s.firstHireFeePaise)} is paid first and counts toward the fee. The rest is paid when you select the person`,
+      t2(s.gstPercent > 0 ? "{fee}% of the first month's salary + {gst}% GST" : "{fee}% of the first month's salary", { fee: s.laterHireFeePercent, gst: s.gstPercent }),
+      t2('Up to {n} free replacements if they leave within {days} days', { n: s.guarantee.freeReplacements, days: s.guarantee.windowDays }),
+      t2('Full refund if we cannot replace within {days} days', { days: s.guarantee.searchDays }),
+      t2('{amount} is paid first and counts toward the fee. The rest is paid when you select the person', { amount: amountText(s.firstHireFeePaise) }),
     ];
   }
   return ['Nothing is paid before you select a person'];
@@ -205,7 +205,7 @@ function PlanPick({ s, busy, onPick }: PlanPickProps) {
             disabled={busy}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, checked: on, disabled: busy }}
-            accessibilityLabel={PLAN_WORDS[plan]}
+            accessibilityLabel={t2(PLAN_WORDS[plan])}
             style={[styles.plan, on ? styles.planOn : null]}
             testID={`p1-plan-${plan}`}
           >
@@ -246,9 +246,9 @@ function UpiPay({ payment, qrSvg, amount, checking, onCheck }: UpiPayProps) {
   return (
     <Card variant="focus" gap={12} testID="p1-qr">
       <Txt v="h2" center>
-        {`Scan to pay ${amount}`}
+        {t2('Scan to pay {amount}', { amount })}
       </Txt>
-      <View style={styles.qr} accessible accessibilityLabel={`UPI QR code for ${amount}`}>
+      <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount })}>
         <SvgXml xml={qrSvg} width={220} height={220} />
       </View>
       {upiUri ? <Btn label="Pay with a UPI app" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
@@ -317,7 +317,7 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
     pay = <UpiPay payment={s.payment} qrSvg={qrSvg} amount={asked === null ? firstHireAmount(s) : amountText(asked)} checking={query.isFetching} onCheck={() => void query.refetch()} />;
   } else if (open && !chosen) pay = <Txt v="note" testID="p1-choose-first">Choose one of the two first. Then you can pay.</Txt>;
   else if (open) {
-    pay = <Btn label={act.isPending ? 'Please wait…' : `Pay ${firstHireAmount(s)}`} size="lg" disabled={act.isPending} onPress={() => act.mutate('pay')} testID="p1-pay" />;
+    pay = <Btn label={act.isPending ? 'Please wait…' : t2('Pay {amount}', { amount: firstHireAmount(s) })} size="lg" disabled={act.isPending} onPress={() => act.mutate('pay')} testID="p1-pay" />;
   }
 
   return (
@@ -331,8 +331,8 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
         <Note tone="ok">
           <Txt v="note" color={NOTE_FG.ok} testID="p1-paid">
             {[
-              s.paidAt && !s.paidOutside ? `Paid on ${formatDayIst(s.paidAt)}.` : 'Paid to our team.',
-              refundBy ? `If no one is selected by ${refundBy}, you get the full fee back (not if you turned down ${s.refund.turnDowns} suitable people).` : null,
+              s.paidAt && !s.paidOutside ? t2('Paid on {date}.', { date: formatDayIst(s.paidAt) }) : t2('Paid to our team.'),
+              refundBy ? t2('If no one is selected by {date}, you get the full fee back (not if you turned down {n} suitable people).', { date: refundBy, n: s.refund.turnDowns }) : null,
             ]
               .filter(Boolean)
               .join(' ')}

@@ -20,8 +20,10 @@ import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import { ALL_WORK } from '../data/lists';
+import { t2, t2Join } from '../i18n';
+import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { B, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
 import { AskForCall, RegisteredBefore } from './accountParts';
 import {
   MONTHS,
@@ -118,7 +120,7 @@ function SearchField({ label, placeholder, value, onChangeText, testID }: Search
   return (
     <View style={styles.search}>
       <Icon d={ic.search} size={20} color={C.blue} sw={2} />
-      <TextInput testID={testID} accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
+      <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
     </View>
   );
 }
@@ -148,13 +150,13 @@ interface StepNote {
 function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch<SetStateAction<JobSeekerDraft>> }) {
   const nav = useNav();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const support = useSupport();
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const steps = useStepsApi();
-  const terms = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms'], queryFn: () => steps.legalDocument('job_seeker_terms'), staleTime: 10 * 60_000 });
+  const terms = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms', language], queryFn: () => steps.legalDocument('job_seeker_terms', language), staleTime: 10 * 60_000 });
   const today = todayKeyIst();
 
   // A saved draft that already passed the age check starts on the work step, as in the old form.
@@ -233,11 +235,11 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   const qLow = q.trim().toLowerCase();
   const tradeNames = trades.map((tr) => tr.name);
-  const shownTrades = trades.filter((tr) => !qLow || tr.name.toLowerCase().includes(qLow) || (ALSO_CALLED.get(tr.name.toLowerCase()) ?? '').includes(qLow));
-  const canAddOwn = qLow.length > 1 && !tradeNames.some((name) => name.toLowerCase() === qLow);
+  const shownTrades = trades.filter((tr) => !qLow || tr.name.toLowerCase().includes(qLow) || t2(tr.name).includes(qLow) || (ALSO_CALLED.get(tr.name.toLowerCase()) ?? '').includes(qLow));
+  const canAddOwn = qLow.length > 1 && !tradeNames.some((name) => name.toLowerCase() === qLow || t2(name) === qLow);
   const applyTrades = (result: { rows: TradeRow[]; full: boolean }) => {
     if (result.full) {
-      setNote({ step: STEP.work, text: `You can pick up to ${MAX_TRADES}. Remove one to add another.` });
+      setNote({ step: STEP.work, text: t2('You can pick up to {n}. Remove one to add another.', { n: MAX_TRADES }) });
       return;
     }
     setNote(null);
@@ -285,7 +287,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   const doc = terms.data && terms.data.consents.length > 0 ? terms.data : null;
   const permissions: { key: string; text: string; required: boolean }[] = doc
-    ? doc.consents.map((c) => ({ key: c.purpose, text: `${c.title}${c.required ? '' : ' (if you want)'}: ${c.description}`, required: c.required }))
+    ? doc.consents.map((c) => ({ key: c.purpose, text: `${c.title}${c.required ? '' : ` ${t2('(if you want)')}`}: ${c.description}`, required: c.required }))
     : PERMISSIONS.map((text) => ({ key: text, text, required: true }));
   const ready = !terms.isLoading && permissions.every((p) => !p.required || ticks[p.key] === true);
 
@@ -382,7 +384,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const needsLists = step >= STEP.work && step < LAST_STEP;
   const listsLoading = needsLists && options.isLoading;
   const listsFailed = needsLists && !options.isLoading && !options.data;
-  const kicker = step < LAST_STEP ? `${step + 1} of 10` : 'You are in';
+  const kicker = step < LAST_STEP ? t2('{n} of {total}', { n: step + 1, total: 10 }) : 'You are in';
   const progress = Math.round((Math.min(step + 1, 10) / 10) * 100);
   const shown = note && note.step === step ? note : null;
   const supportPhone = support.phone;
@@ -426,7 +428,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             <Txt v="note" color={NOTE_FG[shown.refused ? 'bad' : 'warn']} testID="j1-note">
               {shown.text}
             </Txt>
-            {shown.call && supportPhone ? <Btn label={`Call Laboura ${supportPhone}`} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
+            {shown.call && supportPhone ? <Btn label={t2('Call Laboura {phone}', { phone: supportPhone })} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
             {shown.call ? <AskForCall profileId={null} topic="registration" variant="line" note="Was registered by the team on a call before. Wants to use the app." testID="j1-ask" /> : null}
           </Col>
         </Note>
@@ -459,7 +461,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           {under ? (
             <Note tone="warn">
               <Txt v="note" color={NOTE_FG.warn} testID="j1-under18">
-                <B>You are under 18.</B> Laboura jobs are for people 18 and older. Please come back on your 18th birthday. We have not kept your date of birth or any answer from this form.
+                {rich('<b>You are under 18.</b> Laboura jobs are for people 18 and older. Please come back on your 18th birthday. We have not kept your date of birth or any answer from this form.')}
               </Txt>
             </Note>
           ) : null}
@@ -472,14 +474,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             <Row wrap gap={8}>
               <Txt v="small" muted w={600}>Your work:</Txt>
               {rows.map((row) => (
-                <Chip key={`${row.trade}-${row.otherName}`} label={`Remove ${tradeLabel(row)}`} on onPress={() => setRows(rows.filter((x) => x !== row))}>
+                <Chip key={`${row.trade}-${row.otherName}`} label={t2('Remove {work}', { work: t2(tradeLabel(row)) })} on onPress={() => setRows(rows.filter((x) => x !== row))}>
                   <Txt v="small" w={700} color={C.blue} style={{ flexShrink: 1 }}>{tradeLabel(row)}</Txt>
                   <Icon d={ic.x} size={14} color={C.blue} sw={2.6} />
                 </Chip>
               ))}
             </Row>
           ) : null}
-          <Txt v="tiny" muted>{`You can pick up to ${MAX_TRADES}.`}</Txt>
+          <Txt v="tiny" muted>{t2('You can pick up to {n}.', { n: MAX_TRADES })}</Txt>
           <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} testID="j1-work-search" />
           <View style={styles.listBox}>
             <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -496,7 +498,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                 <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
                   <Icon d={ic.plus} size={20} color={C.orangeText} />
                   <Col grow>
-                    <Txt v="small" w={600} color={C.orangeText}>{`Add "${q.trim()}" as my work`}</Txt>
+                    <Txt v="small" w={600} color={C.orangeText}>{t2('Add "{words}" as my work', { words: q.trim() })}</Txt>
                     <Txt v="cap" color={C.orangeText} size={12}>Not in the list? Add it in your own words.</Txt>
                   </Col>
                 </Pressable>
@@ -514,22 +516,22 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.years && options.data ? (
         <>
           {rows.map((row, i) => {
-            const name = tradeLabel(row);
+            const name = t2(tradeLabel(row));
             const y = row.years;
             const setY = (v: number) => setRows(rows.map((x, at) => (at === i ? { ...x, years: v } : x)));
             return (
               <Card key={`${row.trade}-${row.otherName}`} gap={12}>
-                <Txt v="h2">{`How many years have you worked as ${name}?`}</Txt>
+                <Txt v="h2">{t2('How many years have you worked as {work}?', { work: name })}</Txt>
                 <Stepper
                   value={y === null ? '–' : y === 0 ? 'New' : String(y)}
                   unit={y === null ? 'tap + or −' : y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
                   onDown={() => setY(Math.max(0, (y ?? 1) - 1))}
                   onUp={() => setY(Math.min(50, (y ?? 0) + 1))}
-                  downLabel={`Fewer years as ${name}`}
-                  upLabel={`More years as ${name}`}
+                  downLabel={t2('Fewer years as {work}', { work: name })}
+                  upLabel={t2('More years as {work}', { work: name })}
                 />
                 {/* One choice: Laboura's server keeps whole years, so new and under a year are both 0. */}
-                <Chip label={`I am new as ${name}, or less than 1 year`} on={y === 0} onPress={() => setY(0)} center style={{ alignSelf: 'stretch' }}>
+                <Chip label={t2('I am new as {work}, or less than 1 year', { work: name })} on={y === 0} onPress={() => setY(0)} center style={{ alignSelf: 'stretch' }}>
                   <Txt v="small" w={600} color={y === 0 ? C.blue : C.navy}>I am new, or less than 1 year</Txt>
                 </Chip>
               </Card>
@@ -571,7 +573,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             <Row gap={10}>
               <Icon d={ic.lock} size={20} color={NOTE_FG.ok} sw={2} />
               <Txt v="note" color={NOTE_FG.ok} style={{ flex: 1 }}>
-                We keep only your <B>area and PIN code</B>. Not your house, not your exact place.
+                {rich('We keep only your <b>area and PIN code</b>. Not your house, not your exact place.')}
               </Txt>
             </Row>
           </Note>
@@ -583,7 +585,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Row gap={8}>
             <Icon d={ic.pin} size={18} color={C.blue} sw={2} />
             <Txt v="small" style={{ flex: 1 }}>
-              You stay in <B>{draft.area}</B>
+              {rich('You stay in <b>{area}</b>', { area: draft.area })}
             </Txt>
           </Row>
           <Txt v="lbl">How far from home can you go for work?</Txt>
@@ -604,13 +606,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             }}
           />
           {hint && hint.maxPaise > 0 && firstTrade ? (
-            <Note tone="info">{`Usual pay for ${firstTrade.name} in Bengaluru: ${rupees(hint.minPaise)} to ${rupees(hint.maxPaise)} a month.`}</Note>
+            <Note tone="info">{t2('Usual pay for {work} in Bengaluru: {from} to {to} a month.', { work: t2(firstTrade.name), from: rupees(hint.minPaise), to: rupees(hint.maxPaise) })}</Note>
           ) : null}
           <Txt v="note" size={16}>
-            What is the <B>lowest</B> salary you will take {byDay ? 'each day' : 'each month'}?
+            {rich(byDay ? 'What is the <b>lowest</b> salary you will take each day?' : 'What is the <b>lowest</b> salary you will take each month?')}
           </Txt>
           <Input label={byDay ? 'Lowest salary, per day' : 'Lowest salary, per month'} prefix="₹" value={rupeesTyped(draft.salaryMinPaise)} onChangeText={(text) => set('salaryMinPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-min" />
-          <Txt v="note" size={16}>And what salary do you <B>hope</B> for?</Txt>
+          <Txt v="note" size={16}>{rich('And what salary do you <b>hope</b> for?')}</Txt>
           <Input label={byDay ? 'Salary you hope for, per day' : 'Salary you hope for, per month'} prefix="₹" value={rupeesTyped(draft.salaryMaxPaise)} onChangeText={(text) => set('salaryMaxPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-max" />
           <Txt v="tiny" muted center>A business may still offer you more.</Txt>
         </>
@@ -700,7 +702,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.done && done ? (
         <>
           <Col gap={4}>
-            <Txt v="big" center testID="j1-done-name">{`You are in, ${done.name}`}</Txt>
+            <Txt v="big" center testID="j1-done-name">{t2('You are in, {name}', { name: done.name })}</Txt>
             <Txt v="note" center>Your details are with Laboura now.</Txt>
           </Col>
           {done.code ? (
@@ -710,7 +712,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             </Card>
           ) : null}
           <Note tone="info">
-            {`${done.permission ? 'Your permission is saved. Your photo and ID check are' : 'Your permission, photo and ID check are'} still to do. Do them now, or later from your home screen${account?.contactMe === true ? ", or with Laboura's team on a call" : ''}.`}
+            {t2Join(
+              [
+                done.permission ? 'Your permission is saved. Your photo and ID check are still to do.' : 'Your permission, photo and ID check are still to do.',
+                account?.contactMe === true ? "Do them now, or later from your home screen, or with Laboura's team on a call." : 'Do them now, or later from your home screen.',
+              ],
+              ' ',
+            )}
           </Note>
           <Txt v="note" center>When Laboura finds an interview for you, it shows in the app.</Txt>
         </>

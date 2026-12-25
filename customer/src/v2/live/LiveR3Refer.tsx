@@ -13,6 +13,7 @@ import { v3bQueryKeys } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { shareOnWhatsApp } from '@/screens/partner/share';
+import { asTyped, t2, t2Join } from '../i18n';
 import { Btn, C, Card, Chip, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { HelpNote, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerParts';
@@ -80,7 +81,7 @@ export function leadProblem(t: Translate, err: unknown): string {
   if (code === 'REFERRAL_PAUSED') return PAUSED_TEXT;
   if (code === 'NOT_ALLOWED') {
     return err.field<string>('reason') === 'registration_unfinished'
-      ? `${LEADS_UNFINISHED_TEXT} ${LEADS_WHERE_TEXT}`
+      ? t2Join([LEADS_UNFINISHED_TEXT, LEADS_WHERE_TEXT], ' ')
       : 'This is not open for your partner account. Ask Laboura in Help.';
   }
   if (code === 'VALIDATION_FAILED' || (code === null && err.status === 400)) {
@@ -110,7 +111,7 @@ function ShareCard({ home }: { home: ReferralHome }) {
   const link = home.shareLink;
   if (!code && !link) return <HelpNote tone="info" text="Your code and link are not ready yet." testID="r3-share-none" />;
   // The server's own ready WhatsApp text when it sends one, else the app's words with the server's link.
-  const shareText = link ? home.shareText || `Looking for a job in Bengaluru? Register with Laboura: ${link}` : '';
+  const shareText = link ? home.shareText || t2('Looking for a job in Bengaluru? Register with Laboura: {link}', { link }) : '';
   return (
     <>
       <Card gap={10} style={styles.share} testID="r3-share">
@@ -135,7 +136,7 @@ function ShareCard({ home }: { home: ReferralHome }) {
           </>
         ) : null}
         {link && showQr ? (
-          <View accessible accessibilityRole="image" accessibilityLabel="QR code of your link" style={styles.qr} testID="r3-qr">
+          <View accessible accessibilityRole="image" accessibilityLabel={t2('QR code of your link')} style={styles.qr} testID="r3-qr">
             <QRCode value={link} size={168} color={C.navy} backgroundColor={C.white} />
           </View>
         ) : null}
@@ -303,8 +304,8 @@ function LeadList({ leads }: { leads: readonly ReferralLead[] }) {
             {leads.map((lead, i) => {
               const stage = leadStage(lead.stage);
               const day = dayOf(lead.sentAt);
-              const sub = [lead.kind === 'business' ? 'Needs staff' : lead.kind === 'job_seeker' ? 'Needs a job' : null, day ? `Sent ${day}` : null].filter(Boolean).join(' · ');
-              return <Li key={lead.id} title={lead.firstName ?? 'Name not shown'} sub={sub || undefined} right={<Pill tone={stage.tone}>{stage.words}</Pill>} last={i === leads.length - 1} testID={`r3-lead-${lead.id}`} />;
+              const sub = t2Join([lead.kind === 'business' ? 'Needs staff' : lead.kind === 'job_seeker' ? 'Needs a job' : null, day ? t2('Sent {day}', { day }) : null], ' · ');
+              return <Li key={lead.id} title={lead.firstName !== null ? asTyped(lead.firstName) : 'Name not shown'} sub={sub || undefined} right={<Pill tone={stage.tone}>{stage.words}</Pill>} last={i === leads.length - 1} testID={`r3-lead-${lead.id}`} />;
             })}
           </List>
           <Txt v="tiny" muted>
@@ -331,7 +332,7 @@ export default function LiveR3Refer() {
   const unfinished = home ? Object.values(home.steps).some((step) => step !== 'done') : false;
 
   return (
-    <Screen testID="r3-refer" header={<Header back title="Refer someone" sub={reward !== null ? `${rupees(reward)} when they join a job` : undefined} />}>
+    <Screen testID="r3-refer" header={<Header back title="Refer someone" sub={reward !== null ? t2('{amount} when they join a job', { amount: rupees(reward) }) : undefined} />}>
       {partner.error ? <ErrorBody error={partner.error} onRetry={partner.retry} /> : null}
       {!partner.error && !home ? <LoadingBody /> : null}
       {!partner.error && home ? (
@@ -360,7 +361,7 @@ export default function LiveR3Refer() {
                 </Note>
               ) : unfinished ? (
                 <>
-                  <HelpNote tone="warn" text={`${LEADS_UNFINISHED_TEXT} ${LEADS_WHERE_TEXT}`} testID="r3-leads-unfinished" />
+                  <HelpNote tone="warn" text={t2Join([LEADS_UNFINISHED_TEXT, LEADS_WHERE_TEXT], ' ')} testID="r3-leads-unfinished" />
                   <Btn label="See what is left" variant="line" to="R5Ready" testID="r3-ready" />
                 </>
               ) : (

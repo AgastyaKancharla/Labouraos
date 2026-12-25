@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
 import { defaultPushApi, type InboxMessage, type NotificationSettings, type PushApi } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
+import { asTyped, t2 } from '../i18n';
+import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav, type V2Route } from '../nav';
 import { Between, Btn, C, Card, Col, Header, Icon, List, Pill, Screen, Tile, Toggle, Txt, ic, tileFg } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
@@ -109,7 +110,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
 
       {items.length > 0 ? (
         <>
-          <Txt v="tiny" muted w={600} testID="x1-unread">{unread > 0 ? `${unread} not read` : 'All read'}</Txt>
+          <Txt v="tiny" muted w={600} testID="x1-unread">{unread > 0 ? t2('{n} not read', { n: unread }) : 'All read'}</Txt>
           <List>
             {items.map((message, i) => {
               const isUnread = !message.readAt;
@@ -122,7 +123,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                   key={message.id}
                   onPress={() => open(message)}
                   accessibilityRole="button"
-                  accessibilityLabel={[message.title, message.body, time, isUnread ? 'Not read' : null].filter(Boolean).join('. ')}
+                  accessibilityLabel={[message.title, message.body, time, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
                   style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === items.length - 1 ? { borderBottomWidth: 0 } : null]}
                   testID={`x1-item-${message.id}`}
                 >
@@ -131,10 +132,10 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                   </Tile>
                   <Col grow gap={4}>
                     <Between align="flex-start">
-                      <Txt v="small" w={700} style={{ flex: 1 }}>{message.title}</Txt>
+                      <Txt v="small" w={700} style={{ flex: 1 }}>{asTyped(message.title)}</Txt>
                       {urgent ? <Pill tone="red">Urgent</Pill> : null}
                     </Between>
-                    <Txt v="tiny" muted>{message.body}</Txt>
+                    <Txt v="tiny" muted>{asTyped(message.body)}</Txt>
                     <Txt v="tiny" muted>{[time, about].filter(Boolean).join(' · ')}</Txt>
                   </Col>
                   {isUnread ? <View style={styles.dot} testID={`x1-unread-dot-${message.id}`} /> : null}
@@ -179,7 +180,7 @@ function AlertSwitches({ pushApi }: { pushApi: PushApi }) {
   const change = (key: 'service' | 'jobUpdates' | 'promotions', value: boolean) => {
     if (!save.isPending) save.mutate({ [key]: value });
   };
-  const quiet = s.quietStart && s.quietEnd ? `Alerts between ${formatShiftTime(s.quietStart)} and ${formatShiftTime(s.quietEnd)} wait until ${formatShiftTime(s.quietEnd)}. At most ${s.dailyCap} a day.` : null;
+  const quiet = s.quietStart && s.quietEnd ? t2('Alerts between {from} and {to} wait until {to}. At most {n} a day.', { from: formatShiftTime(s.quietStart), to: formatShiftTime(s.quietEnd), n: s.dailyCap }) : null;
   return (
     <Card gap={12} testID="x1-settings">
       <Txt v="h2">Notification settings</Txt>

@@ -6,14 +6,15 @@ import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
 import { PIN_PROOF, type BusinessHome, type BusinessInterview, type BusinessShift, type OtpProof, type SalaryPeriod, type VacancyStatus } from '@/api/types';
 import type { PipelineStage, VacancyEdit, VacancyView } from '@/api/v3b';
-import { addDays, formatDateKey } from '@/components/form';
+import { addDays } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { monthlyPaise } from '@/lib/validate';
 import { hhmm, useShifts } from '@/screens/shared/Shifts';
 import { EXPERIENCE_NEEDED, experienceYears, type ExperienceNeeded } from '@/screens/shared/choices';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
+import { asTyped, t2 } from '../i18n';
+import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, C, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody } from './accountParts';
@@ -58,15 +59,16 @@ export const STAGE_WORDS: Record<PipelineStage, string> = {
 };
 
 export function peopleWord(n: number): string {
-  return n === 1 ? 'person' : 'people';
+  return t2(n === 1 ? 'person' : 'people');
 }
 
 /** "₹18,000 to ₹22,000 a month", from the server's paise; null when no pay is set. */
 export function payLine(v: { salaryMinPaise?: number | null; salaryMaxPaise?: number | null; salaryPeriod?: SalaryPeriod | null }): string | null {
   if (!v.salaryMinPaise) return null;
-  const per = v.salaryPeriod === 'daily' ? 'a day' : 'a month';
-  if (!v.salaryMaxPaise || v.salaryMaxPaise === v.salaryMinPaise) return `${rupees(v.salaryMinPaise)} ${per}`;
-  return `${rupees(v.salaryMinPaise)} to ${rupees(v.salaryMaxPaise)} ${per}`;
+  const daily = v.salaryPeriod === 'daily';
+  const from = rupees(v.salaryMinPaise);
+  if (!v.salaryMaxPaise || v.salaryMaxPaise === v.salaryMinPaise) return t2(daily ? '{amount} a day' : '{amount} a month', { amount: from });
+  return t2(daily ? '{from} to {to} a day' : '{from} to {to} a month', { from, to: rupees(v.salaryMaxPaise) });
 }
 
 /** "Mon 9 Nov, 2:05 PM" in India time. */
@@ -76,13 +78,13 @@ export function dayAndTime(iso: string): string {
 
 /** "Morning · 7:00 AM to 3:00 PM". */
 export function shiftWords(shift: { name: string; startTime: string; endTime: string }): string {
-  return `${shift.name} · ${formatShiftTime(shift.startTime)} to ${formatShiftTime(shift.endTime)}`;
+  return `${shift.name} · ${t2('{from} to {to}', { from: formatShiftTime(shift.startTime), to: formatShiftTime(shift.endTime) })}`;
 }
 
 /** A person, as a business may see them before hiring: first name, age, work and years. Never a surname or a number. */
 export function personLine(c: { firstName: string; age: number | null; trade: string | null; years: number | null }): string {
-  const facts = [c.age ? `${c.age} years old` : null, c.trade, c.years !== null ? `${c.years} ${c.years === 1 ? 'year' : 'years'} of work` : null].filter(Boolean);
-  const name = c.firstName || 'A person';
+  const facts = [c.age ? t2('{n} years old', { n: c.age }) : null, c.trade ? t2(c.trade) : null, c.years !== null ? t2(c.years === 1 ? '1 year of work' : '{n} years of work', { n: c.years }) : null].filter(Boolean);
+  const name = c.firstName ? asTyped(c.firstName) : t2('A person');
   return facts.length > 0 ? `${name} · ${facts.join(' · ')}` : name;
 }
 
@@ -148,7 +150,7 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
     <Col gap={8}>
       <Note tone={f.paid ? 'ok' : 'warn'}>
         <Txt v="note" color={f.paid ? NOTE_FG.ok : NOTE_FG.warn} testID={testID}>
-          {f.paid ? `First hire fee ${rupees(f.firstHireFeePaise)}: paid.` : `First hire fee ${rupees(f.firstHireFeePaise)}: not paid yet.`}
+          {t2(f.paid ? 'First hire fee {amount}: paid.' : 'First hire fee {amount}: not paid yet.', { amount: rupees(f.firstHireFeePaise) })}
         </Txt>
       </Note>
       {f.paid ? null : <PaySoon testID={`${testID}-soon`} />}
@@ -297,7 +299,7 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
     return (
       <Note tone="bad" onPress={() => void shifts.refetch()}>
         <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>
-          {`${bizProblem(t, shifts.error)} Tap here to try again.`}
+          {t2('{problem} Tap here to try again.', { problem: t2(bizProblem(t, shifts.error)) })}
         </Txt>
       </Note>
     );
@@ -490,7 +492,6 @@ interface VacancyFieldsFormProps {
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
 export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, today, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
-  const per = value.salaryPeriod === 'daily' ? 'a day' : 'a month';
   const start = STARTS.find((s) => addDays(today, s.days) === value.startDate)?.label ?? '';
   const below = belowMinimum(value, legalMinimumPaise);
   return (
@@ -514,7 +515,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
         }}
       />
       <Grid cols={2}>
-        <Input label={`Pay from (₹ ${per})`} value={paiseTyped(value.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`${testID}-pay-from`} />
+        <Input label={value.salaryPeriod === 'daily' ? 'Pay from (₹ a day)' : 'Pay from (₹ a month)'} value={paiseTyped(value.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`${testID}-pay-from`} />
         <Input label="Pay up to (optional)" value={paiseTyped(value.salaryMaxPaise)} onChangeText={(text) => onChange({ salaryMaxPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`${testID}-pay-to`} />
       </Grid>
       {usualPay ? (
@@ -526,7 +527,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
         <Col gap={8}>
           <Note tone="warn">
             <Txt v="note" color={NOTE_FG.warn} testID={`${testID}-below`}>
-              {`This pay is below the legal minimum wage. The legal minimum for this work is about ${rupees(legalMinimumPaise)} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.`}
+              {t2('This pay is below the legal minimum wage. The legal minimum for this work is about {amount} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.', { amount: rupees(legalMinimumPaise) })}
             </Txt>
           </Note>
           <Tick on={value.ownerTold} onPress={() => onChange({ ownerTold: !value.ownerTold })}>
@@ -547,7 +548,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
       />
       {value.startDate && !start ? (
         <Txt v="tiny" muted testID={`${testID}-start-now`}>
-          {`Start date now: ${formatDateKey(value.startDate)}. Pick one above to change it.`}
+          {t2('Start date now: {date}. Pick one above to change it.', { date: formatDateKey(value.startDate) })}
         </Txt>
       ) : null}
       <Txt v="lbl">Experience needed</Txt>

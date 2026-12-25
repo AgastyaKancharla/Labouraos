@@ -6,7 +6,8 @@ import type { errorText } from '@/api/errorText';
 import { interestQueryKeys, nextPage, type Interest, type JobsWaiting, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
-import { formatShiftTime } from '@/lib/format';
+import { asTyped, t2, t2Join } from '../i18n';
+import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
 import { Btn, Card, Li, List, NOTE_FG, Note, Pill, Txt, type Tone } from '../ui';
 import { PaySoon, payLine } from './bizParts';
@@ -264,39 +265,39 @@ const KIND_WORDS: Record<string, string> = {
 
 /** The kind of business; null when the server sends none, or only "other". */
 export function businessKindWords(kind: string | null): string | null {
-  return kind === null || kind === 'other' ? null : (KIND_WORDS[kind] ?? tidy(kind));
+  return kind === null || kind === 'other' ? null : t2(KIND_WORDS[kind] ?? tidy(kind));
 }
 
 const SHIFT_WORDS: Record<string, string> = { day: 'Day shift', night: 'Night shift', rotational: 'Changing shifts', any: 'Any shift' };
 
 export function shiftName(shift: string | null): string | null {
-  return shift === null ? null : (SHIFT_WORDS[shift] ?? tidy(shift));
+  return shift === null ? null : t2(SHIFT_WORDS[shift] ?? tidy(shift));
 }
 
 /** "09:00-18:00" → "9:00 AM to 6:00 PM"; any other wording stays as it was sent. */
 export function hoursWords(hours: string | null): string | null {
   if (hours === null) return null;
   const match = /^(\d{2}:\d{2})\s*(?:-|–|to)\s*(\d{2}:\d{2})$/i.exec(hours);
-  return match?.[1] && match[2] ? `${formatShiftTime(match[1])} to ${formatShiftTime(match[2])}` : hours;
+  return match?.[1] && match[2] ? t2('{from} to {to}', { from: formatShiftTime(match[1]), to: formatShiftTime(match[2]) }) : hours;
 }
 
 const EXTRA_WORDS: Record<string, string> = { food: 'Food', accommodation: 'Place to stay', transport: 'Transport', uniform: 'Uniform', overtime: 'Overtime', incentives: 'Incentives', pf_esi: 'PF and ESI' };
 
 export function extraWords(extra: string): string {
-  return EXTRA_WORDS[extra] ?? tidy(extra);
+  return t2(EXTRA_WORDS[extra] ?? tidy(extra));
 }
 
 export function distanceWords(km: number | null): string | null {
-  return km === null ? null : `${Math.round(km * 10) / 10} km away`;
+  return km === null ? null : t2('{n} km away', { n: Math.round(km * 10) / 10 });
 }
 
 export function yearsWords(years: number | null): string | null {
   if (years === null) return null;
-  return years === 0 ? 'New to this work' : `${years} ${years === 1 ? 'year' : 'years'} of work`;
+  return t2(years === 0 ? 'New to this work' : years === 1 ? '1 year of work' : '{n} years of work', { n: years });
 }
 
 export function jobTitle(job: SuitableJob): string {
-  return [job.trade, job.roleTitle && job.roleTitle !== job.trade ? job.roleTitle : null].filter(Boolean).join(' · ') || 'Job';
+  return t2Join([job.trade, job.roleTitle !== job.trade ? job.roleTitle : null], ' · ') || t2('Job');
 }
 
 export function jobPay(job: SuitableJob): string | null {
@@ -305,7 +306,7 @@ export function jobPay(job: SuitableJob): string | null {
 
 /** "Asha, 27", or the first name alone. */
 export function personTitle(person: SuitablePerson): string {
-  const name = person.firstName || 'A person';
+  const name = person.firstName ? asTyped(person.firstName) : t2('A person');
   return person.age === null ? name : `${name}, ${person.age}`;
 }
 
