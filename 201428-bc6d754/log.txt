@@ -409,3 +409,28 @@ You pay ₹499 once to register. Laboura is not your employer. The business that
      [j1-next|Enter Laboura
       |Enter Laboura
   tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-legal-short
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 of 10
+      |Your permission
+      |IN SHORT
+      |In short
+You pay ₹499 once to register. Laboura is not your employer. The business that hires you is your empl
+     [j1-next|Enter Laboura
+      |Enter Laboura
+FAILED job seeker sign-up: not on the screen: 'j1-home', screen j1-legal-short
+  -- j1-legal-short
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 of 10
+      |Your permission
+      |IN SHORT
+      |In short
+You pay ₹499 once to register. Laboura is not your employer. The business that hires you is your empl
+     [j1-next|Enter Laboura
+      |Enter Laboura
+OFFICE READY
+exit 0
