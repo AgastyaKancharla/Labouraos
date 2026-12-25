@@ -379,3 +379,16 @@ Real jobs nearby.
       |Night
      [b1-next|Continue
       |Continue
+  * b1-staff-picked / More: Cook "More: Cook": changed the page
+  * b1-staff-picked / Day "Day Day": already picked
+  * b1-staff-picked / Night "Night Night": changed the page
+  * b1-staff-picked / Changes "Changes Changes": changed the page
+  * b1-staff-picked / Any shift "Any shift Any shift": changed the page
+  * b1-staff-picked / Now "Now Now": changed the page
+  * b1-staff-picked / In 1 week "In 1 week In 1 week": changed the page
+  * b1-staff-picked / In 1 month "In 1 month In 1 month": changed the page
+  b1-staff-picked: 8 choices, silent: []
+  keyboard top 1633, box b1-staff-min-0 at [138, 1141, 488, 1201]
+  type b1-staff-min-0 "15000"
+  keyboard top 1633, box b1-staff-max-0 at [594, 1141, 944, 1201]
+  type b1-staff-max-0 "18000"
