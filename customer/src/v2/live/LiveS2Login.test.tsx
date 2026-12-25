@@ -69,10 +69,16 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
   });
 
   it('nothing could be read from the server at the start: try again, or call', async () => {
-    await draw(fakeApi({ config: async () => { throw new ApiError({ status: 502, messages: ['down'] }); } }));
-    expect(await screen.findByTestId('s2-retry')).toBeTruthy();
-    expect(screen.getByTestId('s2-error')).toHaveTextContent(/not answering right now/);
-    expect(screen.getByTestId('s2-call')).toBeTruthy();
+    // The real app has the company's public number built in, because the server cannot give it here.
+    process.env.EXPO_PUBLIC_V2 = 'connected';
+    try {
+      await draw(fakeApi({ config: async () => { throw new ApiError({ status: 502, messages: ['down'] }); } }));
+      expect(await screen.findByTestId('s2-retry')).toBeTruthy();
+      expect(screen.getByTestId('s2-error')).toHaveTextContent(/not answering right now/);
+      expect(screen.getByTestId('s2-call')).toBeTruthy();
+    } finally {
+      delete process.env.EXPO_PUBLIC_V2;
+    }
   });
 
   // ------------------------------------------------------------ a new person
