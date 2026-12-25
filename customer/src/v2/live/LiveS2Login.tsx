@@ -91,6 +91,8 @@ const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.'
 const HAS_PIN = 'This number already has a PIN. Enter it to log in.';
 /** Wrong codes in a row before the server takes no more for one code. */
 const CODE_TRIES = 5;
+/** A code works for 5 minutes (the same words stand on the page). */
+const CODE_LIVES_MS = 5 * 60_000;
 const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
 const SERVER_AWAY = 'Laboura is not answering right now. Try again in a few minutes, or call us.';
@@ -274,6 +276,7 @@ export default function LiveS2Login() {
   const [help, setHelp] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
   const [callUs, setCallUs] = useState(false);
 
   useEffect(() => {
@@ -361,6 +364,7 @@ export default function LiveS2Login() {
     setSent(answer);
     // By this phone's own clock: a clock that is minutes off must not make the wait longer than the server's 30 seconds.
     setAgainAt(Date.now() + RESEND_AFTER_MS);
+    setSentAt(Date.now());
     setWrongCodes(0);
     setNow(Date.now());
   };
@@ -371,14 +375,16 @@ export default function LiveS2Login() {
     clearPin();
     if (isApiError(err)) {
       const code = err.code;
-      if (code === 'OTP_INVALID') {
+      // The server says the same thing of a wrong code and of the right one typed too late, so this phone keeps the time.
+      const tooLate = code === 'OTP_INVALID' && sentAt !== null && Date.now() - sentAt >= CODE_LIVES_MS;
+      if (code === 'OTP_INVALID' && !tooLate) {
         const wrong = wrongCodes + 1;
         setWrongCodes(wrong);
         setCode('');
         setError(wrong >= CODE_TRIES ? CODE_WRONG_END : CODE_WRONG);
         return;
       }
-      if (code === 'OTP_EXPIRED') {
+      if (code === 'OTP_EXPIRED' || tooLate) {
         // Also when the PIN took longer than the code lives: back to the code, which must be asked for again.
         setSent(null);
         setProof(null);

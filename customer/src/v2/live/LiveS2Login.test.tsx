@@ -754,6 +754,29 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       expect(await screen.findByTestId('s2-code')).toBeTruthy();
     });
 
+    it('the code is typed after its 5 minutes: it says too old, not wrong, and a new one can be asked for', async () => {
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => sentCode(),
+        checkPinCode: async () => { throw refused(400, 'OTP_INVALID'); },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      await screen.findByTestId('s2-code');
+      const later = Date.now() + 5 * 60_000 + 1000;
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+      try {
+        await fireEvent.changeText(screen.getByTestId('s2-code'), '482615');
+        await fireEvent.press(screen.getByTestId('s2-code-check'));
+        await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('This code is too old now. Ask for a new code.'));
+        expect(screen.getByTestId('s2-code-send')).toBeTruthy();
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
     it('the PIN took longer than the code lives: back to the code, with a new one to ask for', async () => {
       const api = fakeApi({
         config: codeConfig,
