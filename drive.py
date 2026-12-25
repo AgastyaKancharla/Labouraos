@@ -143,6 +143,9 @@ def type_(q, text, **k):
     adb('shell', 'input', 'text', text.replace(' ', '%s').replace("'", "\\'").replace('&', '\\&')); time.sleep(.4)
     if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'): adb('shell', 'input', 'keyevent', '111'); time.sleep(.4)
     print(f'  type {q} "{text}"')
+    if isinstance(q, str):
+        m = [k for k in dump() if k.id == q]
+        if m and m[0].text.strip() != text.strip(): shot('TYPED-WRONG'); print(f'  !! TYPED WRONG: the box {q} holds "{m[0].text}"')
 
 def look(ns=None):
     ns = ns or dump(); print(f'  -- {screen(ns)}')
