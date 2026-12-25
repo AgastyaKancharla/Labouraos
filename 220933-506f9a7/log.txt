@@ -2179,3 +2179,67 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+     [pay-call|Ask Laboura to call me
+      |Ask Laboura to call me
+     [match-r228ucPr518AHmqFMN4zG4Lw-cancel|Pick someone else
+      |Pick someone else
+      |Your vacancies
+     [b5-vac-2bf88ced-b8a5-4106-a59c-418f388d2794|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No interview yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No interview yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000021'} -> {'done': [{'id': '02ca6534-c1ab-4e6c-ab44-e1052f2be90b', 'amount': 58882}]}
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Cook
+      |Their time ends in 24 hours. Without an answer you pick someone else and do not pay again.
+     [match-r228ucPr518AHmqFMN4zG4Lw-cancel|Pick someone else
+      |Pick someone else
+      |Your vacancies
+     [b5-vac-2bf88ced-b8a5-4106-a59c-418f388d2794|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No interview yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No interview yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business pays
+
+### seeker accepts
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
