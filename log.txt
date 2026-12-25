@@ -1,14 +1,14 @@
-PASS src/jobs/legacy-queues.spec.ts
-PASS src/modules/customer-app/customer-interview-type.spec.ts
+PASS src/modules/consent/withdrawal-call-window.spec.ts
+PASS src/modules/job-seeker/pay-warning.spec.ts
 
-Test Suites: 176 passed, 176 total
-Tests:       1812 passed, 1812 total
+Test Suites: 177 passed, 177 total
+Tests:       1816 passed, 1816 total
 Snapshots:   0 total
-Time:        231.717 s, estimated 237 s
+Time:        236.618 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 116 passed, 116 total
-Tests:       1351 passed, 1351 total
+Tests:       1352 passed, 1352 total
 Snapshots:   0 total
-Time:        44.307 s, estimated 45 s
+Time:        45.077 s
 Ran all test suites.
-exit 0 for afc8659
+exit 0 for a731c89
