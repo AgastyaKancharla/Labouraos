@@ -3065,3 +3065,95 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000071"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body-content
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|2 people suit this vacancy
+     [b3-person-Bi5C6t1IQIbdcItUWJz_YNrA|Ravi, 30, Both said yes, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See t
+      |Ravi, 30
+      |Both said yes
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [b3-person-NH4uk6peF96zgegxmNKXrRrW|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b3-people-live-body-content
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|2 people suit this vacancy
+     [b3-person-Bi5C6t1IQIbdcItUWJz_YNrA|Ravi, 30, Both said yes, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See t
+      |Ravi, 30
+      |Both said yes
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [b3-person-NH4uk6peF96zgegxmNKXrRrW|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^b3-person- "Ravi, 30, Both said yes, Cook · 3 years of work, S"
