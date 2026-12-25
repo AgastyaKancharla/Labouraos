@@ -183,9 +183,9 @@ export class CustomerRegistrationService {
   private async teamHasRecord(kind: CustomerProfileKind, phone: string): Promise<boolean> {
     // The same look-up the three forms refuse on.
     const where = { phone: { in: mobileLookupValues(phone) } };
-    if (kind === 'job_seeker') return (await this.prisma.jobSeeker.count({ where })) > 0;
-    if (kind === 'business') return (await this.prisma.business.count({ where })) > 0;
-    return (await this.prisma.referral.count({ where })) > 0;
+    if (kind === 'job_seeker') return (await this.prisma.jobSeeker.findFirst({ where, select: { id: true } })) !== null;
+    if (kind === 'business') return (await this.prisma.business.findFirst({ where, select: { id: true } })) !== null;
+    return (await this.prisma.referral.findFirst({ where, select: { id: true } })) !== null;
   }
 
   private async ensureTracker(
