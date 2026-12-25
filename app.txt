@@ -1,47 +1,41 @@
-6098139 Alerts in Hindi and Kannada; a business has no first hire fee to look at with paid interviews
-  ● Console
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 360 |[39m     }
-     [90m 361 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
-    [31m[1m>[22m[39m[90m 362 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 363 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-     [90m 364 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m 365 |[39m   }[33m;[39m[0m
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 361 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
-     [90m 362 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-    [31m[1m>[22m[39m[90m 363 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 364 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m 365 |[39m   }[33m;[39m
-     [90m 366 |[39m[0m
-      An update to SignUp inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    [0m [90m 362 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
-     [90m 363 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
-    [31m[1m>[22m[39m[90m 364 |[39m     setSending([36mfalse[39m)[33m;[39m
-     [90m     |[39m     [31m[1m^[22m[39m
-     [90m 365 |[39m   }[33m;[39m
-     [90m 366 |[39m
-     [90m 367 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
+eee3ac3 On a small phone the next step opens at its top, in sign-up, log in, checks and delete account
+src/v2/fit.tsx(51,53): error TS2339: Property 'scrollTo' does not exist on type '((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ Context: Context<...>; }>'.
+src/v2/fit.tsx(73,17): error TS2322: Type 'RefObject<(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<...>) | null>' is not assignable to type 'Ref<ScrollViewInstance> | undefined'.
+  Type 'RefObject<(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<...>) | null>' is not assignable to type 'RefObject<ScrollViewInstance | null>'.
+    Type '(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ ...; }>) | null' is not assignable to type 'ScrollViewInstance | null'.
+      Type '((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ Context: Context<...>; }>' is not assignable to type 'ScrollViewInstance | null'.
+FAIL iOS src/v2/i18n/reading.test.tsx
+  ● what a person agrees to, read in their language › shows the reading first, says that the English text is what is agreed to, and opens it
+    Unable to find an element with testID: legal-reading
+    [36m<View[39m
+      [33mtestID[39m=[32m"legal"[39m
+    [36m>[39m
+      [36m<View[39m
+        [33mtestID[39m=[32m"legal-short"[39m
+      [36m>[39m
+        [36m<View[39m
+          [33mtestID[39m=[32m"legal-short-accent-royal"[39m
+        [36m/>[39m
+        [36m<View>[39m
+          [36m<Text[39m
+            [33maccessibilityRole[39m=[32m"header"[39m
+          [36m>[39m
+            [0mIn short[0m
+          [36m</Text>[39m
+        [36m</View>[39m
+        [36m<Text>[39m
+          [0m• Our promise: if you go to your interviews and no business selects you within 30 days, you can ask for the full ₹499 back, with nothing taken off.
+    • No bypass: if you hire anyone Laboura introduced within 12 months without paying Laboura, you owe 22.5% of that person's first month's salary, plus 18% GST.[0m
+        [36m</Text>[39m
+      [36m</View>[39m
+    [36m</View>[39m
+    [0m [90m 36 |[39m     setV2Language([32m'kn'[39m)[33m;[39m
+     [90m 37 |[39m     [36mawait[39m renderWithApp([33m<[39m[33mLegalBox[39m summaryHtml[33m=[39m{[33mSUMMARY[39m} testID[33m=[39m[32m"legal"[39m [33m/[39m[33m>[39m[33m,[39m {})[33m;[39m
+    [31m[1m>[22m[39m[90m 38 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'legal-reading'[39m))[33m.[39mtoHaveTextContent([35m/ನಮ್ಮ ಭರವಸೆ.*₹499.*ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇಂಗ್ಲಿಷ್ ಪಠ್ಯಕ್ಕೆ/[39m)[33m;[39m
+     [90m    |[39m                         [31m[1m^[22m[39m
+     [90m 39 |[39m     expect(screen[33m.[39mqueryByTestId([32m'legal-short'[39m))[33m.[39mtoBeNull()[33m;[39m
+     [90m 40 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'legal-english'[39m))[33m;[39m
+     [90m 41 |[39m     expect(screen[33m.[39mgetByTestId([32m'legal-short'[39m))[33m.[39mtoHaveTextContent([35m/Our promise: if you go to your interviews/[39m)[33m;[39m[0m
   ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -64,8 +58,21 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to AccountScreen inside a test was not wrapped in act(...).
+      An update to ContactSheet inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to TalkToLaboura inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to BizHome inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -129,7 +136,6 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
       An update to Animated(View) inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -355,21 +361,7 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to PickThisPerson inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Matches inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to PickThisPerson inside a test was not wrapped in act(...).
+      An update to LiveJ9Verify inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -377,7 +369,15 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to LiveR4Payouts inside a test was not wrapped in act(...).
+      An update to AskForCall inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to PayForPosition inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -393,21 +393,7 @@
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to ContactSheet inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to ContactSheet inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to ContactSheet inside a test was not wrapped in act(...).
+      An update to LiveX3Delete inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -434,9 +420,14 @@
       The current testing environment is not configured to support act(...)
       The current testing environment is not configured to support act(...)
   ● Console
-      The current testing environment is not configured to support act(...)
-  ● Console
-      An update to DeleteAccount inside a test was not wrapped in act(...).
+      An update to LiveS1Welcome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to LiveS1Welcome inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -451,8 +442,43 @@
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-Test Suites: 117 passed, 117 total
-Tests:       1356 passed, 1356 total
+  ● Console
+      The current testing environment is not configured to support act(...)
+Summary of all failing tests
+FAIL src/v2/i18n/reading.test.tsx
+  ● what a person agrees to, read in their language › shows the reading first, says that the English text is what is agreed to, and opens it
+    Unable to find an element with testID: legal-reading
+    [36m<View[39m
+      [33mtestID[39m=[32m"legal"[39m
+    [36m>[39m
+      [36m<View[39m
+        [33mtestID[39m=[32m"legal-short"[39m
+      [36m>[39m
+        [36m<View[39m
+          [33mtestID[39m=[32m"legal-short-accent-royal"[39m
+        [36m/>[39m
+        [36m<View>[39m
+          [36m<Text[39m
+            [33maccessibilityRole[39m=[32m"header"[39m
+          [36m>[39m
+            [0mIn short[0m
+          [36m</Text>[39m
+        [36m</View>[39m
+        [36m<Text>[39m
+          [0m• Our promise: if you go to your interviews and no business selects you within 30 days, you can ask for the full ₹499 back, with nothing taken off.
+    • No bypass: if you hire anyone Laboura introduced within 12 months without paying Laboura, you owe 22.5% of that person's first month's salary, plus 18% GST.[0m
+        [36m</Text>[39m
+      [36m</View>[39m
+    [36m</View>[39m
+    [0m [90m 36 |[39m     setV2Language([32m'kn'[39m)[33m;[39m
+     [90m 37 |[39m     [36mawait[39m renderWithApp([33m<[39m[33mLegalBox[39m summaryHtml[33m=[39m{[33mSUMMARY[39m} testID[33m=[39m[32m"legal"[39m [33m/[39m[33m>[39m[33m,[39m {})[33m;[39m
+    [31m[1m>[22m[39m[90m 38 |[39m     expect([36mawait[39m screen[33m.[39mfindByTestId([32m'legal-reading'[39m))[33m.[39mtoHaveTextContent([35m/ನಮ್ಮ ಭರವಸೆ.*₹499.*ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇಂಗ್ಲಿಷ್ ಪಠ್ಯಕ್ಕೆ/[39m)[33m;[39m
+     [90m    |[39m                         [31m[1m^[22m[39m
+     [90m 39 |[39m     expect(screen[33m.[39mqueryByTestId([32m'legal-short'[39m))[33m.[39mtoBeNull()[33m;[39m
+     [90m 40 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'legal-english'[39m))[33m;[39m
+     [90m 41 |[39m     expect(screen[33m.[39mgetByTestId([32m'legal-short'[39m))[33m.[39mtoHaveTextContent([35m/Our promise: if you go to your interviews/[39m)[33m;[39m[0m
+Test Suites: 1 failed, 117 passed, 118 total
+Tests:       1 failed, 1360 passed, 1361 total
 Snapshots:   0 total
-Time:        45.756 s
+Time:        47.421 s
 Ran all test suites.
