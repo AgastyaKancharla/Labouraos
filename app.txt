@@ -1,5 +1,5 @@
-8ee4579 Sign-in: a code typed after its 5 minutes says it is too old, not wrong
-FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
+8ed11ad Same words for vacancy and Interested in Hindi and Kannada
+FAIL iOS src/v2/live/LiveS2Login.test.tsx
   ● the connected sign-in screen (LiveS2Login) › nothing could be read from the server at the start: try again, or call
     Unable to find an element with testID: s2-call
     [36m<View[39m
@@ -82,6 +82,56 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
      [90m 77 |[39m
      [90m 78 |[39m   [90m// ------------------------------------------------------------ a new person[39m[0m
   ● Console
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 358 |[39m     }
+     [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+    [31m[1m>[22m[39m[90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 363 |[39m   }[33m;[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 359 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+     [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+    [31m[1m>[22m[39m[90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 363 |[39m   }[33m;[39m
+     [90m 364 |[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 360 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m 361 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+    [31m[1m>[22m[39m[90m 362 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 363 |[39m   }[33m;[39m
+     [90m 364 |[39m
+     [90m 365 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -96,6 +146,303 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to PartnerHome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to PayForPosition inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -103,254 +450,6 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to TalkToLaboura inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to BizHome inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to AccountScreen inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -359,64 +458,7 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(View) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Animated(Text) inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to Bell inside a test was not wrapped in act(...).
+      An update to LiveX3Delete inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -440,8 +482,22 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
      [90m 117 |[39m       [36mvoid[39m api[33m.[39msetLastProfile(id)[33m.[39m[36mcatch[39m(() [33m=>[39m undefined)[33m;[39m[0m
       The current testing environment is not configured to support act(...)
       The current testing environment is not configured to support act(...)
+      An update to InboxScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
       The current testing environment is not configured to support act(...)
-      The current testing environment is not configured to support act(...)
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to AlertSwitches inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -453,14 +509,6 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
   ● Console
       The current testing environment is not configured to support act(...)
   ● Console
-      An update to Bell inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
       An update to DeleteAccount inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -468,13 +516,6 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to Bell inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to Bell inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
@@ -485,13 +526,6 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
       An update to Bell inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to SignedCopies inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -499,7 +533,7 @@ FAIL iOS src/v2/live/LiveS2Login.test.tsx (5.035 s)
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
 Summary of all failing tests
-FAIL src/v2/live/LiveS2Login.test.tsx (5.035 s)
+FAIL src/v2/live/LiveS2Login.test.tsx
   ● the connected sign-in screen (LiveS2Login) › nothing could be read from the server at the start: try again, or call
     Unable to find an element with testID: s2-call
     [36m<View[39m
@@ -582,7 +616,7 @@ FAIL src/v2/live/LiveS2Login.test.tsx (5.035 s)
      [90m 77 |[39m
      [90m 78 |[39m   [90m// ------------------------------------------------------------ a new person[39m[0m
 Test Suites: 1 failed, 114 passed, 115 total
-Tests:       1 failed, 1333 passed, 1334 total
+Tests:       1 failed, 1337 passed, 1338 total
 Snapshots:   0 total
-Time:        34.621 s, estimated 35 s
+Time:        34.978 s
 Ran all test suites.
