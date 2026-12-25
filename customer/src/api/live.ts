@@ -345,6 +345,7 @@ export function toBusinessHome(w: any): BusinessHome {
     salaryPeriod: d.salaryPeriod ?? null,
     status: 'draft',
     belowLegalMinimum: !!d.belowLegalMinimum,
+    legalMinimumPaise: typeof d.legalMinimumPaise === 'number' ? d.legalMinimumPaise : null,
   }));
   const vacancies: VacancySummary[] = (w.vacancies ?? []).map((v: any, i: number) => {
     const mapped = VACANCY_STATUS[v.status] ?? 'open';
