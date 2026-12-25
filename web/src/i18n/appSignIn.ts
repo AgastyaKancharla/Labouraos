@@ -11,7 +11,7 @@ export const appSignInEn = {
   'asi.join': 'Join a call record to the app',
   'asi.joinHint': 'We registered them on a call, and the app does not show their details.',
   'asi.forgot': 'They forgot their PIN',
-  'asi.forgotHint': 'They used the app before and cannot sign in now, or they missed the 30 minutes.',
+  'asi.forgotHint': 'They used the app before and cannot sign in now, they missed the 30 minutes, or the WhatsApp code does not reach them.',
   'asi.check': 'Call the person on this number first and make sure it is them.',
   'asi.checkTick': 'I called this number and it is them',
   'asi.reason': 'How did you check it is them?',
