@@ -78,6 +78,18 @@ export const CUSTOMER_ERROR_CODES = {
   ALREADY_BOTH: 'ALREADY_BOTH',
   /** Paying in the app is off (switch app_upi_payment; `GET /config` says appPayments: false): no request is made (409). */
   PAYMENTS_OFF: 'PAYMENTS_OFF',
+  /** Paid interviews (switch app_interviews): not one of this profile's interviews (404). */
+  MEETING_NOT_FOUND: 'MEETING_NOT_FOUND',
+  /** The interview moved on meanwhile, so this step is no longer open (409): load the list again. */
+  MEETING_CHANGED: 'MEETING_CHANGED',
+  /** The last interview of this position still waits for an answer, so the next person stays locked (409). */
+  POSITION_LOCKED: 'POSITION_LOCKED',
+  /** The owner signs the agreement before paying for a position (409). */
+  AGREEMENT_NEEDED: 'AGREEMENT_NEEDED',
+  /** This person cannot take an interview now (409). */
+  PERSON_NOT_AVAILABLE: 'PERSON_NOT_AVAILABLE',
+  /** An earlier first-hire fee is paid and not used yet: Laboura uses it first, so nobody pays twice (409). */
+  FIRST_HIRE_NOT_USED: 'FIRST_HIRE_NOT_USED',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

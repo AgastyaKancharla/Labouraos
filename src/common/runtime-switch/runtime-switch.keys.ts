@@ -26,6 +26,12 @@ export const APP_UPI_PAYMENT_SWITCH = 'app_upi_payment';
 /** PIN sign-in: a WhatsApp code proves the number once, before the PIN is set (customer-pin.service.ts). */
 export const APP_SIGNUP_CODE_SWITCH = 'app_signup_code';
 
+/** Paid interviews in the Laboura app: free matching, the business pays first, then the job seeker (modules/app-meeting). */
+export const APP_INTERVIEWS_SWITCH = 'app_interviews';
+
+/** Job seekers pay nothing for interviews fixed in the Laboura app (in case the lawyer says the fee may not be taken). */
+export const APP_FREE_JOB_SEEKERS_SWITCH = 'app_job_seekers_free';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'outcome_gate',
@@ -185,6 +191,22 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: APP_SIGNUP_CODE_SWITCH,
     label: 'WhatsApp code when signing up in the Laboura app',
     description: 'On: a person signing up in the Laboura app gets a 6-digit code on WhatsApp once, types it, and then makes a PIN. After that they sign in with the PIN only. A person who forgot the PIN gets a code too. Records we made on a call with that number join their app by themselves. A person with no WhatsApp calls us, and a Team Lead, Manager or you open "App sign-in help" for them. Off: no code is sent, and anyone who types a number can make its first PIN. Turn it on only after a real code has reached a phone, and after people have the app version that asks for the code.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_INTERVIEWS_SWITCH,
+    label: 'Paid interviews in the Laboura app',
+    description: 'Works only while "Jobs and people in the Laboura app" is on. On: looking, tapping Interested and matching are free on both sides, before any fee or ID check. When both said Interested the business picks times and pays for that position, then the job seeker picks a time, pays the registration fee once and passes the ID check. Only then do both see the name, the time and the place; phone numbers are never shown. The interview shows on your screens like any other. Afterwards both tap Selected or Not selected, and staff look only when the answers differ. No "Both said Interested" task is made. How many people one payment covers, free rebookings and the hours to pay are in Pricing. Off: Interested works as before and agents fix the interview. Turn it on only after the lawyer has read the new terms and they are live.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_FREE_JOB_SEEKERS_SWITCH,
+    label: 'Job seekers pay nothing in the Laboura app',
+    description: 'On: a job seeker is not asked for the registration fee before an interview fixed in the Laboura app; only the ID check is needed. The business still pays. Off: the job seeker pays the registration fee once.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],

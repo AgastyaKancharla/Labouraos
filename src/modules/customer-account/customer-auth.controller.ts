@@ -7,6 +7,7 @@ import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guar
 import { customerOtpTestModeEnabled } from '../../common/customer-auth/customer-otp-test-mode';
 import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { appPaymentsOn } from '../../common/customer-auth/app-payment';
+import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
 import { APP_JOBS_AND_PEOPLE_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerSignInService } from './customer-sign-in.service';
@@ -67,6 +68,8 @@ export class CustomerAuthController {
       jobsAndPeople: (await this.switches?.isOn(APP_JOBS_AND_PEOPLE_SWITCH).catch(() => false)) ?? false,
       /** Paying by UPI in the app (CEO switch app_upi_payment, off by default): false = no payment request, no UPI link or QR. */
       appPayments: await appPaymentsOn(this.switches),
+      /** Paid interviews: free matching, then the business pays, then the job seeker (docs/customer-app-api.md §26). */
+      appInterviews: await appInterviewsOn(this.switches),
       /** "Contact Laboura" (owner, 7 Dec 2026): SUPPORT_PHONE / SUPPORT_EMAIL, null when unset or not valid. */
       support: supportContact(),
       /**

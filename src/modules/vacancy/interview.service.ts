@@ -548,6 +548,73 @@ export class InterviewService {
     return { ...created.interview, offerMessageLogIds: messageLogIds };
   }
 
+  /**
+   * Laboura app (switch app_interviews; modules/app-meeting): both sides agreed a time, and the fees and the ID check are done.
+   * The result is a normal confirmed interview under the business's (else the job seeker's) agent, so staff screens, "Change
+   * time", the details message (processUnsentConfirmationDetails), results and placements work as for any other. No offer is
+   * sent and no hit can come from a reply, because he already said yes. `onCreated` runs in the same transaction.
+   */
+  async bookFromApp(
+    input: { vacancyId: string; jobSeekerId: string; startsAt: Date; endsAt: Date; now: Date },
+    onCreated: (tx: Prisma.TransactionClient, interviewId: string) => Promise<void>,
+  ): Promise<{ id: string; code: string }> {
+    const vacancy = await this.prisma.vacancy.findUniqueOrThrow({ where: { id: input.vacancyId }, include: { business: true } });
+    if (vacancy.status !== 'open') throw new BadRequestException('This vacancy is not open any more');
+    if (isBusinessSuspended(vacancy.business, input.now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
+    const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: input.jobSeekerId } });
+    await this.assertTermsCurrent(seeker.id);
+    const agentId = agentForJobSeeker(seeker, null);
+    const staffId = vacancy.business.accountAgentId ?? vacancy.business.leadCreatedByStaffId ?? agentId
+      ?? (await this.prisma.staff.findFirst({ where: { role: 'ceo', status: 'active' }, orderBy: { createdAt: 'asc' }, select: { id: true } }))?.id;
+    if (!staffId) throw new BadRequestException('No staff member can follow this interview');
+    const code = await this.idService.generateCode('interview');
+    const interview = await this.prisma.$transaction(async (tx) => {
+      const slot = await tx.vacancyInterviewSlot.create({ data: { vacancyId: vacancy.id, startsAt: input.startsAt, endsAt: input.endsAt, capacity: null } });
+      const created = await tx.interview.create({
+        data: {
+          code,
+          vacancyId: vacancy.id,
+          businessId: vacancy.businessId,
+          jobSeekerId: seeker.id,
+          vacancyInterviewSlotId: slot.id,
+          slotStartsAt: slot.startsAt,
+          slotEndsAt: slot.endsAt,
+          proposedByStaffId: staffId,
+          proposedAt: input.now,
+          suitabilitySnapshot: { source: 'laboura_app', trade: { vacancy: vacancy.tradeSkill }, slot: { id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), passed: true } },
+          status: 'confirmed',
+          offerSentAt: input.now,
+          replyDueAt: input.startsAt,
+          candidateRespondedAt: input.now,
+          resultDueAt: resultChaseFrom(input.endsAt),
+          agentAttendanceRequired: false,
+          interviewType: 'at_shop',
+        },
+      });
+      await recordStatusChange(tx, {
+        subjectType: 'interview', subjectId: created.id, fromStatus: null, toStatus: 'confirmed',
+        changedByStaffId: null, reason: 'agreed_in_laboura_app', changedAt: input.now,
+      });
+      await onCreated(tx, created.id);
+      return created;
+    });
+    await this.auditService.log({
+      actorId: staffId, action: 'interview.booked_in_app', entityType: 'Interview', entityCode: interview.code, city: vacancy.city,
+      after: { status: 'confirmed', vacancyId: vacancy.id, businessId: vacancy.businessId, jobSeekerId: seeker.id, slotStartsAt: input.startsAt.toISOString() },
+      changedFields: ['status'], reason: 'Both sides agreed the time in the Laboura app',
+    });
+    return { id: interview.id, code: interview.code };
+  }
+
+  /** His own answer in the Laboura app to "Did they select you?": kept like the link's answer, and staff are told when it differs. */
+  async recordCandidateAnswerFromApp(interviewId: string, selected: boolean, now: Date): Promise<void> {
+    await this.prisma.interview.updateMany({
+      where: { id: interviewId, OR: [{ candidateCheckAnswer: null }, { candidateCheckAnswer: 'no_answer' }] },
+      data: { candidateCheckAnswer: selected ? 'offered_yes' : 'offered_no', candidateCheckAt: now },
+    });
+    await this.raiseMismatchIfNeeded(interviewId, null);
+  }
+
   async list(staffId: string, filters: { vacancyId?: string; agentId?: string; status?: string } = {}) {
     const actor = await this.prisma.staff.findUnique({ where: { id: staffId } });
     if (!actor) throw new NotFoundException('Staff not found');

@@ -158,6 +158,13 @@ export type AppJobsWaiting = 'consent' | 'details' | 'placed' | 'offer_open' | '
 export type AppPeopleWaiting = 'not_confirmed' | 'not_approved' | 'fee_due' | 'paused' | 'full' | 'closed';
 export type AppPairCheck = 'suitable' | 'sign_up_not_finished' | 'not_suitable';
 
+/**
+ * Paid interviews in the app (switch app_interviews, owner 26 Dec 2026): looking and tapping Interested are free, so someone
+ * who gave consent takes part before the fee and the ID check, a business before any fee, and an interview already fixed with
+ * another business hides nothing. Every other matching rule stays.
+ */
+export interface AppMatchOptions { freeMatching?: boolean }
+
 export interface AppJob {
   vacancyId: string;
   trade: string;
@@ -197,6 +204,27 @@ export interface AppPeoplePage {
   total: number;
   waiting: AppPeopleWaiting | null;
   people: AppPerson[];
+}
+
+/** People the free lists may show: consent is checked by evaluate(); anyone not active yet must be using the app himself. */
+const FREE_MATCHING_POOL: Prisma.JobSeekerWhereInput = {
+  OR: [
+    { status: 'active' },
+    { status: { in: [...APP_PREVIEW_SEEKER_STATUSES] }, customerProfiles: { some: { status: 'active' } } },
+  ],
+};
+
+/** The same person without the interviews and offers still running (free matching: they block nothing). Results stay. */
+function withoutLiveOffers(seeker: MatchCandidate): MatchCandidate {
+  return {
+    ...seeker,
+    interviews: seeker.interviews.filter((row) => row.status !== 'offered' && row.status !== 'confirmed'),
+  };
+}
+
+/** The same vacancy with no first-hire fee waiting (free matching: the business pays for a position later). */
+function withoutUpfrontFee(vacancy: VacancyForMatching): VacancyForMatching {
+  return { ...vacancy, business: { ...vacancy.business, firstHireRequired: false } };
 }
 
 @Injectable()
@@ -570,25 +598,26 @@ export class MatchingService {
    * (`canSayInterested` false). Never the business's name, place or contact, the vacancy's code or its slots.
    * `hiddenVacancyIds`: vacancies staff already closed for him.
    */
-  async appJobsForSeeker(jobSeekerId: string, options: { page: number; hiddenVacancyIds?: readonly string[] }): Promise<AppJobsPage> {
+  async appJobsForSeeker(jobSeekerId: string, options: { page: number; hiddenVacancyIds?: readonly string[] } & AppMatchOptions): Promise<AppJobsPage> {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
     const policy = await this.pricingService.current();
     const pageSize = policy.matchPageSize;
-    const [seeker] = await this.loadCandidatePool({ id: jobSeekerId });
-    if (!seeker) throw new NotFoundException('Job seeker not found');
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) throw new NotFoundException('Job seeker not found');
+    const seeker = options.freeMatching ? withoutLiveOffers(loaded) : loaded;
     const waiting = await this.appSeekerWaiting(seeker, policy);
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
-    const suitable = (await this.appSuitableVacancies(seeker, policy)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+    const suitable = (await this.appSuitableVacancies(seeker, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
     const offset = (options.page - 1) * pageSize;
     return {
       page: options.page,
       pageSize,
       total: suitable.length,
       waiting: null,
-      canSayInterested: seeker.status === 'active',
+      canSayInterested: options.freeMatching === true || seeker.status === 'active',
       jobs: suitable.slice(offset, offset + pageSize).map(({ vacancy, distanceKm }) => {
         const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
         return {
@@ -616,17 +645,18 @@ export class MatchingService {
    * priority, salary, photo or photo link leaves this method; `jobSeekerId` is for the caller, which sends an opaque
    * ref instead. `hiddenJobSeekerIds`: people staff already closed for this vacancy.
    */
-  async appPeopleForVacancy(vacancyId: string, options: { page: number; hiddenJobSeekerIds?: readonly string[] }): Promise<AppPeoplePage> {
+  async appPeopleForVacancy(vacancyId: string, options: { page: number; hiddenJobSeekerIds?: readonly string[] } & AppMatchOptions): Promise<AppPeoplePage> {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
     const policy = await this.pricingService.current();
     const pageSize = policy.matchPageSize;
-    const vacancy = (await this.prisma.vacancy.findFirst({
+    const loaded = (await this.prisma.vacancy.findFirst({
       where: { id: vacancyId },
       include: { business: true },
     })) as VacancyForMatching | null;
-    if (!vacancy) throw new NotFoundException('Vacancy not found');
+    if (!loaded) throw new NotFoundException('Vacancy not found');
+    const vacancy = options.freeMatching ? withoutUpfrontFee(loaded) : loaded;
     const empty = (waiting: AppPeopleWaiting | null): AppPeoplePage => ({ page: options.page, pageSize, total: 0, waiting, people: [] });
     if (isUnconfirmedVacancyStatus(vacancy.status)) return empty('not_confirmed');
     if (isVacancyWaitingForTeamLead(vacancy.status)) return empty('not_approved');
@@ -645,7 +675,9 @@ export class MatchingService {
     if (!listedTrade) return empty(null);
 
     const now = this.clock.now();
-    const pool = (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active');
+    const pool = options.freeMatching
+      ? (await this.loadCandidatePool(FREE_MATCHING_POOL)).map(withoutLiveOffers)
+      : (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active');
     const { matches } = this.evaluate(
       { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
     );
@@ -678,15 +710,16 @@ export class MatchingService {
   }
 
   /** "Is this pair still suitable?", asked right before an interest is saved: the same rules as the two lists above. */
-  async appPairCheck(vacancyId: string, jobSeekerId: string): Promise<AppPairCheck> {
+  async appPairCheck(vacancyId: string, jobSeekerId: string, options: AppMatchOptions = {}): Promise<AppPairCheck> {
     const policy = await this.pricingService.current();
-    const [seeker] = await this.loadCandidatePool({ id: jobSeekerId });
-    if (!seeker) return 'not_suitable';
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) return 'not_suitable';
+    const seeker = options.freeMatching ? withoutLiveOffers(loaded) : loaded;
     const waiting = await this.appSeekerWaiting(seeker, policy);
     const stillSigningUp = seeker.status === 'lead' || APP_PREVIEW_SEEKER_STATUSES.includes(seeker.status);
-    if (stillSigningUp && (!waiting || waiting === 'consent' || waiting === 'details')) return 'sign_up_not_finished';
-    if (waiting || seeker.status !== 'active') return 'not_suitable';
-    return (await this.appSuitableVacancies(seeker, policy, vacancyId)).length > 0 ? 'suitable' : 'not_suitable';
+    if (stillSigningUp && ((!waiting && !options.freeMatching) || waiting === 'consent' || waiting === 'details')) return 'sign_up_not_finished';
+    if (waiting || (seeker.status !== 'active' && !options.freeMatching)) return 'not_suitable';
+    return (await this.appSuitableVacancies(seeker, policy, vacancyId, options)).length > 0 ? 'suitable' : 'not_suitable';
   }
 
   /** Why the app lists no jobs for him now, or null. Anything that is not clearly allowed reads as "paused". */
@@ -722,7 +755,7 @@ export class MatchingService {
   }
 
   /** The open vacancies that suit him by the rules of jobsForSeeker (evaluate(), near misses left out), nearest first. */
-  private async appSuitableVacancies(seeker: MatchCandidate, policy: PricingPolicy, onlyVacancyId?: string) {
+  private async appSuitableVacancies(seeker: MatchCandidate, policy: PricingPolicy, onlyVacancyId?: string, options: AppMatchOptions = {}) {
     const now = this.clock.now();
     const weights = this.readWeights(policy.matchingWeights);
     const trades = await loadTradeResolver(this.prisma);
@@ -736,7 +769,8 @@ export class MatchingService {
     const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number }> = [];
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
-      const vacancy = row as unknown as VacancyForMatching;
+      const asStored = row as unknown as VacancyForMatching;
+      const vacancy = options.freeMatching ? withoutUpfrontFee(asStored) : asStored;
       if (!listedTrades.has(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
@@ -1075,7 +1109,7 @@ function withoutBusinessDetails(value: string | null, businessName: string): str
   return /\d{10,}/.test(text.replace(/[\s-]/g, '')) ? null : text;
 }
 
-function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {
+export function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {
   return period?.toLowerCase() === 'daily' ? amount * daysPerMonth : amount;
 }
 

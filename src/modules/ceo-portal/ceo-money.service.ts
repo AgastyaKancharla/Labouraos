@@ -44,7 +44,7 @@ export interface MoneyTotals {
  * no-bypass charges the CEO raises (invoiced like a fee). The books, FN-Tax
  * and the money-in figures all count the same kinds.
  */
-export const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
+export const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
 export { isFeePaymentType };
 
 /**
@@ -105,6 +105,8 @@ export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?
  * Payments from before these invoices existed fall back to the placement's GST.
  */
 export function receivedGstPaise(p: PaymentWithPlacement): number {
+  // A position bought in the Laboura app: the GST on its own invoice.
+  if (p.type === 'position_fee') return p.invoiceGstPaise ?? 0;
   if (isFirstHireMoney(p)) {
     if (p.type === 'first_hire_fee') return p.invoiceGstPaise ?? 0;
     if (p.type === 'guarantee_upgrade') return p.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
@@ -506,7 +508,7 @@ export class CeoMoneyService {
           totalPaise: feePaise + gstPaise,
           paidAt: (p.confirmedAt ?? p.paidAt)?.toISOString() ?? null,
           status: p.type === 'first_hire_fee' && p.business && firstHireRefunded.has(p.business.id) ? ('refunded' as const) : ('paid' as const),
-          what: p.type === 'guarantee_upgrade' ? 'Guarantee added' : '₹499 first hire',
+          what: p.type === 'guarantee_upgrade' ? 'Guarantee added' : p.type === 'position_fee' ? 'Position fee (app)' : '₹499 first hire',
         };
       })
       .filter((r) => !s || [r.invoiceCode, r.business.name, r.gstin].some((x) => x?.toLowerCase().includes(s)));

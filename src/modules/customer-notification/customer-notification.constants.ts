@@ -63,6 +63,12 @@ export const CUSTOMER_EVENTS = {
   job_match: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   /** Laboura app "Interested" (switch app_jobs_and_people): a business said Interested. Never the business's name. */
   interest_from_business: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  /** Paid interviews in the app (switch app_interviews). Never a name: the details are inside the app. */
+  meeting_match: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  meeting_waiting: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
+  meeting_fixed: { category: 'service', priority: 'urgent', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  meeting_not_taken: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  meeting_needs_times: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   interview_booked: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_reminder_soon: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },

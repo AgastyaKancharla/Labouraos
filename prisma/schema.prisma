@@ -1046,6 +1046,8 @@ model Placement {
   /// "guarantee" while the worker is still in the job (firstHireUpgradedAt).
   firstHirePlan                String?
   firstHireCreditPaise         Int                    @default(0)
+  /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
+  appPositionId String?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -2012,6 +2014,13 @@ model PricingPolicy {
   firstHireFeePaise                       Int       @default(49900)
   firstHireRefundDays                     Int       @default(15)
   firstHireRefundTurnDowns                Int       @default(2)
+  /// Laboura app interviews (owner, 26 Dec 2026): people one payment covers for a position on the fixed-fee plan and on
+  /// the percent plan, free rebookings after a no-show, interviews one job seeker fee covers, and his hours to pay.
+  appSinglePlanPeople                     Int       @default(1)
+  appFullPlanPeople                       Int       @default(3)
+  appFreeRebookings                       Int       @default(1)
+  appSeekerInterviews                     Int       @default(3)
+  appSeekerPayHours                       Int       @default(24)
   maxFreeReplacements                     Int
   maxReplacementRejections                Int
   claimReportDays                         Int
@@ -4152,6 +4161,76 @@ model MatchInterest {
   @@index([jobSeekerId])
   @@index([businessId])
   @@index([followUpTaskId])
+}
+
+/// Laboura app (switch app_interviews, owner 26 Dec 2026): one position a business pays for before the interview.
+/// ids only, no names and no numbers. The numbers of people and free rebookings are frozen from Settings when it is bought.
+model AppPosition {
+  id                String       @id @default(uuid())
+  vacancyId         String
+  businessId        String
+  /// single (one fixed fee, one person, no replacement) or full (percent of the pay, with the replacement promise)
+  plan              String
+  /// waiting_payment, open, filled (someone was selected), used (no people left on it), cancelled
+  status            String       @default("waiting_payment")
+  peopleAllowed     Int
+  peopleUsed        Int          @default(0)
+  rebookingsAllowed Int
+  rebookingsUsed    Int          @default(0)
+  feePaise          Int
+  gstPaise          Int
+  feePercent        Int?
+  gstPercent        Int
+  /// The monthly pay the percent was worked out on (full plan only).
+  salaryBasisPaise  Int?
+  paymentId         String?      @unique
+  paidAt            DateTime?
+  /// CustomerAccount.id of the owner who bought it.
+  boughtByAccountId String
+  closedAt          DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  meetings          AppMeeting[]
+
+  @@index([vacancyId, status])
+  @@index([businessId, status])
+}
+
+/// Laboura app: one person on a paid position, from "the business picked them" to what both sides answered afterwards.
+model AppMeeting {
+  id                 String      @id @default(uuid())
+  positionId         String
+  position           AppPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  /// MatchInterest.id (the pair that both said Interested).
+  matchInterestId    String
+  vacancyId          String
+  businessId         String
+  jobSeekerId        String
+  /// waiting_payment, needs_times, waiting_seeker, booked, check (answers differ: staff look), selected, not_selected,
+  /// no_show, not_taken (the hours to pay ran out), declined, cancelled
+  status             String      @default("waiting_payment")
+  timesOffered       DateTime[]
+  timeChosen         DateTime?
+  seekerAskedAt      DateTime?
+  seekerPayBy        DateTime?
+  seekerAcceptedAt   DateTime?
+  /// Interview.id of the normal interview it became.
+  interviewId        String?     @unique
+  bookedAt           DateTime?
+  /// selected, not_selected or no_show; both sides' answers are kept (owner: looked at after the first month).
+  businessAnswer     String?
+  businessAnsweredAt DateTime?
+  /// selected or not_selected
+  seekerAnswer       String?
+  seekerAnsweredAt   DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([positionId, status])
+  @@index([matchInterestId])
+  @@index([jobSeekerId, status])
+  @@index([businessId, status])
+  @@index([status, seekerPayBy])
 }
 
 /// "Call me back" from the app. The back office turns it into a call task.

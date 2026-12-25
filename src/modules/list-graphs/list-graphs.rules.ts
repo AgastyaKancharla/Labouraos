@@ -327,6 +327,7 @@ export function businessPaymentKind(p: { type: string; amount: number }): Busine
     case 'guarantee_upgrade':
       return 'guarantee';
     case 'replacement_upgrade':
+    case 'position_fee':
     case 'bypass_charge':
       return 'other';
     default:

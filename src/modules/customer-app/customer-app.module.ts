@@ -44,6 +44,7 @@ import { CustomerPartnerService } from './customer-partner.service';
 // "Jobs for me", "People for my vacancy" and "Interested" (switch app_jobs_and_people, off by default).
 import { CustomerInterestController } from './customer-interest.controller';
 import { CustomerInterestService } from './customer-interest.service';
+import { AppMeetingModule } from '../app-meeting/app-meeting.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 
 /**
@@ -53,7 +54,7 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule],
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
     CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],

@@ -55,6 +55,21 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   interest_from_business: {
     en: { title: 'A business is interested in you', body: 'Open Laboura to see the job and tap "Interested".' },
   },
+  meeting_match: {
+    en: { title: 'Both of you are interested', body: 'Open Laboura to see the next step for the interview.' },
+  },
+  meeting_waiting: {
+    en: { title: 'An interview is waiting for you', body: 'Pick a time in Laboura within {hours} hours, or the business can choose someone else.' },
+  },
+  meeting_fixed: {
+    en: { title: 'Your interview is fixed', body: 'Open Laboura for the name, the time and the place.' },
+  },
+  meeting_not_taken: {
+    en: { title: 'This person did not take the interview', body: 'Open Laboura to pick the next person. You do not pay again for this position.' },
+  },
+  meeting_needs_times: {
+    en: { title: 'Please pick new interview times', body: 'The times you picked have passed. Open Laboura to pick new ones.' },
+  },
   interview_booked: {
     en: { title: 'You have an interview offer', body: 'Reply within {hours} hours. Open Laboura for the details.' },
   },

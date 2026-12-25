@@ -7,6 +7,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService, type ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
+import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
 import { APP_JOBS_AND_PEOPLE_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
@@ -79,6 +80,7 @@ export class CustomerInterestService {
     });
     const list = await this.matching.appJobsForSeeker(jobSeekerId, {
       page,
+      freeMatching: await appInterviewsOn(this.switches),
       hiddenVacancyIds: rows.filter((r) => r.status === 'closed').map((r) => r.vacancyId),
     });
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
@@ -132,7 +134,7 @@ export class CustomerInterestService {
       where: { vacancyId: vacancy.id, status: 'closed' },
       select: { jobSeekerId: true },
     });
-    const list = await this.matching.appPeopleForVacancy(vacancy.id, { page, hiddenJobSeekerIds: closed.map((r) => r.jobSeekerId) });
+    const list = await this.matching.appPeopleForVacancy(vacancy.id, { page, freeMatching: await appInterviewsOn(this.switches), hiddenJobSeekerIds: closed.map((r) => r.jobSeekerId) });
     const people = [];
     for (const person of list.people) {
       const row = await this.ensureRow(vacancy, person.jobSeekerId);
@@ -179,7 +181,9 @@ export class CustomerInterestService {
     if (known === 'you' || known === 'both') return { interest: known };
 
     // The pair must still pass the staff matcher's own rules at this moment.
-    const check = await this.matching.appPairCheck(vacancy.id, jobSeekerId);
+    // Paid interviews on (switch app_interviews): Interested is free, before any fee or ID check, and nobody is given a task.
+    const paidInterviews = await appInterviewsOn(this.switches);
+    const check = await this.matching.appPairCheck(vacancy.id, jobSeekerId, { freeMatching: paidInterviews });
     if (side === 'job_seeker' && check === 'sign_up_not_finished') {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.SIGN_UP_NOT_FINISHED, 'Finish your sign-up first. Then you can tap Interested.');
     }
@@ -204,6 +208,10 @@ export class CustomerInterestService {
         await tx.matchInterest.update({ where: { id }, data: { businessSaidAt: now, businessAccountId: accountId } });
       }
       if (state === 'none') return { interest: 'you' as const, isNew: true, taskCode: null };
+      if (paidInterviews) {
+        await tx.matchInterest.update({ where: { id }, data: { status: 'both_yes' } });
+        return { interest: 'both' as const, isNew: true, taskCode: null };
+      }
       const task = await openMutualInterestTask(tx, this.ids, {
         vacancyId: vacancy.id,
         vacancyCode: vacancy.code,
@@ -230,8 +238,9 @@ export class CustomerInterestService {
     const toBusiness = { businessId: vacancy.businessId, branchId: vacancy.branchId };
     const data = { vacancyId: vacancy.id };
     if (saved.interest === 'both') {
-      await this.notifications.notifySafely(toSeeker, 'interest_both', {}, { dedupeKey: `interest-both:${id}:job_seeker`, data });
-      await this.notifications.notifySafely(toBusiness, 'interest_both', {}, { dedupeKey: `interest-both:${id}:business`, data });
+      const bothKind = paidInterviews ? 'meeting_match' as const : 'interest_both' as const;
+      await this.notifications.notifySafely(toSeeker, bothKind, {}, { dedupeKey: `interest-both:${id}:job_seeker`, data });
+      await this.notifications.notifySafely(toBusiness, bothKind, {}, { dedupeKey: `interest-both:${id}:business`, data });
     } else if (side === 'business') {
       await this.notifications.notifySafely(toSeeker, 'interest_from_business', {}, { dedupeKey: `interest-one:${id}:job_seeker`, data });
     } else {

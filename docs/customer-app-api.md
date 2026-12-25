@@ -1188,6 +1188,11 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `interest_from_business` | job seeker | | `job_updates`; §24 |
 | `interest_from_job_seeker` | business | | §24 |
 | `interest_both` | job seeker, business | | §24 |
+| `meeting_match` | job seeker, business | | §26 |
+| `meeting_waiting` | job seeker | `hours` | §26 |
+| `meeting_fixed` | job seeker, business | | §26 |
+| `meeting_not_taken` | business | | §26 |
+| `meeting_needs_times` | business | | §26 |
 | `interview_booked` | job seeker | `hours` | urgent |
 | `interview_cancelled` | job seeker, business | | urgent; the business was suspended, so its upcoming interview is off |
 | `selection_cancelled` | job seeker | | the replacement he was selected for was cancelled (also by SMS) |
@@ -2008,3 +2013,48 @@ give the UTR: the app must not show the pay page's UPI link or QR code while `ap
 closed: never pay on it). The server has no state of its own for "wrong amount" or "not found": the request stays `confirming`. Finance sees a
 different amount for a typed UTR on FN-Match ("Paid a different amount", `typedThisUtr`), returns the money there, and the person is called.
 
+---
+
+## 26. Paid interviews (switch `app_interviews`, off by default)
+
+The owner's flow of 26 December 2026. Rules: `src/modules/app-meeting/app-meeting.rules.ts`. It works only while `app_jobs_and_people`
+(§24) is on too, and asking for money also needs `app_upi_payment` (§25). `GET /config` carries `appInterviews`. While it is off every
+route here answers `404 FEATURE_OFF` and §24 works as written there.
+
+**What changes in §24 while it is on.** The lists and Interested are free on both sides, before any fee or ID check. When both said
+Interested nobody gets a staff task; both get `meeting_match` and the pair shows in `GET …/matches`.
+
+**The steps**
+
+1. The business owner picks one to three times (at least `seekerHours` ahead, inside the in-person hours) and a plan, and pays for the **position**.
+   - `single`: the fixed fee + GST. One person, one interview, no replacement promise.
+   - `full`: the percent of the vacancy's highest monthly pay + GST, in full before the first interview. Up to three people, one after
+     the other, with the replacement promise.
+2. The job seeker picks a time, pays the registration fee **once** (it covers up to three interviews) and passes the ID check. Without his
+   part in 24 hours the meeting is `not_taken` and the business picks someone else on the same payment. If only our check of his money or
+   ID is left, he keeps the place.
+3. Then a normal confirmed interview exists, and both see the name, the time and the place. **Phone numbers are never in an answer**: a call
+   goes through the company line.
+4. After the interview both tap Selected or Not selected (the business may also tap Did not come). Selected closes the position. No answer from
+   the business, or answers that differ (`check`), keep the next person locked. After Not selected the job seeker has 24 hours to say
+   something else. A no-show gives one free rebooking for the position.
+
+People per payment, free rebookings, interviews per job seeker fee and the hours to pay are Pricing settings (`app*`), frozen on a position
+when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only the ID check.
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /me/profiles/:id/matches` | both | `matches[]`: `vacancyId`, `job`, `person { ref, name }` (business), `business { name, address, area, contactPerson, latitude, longitude }` (job seeker, once fixed), `meeting` or null |
+| `GET …/vacancies/:vacancyId/matches/:ref/plans` | owner | `covered { plan, peopleLeft }` or null, `plans[]` with `feePaise`, `gstPaise`, `totalPaise`, `people`, `freeRebookings`, `replacement`, and `agreementSigned`, `paymentsOn`, `seekerHours`, `times` |
+| `POST …/vacancies/:vacancyId/matches/:ref/meeting` `{ plan, times: [{ date, time }] }` | owner | `{ meetingId, state, payment { id, amountPaise, payPageToken } or null }`. `plan` is not needed on a covered position. Sent again: the same meeting and payment |
+| `POST …/meetings/:meetingId/times` `{ times }` | owner | while `waiting_payment` or `needs_times` |
+| `DELETE …/meetings/:meetingId` | owner | before it is fixed; refused once he typed a UPI reference |
+| `POST …/meetings/:meetingId/accept` `{ time }` | job seeker | `{ booked }`: true when it is fixed at once |
+| `POST …/meetings/:meetingId/decline` | job seeker | |
+| `POST …/meetings/:meetingId/answer` `{ answer, reason?, salaryPaise?, joiningDate? }` | both | business `selected` (with the monthly pay and joining date), `not_selected`, `no_show`; job seeker `selected`, `not_selected` |
+
+`meeting.state`: `waiting_business`, `waiting_payment`, `needs_times`, `waiting_seeker`, `accepted`, `booked`, `answer_due`, `waiting_other_answer`,
+`check`, `selected`, `not_selected`, `no_show`, `not_taken`, `declined`, `cancelled`.
+
+Errors: `MEETING_NOT_FOUND`, `MEETING_CHANGED`, `POSITION_LOCKED`, `AGREEMENT_NEEDED`, `PERSON_NOT_AVAILABLE`, `FIRST_HIRE_NOT_USED`,
+`NO_LONGER_SUITABLE`, `PAYMENTS_OFF`.

@@ -107,7 +107,7 @@ export class FinanceBooksService {
         where: {
           confirmedBy: 'gateway',
           status: { in: RECEIVED_STATUSES },
-          type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
+          type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'] },
           confirmedAt: { gte: range.from, lte: range.to },
           ...(filters.search ? { OR: [{ code: contains(filters.search) }, { gatewayReference: contains(filters.search) }, { invoiceCode: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { business: { name: contains(filters.search) } }, { placement: { invoiceCode: contains(filters.search) } }] } : {}),
         },
@@ -234,6 +234,7 @@ export class FinanceBooksService {
       // S7 (5 Dec 2026): the business's ₹499 first hire and a guarantee added later.
       if (filters.type === 'first_hire_fee' && r.for?.type !== 'first_hire_fee') return false;
       if (filters.type === 'guarantee_upgrade' && r.for?.type !== 'guarantee_upgrade') return false;
+      if (filters.type === 'position_fee' && r.for?.type !== 'position_fee') return false;
       if (filters.type === 'activation' && !['activation', 'reactivation', 'activation_balance'].includes(r.for?.type ?? '')) return false;
       if (!filters.status) return true;
       if (filters.status === 'needs') return MONEY_IN_NEEDS_YOU.includes(r.status);
@@ -267,7 +268,7 @@ export class FinanceBooksService {
       ? await this.prisma.payment.findMany({
           where: {
             status: 'pending',
-            type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
+            type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'] },
             // S1 (5 Dec 2026): a credit with a date only is matched to a request made any time that day.
             createdAt: { gte: since, lte: matchWindowEnd(credit) },
             OR: [{ amount: { gte: credit.amountPaise } }, { expectedAmountPaise: { gte: credit.amountPaise } }, { payerUtrHint: credit.bankUtr }],

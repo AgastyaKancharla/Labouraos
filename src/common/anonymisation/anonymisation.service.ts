@@ -312,6 +312,13 @@ export class AnonymisationService {
         ? await this.prisma.matchInterest.deleteMany({ where: { jobSeekerId: id } })
         : await this.prisma.matchInterest.deleteMany({ where: { businessId: id } });
       if (interests?.count) changedFields.push('appInterests');
+      // Paid interviews: the meetings go too. A position stays, because its payment is a money record; it names nobody.
+      if ((this.prisma as Partial<PrismaService>).appMeeting) {
+        const meetings = subjectType === 'job_seeker'
+          ? await this.prisma.appMeeting.deleteMany({ where: { jobSeekerId: id } })
+          : await this.prisma.appMeeting.deleteMany({ where: { businessId: id } });
+        if (meetings?.count) changedFields.push('appMeetings');
+      }
     }
 
     // Wipe payout accounts
