@@ -461,3 +461,41 @@ Real jobs nearby.
      [b1-go-on|Do the photos and agreement now
       |Do the photos and agreement now
   tap b1-home "Go to Home Go to Home"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [b2-setup|Set up and vacancies, Your vacancies, your shop and the agreement
+      |Set up and vacancies
+      |Your vacancies, your shop and the agreement
+     [b2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business sign-up
+OFFICE READY
+exit 0
