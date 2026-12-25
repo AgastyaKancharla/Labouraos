@@ -81,3 +81,19 @@ FAILED a number that is not one: the phone had to start again
 FAILED job seeker: wrong code, old code, new code, send again, PIN: not on the screen: 's1-body', screen com.google.android.apps.nexuslauncher
 
 ### business: wrong code, old code, new code, send again, PIN
+  -- com.google.android.apps.nexuslauncher
+     [date|Fri, Dec 25
+     [|Gmail
+     [|Photos
+     [|YouTube
+     [|Phone
+     [|Messages
+     [|Chrome
+     [|Gmail
+     [search_container_hotseat|Search
+     [g_icon|Google app
+     [mic_icon|Voice search
+     [lens_icon|Google Lens
+FAILED business: wrong code, old code, new code, send again, PIN: not on the screen: 's1-body', screen com.google.android.apps.nexuslauncher
+
+### job seeker logs in later with the PIN only
