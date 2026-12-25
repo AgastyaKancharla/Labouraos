@@ -11,10 +11,12 @@ export function isV2Connected(): boolean {
 }
 
 /**
- * Paying inside the connected build (the job seeker's fee, the business's first hire). Built but switched
- * off: no build profile in eas.json sets EXPO_PUBLIC_V2_PAY, and it counts only in the connected build.
- * Off: no screen makes a payment request or shows a UPI link or QR code.
+ * Paying inside the connected build. The server decides (`serverSays` = GET /config `appPayments`, the CEO's switch
+ * `app_upi_payment`, off by default), so it goes on and off without a new app, and the server refuses a payment
+ * request by itself while it is off. Missing (an older server) or not read yet = off. A build can only say no:
+ * EXPO_PUBLIC_V2_PAY=0 keeps paying off in that build whatever the server says.
+ * Off: no screen makes a payment request or shows a UPI link or QR code. Screens ask `usePaySwitch` (live/payParts).
  */
-export function isPayOn(): boolean {
-  return process.env.EXPO_PUBLIC_V2_PAY === '1' && isV2Connected();
+export function isPayOn(serverSays: boolean | undefined): boolean {
+  return serverSays === true && process.env.EXPO_PUBLIC_V2_PAY !== '0' && isV2Connected();
 }

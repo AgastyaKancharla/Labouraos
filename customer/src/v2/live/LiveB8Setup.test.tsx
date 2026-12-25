@@ -50,13 +50,19 @@ beforeEach(() => {
   searchParams.current = {};
 });
 
+/** An owner who signed the agreement and chose ₹499, and has not paid. */
+const FEE: FirstHireStatus = {
+  businessCode: 'BZ-0318', required: true, agreementSigned: true, agreementVersion: '1.3', plan: 'starter', planLocked: false, firstHireFeePaise: 49_900, laterHireFeePercent: 15, gstPercent: 18,
+  paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 3, after: null }, guarantee: { windowDays: 60, freeReplacements: 2, searchDays: 15 }, firstPlacement: null,
+};
+
 describe('connected business set-up (LiveB8Setup)', () => {
   it('shows where the check stands and the server\'s vacancies, says what cannot be done here, and no sample value', async () => {
     await show(fakeApi(base));
     expect(await screen.findByTestId('b8-check')).toHaveTextContent(/Not checked yet/);
     expect(screen.getByTestId('b8-step-agreement')).toHaveTextContent(/Not signed/);
     expect(screen.getByTestId('b8-step-visit')).toHaveTextContent(/Asked for/);
-    expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in this app/);
+    expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in these steps/);
     await fireEvent.press(screen.getByTestId('b8-sign'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=business');
     expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook · 2 people/);
@@ -194,15 +200,26 @@ describe('connected business set-up (LiveB8Setup)', () => {
   });
 
   it('a first hire fee is only shown: payment is coming soon, and nothing pays', async () => {
-    const fee: FirstHireStatus = {
-      businessCode: 'BZ-0318', required: true, agreementSigned: true, agreementVersion: '1.3', plan: 'starter', planLocked: false, firstHireFeePaise: 49_900, laterHireFeePercent: 15, gstPercent: 18,
-      paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 3, after: null }, guarantee: { windowDays: 60, freeReplacements: 2, searchDays: 15 }, firstPlacement: null,
-    };
-    const api = fakeApi({ ...base, firstHire: async () => fee });
+    const api = fakeApi({ ...base, firstHire: async () => FEE });
     await show(api);
     expect(await screen.findByTestId('b8-first-hire')).toHaveTextContent('First hire fee ₹499: not paid yet.');
     expect(screen.getByTestId('b8-first-hire-soon')).toHaveTextContent(/Payment in this app is coming soon/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
+  });
+
+  it('a first hire fee with paying switched on by the server: the note opens the fee page, and nothing is asked here', async () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    try {
+      const config = async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true });
+      const api = fakeApi({ ...base, config, firstHire: async () => FEE });
+      await show(api);
+      await waitFor(() => expect(screen.getByTestId('b8-first-hire-soon')).toHaveTextContent(/The owner can pay this by UPI in this app/));
+      await fireEvent.press(screen.getByTestId('b8-first-hire-soon'));
+      expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+      expect(api.payFirstHire).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.EXPO_PUBLIC_V2;
+    }
   });
 
   it('empty: no vacancies yet; on hold: no new vacancy', async () => {

@@ -10,6 +10,7 @@ import { Btn, Card, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic 
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { JobCard } from './LiveJ3Jobs';
+import { usePaySwitch } from './payParts';
 
 /**
  * Job seeker home, connected (the remade J2Home on Laboura's real server): the normal home with its tabs, from the
@@ -55,8 +56,8 @@ export interface SmallLine {
   to: 'J9Verify' | 'P1Pay' | null;
 }
 
-/** The one small line about what is still to do. Null: nothing is. */
-export function leftToDo(home: JobSeekerHome): SmallLine | null {
+/** The one small line about what is still to do. Null: nothing is. `payOn`: the fee can be paid in this app now. */
+export function leftToDo(home: JobSeekerHome, payOn = false): SmallLine | null {
   if (home.guarantee.status === 'placed') return null;
   const left: string[] = [];
   if (home.steps.consent !== 'done') left.push('permission');
@@ -67,7 +68,8 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
     return { title: `Your ${words}`, sub: 'Needed before you go to any business', to: 'J9Verify' };
   }
   if (idBeingChecked(home)) return { title: 'Your ID is being checked', sub: "Laboura's team will tell you if they need anything else", to: null };
-  if (home.payment.status === 'not_paid') return { title: `Your fee of ${rupees(home.payment.amountPaise)}`, sub: 'Paying in the app is not open yet. Nothing is charged.', to: 'P1Pay' };
+  if (home.payment.status === 'not_paid') return { title: `Your fee of ${rupees(home.payment.amountPaise)}`, sub: payOn ? 'Tap to see how to pay by UPI' : 'Paying in the app is not open yet. Nothing is charged.', to: 'P1Pay' };
+  if (home.payment.status === 'confirming') return { title: 'Your payment is being checked', sub: "Do not pay again. Our team is looking for it in Laboura's bank.", to: 'P1Pay' };
   return null;
 }
 
@@ -140,6 +142,7 @@ function JobsPart({ profileId }: { profileId: string }) {
 }
 
 export default function LiveJ2Home() {
+  const payOn = usePaySwitch() === 'on';
   const nav = useNav();
   const { t } = useI18n();
   const api = useCustomerApi();
@@ -153,7 +156,7 @@ export default function LiveJ2Home() {
   const failed = !loading && (me.error !== null || home.isError || wrongKind);
   const code = data?.code ?? me.profile?.code ?? null;
   const news = data ? newsOf(data) : null;
-  const line = data ? leftToDo(data) : null;
+  const line = data ? leftToDo(data, payOn) : null;
   const interview = data?.interview ?? null;
 
   return (

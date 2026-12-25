@@ -2,7 +2,7 @@ import { Linking } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
+import { account, bizProfile, jsHome, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { mockStepsApi } from '@/verify/mockSteps';
 import { PAGE_PASS_REQUEST_ID, type StepsApi } from '@/verify/stepsApi';
@@ -13,6 +13,8 @@ import LiveJ9Verify, { kindOf } from './LiveJ9Verify';
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 const TOKEN = 'b'.repeat(64);
+/** The server's switch for paying in the app (GET /config `appPayments`). */
+let payOn = false;
 
 function spied(withoutCode = true): jest.Mocked<StepsApi> {
   const steps = mockStepsApi(0, undefined, { withoutCode });
@@ -20,10 +22,10 @@ function spied(withoutCode = true): jest.Mocked<StepsApi> {
   return steps as jest.Mocked<StepsApi>;
 }
 
-async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` })) {
+async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` }), over: Parameters<typeof fakeApi>[0] = {}) {
   searchParams.current = kind === 'job_seeker' ? {} : { for: kind };
   const profile = kind === 'job_seeker' ? jsProfile : kind === 'business' ? bizProfile : refProfile;
-  const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }) });
+  const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }), ...(payOn ? { config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true }) } : {}), ...over });
   await renderWithApp(
     <V2Provider>
       <StepsApiProvider api={steps}>
@@ -161,11 +163,11 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
   describe('with paying switched on', () => {
     beforeEach(() => {
       process.env.EXPO_PUBLIC_V2 = '1';
-      process.env.EXPO_PUBLIC_V2_PAY = '1';
+      payOn = true;
     });
     afterEach(() => {
       delete process.env.EXPO_PUBLIC_V2;
-      delete process.env.EXPO_PUBLIC_V2_PAY;
+      payOn = false;
     });
 
     it("job seeker: after the selfie comes the server's own payment step, and only the bank makes it paid", async () => {
@@ -190,6 +192,18 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       expect(openURL).toHaveBeenCalledTimes(1);
       expect(await screen.findByTestId('reg-confirming')).toBeTruthy();
       expect(screen.queryByTestId('reg-paid')).toBeNull();
+    });
+
+    it('job seeker who already gave the reference number: it is being checked, and the QR code does not come back by itself', async () => {
+      const steps = spied();
+      await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+      await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+      await steps.acceptRegistrationTerms(TOKEN, PAGE_PASS_REQUEST_ID);
+      await steps.utrHint('mock-pay', '431212008877');
+      await draw('job_seeker', steps);
+      expect(await screen.findByTestId('reg-confirming')).toHaveTextContent(/do not pay again/);
+      expect(screen.queryByTestId('reg-pay-qr')).toBeNull();
+      expect(screen.queryByTestId('reg-resume')).toBeNull();
     });
 
     it('business: after signing, the button goes to the fee page of this app, never the old first hire screen', async () => {
@@ -223,6 +237,18 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Only your payout details are left/);
       expect(screen.queryByTestId('rp-upi-id')).toBeNull();
     });
+  });
+
+  it("Laboura's terms changed: the new terms come before every step, the payment included", async () => {
+    const steps = spied();
+    const legal = { documentKey: 'job_seeker_terms', currentVersion: '1.5', acceptedVersion: '1.4', needsReconsent: true };
+    await draw('job_seeker', steps, undefined, {
+      home: async () => ({ ...jsHome(), legal }) as never,
+      legalDocument: (async () => ({ version: '1.5', title: 'Terms', summary: ['New'], bodyHtml: '<p>New</p>', hash: 'h', consents: [] })) as never,
+    });
+    expect(await screen.findByTestId('updated-terms')).toBeTruthy();
+    expect(screen.queryByTestId('reg-consent')).toBeNull();
+    expect(steps.acceptRegistrationTerms).not.toHaveBeenCalled();
   });
 
   it('reads who the steps are for; anything else is the job seeker', () => {

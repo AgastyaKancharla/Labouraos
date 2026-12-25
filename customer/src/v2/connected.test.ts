@@ -16,26 +16,32 @@ describe('paying in the connected build (isPayOn)', () => {
     }
   });
 
-  it('is off unless it is switched on', () => {
-    expect(isPayOn()).toBe(false);
+  it('the server decides, and only in the connected build', () => {
+    for (const says of [true, false, undefined]) expect(isPayOn(says)).toBe(false);
     process.env.EXPO_PUBLIC_V2 = '1';
     expect(isV2Connected()).toBe(true);
-    expect(isPayOn()).toBe(false);
-    process.env.EXPO_PUBLIC_V2_PAY = '0';
-    expect(isPayOn()).toBe(false);
-    process.env.EXPO_PUBLIC_V2_PAY = '1';
-    expect(isPayOn()).toBe(true);
+    expect(isPayOn(true)).toBe(true);
+    // Switched off, or an older server that says nothing.
+    expect(isPayOn(false)).toBe(false);
+    expect(isPayOn(undefined)).toBe(false);
   });
 
-  it('counts only in the connected build, never in the sample build', () => {
+  it('a build can keep it off, never switch it on', () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    process.env.EXPO_PUBLIC_V2_PAY = '0';
+    expect(isPayOn(true)).toBe(false);
     process.env.EXPO_PUBLIC_V2_PAY = '1';
-    expect(isPayOn()).toBe(false);
+    expect(isPayOn(false)).toBe(false);
+    expect(isPayOn(undefined)).toBe(false);
+  });
+
+  it('never in the sample build', () => {
     process.env.EXPO_PUBLIC_V2 = '1';
     process.env.EXPO_PUBLIC_SAMPLE_BUILD = '1';
-    expect(isPayOn()).toBe(false);
+    expect(isPayOn(true)).toBe(false);
   });
 
   it('no build profile switches it on', () => {
-    for (const profile of Object.values(eas.build)) expect(profile.env?.EXPO_PUBLIC_V2_PAY).toBeUndefined();
+    for (const profile of Object.values(eas.build)) expect(profile.env?.EXPO_PUBLIC_V2_PAY).not.toBe('1');
   });
 });

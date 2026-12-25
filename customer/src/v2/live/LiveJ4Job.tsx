@@ -24,6 +24,7 @@ import {
   useSuitableJobs,
 } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
+import { usePaySwitch } from './payParts';
 
 /**
  * One job, connected (the remade J4Job on Laboura's real server): its details as the server sends them,
@@ -32,6 +33,7 @@ import { useMyJobSeeker } from './jobSeekerForm';
  * paid here, and someone whose sign-up is not finished can look but not answer.
  */
 export default function LiveJ4Job() {
+  const payOn = usePaySwitch() === 'on';
   const nav = useNav();
   const { t } = useI18n();
   const jobId = useParams().jobId ?? '';
@@ -128,7 +130,7 @@ export default function LiveJ4Job() {
           <>
             <Btn size="lg" label="Finish my sign-up" onPress={() => nav.go('J9Verify')} testID="j4-finish" />
             <Txt v="tiny" muted center testID="j4-why">
-              To say you are interested, your sign-up, ID check and fee are needed first. Paying in this app is coming soon.
+              {`To say you are interested, your sign-up, ID check and fee are needed first.${payOn ? '' : ' Paying in this app is coming soon.'}`}
             </Txt>
           </>
         ) : canSay || job.interest === 'you' ? (

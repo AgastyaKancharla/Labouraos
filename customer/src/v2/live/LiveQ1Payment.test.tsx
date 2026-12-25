@@ -7,7 +7,8 @@ import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Q1Payment from '../screens/Q1Payment';
 import { V2Provider } from '../store';
-import LiveQ1Payment, { paidLine, paymentWords, refundWords } from './LiveQ1Payment';
+import LiveQ1Payment, { paidLine, refundWords } from './LiveQ1Payment';
+import { paymentWords } from './paymentWords';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 jest.mock('@/sheet/openSheet', () => ({ openSecureSheet: jest.fn(async () => 'closed') }));
@@ -17,9 +18,9 @@ const paidRow = (over: Partial<PaymentsView['paid'][number]> = {}): PaymentsView
   id: 'pay-1', kind: 'job_seeker_fee', amountPaise: 49_900, paidAt: '2026-12-01T06:00:00Z', method: 'upi', referenceLast4: '4821', receiptUrl: 'https://app.test/r/1', invoiceUrl: null, ...over,
 });
 
-async function draw(profile: ProfileSummary, payments: () => Promise<PaymentsView>, profiles: ProfileSummary[] = [profile], activeProfileId = profile.id) {
+async function draw(profile: ProfileSummary, payments: () => Promise<PaymentsView>, profiles: ProfileSummary[] = [profile], activeProfileId = profile.id, over: Parameters<typeof fakeApi>[0] = {}) {
   searchParams.current = profile.kind === 'job_seeker' ? {} : { for: profile.kind };
-  const api = fakeApi({ payments });
+  const api = fakeApi({ payments, ...over });
   await renderWithApp(<V2Provider><LiveQ1Payment /></V2Provider>, { api, account: account({ profiles }), activeProfileId });
   return api;
 }
@@ -83,6 +84,27 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     expect(openSecureSheet).toHaveBeenCalledTimes(2);
     await fireEvent.press(screen.getByTestId('q1-fee'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+  });
+
+  it('what is due opens the page of that payment; with paying switched on it says so, and nothing is asked from here', async () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    try {
+      const due = [
+        { id: 'd-1', kind: 'placement_fee', amountPaise: 265_500, label: 'PAY-00012', payPageToken: 'secret-token' },
+        { id: 'd-2', kind: 'first_hire', amountPaise: 58_882, label: 'PAY-00013', payPageToken: 'secret-token-2' },
+      ];
+      const config = async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true });
+      const api = await draw(bizProfile, async () => view({ due }), [bizProfile], bizProfile.id, { config });
+      await waitFor(() => expect(screen.getByTestId('q1-due-d-1')).toHaveTextContent(/Not paid yet · Tap to pay by UPI/));
+      expect(screen.queryByTestId('q1-pay-off')).toBeNull();
+      await fireEvent.press(screen.getByTestId('q1-due-d-1'));
+      expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business&pay=d-1');
+      await fireEvent.press(screen.getByTestId('q1-due-d-2'));
+      expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+      expect(api.payFirstHire).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.EXPO_PUBLIC_V2;
+    }
   });
 
   it('a manager is told only the owner sees them, and nothing is asked from the server', async () => {

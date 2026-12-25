@@ -35,7 +35,7 @@ export function businessStatus(home: BusinessHome): HomeStatus {
     tone: 'amber',
     pill: 'Not checked yet',
     title: 'Your photos and agreement are still to do',
-    next: 'Do them under Set up and vacancies. Nothing is paid in this app.',
+    next: 'Do them under Set up and vacancies. Nothing is paid in these steps.',
   };
 }
 
