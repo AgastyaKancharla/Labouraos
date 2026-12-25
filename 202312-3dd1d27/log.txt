@@ -530,3 +530,13 @@ OK business sign-up
   * b8-setup-body-content / In 1 week "In 1 week In 1 week": changed the page
   * b8-setup-body-content / In 1 month "In 1 month In 1 month": changed the page
   * b8-setup-body-content / New is fine "New is fine New is fine": changed the page
+  * b8-setup-body-content / 1 year "1 year 1 year": changed the page
+  * b8-setup-body-content / 2 years "2 years 2 years": changed the page
+  * b8-setup-body-content / 3 years "3 years 3 years": changed the page
+  * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b3-people-live-body / b3-hiring "Go to Hiring Go to Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / b5-vac-89b77e98-3f79-4f41-88c0-930eede168db "Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a ": went to q6-vacancy-body-content
+  * q6-vacancy-body-content / q6-edit-open "Change this vacancy Change this vacancy": changed the page
+  * q6-vacancy-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * q6-vacancy-body-content / More people "More people": changed the page
+  * q6-vacancy-body-content / Each month "Each month Each month": NOTHING CHANGED
