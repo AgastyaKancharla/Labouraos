@@ -3,6 +3,12 @@ from drive import *
 def welcome(lang='English'):
     find('s1-body', wait=30); shot('language'); tap(f's1-lang-{lang}'); tap('s1-continue'); time.sleep(1); look(); shot('welcome')
 
+def warm():
+    # The virtual phone's drawing can stop it the first time it opens a page: open the first pages once before anything counts.
+    for i in range(4):
+        try: fresh(); tap('s1-lang-English', wait=40); tap('s1-continue'); tap('s1-start'); find('s2-role-job'); tap('s2-role-job'); find('s2-phone'); print('WARM'); return
+        except Exception as e: print('  warm-up:', e)
+
 def pad(pin):
     for d in pin: press(find(f's2-key-{d}', scroll=False))
 
