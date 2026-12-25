@@ -6,10 +6,7 @@ if [ ! -f app-$APP_REF.apk ]; then
   done; echo "app from run $RUN"
   gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "phone-app-$APP_REF" -D .
 fi
-ls -l app-*.apk; adb install -r app-$APP_REF.apk
+ls -l app-*.apk; adb install -r app-$APP_REF.apk || (adb uninstall com.laboura.app; adb install app-$APP_REF.apk)
 python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow
-PYTHONPATH=steps python3 -u - <<'P'
-from drive import *
-fresh(); time.sleep(6); look(); shot('first')
-P
-tail -30 "$ROOT/server.log"; adb logcat -d -t 400 | grep -iE "ReactNativeJS|AndroidRuntime|FATAL" | tail -20
+PYTHONPATH=steps python3 -u steps/today.py
+grep -vE " (200|201|204|304) " "$ROOT/server.log" | tail -30; adb logcat -d -t 600 | grep -iE "ReactNativeJS|AndroidRuntime|FATAL" | tail -20

@@ -1,0 +1,24 @@
+from drive import *
+
+def welcome(lang='English'):
+    find('s1-body', wait=30); shot('language'); tap(f's1-lang-{lang}'); tap('s1-continue'); time.sleep(1); look(); shot('welcome')
+
+def pad(pin):
+    for d in pin: press(find(f's2-key-{d}', scroll=False))
+
+def number(phone, kind):
+    tap('s1-start'); find('s2-role-job'); shot('what-are-you-looking-for'); tap(f's2-role-{kind}')
+    find('s2-phone'); look(); shot('number'); type_('s2-phone', phone); shot('number-typed'); tap('s2-next')
+
+def code_and_pin(phone, pin='4826'):
+    find('s2-code'); look(); shot('code-box'); c = office('code', phone=phone)['code']
+    type_('s2-code', c); shot('code-typed'); tap('s2-code-check'); find('s2-pin-continue'); look(); shot('make-pin')
+    pad(pin); tap('s2-pin-continue'); time.sleep(.6); pad(pin); look(); shot('pin-again')
+    tap(re.compile('may call or WhatsApp me')); tap('s2-pin-save'); time.sleep(3)
+
+def js_register(name='Ravi Kumar', trade='Cook', area='Jayanagar', years=3):
+    find('j1-dob-day', wait=20); look(); shot('j1-age'); type_('j1-dob-day', '12'); tap(re.compile('^Month: ')); time.sleep(.5); look(); tap('March'); type_('j1-dob-year', '1996'); shot('j1-age-filled'); tap('j1-next')
+    find('j1-work-search'); shot('j1-work'); type_('j1-work-search', trade); look(); tap(trade); shot('j1-work-picked'); tap('j1-next')
+    n = find(re.compile('^More years as')); [press(n) for _ in range(years)]; shot('j1-years'); tap('j1-next')
+    find('j1-area-search'); look(); type_('j1-area-search', area); look(); tap(area); shot('j1-area'); tap('j1-next')
+    for i in range(4): time.sleep(1); look(); shot(f'j1-next-{i}'); break
