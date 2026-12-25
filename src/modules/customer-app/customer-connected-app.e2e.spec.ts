@@ -85,7 +85,7 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
   }
 
   /** Sign out, then in again with the same PIN: the old session is dead and the profiles are there. */
-  async function signOutAndIn(p: Phone) {
+  async function signOutAndIn(p: Phone, next: 'home' | 'choose_profile' = 'home') {
     const before = p.token;
     await post(p, '/auth/sign-out').expect(204);
     await get(p, '/me').expect(401);
@@ -94,7 +94,7 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
     const back = await headers(http().post(`${API}/auth/pin/verify`), p, false).send({ phone: p.digits, pin: p.pin, device: device(p) }).expect(200);
     p.token = back.body.accessToken as string;
     expect(p.token).not.toBe(before);
-    expect(back.body.next).toBe('home');
+    expect(back.body.next).toBe(next);
     return (await get(p, '/me').expect(200)).body as { profiles: Array<{ id: string; kind: string; code: string }>; lastProfileId: string | null };
   }
 
@@ -512,7 +512,7 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
     it('a second profile on the same number: both are there after signing in again', async () => {
       expect((await startSignup(partner, 'job_seeker').expect(201)).body.withTeam).toBe(false);
       const second = await post(partner, '/me/register/job-seeker', jobSeekerBody('Prakash Apppartner')).expect(201);
-      const me = await signOutAndIn(partner);
+      const me = await signOutAndIn(partner, 'choose_profile');
       expect(me.profiles.map((p) => p.kind).sort()).toEqual(['job_seeker', 'referral']);
       expect(await home(partner, second.body.profileId)).toMatchObject({ kind: 'job_seeker', currentStep: 'consent' });
       expect(await home(partner, ids.partnerProfile)).toMatchObject({ kind: 'referral', code: ids.partnerCode });
