@@ -135,3 +135,36 @@ describe('Follow-up answer (CA10b): the joining date passed before the fee was p
     expect(api.calls('POST /follow-up-tasks/f11/complete')[0]!.body).toEqual({ callRecordId: 'c11', answer: 'new_date_agreed', newJoiningDate: '2026-11-16' });
   });
 });
+
+describe('Both said Interested in the Laboura app', () => {
+  const task = row({ id: 'f12', kind: 'mutual_interest', businessName: 'Green Leaf Café', call: { purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f12' } });
+
+  it('the list says what to do', async () => {
+    mockApi({ 'GET /call-work/follow-ups': { now: NOW.toISOString(), rows: [task] } });
+    signInAs('call_agent');
+    renderScreen(<FollowUps />, { portal: 'call-agent', path: '/call-agent/follow-ups', now: NOW });
+    expect(await screen.findByText('Green Leaf Café · Both said Interested: call both and fix the interview')).toBeInTheDocument();
+  });
+
+  it('the answer screen shows the vacancy and offers only "Interview booked" and "Not going ahead"', async () => {
+    const api = mockApi({
+      'GET /call-work/follow-ups/f12': { ...task, introducedBusinesses: [], interviewId: null, note: 'Both said Interested in the app: VC-00018, Cook. Call both and fix the interview.' },
+      'GET /call-work/calls/c12': {
+        id: 'c12', code: 'CR-12', subjectType: 'job_seeker', subjectId: 'js5', purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f12',
+        status: 'answered', answered: true, final: false, startedAt: '2026-11-11T05:58:00Z', answeredAt: '2026-11-11T05:58:20Z', endedAt: null,
+        durationSec: null, recorded: true, agentOutcome: null, noAnswer: null, next: null,
+      },
+      'POST /follow-up-tasks/f12/complete': { ok: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<FollowUpAnswer />, { portal: 'call-agent', path: '/call-agent/follow-ups/f12?call=c12', route: '/call-agent/follow-ups/:id', now: NOW });
+    expect(await screen.findByTestId('fua-mutual-interest')).toHaveTextContent(/Green Leaf Café/);
+    expect(screen.getByTestId('fua-mutual-interest-note')).toHaveTextContent('VC-00018');
+    await userEvent.click(await screen.findByLabelText('Interview booked'));
+    expect(screen.getByLabelText('Not going ahead')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Not working')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    await waitFor(() => expect(api.calls('POST /follow-up-tasks/f12/complete')).toHaveLength(1));
+    expect(api.calls('POST /follow-up-tasks/f12/complete')[0]!.body).toEqual({ callRecordId: 'c12', answer: 'interview_booked' });
+  });
+});

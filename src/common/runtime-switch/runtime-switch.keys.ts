@@ -17,6 +17,9 @@ export interface SwitchDefinition {
   changeableBy: readonly SwitchRole[];
 }
 
+/** The Laboura app's "Jobs for me", "People for my vacancy" and "Interested" (`jobsAndPeople` in the customer app's GET /config). */
+export const APP_JOBS_AND_PEOPLE_SWITCH = 'app_jobs_and_people';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'outcome_gate',
@@ -152,6 +155,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: 'pay_before_interview',
     label: 'Pay before interview',
     description: 'On: a job seeker who has not paid the first ₹99 (or the full ₹499) is still listed in Matches, marked Unpaid, but cannot be booked for an interview or shown to a business. The business name, address and contact person go to the job seeker only after the ₹400 balance (or the full ₹499) is received; until then that message is held and goes by itself once it is paid. Phone numbers are exchanged only when both sides have paid. Interviews already booked are not touched. Off: everything works as before.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_JOBS_AND_PEOPLE_SWITCH,
+    label: 'Jobs and people in the Laboura app',
+    description: 'On: in the Laboura app a job seeker sees the jobs that suit them and a business sees the people who suit its vacancy (first name, age, trade, experience, languages, distance and shift only; never a surname, phone number, address, photo or business name), and each can tap Interested. When both did, the agent gets a follow-up "Both said Interested: call both and fix the interview". The app books nothing, shares no numbers and counts no hits. Matching and booking by staff do not change. Off: the app shows none of this.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],

@@ -110,9 +110,13 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `OTP_PAUSED` | 503 | System-wide code limit reached (abuse protection): show "Try again later or call Laboura" |
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
-| `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
+| `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), too many links in an hour (10 per profile), or the list of people opened too often (60 an hour per account, §24) |
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
+| `FEATURE_OFF` | 404 | "Jobs for me" / "People for my vacancy" (§24) is switched off on this server: hide it (`GET /config` says `jobsAndPeople: false`) |
+| `SIGN_UP_NOT_FINISHED` | 409 | Interested (§24) needs a finished sign-up (paid and ID checked): show the next sign-up step |
+| `NO_LONGER_SUITABLE` | 409 | The person and the vacancy no longer pass the matching rules (§24): load the list again |
+| `ALREADY_BOTH` | 409 | Both already said Interested (§24): it cannot be taken back in the app, Laboura calls both |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
 address (the server's general limit for routes outside the staff login).
@@ -141,6 +145,7 @@ Response:
   "sessionDays": 90,
   "referralLeads": false,
   "workerLeftReports": false,
+  "jobsAndPeople": false,
   "smsCodes": true,
   "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" },
   "company": {
@@ -161,6 +166,8 @@ the server: the app hides "Continue with Google"; `appleSignIn` likewise for
 anywhere else). The staff OTP test mode never turns it on. `referralLeads`:
 the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEADS=on`);
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
+`jobsAndPeople`: "Jobs for me", "People for my vacancy" and "Interested" (§24, the CEO's switch `app_jobs_and_people`); false or
+absent means the feature is off.
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
@@ -1151,6 +1158,9 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `fee_paid` | business | | receipt; owners only |
 | `replacement_cancelled` | business | | the salary difference was not paid in time, so the replacement was cancelled (rev 178); owners only |
 | `job_match` | job seeker | | `job_updates` |
+| `interest_from_business` | job seeker | | `job_updates`; §24 |
+| `interest_from_job_seeker` | business | | §24 |
+| `interest_both` | job seeker, business | | §24 |
 | `interview_booked` | job seeker | `hours` | urgent |
 | `interview_cancelled` | job seeker, business | | urgent; the business was suspended, so its upcoming interview is off |
 | `selection_cancelled` | job seeker | | the replacement he was selected for was cancelled (also by SMS) |
@@ -1258,7 +1268,8 @@ every one with row level security on.
 | `CustomerProfile` | Which job seeker / business (+ branch) / partner an account acts for, as what | A |
 | `CustomerSession` | 90-day sessions per phone; refresh token hash; step-up time | A |
 | `CustomerDevice` | Installation, platform, app version, Expo push token | A (create on sign-in), C (push token) |
-| `CustomerOtpAttempt` | OTP sends and wrong codes, hashed, for abuse limits | A |
+| `CustomerOtpAttempt` | OTP sends and wrong codes, hashed, for abuse limits; also refused referral codes and openings of the list of people (§24), by account | A |
+| `MatchInterest` | "Interested" (§24): one row per job seeker and vacancy, with an opaque `ref`; no name or number. Migration `20270119000100_match_interest` | the app (§24); staff's answer to the follow-up task sets `booked` or `closed` |
 | `SignupTracker` | One app sign-up: stage A to done, source, contact consent, assignee, outcome | A creates it (stage A) and sets the record and stage B on registration; **D owns everything after** (later stages read from the records, assignment, timing, tasks, closing). D's job picks up trackers whose `nextActionAt` is null |
 | `VisitAssignment` (existing) | Business sign-up visit request | A creates the `business_signup` row at registration; D suggests and assigns |
 | `SignupTrackerEvent` | History of a sign-up | A (stage A/B), D (all else) |
@@ -1828,3 +1839,80 @@ code to his number and a change is used only after the 48-hour wait (`changePend
 joining day (from 10 AM IST, placements confirmed or active). Each once (dedupe key per interview /
 placement and kind); quiet hours, switches and the daily cap apply. Push data carries `interviewId` /
 `placementId`.
+
+---
+
+## 24. "Jobs for me", "People for my vacancy" and "Interested" (switch `app_jobs_and_people`, off by default)
+
+A job seeker sees the jobs that suit them, a business sees the people who suit its vacancy, and each can tap Interested.
+When both did, staff get one follow-up task, call both and book the interview exactly as today
+(`customer-interest.service.ts`, `MatchingService.appJobsForSeeker` / `appPeopleForVacancy` / `appPairCheck`).
+
+**Switch.** The CEO turns it on under Switches (`app_jobs_and_people`, default `off`; `RUNTIME_SWITCH_APP_JOBS_AND_PEOPLE=off` on
+the server forces it off). `GET /config` carries `jobsAndPeople`. While it is off every route below answers `404 FEATURE_OFF` and
+nothing is read or written.
+
+**What it never does.** The app books nothing, shares no phone number or business name, and charges nothing. A job seeker's
+Interested (said, taken back or never said) is **never a hit, never affects a refund or the 30 days, and never blocks or changes what
+staff can offer**: staff matching and booking do not read it.
+
+| Method and path | Auth | Who |
+| --- | --- | --- |
+| `GET /me/profiles/:profileId/suitable-jobs?page=1` | 🔒 | job seeker |
+| `POST` / `DELETE /me/profiles/:profileId/suitable-jobs/:jobId/interest` | 🔒 | job seeker |
+| `GET /me/profiles/:profileId/vacancies/:vacancyId/suitable-people?page=1` | 🔒 | business (a branch profile: its branch) |
+| `POST` / `DELETE /me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/interest` | 🔒 | business (a branch profile: its branch) |
+
+### Jobs for a job seeker
+```
+{ page, pageSize, total, waiting, canSayInterested,
+  jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }] }
+```
+The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
+are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
+
+| waiting | why |
+| --- | --- |
+| `consent` | job matching or profile sharing consent is not given (or the first consent step is not finished) |
+| `details` | no listed work, no area or location, or no travel distance on file |
+| `placed` | already in a job |
+| `offer_open` | an interview offer is waiting or booked, or a selection is under way |
+| `paused` | paused, deactivated, closed, refunded, banned, details under review, under 18, or the account is being deleted |
+
+`canSayInterested` is true only when the job seeker is `active` (paid and ID checked). Someone who gave consent but is not finished
+(`consented`, `pending_activation`, `paid_waiting_id`) sees the same jobs as a preview, with `canSayInterested: false`.
+Never sent: the business's name, address, pin, phone, contact person, licence or id, the vacancy code, slots or times. Free text
+(`roleTitle`, `shift`, `workingHours`, `weeklyOff`) that names the business or carries a phone number comes as `null`.
+
+### People for a vacancy
+```
+{ page, pageSize, total, waiting,
+  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, interest }] }
+```
+Exactly the people staff matching returns as matches for this vacancy, in the same order, and only while the business may see
+candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
+business is not verified, or the vacancy waits for the Team Lead), `fee_due` (the ₹499 comes first), `paused` (paused or suspended),
+`full`, `closed`. `ref` is random and belongs to this person on this vacancy only (`MatchInterest.ref`, the row is made when the
+person is first listed). Never sent: surname, phone, address or home area, date of birth, photo, score, hits, priority, days left,
+refund state, salary wish, ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
+then `429 LIMIT_REACHED`.
+
+### Interested
+`interest`: `none`, `you`, `other_side`, `both`.
+- `POST` → `200 { interest: 'you' | 'both' }`. Saying it again changes nothing. The pair is checked again with the staff matching
+  rules first: `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
+  pair staff closed).
+- `DELETE` → `200 { interest: 'none' | 'other_side' }`, only while not `both`; then `409 ALREADY_BOTH`.
+- `404 PROFILE_NOT_FOUND`, `404 VACANCY_NOT_FOUND`, `409 DELETION_PENDING` as on the other routes.
+
+**Messages** (in-app inbox; push as for every other message, nothing new is switched on), once per pair and side: the first yes
+sends `interest_from_business` or `interest_from_job_seeker` to the other side; both yes sends `interest_both` to both. Never a
+name, a business name or a number. `data.vacancyId` is the job (`id` above).
+
+**Staff.** Both yes makes ONE follow-up task per job seeker and vacancy, ever: kind `mutual_interest` ("Both said Interested: call
+both and fix the interview"), due now, on the job seeker's agent (assigned, else who registered them), else the business's account
+agent. It closes after an answered call with `interview_booked` (the pair becomes `booked`, the app still says `both`) or
+`not_going_ahead` (the pair becomes `closed`: the two are no longer shown to each other for this vacancy; staff can still match them).
+Audited with codes only: `customer.interest_said`, `customer.interest_withdrawn`, `customer.interest_both`.
+Anonymising the person or the business deletes the pair.

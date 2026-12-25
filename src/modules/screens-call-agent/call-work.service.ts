@@ -80,6 +80,7 @@ const FOLLOW_UP_PURPOSE: Record<string, string> = {
   exit_call: 'exit_call',
   interview_result_chase: 'follow_up',
   fee_chase: 'follow_up',
+  mutual_interest: 'follow_up',
 };
 
 interface SeekerSummary {
@@ -479,17 +480,23 @@ export class CallWorkService {
     }
     const relatedInterviewIds = followUps.filter((f) => f.relatedType === 'interview' && f.relatedId).map((f) => f.relatedId!);
     const relatedPlacementIds = followUps.filter((f) => f.relatedType === 'placement' && f.relatedId).map((f) => f.relatedId!);
-    const [fInterviews, fPlacements] = await Promise.all([
+    // "Both said Interested" (the Laboura app): the task is about a vacancy.
+    const relatedVacancyIds = followUps.filter((f) => f.relatedType === 'vacancy' && f.relatedId).map((f) => f.relatedId!);
+    const [fInterviews, fPlacements, fVacancies] = await Promise.all([
       relatedInterviewIds.length
         ? this.prisma.interview.findMany({ where: { id: { in: relatedInterviewIds } }, select: { id: true, business: { select: { name: true } } } })
         : Promise.resolve([]),
       relatedPlacementIds.length
         ? this.prisma.placement.findMany({ where: { id: { in: relatedPlacementIds } }, select: { id: true, business: { select: { name: true } } } })
         : Promise.resolve([]),
+      relatedVacancyIds.length
+        ? this.prisma.vacancy.findMany({ where: { id: { in: relatedVacancyIds } }, select: { id: true, business: { select: { name: true } } } })
+        : Promise.resolve([]),
     ]);
     const businessFor = new Map<string, string>([
       ...fInterviews.map((i) => [i.id, i.business.name] as [string, string]),
       ...fPlacements.map((p) => [p.id, p.business.name] as [string, string]),
+      ...fVacancies.map((v) => [v.id, v.business.name] as [string, string]),
     ]);
     for (const f of followUps) {
       raw.push({
@@ -1584,17 +1591,19 @@ export class CallWorkService {
 
   private async relatedBusinessNames(tasks: Array<{ relatedType: string | null; relatedId: string | null }>) {
     const ids = (type: string) => tasks.filter((t) => t.relatedType === type && t.relatedId).map((t) => t.relatedId!);
-    const [interviews, placements, claims] = await Promise.all([
+    const [interviews, placements, claims, vacancies] = await Promise.all([
       ids('interview').length ? this.prisma.interview.findMany({ where: { id: { in: ids('interview') } }, select: { id: true, business: { select: { name: true } } } }) : Promise.resolve([]),
       ids('placement').length ? this.prisma.placement.findMany({ where: { id: { in: ids('placement') } }, select: { id: true, business: { select: { name: true } } } }) : Promise.resolve([]),
       ids('replacement_claim').length
         ? this.prisma.replacementClaim.findMany({ where: { id: { in: ids('replacement_claim') } }, select: { id: true, placement: { select: { business: { select: { name: true } } } } } })
         : Promise.resolve([]),
+      ids('vacancy').length ? this.prisma.vacancy.findMany({ where: { id: { in: ids('vacancy') } }, select: { id: true, business: { select: { name: true } } } }) : Promise.resolve([]),
     ]);
     return new Map<string, string>([
       ...interviews.map((i) => [i.id, i.business.name] as [string, string]),
       ...placements.map((p) => [p.id, p.business.name] as [string, string]),
       ...claims.map((c) => [c.id, c.placement.business.name] as [string, string]),
+      ...vacancies.map((v) => [v.id, v.business.name] as [string, string]),
     ]);
   }
 
@@ -1650,7 +1659,8 @@ export class CallWorkService {
       introducedBusinesses: introduced,
       // 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task) and the request's words.
       interviewId: task.kind === 'interview_time_change' && task.relatedType === 'interview' ? task.relatedId : null,
-      note: task.kind === 'interview_time_change' ? task.notes : null,
+      // A "both said Interested" task carries its vacancy code and trade.
+      note: task.kind === 'interview_time_change' || task.kind === 'mutual_interest' ? task.notes : null,
     };
   }
 

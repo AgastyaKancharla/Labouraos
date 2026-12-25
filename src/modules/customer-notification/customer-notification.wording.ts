@@ -52,6 +52,9 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   job_match: {
     en: { title: 'A new job that suits you', body: 'Open Laboura to see it and tap "I\'m interested".' },
   },
+  interest_from_business: {
+    en: { title: 'A business is interested in you', body: 'Open Laboura to see the job and tap "Interested".' },
+  },
   interview_booked: {
     en: { title: 'You have an interview offer', body: 'Reply within {hours} hours. Open Laboura for the details.' },
   },
@@ -101,6 +104,12 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   },
   candidates_shared: {
     en: { title: 'New candidates for you', body: 'Laboura shared candidates for your vacancy. Open Laboura to see them.' },
+  },
+  interest_from_job_seeker: {
+    en: { title: 'Someone suitable is interested in your vacancy', body: 'Open Laboura to see them and tap "Interested".' },
+  },
+  interest_both: {
+    en: { title: 'Both of you are interested', body: 'Laboura will call you to fix the interview.' },
   },
   interview_result_due: {
     en: { title: 'Record the interview result', body: 'Please record the interview result in Laboura.' },

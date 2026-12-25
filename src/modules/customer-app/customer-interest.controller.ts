@@ -1,0 +1,72 @@
+import { Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { CUSTOMER_API_PREFIX } from '../../common/customer-auth/customer-app.constants';
+import { CurrentCustomer, CustomerRoute } from '../../common/customer-auth/customer-auth.decorators';
+import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guard';
+import { CustomerInterestService } from './customer-interest.service';
+
+/**
+ * "Jobs for me", "People for my vacancy" and "Interested" in the Laboura app (docs/customer-app-api.md §24). Off by
+ * default: every route answers 404 FEATURE_OFF until the CEO turns on the switch app_jobs_and_people. A customer token
+ * is needed and the profile id only picks among the caller's own profiles.
+ */
+@Controller(CUSTOMER_API_PREFIX)
+export class CustomerInterestController {
+  constructor(private readonly interests: CustomerInterestService) {}
+
+  // ─── Job seeker ───────────────────────────────────────────────────────
+
+  @Get('me/profiles/:profileId/suitable-jobs')
+  @CustomerRoute()
+  suitableJobs(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Query('page') page?: string) {
+    return this.interests.suitableJobs(me.accountId, profileId, page);
+  }
+
+  @Post('me/profiles/:profileId/suitable-jobs/:jobId/interest')
+  @CustomerRoute()
+  @HttpCode(200)
+  sayJobInterest(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('jobId') jobId: string) {
+    return this.interests.sayJobInterest(me.accountId, profileId, jobId);
+  }
+
+  @Delete('me/profiles/:profileId/suitable-jobs/:jobId/interest')
+  @CustomerRoute()
+  withdrawJobInterest(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('jobId') jobId: string) {
+    return this.interests.withdrawJobInterest(me.accountId, profileId, jobId);
+  }
+
+  // ─── Business ─────────────────────────────────────────────────────────
+
+  @Get('me/profiles/:profileId/vacancies/:vacancyId/suitable-people')
+  @CustomerRoute()
+  suitablePeople(
+    @CurrentCustomer() me: CustomerPrincipal,
+    @Param('profileId') profileId: string,
+    @Param('vacancyId') vacancyId: string,
+    @Query('page') page?: string,
+  ) {
+    return this.interests.suitablePeople(me.accountId, profileId, vacancyId, page);
+  }
+
+  @Post('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/interest')
+  @CustomerRoute()
+  @HttpCode(200)
+  sayPersonInterest(
+    @CurrentCustomer() me: CustomerPrincipal,
+    @Param('profileId') profileId: string,
+    @Param('vacancyId') vacancyId: string,
+    @Param('ref') ref: string,
+  ) {
+    return this.interests.sayPersonInterest(me.accountId, profileId, vacancyId, ref);
+  }
+
+  @Delete('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/interest')
+  @CustomerRoute()
+  withdrawPersonInterest(
+    @CurrentCustomer() me: CustomerPrincipal,
+    @Param('profileId') profileId: string,
+    @Param('vacancyId') vacancyId: string,
+    @Param('ref') ref: string,
+  ) {
+    return this.interests.withdrawPersonInterest(me.accountId, profileId, vacancyId, ref);
+  }
+}

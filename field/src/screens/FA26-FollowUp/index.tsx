@@ -108,6 +108,13 @@ function FollowUp({ task }: { task: FollowUpView }) {
           <Button label={t('ivc.fuOpen')} onPress={() => router.push(sellingRoutes.booked(task.relatedId!))} testID="fu-open-interview" />
         </Card>
       ) : null}
+      {/* Laboura app: both sides tapped Interested. */}
+      {task.kind === 'mutual_interest' && !done ? (
+        <Card stripe accent="gold" testID="fu-mutual-interest">
+          <Text>{t('fu.mutualHint')}</Text>
+          {task.note ? <Text variant="muted" testID="fu-mutual-interest-note">{task.note}</Text> : null}
+        </Card>
+      ) : null}
       {done ? (
         <>
           <Banner tone="ok" message={task.status === 'done' && !complete.isSuccess ? t('fu.alreadyDone') : t('fu.saved')} testID="fu-done" />

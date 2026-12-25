@@ -61,6 +61,8 @@ export const CUSTOMER_EVENTS = {
 
   // --- Job seeker journey ---
   job_match: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested" (switch app_jobs_and_people): a business said Interested. Never the business's name. */
+  interest_from_business: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   interview_booked: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_reminder_soon: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
@@ -80,6 +82,10 @@ export const CUSTOMER_EVENTS = {
   business_approved: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   vacancy_confirmed: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: ['vacancyCode'] },
   candidates_shared: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested": a job seeker who suits the vacancy said Interested. Never a name. */
+  interest_from_job_seeker: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested": both sides said it; staff call both and fix the interview. */
+  interest_both: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_result_due: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   selected_pay_fee: { category: 'service', priority: 'urgent', audience: ['business'], deepLink: '/home', vars: ['hours'] },
   claim_decided: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },

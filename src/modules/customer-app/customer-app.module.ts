@@ -37,6 +37,10 @@ import { CustomerJourneyService } from './customer-journey.service';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerPartnerController } from './customer-partner.controller';
 import { CustomerPartnerService } from './customer-partner.service';
+// "Jobs for me", "People for my vacancy" and "Interested" (switch app_jobs_and_people, off by default).
+import { CustomerInterestController } from './customer-interest.controller';
+import { CustomerInterestService } from './customer-interest.service';
+import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 
 /**
  * Customer app: self-registration, link issuing, Home status, vacancy drafts,
@@ -45,9 +49,9 @@ import { CustomerPartnerService } from './customer-partner.service';
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule],
-  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService],
 })
 export class CustomerAppModule {}

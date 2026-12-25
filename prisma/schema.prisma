@@ -193,6 +193,7 @@ model JobSeeker {
   callbackTasks              CallbackTask[]
   /// Customer app accounts that may act for this job seeker (at most one: one phone, one job seeker).
   customerProfiles           CustomerProfile[]
+  matchInterests             MatchInterest[]
   anonymisedAt               DateTime?
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
@@ -850,6 +851,7 @@ model Vacancy {
   candidateIntroductions        CandidateIntroduction[]
   candidateIntroductionLinks    CandidateIntroductionLink[]
   ownerFavourites               OwnerFavourite[]
+  matchInterests                MatchInterest[]
   /// Phase 20 Task 8: who confirmed the vacancy, when and how (code_on_call, code_on_visit, sms_link)
   confirmedAt                   DateTime?
   confirmationMethod            String?
@@ -3923,7 +3925,7 @@ model CustomerDevice {
 /// rows older than 24 hours are removed.
 model CustomerOtpAttempt {
   id         String   @id @default(uuid())
-  /// send, verify_failed
+  /// send, verify_failed, referral_code_refused, suitable_people_view (one per list of people opened; accountId only)
   kind       String
   phoneHash  String?
   ipHash     String?
@@ -4119,6 +4121,37 @@ model CustomerPendingDetailChange {
 
   @@index([subjectType, subjectId, status])
   @@index([status, requestedAt])
+}
+
+/// "Interested" in the Laboura app (switch app_jobs_and_people, off by default): one row per job seeker and
+/// vacancy, made when the business is first shown him or when he first taps Interested. It holds no name, phone or
+/// other personal detail. Both said yes = one follow-up task (kind mutual_interest); staff call both and book. It never
+/// books, counts a hit, touches a refund or changes staff matching. Deleted when the person or business is anonymised.
+model MatchInterest {
+  id                String    @id @default(uuid())
+  vacancyId         String
+  vacancy           Vacancy   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  jobSeekerId       String
+  jobSeeker         JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  businessId        String
+  /// Random and opaque: the only thing the business app sees for this person (never his id or JS code).
+  ref               String    @unique
+  seekerSaidAt      DateTime?
+  businessSaidAt    DateTime?
+  /// The app accounts (CustomerAccount.id) that said it.
+  seekerAccountId   String?
+  businessAccountId String?
+  /// open, both_yes (the follow-up task is open), booked (staff booked the interview), closed (staff: not going ahead)
+  status            String    @default("open")
+  /// FollowUpTask.id: at most one per row, ever.
+  followUpTaskId    String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([vacancyId, jobSeekerId])
+  @@index([jobSeekerId])
+  @@index([businessId])
+  @@index([followUpTaskId])
 }
 
 /// "Call me back" from the app. The back office turns it into a call task.

@@ -6,7 +6,7 @@ import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isVerificationVisitPurpose, VERIFICATION_VISIT_PURPOSES } from '../business/business.constants';
-import { REPEAT_BUSINESS_ANSWERS, FOLLOW_UP_ANSWERS, JOINING_DATE_ANSWERS, TIME_CHANGE_ANSWERS, isRepeatBusinessKind } from '../follow-up/follow-up.constants';
+import { REPEAT_BUSINESS_ANSWERS, FOLLOW_UP_ANSWERS, JOINING_DATE_ANSWERS, MUTUAL_INTEREST_ANSWERS, TIME_CHANGE_ANSWERS, isRepeatBusinessKind } from '../follow-up/follow-up.constants';
 import { NotificationService } from '../notification/notification.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -43,6 +43,7 @@ export const FOLLOW_UP_KIND_LABELS: Record<string, string> = {
   joining_date_agree: 'Joining date passed — agree a new date',
   interview_result_chase: 'Interview result not recorded yet',
   fee_chase: 'Selected, fee not paid yet',
+  mutual_interest: 'Both said Interested: call both and fix the interview',
 };
 
 /** One open verification visit as a job card (21 Nov): where, who, and how to reach the owner. */
@@ -263,9 +264,10 @@ export class FieldWorkExtrasService {
       answers: task.kind === 'interview_time_change'
         ? [...TIME_CHANGE_ANSWERS]
         : task.kind === 'joining_date_agree' ? [...JOINING_DATE_ANSWERS]
+        : task.kind === 'mutual_interest' ? [...MUTUAL_INTEREST_ANSWERS]
         : repeat ? [...REPEAT_BUSINESS_ANSWERS].filter((a) => a !== 'no_answer') : [...FOLLOW_UP_ANSWERS].filter((a) => a !== 'no_answer'),
-      /** 4 Dec 2026: the request's words (time-change tasks only). */
-      note: task.kind === 'interview_time_change' ? task.notes : null,
+      /** 4 Dec 2026: the request's words (a time-change task), or the vacancy code and trade (a "both said Interested" task). */
+      note: task.kind === 'interview_time_change' || task.kind === 'mutual_interest' ? task.notes : null,
       callPurpose: 'follow_up',
       business: business
         ? {
