@@ -46,3 +46,6 @@ phone up again: device
      [lens_icon|Google Lens
 BAD 13701740 swiftshader_indirect after 0 not on the screen: 's1-lang-English', screen com.google.android.apps.nexuslauncher
 13278158 not there
+12658423 Pkg.Revision=35.4.2
+
+####  12658423 swiftshader_indirect
