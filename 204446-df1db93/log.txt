@@ -13,3 +13,10 @@ OFFICE READY
 -rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
 Performing Streamed Install
 Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### first business signs up
