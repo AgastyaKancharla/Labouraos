@@ -26,7 +26,9 @@ jobs:
     steps:
       - uses: eas/checkout
       - name: Check Node is new enough
-        run: node -v && node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
+        run: |
+          node -v
+          test "$(node -p 'process.versions.node.split(".")[0]')" -ge 22
       - name: Install the app's packages
         run: npm ci --no-audit --no-fund
       - name: Send the update
