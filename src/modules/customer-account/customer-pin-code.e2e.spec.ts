@@ -139,13 +139,14 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     expect(set.body.account).toMatchObject({ phoneVerified: true, pinSet: true, signInMethods: ['phone'] });
 
     expect(await start(phone)).toEqual({ state: 'enter_pin', resetByCode: true });
-    await signIn(phone, '4826').expect(200);
+    // A sign-in on the same phone replaces the session from before.
+    const later = await signIn(phone, '4826').expect(200);
     // One code sets one PIN.
     expect((await setPin(phone, '5937', requestId).expect(400)).body.code).toBe('OTP_EXPIRED');
     expect((await setPin(phone, '5937').expect(409)).body.code).toBe('PIN_ALREADY_SET');
 
     // The record made in the app says the number was checked.
-    const res = await auth(http().post(`${API}/me/register/job-seeker`), set.body.accessToken as string).send(seekerForm).expect(201);
+    const res = await auth(http().post(`${API}/me/register/job-seeker`), later.body.accessToken as string).send(seekerForm).expect(201);
     expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { code: res.body.code } })).phoneVerified).toBe(true);
   });
 
