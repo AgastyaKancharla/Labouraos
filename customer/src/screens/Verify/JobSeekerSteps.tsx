@@ -6,7 +6,9 @@ import { apiBaseUrl } from '@/api/config';
 import { Banner, Button, Card, ErrorState, ListRow, LoadingState, Text, TextField } from '@/components';
 import { Checkbox, MobileField } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
+import { t2 } from '@/v2/i18n';
 import { formatDayIst, formatStampIst } from '@/v2/i18n/format';
+import { permissionReading } from '@/v2/i18n/reading';
 import { rupees } from '@/lib/money';
 import { stepErrorText } from '@/verify/errors';
 import { IdCheckPanel } from '@/verify/IdCheckPanel';
@@ -179,6 +181,18 @@ function Resume({ status, step, payLater, idFirst, onContinue }: { status: Regis
   );
 }
 
+/** In Hindi or Kannada the ticks are a reading; the English permissions, which are what is agreed to, are one tap away. */
+function EnglishPermissions({ consents }: { consents: { purpose: string; title: string; description: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card testID="reg-consent-english">
+      <Text variant="muted">{t2('This is the English text in your language, to help you read it. You agree to the English text.')}</Text>
+      <Button variant="ghost" label={t2(open ? 'Hide the English text' : 'See the English text')} onPress={() => setOpen((v) => !v)} testID="reg-consent-english-toggle" />
+      {open ? consents.map((c) => <Text key={c.purpose}>{`${c.title}: ${c.description}`}</Text>) : null}
+    </Card>
+  );
+}
+
 function ConsentStep({ token, requestId, status, onCodeExpired, refresh }: StepProps) {
   const { t, language } = useI18n();
   const api = useStepsApi();
@@ -202,17 +216,18 @@ function ConsentStep({ token, requestId, status, onCodeExpired, refresh }: StepP
       {given.size > 0 ? <Text variant="muted">{t('verify.givenNote')}</Text> : null}
       {d.consents.map((c) =>
         given.has(c.purpose) ? (
-          <ListRow key={c.purpose} title={c.title} subtitle={c.description} trailing={<DoneChip done label={t('verify.given')} />} testID={`reg-consent-given-${c.purpose}`} />
+          <ListRow key={c.purpose} title={(permissionReading(c) ?? c).title} subtitle={(permissionReading(c) ?? c).description} trailing={<DoneChip done label={t('verify.given')} />} testID={`reg-consent-given-${c.purpose}`} />
         ) : (
           <Checkbox
             key={c.purpose}
-            label={`${c.title}${c.required ? '' : ` (${t('consent.optional')})`} — ${c.description}`}
+            label={`${(permissionReading(c) ?? c).title}${c.required || c.title.includes('(optional)') ? '' : ` (${t('consent.optional')})`} — ${(permissionReading(c) ?? c).description}`}
             checked={Boolean(ticked[c.purpose])}
             onChange={(v) => setTicked((prev) => ({ ...prev, [c.purpose]: v }))}
             testID={`reg-consent-tick-${c.purpose}`}
           />
         ),
       )}
+      {d.consents.some((c) => permissionReading(c)) ? <EnglishPermissions consents={d.consents} /> : null}
       {!allRequired ? <Text variant="muted">{t('verify.needAll')}</Text> : null}
       {error ? <Banner tone="error" message={error} testID="reg-consent-error" /> : null}
       <Button

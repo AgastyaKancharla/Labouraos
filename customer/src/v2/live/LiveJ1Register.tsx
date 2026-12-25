@@ -19,6 +19,7 @@ import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/s
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import { ALL_WORK } from '../data/lists';
 import { t2, t2Join } from '../i18n';
+import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
@@ -163,6 +164,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const [monthOpen, setMonthOpen] = useState(false);
   const [under, setUnder] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [english, setEnglish] = useState(false);
   const [q, setQ] = useState('');
   const [qa, setQa] = useState('');
   const [locating, setLocating] = useState(false);
@@ -285,7 +287,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   const doc = terms.data && terms.data.consents.length > 0 ? terms.data : null;
   const permissions: { key: string; text: string; required: boolean }[] = doc
-    ? doc.consents.map((c) => ({ key: c.purpose, text: `${c.title}${c.required ? '' : ` ${t2('(if you want)')}`}: ${c.description}`, required: c.required }))
+    ? doc.consents.map((c) => {
+        const own = permissionReading(c);
+        return { key: c.purpose, text: `${(own ?? c).title}${c.required || c.title.includes('(optional)') ? '' : ` ${t2('(if you want)')}`}: ${(own ?? c).description}`, required: c.required };
+      })
     : PERMISSIONS.map((text) => ({ key: text, text, required: true }));
   const ready = !terms.isLoading && permissions.every((p) => !p.required || ticks[p.key] === true);
 
@@ -697,6 +702,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                   {p.text}
                 </Tick>
               ))}
+          {doc && doc.consents.some((c) => permissionReading(c)) ? (
+            <Card gap={6} testID="j1-english">
+              <Txt v="tiny" muted>This is the English text in your language, to help you read it. You agree to the English text.</Txt>
+              <Txt v="link" size={14} onPress={() => setEnglish((on) => !on)} testID="j1-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
+              {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
+            </Card>
+          ) : null}
           <Input
             label="Partner code (only if someone sent you)"
             value={draft.referralCode ?? ''}

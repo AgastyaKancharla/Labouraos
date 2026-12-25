@@ -3,6 +3,7 @@ import { BUSINESS_LINES } from './business';
 import { COMMON_LINES } from './common';
 import { INTERVIEW_LINES } from './interviews';
 import { JOB_SEEKER_LINES } from './jobSeeker';
+import { LEGAL_LINES } from './legal';
 import { PARTNER_LINES } from './partner';
 import { PAY_LINES } from './pay';
 import { REVIEW_LINES } from './review';
@@ -22,6 +23,7 @@ export const LINES: readonly Line[] = [
   ...INTERVIEW_LINES,
   ...WORK_LINES,
   ...ALERT_LINES,
+  ...LEGAL_LINES,
 ];
 
 export { REVIEW_LINES };
