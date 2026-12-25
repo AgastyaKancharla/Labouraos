@@ -186,9 +186,9 @@ export class AppMeetingService {
     await this.settle({ businessId: vacancy.businessId });
     const now = this.clock.now();
     const covered = (await this.positionsOf(this.prisma, vacancy.id)).find((p) => positionOpenForNext(p, p.meetings, now)) ?? null;
-    const policy = await this.pricing.current();
+    const [policy, agreement] = await Promise.all([this.pricing.current(), this.agreement(vacancy.businessId)]);
     const plans = covered ? [] : (['single', 'full'] as const).map((plan) => ({
-      plan, ...this.price(plan, vacancy, policy),
+      plan, ...this.price(plan, vacancy, policy, agreement),
       gstPercent: policy.gstPercent,
       people: plan === 'single' ? policy.appSinglePlanPeople : policy.appFullPlanPeople,
       freeRebookings: policy.appFreeRebookings,
@@ -197,7 +197,7 @@ export class AppMeetingService {
     return {
       covered: covered ? { plan: covered.plan, peopleLeft: covered.peopleAllowed - covered.peopleUsed } : null,
       plans,
-      agreementSigned: Boolean(await this.agreement(vacancy.businessId)),
+      agreementSigned: Boolean(agreement),
       check: await this.checkOf(vacancy, now),
       paymentsOn: await appPaymentsOn(this.switches),
       seekerHours: policy.appSeekerPayHours,
@@ -220,7 +220,8 @@ export class AppMeetingService {
     const times = this.readTimes(body?.times, policy, now);
     if (!['open', 'pending_tl_check'].includes(vacancy.status)) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NO_LONGER_SUITABLE, 'This vacancy is not open any more.');
     if (vacancy.replacementForPlacementId) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This is a replacement. Laboura fixes this interview with you, and you do not pay for it.');
-    if (!(await this.agreement(vacancy.businessId))) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.AGREEMENT_NEEDED, 'Sign the agreement first. Then you can fix interviews.');
+    const agreement = await this.agreement(vacancy.businessId);
+    if (!agreement) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.AGREEMENT_NEEDED, 'Sign the agreement first. Then you can fix interviews.');
     const check = await this.checkOf(vacancy, now);
     if (check === 'blocked' || check === 'failed') throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This cannot be done now. Talk to Laboura in Help.');
     // Before the payment, never after it: nobody pays and then waits for us.
@@ -251,7 +252,7 @@ export class AppMeetingService {
       if (!isPositionPlan(body?.plan)) throw invalid('Choose how you want to pay', 'plan');
       await assertAppPaymentsOn(this.switches);
       await this.assertNoUnusedFirstHire(tx, vacancy.businessId);
-      const price = this.price(body.plan, vacancy, policy);
+      const price = this.price(body.plan, vacancy, policy, agreement);
       if (price.totalPaise <= 0) throw invalid('The pay of this vacancy is missing', 'plan');
       const position = await tx.appPosition.create({
         data: {
@@ -659,9 +660,10 @@ export class AppMeetingService {
     return { profile, meeting };
   }
 
-  private price(plan: PositionPlan, vacancy: VacancyRow, policy: { firstHireFeePaise: number; placementFeePercent: number; gstPercent: number; salaryDaysPerMonth: number }) {
+  private price(plan: PositionPlan, vacancy: VacancyRow, policy: { firstHireFeePaise: number; placementFeePercent: number; gstPercent: number; salaryDaysPerMonth: number }, agreement: { feePercent: number | null } | null) {
     return positionPrice(plan, {
-      fixedFeePaise: policy.firstHireFeePaise, feePercent: policy.placementFeePercent, gstPercent: policy.gstPercent,
+      // The percent this business signed for wins over a later change of the policy, as for every placement fee.
+      fixedFeePaise: policy.firstHireFeePaise, feePercent: agreement?.feePercent ?? policy.placementFeePercent, gstPercent: policy.gstPercent,
       // The highest pay the vacancy offers, a month: what the owner sees before paying is what he pays.
       monthlyPayPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
     });
@@ -690,7 +692,7 @@ export class AppMeetingService {
   }
 
   private agreement(businessId: string) {
-    return this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { id: true } });
+    return this.prisma.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { id: true, feePercent: true } });
   }
 
   /** He can take one more interview: still a match, and his fee covers it. */
