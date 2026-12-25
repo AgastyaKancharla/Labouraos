@@ -1,3 +1,4 @@
+import { ALERT_LINES } from './alerts';
 import { BUSINESS_LINES } from './business';
 import { COMMON_LINES } from './common';
 import { INTERVIEW_LINES } from './interviews';
@@ -20,6 +21,7 @@ export const LINES: readonly Line[] = [
   ...COMMON_LINES,
   ...INTERVIEW_LINES,
   ...WORK_LINES,
+  ...ALERT_LINES,
 ];
 
 export { REVIEW_LINES };

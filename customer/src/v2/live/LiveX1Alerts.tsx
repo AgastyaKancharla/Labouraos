@@ -5,11 +5,12 @@ import type { ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { defaultPushApi, type InboxMessage, type NotificationSettings, type PushApi } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
-import { asTyped, t2 } from '../i18n';
+import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, type V2Route } from '../nav';
 import { Between, Btn, C, Card, Col, Header, Icon, List, Pill, Screen, Tile, Toggle, Txt, ic, tileFg } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
+import { alertText } from './alertText';
 import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
 
 /**
@@ -140,7 +141,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                   key={message.id}
                   onPress={() => open(message)}
                   accessibilityRole="button"
-                  accessibilityLabel={[message.title, message.body, time, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
+                  accessibilityLabel={[alertText(message.title), alertText(message.body), time, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
                   style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === items.length - 1 ? { borderBottomWidth: 0 } : null]}
                   testID={`x1-item-${message.id}`}
                 >
@@ -149,10 +150,10 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                   </Tile>
                   <Col grow gap={4}>
                     <Between align="flex-start">
-                      <Txt v="small" w={700} style={{ flex: 1 }}>{asTyped(message.title)}</Txt>
+                      <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
                       {urgent ? <Pill tone="red">Urgent</Pill> : null}
                     </Between>
-                    <Txt v="tiny" muted>{asTyped(message.body)}</Txt>
+                    <Txt v="tiny" muted>{alertText(message.body)}</Txt>
                     <Txt v="tiny" muted>{[time, about].filter(Boolean).join(' · ')}</Txt>
                   </Col>
                   {isUnread ? <View style={styles.dot} testID={`x1-unread-dot-${message.id}`} /> : null}
