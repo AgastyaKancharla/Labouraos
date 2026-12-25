@@ -268,3 +268,75 @@ Real jobs nearby.
   tap j1-next "Continue Continue"
   tap ^10 km "10 km 10 km"
   tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |6 of 10
+      |Salary you want
+      |How do you want to be paid?
+     [|Each month
+      |Each month
+     [|Each day
+      |Each day
+      |Usual pay for Cook in Bengaluru: ₹18,000 to ₹30,000 a month.
+      |What is the lowest salary you will take each month?
+      |Lowest salary, per month
+      |₹
+     [j1-salary-min|Lowest salary, per month
+     [j1-next|Continue
+      |Continue
+  keyboard top 770, box j1-salary-min at [106, 544, 649, 590]
+  type j1-salary-min "14000"
+  keyboard top 770, box j1-salary-max at [106, 696, 649, 742]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  tap Day "Day Day"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 of 10
+      |When can you work?
+      |When can you work?
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Any shift
+      |Any shift
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|Full time, Work every day, go home after work
+      |Full time
+      |Work every day, go home after work
+     [|Part time, A few hours a day, or some days a week
+      |Part time
+     [j1-next|Continue
+      |Continue
+  tap ^(Now|Today|This week|At once) "Now Now"
+  tap Full time "Full time"
+  tap j1-next "Continue Continue"
+  keyboard top 682, box j1-name at [71, 303, 649, 349]
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-short
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 of 10
+      |Your permission
+      |IN SHORT
+      |• Registering, looking at jobs and tapping Interested are free. You pay ₹499 once, and only when a real interv
+     [j1-next|Enter Laboura
+      |Enter Laboura
