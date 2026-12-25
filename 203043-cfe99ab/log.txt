@@ -1047,3 +1047,4 @@ FAILED business opens job: not on the screen: 'b2-draft-go', screen b2-home-body
      [|Account
       |Account
 OFFICE READY
+exit 0
