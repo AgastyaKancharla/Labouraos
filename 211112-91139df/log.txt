@@ -45,3 +45,109 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Vacancies open now
+      |1
+      |Interviews today
+      |1
+      |Staff under guarantee
+      |0
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-clrzP_IaB4p2SVfriz1M1-11-selected|Selected
+      |Selected
+     [match-clrzP_IaB4p2SVfriz1M1-11-not-selected|Not selected
+      |Not selected
+     [match-clrzP_IaB4p2SVfriz1M1-11-no-show|The person did not come
+      |The person did not come
+      |Your vacancies
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-selected$ "Selected Selected"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Vacancies open now
+      |1
+      |Interviews today
+      |1
+      |Staff under guarantee
+      |0
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook
+      |Did you select this person?
+     [match-clrzP_IaB4p2SVfriz1M1-11-selected|Selected
+      |Selected
+     [match-clrzP_IaB4p2SVfriz1M1-11-not-selected|Not selected
+      |Not selected
+     [match-clrzP_IaB4p2SVfriz1M1-11-no-show|The person did not come
+      |The person did not come
+      |Monthly pay you agreed
+      |₹
+     [match-clrzP_IaB4p2SVfriz1M1-11-salary|Monthly pay you agreed
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
