@@ -16,3 +16,145 @@ Success
   tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
 WARM
   !! the phone does not answer
+phone stopped answering; its last words:
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 23120 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put system accelerometer_rotation 1 ' failed: 'adb: device 'emulator-5554' not found'
+[   32.614997] vetha2e5c6e: entered allmulticast mode
+[   32.615075] vetha2e5c6e: entered promiscuous mode
+[   32.635234] eth0: renamed from veth39e9d54
+[   32.635884] br-601000163f3f: port 2(vetha2e5c6e) entered blocking state
+[   32.635890] br-601000163f3f: port 2(vetha2e5c6e) entered forwarding state
+[   49.553767] hv_balloon: Max. dynamic memory size: 16384 MB
+[  109.114260] kvm: kvm [3826]: vcpu0, guest rIP: 0xffffffffad203a51 Unhandled WRMSR(0xc2) = 0xffff
+[  893.182401] kvm: kvm [9808]: vcpu0, guest rIP: 0xffffffffa3803a51 Unhandled WRMSR(0xc2) = 0xffff
+Mem:           15982        1367        9536          84        5507       14614
+ 20:02:06 up 21 min,  0 users,  load average: 1.73, 1.99, 1.49
+phone up again: device
+restarting adbd as root
+
+Traceback (most recent call last):
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 230, in connect
+    self.sock = self.__device.create_connection(adbutils.Network.TCP, self.__port)
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/_device_base.py", line 610, in create_connection
+    return _connect(c)
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/_device_base.py", line 591, in _connect
+    c.check_okay()
+    ~~~~~~~~~~~~^^
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/_adb.py", line 192, in check_okay
+    raise AdbError(self.read_string_block())
+adbutils.errors.AdbError: closed
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 519, in jsonrpc_call
+    return _jsonrpc_call(self._dev, self._device_server_port, method, params, timeout, self._debug)
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 307, in _jsonrpc_call
+    r = _http_request(dev, device_port, "POST", "/jsonrpc/0", payload, timeout=timeout, print_request=print_request)
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 275, in _http_request
+    conn.request(method, path, json.dumps(data), headers=headers)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/client.py", line 1367, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/client.py", line 1413, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/client.py", line 1362, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/client.py", line 1122, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/http/client.py", line 1066, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 232, in connect
+    raise HTTPError(f"Unable to connect to uiautomator2 server: {e}") from e
+uiautomator2.exceptions.HTTPError: Unable to connect to uiautomator2 server: closed
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 381, in start_uiautomator
+    self._start_uiautomator(dev)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 402, in _start_uiautomator
+    self._setup_apk(dev)
+    ~~~~~~~~~~~~~~~^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 426, in _setup_apk
+    if dev.sync.stat(target_path).mode & stat.S_IFDIR:
+       ~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/sync.py", line 55, in stat
+    with self._prepare_sync(path, "STAT") as c:
+         ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/sync.py", line 40, in _prepare_sync
+    with self._device.open_transport(timeout=None) as c:
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 64, in open_transport
+    return super().open_transport(command=command, timeout=self._bound_timeout(timeout))
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/_device_base.py", line 92, in open_transport
+    c.check_okay()
+    ~~~~~~~~~~~~^^
+  File "/home/runner/.local/lib/python3.14/site-packages/adbutils/_adb.py", line 192, in check_okay
+    raise AdbError(self.read_string_block())
+adbutils.errors.AdbError: device offline
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 54, in dump
+    try: x = U2.dump_hierarchy() if U2 else adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+             ~~~~~~~~~~~~~~~~~^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/__init__.py", line 282, in dump_hierarchy
+    content = self._do_dump_hierarchy(compressed, max_depth, root_in_active, display_id)
+  File "/home/runner/.local/lib/python3.14/site-packages/decorator/__init__.py", line 340, in sync_fun
+    return caller(func, *(extras + args), **kw)
+  File "/home/runner/.local/lib/python3.14/site-packages/retry/api.py", line 90, in retry_decorator
+    return __retry_internal(partial(f, *args, **kwargs), exceptions, tries, delay, max_delay, backoff, jitter,
+                            logger, log_traceback, on_exception)
+  File "/home/runner/.local/lib/python3.14/site-packages/retry/api.py", line 35, in __retry_internal
+    return f()
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/__init__.py", line 301, in _do_dump_hierarchy
+    content = self.jsonrpc.dumpWindowHierarchy(compressed, max_depth)
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/base.py", line 146, in __call__
+    return self.server.jsonrpc_call(self.method, params, http_timeout)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 523, in jsonrpc_call
+    self.start_uiautomator()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 388, in start_uiautomator
+    self._dev = self._reconnect_device(force=True)
+                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 396, in _reconnect_device
+    return reconnect_device(self._dev.serial, timeout=self._connect_timeout, force=True)
+  File "/home/runner/.local/lib/python3.14/site-packages/uiautomator2/core.py", line 154, in reconnect_device
+    raise ConnectError(f"device {serial} not online")
+uiautomator2.exceptions.ConnectError: device emulator-5554 not online
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/runner/work/Labouraos/Labouraos/steps/part_b.py", line 3, in <module>
+    fresh(); welcome(); number('9000000021', 'biz'); code_and_pin('9000000021'); try_('business sign-up', biz_register)
+    ~~~~~^^
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 156, in fresh
+    def fresh(lang=None): adb('shell', 'pm', 'clear', PKG); start()
+                                                            ~~~~~^^
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 160, in start
+    if any(n.pkg == PKG for n in dump()): return
+                                 ~~~~^^
+  File "/home/runner/work/Labouraos/Labouraos/steps/drive.py", line 57, in dump
+    if not alive(): revive(); raise RuntimeError('the phone had to start again')
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: the phone had to start again
+OFFICE READY
+12-25 20:02:33.163  1759  1759 D AndroidRuntime: Calling main entry com.github.uiautomator2.Console
+exit 0
