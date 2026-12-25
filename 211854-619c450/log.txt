@@ -3499,3 +3499,9 @@ OK log in b2-home
   * b7-account-body-content / b7-account-help "Help and talk to Laboura Help and talk to Laboura": went to x2-help-live-body-content
   * b7-account-body-content / b7-account-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
   * x4-privacy-live-body-content / x4-signed-business_agreement "Business agreement, You agreed on Sat 26 Dec Business agreem": changed the page
+  * x4-privacy-live-body-content / x4-privacy-open "Read the privacy policy Read the privacy policy": opened com.android.chrome
+  * b7-account-body-content / Home "Home Home": went to b2-home-body-content
+  * b3-people-live-body / People "People People": NOTHING CHANGED
+  * b3-people-live-body / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / b5-vac-4dfa37c6-c966-4853-8fe0-e52ee07d4acd "Cook, Closed, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 ": went to q6-vacancy-body-content
+  * b5-hiring-body-content / b5-call "Ask Laboura to call me Ask Laboura to call me": changed the page
