@@ -29,9 +29,9 @@ shot0 = flows.shot
 def shot1(name, *a, **k):
     r = shot0(name, *a, **k)
     if name in AT: choices(name, AT[name])
+    if name == 'b1-shop' and any(n.id == 'b1-kind-change' for n in dump()): tap('b1-kind-change'); time.sleep(.6)
     if name == 'j1-pay': tap('Each day'); time.sleep(.5); shot0('j1-pay-day'); tap('Each month'); time.sleep(.5)
     return r
 flows.shot = shot1
-warm(); people('9000000081', '9000000091')
-stage('every choice of the job seeker sign-up', j.seeker_signs_up, tries=2)
+warm(); people('9000000082', '9000000092')
 stage('every choice of the business sign-up', j.business_signs_up, tries=2)
