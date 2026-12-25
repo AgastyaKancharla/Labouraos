@@ -1506,3 +1506,42 @@ Real jobs nearby.
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
   type shop-search "Green Leaf Cafe"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Green Leaf Cafe
+     [shop-place-0|Green Leaf Cafe, Jayanagar, Bengaluru
+      |Green Leaf Cafe
+      |Jayanagar, Bengaluru
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |1. Find your shop on Google Maps
+     [shop-place|Green Leaf Cafe, Tap to change
+      |Green Leaf Cafe
+      |Tap to change
+      |2. Take a photo of the front of your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [shop-photo-allow|Allow camera
+      |Allow camera
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
