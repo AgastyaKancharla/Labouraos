@@ -4,7 +4,7 @@ import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
 import { NotOpenYet } from './bizParts';
 import { useJobsAndPeople } from './interestParts';
