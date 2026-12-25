@@ -1,0 +1,110 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { networkError } from '@/api/errors';
+import type { BusinessInterview } from '@/api/types';
+import { router, searchParams } from '@/test/expo-router-mock';
+import { account, bizHome, bizProfile } from '@/test/fixtures';
+import { fakeApi, renderWithApp } from '@/test/render';
+import { hiringAnswer } from '@/test/v3bFixtures';
+import B5Hiring from '../screens/B5Hiring';
+import { V2Provider } from '../store';
+import { interviewWords } from './bizParts';
+import LiveB5Hiring from './LiveB5Hiring';
+
+jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+const interview = (over: Partial<BusinessInterview> = {}): BusinessInterview => ({
+  id: 'iv-1',
+  vacancyCode: 'VC-00018',
+  trade: 'Housekeeping',
+  startsAt: '2026-12-28T05:30:00.000Z',
+  endsAt: '2026-12-28T06:30:00.000Z',
+  resultOpensAt: '2026-12-28T06:30:00.000Z',
+  state: 'upcoming',
+  result: null,
+  resultReason: null,
+  candidate: { firstName: 'Anil', age: 24, trade: 'Housekeeping', yearsExperience: 1, languages: [], photoUrl: null },
+  ...over,
+});
+const approved = (interviews: BusinessInterview[] = []) => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' }, interviews });
+const show = (api: ReturnType<typeof fakeApi>) => renderWithApp(<V2Provider><LiveB5Hiring /></V2Provider>, { api, account: account({ profiles: [bizProfile] }) });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  searchParams.current = {};
+});
+
+describe('connected Hiring (LiveB5Hiring)', () => {
+  it('shows the server\'s vacancies, counts and interviews, and no sample value', async () => {
+    const api = fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved([interview()]) });
+    await show(api);
+    expect(await screen.findByTestId('b5-interview-iv-1')).toHaveTextContent(/Anil · 24 years old · Housekeeping · 1 year of work.*Mon 28 Dec, 11:00 AM.*Fixed/);
+    expect(api.hiring).toHaveBeenCalledWith('p-biz');
+    const first = screen.getByTestId('b5-vac-v-1');
+    expect(first).toHaveTextContent(/Housekeeping.*Open/);
+    expect(first).toHaveTextContent(/VC-00018 · 1 of 2 filled · ₹17,000 to ₹19,000 a month/);
+    expect(first).toHaveTextContent(/4 people shown · 2 interviews · 1 selected · 1 joined/);
+    expect(screen.getByTestId('b5-vac-v-2')).toHaveTextContent(/Cook · Tandoor.*Closed.*No one shown yet/);
+    expect(screen.getByTestId('b5-numbers')).toHaveTextContent(/Vacancies open now1Interviews today1Staff under guarantee2/);
+    // Nothing of the sample screen: its people, its fee option, its counts.
+    expect(screen.queryByText(/Sunil/)).toBeNull();
+    expect(screen.queryByText(/15% option/)).toBeNull();
+    expect(screen.queryByText(/of your 3 used/)).toBeNull();
+    expect(api.payFirstHire).not.toHaveBeenCalled();
+  });
+
+  it('before Laboura approves the business a confirmed vacancy is not called open', async () => {
+    await show(fakeApi({ hiring: async () => hiringAnswer(), home: async () => bizHome() }));
+    expect(await screen.findByText('Waiting for approval')).toBeTruthy();
+    expect(screen.getByTestId('b5-numbers')).toHaveTextContent(/Vacancies open now0/);
+  });
+
+  it('a vacancy opens its own page, and Add a vacancy opens the form', async () => {
+    await show(fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved() }));
+    await fireEvent.press(await screen.findByTestId('b5-vac-v-1'));
+    expect(router.push).toHaveBeenCalledWith('/v2/Q6Vacancy?vacancyId=v-1');
+    await fireEvent.press(screen.getByTestId('b5-add'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B8Setup?add=1');
+  });
+
+  it('a result that is due cannot be given here: it says so and offers a real call', async () => {
+    const api = fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved([interview({ state: 'result_due' })]), requestCallback: async () => ({ id: 'cb-1' }) });
+    await show(api);
+    expect(await screen.findByTestId('b5-result-soon')).toHaveTextContent(/needs a code, so it is not in this version of the app yet/);
+    await fireEvent.press(screen.getByTestId('b5-call'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-biz', topic: 'interview', when: 'now', from: null, to: null, note: null }));
+  });
+
+  it('empty: no vacancies and no interviews', async () => {
+    await show(fakeApi({ hiring: async () => hiringAnswer({ vacancies: [], interviewsToday: 0, staffUnderGuarantee: 0 }), home: async () => approved() }));
+    expect(await screen.findByTestId('b5-none')).toBeTruthy();
+    expect(await screen.findByTestId('b5-no-interviews')).toBeTruthy();
+  });
+
+  it('a failed load can be tried again', async () => {
+    const hiring = jest.fn().mockRejectedValueOnce(networkError()).mockResolvedValue(hiringAnswer());
+    await show(fakeApi({ hiring, home: async () => approved() }));
+    expect(await screen.findByText('Could not reach Laboura. Check your internet and try again.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-retry'));
+    expect(await screen.findByTestId('b5-vac-v-1')).toBeTruthy();
+  });
+
+  it('a past interview with no result is never called fixed', () => {
+    expect(interviewWords({ state: 'upcoming', result: null }).pill).toBe('Fixed');
+    expect(interviewWords({ state: 'upcoming', result: null }, true).pill).toBe('Over');
+    expect(interviewWords({ state: 'result_due', result: null }, true).pill).toBe('Result not given yet');
+    expect(interviewWords({ state: 'result_sent', result: 'candidate_no_show' }, true).pill).toBe('Did not come');
+  });
+});
+
+describe('the switch', () => {
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_V2;
+  });
+
+  it('the connected build draws the connected screen', async () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    await renderWithApp(<V2Provider><B5Hiring /></V2Provider>, { api: fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved() }), account: account({ profiles: [bizProfile] }) });
+    expect(await screen.findByTestId('b5-vac-v-1')).toBeTruthy();
+    expect(screen.queryByText(/Sunil/)).toBeNull();
+  });
+});

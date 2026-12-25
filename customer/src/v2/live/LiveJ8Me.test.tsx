@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { networkError } from '@/api/errors';
 import type { ProfileDetails } from '@/api/types';
+import { defaultPushApi } from '@/push/pushApi';
 import { router } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
@@ -61,14 +62,34 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('Help, Privacy and Delete my account open the app\'s real screens', async () => {
+  it('Alerts, Help and Delete my account open the remade screens; Privacy stays as it is', async () => {
     await draw();
-    await fireEvent.press(await screen.findByTestId('j8-help'));
-    expect(router.push).toHaveBeenCalledWith('/help');
+    await fireEvent.press(await screen.findByTestId('j8-alerts'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X1Alerts');
+    await fireEvent.press(screen.getByTestId('j8-help'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByTestId('j8-privacy'));
-    expect(router.push).toHaveBeenCalledWith('/privacy');
+    expect(router.push).toHaveBeenLastCalledWith('/privacy');
     await fireEvent.press(screen.getByTestId('j8-delete'));
-    expect(router.push).toHaveBeenCalledWith('/delete-account');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
+    // The old Help, Messages and Delete screens are not opened from here any more.
+    for (const old of ['/help', '/inbox', '/delete-account']) expect(router.push).not.toHaveBeenCalledWith(old);
+  });
+
+  it('the Alerts entry shows the real number of messages not read yet, and none when all are read', async () => {
+    // The push API is its own object: tests read the pretend inbox of the test setup, never the network.
+    const inbox = jest.spyOn(defaultPushApi(), 'inbox').mockResolvedValue({ items: [], nextCursor: null, unreadCount: 3 });
+    const first = await draw();
+    await waitFor(() => expect(screen.getByTestId('j8-alerts')).toHaveTextContent(/3 new/));
+    expect(inbox).toHaveBeenCalledWith(null, 1);
+    await first.unmount();
+
+    inbox.mockResolvedValue({ items: [], nextCursor: null, unreadCount: 0 });
+    await draw();
+    await screen.findByText('Meena Kumari');
+    await waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('j8-alerts')).not.toHaveTextContent(/new/);
+    inbox.mockRestore();
   });
 
   it('"Log out" really signs out, then goes to the start', async () => {

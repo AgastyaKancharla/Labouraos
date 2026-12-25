@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveJ5Requests from '../live/LiveJ5Requests';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Seg, Sheet, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
@@ -45,7 +47,7 @@ const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
 type Reply = 'waiting' | 'accepted' | 'declined';
 
 /** Interviews tab: businesses interested in you (design J5Requests). */
-export default function J5Requests() {
+function SampleJ5Requests() {
   const nav = useNav();
   const p = useParams();
   const { s, set } = useV2();
@@ -254,4 +256,9 @@ export default function J5Requests() {
         : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J5Requests() {
+  return isV2Connected() ? <LiveJ5Requests /> : <SampleJ5Requests />;
 }

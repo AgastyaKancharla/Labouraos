@@ -30,7 +30,7 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.getByText('Test Tiffins')).toBeTruthy();
     expect(screen.getByText('Business ID BZ-0318')).toBeTruthy();
     expect(screen.getByText('Your details are with Laboura')).toBeTruthy();
-    expect(screen.getByTestId('b2-soon')).toHaveTextContent('Seeing people, your vacancies and payments are coming soon in this app.');
+    expect(screen.getByTestId('b2-soon')).toHaveTextContent('Payment in this app is coming soon.');
     // Nothing of the sample home: its business, its owner, its ID, its people or its money.
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
@@ -63,6 +63,16 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B7Account');
   });
 
+  it('opens set-up and vacancies, Hiring and Your staff', async () => {
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome() }), account: bizAccount() });
+    await fireEvent.press(await screen.findByTestId('b2-setup'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B8Setup');
+    await fireEvent.press(screen.getByTestId('b2-hiring'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
+    await fireEvent.press(screen.getByTestId('b2-staff'));
+    expect(router.push).toHaveBeenCalledWith('/v2/B6Staff');
+  });
+
   it('a failed load can be tried again', async () => {
     const home = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue(bizHome());
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home }), account: bizAccount() });
@@ -87,20 +97,32 @@ describe('connected partner home (LiveR2Home)', () => {
     expect(api.home).toHaveBeenCalledWith('p-ref');
     expect(screen.getByText('Test Partner')).toBeTruthy();
     expect(screen.getByText('Your code RF-0042')).toBeTruthy();
-    expect(screen.getByTestId('r2-soon')).toHaveTextContent('Sharing your code, the people you referred and your earnings are coming soon in this app.');
+    // The reward is the server's own figure (₹200 in this answer), never the sample's ₹150.
+    expect(screen.getByTestId('r2-reward')).toHaveTextContent('You earn ₹200 when a person you referred joins a job.');
+    expect(screen.getByTestId('r2-ready')).toHaveTextContent(/4 of 4 checks done/);
     // Nothing of the sample home: its partner, its code, its people or its money.
     expect(screen.queryByText('Ramesh Reddy')).toBeNull();
     expect(screen.queryByText(/RF-00482/)).toBeNull();
     expect(screen.queryByText(/Kiran/)).toBeNull();
-    expect(screen.queryByText(/₹/)).toBeNull();
-    // People and money from the server are not connected yet, so none are shown either.
+    expect(screen.queryByText(/₹150|₹450/)).toBeNull();
+    // People and payouts are on their own screens, so none are listed here.
     expect(screen.queryByText(/Suma/)).toBeNull();
+  });
+
+  it('opens refer someone, payouts and what is left before being paid', async () => {
+    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => refHome() }), account: refAccount() });
+    await fireEvent.press(await screen.findByTestId('r2-refer'));
+    expect(router.push).toHaveBeenCalledWith('/v2/R3Refer');
+    await fireEvent.press(screen.getByTestId('r2-payouts'));
+    expect(router.push).toHaveBeenCalledWith('/v2/R4Payouts');
+    await fireEvent.press(screen.getByTestId('r2-ready'));
+    expect(router.push).toHaveBeenCalledWith('/v2/R5Ready');
   });
 
   it('says which checks are still to do', () => {
     const waiting = partnerStatus(refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' } }));
     expect(waiting.title).toBe('Your details are with Laboura');
-    expect(waiting.next).toBe('Before you can be paid, these are still to do: your photo, the ID check, your UPI ID. They are not in this version of the app yet. Nothing is signed here.');
+    expect(waiting.next).toBe('Before you can be paid, these are still to do: your photo, the ID check, your payout details. They need a 6-digit code that this app cannot send yet. Nothing is signed here.');
     expect(partnerStatus(refHome({ paused: true })).title).toBe('Your partner account is paused');
   });
 
@@ -121,7 +143,7 @@ describe('connected partner home (LiveR2Home)', () => {
 });
 
 describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
-  it('business: the real name, ID and mobile; Help, Privacy and Delete my account open the real screens', async () => {
+  it('business: the real name, ID and mobile; Alerts, Help and Delete my account open the remade screens', async () => {
     await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api: fakeApi(), account: bizAccount() });
     expect(await screen.findByTestId('b7-account-name')).toHaveTextContent('Test Tiffins');
     expect(screen.getByTestId('b7-account-code')).toHaveTextContent('ID BZ-0318');
@@ -130,12 +152,16 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     expect(screen.queryByText(/29ABCDE1234F1Z5/)).toBeNull();
     expect(screen.queryByText(/9876504321/)).toBeNull();
 
+    await fireEvent.press(screen.getByTestId('b7-account-alerts'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X1Alerts');
     await fireEvent.press(screen.getByTestId('b7-account-help'));
-    expect(router.push).toHaveBeenCalledWith('/help');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByTestId('b7-account-privacy'));
-    expect(router.push).toHaveBeenCalledWith('/privacy');
+    expect(router.push).toHaveBeenLastCalledWith('/privacy');
     await fireEvent.press(screen.getByTestId('b7-account-delete'));
-    expect(router.push).toHaveBeenCalledWith('/delete-account');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
+    // The old Help, Messages and Delete screens are not opened from here any more.
+    for (const old of ['/help', '/inbox', '/delete-account']) expect(router.push).not.toHaveBeenCalledWith(old);
   });
 
   it('business: Log out really signs out, then goes to the start', async () => {
@@ -155,7 +181,12 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     expect(screen.getByTestId('r6-me-mobile')).toHaveTextContent('Mobile +91 ••••••4321');
     expect(screen.queryByText('Ramesh Reddy')).toBeNull();
     await fireEvent.press(screen.getByTestId('r6-me-help'));
-    expect(router.push).toHaveBeenCalledWith('/help');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
+    await fireEvent.press(screen.getByTestId('r6-me-alerts'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X1Alerts');
+    await fireEvent.press(screen.getByTestId('r6-me-delete'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
+    expect(router.push).not.toHaveBeenCalledWith('/help');
     await fireEvent.press(screen.getByTestId('r6-me-logout'));
     await waitFor(() => expect(api.signOut).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));

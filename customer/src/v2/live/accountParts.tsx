@@ -8,8 +8,10 @@ import type { Area, CallbackTopic, CustomerAccount, FormOptions, ProfileKind, Pr
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
+import { useUnreadCount } from '@/push/unread';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Row, Screen, Txt, ic } from '../ui';
+import { useNav } from '../nav';
+import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Txt, ic } from '../ui';
 
 /**
  * Parts shared by the connected business and partner screens (sign-up, home, account).
@@ -246,7 +248,7 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: 
 /** "Ask Laboura to call me": a real call-back request (POST /me/callback-requests). */
 export function AskForCall({ profileId, topic, testID }: { profileId: string; topic: CallbackTopic; testID: string }) {
   const api = useCustomerApi();
-  const router = useRouter();
+  const nav = useNav();
   const { t } = useI18n();
   const ask = useMutation({ mutationFn: () => api.requestCallback({ profileId, topic, when: 'now', from: null, to: null, note: null }) });
   if (ask.isSuccess) {
@@ -262,7 +264,7 @@ export function AskForCall({ profileId, topic, testID }: { profileId: string; to
     <Col gap={8}>
       <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : 'green'} d={ic.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
       {ask.isError ? (
-        <Note tone="bad" onPress={() => router.push(routes.help)}>
+        <Note tone="bad" onPress={() => nav.go('X2Help')}>
           <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>
             {`${errorText(t, ask.error)} Tap here to open Help.`}
           </Txt>
@@ -276,11 +278,14 @@ export function AskForCall({ profileId, topic, testID }: { profileId: string; to
 
 const KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
 
-/** The connected account page: the real name, mobile number and code; Help, Privacy, Delete my account; Log out. */
+/** The connected account page: the real name, mobile number and code; Alerts, Help, Privacy, Delete my account (the remade screens); Log out. */
 export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; title: string; testID: string }) {
   const router = useRouter();
+  const nav = useNav();
   const { signOut } = useAuth();
   const mine = useMyProfile(kind);
+  // The real number of messages not read yet (GET /me/inbox), as the bell of the present app counts them.
+  const unread = useUnreadCount();
   const [leaving, setLeaving] = useState(false);
   const mobile = maskedMobile(mine.account);
 
@@ -315,9 +320,10 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
           ) : null}
         </Card>
         <List>
-          <Li title="Help and talk to Laboura" chevron onPress={() => router.push(routes.help)} testID={`${testID}-help`} />
+          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
+          <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
           <Li title="Privacy and my data" chevron onPress={() => router.push(routes.privacy)} testID={`${testID}-privacy`} />
-          <Li chevron last onPress={() => router.push(routes.deleteAccount)} testID={`${testID}-delete`}>
+          <Li chevron last onPress={() => nav.go('X3Delete')} testID={`${testID}-delete`}>
             <Txt v="small" w={700} color={C.redText}>
               Delete my account
             </Txt>

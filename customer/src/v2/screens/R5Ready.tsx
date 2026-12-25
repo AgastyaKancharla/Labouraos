@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { Btn, C, Card, Col, Header, Icon, IdCard, Input, Li, List, Note, Pill, Row, Screen, Tag, Tile, Txt, ic, soon, tileFg } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR5Ready from '../live/LiveR5Ready';
 
 const TITLES = ['Get ready to be paid', 'Live selfie', 'Check your ID', 'Your UPI', 'All set'] as const;
 const PCT = [0, 33, 66, 90, 100] as const;
@@ -23,7 +25,7 @@ function startStep(text: string | undefined): number {
 }
 
 /** Partner: selfie, ID and UPI, the three steps before Laboura can pay. */
-export default function R5Ready() {
+function SampleR5Ready() {
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
@@ -160,3 +162,8 @@ const styles = StyleSheet.create({
   frame: { width: 190, height: 190, borderWidth: 3, borderStyle: 'dashed', borderColor: C.cyan, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   camLabel: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R5Ready() {
+  return isV2Connected() ? <LiveR5Ready /> : <SampleR5Ready />;
+}

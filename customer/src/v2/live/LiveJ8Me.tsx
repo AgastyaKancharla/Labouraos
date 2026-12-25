@@ -6,12 +6,14 @@ import type { ProfileDetails, TradeYears } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
-import { Btn, Card, DL, Header, Li, List, Note, Screen, Txt } from '../ui';
+import { useUnreadCount } from '@/push/unread';
+import { useNav } from '../nav';
+import { Btn, Card, DL, Header, Li, List, Note, Pill, Screen, Txt } from '../ui';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
  * "Me", connected (the remade J8Me on Laboura's real server): who is signed in, their saved details to
- * read, the real Help, Privacy and Delete my account screens, and Log out. Nothing is changed from
+ * read, the remade Alerts, Help and Delete my account screens, Privacy, and Log out. Nothing is changed from
  * here yet, so there are no switches or steppers: a change goes through Help.
  */
 
@@ -33,10 +35,13 @@ export function workLine(details: ProfileDetails | undefined): string | null {
 
 export default function LiveJ8Me() {
   const router = useRouter();
+  const nav = useNav();
   const { t } = useI18n();
   const api = useCustomerApi();
   const { signOut } = useAuth();
   const me = useMyJobSeeker();
+  // The real number of messages not read yet (GET /me/inbox).
+  const unread = useUnreadCount();
   const profileId = me.profile?.id ?? '';
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: profileId !== '' });
   const [leaving, setLeaving] = useState(false);
@@ -96,9 +101,10 @@ export default function LiveJ8Me() {
           ) : null}
 
           <List>
-            <Li title="Help" sub="Talk to Laboura" chevron onPress={() => router.push(routes.help)} testID="j8-help" />
+            <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
+            <Li title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
             <Li title="Privacy" sub="How Laboura uses your details" chevron onPress={() => router.push(routes.privacy)} testID="j8-privacy" />
-            <Li title="Delete my account" chevron last onPress={() => router.push(routes.deleteAccount)} testID="j8-delete" />
+            <Li title="Delete my account" chevron last onPress={() => nav.go('X3Delete')} testID="j8-delete" />
           </List>
 
           <Btn label={leaving ? 'Logging out…' : 'Log out'} variant="lineDanger" disabled={leaving} onPress={() => void logOut()} testID="j8-logout" />

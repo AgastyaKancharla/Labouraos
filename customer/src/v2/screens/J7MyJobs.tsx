@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveJ7MyJobs from '../live/LiveJ7MyJobs';
 import { useNav } from '../nav';
 import { B, Bar, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, Pill, Row, Screen, Seg, Slots, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 
@@ -50,7 +52,7 @@ const TABS: readonly { key: TabKey; label: string }[] = [
 const TAB_LABELS = TABS.map((t) => t.label);
 
 /** Design artboard J7MyJobs: my jobs, the Placement service and warnings. */
-export default function J7MyJobs() {
+function SampleJ7MyJobs() {
   const nav = useNav();
   const [tab, setTab] = useState<TabKey>('Active');
   const tabLabel = TABS.find((t) => t.key === tab)?.label ?? 'Active · 2';
@@ -160,6 +162,11 @@ export default function J7MyJobs() {
       </Card>
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J7MyJobs() {
+  return isV2Connected() ? <LiveJ7MyJobs /> : <SampleJ7MyJobs />;
 }
 
 const styles = StyleSheet.create({

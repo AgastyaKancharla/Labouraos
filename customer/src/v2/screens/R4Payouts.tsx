@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { C, Card, Col, Grid, Header, Icon, Li, List, Note, Screen, Sec, Step, Tabs, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR4Payouts from '../live/LiveR4Payouts';
 
 const ROWS: readonly { n: string; s: string; st: string; tone: Tone; paid: boolean }[] = [
   { n: 'Kiran joined', s: 'Joined 20 Dec · waiting for approval', st: 'Coming', tone: 'blue', paid: false },
@@ -10,7 +12,7 @@ const ROWS: readonly { n: string; s: string; st: string; tone: Tone; paid: boole
 ];
 
 /** Partner: the money Laboura sent, what is coming, and where it is paid. */
-export default function R4Payouts() {
+function SampleR4Payouts() {
   const [change, setChange] = useState(false);
 
   return (
@@ -75,3 +77,8 @@ export default function R4Payouts() {
 const styles = StyleSheet.create({
   box: { borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R4Payouts() {
+  return isV2Connected() ? <LiveR4Payouts /> : <SampleR4Payouts />;
+}

@@ -379,7 +379,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           progress={progress}
           right={
             step < LAST_STEP ? (
-              <Txt v="tiny" w={600} color={C.white} onPress={() => router.push(routes.help)} testID="j1-help">
+              <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j1-help">
                 Need help?
               </Txt>
             ) : null

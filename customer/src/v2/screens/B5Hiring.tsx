@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Avatar, Bar, Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Note, Panel, Pill, Row, Screen, Seg, Select, Sheet, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB5Hiring from '../live/LiveB5Hiring';
 
 /** Design "B5Hiring": the Hiring tab of a business (Open / Interviews / Done, "Tell us how it went", interview times). */
 
@@ -64,7 +66,7 @@ const COUNTS: readonly { big: string; small: string }[] = [
   { big: 'Day 3', small: 'of 30' },
 ];
 
-export default function B5Hiring() {
+function SampleB5Hiring() {
   const [tab, setTab] = useState<Tab>('Open');
   const [sheet, setSheet] = useState<'' | 'out' | 'book'>('');
   const [out, setOut] = useState<Out>('');
@@ -229,3 +231,8 @@ const st = StyleSheet.create({
   day: { flex: 1, minHeight: 64, borderWidth: 2, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 },
   count: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 4 },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B5Hiring() {
+  return isV2Connected() ? <LiveB5Hiring /> : <SampleB5Hiring />;
+}

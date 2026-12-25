@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveX2Help from '../live/LiveX2Help';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Header, Icon, Li, List, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
 
@@ -37,8 +39,13 @@ const TOPICS = ['Payment', 'Refund', 'Interview', 'A warning', 'Other'] as const
 const WHEN_OPEN = ['Within 1 hour', 'This evening', 'Tomorrow'] as const;
 const WHEN_CLOSED = ['Tomorrow 9 am', 'Tomorrow noon', 'Tomorrow 4 pm'] as const;
 
-/** Design artboard X2Help: help, talk to Laboura, common questions, report a problem. */
+/** Help: the sample page, or in the connected build Laboura's real contact details and call-back requests. */
 export default function X2Help() {
+  return isV2Connected() ? <LiveX2Help /> : <SampleX2Help />;
+}
+
+/** Design artboard X2Help: help, talk to Laboura, common questions, report a problem. */
+function SampleX2Help() {
   const nav = useNav();
   const p = useParams();
   // The office is open unless the screen is opened with open=0 or open=false.

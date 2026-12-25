@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Avatar, Between, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, Panel, Pill, Row, Screen, Sheet, Stat, Step, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB6Staff from '../live/LiveB6Staff';
 
 /** Design "B6Staff": the people a business hired through Laboura, the replacement claim and the "They left" sheet. */
 
@@ -33,7 +35,7 @@ const STEPS: readonly { h: string; s: string; c: string }[] = [
 
 const WHY: readonly string[] = ['They quit', 'I let them go', 'Stopped coming', 'Not working well', 'Other'];
 
-export default function B6Staff() {
+function SampleB6Staff() {
   const [left, setLeft] = useState(false);
   const [why, setWhy] = useState('They quit');
   const [lastDay, setLastDay] = useState('Sat 19 Dec');
@@ -126,3 +128,8 @@ const st = StyleSheet.create({
   ring: { width: 74, height: 74, borderRadius: 37, borderWidth: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white },
   chip: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B6Staff() {
+  return isV2Connected() ? <LiveB6Staff /> : <SampleB6Staff />;
+}

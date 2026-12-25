@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -6,7 +5,6 @@ import type { JobSeekerHome, StepState } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
-import { routes } from '@/navigation/routes';
 import { useNav } from '../nav';
 import { Btn, Card, Col, DL, Header, IconBtn, Li, List, Note, Screen, Txt, ic } from '../ui';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
@@ -14,8 +12,8 @@ import { plainError, useMyJobSeeker } from './jobSeekerForm';
 /**
  * Job seeker home, connected (the remade J2Home on Laboura's real server), and modest: the person's
  * name and Laboura ID, where the sign-up stands as the server says it, what happens next, a real
- * "Request a call back", and the way to Me and Help. No jobs, counts, badges or money are drawn here:
- * the server has no list of jobs for the app yet, and nothing is paid in this build.
+ * "Request a call back", and the way to Interview offers, My jobs, Me and Help. No jobs, counts, badges
+ * or money are drawn here: the server has no list of jobs for the app yet, and nothing is paid in this build.
  */
 
 const STEP_WORDS: Record<StepState, string> = { done: 'Done', in_progress: 'Started', not_started: 'Not done yet' };
@@ -35,7 +33,7 @@ export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing
     return { title: 'Your interview is booked', body: `${when(home.interview.startsAt)} · ${home.interview.businessName} · ${home.interview.address}`, tone: 'good' };
   }
   if (home.offer) {
-    return { title: 'A business wants to meet you', body: `Interview time: ${when(home.offer.startsAt)}. To say yes or no, ask for a call below.`, tone: 'due' };
+    return { title: 'A business wants to meet you', body: `Interview time: ${when(home.offer.startsAt)}. Say yes or no under Interview offers.`, tone: 'due' };
   }
   if (home.interviewAccepted) {
     return { title: 'You said yes to an interview', body: `${when(home.interviewAccepted.startsAt)}. The details of the business are on their way.`, tone: 'good' };
@@ -59,7 +57,6 @@ export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing
 
 export default function LiveJ2Home() {
   const nav = useNav();
-  const router = useRouter();
   const { t } = useI18n();
   const api = useCustomerApi();
   const me = useMyJobSeeker();
@@ -74,6 +71,7 @@ export default function LiveJ2Home() {
   const failed = !loading && (me.error !== null || home.isError || wrongKind);
   const code = data?.code ?? me.profile?.code ?? null;
   const standing = data ? standingOf(data, me.account?.contactMe === true) : null;
+  const interview = data?.interview ?? null;
 
   return (
     <Screen
@@ -84,7 +82,7 @@ export default function LiveJ2Home() {
           sub={code ? `Laboura ID ${code}` : undefined}
           right={
             <>
-              <IconBtn d={ic.help} label="Help" onPress={() => router.push(routes.help)} />
+              <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
               <IconBtn d={ic.user} label="Me" onPress={() => nav.go('J8Me')} />
             </>
           }
@@ -105,6 +103,11 @@ export default function LiveJ2Home() {
           <Card variant="focus" tone={standing.tone} gap={6} testID="j2-standing">
             <Txt v="h2">{standing.title}</Txt>
             {standing.body ? <Txt v="small" muted>{standing.body}</Txt> : null}
+            {interview ? (
+              <Btn label="See your interview" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J6Interview', interview.id ? { interviewId: interview.id } : undefined)} testID="j2-interview" />
+            ) : data.offer ? (
+              <Btn label="Answer the offer" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J5Requests')} testID="j2-answer" />
+            ) : null}
           </Card>
 
           <Card gap={0} testID="j2-steps">
@@ -125,11 +128,13 @@ export default function LiveJ2Home() {
             {callback.isError ? <Note tone="bad">{plainError(t, callback.error)}</Note> : null}
           </Col>
 
-          <Note tone="info">Jobs and interviews will show here soon.</Note>
+          <Note tone="info">Jobs to look through will show here soon. Your interview offers are under Interview offers.</Note>
 
           <List>
+            <Li title="Interview offers" sub="Say yes or no to an interview" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
+            <Li title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-my-jobs" />
             <Li title="Me" sub="Your details, privacy, log out" chevron onPress={() => nav.go('J8Me')} testID="j2-me" />
-            <Li title="Help" sub="Talk to Laboura" chevron last onPress={() => router.push(routes.help)} testID="j2-help" />
+            <Li title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
           </List>
         </>
       ) : null}

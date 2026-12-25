@@ -5,6 +5,8 @@ import { ALL_WORK, type WorkGroup } from '../data/lists';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Seg, Stepper, Tile, Txt, ic, soon, tileFg } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB8Setup from '../live/LiveB8Setup';
 
 /**
  * Business profile set-up (design component B8Setup; artboards B8Setup, B8b_ShopPhoto, B8c_Owner,
@@ -191,7 +193,7 @@ function WhiteTag({ children }: { children: string }) {
   );
 }
 
-export default function B8Setup() {
+function SampleB8Setup() {
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
@@ -636,3 +638,8 @@ const st = StyleSheet.create({
   pay: { fontFamily: fonts.display700, fontSize: 19, lineHeight: 25, color: '#0B5F42' },
   vacActs: { paddingVertical: 8, paddingHorizontal: 14 },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B8Setup() {
+  return isV2Connected() ? <LiveB8Setup /> : <SampleB8Setup />;
+}

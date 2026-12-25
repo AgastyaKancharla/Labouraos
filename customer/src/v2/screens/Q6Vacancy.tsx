@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { useParams } from '../nav';
 import { B, Between, Btn, C, Card, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Txt, soon } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveQ6Vacancy from '../live/LiveQ6Vacancy';
 
 /** Design "Q6Vacancy": edit a vacancy, the "ends in 3 days" notice, and the people who can log in. */
 
@@ -11,7 +13,7 @@ const ROWS: readonly { k: string; v: string }[] = [
   { k: 'Branch', v: 'JP Nagar · add another branch' },
 ];
 
-export default function Q6Vacancy() {
+function SampleQ6Vacancy() {
   const p = useParams();
   const expiring = p.expiring === '1' || p.expiring === 'true';
 
@@ -76,3 +78,8 @@ export default function Q6Vacancy() {
 const st = StyleSheet.create({
   inp: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, paddingHorizontal: 14, justifyContent: 'center' },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function Q6Vacancy() {
+  return isV2Connected() ? <LiveQ6Vacancy /> : <SampleQ6Vacancy />;
+}

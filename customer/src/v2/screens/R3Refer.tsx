@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Btn, C, Card, Header, Icon, Input, Li, List, Note, Screen, Sec, Seg, Tabs, Tile, Txt, soon, tileFg } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR3Refer from '../live/LiveR3Refer';
 
 const KINDS = ['A job', 'Staff (business)'] as const;
 
@@ -10,7 +12,7 @@ const POSTER = 'M4 4h16v12H4zM8 20h8M12 16v4';
 const BANNER = 'M3 7h18v10H3zM7 17v4M17 17v4';
 
 /** Partner: refer someone with the code, the QR, or by adding their number. */
-export default function R3Refer() {
+function SampleR3Refer() {
   const [name, setName] = useState('Naveen');
   const [phone, setPhone] = useState('98450 12345');
   const [k, setK] = useState<string>(KINDS[0]);
@@ -85,4 +87,9 @@ export default function R3Refer() {
       <Txt v="note">{"The person must register with your code or your link. Laboura's records decide who referred whom."}</Txt>
     </Screen>
   );
+}
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R3Refer() {
+  return isV2Connected() ? <LiveR3Refer /> : <SampleR3Refer />;
 }

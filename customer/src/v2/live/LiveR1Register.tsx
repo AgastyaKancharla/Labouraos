@@ -117,7 +117,7 @@ export default function LiveR1Register() {
   });
 
   const help = (
-    <Txt v="tiny" w={600} color={C.white} onPress={() => router.push(routes.help)} testID="r1-help">
+    <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="r1-help">
       Need help?
     </Txt>
   );

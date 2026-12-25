@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveX3Delete from '../live/LiveX3Delete';
 import { useNav, useParams, type V2Route } from '../nav';
 import { BigIcon, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, Note, Screen, Tile, Txt, ic, soon } from '../ui';
 
@@ -22,8 +24,13 @@ const ME_SCREEN: Record<Who, V2Route> = { 'Job seeker': 'J8Me', Business: 'B7Acc
 
 const REASONS = ['I got a job somewhere else', 'I did not find what I wanted', 'Too many calls or messages', 'I am worried about my details', 'Other'] as const;
 
-/** Design artboard X3Delete: delete my account in three steps (what happens, confirm with the refund tick, done). */
+/** Delete my account: the sample page, or in the connected build the real request to Laboura's server. */
 export default function X3Delete() {
+  return isV2Connected() ? <LiveX3Delete /> : <SampleX3Delete />;
+}
+
+/** Design artboard X3Delete: delete my account in three steps (what happens, confirm with the refund tick, done). */
+function SampleX3Delete() {
   const nav = useNav();
   const p = useParams();
   const who: Who = p.who === 'Business' || p.who === 'Referral partner' ? p.who : 'Job seeker';

@@ -34,7 +34,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(api.home).toHaveBeenCalledWith('p-9');
     expect(screen.getByText('Your sign-up is not finished yet')).toBeTruthy();
     expect(screen.getByTestId('j2-steps')).toHaveTextContent(/Your details.*Done.*Permission.*Not done yet.*Photo.*Not done yet.*ID check.*Not done yet/);
-    expect(screen.getByText('Jobs and interviews will show here soon.')).toBeTruthy();
+    expect(screen.getByText('Jobs to look through will show here soon. Your interview offers are under Interview offers.')).toBeTruthy();
     // He did not tick "Laboura may call me": no call is promised.
     expect(screen.getByText('Ask for a call below and our team will help you finish your ID check and photo.')).toBeTruthy();
   });
@@ -94,7 +94,35 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await fireEvent.press(await screen.findByTestId('j2-me'));
     expect(router.push).toHaveBeenCalledWith('/v2/J8Me');
     await fireEvent.press(screen.getByTestId('j2-help'));
-    expect(router.push).toHaveBeenCalledWith('/help');
+    expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
+  });
+
+  it('Interview offers and My jobs lead to their screens', async () => {
+    await draw();
+    await fireEvent.press(await screen.findByTestId('j2-offers'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J5Requests');
+    await fireEvent.press(screen.getByTestId('j2-my-jobs'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J7MyJobs');
+    // Nothing waits and nothing is booked: no button for an offer or an interview.
+    expect(screen.queryByTestId('j2-answer')).toBeNull();
+    expect(screen.queryByTestId('j2-interview')).toBeNull();
+  });
+
+  it('an offer the server reports leads to Interview offers', async () => {
+    await draw(fakeApi({ home: async () => meenaHome({ offer: { startsAt: '2026-12-28T05:30:00.000Z', replyDueAt: '2026-12-27T05:30:00.000Z' } }) }));
+    expect(await screen.findByText('Interview time: Mon 28 Dec, 11:00 AM. Say yes or no under Interview offers.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j2-answer'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J5Requests');
+  });
+
+  it('a booked interview leads to that interview', async () => {
+    await draw(
+      fakeApi({
+        home: async () => meenaHome({ interview: { status: 'booked', id: 'iv-7', startsAt: '2026-12-28T05:30:00.000Z', businessName: 'Test Tiffins', address: '12 Test Road', latitude: null, longitude: null, replyDueAt: null } }),
+      }),
+    );
+    await fireEvent.press(await screen.findByTestId('j2-interview'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J6Interview?interviewId=iv-7');
   });
 
   it('a home that cannot be loaded offers a retry', async () => {

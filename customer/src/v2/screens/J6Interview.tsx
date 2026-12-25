@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveJ6Interview from '../live/LiveJ6Interview';
 import { useNav, useParams } from '../nav';
 import { B, Btn, C, Card, Chip, Col, Glass, Grid, Header, Hero, Icon, Input, Pill, Row, Screen, Sheet, Txt, ic, soon } from '../ui';
 
@@ -10,7 +12,7 @@ const TIMES = ['Mon 21 · 3:00 pm', 'Tue 22 · 11:00 am', 'Tue 22 · 3:00 pm', '
 const PIN = 'M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.800-7 12-7 12zM12 7.400a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200z';
 
 /** Design artboard J6Interview: the interview day (before, checked in, result). */
-export default function J6Interview() {
+function SampleJ6Interview() {
   const nav = useNav();
   const p = useParams();
   const [stage, setStage] = useState<string>(p.stage ?? 'Before');
@@ -152,6 +154,11 @@ export default function J6Interview() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J6Interview() {
+  return isV2Connected() ? <LiveJ6Interview /> : <SampleJ6Interview />;
 }
 
 const styles = StyleSheet.create({

@@ -8,8 +8,9 @@ import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts
 
 /**
  * The business home, connected to Laboura's server (GET /me/profiles/:id/home): the real name, the real
- * Business ID and where the business check stands, in plain words. People, vacancies and payments are
- * not connected yet, so the screen says so and shows none.
+ * Business ID and where the business check stands, in plain words, and the way to the connected set-up and
+ * vacancies, Hiring and Your staff screens. No person, vacancy or amount is drawn on this screen itself, and
+ * payment is not connected yet, so the screen says so.
  */
 
 export interface HomeStatus {
@@ -24,7 +25,7 @@ export function businessStatus(home: BusinessHome): HomeStatus {
   if (home.suspension) return { tone: 'red', pill: 'On hold', title: 'Your business account is on hold', next: 'Talk to Laboura to know why and what to do next.' };
   const tracker = home.tracker;
   if (tracker.approval === 'approved') {
-    return { tone: 'green', pill: 'Checked', title: 'Your business is checked', next: 'Seeing people and managing your vacancies come in the next version of the app. Until then, ask Laboura for a call.' };
+    return { tone: 'green', pill: 'Checked', title: 'Your business is checked', next: "Add your vacancies below. Laboura's team picks people who fit and fixes the interviews with you." };
   }
   if (tracker.approval === 'paused') return { tone: 'amber', pill: 'Paused', title: 'Your business is paused', next: 'Talk to Laboura to start again.' };
   if (tracker.visit === 'booked') return { tone: 'blue', pill: 'Visit booked', title: 'A Laboura visit to your shop is booked', next: 'After the visit, Laboura checks your business.' };
@@ -68,10 +69,13 @@ export default function LiveB2Home() {
           </Card>
           <AskForCall profileId={mine.profile.id} topic={data?.tracker.approval === 'approved' ? 'business' : 'registration'} testID="b2-call" />
           <List>
+            <Li title="Set up and vacancies" sub="Your business check, and add a vacancy" chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
+            <Li title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID="b2-hiring" />
+            <Li title="Your staff" sub="People you hired through Laboura" chevron onPress={() => nav.go('B6Staff')} testID="b2-staff" />
             <Li title="Account" sub="Help, privacy and log out" chevron last onPress={() => nav.go('B7Account')} testID="b2-account" />
           </List>
           <Txt v="note" testID="b2-soon">
-            Seeing people, your vacancies and payments are coming soon in this app.
+            Payment in this app is coming soon.
           </Txt>
         </>
       ) : null}

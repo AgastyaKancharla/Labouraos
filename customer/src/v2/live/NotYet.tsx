@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { routes } from '@/navigation/routes';
+import { useNav } from '../nav';
 import { Btn, Header, Note, Screen, Txt } from '../ui';
 
 /**
  * Shown in the connected build for a remade screen that does not work with Laboura's server yet.
- * It says so plainly and offers what is real: going back, and talking to Laboura.
+ * It says so plainly and offers what is real: going back, and talking to Laboura (the remade Help).
  */
 export default function NotYet() {
   const router = useRouter();
+  const nav = useNav();
   const back = () => (router.canGoBack() ? router.back() : router.replace(routes.start));
   return (
     <Screen
@@ -16,7 +18,7 @@ export default function NotYet() {
       footer={
         <>
           <Btn label="Go back" onPress={back} testID="v2-not-yet-back" />
-          <Btn label="Talk to Laboura" variant="line" onPress={() => router.push(routes.help)} testID="v2-not-yet-help" />
+          <Btn label="Talk to Laboura" variant="line" onPress={() => nav.go('X2Help')} testID="v2-not-yet-help" />
         </>
       }
     >

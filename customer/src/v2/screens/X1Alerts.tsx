@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isV2Connected } from '../connected';
+import LiveX1Alerts from '../live/LiveX1Alerts';
 import { useNav, useParams } from '../nav';
 import { Between, C, Chip, Col, Header, Icon, List, Note, Row, Screen, Tile, Txt, tileFg, type Tone } from '../ui';
 
@@ -67,8 +69,13 @@ const BZ: readonly Group[] = [
 
 const FILTERS = ['All', 'Needs reply', 'Payments'] as const;
 
-/** Design artboard X1Alerts: notifications of a job seeker or a business. */
+/** Alerts: the sample page, or in the connected build the person's real inbox. */
 export default function X1Alerts() {
+  return isV2Connected() ? <LiveX1Alerts /> : <SampleX1Alerts />;
+}
+
+/** Design artboard X1Alerts: notifications of a job seeker or a business. */
+function SampleX1Alerts() {
   const nav = useNav();
   const p = useParams();
   const biz = p.side === 'Business';

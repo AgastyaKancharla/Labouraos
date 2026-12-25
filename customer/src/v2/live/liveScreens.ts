@@ -18,6 +18,19 @@ export const LIVE_SCREENS: ReadonlySet<V2Route> = new Set<V2Route>([
   'R1Register',
   'R2Home',
   'R6Me',
+  'J5Requests',
+  'J6Interview',
+  'J7MyJobs',
+  'B5Hiring',
+  'B6Staff',
+  'B8Setup',
+  'Q6Vacancy',
+  'R3Refer',
+  'R4Payouts',
+  'R5Ready',
+  'X1Alerts',
+  'X2Help',
+  'X3Delete',
 ]);
 
 /** Open to a person who is not signed in. Everything else needs a sign-in. */
