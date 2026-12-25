@@ -842,3 +842,104 @@ Real jobs nearby.
       |Continue
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 of 5
+      |Before we send
+      |Please tick · the first 2 are needed
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. Th
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  boxes to tick: ['Use my business details (name, kind, place, my name and mobi', 'Show my kind of business and area to job seekers. They see t', 'Laboura may call or message me to help me finish this sign-u']
+  tap b1-send "Send my details Send my details"
+  -- b1-register-body
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |BUSINESS
+      b1-done-name|Green Leaf Cafe
+      b1-done-code|Business ID BZ-00004
+      |Your details are with Laboura.
+      |One step is left: open your vacancy with your PIN. Then you see the people who suit it. Looking and tapping In
+     [b1-open-vacancy|Open my vacancy now
+      |Open my vacancy now
+     [b1-home|Go to Home
+      |Go to Home
+  tap b1-home "Go to Home Go to Home"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business signs up
+
+### business opens the job
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000091"
+  tap s2-next "Continue Continue"
