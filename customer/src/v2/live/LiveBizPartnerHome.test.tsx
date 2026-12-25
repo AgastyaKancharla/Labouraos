@@ -9,7 +9,7 @@ import R2Home from '../screens/R2Home';
 import { V2Provider } from '../store';
 import LiveB2Home, { businessStatus } from './LiveB2Home';
 import LiveB7Account from './LiveB7Account';
-import LiveR2Home, { partnerStatus } from './LiveR2Home';
+import LiveR2Home from './LiveR2Home';
 import LiveR6Me from './LiveR6Me';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -26,12 +26,13 @@ describe('connected business home (LiveB2Home)', () => {
   it('shows the server\'s name, Business ID and status, and no sample value', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByText('Not checked yet')).toBeTruthy();
+    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Set up and vacanciesYour photos and agreement are still to do');
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Hiring', 'Account']);
+    expect(screen.queryByText(/call me|call back/i)).toBeNull();
+    expect(screen.queryByTestId('b2-stopped')).toBeNull();
     expect(api.home).toHaveBeenCalledWith('p-biz');
     expect(screen.getByText('Test Tiffins')).toBeTruthy();
     expect(screen.getByText('Business ID BZ-0318')).toBeTruthy();
-    expect(screen.getByText('Your details are with Laboura')).toBeTruthy();
-    expect(screen.getByTestId('b2-soon')).toHaveTextContent('Payment in this app is coming soon.');
     // Nothing of the sample home: its business, its owner, its ID, its people or its money.
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
@@ -42,7 +43,7 @@ describe('connected business home (LiveB2Home)', () => {
   });
 
   it('says where the business stands in plain words', () => {
-    expect(businessStatus(bizHome()).title).toBe('Your details are with Laboura');
+    expect(businessStatus(bizHome()).title).toBe('Your photos and agreement are still to do');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' } })).title).toBe('Laboura is checking your business');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, visit: 'booked' } })).title).toBe('A Laboura visit to your shop is booked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } })).title).toBe('Your business is checked');
@@ -50,18 +51,19 @@ describe('connected business home (LiveB2Home)', () => {
     expect(businessStatus(bizHome({ suspension: { until: null, permanent: false, reason: null } })).title).toBe('Your business account is on hold');
   });
 
-  it('asks for a real call back', async () => {
-    const api = fakeApi({ home: async () => bizHome(), requestCallback: async () => ({ id: 'cb-1' }) });
-    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await fireEvent.press(await screen.findByTestId('b2-call'));
-    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-biz', topic: 'registration', when: 'now', from: null, to: null, note: null }));
-    expect(await screen.findByTestId('b2-call-done')).toHaveTextContent('We have your request. A Laboura agent will call you back.');
+  it('a business on hold is told so first', async () => {
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome({ suspension: { until: null, permanent: false, reason: null } }) }), account: bizAccount() });
+    expect(await screen.findByTestId('b2-stopped')).toHaveTextContent(/Your business account is on hold/);
   });
 
-  it('opens the account page', async () => {
+  it('the tabs, Help and Add a vacancy lead to their screens', async () => {
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome() }), account: bizAccount() });
-    await fireEvent.press(await screen.findByTestId('b2-account'));
-    expect(router.push).toHaveBeenCalledWith('/v2/B7Account');
+    await fireEvent.press(await screen.findByTestId('b2-add'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/B8Setup?add=1');
+    await fireEvent.press(screen.getByTestId('b2-help'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Account' }));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/B7Account');
   });
 
   it('opens set-up and vacancies, Hiring and Your staff', async () => {
@@ -74,25 +76,25 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B6Staff');
   });
 
-  it('"People for your vacancies" is always there: coming soon while it is off, and it asks for no people here', async () => {
+  it('people switched off: says there are none to look through yet, and asks for none; switched on: the way to them', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     const off = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await screen.findByTestId('b2-people');
-    await waitFor(() => expect(screen.getByTestId('b2-people')).toHaveTextContent('People for your vacanciesComing soon in the app'));
-    await fireEvent.press(screen.getByTestId('b2-people'));
-    expect(router.push).toHaveBeenCalledWith('/v2/B3People');
+    expect(await screen.findByTestId('b2-people-off')).toHaveTextContent(/No people to look through yet.*under Hiring/);
+    expect(screen.queryByTestId('b2-people')).toBeNull();
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await off.unmount();
 
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome() }), account: bizAccount() });
-    expect(await screen.findByTestId('b2-people')).toHaveTextContent('People for your vacanciesPeople who suit your open vacancies');
+    await waitFor(() => expect(screen.queryByTestId('b2-people-off')).toBeNull());
+    await fireEvent.press(await screen.findByTestId('b2-people'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/B3People');
   });
 
   it('a failed load can be tried again', async () => {
     const home = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue(bizHome());
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home }), account: bizAccount() });
     await fireEvent.press(await screen.findByTestId('live-retry'));
-    expect(await screen.findByText('Your details are with Laboura')).toBeTruthy();
+    expect(await screen.findByTestId('b2-hiring')).toBeTruthy();
     expect(screen.queryByText('boom')).toBeNull();
   });
 
@@ -108,8 +110,11 @@ describe('connected partner home (LiveR2Home)', () => {
   it('shows the server\'s name, code and status, and no sample value', async () => {
     const api = fakeApi({ home: async () => refHome() });
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api, account: refAccount() });
-    expect(await screen.findByText('Your checks are done')).toBeTruthy();
+    expect(await screen.findByTestId('r2-refer')).toBeTruthy();
     expect(api.home).toHaveBeenCalledWith('p-ref');
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me']);
+    expect(screen.queryByText(/call me|call back/i)).toBeNull();
+    expect(screen.queryByTestId('r2-paused')).toBeNull();
     expect(screen.getByText('Test Partner')).toBeTruthy();
     expect(screen.getByText('Your code RF-0042')).toBeTruthy();
     // The reward is the server's own figure (₹200 in this answer), never the sample's ₹150.
@@ -134,23 +139,13 @@ describe('connected partner home (LiveR2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/R5Ready');
   });
 
-  it('says which checks are still to do', () => {
-    const waiting = partnerStatus(refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' } }));
-    expect(waiting.title).toBe('Your details are with Laboura');
-    expect(waiting.next).toBe('Before you can be paid, these are still to do: your photo, the ID check, your payout details. Do them under Before you can be paid.');
-    const last = partnerStatus(refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'done', upi: 'not_started' } }));
-    expect(last.next).toBe('Before you can be paid, these are still to do: your payout details. They need a 6-digit code that this app cannot send yet.');
-    expect(partnerStatus(refHome({ paused: true })).title).toBe('Your partner account is paused');
-  });
-
-  it('asks for a real call back and opens Me', async () => {
-    const api = fakeApi({ home: async () => refHome({ steps: { terms: 'not_started', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' } }), requestCallback: async () => ({ id: 'cb-2' }) });
-    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api, account: refAccount() });
-    await fireEvent.press(await screen.findByTestId('r2-me'));
-    expect(router.push).toHaveBeenCalledWith('/v2/R6Me');
-    await fireEvent.press(screen.getByTestId('r2-call'));
-    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-ref', topic: 'registration', when: 'now', from: null, to: null, note: null }));
-    expect(await screen.findByTestId('r2-call-done')).toBeTruthy();
+  it('a paused partner is told so first; Help and Me lead to their screens', async () => {
+    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => refHome({ paused: true }) }), account: refAccount() });
+    expect(await screen.findByTestId('r2-paused')).toHaveTextContent(/Your partner account is paused/);
+    await fireEvent.press(screen.getByTestId('r2-help'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Me' }));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/R6Me');
   });
 
   it('with no partner profile it goes back to the start', async () => {
@@ -237,7 +232,7 @@ describe('the switch between the sample and the connected screen', () => {
   it('the connected build draws the real partner home', async () => {
     process.env.EXPO_PUBLIC_V2 = '1';
     await renderWithApp(<V2Provider><R2Home /></V2Provider>, { api: fakeApi({ home: async () => refHome() }), account: refAccount() });
-    expect(await screen.findByText('Your checks are done')).toBeTruthy();
+    expect(await screen.findByTestId('r2-ready')).toBeTruthy();
     expect(screen.getByText('Test Partner')).toBeTruthy();
     expect(screen.queryByText('Ramesh Reddy')).toBeNull();
   });

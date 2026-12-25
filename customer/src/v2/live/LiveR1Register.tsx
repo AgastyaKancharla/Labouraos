@@ -160,10 +160,10 @@ export default function LiveR1Register() {
         {done.willCall ? (
           <Note tone="ok">{"Laboura's team will call you to help you finish these steps."}</Note>
         ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Home.</Note>
+          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
         )}
-        <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
-        <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
+        <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
+        <Btn label="Do my checks now" variant="line" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
       </Screen>
     );
   }

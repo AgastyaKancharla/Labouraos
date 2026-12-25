@@ -4,7 +4,7 @@ import type { SuitablePerson } from '@/api/interest';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, Card, Header, Li, List, Note, Screen, Txt } from '../ui';
+import { Between, Btn, Card, Header, Li, List, Note, Screen, Tabs, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { payLine } from './bizParts';
 import { ComingSoon, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, useSuitablePeople, yearsWords } from './interestParts';
@@ -112,7 +112,8 @@ export default function LiveB3People() {
   return (
     <Screen
       testID="b3-people-live"
-      header={<Header back kicker="Business" title={picking ? 'People for your vacancies' : 'People for your vacancy'} sub={!off && vacancy ? [vacancyTitle(vacancy), vacancy.code].filter(Boolean).join(' · ') : undefined} />}
+      tabs={<Tabs kind="biz" active="people" plain />}
+      header={<Header kicker="Business" title={picking ? 'People for your vacancies' : 'People for your vacancy'} sub={!off && vacancy ? [vacancyTitle(vacancy), vacancy.code].filter(Boolean).join(' · ') : undefined} />}
     >
       {failed ? (
         <>

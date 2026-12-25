@@ -13,7 +13,7 @@ import { useUnreadCount } from '@/push/unread';
 import { rupeesExact } from '@/screens/Receipt/receipt';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Tabs, Txt, ic } from '../ui';
 
 /**
  * Parts shared by the connected business and partner screens (sign-up, home, account).
@@ -398,7 +398,7 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
   }
 
   return (
-    <Screen testID={testID} header={<Header back title={title} />}>
+    <Screen testID={testID} header={<Header title={title} />} tabs={<Tabs kind={kind === 'business' ? 'biz' : 'ref'} active={kind === 'business' ? 'account' : 'me'} plain />}>
       {body}
     </Screen>
   );

@@ -198,7 +198,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(steps.submitConsent).toHaveBeenCalledTimes(1);
     expect(steps.submitConsent).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, [...NEEDED, 'promotions'], 'mock-hash');
     expect(screen.getByText(/Your permission is saved\. Your photo and ID check are still to do\. Do them now, or later from your home screen\./)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Go on: photo and ID check');
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do my photo and ID check now');
     expect(screen.queryByText(/VERIFIED|Verified|LB-/)).toBeNull();
     expect(api.me).toHaveBeenCalled();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
@@ -219,7 +219,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
     expect(steps.submitConsent).not.toHaveBeenCalled();
     expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Finish my sign-up');
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do my permission, photo and ID check now');
   });
 
   it('the terms do not load: the three plain ticks, and nothing is called saved', async () => {

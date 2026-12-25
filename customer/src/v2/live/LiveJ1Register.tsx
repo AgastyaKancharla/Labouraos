@@ -390,8 +390,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const footer =
     step === LAST_STEP ? (
       <>
-        <Btn label={done?.permission ? 'Go on: photo and ID check' : 'Finish my sign-up'} onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />
-        <Btn label="Go to my home" variant="line" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+        <Btn label="Go to my home" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+        <Btn label={done?.permission ? 'Do my photo and ID check now' : 'Do my permission, photo and ID check now'} variant="line" onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />
       </>
     ) : step === STEP.permission ? (
       <Btn label={sending ? 'Sending…' : 'Enter Laboura'} variant={ready ? 'primary' : 'dis'} disabled={sending || listsLoading || listsFailed} onPress={() => void send()} testID="j1-next" />

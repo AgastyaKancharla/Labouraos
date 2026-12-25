@@ -3,15 +3,15 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
 import { useNav } from '../nav';
-import { Card, Header, IconBtn, Li, List, Pill, Screen, Txt, ic, type Tone } from '../ui';
-import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { useJobsAndPeople } from './interestParts';
 
 /**
- * The business home, connected to Laboura's server (GET /me/profiles/:id/home): the real name, the real
- * Business ID and where the business check stands, in plain words, and the way to the connected set-up and
- * vacancies, People for your vacancies, Hiring and Your staff screens. No person, vacancy or amount is drawn on this screen itself, and
- * payment is not connected yet, so the screen says so.
+ * The business home, connected to Laboura's server (GET /me/profiles/:id/home): the normal home with its tabs, from
+ * the first minute after sign-up (owner, 25 Dec 2026: no status card in the way, and no call button; the call-back is
+ * under Help). People, vacancies and interviews first; where the business check stands is one line. A business on
+ * hold or paused is told so at the top. No person, vacancy or amount is drawn on this screen itself.
  */
 
 export interface HomeStatus {
@@ -34,8 +34,8 @@ export function businessStatus(home: BusinessHome): HomeStatus {
   return {
     tone: 'amber',
     pill: 'Not checked yet',
-    title: 'Your details are with Laboura',
-    next: 'Next come your photos and the business agreement. Do them under Set up and vacancies. Nothing is paid in this app.',
+    title: 'Your photos and agreement are still to do',
+    next: 'Do them under Set up and vacancies. Nothing is paid in this app.',
   };
 }
 
@@ -53,33 +53,65 @@ export default function LiveB2Home() {
   const status = data ? businessStatus(data) : null;
   const failed = mine.error ?? (home.isError || (home.data && !data) ? (home.error ?? new Error('not a business home')) : null);
 
+  const stopped = data !== null && (Boolean(data.suspension) || data.tracker.approval === 'paused');
+
   return (
     <Screen
       testID="b2-home"
-      header={<Header kicker="Business" title={name || 'Home'} sub={code ? `Business ID ${code}` : undefined} right={<IconBtn d={ic.user} label="Account" onPress={() => nav.go('B7Account')} />} />}
+      tabs={<Tabs kind="biz" active="home" plain />}
+      header={
+        <Header
+          kicker="Business"
+          title={name || 'Home'}
+          sub={code ? `Business ID ${code}` : undefined}
+          right={
+            <>
+              <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
+              <IconBtn d={ic.bell} label="Alerts" onPress={() => nav.go('X1Alerts')} />
+            </>
+          }
+        />
+      }
     >
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void home.refetch())} /> : null}
       {!failed && !status ? <LoadingBody /> : null}
-      {!failed && status && mine.profile ? (
+      {!failed && status ? (
         <>
-          <Card variant="focus" tone={status.tone === 'green' ? 'good' : 'due'} gap={8} testID="b2-status">
-            <Pill tone={status.tone}>{status.pill}</Pill>
-            <Txt v="title">{status.title}</Txt>
-            <Txt v="small" muted>
-              {status.next}
-            </Txt>
-          </Card>
-          <AskForCall profileId={mine.profile.id} topic={data?.tracker.approval === 'approved' ? 'business' : 'registration'} testID="b2-call" />
+          {stopped ? (
+            <Card variant="focus" tone="due" gap={8} testID="b2-stopped">
+              <Pill tone={status.tone}>{status.pill}</Pill>
+              <Txt v="title">{status.title}</Txt>
+              <Txt v="small" muted>
+                {status.next}
+              </Txt>
+            </Card>
+          ) : null}
+
+          <Sec title="People for your vacancies" />
+          {people === 'off' ? (
+            <Card gap={6} testID="b2-people-off">
+              <Txt v="lbl">No people to look through yet</Txt>
+              <Txt v="small" muted>
+                {"Laboura's team finds people who suit your vacancies. The people they show you, and your interviews, are under Hiring."}
+              </Txt>
+            </Card>
+          ) : (
+            <List>
+              <Li title="See people" sub="People who suit your open vacancies" chevron last onPress={() => nav.replace('B3People')} testID="b2-people" />
+            </List>
+          )}
+
+          <Sec title="Your hiring" />
           <List>
-            <Li title="Set up and vacancies" sub="Your business check, and add a vacancy" chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
-            <Li title="People for your vacancies" sub={people === 'off' ? 'Coming soon in the app' : 'People who suit your open vacancies'} chevron onPress={() => nav.go('B3People')} testID="b2-people" />
+            <Li title="Add a vacancy" sub="Tell us who you need" chevron onPress={() => nav.go('B8Setup', { add: '1' })} testID="b2-add" />
             <Li title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID="b2-hiring" />
-            <Li title="Your staff" sub="People you hired through Laboura" chevron onPress={() => nav.go('B6Staff')} testID="b2-staff" />
-            <Li title="Account" sub="Help, privacy and log out" chevron last onPress={() => nav.go('B7Account')} testID="b2-account" />
+            <Li title="Your staff" sub="People you hired through Laboura" chevron last onPress={() => nav.go('B6Staff')} testID="b2-staff" />
           </List>
-          <Txt v="note" testID="b2-soon">
-            Payment in this app is coming soon.
-          </Txt>
+
+          <List>
+            <Li title="Set up and vacancies" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
+            <Li title="Talk to Laboura" sub="Help, phone and email" chevron last onPress={() => nav.go('X2Help')} testID="b2-help" />
+          </List>
         </>
       ) : null}
     </Screen>

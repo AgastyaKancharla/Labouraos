@@ -3,7 +3,7 @@ import type { JobSeekerHome, JourneyEntry } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { useNav } from '../nav';
-import { Between, Btn, Card, Chip, Col, DL, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Txt, ic } from '../ui';
+import { Between, Btn, Card, Chip, Col, DL, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { businessOf, interviewKind, leftWords, noBody, openOffers, replyError, salaryWords, upcomingInterviews, useMyJourney, useOfferAnswer, waitingOf, warningBody, whenIst } from './journeyParts';
 import { plainError } from './jobSeekerForm';
 
@@ -107,7 +107,7 @@ export default function LiveJ5Requests() {
   const waiting = waitingOf(mine.home);
 
   return (
-    <Screen testID="j5-requests" header={<Header back title="Interview offers" sub="Say yes or no to an interview" />}>
+    <Screen testID="j5-requests" header={<Header title="Interview offers" sub="Say yes or no to an interview" />} tabs={<Tabs kind="js" active="interviews" plain />}>
       {mine.loading ? <Txt v="note" testID="j5-loading">Loading…</Txt> : null}
 
       {mine.error !== null ? (

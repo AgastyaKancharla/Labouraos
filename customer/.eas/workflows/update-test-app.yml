@@ -1,0 +1,23 @@
+# Sends the newest screens to the connected test app ("Laboura Test", eas.json profile v2-apk, channel v2)
+# without a new build. Only phones with that test app get it; the store app uses the channel "production".
+# It works only while the native parts are the same as in the installed build (the runtime fingerprint).
+# The settings below must match the profile v2-apk in eas.json: an update does not read eas.json.
+# Started by hand only.
+name: Update the connected test app
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  update_v2:
+    name: Send the screens to the test app (channel v2)
+    type: update
+    environment: production
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://app.laboura.in
+      EXPO_PUBLIC_API_MODE: live
+      EXPO_PUBLIC_V2: '1'
+    params:
+      platform: android
+      channel: v2

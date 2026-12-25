@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { useNav } from '../nav';
-import { Btn, Card, DL, Header, Li, List, Note, Pill, Screen, Txt } from '../ui';
+import { Btn, Card, DL, Header, Li, List, Note, Pill, Screen, Tabs, Txt } from '../ui';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -65,7 +65,7 @@ export default function LiveJ8Me() {
   };
 
   return (
-    <Screen testID="j8-me" header={<Header title="Me" back />}>
+    <Screen testID="j8-me" header={<Header title="Me" />} tabs={<Tabs kind="js" active="me" plain />}>
       {me.loading ? <Txt v="note" testID="j8-loading">Loading…</Txt> : null}
 
       {me.error !== null ? (
@@ -101,6 +101,7 @@ export default function LiveJ8Me() {
 
           <List>
             <Li title="Edit my details" sub="Work, area, salary, languages" chevron onPress={() => nav.go('J2fSalaryNudge')} testID="j8-edit" />
+            <Li title="My photo and ID check" sub="What is done and what is left" chevron onPress={() => nav.go('J9Verify')} testID="j8-checks" />
             <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
             <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
             <Li title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />

@@ -5,7 +5,7 @@ import { queryKeys } from '@/api/queryClient';
 import { v3bQueryKeys, type EarningsAnswer, type ReferralTrack } from '@/api/v3b';
 import { formatDateKey } from '@/components/form';
 import { rupees } from '@/lib/money';
-import { Btn, C, Card, DL, Grid, Header, Li, List, Pill, Screen, Sec, Txt, type Tone } from '../ui';
+import { Btn, C, Card, DL, Grid, Header, Li, List, Pill, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { HelpNote, dayOf, rewardWords } from './partnerParts';
 
@@ -164,7 +164,7 @@ export default function LiveR4Payouts() {
   const rewardPaise = home.data?.kind === 'referral_partner' && home.data.money.rewardPaise > 0 ? home.data.money.rewardPaise : null;
 
   return (
-    <Screen testID="r4-payouts" header={<Header back title="Payouts" sub="Money Laboura sent you" />}>
+    <Screen testID="r4-payouts" header={<Header title="Payouts" sub="Money Laboura sent you" />} tabs={<Tabs kind="ref" active="payouts" plain />}>
       {mine.error ? <ErrorBody error={mine.error} onRetry={mine.retry} /> : null}
       {!mine.error && !mine.profile ? <LoadingBody /> : null}
       {!mine.error && mine.profile ? (

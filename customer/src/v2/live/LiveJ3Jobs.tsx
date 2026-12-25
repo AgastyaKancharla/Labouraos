@@ -1,7 +1,7 @@
 import type { SuitableJob } from '@/api/interest';
 import { useI18n } from '@/i18n';
 import { useNav } from '../nav';
-import { Between, Btn, Card, Header, Note, Row, Screen, Tag, Txt } from '../ui';
+import { Between, Btn, Card, Header, Note, Row, Screen, Tabs, Tag, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
 import { ComingSoon, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobPay, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
@@ -13,7 +13,7 @@ import { useMyJobSeeker } from './jobSeekerForm';
  * There are no filters, because the server has none and a filter on the loaded jobs alone would hide others.
  */
 
-function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
+export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
   const where = [businessKindWords(job.businessKind), job.area, distanceWords(job.distanceKm)].filter(Boolean).join(' · ');
   const when = [shiftName(job.shift), hoursWords(job.workingHours), job.weeklyOff ? `Weekly off: ${job.weeklyOff}` : null].filter(Boolean).join(' · ');
   const pay = jobPay(job);
@@ -58,7 +58,7 @@ export default function LiveJ3Jobs() {
   const loading = failed === null && !off && first === null;
 
   return (
-    <Screen testID="j3-jobs-live" header={<Header back title="Jobs for you" sub={off ? undefined : 'Nearest first'} />}>
+    <Screen testID="j3-jobs-live" header={<Header title="Jobs for you" sub={off ? undefined : 'Nearest first'} />} tabs={<Tabs kind="js" active="jobs" plain />}>
       {loading ? <LoadingBody /> : null}
 
       {failed !== null ? (

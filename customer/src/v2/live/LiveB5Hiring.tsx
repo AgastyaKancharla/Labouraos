@@ -4,7 +4,7 @@ import { queryKeys } from '@/api/queryClient';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { formatDateKey } from '@/components/form';
 import { useNav } from '../nav';
-import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Txt } from '../ui';
+import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, peopleWord, personLine, shownStatus } from './bizParts';
 
@@ -47,7 +47,7 @@ export default function LiveB5Hiring() {
   const resultDue = interviews.some((iv) => iv.state === 'result_due');
 
   return (
-    <Screen testID="b5-hiring" header={<Header back kicker="Business" title="Hiring" sub="Your vacancies and interviews" />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
+    <Screen testID="b5-hiring" header={<Header kicker="Business" title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void hiring.refetch())} /> : null}
       {!failed && !data ? <LoadingBody /> : null}
       {!failed && data ? (

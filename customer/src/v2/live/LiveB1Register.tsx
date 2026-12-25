@@ -253,8 +253,8 @@ export default function LiveB1Register() {
         header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
         footer={
           <>
-            <Btn label="Go on: photos and agreement" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />
-            <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
+            <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
+            <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />
           </>
         }
       >
@@ -285,7 +285,7 @@ export default function LiveB1Register() {
         {done.willCall ? (
           <Note tone="ok">{"Laboura's team will call you to help you finish the checks."}</Note>
         ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Home.</Note>
+          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
         )}
       </Screen>
     );

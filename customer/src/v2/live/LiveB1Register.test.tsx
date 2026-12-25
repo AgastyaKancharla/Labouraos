@@ -217,7 +217,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
     expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'Asha Stores', staffNeeded: [] }), { requestId: PIN_PROOF, code: '' });
     expect(api.updateMe).not.toHaveBeenCalled();
-    expect(await screen.findByText('Want help with the next steps? You can ask for a call from Home.')).toBeTruthy();
+    expect(await screen.findByText('Want help with the next steps? You can ask for a call from Help.')).toBeTruthy();
     expect(screen.queryByText(/will call you/)).toBeNull();
   });
 

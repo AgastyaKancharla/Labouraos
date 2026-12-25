@@ -994,8 +994,11 @@ export const REF_TABS: readonly TabItem[] = [
   { key: 'me', label: 'Me', d: ic.user, to: 'R6Me' },
 ];
 
-/** `.tabbar`: the bottom tabs. `kind`: job seeker, business or referral partner; `active`: the tab's key. */
-export function Tabs({ kind, active }: { kind: 'js' | 'biz' | 'ref'; active: string }) {
+/**
+ * `.tabbar`: the bottom tabs. `kind`: job seeker, business or referral partner; `active`: the tab's key.
+ * `plain`: no number on a tab (the connected screens: the numbers here are sample values).
+ */
+export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 'ref'; active: string; plain?: boolean }) {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
@@ -1007,7 +1010,7 @@ export function Tabs({ kind, active }: { kind: 'js' | 'biz' | 'ref'; active: str
           <Pressable key={tab.key} onPress={() => nav.replace(tab.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tab.label} style={styles.tab}>
             <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
               <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
-              {tab.badge ? (
+              {tab.badge && !plain ? (
                 <View style={[styles.badge, { top: -3, right: 2 }]}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
