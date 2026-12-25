@@ -2497,3 +2497,17 @@ Real jobs nearby.
       |To do
      [reg-resume-continue|Continue to the selfie
       |Continue to the selfie
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
+  tap reg-selfie-camera-take "Take a selfie Take a selfie"
+  tap reg-selfie-camera-use "Use this photo Use this photo"
