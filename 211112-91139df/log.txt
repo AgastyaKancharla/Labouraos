@@ -318,3 +318,52 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Selected
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+FAILED answers: not on the screen: re.compile('^match-.*-selected$'), screen j5-requests-body-content
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Selected
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OFFICE READY
+exit 0
