@@ -3,9 +3,10 @@ import { Linking } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { useAuth } from '@/auth/AuthProvider';
-import { formatDayIst } from '@/lib/format';
 import { PRIVACY_URL } from '@/screens/Privacy';
 import { openSecureSheet } from '@/sheet/openSheet';
+import { t2 } from '../i18n';
+import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, Card, Col, Header, Li, List, Note, Screen, Sec, Txt } from '../ui';
 import { CompanyCard } from './accountParts';
@@ -42,7 +43,7 @@ function SignedDocuments({ profileId }: { profileId: string }) {
           <Li
             key={copy.kind}
             title={copy.title}
-            sub={copy.signedAt ? `You agreed on ${formatDayIst(copy.signedAt)}` : undefined}
+            sub={copy.signedAt ? t2('You agreed on {day}', { day: formatDayIst(copy.signedAt) }) : undefined}
             chevron
             last={i === list.length - 1}
             onPress={() => open(copy.copyUrl!)}

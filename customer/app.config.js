@@ -55,8 +55,8 @@ const LOCATION_REASON = 'Laboura uses your location only when you tap "Locate me
 
 module.exports = () => ({
   // The sample build (eas.json `sample-apk`) carries its own name, so it is never taken for the real app.
-  // So does the connected test build of the remade screens (eas.json `v2-apk`).
-  name: process.env.EXPO_PUBLIC_SAMPLE_BUILD === '1' ? 'Laboura Sample' : process.env.EXPO_PUBLIC_V2 === '1' ? 'Laboura Test' : 'Laboura',
+  // So does the connected test app (eas.json `v2-apk`). The real app (`production`, `production-apk`) is "Laboura".
+  name: process.env.EXPO_PUBLIC_SAMPLE_BUILD === '1' ? 'Laboura Sample' : process.env.EXPO_PUBLIC_V2_TEST === '1' ? 'Laboura Test' : 'Laboura',
   slug: 'laboura',
   owner: EAS_OWNER,
   scheme: 'laboura',

@@ -40,8 +40,8 @@ export function kindOf(raw: string | undefined): ProfileKind {
 }
 
 const LATER: Record<ProfileKind, { title: string; body: string }> = {
-  job_seeker: { title: 'Your ID check is done', body: 'Only the fee is left. Paying in this app is coming soon, so nothing is paid here. Ask for a call and our team will tell you the next step.' },
-  business: { title: 'What happens next', body: "Laboura's team checks your business. Payment in this app is coming soon, so nothing is paid here." },
+  job_seeker: { title: 'Your ID check is done', body: 'Only the fee is left. Nothing is paid here. Ask for a call and our team will tell you the next step.' },
+  business: { title: 'What happens next', body: "Laboura's team checks your business. Nothing is paid here." },
   referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. Ask for a call and our team will tell you how to give them.' },
 };
 

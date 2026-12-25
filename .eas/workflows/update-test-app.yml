@@ -20,6 +20,8 @@ jobs:
       EXPO_PUBLIC_API_URL: https://app.laboura.in
       EXPO_PUBLIC_API_MODE: live
       EXPO_PUBLIC_V2: '1'
+      EXPO_PUBLIC_V2_TEST: '1'
+      EXPO_PUBLIC_V2_PAY: '0'
     defaults:
       run:
         working_directory: ./customer

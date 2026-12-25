@@ -204,7 +204,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     await draw(apiWith({ journey: async () => none({ guarantee: null }), home: async () => jsHome() }));
     const card = await screen.findByTestId('j7-waiting');
     expect(card).toHaveTextContent(/Interview offers start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./);
-    expect(card).toHaveTextContent(/Paying in this app is coming soon\./);
+    expect(card).toHaveTextContent(/Laboura's team will tell you how to pay the fee\./);
     expect(screen.queryByTestId('j7-empty')).toBeNull();
   });
 

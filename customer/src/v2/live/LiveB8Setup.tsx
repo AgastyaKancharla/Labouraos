@@ -5,12 +5,13 @@ import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
 import { legalMinimumOf, type BusinessHome, type OtpProof, type VacancyDraft, type VacancyStatus, type VacancySummary } from '@/api/types';
 import { v3bQueryKeys } from '@/api/v3b';
-import { formatDateKey, todayKeyIst } from '@/components/form';
+import { todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { clearDraft, useDraft } from '@/lib/drafts';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { experienceYears } from '@/screens/shared/choices';
+import { t2, t2Join } from '../i18n';
+import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
@@ -225,7 +226,9 @@ export default function LiveB8Setup() {
       <Screen testID="b8-setup" header={<Header back onBack={toSteps} kicker="Vacancy" title="Confirm your vacancy" right={help} />}>
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="b8-draft-saved">
-            {`Your ${pending.trade ? `${pending.trade} ` : ''}vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.`}
+            {pending.trade
+              ? t2('Your {work} vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.', { work: t2(pending.trade) })
+              : t2('Your vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.')}
           </Txt>
         </Note>
         {tickFor !== null ? (
@@ -233,7 +236,7 @@ export default function LiveB8Setup() {
             <Note tone="warn">
               <Txt v="note" color={NOTE_FG.warn} testID="b8-tick-note">
                 {tickFor > 0
-                  ? `The pay is below the legal minimum wage. The legal minimum for this work is about ${rupees(tickFor)} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.`
+                  ? t2('The pay is below the legal minimum wage. The legal minimum for this work is about {amount} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.', { amount: rupees(tickFor) })
                   : 'The pay is below the legal minimum wage. You are the employer and must pay at least the legal minimum wage, PF and ESI.'}
               </Txt>
             </Note>
@@ -263,8 +266,8 @@ export default function LiveB8Setup() {
 
   if (view === 'form' && !biz?.suspension) {
     const tradeQq = tradeQ.trim().toLowerCase();
-    const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq)) : trades).slice(0, 30);
-    const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? `Usual pay for this work: ${rupees(picked.salaryMinPaise)} to ${rupees(picked.salaryMaxPaise)} a month.` : null;
+    const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades).slice(0, 30);
+    const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(picked.salaryMinPaise), to: rupees(picked.salaryMaxPaise) }) : null;
     const ready = !!profileId && !!options.data && draftReady;
     return (
       <Screen
@@ -317,7 +320,7 @@ export default function LiveB8Setup() {
             {tried && missing.length > 0 ? (
               <Note tone="bad">
                 <Txt v="note" color={NOTE_FG.bad} testID="b8-missing">
-                  {`Please add: ${missing.join(', ')}.`}
+                  {t2('Please add: {things}.', { things: t2Join(missing) })}
                 </Txt>
               </Note>
             ) : null}
@@ -348,7 +351,7 @@ export default function LiveB8Setup() {
   return (
     <Screen
       testID="b8-setup"
-      header={<Header back kicker="Business" title="Set up and vacancies" sub={code ? `Business ID ${code}` : undefined} right={help} />}
+      header={<Header back kicker="Business" title="Set up and vacancies" sub={code ? t2('Business ID {code}', { code }) : undefined} right={help} />}
       footer={canAdd ? <Btn label="Add a vacancy" onPress={startAdd} testID="b8-add" /> : undefined}
     >
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void home.refetch())} /> : null}
@@ -357,10 +360,10 @@ export default function LiveB8Setup() {
         <>
           {confirmed ? (
             <Card variant="focus" tone="good" gap={6} testID="b8-confirmed">
-              <Txt v="title">{`Your ${confirmed.trade ? `${confirmed.trade} ` : ''}vacancy is confirmed`}</Txt>
+              <Txt v="title">{confirmed.trade ? t2('Your {work} vacancy is confirmed', { work: t2(confirmed.trade) }) : t2('Your vacancy is confirmed')}</Txt>
               {confirmed.code ? (
                 <Txt v="small" w={700} testID="b8-confirmed-code">
-                  {`Vacancy ${confirmed.code}`}
+                  {t2('Vacancy {code}', { code: confirmed.code })}
                 </Txt>
               ) : null}
               <Txt v="small" muted>
@@ -413,7 +416,7 @@ export default function LiveB8Setup() {
             <Card key={draft.id} gap={8} testID={`b8-draft-${draft.id}`}>
               <Between>
                 <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                  {`${draft.trade || 'Vacancy'}${draft.openings ? ` · ${draft.openings} ${peopleWord(draft.openings)}` : ''}`}
+                  {`${t2(draft.trade || 'Vacancy')}${draft.openings ? ` · ${draft.openings} ${peopleWord(draft.openings)}` : ''}`}
                 </Txt>
                 <Pill tone={VACANCY_WORDS.draft.tone}>{VACANCY_WORDS.draft.pill}</Pill>
               </Between>
@@ -432,8 +435,8 @@ export default function LiveB8Setup() {
               {posted.map((v, i) => (
                 <Li
                   key={v.id}
-                  title={`${v.trade}${v.role ? ` · ${v.role}` : ''} · ${v.openings} ${peopleWord(v.openings)}`}
-                  sub={[v.code, payLine(v), v.startDate ? `Start ${formatDateKey(v.startDate)}` : null].filter(Boolean).join(' · ')}
+                  title={t2Join([v.trade, v.role, `${v.openings} ${peopleWord(v.openings)}`], ' · ')}
+                  sub={[v.code, payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
                   right={<Pill tone={VACANCY_WORDS[v.status].tone}>{VACANCY_WORDS[v.status].pill}</Pill>}
                   chevron
                   last={i === posted.length - 1}

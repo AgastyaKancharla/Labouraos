@@ -13,8 +13,10 @@ import { useUnreadCount } from '@/push/unread';
 import { rupeesExact } from '@/screens/Receipt/receipt';
 import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { asTyped, t2 } from '../i18n';
 import { useNav, type V2Route } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { LanguageRow } from './LanguageRow';
 
 /**
  * Parts shared by the connected business and partner screens (sign-up, home, account).
@@ -118,7 +120,7 @@ export function ProblemNote({ problem, testID }: { problem: RegisterProblem; tes
           {problem.text}
         </Txt>
       </Note>
-      {problem.call && phone ? <Btn label={`Call Laboura · ${phone}`} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
+      {problem.call && phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
       {problem.call ? <AskForCall profileId={null} topic="registration" variant="line" testID={testID ? `${testID}-ask` : 'problem-ask'} /> : null}
     </Col>
   );
@@ -143,7 +145,7 @@ export function WithTeamCard({ known, testID }: { known: boolean; testID: string
           ? 'It was registered on a call, so there is no form to fill here. Talk to the team and they will help you go on.'
           : 'Then do not fill the form again: it will not be accepted for the same number. Talk to the team and they will help you go on.'}
       </Txt>
-      {phone ? <Btn label={`Call Laboura · ${phone}`} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
+      {phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
       <AskForCall profileId={null} topic="registration" variant="line" note={WITH_TEAM_NOTE} testID={`${testID}-ask`} />
     </Card>
   );
@@ -306,7 +308,7 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
       {ask.isError ? (
         <Note tone="bad" onPress={() => nav.go('X2Help')}>
           <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>
-            {`${errorText(t, ask.error)} Tap here to open Help.`}
+            {t2('{problem} Tap here to open Help.', { problem: errorText(t, ask.error) })}
           </Txt>
         </Note>
       ) : null}
@@ -327,7 +329,7 @@ export function CompanyCard({ testID }: { testID: string }) {
     <Card variant="soft" gap={4} testID={testID}>
       <Txt v="small" w={700}>{company.legalName}</Txt>
       {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
-      {officerLine ? <Txt v="tiny" muted>{`Grievance Officer: ${officerLine}`}</Txt> : null}
+      {officerLine ? <Txt v="tiny" muted>{t2('Grievance Officer: {who}', { who: officerLine })}</Txt> : null}
     </Card>
   );
 }
@@ -335,7 +337,7 @@ export function CompanyCard({ testID }: { testID: string }) {
 // ------------------------------------------------------------------ money: read only
 
 /** Said wherever money is due while paying is switched off (`isPayOn`). */
-export const PAY_OFF_TEXT = 'Paying in this app is not switched on yet. Nothing is charged.';
+export const PAY_OFF_TEXT = 'Nothing is paid in the app right now, and nothing is charged.';
 
 /** "₹499", and "₹588.82" when the server's amount has paise (GST), so it matches what the bank shows. */
 export function amountText(paise: number): string {
@@ -455,19 +457,19 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
       <>
         <Card variant="lift" gap={6}>
           <Txt v="title" testID={`${testID}-name`}>
-            {mine.profile.displayName}
+            {asTyped(mine.profile.displayName)}
           </Txt>
           <Txt v="small" muted>
             {KIND_WORDS[kind]}
           </Txt>
           {mine.profile.code ? (
             <Txt v="small" w={700} testID={`${testID}-code`}>
-              {`ID ${mine.profile.code}`}
+              {t2('ID {code}', { code: mine.profile.code })}
             </Txt>
           ) : null}
           {mobile ? (
             <Txt v="small" muted testID={`${testID}-mobile`}>
-              {`Mobile ${mobile}`}
+              {t2('Mobile {number}', { number: mobile })}
             </Txt>
           ) : null}
         </Card>
@@ -478,7 +480,8 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
           ) : (
             <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment', { for: kind })} testID={`${testID}-payments`} />
           )}
-          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
+          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
+          <LanguageRow testID={`${testID}-language`} />
           <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
           <Li title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID={`${testID}-privacy`} />
           <Li chevron last onPress={() => nav.go('X3Delete')} testID={`${testID}-delete`}>

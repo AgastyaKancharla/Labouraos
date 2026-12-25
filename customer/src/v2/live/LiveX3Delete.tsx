@@ -9,6 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
+import { t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
 import { BigIcon, Btn, C, Card, Col, Header, Input, Li, List, NOTE_FG, Note, Screen, Tick, Tile, Txt, ic } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
@@ -33,7 +34,7 @@ const REFUND_FIRST = 'Your refund is still owed. It will be paid first, and your
 
 /** "Payments, invoices": what the server says the law makes Laboura keep. */
 export function keptLine(kept: readonly KeptItem[]): string {
-  const words = kept.map((item) => KEPT_WORDS[item]).join(', ');
+  const words = kept.map((item) => t2(KEPT_WORDS[item])).join(', ');
   return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : '';
 }
 
@@ -87,7 +88,7 @@ export default function LiveX3Delete() {
       if (isApiError(err) && err.code === 'GUARANTEE_WARNING_REQUIRED') {
         const owed = err.field<boolean>('refundOwed') === true && err.field<boolean>('guaranteeRunning') !== true;
         setServerAsksTick(owed ? 'owed' : 'ends');
-        setProblem(`${owed ? REFUND_FIRST : ENDS_REFUND} Tick the box, then type your PIN again.`);
+        setProblem(t2('{problem} Tick the box, then type your PIN again.', { problem: t2(owed ? REFUND_FIRST : ENDS_REFUND) }));
         void info.refetch();
       } else {
         setProblem(deleteProblem(t, err));
@@ -180,7 +181,7 @@ export default function LiveX3Delete() {
               {openRequest ? (
                 <Note tone="info">
                   <Txt v="note" color={NOTE_FG.info} testID="x3-open-request">
-                    {canTakeBack ? `${ALREADY_ASKED} You can still take it back: tap Keep my account.` : `${ALREADY_ASKED} If you changed your mind, talk to Laboura from Help.`}
+                    {t2Join([ALREADY_ASKED, canTakeBack ? 'You can still take it back: tap Keep my account.' : 'If you changed your mind, talk to Laboura from Help.'], ' ')}
                   </Txt>
                 </Note>
               ) : null}
@@ -269,7 +270,7 @@ export default function LiveX3Delete() {
           <Col gap={8}>
             <Txt v="big" center testID="x3-done">Request received</Txt>
             <Txt v="note" center>Your account will be deleted. Our team does this by hand, so it is not done at once.</Txt>
-            {kept ? <Txt v="note" center testID="x3-done-kept">{`What we must keep: ${kept}.`}</Txt> : null}
+            {kept ? <Txt v="note" center testID="x3-done-kept">{t2('What we must keep: {things}.', { things: kept })}</Txt> : null}
             <Txt v="note" center>Close signs you out of the app on this phone.</Txt>
           </Col>
         </>

@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOptionalI18n } from '@/i18n';
 import { fonts } from '@/theme';
-import { isV2Connected } from '@/v2/connected';
+import { isV2TestBuild } from '@/v2/connected';
+import { t2 } from '@/v2/i18n';
 import { V2_ALL } from '@/v2/nav';
 import { isSampleBuild } from '@/v2/sampleBuild';
 import { V2Provider } from '@/v2/store';
@@ -11,14 +13,16 @@ import { C } from '@/v2/ui';
 /**
  * The remade app's screens (design "Laboura app redesign prototype", 25 Dec 2026). They sit beside the
  * present screens until the server can serve them. In the sample build an amber strip on every screen
- * says the data is made up; a tap on it opens the list of every screen. In the connected build a line
- * says that sign-ups are real and that no payment is taken.
+ * says the data is made up; a tap on it opens the list of every screen. In the connected test app a line
+ * says that sign-ups are real. The real app shows nothing there.
  */
 export default function V2Layout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const sample = isSampleBuild();
-  const connected = isV2Connected();
+  const testBuild = isV2TestBuild();
+  // The line below follows the language the person picks (the sample build has no language).
+  useOptionalI18n();
   return (
     <V2Provider>
       <View style={styles.flex}>
@@ -30,9 +34,9 @@ export default function V2Layout() {
               </Text>
             </Pressable>
           ) : null}
-          {connected ? (
+          {testBuild ? (
             <Text style={styles.liveText} accessibilityRole="text" testID="v2-live-strip">
-              Test build · sign-ups are real · no payment is taken
+              {t2('Test build · sign-ups are real')}
             </Text>
           ) : null}
         </View>

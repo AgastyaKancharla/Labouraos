@@ -52,7 +52,13 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     // No sound exists, so nothing says "tap the speaker".
     expect(screen.queryByText(/speaker/i)).toBeNull();
+    expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('Your choice is saved on this phone.');
+    // English, Hindi and Kannada are real on every screen; the other three say what they are for now.
+    await fireEvent.press(screen.getByTestId('s1-lang-Telugu'));
     expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('Most screens are in English for now. Your choice is saved on this phone.');
+    await fireEvent.press(screen.getByTestId('s1-lang-Hindi'));
+    expect(screen.getByText('अपनी भाषा चुनें')).toBeTruthy();
+    expect(screen.getByTestId('s1-lang-note')).toHaveTextContent('आपकी पसंद इस फोन में सेव रहती है।');
     expect(screen.queryByText('Get started')).toBeNull();
   });
 
@@ -65,10 +71,12 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
     await fireEvent.press(screen.getByTestId('s1-continue'));
     await waitFor(() => expect(screen.getByTestId('app-language')).toHaveTextContent('kn'));
     await waitFor(async () => expect(await storage.getItem(LANGUAGE_STORAGE_KEY)).toBe('kn'));
-    expect(screen.getByText('For businesses that need staff, and for people who want work.')).toBeTruthy();
-    expect(screen.getByText('Language: ಕನ್ನಡ · change')).toBeTruthy();
-    expect(screen.getByText('In ಕನ್ನಡ')).toBeTruthy();
-    expect(screen.queryByText('Choose your language')).toBeNull();
+    // From here every screen is in Kannada.
+    expect(screen.getByText('ಸಿಬ್ಬಂದಿ ಬೇಕಾದ ಬಿಸಿನೆಸ್‌ಗಳಿಗೆ, ಮತ್ತು ಕೆಲಸ ಬೇಕಾದ ಜನರಿಗೆ.')).toBeTruthy();
+    expect(screen.getByText('ಭಾಷೆ: ಕನ್ನಡ · ಬದಲಿಸಿ')).toBeTruthy();
+    expect(screen.getByText('ಕನ್ನಡ ಭಾಷೆಯಲ್ಲಿ')).toBeTruthy();
+    expect(screen.getByText('ಶುರು ಮಾಡಿ')).toBeTruthy();
+    expect(screen.queryByText('Get started')).toBeNull();
   });
 
   it('Continue without tapping a card keeps the language the phone already has', async () => {

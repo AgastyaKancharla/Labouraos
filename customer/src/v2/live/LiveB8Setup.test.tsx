@@ -233,7 +233,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     const api = fakeApi({ ...base, firstHire: async () => FEE });
     await show(api);
     expect(await screen.findByTestId('b8-first-hire')).toHaveTextContent('First hire fee ₹499: not paid yet.');
-    expect(screen.getByTestId('b8-first-hire-soon')).toHaveTextContent(/Payment in this app is coming soon/);
+    expect(screen.getByTestId('b8-first-hire-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
   });
 

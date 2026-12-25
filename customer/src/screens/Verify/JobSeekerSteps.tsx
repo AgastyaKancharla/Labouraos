@@ -150,7 +150,7 @@ interface StepProps {
 function Resume({ status, step, payLater, onContinue }: { status: RegistrationOpen; step: RegistrationStep; payLater: boolean; onContinue: () => void }) {
   const { t } = useI18n();
   const done = [status.steps.consent, status.steps.selfie, status.steps.idCheck, status.steps.payment].filter(Boolean).length;
-  const payLabel = payLater && status.payment.state !== 'confirming' ? 'Coming soon' : status.payment.state === 'failed' ? t('reg.lastTryFailed') : status.payment.state === 'confirming' ? t('reg.confirming') : status.payment.state === 'pending' ? t('reg.notPaidYet') : undefined;
+  const payLabel = payLater && status.payment.state !== 'confirming' ? 'Later' : status.payment.state === 'failed' ? t('reg.lastTryFailed') : status.payment.state === 'confirming' ? t('reg.confirming') : status.payment.state === 'pending' ? t('reg.notPaidYet') : undefined;
   const next: Record<string, MessageKey> = { consent: 'reg.continueConsent', selfie: 'reg.continueSelfie', id_check: 'reg.continueId', payment: 'reg.continuePayment' };
   return (
     <View style={styles.gap} testID="reg-resume">
@@ -169,9 +169,9 @@ function Resume({ status, step, payLater, onContinue }: { status: RegistrationOp
 }
 
 function ConsentStep({ token, requestId, status, onCodeExpired, refresh }: StepProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const api = useStepsApi();
-  const doc = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms'], queryFn: () => api.legalDocument('job_seeker_terms'), staleTime: 10 * 60_000 });
+  const doc = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms', language], queryFn: () => api.legalDocument('job_seeker_terms', language), staleTime: 10 * 60_000 });
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const { busy, error, run } = useRun(onCodeExpired);
 
@@ -322,11 +322,11 @@ const SHIFT: Record<string, MessageKey> = { day: 'pay.shift.day', night: 'pay.sh
 const JOB_TYPE: Record<string, MessageKey> = { full_time: 'pay.job.fullTime', part_time: 'pay.job.partTime', live_in: 'pay.job.liveIn' };
 
 function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid }: StepProps & { onPaid: () => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const api = useStepsApi();
   const blocked = status.waitingForTrade || status.stopped !== null;
   const terms = useQuery({ queryKey: ['verify', 'reg-terms', token, requestId], queryFn: () => api.registrationTerms(token, requestId), enabled: !blocked, retry: false });
-  const legal = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms'], queryFn: () => api.legalDocument('job_seeker_terms'), staleTime: 10 * 60_000, enabled: !blocked });
+  const legal = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms', language], queryFn: () => api.legalDocument('job_seeker_terms', language), staleTime: 10 * 60_000, enabled: !blocked });
   // INF-1: the pay page token from his code-verified status, never the UPI reference.
   const payPageToken = status.payPageToken ?? null;
   const summary = useQuery({ queryKey: ['verify', 'pay-summary', payPageToken], queryFn: () => api.paymentSummary(payPageToken!), enabled: Boolean(payPageToken) });

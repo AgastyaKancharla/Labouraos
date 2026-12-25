@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
+import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
@@ -62,8 +63,8 @@ export default function LiveB2Home() {
       header={
         <Header
           kicker="Business"
-          title={name || 'Home'}
-          sub={code ? `Business ID ${code}` : undefined}
+          title={name ? asTyped(name) : 'Home'}
+          sub={code ? t2('Business ID {code}', { code }) : undefined}
           right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />

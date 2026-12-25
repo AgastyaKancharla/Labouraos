@@ -86,7 +86,7 @@ describe('one connected job (LiveJ4Job)', () => {
   it('a sign-up that is not finished: the button finishes the sign-up, and nothing is ever sent', async () => {
     const api = serverWith({ interest: 'other_side' }, false);
     await show(api);
-    expect(await screen.findByTestId('j4-why')).toHaveTextContent('To say you are interested, your sign-up, ID check and fee are needed first. Paying in this app is coming soon.');
+    expect(await screen.findByTestId('j4-why')).toHaveTextContent("To say you are interested, your sign-up, ID check and fee are needed first. Laboura's team will tell you how to pay the fee.");
     expect(screen.queryByTestId('j4-interested')).toBeNull();
     await fireEvent.press(screen.getByTestId('j4-finish'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');

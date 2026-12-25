@@ -5,10 +5,11 @@ import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
 import type { OtpProof } from '@/api/types';
 import { CLOSE_REASONS, v3bQueryKeys, type CloseReason, type PipelineItem, type VacancyView } from '@/api/v3b';
-import { formatDateKey, todayKeyIst } from '@/components/form';
+import { todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
+import { asTyped, t2, t2Join } from '../i18n';
+import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Btn, Card, Chip, Col, DL, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
@@ -74,11 +75,11 @@ const REASON_WORDS: Record<string, string> = {
 /** When a person was shown, met or joined, from the server's own dates. */
 export function pipelineSub(item: PipelineItem): string {
   const bits: string[] = [];
-  if (item.placement?.joinedOn) bits.push(`Joined ${formatDateKey(item.placement.joinedOn)}`);
-  else if (item.interview) bits.push(`Interview ${dayAndTime(item.interview.startsAt)}`);
-  else if (item.shownAt) bits.push(`Shown ${formatDayIst(item.shownAt)}`);
+  if (item.placement?.joinedOn) bits.push(t2('Joined {date}', { date: formatDateKey(item.placement.joinedOn) }));
+  else if (item.interview) bits.push(t2('Interview {when}', { when: dayAndTime(item.interview.startsAt) }));
+  else if (item.shownAt) bits.push(t2('Shown {date}', { date: formatDayIst(item.shownAt) }));
   const reason = item.stage === 'not_selected' && item.interview?.reason ? REASON_WORDS[item.interview.reason] : undefined;
-  if (reason) bits.push(reason);
+  if (reason) bits.push(t2(reason));
   return bits.join(' · ');
 }
 
@@ -124,7 +125,7 @@ export default function LiveQ6Vacancy() {
       setProblem(null);
     } else nav.back();
   };
-  const header = <Header back onBack={back} kicker="Vacancy" title={v ? `${v.trade} · ${v.openings} ${peopleWord(v.openings)}` : 'Vacancy'} sub={v?.code ? `Vacancy ${v.code}` : undefined} />;
+  const header = <Header back onBack={back} kicker="Vacancy" title={v ? `${t2(v.trade)} · ${v.openings} ${peopleWord(v.openings)}` : 'Vacancy'} sub={v?.code ? t2('Vacancy {code}', { code: v.code }) : undefined} />;
 
   if (!vacancyId) {
     return (
@@ -302,13 +303,13 @@ export default function LiveQ6Vacancy() {
       >
         <Note tone="info">After you save, you confirm the changes with your PIN. Interviews already fixed stay as they are.</Note>
         <Txt v="small" muted testID="q6-edit-work">
-          {`Work: ${v.trade}. The work itself cannot be changed here.`}
+          {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
         </Txt>
         <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} testID="q6" />
         {tried && missing.length > 0 ? (
           <Note tone="bad">
             <Txt v="note" color={NOTE_FG.bad} testID="q6-missing">
-              {`Please add: ${missing.join(', ')}.`}
+              {t2('Please add: {things}.', { things: t2Join(missing) })}
             </Txt>
           </Note>
         ) : null}
@@ -352,10 +353,10 @@ export default function LiveQ6Vacancy() {
   const status = shownStatus(v.status, home.data?.kind === 'business' ? home.data : null);
   const openish = v.status !== 'closed' && v.status !== 'filled';
   const pay = payLine(v);
-  const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : v.shiftName) : null;
+  const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : asTyped(v.shiftName)) : null;
   const experience = experienceWords(v.experienceYears);
   const facts: { k: string; v: string }[] = [
-    { k: 'People', v: `${v.filled} of ${v.openings} filled` },
+    { k: 'People', v: t2('{n} of {total} filled', { n: v.filled, total: v.openings }) },
     ...(pay ? [{ k: 'Pay', v: pay }] : []),
     ...(shift ? [{ k: 'Shift', v: shift }] : []),
     ...(v.startDate ? [{ k: 'Start', v: formatDateKey(v.startDate) }] : []),
@@ -384,7 +385,7 @@ export default function LiveQ6Vacancy() {
               <Note tone="warn">
                 <Txt v="note" color={NOTE_FG.warn} testID="q6-tick-note">
                   {tickFor > 0
-                    ? `The pay is below the legal minimum wage. The legal minimum for this work is about ${rupees(tickFor)} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.`
+                    ? t2('The pay is below the legal minimum wage. The legal minimum for this work is about {amount} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.', { amount: rupees(tickFor) })
                     : 'The pay is below the legal minimum wage. You are the employer and must pay at least the legal minimum wage, PF and ESI.'}
                 </Txt>
               </Note>
@@ -413,7 +414,7 @@ export default function LiveQ6Vacancy() {
         <Row>
           <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
         </Row>
-        <Txt v="title">{`${v.trade}${v.role ? ` · ${v.role}` : ''}`}</Txt>
+        <Txt v="title">{t2Join([v.trade, v.role], ' · ')}</Txt>
         <Col>
           {facts.map((fact, i) => (
             <DL key={fact.k} k={fact.k} v={fact.v} last={i === facts.length - 1} />
@@ -421,7 +422,7 @@ export default function LiveQ6Vacancy() {
         </Col>
         {v.description ? (
           <Txt v="small" muted testID="q6-about">
-            {v.description}
+            {asTyped(v.description)}
           </Txt>
         ) : null}
       </Card>
@@ -481,7 +482,7 @@ export default function LiveQ6Vacancy() {
             return (
               <Li
                 key={iv.id}
-                title={iv.candidate.firstName || 'A person'}
+                title={iv.candidate.firstName ? asTyped(iv.candidate.firstName) : 'A person'}
                 sub={dayAndTime(iv.startsAt)}
                 right={<Pill tone={words.tone}>{words.pill}</Pill>}
                 last={i === all.length - 1}

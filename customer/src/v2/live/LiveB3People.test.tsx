@@ -113,7 +113,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it('a fee that is due is only shown: nothing is paid or asked for', async () => {
     const api = fakeApi({ ...base, suitablePeople: async () => peoplePage([], { waiting: 'fee_due' }) });
     await show(api);
-    expect(await screen.findByTestId('b3-waiting-pay-soon')).toHaveTextContent(/Payment in this app is coming soon/);
+    expect(await screen.findByTestId('b3-waiting-pay-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
     expect(api.chooseFirstHirePlan).not.toHaveBeenCalled();
   });

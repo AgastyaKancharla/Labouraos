@@ -57,7 +57,18 @@ describe('build profiles: which server the app talks to', () => {
     expect(profile.android?.buildType).toBe('apk');
     // Its own channel: an update for the store app must never replace it, nor the other way round.
     expect(profile.channel).toBe('v2');
-    // No other build shows the remade screens to real people yet.
-    for (const name of ['production', 'production-apk', 'preview', 'development', 'sample-apk']) expect(envOf(name).EXPO_PUBLIC_V2).toBeUndefined();
+    // It says "test" on every screen and never takes a payment, whatever the server says.
+    expect(envOf('v2-apk').EXPO_PUBLIC_V2_TEST).toBe('1');
+    expect(envOf('v2-apk').EXPO_PUBLIC_V2_PAY).toBe('0');
+  });
+
+  it('the real app (production and production-apk) shows the remade screens, and nothing in it says test', () => {
+    // Owner, 25 Dec 2026: "Not test app I want production app".
+    for (const name of ['production', 'production-apk']) {
+      expect(envOf(name).EXPO_PUBLIC_V2).toBe('1');
+      expect(envOf(name).EXPO_PUBLIC_V2_TEST).toBeUndefined();
+      expect(envOf(name).EXPO_PUBLIC_SAMPLE_BUILD).toBeUndefined();
+    }
+    for (const name of ['preview', 'development', 'sample-apk']) expect(envOf(name).EXPO_PUBLIC_V2).toBeUndefined();
   });
 });

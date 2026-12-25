@@ -86,7 +86,7 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
     const api = jsApi(jsHome({ payment: { status: 'not_paid', amountPaise: 59_900 } }));
     await draw(jsProfile, api);
     expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Registration fee.*Not paid yet.*₹599/);
-    expect(screen.getByTestId('p1-pay-off')).toHaveTextContent('Paying in this app is not switched on yet. Nothing is charged.');
+    expect(screen.getByTestId('p1-pay-off')).toHaveTextContent('Nothing is paid in the app right now, and nothing is charged.');
     await fireEvent.press(screen.getByTestId('p1-call'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'payment', when: 'now', from: null, to: null, note: null }));
     await fireEvent.press(screen.getByTestId('p1-help'));

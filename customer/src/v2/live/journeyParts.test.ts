@@ -94,7 +94,7 @@ describe('the words of a journey (journeyParts)', () => {
     expect(stepsLeft(runningJsHome())).toEqual([]);
     const waiting = waitingOf(jsHome());
     expect(waiting?.title).toBe('Interview offers start after your sign-up is complete');
-    expect(waiting?.body).toBe('Still to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Paying in this app is coming soon.');
+    expect(waiting?.body).toBe("Still to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Laboura's team will tell you how to pay the fee.");
     expect(waitingOf(runningJsHome())).toBeNull();
     expect(waitingOf(null)).toBeNull();
     // A fee the server is still confirming is not asked for again.

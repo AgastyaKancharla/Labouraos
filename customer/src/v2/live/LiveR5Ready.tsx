@@ -1,3 +1,4 @@
+import { t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Btn, Card, Header, Icon, Li, List, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody } from './accountParts';
@@ -25,14 +26,14 @@ export default function LiveR5Ready() {
   const allDone = home !== null && done === checks.length;
 
   return (
-    <Screen testID="r5-ready" header={<Header back kicker={home ? `${done} of ${checks.length} done` : undefined} title="Before you can be paid" />}>
+    <Screen testID="r5-ready" header={<Header back kicker={home ? t2('{n} of {total} done', { n: done, total: checks.length }) : undefined} title="Before you can be paid" />}>
       {partner.error ? <ErrorBody error={partner.error} onRetry={partner.retry} /> : null}
       {!partner.error && !home ? <LoadingBody /> : null}
       {!partner.error && home && partner.profile ? (
         <>
           {home.paused ? <HelpNote tone="warn" text={PAUSED_TEXT} testID="r5-paused" /> : null}
           <Card variant="focus" tone={allDone ? 'good' : 'due'} gap={8} testID="r5-status">
-            <Pill tone={allDone ? 'green' : 'amber'}>{allDone ? 'All done' : `${checks.length - done} still waiting`}</Pill>
+            <Pill tone={allDone ? 'green' : 'amber'}>{allDone ? 'All done' : t2('{n} still waiting', { n: checks.length - done })}</Pill>
             <Txt v="title">{allDone ? 'Your four checks are done' : 'Some checks are still waiting'}</Txt>
             <Txt v="small" muted>
               {allDone ? 'Laboura has your partner terms, photo, ID check and payout details.' : 'Laboura needs all four before it can pay you. You can still share your code and link.'}

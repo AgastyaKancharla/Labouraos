@@ -1,5 +1,6 @@
 import type { SuitableJob } from '@/api/interest';
 import { useI18n } from '@/i18n';
+import { t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Header, Note, Row, Screen, Tabs, Tag, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
@@ -15,7 +16,7 @@ import { useMyJobSeeker } from './jobSeekerForm';
 
 export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
   const where = [businessKindWords(job.businessKind), job.area, distanceWords(job.distanceKm)].filter(Boolean).join(' · ');
-  const when = [shiftName(job.shift), hoursWords(job.workingHours), job.weeklyOff ? `Weekly off: ${job.weeklyOff}` : null].filter(Boolean).join(' · ');
+  const when = [shiftName(job.shift), hoursWords(job.workingHours), job.weeklyOff ? t2('Weekly off: {day}', { day: t2(job.weeklyOff) }) : null].filter(Boolean).join(' · ');
   const pay = jobPay(job);
   return (
     <Card gap={6} onPress={onOpen} testID={`j3-job-${job.id}`}>
@@ -83,7 +84,7 @@ export default function LiveJ3Jobs() {
         ) : (
           <>
             <Txt v="small" w={700} testID="j3-count">
-              {first.total === 1 ? '1 job suits you' : `${first.total} jobs suit you`}
+              {first.total === 1 ? '1 job suits you' : t2('{n} jobs suit you', { n: first.total })}
             </Txt>
             {!first.canSayInterested ? (
               <Card variant="soft" gap={6} testID="j3-preview">

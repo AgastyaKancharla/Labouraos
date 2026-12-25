@@ -6,8 +6,9 @@ import type { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
 import type { HitReason, JobSeekerHome, Journey, JourneyEntry, JourneyKind, OfferReply } from '@/api/types';
 import { countdown } from '@/lib/countdown';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
+import { t2, t2Join } from '../i18n';
+import { formatDayIst, formatTimeIst } from '../i18n/format';
 import type { Tone } from '../ui';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 
@@ -31,13 +32,13 @@ export function salaryWords(e: Pick<JourneyEntry, 'salaryMinPaise' | 'salaryMaxP
   const low = e.salaryMinPaise || e.salaryMaxPaise;
   const high = e.salaryMaxPaise || e.salaryMinPaise;
   if (!low || !high) return null;
-  const per = e.salaryPeriod === 'daily' ? 'a day' : 'a month';
-  return low === high ? `${rupees(low)} ${per}` : `${rupees(low)} – ${rupees(high)} ${per}`;
+  const amount = low === high ? rupees(low) : `${rupees(low)} – ${rupees(high)}`;
+  return t2(e.salaryPeriod === 'daily' ? '{amount} a day' : '{amount} a month', { amount });
 }
 
 /** "Walk-in" or "Phone call"; null when the server does not say. */
 export function interviewKind(e: Pick<JourneyEntry, 'interviewType'>): string | null {
-  return e.interviewType === 'phone' ? 'Phone call' : e.interviewType === 'in_person' ? 'Walk-in' : null;
+  return e.interviewType === 'phone' ? t2('Phone call') : e.interviewType === 'in_person' ? t2('Walk-in') : null;
 }
 
 /** "in 20 min", "in 3 hours", "in 2 days" until a time; null once it has passed. */
@@ -45,9 +46,9 @@ export function leftWords(iso: string | null, now: number): string | null {
   const left = countdown(iso, now);
   if (!left) return null;
   const n = left.params.count;
-  if (left.key === 'time.inMinutes') return `in ${n} min`;
-  if (left.key === 'time.inHours') return n === 1 ? 'in 1 hour' : `in ${n} hours`;
-  return `in ${n} days`;
+  if (left.key === 'time.inMinutes') return t2('in {n} min', { n });
+  if (left.key === 'time.inHours') return n === 1 ? t2('in 1 hour') : t2('in {n} hours', { n });
+  return t2('in {n} days', { n });
 }
 
 const BEFORE_BOOKING: readonly JourneyKind[] = ['shared', 'offer', 'offer_declined', 'offer_no_reply'];
@@ -74,31 +75,34 @@ export function directionsUrl(e: JourneyEntry): string | null {
 
 /** One line for a step of the journey. */
 export function titleOf(e: JourneyEntry): string {
-  const job = e.trade ?? 'a job';
-  const where = e.area ? ` in ${e.area}` : '';
+  const job = e.trade ? t2(e.trade) : t2('a job');
+  const area = e.area;
   const business = businessOf(e);
-  const place = business ? `at ${business}` : `for ${job}`;
+  // Each step has its own two sentences: with the business's name, and with the work when there is no name yet.
+  const said = (at: string, forJob: string) => (business ? t2(at, { business }) : t2(forJob, { job }));
   switch (e.kind) {
     case 'shared':
-      return `Your profile was sent to a business for ${job}${where}`;
+      return area ? t2('Your profile was sent to a business for {job} in {area}', { job, area }) : t2('Your profile was sent to a business for {job}', { job });
     case 'offer':
-      return `Interview offer: ${job}${where}`;
+      return area ? t2('Interview offer: {job} in {area}', { job, area }) : t2('Interview offer: {job}', { job });
     case 'offer_declined':
-      return `You said no to an offer for ${job}`;
+      return t2('You said no to an offer for {job}', { job });
     case 'offer_no_reply':
-      return `You did not reply in time to an offer for ${job}`;
+      return t2('You did not reply in time to an offer for {job}', { job });
     case 'interview_booked':
-      return `Interview booked ${place}`;
+      return said('Interview booked at {business}', 'Interview booked for {job}');
     case 'interview_done':
-      return e.result === 'selected' ? `Selected ${place}` : e.result === 'not_selected' ? `Not selected ${place}` : `You went to the interview ${place}`;
+      if (e.result === 'selected') return said('Selected at {business}', 'Selected for {job}');
+      if (e.result === 'not_selected') return said('Not selected at {business}', 'Not selected for {job}');
+      return said('You went to the interview at {business}', 'You went to the interview for {job}');
     case 'interview_missed':
-      return `You did not go to the interview ${place}`;
+      return said('You did not go to the interview at {business}', 'You did not go to the interview for {job}');
     case 'interview_cancelled':
-      return `The interview ${place} was cancelled`;
+      return said('The interview at {business} was cancelled', 'The interview for {job} was cancelled');
     case 'interview_rescheduled':
-      return `The interview ${place} moved to a new time`;
+      return said('The interview at {business} moved to a new time', 'The interview for {job} moved to a new time');
     case 'joined':
-      return business ? `You joined ${business}` : `You joined a job: ${job}`;
+      return said('You joined {business}', 'You joined a job: {job}');
   }
 }
 
@@ -185,17 +189,17 @@ export function waitingOf(home: JobSeekerHome | null, payOn = false): Waiting | 
   if (home.guarantee.status === 'deactivated') {
     return {
       title: 'Your profile is paused',
-      body: `After ${home.guarantee.maxHits} warnings interview offers stop. To start again, talk to Laboura from Help.${payOn ? '' : ' Paying in this app is coming soon.'}`,
+      body: t2Join([t2('After {n} warnings interview offers stop. To start again, talk to Laboura from Help.', { n: home.guarantee.maxHits }), payOn ? null : "Laboura's team will tell you how to pay the fee."], ' '),
     };
   }
   const left = stepsLeft(home);
   if (left.length === 0) return null;
-  const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? (payOn ? ' The fee is under Me, My payments.' : ' Paying in this app is coming soon.') : '';
+  const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? (payOn ? 'The fee is under Me, My payments.' : "Laboura's team will tell you how to pay the fee.") : null;
   const s = home.steps;
   const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Go to Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
   return {
     title: 'Interview offers start after your sign-up is complete',
-    body: `Still to do: ${left.join(', ')}. ${here}${pay}`,
+    body: t2Join([t2('Still to do: {things}.', { things: t2Join(left) }), here, pay], ' '),
   };
 }
 
@@ -257,8 +261,10 @@ export function noBody(reason: string | null, confirmHit: boolean): OfferReply {
  * refund it ends. The amount is named only when Home says the fee was paid (or is being confirmed).
  */
 export function warningBody(ask: WarningAsk, home: JobSeekerHome | null): string {
-  const refund = !home ? ' and ends your refund' : home.payment.status === 'not_paid' ? '' : ` and ends your ${rupees(home.payment.amountPaise)} refund`;
-  return `This offer matches what you asked for. Saying no makes it warning ${ask.now} of ${ask.max}${refund}.`;
+  const count = { now: ask.now, max: ask.max };
+  if (!home) return t2('This offer matches what you asked for. Saying no makes it warning {now} of {max} and ends your refund.', count);
+  if (home.payment.status === 'not_paid') return t2('This offer matches what you asked for. Saying no makes it warning {now} of {max}.', count);
+  return t2('This offer matches what you asked for. Saying no makes it warning {now} of {max} and ends your {amount} refund.', { ...count, amount: rupees(home.payment.amountPaise) });
 }
 
 interface OfferAnswerOptions {

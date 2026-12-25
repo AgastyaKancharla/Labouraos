@@ -95,7 +95,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
     await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
     await draw('job_seeker', steps);
-    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/Coming soon/);
+    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/Later/);
     await fireEvent.press(screen.getByTestId('reg-resume-continue'));
     expect(await screen.findByTestId('reg-id')).toBeTruthy();
   });
@@ -200,7 +200,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
       await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
       await draw('job_seeker', steps);
-      expect(await screen.findByTestId('reg-resume')).not.toHaveTextContent(/Coming soon/);
+      expect(await screen.findByTestId('reg-resume')).not.toHaveTextContent(/Later/);
       await fireEvent.press(screen.getByTestId('reg-resume-continue'));
 
       // The terms and the amount are the server's; there is nothing to pay with before the tick.

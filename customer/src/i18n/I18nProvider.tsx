@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { secureStorage, type KeyValueStore } from '@/lib/storage';
+import { setV2Language } from '@/v2/i18n';
 import type { MessageKey } from './en';
 import { DEFAULT_LANGUAGE, isLanguage, translate, translatePlural, type Language, type Params, type PluralKey } from './translate';
 
@@ -50,6 +51,9 @@ export function I18nProvider({ children, storage = secureStorage, initialLanguag
     },
     [storage],
   );
+
+  // The remade screens (src/v2) read the language from here: set before anything under this provider is drawn.
+  setV2Language(language);
 
   const value = useMemo<I18nValue>(
     () => ({

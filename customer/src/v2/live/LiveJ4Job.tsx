@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n';
+import { t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Btn, Card, Col, DL, Header, Note, Screen, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
@@ -130,7 +131,7 @@ export default function LiveJ4Job() {
           <>
             <Btn size="lg" label="Finish my sign-up" onPress={() => nav.go('J9Verify')} testID="j4-finish" />
             <Txt v="tiny" muted center testID="j4-why">
-              {`To say you are interested, your sign-up, ID check and fee are needed first.${payOn ? '' : ' Paying in this app is coming soon.'}`}
+              {t2Join(['To say you are interested, your sign-up, ID check and fee are needed first.', payOn ? null : "Laboura's team will tell you how to pay the fee."], ' ')}
             </Txt>
           </>
         ) : canSay || job.interest === 'you' ? (

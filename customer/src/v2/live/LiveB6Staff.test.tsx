@@ -109,7 +109,7 @@ describe('connected staff (LiveB6Staff)', () => {
     expect(await screen.findByTestId('b6-claim-pl-1')).toHaveTextContent('Laboura is checking this. A decision comes by Tue 22 Dec.');
     expect(screen.queryByTestId('b6-left-pl-1')).toBeNull();
     expect(screen.getByTestId('b6-fee-pl-2')).toHaveTextContent('The fee for this hire is not paid yet.');
-    expect(screen.getByTestId('b6-pay-soon-pl-2')).toHaveTextContent(/Payment in this app is coming soon/);
+    expect(screen.getByTestId('b6-pay-soon-pl-2')).toHaveTextContent(/Nothing is paid in the app right now/);
     expect(await screen.findByTestId('b6-told-r-1')).toHaveTextContent(/Ravi · PL-00001.*They resigned or left the job.*Being checked/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
     expect(api.addFirstHireGuarantee).not.toHaveBeenCalled();

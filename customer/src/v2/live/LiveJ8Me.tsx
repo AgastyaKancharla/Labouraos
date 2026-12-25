@@ -7,10 +7,12 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
+import { asTyped, t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
 import { Btn, Card, DL, Header, Li, List, Note, Pill, Screen, Tabs, Txt } from '../ui';
 import { OtherProfiles } from './accountParts';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
+import { LanguageRow } from './LanguageRow';
 
 /**
  * "Me", connected (the remade J8Me on Laboura's real server): who is signed in, their saved details to
@@ -28,8 +30,8 @@ export function workLine(details: ProfileDetails | undefined): string | null {
   const parts = (trades as (string | TradeYears)[])
     .filter((row): row is TradeYears => typeof row === 'object' && row !== null && typeof row.trade === 'string')
     .map((row) => {
-      const name = row.trade === 'other' ? (row.otherName ?? '').trim() || 'Other work' : row.trade;
-      return `${name} · ${row.years === 0 ? 'new' : row.years === 1 ? '1 year' : `${row.years} years`}`;
+      const name = row.trade === 'other' ? (row.otherName ?? '').trim() || t2('Other work') : t2(row.trade);
+      return `${name} · ${t2(row.years === 0 ? 'new' : row.years === 1 ? '1 year' : '{n} years', { n: row.years ?? '' })}`;
     });
   return parts.length > 0 ? parts.join(', ') : null;
 }
@@ -55,7 +57,7 @@ export default function LiveJ8Me() {
   const area = [text(values?.locality), text(values?.pincode)].filter(Boolean).join(' · ');
   const work = workLine(details.data);
   const spoken = values?.spokenLanguages;
-  const languages = Array.isArray(spoken) ? (spoken as unknown[]).filter((x): x is string => typeof x === 'string').join(', ') : '';
+  const languages = Array.isArray(spoken) ? t2Join((spoken as unknown[]).filter((x): x is string => typeof x === 'string')) : '';
 
   const logOut = async (): Promise<void> => {
     if (leaving) return;
@@ -79,7 +81,7 @@ export default function LiveJ8Me() {
       {profile ? (
         <>
           <Card variant="lift" gap={0} testID="j8-who">
-            <Txt v="title" testID="j8-name" style={{ marginBottom: 6 }}>{name}</Txt>
+            <Txt v="title" testID="j8-name" style={{ marginBottom: 6 }}>{asTyped(name)}</Txt>
             {phone ? <DL k="Mobile number" v={phone} last={!code} /> : null}
             {code ? <DL k="Laboura ID" v={code} last /> : null}
           </Card>
@@ -104,7 +106,8 @@ export default function LiveJ8Me() {
             <Li title="Edit my details" sub="Work, area, salary, languages" chevron onPress={() => nav.go('J2fSalaryNudge')} testID="j8-edit" />
             <Li title="My photo and ID check" sub="What is done and what is left" chevron onPress={() => nav.go('J9Verify')} testID="j8-checks" />
             <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
-            <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
+            <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
+            <LanguageRow testID="j8-language" />
             <Li title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
             <Li title="Privacy" sub="How Laboura uses your details" chevron onPress={() => nav.go('X4Privacy')} testID="j8-privacy" />
             <Li title="Delete my account" chevron last onPress={() => nav.go('X3Delete')} testID="j8-delete" />

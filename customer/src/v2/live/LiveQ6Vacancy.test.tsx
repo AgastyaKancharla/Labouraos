@@ -165,7 +165,7 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     const api = fakeApi({ ...base, vacancyView: async () => vacancyView({ pipeline: person }) });
     await show(api);
     expect(await screen.findByTestId('q6-fee-due')).toHaveTextContent('You selected a person. The fee for them is not paid yet.');
-    expect(screen.getByTestId('q6-pay-soon')).toHaveTextContent(/Payment in this app is coming soon/);
+    expect(screen.getByTestId('q6-pay-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
   });
 

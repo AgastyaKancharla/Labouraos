@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
+import { t2 } from '../i18n';
 import { Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, amountText } from './accountParts';
 
@@ -69,20 +70,20 @@ export function UpiCard({ amountPaise, qrSvg, upiUri, payee, checking, onCheck }
   return (
     <Card variant="focus" gap={12} testID="p1-qr">
       <Txt v="h2" center>
-        {`Scan to pay ${amount}`}
+        {t2('Scan to pay {amount}', { amount })}
       </Txt>
-      <View style={styles.qr} accessible accessibilityLabel={`UPI QR code for ${amount}`}>
+      <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount })}>
         <SvgXml xml={qrSvg} width={220} height={220} />
       </View>
       {payee ? (
         <Txt v="note" center testID="p1-payee">
-          {`The money goes to ${payee}`}
+          {t2('The money goes to {payee}', { payee })}
         </Txt>
       ) : null}
       {upiUri ? <Btn label="Pay with a UPI app" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
       {noUpiApp ? <Note tone="warn">No UPI app opened. Scan the QR code from another phone.</Note> : null}
       <Txt v="note" center>
-        {`Pay ${amount} exactly, and only once. A different amount cannot be matched.`}
+        {t2('Pay {amount} exactly, and only once. A different amount cannot be matched.', { amount })}
       </Txt>
       <Txt v="note" center testID="p1-waiting">
         {"Our team checks Laboura's bank account by hand, so this can take time. If you have paid, do not pay again: it shows here once our team finds it in the bank."}
@@ -275,7 +276,7 @@ export function PayingFor({ name, code }: { name: string; code?: string | null }
     <View style={styles.forRow} testID="pay-for">
       <Icon d={ic.user} size={16} color={C.grey} />
       <Txt v="small" muted style={{ flex: 1 }}>
-        {`For ${[name, code].filter(Boolean).join(' · ')}`}
+        {t2('For {who}', { who: [name, code].filter(Boolean).join(' · ') })}
       </Txt>
     </View>
   );

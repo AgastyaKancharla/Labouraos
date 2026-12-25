@@ -3,6 +3,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitablePerson } from '@/api/interest';
 import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { useI18n } from '@/i18n';
+import { t2, t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, Screen, Tabs, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
@@ -16,10 +17,10 @@ import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, is
  * address is sent or drawn. Opened without a vacancy, it asks which open one first.
  */
 
-const vacancyTitle = (v: HiringVacancy) => `${v.trade}${v.role ? ` · ${v.role}` : ''}`;
+const vacancyTitle = (v: HiringVacancy) => t2Join([v.trade, v.role], ' · ');
 
 function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => void }) {
-  const work = [person.trade, yearsWords(person.yearsExperience)].filter(Boolean).join(' · ');
+  const work = t2Join([person.trade, yearsWords(person.yearsExperience)], ' · ');
   const more = [distanceWords(person.distanceKm), shiftName(person.shift)].filter(Boolean).join(' · ');
   return (
     <Card gap={6} onPress={onOpen} testID={`b3-person-${person.ref}`}>
@@ -32,7 +33,7 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
       {work ? <Txt v="small">{work}</Txt> : null}
       {person.languages.length > 0 ? (
         <Txt v="small" muted>
-          {`Speaks ${person.languages.join(', ')}`}
+          {t2('Speaks {languages}', { languages: t2Join(person.languages) })}
         </Txt>
       ) : null}
       {more ? (
@@ -73,7 +74,7 @@ function PickVacancy({ vacancies }: { vacancies: HiringVacancy[] }) {
           <Li
             key={v.id}
             title={vacancyTitle(v)}
-            sub={[v.code, `${v.filled} of ${v.openings} filled`, payLine(v)].filter(Boolean).join(' · ')}
+            sub={[v.code, t2('{n} of {total} filled', { n: v.filled, total: v.openings }), payLine(v)].filter(Boolean).join(' · ')}
             chevron
             last={i === open.length - 1}
             onPress={() => nav.go('B3People', { vacancyId: v.id })}
@@ -138,7 +139,7 @@ export default function LiveB3People() {
       ) : (
         <>
           <Txt v="small" w={700} testID="b3-count">
-            {first.total === 1 ? '1 person suits this vacancy' : `${first.total} people suit this vacancy`}
+            {first.total === 1 ? '1 person suits this vacancy' : t2('{n} people suit this vacancy', { n: first.total })}
           </Txt>
           {people.map((person) => (
             <PersonCard key={person.ref} person={person} onOpen={() => nav.go('B4Candidate', { vacancyId, ref: person.ref })} />

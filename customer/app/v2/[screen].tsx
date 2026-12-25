@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoadingState } from '@/components';
+import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import type { V2Route } from '@/v2/artboards';
 import { isV2Connected } from '@/v2/connected';
@@ -29,6 +30,8 @@ export default function V2Screen() {
 /** Only the connected build draws this, so its sign-in hook always has its provider. */
 function ConnectedScreen({ name, stateKey }: { name: V2Route; stateKey: string }) {
   const { status } = useAuth();
+  // Every open screen is drawn again when the person picks another language.
+  useI18n();
   if (!PUBLIC_SCREENS.has(name)) {
     if (status === 'loading') return <LoadingState />;
     if (status === 'signed_out') return <Redirect href={v2Href('S1Welcome')} />;

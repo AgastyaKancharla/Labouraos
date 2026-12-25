@@ -27,6 +27,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { FitScroll } from './fit';
+import { t2, tallScript, trText } from './i18n';
 import { useNav, type V2Params, type V2Route } from './nav';
 
 const logoMark = require('../../assets/logo-mark.png');
@@ -95,7 +96,7 @@ const TONE_FG: Record<Tone, string> = {
  * another app: `onPress={soon}` says so plainly, so no button is ever dead.
  */
 export function soon(): void {
-  if (isV2Connected()) Alert.alert('Not in the app', 'This cannot be done in the app. Nothing was sent. Open Help to talk to Laboura.');
+  if (isV2Connected()) Alert.alert(t2('Not in the app'), t2('This cannot be done in the app. Nothing was sent. Open Help to talk to Laboura.'));
   else Alert.alert('Not in this sample yet', 'This button will work once the app is connected to Laboura.');
 }
 
@@ -214,6 +215,11 @@ interface TxtProps {
   children?: ReactNode;
 }
 
+/** Hindi and Kannada letters are taller than English ones: more room between the lines, so nothing is cut off. */
+export function tall(lineHeight: number): TextStyle | null {
+  return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
+}
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, onPress, testID, children }: TxtProps) {
   return (
     <Text
@@ -223,22 +229,23 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
       accessibilityRole={onPress ? 'link' : undefined}
       style={[
         TXT[v],
+        tall(TXT[v].lineHeight ?? 21),
         muted ? { color: C.grey } : null,
         center ? { textAlign: 'center' } : null,
         w ? { fontFamily: WEIGHT[w] } : null,
-        size ? { fontSize: size, lineHeight: Math.round(size * 1.35) } : null,
+        size ? { fontSize: size, lineHeight: Math.round(size * 1.35), ...tall(size * 1.35) } : null,
         color ? { color } : null,
         style,
       ]}
     >
-      {children}
+      {trText(children)}
     </Text>
   );
 }
 
 /** Bold words inside a sentence (`<b>` in the design). Keeps the colour and size of the text around it. */
 export function B({ children, color }: { children?: ReactNode; color?: string }) {
-  return <Text style={[{ fontFamily: fonts.body700 }, color ? { color } : null]}>{children}</Text>;
+  return <Text style={[{ fontFamily: fonts.body700 }, color ? { color } : null]}>{trText(children)}</Text>;
 }
 
 // ------------------------------------------------------------------ layout
@@ -329,8 +336,8 @@ export function Header({ title, sub, kicker, back, backTo, backParams, onBack, r
         </Between>
         {kicker ? <Txt v="kicker" style={{ marginTop: 12 }}>{kicker}</Txt> : null}
         {title ? (
-          <Text accessibilityRole="header" style={[styles.h1, { marginTop: kicker ? 2 : 12 }]}>
-            {title}
+          <Text accessibilityRole="header" style={[styles.h1, tall(28), { marginTop: kicker ? 2 : 12 }]}>
+            {t2(title)}
           </Text>
         ) : null}
         {sub ? <Txt v="tiny" color={C.onHeader} style={{ marginTop: 4 }}>{sub}</Txt> : null}
@@ -523,8 +530,8 @@ export function Pill({ tone = 'blue', d, children }: { tone?: Tone; d?: string; 
   return (
     <View style={[styles.pill, { backgroundColor: TONE_BG[tone] }]}>
       {d ? <Icon d={d} size={14} color={TONE_FG[tone]} sw={3} /> : null}
-      <Text numberOfLines={1} style={{ fontFamily: fonts.body700, fontSize: 13.5, color: TONE_FG[tone] }}>
-        {children}
+      <Text numberOfLines={tallScript() ? 2 : 1} style={{ fontFamily: fonts.body700, fontSize: 13.5, color: TONE_FG[tone], flexShrink: 1 }}>
+        {trText(children)}
       </Text>
     </View>
   );
@@ -535,7 +542,7 @@ export function Tag({ children }: { children?: ReactNode }) {
   return (
     <View style={styles.tag}>
       <Text numberOfLines={1} style={{ fontFamily: fonts.body600, fontSize: 14, color: C.greyDark }}>
-        {children}
+        {trText(children)}
       </Text>
     </View>
   );
@@ -649,7 +656,7 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
       ]}
     >
       {d ? <Icon d={d} size={18} color={look.fg} /> : null}
-      <Text style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}>{t2(label)}</Text>
     </Pressable>
   );
 }
@@ -674,7 +681,7 @@ export function IconBtn({ d, label, onPress, to, params, light, dot, badge }: Ic
   const nav = useNav();
   const press = onPress ?? (to ? () => nav.go(to, params) : undefined);
   return (
-    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={label} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : null]}>
+    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : null]}>
       <Icon d={d} size={20} color={light ? C.blue : C.white} sw={2.4} />
       {dot ? <View style={styles.ibDot} /> : null}
       {badge ? (
@@ -689,7 +696,7 @@ export function IconBtn({ d, label, onPress, to, params, light, dot, badge }: Ic
 /** `.x`: the round close button of a sheet. */
 export function CloseBtn({ onPress, label = 'Close' }: { onPress: () => void; label?: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.x}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t2(label)} style={styles.x}>
       <Icon d={ic.x} size={18} color={C.navy} sw={2.4} />
     </Pressable>
   );
@@ -718,7 +725,7 @@ export function Chip({ label, on, onPress, block, center, style, children }: Chi
       accessibilityState={{ selected: !!on }}
       style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null, block ? { alignSelf: 'stretch', minHeight: 50, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
     >
-      {children ?? <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.blue : C.navy, flexShrink: 1 }}>{label}</Text>}
+      {children ?? <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.blue : C.navy, flexShrink: 1 }}>{t2(label)}</Text>}
     </Pressable>
   );
 }
@@ -728,7 +735,7 @@ export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pick, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null]}>
       {d ? <Icon d={d} size={26} color={on ? C.blue : C.navy} /> : null}
-      <Text style={{ fontFamily: fonts.body600, fontSize: 14, color: on ? C.blue : C.navy, textAlign: 'center' }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.body600, fontSize: 14, color: on ? C.blue : C.navy, textAlign: 'center' }}>{t2(label)}</Text>
     </Pressable>
   );
 }
@@ -741,7 +748,7 @@ export function Seg({ options, value, onChange, onDark }: { options: readonly st
         const on = option === value;
         return (
           <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, on ? styles.segOn : null]}>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{option}</Text>
+            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{t2(option)}</Text>
           </Pressable>
         );
       })}
@@ -755,7 +762,7 @@ export function Stepper({ value, unit, onDown, onUp, downLabel = 'Less', upLabel
     <Between>
       <IconBtn d="M5 12h14" label={downLabel} onPress={onDown} light />
       <Col style={{ alignItems: 'center', flex: 1 }}>
-        <Text style={{ fontFamily: fonts.display800, fontSize: 28, color: C.navy }}>{value}</Text>
+        <Text style={{ fontFamily: fonts.display800, fontSize: 28, color: C.navy }}>{t2(value)}</Text>
         {unit ? <Txt v="tiny" muted>{unit}</Txt> : null}
       </Col>
       <IconBtn d={ic.plus} label={upLabel} onPress={onUp} light />
@@ -790,10 +797,10 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
           testID={testID}
-          accessibilityLabel={label ?? placeholder}
+          accessibilityLabel={label || placeholder ? t2(label ?? placeholder ?? '') : undefined}
           value={value}
           onChangeText={onChangeText}
-          placeholder={placeholder}
+          placeholder={placeholder ? t2(placeholder) : undefined}
           placeholderTextColor="#6B7CA0"
           keyboardType={keyboardType}
           editable={!readOnly}
@@ -813,7 +820,7 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
   return (
     <Col gap={6}>
       {label ? <Txt v="lbl">{label}</Txt> : null}
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${label}: ${value}` : value} style={styles.inp}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={styles.inp}>
         <Txt v="small" w={500} style={{ flex: 1, fontSize: 16 }}>{value}</Txt>
         <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
       </Pressable>
@@ -851,7 +858,7 @@ export function Tick({ on, onPress, warn, warnText = 'Please tick this to contin
 
 /** `.sw-tog`: an on/off switch. */
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (next: boolean) => void; label: string }) {
-  return <Switch value={on} onValueChange={onChange} accessibilityLabel={label} trackColor={{ false: '#C9D6EE', true: C.green }} thumbColor={C.white} />;
+  return <Switch value={on} onValueChange={onChange} accessibilityLabel={t2(label)} trackColor={{ false: '#C9D6EE', true: C.green }} thumbColor={C.white} />;
 }
 
 // ------------------------------------------------------------------ lists
@@ -1007,7 +1014,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
       {tabs.map((tab) => {
         const on = tab.key === active;
         return (
-          <Pressable key={tab.key} onPress={() => nav.replace(tab.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tab.label} style={styles.tab}>
+          <Pressable key={tab.key} onPress={() => nav.replace(tab.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
             <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
               <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
               {tab.badge && !plain ? (
@@ -1016,7 +1023,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
                 </View>
               ) : null}
             </View>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{tab.label}</Text>
+            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}
@@ -1040,7 +1047,7 @@ export function Sheet({ visible, title, onClose, actions, children }: SheetProps
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.scrim}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t2('Close')} />
         <View style={[styles.sheet, { paddingBottom: actions ? 0 : 24 + insets.bottom }]}>
           <View style={styles.grab} />
           <Between gap={12}>
@@ -1090,11 +1097,11 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
           {verified ? (
             <View style={styles.idVer}>
               <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-              <Text style={{ fontFamily: fonts.body700, fontSize: 12, color: C.navy }}>VERIFIED</Text>
+              <Text style={{ fontFamily: fonts.body700, fontSize: 12, color: C.navy }}>{t2('VERIFIED')}</Text>
             </View>
           ) : (
             <View style={styles.idUnver}>
-              <Text style={{ fontFamily: fonts.body600, fontSize: 12, color: C.white }}>Not verified yet</Text>
+              <Text style={{ fontFamily: fonts.body600, fontSize: 12, color: C.white }}>{t2('Not verified yet')}</Text>
             </View>
           )}
         </Between>
@@ -1103,7 +1110,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
             <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
             {verified ? null : (
               <View style={styles.idHint}>
-                <Text style={{ fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' }}>{photoHint}</Text>
+                <Text style={{ fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' }}>{t2(photoHint)}</Text>
               </View>
             )}
           </View>

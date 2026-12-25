@@ -13,8 +13,10 @@ import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
 import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type BusinessDraft, type StaffRow } from '@/screens/RegisterBusiness/form';
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
+import { asTyped, t2, t2Join } from '../i18n';
+import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Input, Note, NOTE_FG, Row, Screen, Seg, Stepper, Tick, Txt } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Input, Note, NOTE_FG, Row, Screen, Seg, Stepper, Tick, Txt } from '../ui';
 import {
   AreaPicker,
   ErrorBody,
@@ -118,7 +120,7 @@ interface StaffCardProps {
 
 /** One kind of staff: how many, the pay range, the shift, the start and the experience (all needed by the server). */
 function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardProps) {
-  const name = staffTradeName(row);
+  const name = t2(staffTradeName(row));
   const count = row.count ?? 1;
   const shift = SHIFTS.find((s) => s.value === row.shift)?.label ?? '';
   return (
@@ -137,8 +139,8 @@ function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardPr
         unit={count === 1 ? 'person' : 'people'}
         onDown={() => onChange({ count: Math.max(1, count - 1) })}
         onUp={() => onChange({ count: Math.min(99, count + 1) })}
-        downLabel={`Fewer: ${name}`}
-        upLabel={`More: ${name}`}
+        downLabel={t2('Fewer: {work}', { work: name })}
+        upLabel={t2('More: {work}', { work: name })}
       />
       <Grid cols={2}>
         <Input label="Pay from (₹ a month)" value={paiseTyped(row.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`b1-staff-min-${index}`} />
@@ -146,7 +148,7 @@ function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardPr
       </Grid>
       {trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? (
         <Txt v="tiny" muted>
-          {`Usual pay for this work: ${rupees(trade.salaryMinPaise)} to ${rupees(trade.salaryMaxPaise)} a month.`}
+          {t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(trade.salaryMinPaise), to: rupees(trade.salaryMaxPaise) })}
         </Txt>
       ) : null}
       <Txt v="lbl">Shift</Txt>
@@ -262,11 +264,11 @@ export default function LiveB1Register() {
             BUSINESS
           </Txt>
           <Txt v="big" testID="b1-done-name">
-            {done.profile.displayName}
+            {asTyped(done.profile.displayName)}
           </Txt>
           {done.profile.code ? (
             <Txt v="title" testID="b1-done-code">
-              {`Business ID ${done.profile.code}`}
+              {t2('Business ID {code}', { code: done.profile.code })}
             </Txt>
           ) : null}
           <Txt v="small" muted>
@@ -278,7 +280,9 @@ export default function LiveB1Register() {
         ) : null}
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info}>
-            <B>Still to do:</B> {done.owner ? 'the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.' : 'the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.'}
+            {done.owner
+              ? rich('<b>Still to do:</b> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.')
+              : rich('<b>Still to do:</b> the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.')}
           </Txt>
         </Note>
         {done.willCall ? (
@@ -317,7 +321,7 @@ export default function LiveB1Register() {
   const otherOffered = allKinds.some((k) => k.value === 'other');
   const otherMax = serverKindOtherMax(options.data);
   const kindQq = kindQ.trim().toLowerCase();
-  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
+  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq) || t2(k.label).includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
   const pickedKind = allKinds.find((k) => k.value === draft.businessType);
   // The server's values (restaurant, dental_clinic…) are newer than the client's `BusinessType` names; the request carries the value as it is.
   const pickKind = (value: string) => {
@@ -333,7 +337,7 @@ export default function LiveB1Register() {
   // Who they need: jobs from the server's own list.
   const rows = draft.staffNeeded.filter((r) => staffTradeName(r));
   const tradeQq = tradeQ.trim().toLowerCase();
-  const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq)) : trades).slice(0, 30);
+  const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades).slice(0, 30);
   const toggleTrade = (name: string) => {
     setDraft((d) => ({
       ...d,
@@ -378,7 +382,7 @@ export default function LiveB1Register() {
       if (!isPincode(draft.pincode)) missing.push('a 6-digit PIN code');
     }
     if (at === 3) {
-      rows.forEach((row) => staffRowMissing(row, today).forEach((what) => missing.push(`${staffTradeName(row)}: ${what}`)));
+      rows.forEach((row) => staffRowMissing(row, today).forEach((what) => missing.push(`${t2(staffTradeName(row))}: ${t2(what)}`)));
     }
     return missing;
   };
@@ -425,7 +429,7 @@ export default function LiveB1Register() {
     );
 
   return (
-    <Screen testID="b1-register" footer={footer} header={header(TITLES[step] ?? '', `${step + 1} of 5`, Math.round(((step + 1) / 5) * 100), back)}>
+    <Screen testID="b1-register" footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 5 }), Math.round(((step + 1) / 5) * 100), back)}>
       {step === 0 ? (
         <>
           <RegisteredBefore testID="b1-before" />
@@ -448,7 +452,7 @@ export default function LiveB1Register() {
               <Txt v="small" muted w={600}>
                 Kind:
               </Txt>
-              <Chip label={pickedKind.value === 'other' && (draft.businessTypeOther ?? '').trim() ? (draft.businessTypeOther ?? '').trim() : pickedKind.label} on />
+              <Chip label={pickedKind.value === 'other' && (draft.businessTypeOther ?? '').trim() ? asTyped((draft.businessTypeOther ?? '').trim()) : pickedKind.label} on />
               <Txt v="link" onPress={() => set('businessType', '')} testID="b1-kind-change">
                 Change
               </Txt>
@@ -470,7 +474,7 @@ export default function LiveB1Register() {
                   </Row>
                 </Col>
               ))}
-              {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? <Btn variant="line" size="sm" label={`Use "${kindQ.trim()}"`} onPress={takeTypedKind} testID="b1-kind-typed" /> : null}
+              {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? <Btn variant="line" size="sm" label={t2('Use "{words}"', { words: kindQ.trim() })} onPress={takeTypedKind} testID="b1-kind-typed" /> : null}
             </>
           )}
           {draft.businessType === 'other' ? (
@@ -479,7 +483,7 @@ export default function LiveB1Register() {
           <Txt v="lbl">How many people work there now?</Txt>
           <Row wrap gap={8}>
             {BANDS.map((band) => (
-              <Chip key={band} label={`${band} people`} on={draft.employeeBand === band} onPress={() => set('employeeBand', band)} />
+              <Chip key={band} label={t2('{n} people', { n: band })} on={draft.employeeBand === band} onPress={() => set('employeeBand', band)} />
             ))}
           </Row>
         </>
@@ -516,7 +520,7 @@ export default function LiveB1Register() {
           <Input label="Landmark (optional)" value={draft.landmark} onChangeText={(text) => set('landmark', text)} testID="b1-landmark" />
           <Note tone="info">
             <Txt v="note" color={NOTE_FG.info}>
-              We save the <B>address</B> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.
+              {rich('We save the <b>address</b> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.')}
             </Txt>
           </Note>
         </>
@@ -581,7 +585,7 @@ export default function LiveB1Register() {
       {showMissing ? (
         <Note tone="bad">
           <Txt v="note" color={NOTE_FG.bad} testID="b1-missing">
-            {`Please add: ${missing.join(', ')}.`}
+            {t2('Please add: {things}.', { things: t2Join(missing) })}
           </Txt>
         </Note>
       ) : null}

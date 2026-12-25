@@ -6,9 +6,10 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { PaymentsView, ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { formatStampIst } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { openSecureSheet } from '@/sheet/openSheet';
+import { t2, t2Join } from '../i18n';
+import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
@@ -33,20 +34,23 @@ function dateOf(iso: string | null | undefined): string | null {
   return formatStampIst(iso).split(',')[0] ?? null;
 }
 
+/** How it was paid, from the server's code ("upi_direct"). */
+const METHOD_WORDS: Readonly<Record<string, string>> = { upi: 'UPI', upi_direct: 'UPI', gateway_card: 'card', cash: 'cash', bank_transfer: 'bank transfer', other: 'outside the app' };
+
 /** "12 Dec 2026 · UPI · ref. ending 4821": only what the server sent. */
 export function paidLine(p: Pick<Paid, 'paidAt' | 'method' | 'referenceLast4'>): string {
-  const method = p.method ? (p.method === 'upi' ? 'UPI' : p.method.replace(/_/g, ' ')) : null;
-  return [dateOf(p.paidAt), method, p.referenceLast4 ? `ref. ending ${p.referenceLast4}` : null].filter(Boolean).join(' · ');
+  const method = p.method ? t2(METHOD_WORDS[p.method] ?? p.method.replace(/_/g, ' ')) : null;
+  return [dateOf(p.paidAt), method, p.referenceLast4 ? t2('ref. ending {last4}', { last4: p.referenceLast4 }) : null].filter(Boolean).join(' · ');
 }
 
 /** Where a refund stands, from the server's status. */
 export function refundWords(r: Pick<Refund, 'status' | 'dueBy' | 'paidAt' | 'referenceLast4'>): { pill: string; tone: Tone; line: string } {
   if (r.status === 'paid') {
     const day = dateOf(r.paidAt);
-    return { pill: 'Paid back', tone: 'green', line: [day ? `Paid on ${day}` : null, r.referenceLast4 ? `ref. ending ${r.referenceLast4}` : null].filter(Boolean).join(' · ') };
+    return { pill: 'Paid back', tone: 'green', line: [day ? t2('Paid on {date}', { date: day }) : null, r.referenceLast4 ? t2('ref. ending {last4}', { last4: r.referenceLast4 }) : null].filter(Boolean).join(' · ') };
   }
   const by = dateOf(r.dueBy);
-  const line = by ? `Expected by ${by}` : 'Our team is working on it';
+  const line = by ? t2('Expected by {date}', { date: by }) : 'Our team is working on it';
   return r.status === 'approved' ? { pill: 'Being sent', tone: 'blue', line } : { pill: 'Due to you', tone: 'amber', line };
 }
 
@@ -74,7 +78,7 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
           <Li
             key={p.id}
             title={paymentWords(p.kind)}
-            sub={[paidLine(p), 'Tap for the receipt'].filter(Boolean).join(' · ')}
+            sub={t2Join([paidLine(p), 'Tap for the receipt'], ' · ')}
             right={<Txt v="money">{amountText(p.amountPaise)}</Txt>}
             chevron
             last={i === paid.length - 1}
@@ -140,7 +144,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
               <Li
                 key={d.id}
                 title={paymentWords(d.kind)}
-                sub={`Not paid yet · Tap ${paySwitch === 'on' ? 'to pay by UPI' : 'to see it'}`}
+                sub={paySwitch === 'on' ? 'Not paid yet · Tap to pay by UPI' : 'Not paid yet · Tap to see it'}
                 chevron
                 onPress={() => nav.go('P1Pay', { for: kind, ...(d.kind === 'first_hire' ? {} : { pay: d.id }) })}
                 right={<Txt v="money">{amountText(d.amountPaise)}</Txt>}
@@ -186,7 +190,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
       <Sec title="Where a refund is sent" />
       <List>
         {details ? (
-          <Li title={`${details.type === 'bank' ? 'Bank account' : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
+          <Li title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
         ) : (
           <Li title="Not added yet" sub="Adding it needs a code that this app cannot send yet. Our team can help you from Help." last testID="q1-payout" />
         )}

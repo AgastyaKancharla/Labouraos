@@ -74,7 +74,7 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     );
     expect(await screen.findByTestId('q1-due-d-1')).toHaveTextContent(/Hiring fee.*Not paid yet.*₹2,655/);
     expect(api.payments).toHaveBeenCalledWith('p-biz');
-    expect(screen.getByTestId('q1-pay-off')).toHaveTextContent('Paying in this app is not switched on yet. Nothing is charged.');
+    expect(screen.getByTestId('q1-pay-off')).toHaveTextContent('Nothing is paid in the app right now, and nothing is charged.');
     expect(screen.queryByText(/PAY-00012|secret-token/)).toBeNull();
     expect(screen.getByTestId('q1-paid-pay-2')).toHaveTextContent(/First hire fee.*₹588\.82/);
     await fireEvent.press(screen.getByTestId('q1-receipt-pay-2'));
@@ -132,6 +132,8 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
   it('says each state in plain words', () => {
     expect(paymentWords('something_new')).toBe('Payment to Laboura');
     expect(paidLine({ paidAt: '2026-12-01T06:00:00Z', method: 'bank_transfer', referenceLast4: null })).toBe('1 Dec 2026 · bank transfer');
+    // The server's code for a UPI transfer is "upi_direct": the person reads UPI.
+    expect(paidLine({ paidAt: '2026-12-01T06:00:00Z', method: 'upi_direct', referenceLast4: '4821' })).toBe('1 Dec 2026 · UPI · ref. ending 4821');
     expect(refundWords({ status: 'paid', dueBy: null, paidAt: '2026-12-21T06:00:00Z', referenceLast4: '77AB' })).toEqual({ pill: 'Paid back', tone: 'green', line: 'Paid on 21 Dec 2026 · ref. ending 77AB' });
     expect(refundWords({ status: 'due', dueBy: null, paidAt: null, referenceLast4: null }).line).toBe('Our team is working on it');
   });
