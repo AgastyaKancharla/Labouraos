@@ -180,7 +180,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
 
   it('with no offer waiting it says so in plain words', async () => {
     await draw(apiWith({ journey: async () => answered() }));
-    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No offer is waiting for your answer.*Laboura's team is matching you with businesses\. A new interview offer will show here\./);
+    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No offer is waiting for your answer.*A new interview offer will show here\./);
     expect(screen.queryByTestId('j5-waiting')).toBeNull();
   });
 
@@ -193,7 +193,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
   it('a sign-up that is not finished is the reason given for an empty list', async () => {
     await draw(apiWith({ journey: async () => journey({ guarantee: null, entries: [] }), home: async () => jsHome() }));
     const card = await screen.findByTestId('j5-waiting');
-    expect(card).toHaveTextContent(/Interview offers start after your sign-up is complete/);
+    expect(card).toHaveTextContent(/Interviews start after your sign-up is complete/);
     expect(card).toHaveTextContent(/Still to do: permission, photo, fee, ID check\. Go to Home to do/);
     expect(card).toHaveTextContent(/Laboura's team will tell you how to pay the fee\./);
     expect(screen.queryByTestId('j5-empty')).toBeNull();

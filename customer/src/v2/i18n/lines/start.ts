@@ -142,4 +142,5 @@ export const START_LINES: readonly Line[] = [
   ['4-digit PIN', '4 अंकों का PIN', '4 ಅಂಕಿಯ PIN'],
   ['Open Help', 'मदद खोलें', 'ಸಹಾಯ ತೆರೆಯಿರಿ'],
   ['Request received', 'अनुरोध मिल गया', 'ಕೋರಿಕೆ ತಲುಪಿದೆ'],
+  ['Get the code on WhatsApp', 'WhatsApp पर कोड पाएं', 'WhatsApp ನಲ್ಲಿ ಕೋಡ್ ಪಡೆಯಿರಿ'],
 ];

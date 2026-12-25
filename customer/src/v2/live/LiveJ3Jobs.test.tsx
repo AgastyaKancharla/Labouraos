@@ -92,7 +92,7 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
   it.each([[false], [undefined]])('switched off in the config (%s): an honest empty state, never "coming soon", and no list is asked for', async (flag) => {
     const api = fakeApi({ config: configWith(flag) });
     await show(api);
-    expect(await screen.findByTestId('j3-soon')).toHaveTextContent(/No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/);
+    expect(await screen.findByTestId('j3-soon')).toHaveTextContent(/No jobs to look through yet.*Jobs that suit you will show here.*it shows under Interviews/);
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(api.suitableJobs).not.toHaveBeenCalled();
     expect(screen.queryByTestId('j3-retry')).toBeNull();

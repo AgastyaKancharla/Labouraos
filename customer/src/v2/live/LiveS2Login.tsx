@@ -738,7 +738,7 @@ export default function LiveS2Login() {
             </Txt>
           )}
           {problem}
-          <Btn label={busy ? 'Please wait' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
+          <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
           {returning ? (
             <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
               New to Laboura? Join free

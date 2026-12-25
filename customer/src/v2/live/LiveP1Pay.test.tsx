@@ -160,7 +160,7 @@ describe('connected "Pay the fee" with paying switched on by the server', () => 
   it('job seeker: goes to the server\'s own payment step', async () => {
     await draw(jsProfile, jsApi(jsHome(), switchedOn));
     await fireEvent.press(await screen.findByTestId('p1-go'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify?pay=1');
     expect(screen.queryByTestId('p1-pay-off')).toBeNull();
     expect(openURL).not.toHaveBeenCalled();
   });
@@ -270,7 +270,7 @@ describe('one payment request in every state (the server\'s pay page)', () => {
     expect(await screen.findByTestId('pay-utr')).toBeTruthy();
     expect(screen.queryByTestId('p1-qr')).toBeNull();
     await fireEvent.press(screen.getByTestId('p1-go'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify?pay=1');
   });
 
   it.each([

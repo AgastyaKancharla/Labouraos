@@ -46,7 +46,7 @@ describe('one connected person (LiveB4Candidate)', () => {
     const api = serverWith();
     await show(api);
     await fireEvent.press(await screen.findByTestId('b4-interested'));
-    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/We told this person. If they also say yes, Laboura's team calls you to fix the interview./);
+    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/We told this person. If they also say yes, the next step shows under Hiring./);
     expect(api.sayInterestedInPerson.mock.calls).toEqual([['p-biz', 'v-1', 'ref-1']]);
     await waitFor(() => expect(api.suitablePeople).toHaveBeenCalledTimes(2));
     await fireEvent.press(screen.getByTestId('b4-take-back'));
@@ -58,7 +58,7 @@ describe('one connected person (LiveB4Candidate)', () => {
     await show(serverWith({ interest: 'other_side' }));
     expect(await screen.findByTestId('b4-state')).toHaveTextContent(/This person is interested in your vacancy/);
     await fireEvent.press(screen.getByTestId('b4-interested'));
-    await waitFor(() => expect(screen.getByTestId('b4-state')).toHaveTextContent("Both said yesLaboura's team will call you to fix the interview."));
+    await waitFor(() => expect(screen.getByTestId('b4-state')).toHaveTextContent('Both said yesPick the interview time under Hiring.'));
     expect(screen.queryByTestId('b4-interested')).toBeNull();
     expect(screen.queryByTestId('b4-take-back')).toBeNull();
   });

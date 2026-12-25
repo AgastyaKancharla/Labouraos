@@ -87,7 +87,7 @@ describe('Job seeker steps in the app', () => {
     );
 
     // Terms and ₹499: the QR and the UPI button only after the box is ticked.
-    expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/within 5 km of BTM Layout/);
+    expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/for up to 3 interviews.*no business selects you in 30 days, your ₹499 comes back/);
     expect(screen.queryByTestId('reg-pay-upi')).toBeNull();
     await fireEvent.press(screen.getByTestId('reg-pay-agree'));
     await waitFor(() => expect(steps.acceptRegistrationTerms).toHaveBeenCalledWith(TOKEN, requestId));
@@ -127,7 +127,7 @@ describe('Job seeker steps in the app', () => {
     expect(await screen.findByTestId('reg-code-ran-out')).toBeTruthy();
   });
 
-  it('another ID: the number, then a live photo of the card with its one-time capture token; then "Sent to a Team Lead"', async () => {
+  it('another ID: the number, then a live photo of the card with its one-time capture token; then nobody waits: "We have your ID"', async () => {
     const steps = spiedSteps();
     await renderVerify('registration', 'p-js', steps);
     await openWithCode('reg-code');
@@ -152,7 +152,7 @@ describe('Job seeker steps in the app', () => {
     await waitFor(() =>
       expect(steps.registrationOtherId).toHaveBeenCalledWith(TOKEN, expect.any(String), 'pan', 'ABCDE1234F', { uri: 'file:///cache/prepared.jpg', name: 'id-card.jpg', type: 'image/jpeg' }, 'nonce'),
     );
-    expect(await screen.findByTestId('id-pending')).toHaveTextContent(/Sent to a Team Lead/);
+    expect(await screen.findByTestId('id-pending')).toHaveTextContent(/We have your ID.*You can go on using the app/);
     // No picture of the card stays on the phone: the camera file and the sent JPEG are deleted.
     const deleted = (jest.requireMock('expo-file-system') as { __deleted: string[] }).__deleted;
     expect(deleted).toEqual(expect.arrayContaining(['file:///camera/shot.jpg', 'file:///cache/prepared.jpg']));

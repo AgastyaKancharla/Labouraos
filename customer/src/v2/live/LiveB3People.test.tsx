@@ -76,7 +76,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it('switched off in the config: an honest empty state, never "coming soon", and no list is asked for', async () => {
     const api = fakeApi({ config: configWith(undefined) });
     await show(api);
-    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/No people to look through yet.*team finds people who suit your vacancies.*under Hiring/);
+    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/No people to look through yet.*People who suit your vacancies will show here.*under Hiring/);
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('b3-soon-hiring'));

@@ -36,7 +36,7 @@ describe('one connected job (LiveJ4Job)', () => {
     await show(api);
     expect(await screen.findByTestId('j4-facts')).toHaveTextContent(/Pay₹17,100 to ₹19,300 a month.*ShiftDay shift.*Hours9:00 AM to 6:00 PM.*Weekly offMonday.*Also givenUniform, PF and ESI/);
     expect(screen.getByText('Hospital or clinic · Test Nagar · 1.7 km away')).toBeTruthy();
-    expect(screen.getByTestId('j4-name-later')).toHaveTextContent('The name of the business is not shown yet. Laboura shares it when the interview is fixed.');
+    expect(screen.getByTestId('j4-name-later')).toHaveTextContent('The name of the business is not shown yet. You see it when the interview is fixed.');
     for (const sample of [/₹499/, /JP Nagar/, /₹15,000/, /Call/, /WhatsApp/, /Verified/i, /3 jobs/, /24 hours/, /address/i]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByTestId('j4-state')).toBeNull();
     expect(api.payFirstHire).not.toHaveBeenCalled();
@@ -46,7 +46,7 @@ describe('one connected job (LiveJ4Job)', () => {
     const api = serverWith();
     await show(api);
     await fireEvent.press(await screen.findByTestId('j4-interested'));
-    expect(await screen.findByTestId('j4-state')).toHaveTextContent(/We told the business. If they also say yes, Laboura's team calls you to fix the interview./);
+    expect(await screen.findByTestId('j4-state')).toHaveTextContent(/We told the business. If they also say yes, the next step shows under Interviews./);
     expect(api.sayInterestedInJob.mock.calls).toEqual([['p-js', 'job-1']]);
     expect(screen.queryByTestId('j4-interested')).toBeNull();
     // The list is read again after it.
@@ -62,7 +62,7 @@ describe('one connected job (LiveJ4Job)', () => {
     await show(serverWith({ interest: 'other_side' }));
     expect(await screen.findByTestId('j4-state')).toHaveTextContent(/This business is interested in you/);
     await fireEvent.press(screen.getByTestId('j4-interested'));
-    await waitFor(() => expect(screen.getByTestId('j4-state')).toHaveTextContent("Both said yesLaboura's team will call you to fix the interview."));
+    await waitFor(() => expect(screen.getByTestId('j4-state')).toHaveTextContent('Both said yesThe next step shows under Interviews. You pay nothing now.'));
     expect(screen.queryByTestId('j4-interested')).toBeNull();
     expect(screen.queryByTestId('j4-take-back')).toBeNull();
   });
@@ -86,7 +86,7 @@ describe('one connected job (LiveJ4Job)', () => {
   it('a sign-up that is not finished: the button finishes the sign-up, and nothing is ever sent', async () => {
     const api = serverWith({ interest: 'other_side' }, false);
     await show(api);
-    expect(await screen.findByTestId('j4-why')).toHaveTextContent("To say you are interested, your sign-up, ID check and fee are needed first. Laboura's team will tell you how to pay the fee.");
+    expect(await screen.findByTestId('j4-why')).toHaveTextContent('Interested is free. Your permission and photo are needed first.');
     expect(screen.queryByTestId('j4-interested')).toBeNull();
     await fireEvent.press(screen.getByTestId('j4-finish'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');

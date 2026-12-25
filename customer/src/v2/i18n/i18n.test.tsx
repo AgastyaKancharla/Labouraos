@@ -149,7 +149,7 @@ const marks = (text: string) => (text.match(/\{\w+\}|<\/?b>|\n/g) ?? []).sort().
 const numbers = (text: string) => (text.replace(/\{\w+\}/g, '').match(/\d+/g) ?? []).sort().join(' ');
 
 /** Lines that are the same letters in every language. */
-const SAME_EVERYWHERE = new Set(['UPI ID', 'IFSC', 'name@okaxis', 'HDFC0001234', 'HR', 'UPI', 'PIN code', '7 am', '3 pm', 'ID {code}', 'Laboura ID', 'Laboura ID {code}', '{n} of {total}', '{amount} + {percent}% GST', '{n} km']);
+const SAME_EVERYWHERE = new Set(['UPI ID', 'IFSC', 'name@okaxis', 'HDFC0001234', 'HR', 'UPI', 'PIN code', '7 am', '3 pm', 'ID {code}', 'Laboura ID', 'Laboura ID {code}', '{n} of {total}', '{amount} + {percent}% GST', '{n} km', '{fee} + {gst} GST', '{what}, {date}']);
 
 describe('the lines themselves', () => {
   it('no sentence is there twice, and none is empty', () => {

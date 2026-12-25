@@ -120,7 +120,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(await screen.findByTestId('j7-warning-count')).toHaveTextContent('1 of 3');
     expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/Did not reply to an offer in time.*Thu 3 Dec · Removed by our team.*Did not go to an interview.*Tue 1 Dec.*3 warnings pause your profile, with no refund\. You have 2 left\./);
     await fireEvent.press(screen.getByTestId('j7-warning-help'));
-    expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
+    expect(router.push).toHaveBeenCalledWith('/v2/Q4Appeal');
   });
 
   it('says "No warnings." when the server has none', async () => {
@@ -195,7 +195,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
 
   it('an empty journey while the server is matching says so in plain words', async () => {
     await draw(apiWith({ journey: async () => none() }));
-    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/Nothing here yet.*Laboura's team is matching you with businesses\. Every step will show here\./);
+    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/Nothing here yet.*Every step of your job search will show here\./);
     expect(screen.queryByTestId('j7-waiting')).toBeNull();
     expect(screen.queryByTestId('j7-answer')).toBeNull();
   });
@@ -203,7 +203,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
   it('an empty journey with a sign-up that is not finished says what is still to do', async () => {
     await draw(apiWith({ journey: async () => none({ guarantee: null }), home: async () => jsHome() }));
     const card = await screen.findByTestId('j7-waiting');
-    expect(card).toHaveTextContent(/Interview offers start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./);
+    expect(card).toHaveTextContent(/Interviews start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./);
     expect(card).toHaveTextContent(/Laboura's team will tell you how to pay the fee\./);
     expect(screen.queryByTestId('j7-empty')).toBeNull();
   });

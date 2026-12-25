@@ -60,7 +60,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const steps = (over: Partial<typeof base.steps>) => meenaHome({ steps: { ...base.steps, consent: 'done', selfie: 'done', idCheck: 'done', ...over } });
     expect(leftToDo(steps({ selfie: 'not_started', idCheck: 'not_started' }))?.title).toBe('Your photo and ID check');
     expect(leftToDo(steps({ idCheck: 'in_progress' }))?.title).toBe('Your ID check');
-    expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true })).toEqual({ title: 'Your ID is being checked', sub: "Laboura's team will tell you if they need anything else", to: null });
+    expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true })).toEqual({ title: 'We have your ID', sub: 'You can use the app as usual. We tell you if anything else is needed.', to: null });
     expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true, anotherIdRequested: true })?.to).toBe('J9Verify');
     expect(leftToDo(steps({}))).toEqual({ title: 'Your fee of ₹499', sub: "Laboura's team will tell you how to pay. Nothing is charged in the app.", to: 'P1Pay' });
     // Paying switched on by the server, and a payment our team has not matched yet.
@@ -100,13 +100,13 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
   it('jobs switched off: says there are none to look through yet, and asks the server for none', async () => {
     const api = fakeApi({ home: async () => meenaHome() });
     await draw(api);
-    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/No jobs to look through yet.*starts looking for jobs that suit you when your sign-up steps below are done/);
+    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/No jobs to look through yet.*will show here when your sign-up steps below are done/);
     expect(api.suitableJobs).not.toHaveBeenCalled();
   });
 
-  it('jobs switched off and every step done: the team is really looking, and the page says where the offer shows', async () => {
+  it('jobs switched off and every step done: the page says where a business that wants to meet shows', async () => {
     await draw(fakeApi({ home: async () => runningJsHome() }));
-    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/team looks for jobs that suit you.*the offer shows under Interviews/);
+    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/Jobs that suit you will show here.*it shows under Interviews/);
   });
 
   it('a paused profile is told so, and nothing says that jobs are being looked for', async () => {

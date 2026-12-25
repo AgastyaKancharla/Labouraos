@@ -44,7 +44,7 @@ describe('connected business home (LiveB2Home)', () => {
 
   it('says where the business stands in plain words', () => {
     expect(businessStatus(bizHome()).title).toBe('Your photos and agreement are still to do');
-    expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' } })).title).toBe('Laboura is checking your business');
+    expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' } })).title).toBe('Your agreement is signed');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, visit: 'booked' } })).title).toBe('A Laboura visit to your shop is booked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } })).title).toBe('Your business is checked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'paused' } })).title).toBe('Your business is paused');

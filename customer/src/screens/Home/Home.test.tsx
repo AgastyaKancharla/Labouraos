@@ -176,7 +176,7 @@ describe('Job seeker Home', () => {
     expect(allText()).not.toMatch(/Test Tiffins|Annapoorna/);
   });
 
-  it('5 Dec: another ID sent — Home says a Team Lead checks it', async () => {
+  it('5 Dec: another ID sent — Home says he can go on using the app', async () => {
     await renderHome(
       jsHome({
         steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'in_progress', payment: 'done' },
@@ -186,7 +186,7 @@ describe('Job seeker Home', () => {
       }),
     );
     const banner = await screen.findByTestId('js-home-id-with-tl');
-    expect(banner).toHaveTextContent(/Sent to a Team Lead/);
+    expect(banner).toHaveTextContent(/We have your ID.*You can go on using the app/);
     expect(banner).not.toHaveTextContent(/charged/);
   });
 
