@@ -1,14 +1,14 @@
-PASS src/modules/job-seeker/pay-warning.spec.ts
-PASS src/modules/business/shop-address.spec.ts
+PASS src/modules/customer-app/customer-interview-type.spec.ts
+PASS src/jobs/legacy-queues.spec.ts
 
 Test Suites: 177 passed, 177 total
 Tests:       1816 passed, 1816 total
 Snapshots:   0 total
-Time:        230.231 s
+Time:        228.995 s, estimated 229 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 120 passed, 120 total
 Tests:       1366 passed, 1366 total
 Snapshots:   0 total
-Time:        48.558 s
+Time:        49.038 s
 Ran all test suites.
-exit 0 for 3beb3b8
+exit 0 for a2f59ab
