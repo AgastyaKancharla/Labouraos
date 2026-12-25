@@ -607,3 +607,14 @@ OK business sign-up
   * j2f-edit-body-content / Gym / fitness "Gym / fitness Gym / fitness": changed the page
   * j2f-edit-body-content / Event management / decorators "Event management / decorators Event management / decorators": changed the page
   * j2f-edit-body-content / Travel agency "Travel agency": changed the page
+  * j2f-edit-body-content / Packers & movers "Packers & movers": changed the page
+  * j2f-edit-body-content / Hospital "Hospital Hospital": changed the page
+  * j2f-edit-body-content / Nursing home (small hospital) "Nursing home (small hospital) Nursing home (small hospital)": changed the page
+  * j2f-edit-body-content / Maternity / children's hospital "Maternity / children's hospital Maternity / children's hospi": changed the page
+  * j2f-edit-body-content / Eye hospital / eye clinic "Eye hospital / eye clinic Eye hospital / eye clinic": changed the page
+  * j2f-edit-body-content / Clinic / polyclinic "Clinic / polyclinic Clinic / polyclinic": changed the page
+  * j2f-edit-body-content / Dental clinic "Dental clinic Dental clinic": changed the page
+  * j2f-edit-body-content / Skin / hair / cosmetic clinic "Skin / hair / cosmetic clinic Skin / hair / cosmetic clinic": changed the page
+  * j2f-edit-body-content / Diagnostic lab / scan centre "Diagnostic lab / scan centre Diagnostic lab / scan centre": changed the page
+  * j2f-edit-body-content / Pharmacy / medical store "Pharmacy / medical store Pharmacy / medical store": changed the page
+  * j2f-edit-body-content / Home nursing / home care agency "Home nursing / home care agency Home nursing / home care age": changed the page
