@@ -176,7 +176,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
         await expect(service.suitableJobs('acc-js', 'prof-js', page)).rejects.toMatchObject(refused('VALIDATION_FAILED', 400));
       }
       await service.suitableJobs('acc-js', 'prof-js', '3');
-      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, hiddenVacancyIds: [] });
+      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, freeMatching: false, hiddenVacancyIds: [] });
     });
 
     it('the list of people is limited per account and hour', async () => {
@@ -193,9 +193,9 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       expect((await service.suitableJobs('acc-js', 'prof-js', undefined)).jobs[0]!.interest).toBe('you');
       rows[0]!.status = 'closed';
       await service.suitableJobs('acc-js', 'prof-js', undefined);
-      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, hiddenVacancyIds: ['vac-1'] });
+      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, freeMatching: false, hiddenVacancyIds: ['vac-1'] });
       await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', undefined);
-      expect(matching.appPeopleForVacancy).toHaveBeenLastCalledWith('vac-1', { page: 1, hiddenJobSeekerIds: ['js-1'] });
+      expect(matching.appPeopleForVacancy).toHaveBeenLastCalledWith('vac-1', { page: 1, freeMatching: false, hiddenJobSeekerIds: ['js-1'] });
       await expect(seekerSays()).rejects.toMatchObject(refused('NO_LONGER_SUITABLE', 409));
     });
   });
