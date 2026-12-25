@@ -3933,3 +3933,64 @@ Real jobs nearby.
       |UPI QR code for ₹499
       |To: Made Up Payee · ref PAY-00004-3c157cde
      [reg-pay-upi|Pay with a UPI app
+  tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Paid — confirming.
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr|Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr-send|Send reference number (off)
+      |Send reference number
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [|Back to home
+      |Back to home
+  type reg-paid-utr "431212008878"
+  tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Paid — confirming.
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+      |Thank you. We'll match it when the money reaches our bank.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [|Back to home
+      |Back to home
+  office money {'phone': '9000000062'} -> {'done': [{'id': '621512bd-963a-48bd-992b-3054842c32a7', 'amount': 49900}]}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
