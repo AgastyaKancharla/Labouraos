@@ -7,6 +7,8 @@ export BANK_FEED_WEBHOOK_SECRET=phone_bank_feed_webhook_secret_32_characters PAY
 export TELEPHONY_WEBHOOK_SECRET=phone_telephony_webhook_secret_32_characters MESSAGE_WEBHOOK_SECRET=phone_message_webhook_secret_32_characters
 export REDIS_HOST=localhost REDIS_PORT=6379 PUBLIC_APP_URL=http://10.0.2.2:3000 CUSTOMER_OTP_TEST_MODE=on CUSTOMER_SIGNIN_MODE=pin
 export COMPANY_UPI_VPA=madeup@upi COMPANY_UPI_PAYEE_NAME="Made Up Payee" SUPPORT_PHONE=08048318000 SUPPORT_EMAIL=hello@laboura.com CUSTOMER_REFERRAL_LEADS=on
+# The live server's own public settings that change how pages behave (deploy/lightsail/settings.live.env).
+export NO_CODE_PROOF=on NO_CODE_GATES= NUMBER_CHECK=off BUSINESS_QUICK_ONBOARDING=on
 pkill -f office.js; sleep 1
 cd "$SERVER_DIR"
 if [ "${1:-}" != keep ]; then
