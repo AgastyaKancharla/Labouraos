@@ -240,3 +240,39 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancies
+      |For which vacancy?
+     [b3-pick-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+      |Cook
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+FAILED business interested: not on the screen: re.compile('^b3-person-'), screen b3-people-live-body
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancies
+      |For which vacancy?
+     [b3-pick-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+      |Cook
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OFFICE READY
+20:48:43 POST /customer-api/v1/me/profiles/e80d9274-813a-44fa-a66f-9172b16fe6ca/vacancy-drafts/555eff52-1a5d-43c4-94f7-83665e35204e/confirm 409 27ms
+exit 0
