@@ -554,7 +554,7 @@ export class AppMeetingService {
 
   /** Follows the real interview: a new time, a cancel, or a result, whoever recorded it. */
   private async settleInterview(meeting: AppMeeting): Promise<boolean> {
-    let interview = meeting.interviewId ? await this.prisma.interview.findUnique({ where: { id: meeting.interviewId } }) : null;
+    const interview = meeting.interviewId ? await this.prisma.interview.findUnique({ where: { id: meeting.interviewId } }) : null;
     if (!interview) return false;
     if (interview.status === 'rescheduled') {
       const next = await this.prisma.interview.findFirst({ where: { rescheduledFromId: interview.id } });
