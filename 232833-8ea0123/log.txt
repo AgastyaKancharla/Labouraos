@@ -2639,3 +2639,8 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+OK another ID, checked by the team
+
+### the job seeker pays
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
