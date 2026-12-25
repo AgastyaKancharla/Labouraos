@@ -711,3 +711,24 @@ Real jobs nearby.
       |For a home, a new shop, or if you want us to call you instead.
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
+  tap ^Far Away Stores "Far Away Stores, Jayanagar, Bengaluru Far Away Sto"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      shop-why|Your phone did not give its location. Switch location on, stand at your shop and take the photo again.
+      |1. Find your shop on Google Maps
+     [shop-place|Far Away Stores, Tap to change
+      |Far Away Stores
+      |Tap to change
+      |2. Take a photo of the front of your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [shop-photo-allow|Allow camera
+      |Allow camera
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
