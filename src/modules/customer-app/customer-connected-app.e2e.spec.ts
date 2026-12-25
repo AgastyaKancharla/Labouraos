@@ -561,6 +561,38 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
       await get(again, `/me/profiles/${me.profiles[0].id}/home`).expect(404);
     });
 
+    it('paid interviews on: the jobs typed in the sign-up are open at once; one paid under the legal minimum waits for the owner\'s tick', async () => {
+      const keys = [SWITCH, 'app_interviews'];
+      const switches = app.get(RuntimeSwitchService);
+      for (const key of keys) await switches.set({ id: ceoId, role: 'ceo' }, key, 'on', 'testing the sign-up jobs');
+      try {
+        const shopkeeper = newPhone('6284');
+        await createPin(shopkeeper);
+        await startSignup(shopkeeper, 'business').expect(201);
+        const row = { trade, headcount: 1, salaryMinPaise: 2600000, salaryMaxPaise: 2800000, shift: 'any', startDate: inDays(5), experienceRequiredYears: 0 };
+        const made = await post(shopkeeper, '/me/register/business', {
+          contactPersonName: 'Farida Appshop', contactPersonRole: 'owner', name: `Second ${shop}`, legalName: `Second ${shop}`, businessType: 'bakery',
+          employeeCountBand: '1-5', street: '5th Main', locality: 'Jayanagar', pincode: '560041', noDocuments: true,
+          staffNeededRows: [row, { ...row, salaryMinPaise: 1000000, salaryMaxPaise: 1100000 }], heardFrom: 'laboura_app', otp: noCode,
+        }).expect(201);
+        expect(made.body.vacancies).toEqual({ opened: [expect.any(String)], waiting: 1 });
+        const at = `/me/profiles/${made.body.profileId}`;
+        const first = await home(shopkeeper, made.body.profileId);
+        expect(first.vacancies).toEqual([expect.objectContaining({ code: made.body.vacancies.opened[0], trade, status: 'open' })]);
+        expect(first.drafts).toEqual([expect.objectContaining({ trade, salaryMinPaise: 1000000 })]);
+        await get(shopkeeper, `${at}/vacancies/${made.body.vacancies.opened[0]}`).expect(200);
+
+        // The other one opens with the PIN, and only with the tick.
+        await post(shopkeeper, '/auth/step-up/pin', { purpose: 'confirm_vacancy', pin: shopkeeper.pin }).expect(200);
+        const confirm = `${at}/vacancy-drafts/${first.drafts[0].id}/confirm`;
+        expect((await post(shopkeeper, confirm, {}).expect(409)).body).toMatchObject({ code: 'BELOW_MINIMUM_WAGE_TICK_REQUIRED' });
+        expect((await post(shopkeeper, confirm, { ownerToldMinimumWage: true }).expect(201)).body.vacancy.status).toBe('open');
+        expect((await home(shopkeeper, made.body.profileId)).drafts).toEqual([]);
+      } finally {
+        await prisma.runtimeSwitch.deleteMany({ where: { key: { in: keys } } });
+      }
+    });
+
     it('deleting the account asks for the PIN, can be taken back, and works again after', async () => {
       const leaving = newPhone('3719');
       await createPin(leaving);

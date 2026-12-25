@@ -540,6 +540,11 @@ account's own verified mobile) and sends the result in the form body:
 `400 OTP_INVALID`; an expired or already used one `400 OTP_EXPIRED`. The code is
 used up by the registration (one code, one record), the same as on the agent's form.
 
+**Jobs typed in a business sign-up** (`staffNeededRows`). With paid interviews on (`appInterviews`), they open right
+after the sign-up and the answer says so: `"vacancies": { "opened": ["VC-00007"], "waiting": 1 }`. One that waits (pay
+under the legal minimum needs the owner's tick) is a vacancy draft on Home, opened with the PIN as in 8. With it off,
+they stay drafts for Laboura's team, as before.
+
 ### 5.1 Age first
 
 `POST /me/register/age-check` `{ "dateOfBirth": "2004-05-17" }` → `200 { "adult": true }`

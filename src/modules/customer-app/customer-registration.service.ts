@@ -24,6 +24,9 @@ import { CustomerLinkingService } from '../customer-account/customer-linking.ser
 import { customerPhoneProven, customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { CustomerSignInService, RequestContext } from '../customer-account/customer-sign-in.service';
 import { hashOf } from '../customer-account/customer-otp-limiter.service';
+import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { CustomerRequestsService } from './customer-requests.service';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 
 type Body = Record<string, unknown>;
@@ -128,6 +131,8 @@ export class CustomerRegistrationService {
     private readonly accounts: CustomerAccountService,
     private readonly linking: CustomerLinkingService,
     private readonly signIn: CustomerSignInService,
+    private readonly requests: CustomerRequestsService,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   private async verifiedAccount(accountId: string) {
@@ -359,9 +364,11 @@ export class CustomerRegistrationService {
       heardFrom: referralCode ? 'referral_partner' : HEARD_FROM_LABOURA_APP,
       contactLanguage: PRODUCT_LANGUAGE,
     } as unknown as CreateBusinessDto;
+    // Owner, 26 Dec 2026: a business that signs up is in at once and its jobs are open; nobody at Laboura completes them first.
+    const jobsOpenedByApp = await appInterviewsOn(this.switches);
     let created: { id: string; code: string; verificationStatus?: string | null };
     try {
-      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check, phoneProven: customerPhoneProven(account) });
+      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check, phoneProven: customerPhoneProven(account), jobsOpenedByApp });
     } catch (error) {
       if (isDocumentDuplicate(error)) {
         // AC-6: a generic answer; the back office sees why on the sign-up and calls.
@@ -398,7 +405,9 @@ export class CustomerRegistrationService {
       });
       await this.prisma.signupTrackerEvent.create({ data: { trackerId, kind: 'visit_request', note: 'business sign-up visit requested' } });
     }
-    return { profileId, kind: 'business', code: created.code, verificationStatus: created.verificationStatus ?? 'lead', next: 'agreement' };
+    const answer = { profileId, kind: 'business', code: created.code, verificationStatus: created.verificationStatus ?? 'lead', next: 'agreement' };
+    if (!jobsOpenedByApp) return answer;
+    return { ...answer, vacancies: await this.requests.openSignupVacancies(accountId, profileId, dto.staffNeededRows ?? []) };
   }
 
   // ─── Referral partner ─────────────────────────────────────────────────

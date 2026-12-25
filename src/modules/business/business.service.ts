@@ -284,7 +284,7 @@ export class BusinessService {
     await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
   }
 
-  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null; fieldAgentId?: string | null; jobsOpenedByApp?: boolean } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -721,7 +721,8 @@ export class BusinessService {
       }
       const draftVacancies: Array<{ code: string; headcount: number }> = [];
       const openOnSave = Boolean(staff) && quickOnboardingOn();
-      for (const row of dto.staffNeededRows ?? []) {
+      // Paid interviews in the app: the app opens the owner's own jobs itself right after this (checked above all the same).
+      for (const row of options.jobsOpenedByApp ? [] : dto.staffNeededRows ?? []) {
         const vacancyCode = await this.idService.generateCode('vacancy');
         const namedBranch = row.branchName?.trim()
           ? (dto.branches ?? []).find((branch) => branch.name.trim() === row.branchName!.trim())
