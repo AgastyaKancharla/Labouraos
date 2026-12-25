@@ -1,14 +1,14 @@
 PASS src/modules/business/shop-address.spec.ts
-PASS src/modules/legal/legal-copy-link.spec.ts
+PASS src/modules/job-seeker/pay-warning.spec.ts
 
 Test Suites: 177 passed, 177 total
 Tests:       1816 passed, 1816 total
 Snapshots:   0 total
-Time:        231.574 s, estimated 234 s
+Time:        239.87 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 120 passed, 120 total
-Tests:       1368 passed, 1368 total
+Tests:       1369 passed, 1369 total
 Snapshots:   0 total
-Time:        47.321 s, estimated 48 s
+Time:        47.427 s
 Ran all test suites.
-exit 0 for f752344
+exit 0 for 951476f
