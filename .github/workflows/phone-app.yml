@@ -33,7 +33,14 @@ jobs:
       - name: Install the app's packages
         working-directory: repo/customer
         run: npm ci --include=dev --no-audit --no-fund
+      - name: The same native parts as before?
+        id: native
+        run: echo "key=phone-native-$(cat repo/customer/package-lock.json repo/customer/app.config.js | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: apk
+        with: { path: native.apk, key: '${{ steps.native.outputs.key }}' }
       - name: Make the Android project
+        if: steps.apk.outputs.cache-hit != 'true'
         working-directory: repo/customer
         run: |
           npx expo prebuild --platform android --no-install
@@ -43,12 +50,25 @@ jobs:
           sed -i 's/\(expo.modules.updates.ENABLED" android:value=\)"true"/\1"false"/' "$M"
           grep -n "usesCleartextTraffic\|updates.ENABLED" "$M"
           test "$(grep -c 'updates.ENABLED" android:value="false"' "$M")" = 1
-      - name: Build
-        working-directory: repo/customer/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
-      - name: Check where it talks to
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/native.apk"
+      - name: Only the app's own code is new, so only that is put in
+        if: steps.apk.outputs.cache-hit == 'true'
+        working-directory: repo/customer
         run: |
-          APK=repo/customer/android/app/build/outputs/apk/release/app-release.apk
-          ls -l "$APK"; cp "$APK" "app-${APP_REF}.apk"
+          mkdir -p /tmp/b/assets /tmp/res
+          npx expo export:embed --platform android --dev false --minify true --reset-cache --entry-file node_modules/expo-router/entry.js --bundle-output /tmp/b/plain.js --assets-dest /tmp/res
+          H=$(find node_modules -path '*linux64-bin/hermesc' | head -1); chmod +x "$H"; "$H" -emit-binary -O -w -out /tmp/b/assets/index.android.bundle /tmp/b/plain.js
+          cp "$GITHUB_WORKSPACE/native.apk" /tmp/b/x.apk; cd /tmp/b
+          unzip -l x.apk | grep index.android.bundle; zip -q -d x.apk 'META-INF/*' assets/index.android.bundle; zip -q -0 x.apk assets/index.android.bundle
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/zipalign" -f -p 4 x.apk y.apk
+          [ -f ~/.android/debug.keystore ] || (mkdir -p ~/.android && keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Phone test" -keyalg RSA -validity 1000)
+          "$T/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android y.apk
+          cp y.apk "$GITHUB_WORKSPACE/patched.apk"
+      - name: The app file
+        run: |
+          if [ -f patched.apk ]; then cp patched.apk "app-${APP_REF}.apk"; else cp native.apk "app-${APP_REF}.apk"; fi
+          ls -l app-*.apk
       - uses: actions/upload-artifact@v4
         with: { name: 'phone-app-${{ env.APP_REF }}', path: 'app-*.apk', retention-days: 5, compression-level: 0 }
