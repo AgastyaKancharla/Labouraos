@@ -436,3 +436,79 @@ Real jobs nearby.
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
   tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 of 5
+      |Before we send
+      |Please tick · the first 2 are needed
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. Th
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  boxes to tick: ['Use my business details (name, kind, place, my name and mobi', 'Show my kind of business and area to job seekers. They see t', 'Laboura may call or message me to help me finish this sign-u']
+  tap b1-send "Send my details Send my details"
+  -- b1-register-body-content
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |BUSINESS
+      b1-done-name|Green Leaf Cafe
+      b1-done-code|Business ID BZ-00004
+      |Your details are with Laboura. Your business is not checked yet.
+      |The staff you need went with your details as draft vacancies. They are not open yet.
+      |Still to do: the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later
+      |Laboura's team will call you to help you finish the checks.
+     [b1-home|Go to Home
+      |Go to Home
+     [b1-go-on|Do the photos and agreement now
+      |Do the photos and agreement now
+  tap b1-home "Go to Home Go to Home"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [b2-setup|Set up and vacancies, Your vacancies, your shop and the agreement
+      |Set up and vacancies
+      |Your vacancies, your shop and the agreement
+     [b2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business sign-up
+
+### business: every button from home
+  * b2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
