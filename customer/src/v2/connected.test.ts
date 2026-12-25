@@ -1,8 +1,8 @@
-import { isPayOn, isV2Connected } from './connected';
+import { isPayOn, isV2Connected, isV2TestBuild } from './connected';
 
 const eas = require('../../eas.json') as { build: Record<string, { env?: Record<string, string> }> };
 
-const KEYS = ['EXPO_PUBLIC_V2', 'EXPO_PUBLIC_V2_PAY', 'EXPO_PUBLIC_SAMPLE_BUILD'] as const;
+const KEYS = ['EXPO_PUBLIC_V2', 'EXPO_PUBLIC_V2_TEST', 'EXPO_PUBLIC_V2_PAY', 'EXPO_PUBLIC_SAMPLE_BUILD'] as const;
 
 describe('paying in the connected build (isPayOn)', () => {
   const before = KEYS.map((key) => [key, process.env[key]] as const);
@@ -39,6 +39,15 @@ describe('paying in the connected build (isPayOn)', () => {
     process.env.EXPO_PUBLIC_V2 = '1';
     process.env.EXPO_PUBLIC_SAMPLE_BUILD = '1';
     expect(isPayOn(true)).toBe(false);
+  });
+
+  it('only the test app says it is a test', () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    expect(isV2TestBuild()).toBe(false);
+    process.env.EXPO_PUBLIC_V2_TEST = '1';
+    expect(isV2TestBuild()).toBe(true);
+    process.env.EXPO_PUBLIC_SAMPLE_BUILD = '1';
+    expect(isV2TestBuild()).toBe(false);
   });
 
   it('no build profile switches it on', () => {

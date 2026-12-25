@@ -63,7 +63,12 @@ module.exports = () => ({
   // The version people see in the stores. Raise it with every store release that changes native parts.
   version: '1.0.0',
   runtimeVersion: { policy: 'fingerprint' },
-  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0 },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,
+    // EAS sets a build's update channel itself. Only an app file made from an older build needs it said here
+    // (.eas/workflows/make-real-app-apk.yml), or it would keep listening to that build's channel.
+    ...(process.env.UPDATE_CHANNEL_HEADER ? { requestHeaders: { 'expo-channel-name': process.env.UPDATE_CHANNEL_HEADER } } : {}),
+  },
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
