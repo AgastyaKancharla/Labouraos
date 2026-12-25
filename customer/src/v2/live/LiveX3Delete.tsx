@@ -156,6 +156,7 @@ export default function LiveX3Delete() {
   return (
     <Screen
       testID="x3-delete-live"
+      page={step}
       header={
         <Header
           back={step < 2}

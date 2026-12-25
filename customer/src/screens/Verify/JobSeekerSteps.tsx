@@ -187,7 +187,7 @@ function EnglishPermissions({ consents }: { consents: { purpose: string; title: 
   return (
     <Card testID="reg-consent-english">
       <Text variant="muted">{t2('This is the English text in your language, to help you read it. You agree to the English text.')}</Text>
-      <Button variant="ghost" label={t2(open ? 'Hide the English text' : 'See the English text')} onPress={() => setOpen((v) => !v)} testID="reg-consent-english-toggle" />
+      <Button variant="light" label={t2(open ? 'Hide the English text' : 'See the English text')} onPress={() => setOpen((v) => !v)} testID="reg-consent-english-toggle" />
       {open ? consents.map((c) => <Text key={c.purpose}>{`${c.title}: ${c.description}`}</Text>) : null}
     </Card>
   );

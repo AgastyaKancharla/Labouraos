@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import {
   Alert,
   Image,
@@ -358,6 +358,8 @@ interface ScreenProps {
   tabs?: ReactNode;
   /** Bottom sheets (<Sheet … />), drawn over the screen. */
   sheet?: ReactNode;
+  /** Which step this is, for a page that changes its steps under one title: a new step opens at the top. */
+  page?: string | number;
   /** Page colour; the design's light blue unless given. */
   bg?: string;
   testID?: string;
@@ -368,13 +370,15 @@ interface ScreenProps {
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  // A new title is a new step (sign-up, log in), so the page opens at its top.
+  const title = isValidElement<{ title?: unknown }>(header) && typeof header.props.title === 'string' ? header.props.title : '';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
       {header}
-      <FitScroll style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
+      <FitScroll page={`${title}|${page}`} style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
         {children}
       </FitScroll>
       {footer ? <View style={[styles.cta, { paddingBottom: 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}

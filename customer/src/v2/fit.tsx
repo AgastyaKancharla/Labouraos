@@ -3,7 +3,7 @@
  * (owner, 25 Dec 2026: "in some screens there is a small scroll down, just a small text"). A screen that is much
  * longer than the phone keeps its scroll.
  */
-import { useCallback, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 
 /** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
@@ -17,7 +17,22 @@ export function fitScale(content: number, view: number): number {
   return scale >= MIN_FIT ? scale : 1;
 }
 
+const ToTop = createContext<() => void>(() => {});
+
+/** Opens the page at its top again whenever this changes: a next step put into the same page must not open half way down. */
+export function useTopOn(page: string | number) {
+  const toTop = useContext(ToTop);
+  const last = useRef<string | number | null>(null);
+  useEffect(() => {
+    if (last.current !== page) toTop();
+    last.current = page;
+  }, [page, toTop]);
+}
+
 interface FitScrollProps {
+  /** Which step or page this is. When it changes, the scroll goes back to the top. */
+  page?: string | number;
+
   style?: StyleProp<ViewStyle>;
   /** The padding and gaps of the content (what a ScrollView takes as `contentContainerStyle`). */
   contentStyle?: StyleProp<ViewStyle>;
@@ -31,7 +46,14 @@ interface FitScrollProps {
  * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
-export function FitScroll({ style, contentStyle, grow, testID, children }: FitScrollProps) {
+export function FitScroll({ page = '', style, contentStyle, grow, testID, children }: FitScrollProps) {
+  const scroller = useRef<ScrollView>(null);
+  const toTop = useCallback(() => scroller.current?.scrollTo?.({ y: 0, animated: false }), []);
+  const shown = useRef(page);
+  useEffect(() => {
+    if (shown.current !== page) toTop();
+    shown.current = page;
+  }, [page, toTop]);
   const [view, setView] = useState({ w: 0, h: 0 });
   const [content, setContent] = useState(0);
 
@@ -48,7 +70,7 @@ export function FitScroll({ style, contentStyle, grow, testID, children }: FitSc
   const scale = fitScale(content, view.h);
   const shrunk = scale < 1;
   return (
-    <ScrollView style={style} onLayout={onView} keyboardShouldPersistTaps="handled" testID={testID}>
+    <ScrollView ref={scroller} style={style} onLayout={onView} keyboardShouldPersistTaps="handled" testID={testID}>
       {/*
         `collapsable={false}` on both: Android leaves a View without a look of its own out of the real screen. These two get
         their look only while the page is shrunk, so a page that starts or stops shrinking (an error line comes or goes under
@@ -65,7 +87,7 @@ export function FitScroll({ style, contentStyle, grow, testID, children }: FitSc
             shrunk ? { transform: [{ scale }], transformOrigin: ['50%', '0%', 0] } : null,
           ]}
         >
-          {children}
+          <ToTop.Provider value={toTop}>{children}</ToTop.Provider>
         </View>
       </View>
     </ScrollView>

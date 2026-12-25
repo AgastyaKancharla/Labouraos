@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
-import { FitScroll, MIN_FIT, fitScale } from './fit';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { FitScroll, MIN_FIT, fitScale, useTopOn } from './fit';
+import { Header, Screen } from './ui';
 
 const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
 
@@ -95,5 +96,40 @@ describe('FitScroll', () => {
     await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
     const style = StyleSheet.flatten(screen.getByTestId('fit-content').props.style) as { minHeight?: number };
     expect(style.minHeight).toBe(700);
+  });
+});
+
+describe('a next step put into the same page opens at the top (small phone, 26 Dec 2026)', () => {
+  const Step = ({ n }: { n: number }) => {
+    useTopOn(n);
+    return <Text>step</Text>;
+  };
+  const scrolls = () => jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+  afterEach(() => jest.restoreAllMocks());
+
+  it('goes up when the page or a step inside it changes, and stays where it is otherwise', async () => {
+    const up = scrolls();
+    const page = (p: number, n: number) => (
+      <FitScroll page={p}>
+        <Step n={n} />
+      </FitScroll>
+    );
+    const { rerender } = await render(page(1, 1));
+    up.mockClear();
+    await rerender(page(1, 1));
+    expect(up).not.toHaveBeenCalled();
+    await rerender(page(2, 1));
+    expect(up).toHaveBeenCalledTimes(1);
+    expect(up).toHaveBeenLastCalledWith({ y: 0, animated: false });
+    await rerender(page(2, 2));
+    expect(up).toHaveBeenCalledTimes(2);
+  });
+
+  it('a screen with a new title is a new step', async () => {
+    const up = scrolls();
+    const { rerender } = await render(<Screen header={<Header title="Salary you want" />}><Text>a</Text></Screen>);
+    up.mockClear();
+    await rerender(<Screen header={<Header title="When can you work?" />}><Text>b</Text></Screen>);
+    expect(up).toHaveBeenCalledTimes(1);
   });
 });
