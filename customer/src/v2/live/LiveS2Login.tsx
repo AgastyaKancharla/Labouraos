@@ -703,6 +703,7 @@ export default function LiveS2Login() {
   return (
     <Screen
       testID="live-s2-login"
+      page={first === null ? 'one' : 'again'}
       header={
         <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]}>
           {returning ? null : (
