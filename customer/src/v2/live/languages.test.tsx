@@ -41,7 +41,12 @@ function wordsOnScreen(): string[] {
 
 /** English words that are right on a Hindi or Kannada screen: names, codes and the few kept as they are. */
 const KEPT = /Laboura|Meena|Deepa|JS-7001|Test Tiffins|12 Test Road|Test Nagar|BTM Layout|WhatsApp|Interested|PIN|ID|AM|PM|PF|ESI|UPI|GST|km|code|ra•••@okaxis/g;
-const englishLeft = () => wordsOnScreen().filter((text) => /[A-Za-z]{2,}/.test(text.replace(KEPT, '')));
+function englishLeft(): string[] {
+  const words = wordsOnScreen();
+  // The screen was really read: an empty answer must never pass.
+  expect(words.length).toBeGreaterThan(3);
+  return words.filter((text) => /[A-Za-z]{2,}/.test(text.replace(KEPT, '')));
+}
 
 describe('the connected screens in Hindi and Kannada', () => {
   beforeEach(() => {
