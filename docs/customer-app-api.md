@@ -471,7 +471,11 @@ a sign-up of one kind and creates its tracker row at stage A (proposal 4.1).
 { "kind": "job_seeker", "source": "store", "sourceDetail": "play_store", "referralCode": "RF-00012", "contactMe": true }
 ```
 
-→ `201 { "signupId": "uuid", "kind": "job_seeker", "stage": "A" }`. If an open
+→ `201 { "signupId": "uuid", "kind": "job_seeker", "stage": "A", "withTeam": false }`.
+`withTeam` (25 Dec 2026, PIN sign-in only): `true` when the team already registered this
+number for this kind, so the form would be refused at its end. The app then shows "talk to
+Laboura" instead of the form. Never whose record it is, its code or any detail: a PIN does
+not prove the number. If an open
 sign-up of that kind exists it is returned (`200`). If I already have that kind
 of profile: `409 PROFILE_EXISTS` with `profileId`. Needs a verified mobile
 (`403 PHONE_NOT_VERIFIED`). `source`: `store`, `referral_link`, `ad`, `organic`,

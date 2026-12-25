@@ -226,6 +226,24 @@ describe('Customer PIN sign-in', () => {
       await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '7315', device: device() }).expect(200);
     });
 
+    it('the app is told right after sign-in that the team has this number, for that kind only, and nothing else', async () => {
+      const phone = newPhone();
+      const seeker = await officeSeeker(phone);
+      const mine = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '4826', device: device() }).expect(200);
+      const started = await auth(http().post(`${API}/me/signups`), mine.body.accessToken as string).send({ kind: 'job_seeker' }).expect(201);
+      expect(Object.keys(started.body).sort()).toEqual(['kind', 'signupId', 'stage', 'withTeam']);
+      expect(started.body.withTeam).toBe(true);
+      expect(JSON.stringify(started.body)).not.toContain(seeker.code);
+      const asBusiness = await auth(http().post(`${API}/me/signups`), mine.body.accessToken as string).send({ kind: 'business' }).expect(201);
+      expect(asBusiness.body.withTeam).toBe(false);
+      const asPartner = await auth(http().post(`${API}/me/signups`), mine.body.accessToken as string).send({ kind: 'referral' }).expect(201);
+      expect(asPartner.body.withTeam).toBe(false);
+
+      const fresh = await json(http().post(`${API}/auth/pin/set`)).send({ phone: newPhone(), pin: '7315', device: device() }).expect(200);
+      const free = await auth(http().post(`${API}/me/signups`), fresh.body.accessToken as string).send({ kind: 'job_seeker' }).expect(201);
+      expect(free.body.withTeam).toBe(false);
+    });
+
     it('a customer token never opens the staff route', async () => {
       const other = await json(http().post(`${API}/auth/pin/set`)).send({ phone: newPhone(), pin: '8264', device: device() }).expect(200);
       await http().post('/customer-accounts/connect-records').set('Authorization', `Bearer ${other.body.accessToken}`).send({ phone: newPhone(), reason }).expect(401);
