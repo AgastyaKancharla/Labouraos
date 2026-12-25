@@ -43,10 +43,10 @@ def fill(n, text):
 def ticks(limit=99):
     # Every box that asks for a yes, one after the other, scrolling down as a person would.
     done = set()
-    for _ in range(14):
+    for _ in range(24):
         for n in dump():
             w = n.words()
-            if len(done) < limit and n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w: press(n); done.add(w); print('  ticked', w[:70])
+            if len(done) < limit and n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w and 'English text' not in w: press(n); done.add(w); print('  ticked', w[:70])
         if len(done) >= limit: break
         swipe(True)
     return done
