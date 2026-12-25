@@ -422,3 +422,10 @@ OK partner sign-up
 ### partner: every button from home
   * r2-home-body-content / Help "Help": went to x2-help-live-body-content
   * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
+  * x2-help-live-body-content / x2-email "Email Email": opened com.google.android.gm
+  * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.android.systemui
+  * com.android.systemui / Close "Close": went to x2-help-live-body-content
+  * r2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
+  * r2-home-body-content / r2-refer "Share your code Share your code": went to r3-refer-body-content
+  * r3-refer-body-content / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
