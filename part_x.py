@@ -48,9 +48,10 @@ def after_fixed():
     js(); goto('Interviews'); outside(RX('^match-.*-map$'), 'seeker-directions'); js(); goto('Interviews'); outside(RX('^match-.*-call$'), 'seeker-call'); biz(); goto('Hiring'); outside(RX('^match-.*-call$'), 'business-call')
 def seeker_language():
     js(); goto('Me'); tap('j8-language'); time.sleep(2); page('j8-language-page'); back()
+def pays_now(): biz(); goto('Hiring'); tap(RX('^match-.*-open$')); time.sleep(3); finds_payment()
 warm()  # the first page, both sign-ups, taking Interested back and the shop check passed before; the same made-up people go on
 people('9000000041', '9000000051')
-if tell([('agreement', j.business_agreement), ('the business opens the payment', not_paid_yet), ('let this person go, then keep', let_go), ('the business pays', finds_payment)]):
+if tell([('agreement', j.business_agreement), ('the business opens the payment', not_paid_yet), ('let this person go, then keep', let_go), ('the business pays', pays_now)]):
     stage('language in Me', seeker_language, tries=1); stage('the job seeker says no', says_no, tries=1)
     people('9000000042', '9000000051')
     tell([('second job seeker signs up', j.seeker_signs_up), ('business says Interested', j.business_interested), ('second job seeker says Interested', j.seeker_interested), ('no second payment', next_person_free), ('the job seeker accepts', j.seeker_accepts), ('another ID, checked by the team', other_id), ('the job seeker pays', j.seeker_pays), ('directions and calls', after_fixed)])
