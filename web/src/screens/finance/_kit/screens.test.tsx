@@ -337,6 +337,23 @@ describe('Money in (FN-MoneyIn) and Match a payment (FN-Match)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Match to JS-00249 · Ravi Kumar' }));
     await waitFor(() => expect(api.calls('POST /payments/pj249/confirm')[0].body).toEqual({ bankCreditId: 'c2' }));
   });
+
+  it('names the payer who typed this UTR but paid another amount, with no way to match it', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/bank-credits/c3/matches': {
+        credit: { id: 'c3', utr: '431212008877', amountPaise: 40000, at: '2026-11-09T04:28:00Z', payerName: 'RAVI K', payerVpaMasked: null, remark: null, status: 'unmatched', returnedUtr: null },
+        candidates: [],
+        typedThisUtr: [{ paymentId: 'pj249', paymentCode: 'PAY-00249', type: 'activation', who: { code: 'JS-00249', name: 'Ravi Kumar' }, expectedPaise: 49900, receivedPaise: 40000 }],
+      },
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match?credit=c3', now: NOW });
+    expect(await screen.findByText('Paid a different amount')).toBeInTheDocument();
+    expect(screen.getByText('JS-00249 · Ravi Kumar')).toBeInTheDocument();
+    expect(screen.getByText(/asked ₹499, received ₹400/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Match to this' })).not.toBeInTheDocument();
+  });
 });
 
 describe('Bank (FN-Bank)', () => {

@@ -74,6 +74,8 @@ export const CUSTOMER_ERROR_CODES = {
   NO_LONGER_SUITABLE: 'NO_LONGER_SUITABLE',
   /** Both already said Interested, so it cannot be taken back in the app (409): Laboura calls both. */
   ALREADY_BOTH: 'ALREADY_BOTH',
+  /** Paying in the app is off (switch app_upi_payment; `GET /config` says appPayments: false): no request is made (409). */
+  PAYMENTS_OFF: 'PAYMENTS_OFF',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

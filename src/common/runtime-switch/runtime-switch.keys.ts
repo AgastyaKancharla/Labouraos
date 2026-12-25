@@ -20,6 +20,9 @@ export interface SwitchDefinition {
 /** The Laboura app's "Jobs for me", "People for my vacancy" and "Interested" (`jobsAndPeople` in the customer app's GET /config). */
 export const APP_JOBS_AND_PEOPLE_SWITCH = 'app_jobs_and_people';
 
+/** Paying by UPI inside the Laboura app (`appPayments` in the customer app's GET /config; common/customer-auth/app-payment.ts). */
+export const APP_UPI_PAYMENT_SWITCH = 'app_upi_payment';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'outcome_gate',
@@ -163,6 +166,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: APP_JOBS_AND_PEOPLE_SWITCH,
     label: 'Jobs and people in the Laboura app',
     description: 'On: in the Laboura app a job seeker sees the jobs that suit them and a business sees the people who suit its vacancy (first name, age, trade, experience, languages, distance and shift only; never a surname, phone number, address, photo or business name), and each can tap Interested. When both did, the agent gets a follow-up "Both said Interested: call both and fix the interview". The app books nothing, shares no numbers and counts no hits. Matching and booking by staff do not change. Off: the app shows none of this.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_UPI_PAYMENT_SWITCH,
+    label: 'Paying by UPI in the Laboura app',
+    description: 'On: in the Laboura app a job seeker can pay the registration fee and a business owner can pay the first hire fee and any fee already asked, by UPI into the company account. Finance matches the money by hand, as for the links staff send; nothing counts as paid before that. Amounts, GST and refund rules do not change. Off: the app makes no payment request and shows no UPI link or QR code. Links staff send and the web pages work the same either way. Turn it on only after the new terms are read by the lawyer and are live.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],

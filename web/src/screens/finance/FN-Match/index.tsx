@@ -50,9 +50,19 @@ interface PaidOutside {
   recordedAt: string;
   amountPaise: number;
 }
+/** The payer typed this credit's UTR, but paid another amount than was asked. */
+interface TypedUtr {
+  paymentId: string;
+  paymentCode: string;
+  type: string;
+  who: { code: string; name: string } | null;
+  expectedPaise: number;
+  receivedPaise: number;
+}
 interface Response {
   credit: { id: string; utr: string; voidReason?: string | null; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
   candidates: Candidate[];
+  typedThisUtr?: TypedUtr[];
   paidOutside?: PaidOutside[];
 }
 
@@ -217,6 +227,15 @@ export default function MatchPayment() {
               <Card icon="bank" tone="royal" title="Possible matches" flush>
                 <DataTable columns={columns} rows={d.candidates} rowKey={(c) => c.paymentId} caption="Possible matches" pageSize={10} emptyTitle="No waiting payment has this amount." />
               </Card>
+              {d.typedThisUtr && d.typedThisUtr.length > 0 && (
+                <Card icon="flags" tone="orange" title="Paid a different amount">
+                  {d.typedThisUtr.map((p) => (
+                    <p key={p.paymentId} style={{ marginTop: 0 }}>
+                      <strong>{p.who ? `${p.who.code} · ${p.who.name}` : p.paymentCode}</strong> typed this UTR for {TYPE[p.type] ?? p.type} ({p.paymentCode}): asked {formatINR(p.expectedPaise)}, received {formatINR(p.receivedPaise)}. A different amount is never matched. Return the money below and have the person called, so they pay the right amount.
+                    </p>
+                  ))}
+                </Card>
+              )}
               {d.paidOutside && d.paidOutside.length > 0 && (
                 <Card icon="bank" tone="royal" title="Already recorded as paid outside the app" flush>
                   <p style={{ margin: '0 16px 8px' }}>A ₹499 recorded by hand that went into the bank: link this credit to it. It is already counted once as money in.</p>

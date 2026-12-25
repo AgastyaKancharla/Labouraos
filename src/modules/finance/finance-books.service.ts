@@ -270,7 +270,7 @@ export class FinanceBooksService {
             type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
             // S1 (5 Dec 2026): a credit with a date only is matched to a request made any time that day.
             createdAt: { gte: since, lte: matchWindowEnd(credit) },
-            OR: [{ amount: { gte: credit.amountPaise } }, { expectedAmountPaise: { gte: credit.amountPaise } }],
+            OR: [{ amount: { gte: credit.amountPaise } }, { expectedAmountPaise: { gte: credit.amountPaise } }, { payerUtrHint: credit.bankUtr }],
           },
           take: 500,
           orderBy: { createdAt: 'desc' },
@@ -281,6 +281,9 @@ export class FinanceBooksService {
           },
         })
       : [];
+    // The payer typed this very UTR but the amount is not the one asked: never matched (the amounts must agree), so
+    // Finance sees who it is, sends the money back and the person is called.
+    const typedThisUtr: { paymentId: string; paymentCode: string; type: string; who: { code: string; name: string } | null; expectedPaise: number; receivedPaise: number }[] = [];
     const candidates = waiting
       .map((p) => {
         const business = p.business ?? p.placement?.business ?? null;
@@ -289,16 +292,27 @@ export class FinanceBooksService {
           creditAt: credit.receivedAt,
           payerName: credit.payerName,
           remark: credit.remark,
+          creditUtr: credit.bankUtr,
           payment: {
             expectedPaise: p.expectedAmountPaise ?? p.amount,
             type: p.type,
             reference: p.upiReference,
             createdAt: p.createdAt,
             payerHint: p.payerUtrHint,
+            code: p.code,
             names: [p.jobSeeker?.name, business?.name].filter((x): x is string => Boolean(x)),
           },
         });
-        if (!hints) return null;
+        if (!hints) {
+          if (p.payerUtrHint && p.payerUtrHint === credit.bankUtr) {
+            typedThisUtr.push({
+              paymentId: p.id, paymentCode: p.code, type: p.type,
+              who: p.jobSeeker ? { code: p.jobSeeker.code, name: p.jobSeeker.name } : business ? { code: business.code, name: business.name } : null,
+              expectedPaise: p.expectedAmountPaise ?? p.amount, receivedPaise: credit.amountPaise,
+            });
+          }
+          return null;
+        }
         return {
           paymentId: p.id,
           paymentCode: p.code,
@@ -348,6 +362,7 @@ export class FinanceBooksService {
         returnedUtr: credit.returnedUtr,
       },
       candidates,
+      typedThisUtr,
       paidOutside: paidOutside.map((p) => ({
         paymentId: p.id,
         paymentCode: p.code,
