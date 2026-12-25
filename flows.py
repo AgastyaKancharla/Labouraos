@@ -46,7 +46,7 @@ def ticks(limit=99):
     for _ in range(24):
         for n in dump():
             w = n.words()
-            if len(done) < limit and n.pkg == PKG and n.click and len(w) > 40 and w not in done and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w and 'English text' not in w: press(n); done.add(w); print('  ticked', w[:70])
+            if len(done) < limit and n.pkg == PKG and n.click and len(w) > 40 and w[:24] not in done and not n.checked and not n.sel and seen(n) and n.mid[1] < H * .84 and not n.cls.endswith(('ScrollView', 'EditText')) and 'Promotions' not in w and 'privacy notice' not in w and 'English text' not in w: press(n); done.add(w[:24]); print('  ticked', w[:70])
         if len(done) >= limit: break
         swipe(True)
     return done
