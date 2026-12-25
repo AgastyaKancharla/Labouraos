@@ -222,3 +222,93 @@ Real jobs nearby.
       |Grocery / kirana
      [b1-next|Continue
       |Continue
+  type b1-biz-name "Green Leaf Cafe"
+  type b1-kind-search "Restaurant"
+  -- b1-register-body-content
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |2 of 5
+      |Your business
+      |Business name (as on the board)
+     [b1-biz-name|Green Leaf Cafe
+      |What kind of business?
+     [b1-kind-search|Restaurant
+      |Food & hospitality
+     [|Restaurant
+      |Restaurant
+      |How many people work there now?
+     [|1-5 people
+      |1-5 people
+     [|6-20 people
+      |6-20 people
+     [|21-50 people
+      |21-50 people
+     [|51-200 people
+      |51-200 people
+     [|200+ people
+      |200+ people
+     [b1-next|Continue
+      |Continue
+  tap Restaurant "Restaurant"
+  -- b1-register-body-content
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |2 of 5
+      |Your business
+      |Business name (as on the board)
+     [b1-biz-name|Green Leaf Cafe
+      |What kind of business?
+     [b1-kind-search|Restaurant
+      |Food & hospitality
+     [|Restaurant
+      |Restaurant
+      |How many people work there now?
+     [|1-5 people
+      |1-5 people
+     [|6-20 people
+      |6-20 people
+     [|21-50 people
+      |21-50 people
+     [|51-200 people
+      |51-200 people
+     [|200+ people
+      |200+ people
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |2 of 5
+      |Your business
+      |Business name (as on the board)
+     [b1-biz-name|Green Leaf Cafe
+      |What kind of business?
+     [b1-kind-search|Restaurant
+      |Food & hospitality
+     [|Restaurant
+      |Restaurant
+      |How many people work there now?
+     [|1-5 people
+      |1-5 people
+     [|6-20 people
+      |6-20 people
+     [|21-50 people
+      |21-50 people
+     [|51-200 people
+      |51-200 people
+     [|200+ people
+      |200+ people
+      b1-missing|Please add: the kind of business.
+     [b1-next|Continue
+      |Continue
+FAILED business sign-up: not on the screen: 'b1-street', screen b1-register-body-content
+OFFICE READY
+exit 0
