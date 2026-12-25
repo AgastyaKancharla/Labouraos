@@ -2449,3 +2449,130 @@ OK ID check
 
 ### the job seeker pays
   tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000081"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |Jobs for you
+      |See all 1
+     [j3-job-401c7727-0933-4108-9f19-8cb858bb5451|Cook, Both said yes, Restaurant · Jayanagar · 0 km away, ₹15,000 to ₹18,000 a month, Any shift, See this job
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · 0 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-left|Your photo, Do it now, and no interview has to wait for it
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-401c7727-0933-4108-9f19-8cb858bb5451
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Almost there
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      match-401c7727-0933-4108-9f19-8cb858bb5451-chosen|You picked Sun 27 Dec, 10:30 AM.
+      |Last step: confirm your interview by paying the interview fee. You pay it once, and it covers up to 3 intervie
+     [match-401c7727-0933-4108-9f19-8cb858bb5451-pay|Confirm your interview
+      |Confirm your interview
+     [match-401c7727-0933-4108-9f19-8cb858bb5451-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Your fee
+      |For Ravi · JS-00011
+      |Interview fee
+      |Not paid yet
+      |₹499
+      |First come your permission, your selfie, your ID check and Laboura's terms, if they are not done yet. Then you
+     [p1-go|Go to the payment
+      |Go to the payment
+     [p1-help|Help
+      |Help
+  tap p1-go "Go to the payment Go to the payment"
+  -- reg-resume
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Photo and ID check
+      |Welcome back, Ravi
+      |You've already done 2 of 4 steps. You won't be asked again.
+      |1. Your permission
+      |Done
+      |2. A selfie
+      |To do
+      |3. Check your ID
+      |Done
+      |4. Pay ₹499
+      |To do
+     [reg-resume-continue|Continue to the selfie
+      |Continue to the selfie
