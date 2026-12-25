@@ -6,8 +6,22 @@ BOOK = f'{ROOT}/buttons.json'
 book = json.load(open(BOOK)) if os.path.exists(BOOK) else {}
 shots = 0
 
+def alive():
+    try: return subprocess.run(['adb', 'shell', 'echo', 'ok'], capture_output=True, timeout=15).stdout.strip() == b'ok'
+    except subprocess.TimeoutExpired: return False
+
+def revive():
+    global U2
+    print('  !! the phone does not answer'); subprocess.run(['adb', 'reconnect', 'offline'], capture_output=True); time.sleep(8)
+    if not alive(): print(subprocess.run(['bash', f'{ROOT}/steps/phone.sh'], capture_output=True, timeout=400).stdout.decode())
+    try: import uiautomator2; U2 = uiautomator2.connect(); U2.dump_hierarchy()
+    except Exception as e: U2 = None; print('  slow reading:', str(e)[:100])
+
 def adb(*a, raw=False, t=60):
-    r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
+    try: r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
+    except subprocess.TimeoutExpired: r = None
+    if r is None or b'offline' in r.stderr or b'no devices' in r.stderr or b'not found' in r.stderr and b'device' in r.stderr:
+        revive(); r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
     return r.stdout if raw else r.stdout.decode('utf8', 'replace')
 
 def office(act, **q):
@@ -38,7 +52,9 @@ def dump(tries=6):
     global LAST
     for i in range(tries):
         try: x = U2.dump_hierarchy() if U2 else adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
-        except Exception as e: x = str(e)
+        except Exception as e:
+            x = str(e)
+            if not alive(): revive(); raise RuntimeError('the phone had to start again')
         m = re.search(r'<hierarchy.*</hierarchy>', x, re.S)
         if m:
             nodes = []
@@ -78,6 +94,10 @@ def match(n, q):
     if isinstance(q, re.Pattern): return bool(q.search(n.id) or q.search(n.text) or q.search(n.desc))
     return q in (n.id, n.text, n.desc)
 
+def best(hit, q):
+    # A box that holds the same words as a button is not the button.
+    return sorted(hit, key=lambda n: n.id != q and n.cls.endswith('EditText'))
+
 def size(): return [int(x) for x in re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1]]
 W, H = size()
 
@@ -90,7 +110,7 @@ def seen(n): return n.h > 4 and n.box[1] < H - 60 and n.box[3] > 90
 def find(q, scroll=True, wait=8, must=True):
     end = time.time() + wait
     while True:
-        ns = dump(); note(ns); hit = [n for n in ns if match(n, q) and seen(n)]
+        ns = dump(); note(ns); hit = best([n for n in ns if match(n, q) and seen(n)], q)
         if hit: return hit[0]
         if time.time() > end: break
         time.sleep(.4)
@@ -98,10 +118,10 @@ def find(q, scroll=True, wait=8, must=True):
         for up in (True, False):
             last = None
             for _ in range(14):
-                swipe(up); ns = dump(); note(ns); hit = [n for n in ns if match(n, q) and seen(n)]
+                swipe(up); ns = dump(); note(ns); hit = best([n for n in ns if match(n, q) and seen(n)], q)
                 if hit:
                     n = hit[0]
-                    if n.box[3] > H * .86 and up: swipe(True, .2); m = [k for k in dump() if match(k, q) and seen(k)]; n = m[0] if m else n
+                    if n.box[3] > H * .86 and up: swipe(True, .2); m = best([k for k in dump() if match(k, q) and seen(k)], q); n = m[0] if m else n
                     return n
                 sig = [(k.id, k.text, k.box) for k in ns]
                 if sig == last: break
