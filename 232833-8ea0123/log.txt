@@ -3361,3 +3361,6 @@ Real jobs nearby.
      [j1-next|Continue
       |Continue
   keyboard top 1633, box j1-dob-day at [93, 859, 240, 919]
+  type j1-dob-day "12"
+stopped: newer steps
+exit 143
