@@ -1,7 +1,7 @@
 Test Suites: 115 passed, 115 total
 Tests:       1339 passed, 1339 total
 Snapshots:   0 total
-Time:        34.546 s, estimated 35 s
+Time:        34.227 s
 Ran all test suites.
 
 
@@ -9,6 +9,6 @@ Ran all test suites.
 Test Suites: 1 failed, 146 passed, 147 total
 Tests:       1 failed, 1629 passed, 1630 total
 Snapshots:   0 total
-Time:        169.188 s
+Time:        165.251 s, estimated 169 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker/i.
-exit 0 for e9fe101
+exit 0 for 9d3ef0b
