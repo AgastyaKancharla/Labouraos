@@ -2175,3 +2175,60 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^match-.*-open$ "See how to pay See how to pay"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Not paid yet
+      |Cook
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+      p1-payee|The money goes to Made Up Payee
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK the business leaves the payment page
+
+### the business pays
+  keyboard top 1633, box pay-utr-input at [183, 1141, 899, 1201]
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Not paid yet
+      |Cook
+      |The person hears about the interview after your payment is found in the bank.
+      |Our team is checking your payment
+      |We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can
+      |Do not pay again.
+      pay-checking-help|If this still shows tomorrow, or you paid a different amount, ask us to call you.
+     [pay-check|Check again
+      |Check again
+     [pay-correct|Correct the reference number
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000071'} -> {'done': [{'id': '88baa66a-7bc8-4bea-a501-37849a4c16cc', 'amount': 58882}]}
