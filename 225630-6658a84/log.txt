@@ -3307,3 +3307,111 @@ Real jobs nearby.
      [|Account
       |Account
   keyboard top 1633, box match--salary at [184, 1140, 944, 1200]
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26 Dec 2026"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Did you select this person?
+     [match-_OavliQMI-3qkUfbqUIl8VPi-selected|Selected
+      |Selected
+     [match-_OavliQMI-3qkUfbqUIl8VPi-not-selected|Not selected
+      |Not selected
+     [match-_OavliQMI-3qkUfbqUIl8VPi-no-show|The person did not come
+      |The person did not come
+      |Monthly pay you agreed
+      |₹
+     [match-_OavliQMI-3qkUfbqUIl8VPi-salary|16000
+      |When does the person start?
+     [|Sat 26 Dec 2026
+      |Sat 26 Dec 2026
+     [|Sun 27 Dec 2026
+      |Sun 27 Dec 2026
+     [|Mon 28 Dec 2026
+      |Mon 28 Dec 2026
+     [|Tue 29 Dec 2026
+      |Tue 29 Dec 2026
+     [|Wed 30 Dec 2026
+      |Wed 30 Dec 2026
+     [|Thu 31 Dec 2026
+      |Thu 31 Dec 2026
+     [|Fri 1 Jan 2027
+      |Fri 1 Jan 2027
+     [|Sat 2 Jan 2027
+      |Sat 2 Jan 2027
+     [|Sun 3 Jan 2027
+      |Sun 3 Jan 2027
+     [|Mon 4 Jan 2027
+      |Mon 4 Jan 2027
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-send$ "Send my answer Send my answer"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Selected
+      |Cook
+      |This position is filled.
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+      |0
+      |Your vacancies
+     [b5-vac-e5776c08-b16c-41bf-bffb-f4a289f191d0|Cook, Filled, VC-00007 · 1 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 1 interview · 1 s
+      |Cook
+      |Filled
+      |VC-00007 · 1 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|Laboura कैसे काम करता है · 30 सेकंड, हिन्दी में
+      |How Laboura works · 30 sec
+      |हिन्दी में
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: हिन्दी · change
+      |Language: हिन्दी · change
+  tap s1-login "I already have an account · Log in I already have "
