@@ -76,6 +76,16 @@ def refund_place():
     # Where a refund goes: a UPI ID, saved with a code to the number on record.
     js(); goto('Me'); tap('j8-payments'); page('q1-payments'); tap('payout-open'); tap('payout-send'); page('q1-upi-missing'); type_('payout-upi', 'ravi.test@okaxis'); page('q1-upi'); tap('payout-send'); find('payout-code'); page('q1-code')
     type_('payout-code', '000000'); tap('payout-save'); page('q1-wrong-code'); type_('payout-code', office('code', phone='')['code']); tap('payout-save'); find('payout-saved'); page('q1-saved')
+def old_words(where):
+    t = ' '.join(n.words() for n in dump()); bad = re.findall(r'(?i)registration fee|30-day job|UPI_DIRECT|not charged', t); assert not bad, f'OLD WORDS on {where}: {bad}'
+def receipts():
+    # The paper after paying: the job seeker's receipt in the app and from the server, the business's receipt and invoice.
+    js(); goto('Me'); tap('j8-payments'); tap(RX('^q1-paid-')); find('receipt-official'); page('receipt'); old_words('receipt'); tap('receipt-official'); time.sleep(5); shot('receipt-from-server'); print('  SERVER RECEIPT', [n.words()[:90] for n in dump() if n.words().strip()][:30])
+    biz(); goto('Account'); tap(RX('^My payments')); page('b-payments')
+    for q in ('receipt', 'invoice'):
+        n = find(RX(f'^q1-{q}-'), must=False, wait=3)
+        if n: press(n); time.sleep(5); shot(f'b-{q}'); print(f'  BUSINESS {q}', [k.words()[:90] for k in dump() if k.words().strip()][:30]); back(); time.sleep(1)
+        else: print('  no', q)
 def answers():
     office('later', phone=B); biz(); goto('Hiring'); page('b5-how'); tap(RX('^match-.*-selected$')); page('b5-selected'); type_(RX(r'^match-.*-salary$'), '16000'); tap(RX(r'^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d')); page('b5-answer'); tap(RX('^match-.*-send$')); page('b5-answered')
     js(); page('j2-selected'); goto('Interviews'); page('j5-how')
@@ -84,7 +94,7 @@ def answers():
     goto('Home'); tap('j2-my-jobs'); page('j7-selected')
     print(json.dumps(office('meetings'))[:1500])
 
-ALL = [seeker_signs_up, business_signs_up, business_opens_job, business_interested, seeker_interested, business_shop, business_agreement, business_pays, seeker_accepts, seeker_id, seeker_pays, both_see, refund_place, answers]
+ALL = [seeker_signs_up, business_signs_up, business_opens_job, business_interested, seeker_interested, business_shop, business_agreement, business_pays, seeker_accepts, seeker_id, seeker_pays, both_see, refund_place, receipts, answers]
 def run(first=None):
     names = [f.__name__ for f in ALL]
     for f in ALL[names.index(first) if first else 0:]:
