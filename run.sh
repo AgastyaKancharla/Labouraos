@@ -1,4 +1,4 @@
-cd "$ROOT"; . "$ROOT/phone/refs.env"
+cd "$ROOT"; . "$ROOT/steps/refs.env"
 source steps/server.sh
 if [ ! -f app-$APP_REF.apk ]; then
   RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=phone-app-$APP_REF" --jq '.artifacts[0].workflow_run.id'); echo "app from run $RUN"
