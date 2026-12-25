@@ -516,3 +516,32 @@ Real jobs nearby.
       |Account
      [input_method_nav_back|Back
      [input_method_nav_ime_switcher|Switch input method
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [shop-photo-allow|Allow camera
+      |Allow camera
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+      |Your vacancies
+     [b5-vac-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No one shown yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
