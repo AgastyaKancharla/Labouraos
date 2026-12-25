@@ -1,0 +1,27 @@
+# Puts one APK that "Real app, final" already built, unchanged, into a DRAFT release that only people of this repository see.
+# hand-over.env names the run, the commit and the file's own fingerprint; another file is refused. Nothing is published.
+name: Real app, hand over
+
+on:
+  push:
+    branches: [build/real-app-apk]
+    paths: [hand-over.env]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: grep -E '^(APP_REF=[0-9a-f]{40}|RUN=[0-9]+|SHA=[0-9a-f]{64})$' hand-over.env >> "$GITHUB_ENV"
+      - run: |
+          gh run download "$RUN" -n "laboura-real-$APP_REF" -D out
+          echo "$SHA  out/Laboura.apk" | sha256sum -c -
+          gh release create "real-app-${APP_REF:0:7}" out/Laboura.apk --draft --prerelease --target "$GITHUB_SHA" --title "Laboura app for your phone (26 Dec, ${APP_REF:0:7})" --notes "For trying by hand only. Signed with the Android test key. Remove an older Laboura first."
