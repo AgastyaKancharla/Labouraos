@@ -5,6 +5,8 @@ export const START_LINES: readonly Line[] = [
   ['Choose your language', 'अपनी भाषा चुनें', 'ನಿಮ್ಮ ಭಾಷೆ ಆರಿಸಿ'],
   ['You can change it later.', 'आप इसे बाद में बदल सकते हैं।', 'ಇದನ್ನು ನಂತರ ಬದಲಿಸಬಹುದು.'],
   ['Your choice is saved on this phone.', 'आपकी पसंद इस फोन में सेव रहती है।', 'ನಿಮ್ಮ ಆಯ್ಕೆ ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.'],
+  ['What are you looking for?', 'आप क्या ढूंढ रहे हैं?', 'ನೀವು ಏನು ಹುಡುಕುತ್ತಿದ್ದೀರಿ?'],
+  ['Not chosen yet', 'अभी नहीं चुना', 'ಇನ್ನೂ ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ'],
   ['Verified workers.\nReal jobs nearby.', 'जांचे हुए कामगार।\nपास में असली नौकरियां।', 'ಪರಿಶೀಲಿಸಿದ ಕೆಲಸಗಾರರು.\nಹತ್ತಿರದಲ್ಲೇ ನಿಜವಾದ ಕೆಲಸ.'],
   ['For businesses that need staff, and for people who want work.', 'उन बिज़नेस के लिए जिन्हें स्टाफ चाहिए, और उन लोगों के लिए जिन्हें काम चाहिए।', 'ಸಿಬ್ಬಂದಿ ಬೇಕಾದ ಬಿಸಿನೆಸ್‌ಗಳಿಗೆ, ಮತ್ತು ಕೆಲಸ ಬೇಕಾದ ಜನರಿಗೆ.'],
   ['How Laboura works · 30 sec', 'Laboura कैसे काम करता है · 30 सेकंड', 'Laboura ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ · 30 ಸೆಕೆಂಡ್'],
