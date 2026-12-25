@@ -26,3 +26,10 @@ Mem:           15983        5215        5101          85        6096       10767
  20:23:22 up 42 min,  0 users,  load average: 0.55, 1.49, 1.85
 * daemon not running; starting now at tcp:5037
 * daemon started successfully
+phone up again: device
+restarting adbd as root
+-rw-r--r-- 1 runner runner 47510092 Dec 25 20:12 app-6f95e1b8d3030b386c3852a10d4a7842b13f61cf.apk
+-rw-r--r-- 1 runner runner 46443869 Dec 25 19:49 app-f4af25cc407f5395856edf9b92d5e889edc3f84e.apk
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
