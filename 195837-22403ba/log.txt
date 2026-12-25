@@ -13,3 +13,4 @@ Success
   tap s1-lang-English "English English English"
   tap s1-continue "Continue Continue"
   tap s1-start "Get started Get started"
+  !! the phone does not answer
