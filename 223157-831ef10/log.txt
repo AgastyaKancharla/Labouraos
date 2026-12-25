@@ -2864,3 +2864,5 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+stopped: newer steps
+exit 143
