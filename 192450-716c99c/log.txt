@@ -1,0 +1,151 @@
+NOTICE:  drop cascades to 203 other objects
+DETAIL:  drop cascades to table _prisma_migrations
+drop cascades to table "JobSeeker"
+drop cascades to table "Referral"
+drop cascades to table "Business"
+drop cascades to table "Vacancy"
+drop cascades to table "Placement"
+drop cascades to table "Staff"
+drop cascades to table "Payment"
+drop cascades to table "AuditLog"
+drop cascades to table "ContactAttempt"
+drop cascades to table "JobSeekerHit"
+drop cascades to table "BusinessVisit"
+drop cascades to table "ReplacementCandidate"
+drop cascades to table "CallbackTask"
+drop cascades to table "StaffSession"
+drop cascades to table "PayoutWebhookEvent"
+drop cascades to table "JobRun"
+drop cascades to table "JobAlertState"
+drop cascades to table "Target"
+drop cascades to table "PricingPolicy"
+drop cascades to table "StatusHistory"
+drop cascades to table "ReviewFlag"
+drop cascades to table "StaffDevice"
+drop cascades to table "LoginCodeRequest"
+drop cascades to table "CallRecord"
+drop cascades to table "MessageLog"
+drop cascades to table "Consent"
+drop cascades to table "JobSeekerTrade"
+drop cascades to table "JobSeekerLanguage"
+drop cascades to table "IdentityVerification"
+drop cascades to table "VacancyInterviewSlot"
+drop cascades to table "BusinessAgreement"
+drop cascades to table "VisitAssignment"
+drop cascades to table "FieldCheckIn"
+drop cascades to table "CandidateIntroduction"
+drop cascades to table "CandidateIntroductionLink"
+drop cascades to sequence seq_id_int
+drop cascades to table "Interview"
+drop cascades to table "BankCredit"
+drop cascades to table "ReplacementClaim"
+drop cascades to table "FollowUpTask"
+drop cascades to table "PayoutAccount"
+drop cascades to type "PublicLinkPurpose"
+drop cascades to table "PublicLink"
+drop cascades to table "OtpSession"
+drop cascades to table "Trade"
+drop cascades to table "TradeSuggestion"
+drop cascades to table "TradeSuggestionSubject"
+drop cascades to table "ReferralIdentityVerification"
+drop cascades to table "BusinessBranch"
+drop cascades to table "AttendanceDay"
+drop cascades to table "AttendanceSegment"
+drop cascades to table "TdsReceivable"
+drop cascades to table "LeaveAccrual"
+drop cascades to table "LeaveRequest"
+drop cascades to table "AttendanceCorrection"
+drop cascades to table "ShortageTask"
+drop cascades to table "WinBackEntry"
+drop cascades to table "PublicOtpSend"
+drop cascades to table "CallTask"
+drop cascades to table "Holiday"
+drop cascades to table "Notification"
+drop cascades to table "Expense"
+drop cascades to table "ExpenseBudget"
+drop cascades to table "BankDayClose"
+drop cascades to table "Area"
+drop cascades to table "IdempotencyRecord"
+drop cascades to table "OwnerFavourite"
+drop cascades to table "StaffAwayPeriod"
+drop cascades to table "StaffSalary"
+drop cascades to table "PayrollRun"
+drop cascades to table "PayrollLine"
+drop cascades to table "MonthClose"
+drop cascades to table "MonthReviewMark"
+drop cascades to table "PayrollCorrection"
+drop cascades to table "StaffRequest"
+drop cascades to table "CallQualityScore"
+drop cascades to table "TeamLeadCheck"
+drop cascades to table "StaffPasswordReset"
+drop cascades to table "StaffCoachingNote"
+drop cascades to table "DataRequest"
+drop cascades to table "CompanyPlan"
+drop cascades to table "TeamPlan"
+drop cascades to table "WeeklyReport"
+drop cascades to table "FollowUpHandover"
+drop cascades to table "RefundRejection"
+drop cascades to table "DataBreach"
+drop cascades to table "BypassCharge"
+drop cascades to table "IdCheckDetail"
+drop cascades to table "AadhaarQrAttempt"
+drop cascades to table "IdCaptureNonce"
+drop cascades to table "CustomerAccount"
+drop cascades to table "CustomerIdentity"
+drop cascades to table "CustomerProfile"
+drop cascades to table "CustomerDevice"
+drop cascades to table "CustomerSession"
+drop cascades to table "CustomerOtpAttempt"
+drop cascades to table "SignupTracker"
+drop cascades to table "SignupTrackerEvent"
+drop cascades to table "CustomerInboxMessage"
+and 103 other objects (see server log for list)
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51835556678
+-rw-r--r-- 1 runner runner 46349761 Dec 25 19:32 app-e7f033446763eefc13a1e5d4ea0c52f3c3d114a2.apk
+Performing Streamed Install
+Success
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Choose your language
+      |You can change it later.
+     [s1-lang-English|English
+      |English
+      |English
+     [s1-lang-Hindi|Hindi
+      |हिन्दी
+      |Hindi
+     [s1-lang-Kannada|Kannada
+      |ಕನ್ನಡ
+      |Kannada
+     [s1-lang-Telugu|Telugu
+      |తెలుగు
+      |Telugu
+     [s1-lang-Tamil|Tamil
+      |தமிழ்
+      |Tamil
+     [s1-lang-Malayalam|Malayalam
+      |മലയാളം
+      |Malayalam
+      s1-lang-note|Your choice is saved on this phone.
+     [s1-continue|Continue
+      |Continue
+OFFICE READY
+19:24:57 GET /customer-api/v1/config 200 22ms
+19:32:06 GET /customer-api/v1/config 200 18ms
+12-25 19:32:05.130  5872  5944 I ReactNativeJS: Running "main"
+12-25 19:32:14.106  6032  6032 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 19:32:14.109  6032  6032 I AndroidRuntime: Using default boot image
+12-25 19:32:14.109  6032  6032 I AndroidRuntime: Leaving lock profiling enabled
+12-25 19:32:14.185  6032  6032 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-25 19:32:15.214  6032  6032 D AndroidRuntime: Shutting down VM
+exit 0
