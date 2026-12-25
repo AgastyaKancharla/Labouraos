@@ -1,0 +1,692 @@
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { queryKeys } from '@/api/queryClient';
+import { MESSAGE_LANGUAGE, PIN_PROOF, type JobSeekerForm, type RegisterResult, type SalaryPeriod, type Shift } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
+import { todayKeyIst } from '@/components/form';
+import { readPin } from '@/device/location';
+import { useI18n } from '@/i18n';
+import { areaFromLocation } from '@/lib/areaFromLocation';
+import { clearDraft, useDraft } from '@/lib/drafts';
+import { rupees } from '@/lib/money';
+import { routes } from '@/navigation/routes';
+import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
+import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { fonts } from '@/theme';
+import { ALL_WORK } from '../data/lists';
+import { useNav } from '../nav';
+import { B, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import {
+  MONTHS,
+  STARTS,
+  STEP,
+  TRAVEL_KM,
+  addOwnTrade,
+  dobKey,
+  dobParts,
+  dobUsable,
+  firstProblem,
+  isStartChoice,
+  jobSeekerProfile,
+  paiseOf,
+  pickedTrades,
+  plainError,
+  registerProblem,
+  rupeesTyped,
+  startChoiceOf,
+  startDate,
+  stepProblem,
+  toggleTrade,
+  tradeLabel,
+  tradeRows,
+} from './jobSeekerForm';
+import { HOME_SCREEN } from './liveScreens';
+
+/**
+ * Job seeker sign-up, connected (the remade J1Register on Laboura's real server). It starts empty and
+ * keeps the remade order: date of birth, work, years, where you stay, how far you can go, salary, when
+ * and what kind of job, name and gender, languages, permission. The answers are kept in the old form's
+ * draft (`JobSeekerDraft`, saved on the phone) and sent by the old `toJobSeekerForm`, so the server gets
+ * exactly what the old app sends. Nothing is sent before the last button, except the date of birth for
+ * the age check (the server stores nothing for it).
+ *
+ * Left out on purpose, because the server's sign-up does not take them: the other places to work, the
+ * partner code and the "offers and news" tick. The ticks are the person's go-ahead to send the form;
+ * the server records consent only later, so this screen never says it was saved.
+ */
+
+const TITLES = ['How old are you?', 'What work do you do?', 'Your experience', 'Where do you stay?', 'How far can you go?', 'Salary you want', 'When can you work?', 'About you', 'Languages you speak', 'Your permission', 'Welcome'] as const;
+
+const DISTANCES = TRAVEL_KM.map((km) => `${km} km`);
+const PAY_PERIODS: readonly (readonly [label: string, value: SalaryPeriod])[] = [
+  ['Each month', 'monthly'],
+  ['Each day', 'daily'],
+];
+const SHIFTS: readonly (readonly [label: string, value: Shift])[] = [
+  ['Day', 'day'],
+  ['Night', 'night'],
+  ['Any shift', 'any'],
+];
+const JOB_TYPES: readonly (readonly [label: string, sub: string, value: JobSeekerForm['jobType']])[] = [
+  ['Full time', 'Work every day, go home after work', 'full_time'],
+  ['Part time', 'A few hours a day, or some days a week', 'part_time'],
+  ['Stay at the workplace', 'The workplace gives you a room. You live there.', 'live_in'],
+];
+const GENDERS: readonly (readonly [label: string, value: JobSeekerForm['gender']])[] = [
+  ['Male', 'male'],
+  ['Female', 'female'],
+  ['Other', 'other'],
+];
+/** The English names the server keeps (the old form's list). */
+const LANGUAGES = ['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Urdu', 'Malayalam', 'Marathi', 'Bengali', 'Odia'] as const;
+
+/** What the person agrees to before anything is sent. All are needed. */
+const PERMISSIONS = [
+  'I agree that Laboura may use the details I gave here (name, mobile number, date of birth, gender, work, experience, area, salary, languages) to find me a job.',
+  'I agree that Laboura may call me and send me WhatsApp messages about jobs and interviews.',
+  'I know that my calls with Laboura may be recorded, for safety and to settle complaints.',
+] as const;
+
+const LOCATE_ICON = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
+const LAST_STEP = STEP.done;
+
+/** Other words people use for a work (the design's list), so "chef" finds the server's "Cook". */
+const ALSO_CALLED: ReadonlyMap<string, string> = new Map(ALL_WORK.flatMap(([, entries]) => entries.map(([name, aka]) => [name.toLowerCase(), aka] as const)));
+
+const labelOf = <V extends string>(pairs: readonly (readonly [string, V])[], value: string): string => pairs.find(([, v]) => v === value)?.[0] ?? '';
+const valueOf = <V extends string>(pairs: readonly (readonly [string, V])[], label: string): V | undefined => pairs.find(([l]) => l === label)?.[1];
+
+interface SearchFieldProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  testID?: string;
+}
+
+/** The design's search field: `.inp` with the search icon inside. */
+function SearchField({ label, placeholder, value, onChangeText, testID }: SearchFieldProps) {
+  return (
+    <View style={styles.search}>
+      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
+      <TextInput testID={testID} accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
+    </View>
+  );
+}
+
+export default function LiveJ1Register() {
+  // The old form's own draft: the same shape and the same place on the phone.
+  const [draft, setDraft, ready] = useDraft<JobSeekerDraft>('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
+  if (!ready) {
+    return (
+      <Screen testID="j1-live-loading" header={<Header title="Job seeker sign-up" />}>
+        <Txt v="note">Loading…</Txt>
+      </Screen>
+    );
+  }
+  return <SignUp draft={draft} setDraft={setDraft} />;
+}
+
+interface StepNote {
+  step: number;
+  text: string;
+  /** A sign-up the server refused (red), not an answer still missing (amber). */
+  refused?: boolean;
+  /** The number is already with the team: show Laboura's phone number. */
+  call?: boolean;
+}
+
+function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch<SetStateAction<JobSeekerDraft>> }) {
+  const nav = useNav();
+  const router = useRouter();
+  const { t } = useI18n();
+  const api = useCustomerApi();
+  const { account, refreshAccount, setActiveProfileId } = useAuth();
+  const support = useSupport();
+  const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
+  const today = todayKeyIst();
+
+  // A saved draft that already passed the age check starts on the work step, as in the old form.
+  const [step, setStep] = useState<number>(() => (draft.ageConfirmed && draft.dateOfBirth ? STEP.work : STEP.age));
+  const [dob, setDob] = useState(() => dobParts(draft.dateOfBirth));
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [under, setUnder] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const [qa, setQa] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [ticks, setTicks] = useState<boolean[]>(() => PERMISSIONS.map(() => false));
+  const [tried, setTried] = useState(false);
+  const [note, setNote] = useState<StepNote | null>(null);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState<{ name: string; code: string | null } | null>(null);
+
+  // Someone who already has a job seeker profile has nothing to fill in here: home. (Not after this
+  // form was sent: then the "You are in" step is shown first.)
+  const sent = useRef(false);
+  const hasProfile = jobSeekerProfile(account, null) !== null;
+  useEffect(() => {
+    if (hasProfile && !sent.current) nav.replace(HOME_SCREEN.job_seeker);
+  }, [hasProfile, nav]);
+
+  const areas = options.data?.areas ?? [];
+  const trades = options.data?.trades ?? [];
+  const rows = pickedTrades(draft);
+  const set = <K extends keyof JobSeekerDraft>(key: K, value: JobSeekerDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const setRows = (next: TradeRow[]) => setDraft((d) => ({ ...d, trades: tradeRows(next) }));
+  const move = (to: number) => {
+    setNote(null);
+    setStep(to);
+  };
+
+  // ---------------------------------------------------------------- step 0: the age check
+
+  const confirmAge = async (): Promise<void> => {
+    if (busy) return;
+    const key = dobKey(dob.day, dob.month, dob.year);
+    setUnder(false);
+    setNote(null);
+    if (!dobUsable(key, today)) {
+      setNote({ step: STEP.age, text: 'Please enter your full date of birth: day, month and year.' });
+      return;
+    }
+    // The same date that already passed: no second check.
+    if (draft.ageConfirmed && draft.dateOfBirth === key) {
+      setStep(STEP.work);
+      return;
+    }
+    // On the phone first; then the server has the last word (it stores nothing).
+    let check = checkAge(key, today);
+    if (check === 'ok') {
+      setBusy(true);
+      try {
+        if (!(await api.ageCheck(key)).adult) check = 'under18';
+      } catch (e) {
+        setNote({ step: STEP.age, text: plainError(t, e), refused: true });
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (check === 'ok') {
+      setDraft((d) => ({ ...d, dateOfBirth: key, ageConfirmed: true }));
+      setStep(STEP.work);
+    } else {
+      // Nothing about a minor is kept on the phone.
+      setUnder(true);
+      setDraft(emptyJobSeeker(MESSAGE_LANGUAGE));
+    }
+  };
+
+  // ---------------------------------------------------------------- step 1: the work
+
+  const qLow = q.trim().toLowerCase();
+  const tradeNames = trades.map((tr) => tr.name);
+  const shownTrades = trades.filter((tr) => !qLow || tr.name.toLowerCase().includes(qLow) || (ALSO_CALLED.get(tr.name.toLowerCase()) ?? '').includes(qLow));
+  const canAddOwn = qLow.length > 1 && !tradeNames.some((name) => name.toLowerCase() === qLow);
+  const applyTrades = (result: { rows: TradeRow[]; full: boolean }) => {
+    if (result.full) {
+      setNote({ step: STEP.work, text: `You can pick up to ${MAX_TRADES}. Remove one to add another.` });
+      return;
+    }
+    setNote(null);
+    setRows(result.rows);
+    setQ('');
+  };
+
+  // ---------------------------------------------------------------- step 3: where he stays
+
+  const pickArea = (name: string, pincode: string) => {
+    // Only the area and its PIN code are kept: never the phone's own position.
+    setDraft((d) => ({ ...d, area: name, pincode, pin: null }));
+    setQa('');
+    setNote(null);
+  };
+  const locate = async (): Promise<void> => {
+    if (locating) return;
+    setLocating(true);
+    setNote(null);
+    const result = await readPin();
+    setLocating(false);
+    if (result.status !== 'ok') {
+      setNote({ step: STEP.home, text: result.status === 'denied' ? 'Location is switched off for Laboura. Pick your area from the list.' : 'We could not find where you are. Pick your area from the list.' });
+      return;
+    }
+    const where = areaFromLocation(areas, result.pin, result.postalCode);
+    const found = where.area;
+    if (!found) {
+      setNote({ step: STEP.home, text: 'We could not match your place to an area in our list. Pick the nearest area from the list.' });
+      return;
+    }
+    pickArea(found, where.pincode ?? areas.find((a) => a.name === found)?.pincode ?? '');
+  };
+  const qaLow = qa.trim().toLowerCase();
+  const shownAreas = areas.filter((a) => !qaLow || a.name.toLowerCase().includes(qaLow) || a.pincode.includes(qaLow)).slice(0, 40);
+  const showAreaList = qaLow.length > 0 || !draft.area;
+
+  // ---------------------------------------------------------------- step 5: the salary
+
+  const byDay = draft.salaryPeriod === 'daily';
+  const firstTrade = trades.find((tr) => tr.name === rows[0]?.trade);
+  const hint = salaryHint(firstTrade, draft);
+
+  // ---------------------------------------------------------------- step 9: send
+
+  const ready = ticks.every(Boolean);
+  const send = async (): Promise<void> => {
+    if (sending) return;
+    if (!ready) {
+      setTried(true);
+      return;
+    }
+    // Every step once more: nothing goes out with an answer missing.
+    const missing = firstProblem(draft, today);
+    if (missing) {
+      setNote(missing);
+      setStep(missing.step);
+      return;
+    }
+    setSending(true);
+    setNote(null);
+    sent.current = true;
+    // The area's centre stands for the place (the old form's rule when there is no GPS pin).
+    const form = toJobSeekerForm({ ...draft, pin: null }, areas, today);
+    let result: RegisterResult;
+    try {
+      // PIN sign-in: a sign-up needs no code (the old app sends this same marker).
+      result = await api.registerJobSeeker(form, { requestId: PIN_PROOF, code: '' });
+    } catch (e) {
+      const problem = registerProblem(t, e);
+      if (problem.kind === 'exists') {
+        // The account already has this profile: open it.
+        await refreshAccount();
+        nav.replace(HOME_SCREEN.job_seeker);
+        return;
+      }
+      sent.current = false;
+      setSending(false);
+      if (problem.kind === 'under18') {
+        setUnder(true);
+        setDraft(emptyJobSeeker(MESSAGE_LANGUAGE));
+        setStep(STEP.age);
+      } else if (problem.kind === 'step') {
+        setNote({ step: problem.step, text: problem.text, refused: true });
+        setStep(problem.step);
+      } else {
+        setNote({ step: STEP.permission, text: problem.text, refused: true, call: problem.kind === 'already' });
+      }
+      return;
+    }
+    // Saved on the server. From here nothing can make it look unsent.
+    await refreshAccount();
+    setActiveProfileId(result.profile.id);
+    // The answers leave the phone's draft.
+    setDraft(emptyJobSeeker(MESSAGE_LANGUAGE));
+    await clearDraft('job_seeker').catch(() => undefined);
+    if (result.existing) {
+      nav.replace(HOME_SCREEN.job_seeker);
+      return;
+    }
+    setDone({ name: form.fullName, code: result.profile.code });
+    setStep(STEP.done);
+    setSending(false);
+  };
+
+  const next = () => {
+    if (step === STEP.age) {
+      void confirmAge();
+      return;
+    }
+    const text = stepProblem(step, draft, today);
+    if (text) {
+      setNote({ step, text });
+      return;
+    }
+    move(step + 1);
+  };
+
+  // ---------------------------------------------------------------- the screen
+
+  const needsLists = step >= STEP.work && step < LAST_STEP;
+  const listsLoading = needsLists && options.isLoading;
+  const listsFailed = needsLists && !options.isLoading && !options.data;
+  const kicker = step < LAST_STEP ? `${step + 1} of 10` : 'You are in';
+  const progress = Math.round((Math.min(step + 1, 10) / 10) * 100);
+  const shown = note && note.step === step ? note : null;
+  const supportPhone = support.phone;
+
+  const footer =
+    step === LAST_STEP ? (
+      <Btn label="Go to my home" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+    ) : step === STEP.permission ? (
+      <Btn label={sending ? 'Sending…' : 'Enter Laboura'} variant={ready ? 'primary' : 'dis'} disabled={sending || listsLoading || listsFailed} onPress={() => void send()} testID="j1-next" />
+    ) : (
+      <Btn label={busy ? 'Checking…' : 'Continue'} disabled={busy || listsLoading || listsFailed} onPress={next} testID="j1-next" />
+    );
+
+  return (
+    <Screen
+      testID="j1-register"
+      header={
+        <Header
+          back={step < LAST_STEP}
+          onBack={() => (step > STEP.age ? move(step - 1) : nav.back())}
+          kicker={kicker}
+          title={TITLES[step] ?? TITLES[0]}
+          progress={progress}
+          right={
+            step < LAST_STEP ? (
+              <Txt v="tiny" w={600} color={C.white} onPress={() => router.push(routes.help)} testID="j1-help">
+                Need help?
+              </Txt>
+            ) : null
+          }
+        />
+      }
+      footer={footer}
+    >
+      {shown ? (
+        <Note tone={shown.refused ? 'bad' : 'warn'}>
+          <Col gap={8}>
+            <Txt v="note" color={NOTE_FG[shown.refused ? 'bad' : 'warn']} testID="j1-note">
+              {shown.text}
+            </Txt>
+            {shown.call && supportPhone ? <Btn label={`Call Laboura ${supportPhone}`} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
+          </Col>
+        </Note>
+      ) : null}
+
+      {listsLoading ? <Txt v="note">Loading…</Txt> : null}
+      {listsFailed ? (
+        <>
+          <Note tone="bad">{plainError(t, options.error)}</Note>
+          <Btn label="Try again" variant="line" onPress={() => void options.refetch()} testID="j1-retry" />
+        </>
+      ) : null}
+
+      {step === STEP.age ? (
+        <>
+          <Txt v="note" size={16}>Tell us your date of birth. You must be 18 or older to get a job here.</Txt>
+          <Row gap={8} align="flex-start">
+            <Col style={{ flex: 10 }}>
+              <Input label="Day" value={dob.day} onChangeText={(text) => setDob((old) => ({ ...old, day: text.replace(/\D/g, '').slice(0, 2) }))} placeholder="DD" keyboardType="number-pad" maxLength={2} testID="j1-dob-day" />
+            </Col>
+            <Col style={{ flex: 18 }}>
+              <Select label="Month" options={MONTHS} value={dob.month || 'Choose'} onChange={(month) => setDob((old) => ({ ...old, month }))} open={monthOpen} onToggle={() => setMonthOpen((open) => !open)} />
+            </Col>
+            <Col style={{ flex: 13 }}>
+              <Input label="Year" value={dob.year} onChangeText={(text) => setDob((old) => ({ ...old, year: text.replace(/\D/g, '').slice(0, 4) }))} placeholder="YYYY" keyboardType="number-pad" maxLength={4} testID="j1-dob-year" />
+            </Col>
+          </Row>
+          <Txt v="tiny" muted>The same date as on your ID card.</Txt>
+          {under ? (
+            <Note tone="warn">
+              <Txt v="note" color={NOTE_FG.warn} testID="j1-under18">
+                <B>You are under 18.</B> Laboura jobs are for people 18 and older. Please come back on your 18th birthday. We have not kept your date of birth or any answer from this form.
+              </Txt>
+            </Note>
+          ) : null}
+        </>
+      ) : null}
+
+      {step === STEP.work && options.data ? (
+        <>
+          {rows.length > 0 ? (
+            <Row wrap gap={8}>
+              <Txt v="small" muted w={600}>Your work:</Txt>
+              {rows.map((row) => (
+                <Chip key={`${row.trade}-${row.otherName}`} label={`Remove ${tradeLabel(row)}`} on onPress={() => setRows(rows.filter((x) => x !== row))}>
+                  <Txt v="small" w={700} color={C.blue} style={{ flexShrink: 1 }}>{tradeLabel(row)}</Txt>
+                  <Icon d={ic.x} size={14} color={C.blue} sw={2.6} />
+                </Chip>
+              ))}
+            </Row>
+          ) : null}
+          <Txt v="tiny" muted>{`You can pick up to ${MAX_TRADES}.`}</Txt>
+          <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} testID="j1-work-search" />
+          <View style={styles.listBox}>
+            <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+              {shownTrades.map((tr) => {
+                const on = rows.some((row) => row.trade === tr.name);
+                return (
+                  <Pressable key={tr.id} onPress={() => applyTrades(toggleTrade(rows, tr.name))} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]} testID={`j1-trade-${tr.name}`}>
+                    <Txt v="small" w={600} size={15.5} style={{ flex: 1 }}>{tr.name}</Txt>
+                    {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
+                  </Pressable>
+                );
+              })}
+              {canAddOwn ? (
+                <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
+                  <Icon d={ic.plus} size={20} color={C.orangeText} />
+                  <Col grow>
+                    <Txt v="small" w={600} color={C.orangeText}>{`Add "${q.trim()}" as my work`}</Txt>
+                    <Txt v="cap" color={C.orangeText} size={12}>Not in the list? Add it in your own words.</Txt>
+                  </Col>
+                </Pressable>
+              ) : null}
+              {shownTrades.length === 0 && !canAddOwn ? (
+                <View style={styles.listRow}>
+                  <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
+                </View>
+              ) : null}
+            </ScrollView>
+          </View>
+        </>
+      ) : null}
+
+      {step === STEP.years && options.data ? (
+        <>
+          {rows.map((row, i) => {
+            const name = tradeLabel(row);
+            const y = row.years;
+            const setY = (v: number) => setRows(rows.map((x, at) => (at === i ? { ...x, years: v } : x)));
+            return (
+              <Card key={`${row.trade}-${row.otherName}`} gap={12}>
+                <Txt v="h2">{`How many years have you worked as ${name}?`}</Txt>
+                <Stepper
+                  value={y === null ? '–' : y === 0 ? 'New' : String(y)}
+                  unit={y === null ? 'tap + or −' : y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
+                  onDown={() => setY(Math.max(0, (y ?? 1) - 1))}
+                  onUp={() => setY(Math.min(50, (y ?? 0) + 1))}
+                  downLabel={`Fewer years as ${name}`}
+                  upLabel={`More years as ${name}`}
+                />
+                {/* One choice: Laboura's server keeps whole years, so new and under a year are both 0. */}
+                <Chip label={`I am new as ${name}, or less than 1 year`} on={y === 0} onPress={() => setY(0)} center style={{ alignSelf: 'stretch' }}>
+                  <Txt v="small" w={600} color={y === 0 ? C.blue : C.navy}>I am new, or less than 1 year</Txt>
+                </Chip>
+              </Card>
+            );
+          })}
+          <Note tone="info">Tap + or − to set the years. Say the true number. The business will ask you at the interview.</Note>
+        </>
+      ) : null}
+
+      {step === STEP.home && options.data ? (
+        <>
+          <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} disabled={locating} onPress={() => void locate()} testID="j1-locate" />
+          {draft.area ? (
+            <Card gap={8}>
+              <Txt v="tiny" muted>Your area</Txt>
+              <Txt v="h2" testID="j1-area">{draft.area}</Txt>
+              <Input label="PIN code" value={draft.pincode} onChangeText={(text) => set('pincode', text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID="j1-pincode" />
+            </Card>
+          ) : null}
+          <SearchField label="Type your area" placeholder={draft.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={qa} onChangeText={setQa} testID="j1-area-search" />
+          {showAreaList ? (
+            <View style={styles.listBox}>
+              <ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                {shownAreas.map((a) => (
+                  <Pressable key={`${a.name}-${a.pincode}`} onPress={() => pickArea(a.name, a.pincode)} accessibilityRole="button" accessibilityState={{ selected: a.name === draft.area }} style={styles.listRow} testID={`j1-area-${a.name}`}>
+                    <Txt v="small" w={600} style={{ flex: 1 }}>{a.name}</Txt>
+                    <Txt v="tiny" muted>{a.pincode}</Txt>
+                  </Pressable>
+                ))}
+                {shownAreas.length === 0 ? (
+                  <View style={styles.listRow}>
+                    <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt>
+                  </View>
+                ) : null}
+              </ScrollView>
+            </View>
+          ) : null}
+          <Note tone="ok">
+            <Row gap={10}>
+              <Icon d={ic.lock} size={20} color={NOTE_FG.ok} sw={2} />
+              <Txt v="note" color={NOTE_FG.ok} style={{ flex: 1 }}>
+                We keep only your <B>area and PIN code</B>. Not your house, not your exact place.
+              </Txt>
+            </Row>
+          </Note>
+        </>
+      ) : null}
+
+      {step === STEP.travel && options.data ? (
+        <>
+          <Row gap={8}>
+            <Icon d={ic.pin} size={18} color={C.blue} sw={2} />
+            <Txt v="small" style={{ flex: 1 }}>
+              You stay in <B>{draft.area}</B>
+            </Txt>
+          </Row>
+          <Txt v="lbl">How far from home can you go for work?</Txt>
+          <Seg options={DISTANCES} value={draft.travelKm === null ? '' : `${draft.travelKm} km`} onChange={(label) => set('travelKm', Number.parseInt(label, 10))} />
+        </>
+      ) : null}
+
+      {step === STEP.salary && options.data ? (
+        <>
+          <Txt v="lbl">How do you want to be paid?</Txt>
+          <Seg
+            options={PAY_PERIODS.map(([label]) => label)}
+            value={labelOf(PAY_PERIODS, draft.salaryPeriod)}
+            onChange={(label) => {
+              const period = valueOf(PAY_PERIODS, label);
+              // A month's salary is not a day's: the amounts start again.
+              if (period && period !== draft.salaryPeriod) setDraft((d) => ({ ...d, salaryPeriod: period, salaryMinPaise: null, salaryMaxPaise: null }));
+            }}
+          />
+          {hint && hint.maxPaise > 0 && firstTrade ? (
+            <Note tone="info">{`Usual pay for ${firstTrade.name} in Bengaluru: ${rupees(hint.minPaise)} to ${rupees(hint.maxPaise)} a month.`}</Note>
+          ) : null}
+          <Txt v="note" size={16}>
+            What is the <B>lowest</B> salary you will take {byDay ? 'each day' : 'each month'}?
+          </Txt>
+          <Input label={byDay ? 'Lowest salary, per day' : 'Lowest salary, per month'} prefix="₹" value={rupeesTyped(draft.salaryMinPaise)} onChangeText={(text) => set('salaryMinPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-min" />
+          <Txt v="note" size={16}>And what salary do you <B>hope</B> for?</Txt>
+          <Input label={byDay ? 'Salary you hope for, per day' : 'Salary you hope for, per month'} prefix="₹" value={rupeesTyped(draft.salaryMaxPaise)} onChangeText={(text) => set('salaryMaxPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-max" />
+          <Txt v="tiny" muted center>A business may still offer you more.</Txt>
+        </>
+      ) : null}
+
+      {step === STEP.when && options.data ? (
+        <>
+          <Txt v="lbl">When can you work?</Txt>
+          <Seg
+            options={SHIFTS.map(([label]) => label)}
+            value={labelOf(SHIFTS, draft.shift)}
+            onChange={(label) => {
+              const shift = valueOf(SHIFTS, label);
+              if (shift) set('shift', shift);
+            }}
+          />
+          <Txt v="lbl">When can you start?</Txt>
+          <Seg
+            options={STARTS}
+            value={startChoiceOf(draft.availableFrom, today)}
+            onChange={(label) => {
+              if (isStartChoice(label)) set('availableFrom', startDate(label, today));
+            }}
+          />
+          <Txt v="lbl">What kind of job?</Txt>
+          <Col gap={8}>
+            {JOB_TYPES.map(([label, sub, value]) => (
+              <Chip key={value} label={label} block on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
+                <Col grow>
+                  <Txt v="small" w={600} size={16}>{label}</Txt>
+                  <Txt v="cap" muted size={13}>{sub}</Txt>
+                </Col>
+              </Chip>
+            ))}
+          </Col>
+        </>
+      ) : null}
+
+      {step === STEP.you && options.data ? (
+        <>
+          <Input label="Your full name (same as on your ID card)" value={draft.fullName} onChangeText={(text) => set('fullName', text)} testID="j1-name" />
+          <Txt v="lbl">Gender</Txt>
+          <Seg
+            options={GENDERS.map(([label]) => label)}
+            value={labelOf(GENDERS, draft.gender)}
+            onChange={(label) => {
+              const gender = valueOf(GENDERS, label);
+              if (gender) set('gender', gender);
+            }}
+          />
+        </>
+      ) : null}
+
+      {step === STEP.languages && options.data ? (
+        <>
+          <Txt v="lbl">Tap every language you can speak</Txt>
+          <Row wrap gap={8}>
+            {LANGUAGES.map((name) => {
+              const on = draft.languagesSpoken.includes(name);
+              return <Chip key={name} label={name} on={on} onPress={() => set('languagesSpoken', on ? draft.languagesSpoken.filter((x) => x !== name) : [...draft.languagesSpoken, name])} />;
+            })}
+          </Row>
+        </>
+      ) : null}
+
+      {step === STEP.permission && options.data ? (
+        <>
+          <Txt v="lbl">
+            Your permission <Txt v="lbl" muted w={400}>· all are needed</Txt>
+          </Txt>
+          {PERMISSIONS.map((text, i) => (
+            <Tick key={text} on={ticks[i] === true} warn={ticks[i] !== true && tried} onPress={() => setTicks((cur) => cur.map((on, at) => (at === i ? !on : on)))}>
+              {text}
+            </Tick>
+          ))}
+          <Txt v="tiny" muted>
+            {'Nothing is sent until you tap Enter Laboura. You can ask us to delete your details any time, from Me. '}
+            <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="j1-privacy">Read the privacy notice</Txt>
+          </Txt>
+        </>
+      ) : null}
+
+      {step === STEP.done && done ? (
+        <>
+          <Col gap={4}>
+            <Txt v="big" center testID="j1-done-name">{`You are in, ${done.name}`}</Txt>
+            <Txt v="note" center>Your details are with Laboura now.</Txt>
+          </Col>
+          {done.code ? (
+            <Card variant="lift" gap={4} style={{ alignItems: 'center' }}>
+              <Txt v="tiny" muted w={600}>Your Laboura ID</Txt>
+              <Txt v="big" testID="j1-done-code">{done.code}</Txt>
+            </Card>
+          ) : null}
+          <Note tone="info">
+            {account?.contactMe === true
+              ? 'Your ID check and photo are still to do. Laboura\'s team will call you to finish them. You can also ask for a call from your home screen.'
+              : 'Your ID check and photo are still to do. Ask for a call from your home screen and our team will help you finish them.'}
+          </Note>
+          <Txt v="note" center>Jobs and interviews will show in the app soon.</Txt>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  search: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
+  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
+  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
+});

@@ -1,6 +1,8 @@
 import { useNav } from '../nav';
 import { useV2 } from '../store';
 import { Avatar, Between, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt, soon } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR6Me from '../live/LiveR6Me';
 
 const DETAILS: readonly { k: string; v: string }[] = [
   { k: 'Name', v: 'Ramesh Reddy' },
@@ -16,7 +18,7 @@ const CHECKS: readonly { i: string; n: string; s: string }[] = [
 ];
 
 /** Partner: the Me tab. */
-export default function R6Me() {
+function SampleR6Me() {
   const nav = useNav();
   const { s, reset } = useV2();
   // Logging out forgets the sample state, then shows the first screen.
@@ -70,4 +72,9 @@ export default function R6Me() {
       <Btn label="Log out" variant="line" onPress={logOut} testID="r6-logout" />
     </Screen>
   );
+}
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R6Me() {
+  return isV2Connected() ? <LiveR6Me /> : <SampleR6Me />;
 }

@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { Avatar, B, Between, Btn, C, Card, Col, Header, Icon, IconBtn, IdCard, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB2Home from '../live/LiveB2Home';
 
 /** Design "B2Home" (artboards B2Home, B2b_HomePosted, B2c_HomeHiring, B2d_HomeJoined): the business home. */
 
@@ -39,7 +41,7 @@ function Ring({ size, edge, color, children }: { size: number; edge: number; col
   );
 }
 
-export default function B2Home() {
+function SampleB2Home() {
   const nav = useNav();
   const p = useParams();
   const { s } = useV2();
@@ -293,4 +295,9 @@ export default function B2Home() {
       </List>
     </Screen>
   );
+}
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B2Home() {
+  return isV2Connected() ? <LiveB2Home /> : <SampleB2Home />;
 }

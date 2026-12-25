@@ -4,6 +4,8 @@ import { fonts } from '@/theme';
 import { ALL_WORK } from '../data/lists';
 import { useNav, useParams } from '../nav';
 import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, Note, NOTE_FG, Pick, Pill, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic, soon } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveJ1Register from '../live/LiveJ1Register';
 
 /**
  * Job seeker sign-up (design component J1Register, artboards J1Register to J1k_YouAreIn): ten short
@@ -111,7 +113,7 @@ function SearchField({ label, placeholder, value, onChangeText, onFocus, strong,
   );
 }
 
-export default function J1Register() {
+function SampleJ1Register() {
   const nav = useNav();
   const p = useParams();
 
@@ -614,6 +616,11 @@ export default function J1Register() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J1Register() {
+  return isV2Connected() ? <LiveJ1Register /> : <SampleJ1Register />;
 }
 
 const styles = StyleSheet.create({

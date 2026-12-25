@@ -1,0 +1,324 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { ApiError } from '@/api/errors';
+import { PIN_PROOF } from '@/api/types';
+import { todayKeyIst } from '@/components/form';
+import { emptyStaffRow } from '@/screens/RegisterBusiness/form';
+import { router, searchParams } from '@/test/expo-router-mock';
+import { account, bizProfile, formOptions } from '@/test/fixtures';
+import { fakeApi, renderWithApp } from '@/test/render';
+import { V2Provider } from '../store';
+import { ALREADY_WITH_TEAM } from './accountParts';
+import LiveB1Register, { B1_TICKS, staffRowMissing } from './LiveB1Register';
+
+jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+/** GET /me/form-options with the parts the client's type leaves out: the server's own kinds of business. */
+const options = {
+  ...formOptions,
+  business: {
+    businessTypeGroups: [
+      {
+        key: 'food',
+        label: 'Food & hospitality',
+        types: [
+          { value: 'restaurant', label: 'Restaurant' },
+          { value: 'bakery', label: 'Bakery' },
+        ],
+      },
+      { key: 'residential', label: 'Residential', types: [{ value: 'household', label: 'Household (home)' }] },
+      { key: 'other', label: 'Other', types: [{ value: 'other', label: 'Other (type it)' }] },
+    ],
+    businessTypeOtherMax: 80,
+  },
+};
+
+/** GET /config with PIN sign-in on and Laboura's own number (made up). */
+const pinConfig = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const, support: { phone: '+91 80000 00000', email: null } });
+
+const registered = { profile: { ...bizProfile, id: 'p-new', code: 'BZ-0777', displayName: 'Asha Stores' }, existing: false };
+
+const pressText = (text: string) => fireEvent.press(screen.getByText(text));
+const next = () => fireEvent.press(screen.getByTestId('b1-next'));
+
+async function fillYou() {
+  await fireEvent.changeText(await screen.findByTestId('b1-name'), 'Asha Rao');
+  await pressText('Owner');
+  await next();
+}
+
+async function fillBusiness() {
+  await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'Asha Stores');
+  await pressText('Restaurant');
+  await pressText('1-5 people');
+  await next();
+}
+
+async function fillWhere() {
+  await pressText('JP Nagar · 560078');
+  await fireEvent.changeText(screen.getByTestId('b1-door'), '12');
+  await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
+  await fireEvent.changeText(screen.getByTestId('b1-landmark'), 'Near the bus stand');
+  await next();
+}
+
+/** Two cooks, ₹18,000 to ₹22,000 a month, day shift, starting now, 2 years of experience. */
+async function fillCook() {
+  await pressText('Cook');
+  await fireEvent.press(screen.getByLabelText('More: Cook'));
+  await fireEvent.changeText(screen.getByTestId('b1-staff-min-0'), '18000');
+  await fireEvent.changeText(screen.getByTestId('b1-staff-max-0'), '22000');
+  await pressText('Now');
+  await pressText('2 years');
+  await next();
+}
+
+const tickNeeded = async () => {
+  await pressText(B1_TICKS[0]);
+  await pressText(B1_TICKS[1]);
+};
+
+const send = () => fireEvent.press(screen.getByTestId('b1-send'));
+
+const show = (api: ReturnType<typeof fakeApi>) => renderWithApp(<V2Provider><LiveB1Register /></V2Provider>, { api, account: account({ pinSet: true, phoneVerified: false }) });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  searchParams.current = {};
+});
+
+describe('connected business sign-up (LiveB1Register)', () => {
+  it('starts empty: no sample name, business or ID', async () => {
+    await show(fakeApi({ formOptions: async () => options, config: pinConfig }));
+    expect((await screen.findByTestId('b1-name')).props.value).toBe('');
+    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.queryByText('Suresh Gowda')).toBeNull();
+    expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
+    expect(screen.queryByText(/BZ-00412/)).toBeNull();
+  });
+
+  it('sends exactly what the server takes, then shows the real name and Business ID and goes to the business home', async () => {
+    const api = fakeApi({
+      formOptions: async () => options,
+      config: pinConfig,
+      registerBusiness: async () => registered,
+      updateMe: async () => account({ pinSet: true, phoneVerified: false, contactMe: true }),
+    });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fillCook();
+    await tickNeeded();
+    await pressText(B1_TICKS[2]);
+    await send();
+
+    await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
+    expect(api.registerBusiness).toHaveBeenCalledWith(
+      {
+        contactName: 'Asha Rao',
+        contactRole: 'owner',
+        boardName: 'Asha Stores',
+        legalName: 'Asha Stores',
+        businessType: 'restaurant',
+        employeeBand: '1-5',
+        yearsBand: null,
+        openingTime: null,
+        closingTime: null,
+        shopNumber: '12',
+        street: '4th Cross',
+        landmark: 'Near the bus stand',
+        area: 'JP Nagar',
+        pincode: '560078',
+        pin: { latitude: 12.9063, longitude: 77.5857 },
+        documents: {},
+        noDocuments: false,
+        staffNeeded: [{ trade: 'Cook', count: 2, salaryMinPaise: 1_800_000, salaryMaxPaise: 2_200_000, shift: 'day', startDate: todayKeyIst(), experienceYears: 2 }],
+        billingEmail: '',
+        heardFrom: 'laboura_app',
+        visitPreferredAt: null,
+      },
+      { requestId: PIN_PROOF, code: '' },
+    );
+    // "Laboura may call me" is the account's own tick on the server.
+    expect(api.updateMe).toHaveBeenCalledWith({ contactMe: true });
+
+    expect(await screen.findByTestId('b1-done-name')).toHaveTextContent('Asha Stores');
+    expect(screen.getByTestId('b1-done-code')).toHaveTextContent('Business ID BZ-0777');
+    expect(screen.getByText("Laboura's team will call you to help you finish the checks.")).toBeTruthy();
+    expect(screen.queryByText(/BZ-00412/)).toBeNull();
+    expect(screen.queryByText(/VERIFIED/i)).toBeNull();
+    expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
+    expect(api.payFirstHire).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('b1-home'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
+  });
+
+  it('a missing answer sends nothing and says what to add', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await screen.findByTestId('b1-name');
+    await next();
+    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: your name, what you are at the business.');
+    expect(screen.getByText('1 of 5')).toBeTruthy();
+
+    await fillYou();
+    await next();
+    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: the business name, the kind of business, how many people work there now.');
+    await fillBusiness();
+    await next();
+    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: the street, the area, a 6-digit PIN code.');
+    expect(screen.getByText('3 of 5')).toBeTruthy();
+    expect(api.registerBusiness).not.toHaveBeenCalled();
+  });
+
+  it('a picked job with its details missing does not go on', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await pressText('Cook');
+    await next();
+    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: Cook: pay from, Cook: pay up to, Cook: when they should start, Cook: experience needed.');
+    expect(screen.getByText('4 of 5')).toBeTruthy();
+    expect(api.registerBusiness).not.toHaveBeenCalled();
+  });
+
+  it('checks a staff row the way the server does', () => {
+    const today = '2026-12-25';
+    const row = { ...emptyStaffRow(), trade: 'Cook', count: 1, salaryMinPaise: 2_000_000, salaryMaxPaise: 1_500_000, startDate: today, experience: '0' };
+    expect(staffRowMissing(row, today)).toEqual(['pay up to (it is less than pay from)']);
+    expect(staffRowMissing({ ...row, salaryMaxPaise: 2_000_000 }, today)).toEqual([]);
+    expect(staffRowMissing({ ...row, salaryMaxPaise: 2_000_000, startDate: '2026-12-01' }, today)).toEqual(['when they should start']);
+  });
+
+  it('needs the two ticks before sending; with no staff picked it sends none and promises no call', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    expect(screen.getByText('5 of 5')).toBeTruthy();
+
+    await send();
+    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(2);
+    expect(api.registerBusiness).not.toHaveBeenCalled();
+
+    await pressText(B1_TICKS[0]);
+    await send();
+    expect(api.registerBusiness).not.toHaveBeenCalled();
+
+    await pressText(B1_TICKS[1]);
+    await send();
+    await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
+    expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'Asha Stores', staffNeeded: [] }), { requestId: PIN_PROOF, code: '' });
+    expect(api.updateMe).not.toHaveBeenCalled();
+    expect(await screen.findByText('Want help with the next steps? You can ask for a call from Home.')).toBeTruthy();
+    expect(screen.queryByText(/will call you/)).toBeNull();
+  });
+
+  it('never offers a household, and a typed kind goes as "other" with the typed words', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await fillYou();
+    expect(screen.getByText('Bakery')).toBeTruthy();
+    expect(screen.queryByText('Household (home)')).toBeNull();
+
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'Asha Flowers');
+    await fireEvent.changeText(screen.getByTestId('b1-kind-search'), 'Flower shop');
+    await fireEvent.press(screen.getByTestId('b1-kind-typed'));
+    expect(screen.getByTestId('b1-kind-other').props.value).toBe('Flower shop');
+    await pressText('6-20 people');
+    await next();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
+    expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ businessType: 'other', businessTypeOther: 'Flower shop', employeeBand: '6-20' }), { requestId: PIN_PROOF, code: '' });
+  });
+
+  it('"Use my location" adds the phone\'s place and fills the area, as the old form does', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fireEvent.press(screen.getByTestId('b1-locate'));
+    expect(await screen.findByTestId('b1-located')).toBeTruthy();
+    expect(screen.getByTestId('b1-area-pincode').props.value).toBe('560076');
+    await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
+    await next();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
+    expect(api.registerBusiness).toHaveBeenCalledWith(
+      expect.objectContaining({ area: 'BTM Layout', pincode: '560076', pin: { latitude: 12.9166, longitude: 77.6101, accuracyM: 15 } }),
+      { requestId: PIN_PROOF, code: '' },
+    );
+  });
+
+  it('a number the team already registered on a call: the call-Laboura message, never the server\'s own words', async () => {
+    const api = fakeApi({
+      formOptions: async () => options,
+      config: pinConfig,
+      registerBusiness: async () => {
+        throw new ApiError({ status: 409, messages: ['Already registered — open it. A business with this mobile number already exists'], body: { code: 'VALIDATION_FAILED' } });
+      },
+    });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    expect(await screen.findByTestId('b1-error')).toHaveTextContent(ALREADY_WITH_TEAM);
+    expect(await screen.findByText('Call Laboura · +91 80000 00000')).toBeTruthy();
+    expect(screen.queryByText(/Already registered/)).toBeNull();
+    expect(screen.queryByTestId('b1-done-name')).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('a refused detail is said in plain words, not in the server\'s', async () => {
+    const api = fakeApi({
+      formOptions: async () => options,
+      config: pinConfig,
+      registerBusiness: async () => {
+        throw new ApiError({ status: 400, messages: ['Each staff-needed row requires trade, headcount, salary range, shift and valid start date'], body: { code: 'VALIDATION_FAILED' } });
+      },
+    });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    expect(await screen.findByTestId('b1-error')).toHaveTextContent('Some of your details were not accepted. Go back and check them, or call Laboura and we will help.');
+    expect(screen.queryByText(/staff-needed/)).toBeNull();
+  });
+
+  it('a number that already has a business in the app goes straight to its home', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => ({ profile: { ...bizProfile, code: null }, existing: true }) });
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/B2Home'));
+    expect(api.setLastProfile).toHaveBeenCalledWith('p-biz');
+    expect(screen.queryByTestId('b1-done-name')).toBeNull();
+  });
+
+  it('an older server with no list of kinds: the old form\'s own list is offered', async () => {
+    await show(fakeApi({ config: pinConfig }));
+    await fillYou();
+    expect(screen.getByText('Restaurant or hotel')).toBeTruthy();
+    expect(screen.queryByText(/[Hh]ousehold/)).toBeNull();
+  });
+});

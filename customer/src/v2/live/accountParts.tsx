@@ -1,0 +1,339 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { isApiError } from '@/api/errors';
+import { errorText } from '@/api/errorText';
+import type { Area, CallbackTopic, CustomerAccount, FormOptions, ProfileKind, ProfileSummary } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
+import { useI18n } from '@/i18n';
+import { routes } from '@/navigation/routes';
+import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Row, Screen, Txt, ic } from '../ui';
+
+/**
+ * Parts shared by the connected business and partner screens (sign-up, home, account).
+ * Everything here shows only what the person typed or what Laboura's server answered.
+ */
+
+type Translate = Parameters<typeof errorText>[0];
+
+// ------------------------------------------------------------------ who is signed in
+
+export interface MyProfile {
+  account: CustomerAccount | null;
+  /** The signed-in person's own profile of this kind; null while loading and when there is none. */
+  profile: ProfileSummary | null;
+  loading: boolean;
+  /** The account could not be loaded. */
+  error: unknown;
+  retry: () => void;
+}
+
+/** The account's own profile of one kind. With no such profile (or signed out) the person goes to the start. */
+export function useMyProfile(kind: ProfileKind): MyProfile {
+  const router = useRouter();
+  const { status, account, accountError, refreshAccount, activeProfile } = useAuth();
+  // The profile the person last opened when it is of this kind (a manager can have more than one business), else their first of this kind.
+  const profile = (activeProfile?.kind === kind ? activeProfile : account?.profiles.find((p) => p.kind === kind)) ?? null;
+  const missing = status === 'signed_out' || (status === 'signed_in' && account !== null && profile === null);
+  useEffect(() => {
+    if (missing) router.replace(routes.start);
+  }, [missing, router]);
+  const failed = !missing && !profile && !!accountError;
+  return {
+    account,
+    profile,
+    loading: !missing && !profile && !failed,
+    error: failed ? accountError : null,
+    retry: () => void refreshAccount(),
+  };
+}
+
+/** "+91 ••••••4321": the number is never shown in full. Empty when the server gave none. */
+export function maskedMobile(account: CustomerAccount | null): string {
+  return account?.phoneLast4 ? `+91 ••••••${account.phoneLast4}` : '';
+}
+
+// ------------------------------------------------------------------ loading and failing
+
+export function LoadingBody() {
+  return (
+    <Txt v="note" testID="live-loading">
+      Loading…
+    </Txt>
+  );
+}
+
+export function ErrorBody({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Note tone="bad">{errorText(t, error)}</Note>
+      <Btn label="Try again" variant="line" onPress={onRetry} testID="live-retry" />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ sign-up refusals in plain words
+
+export interface RegisterProblem {
+  text: string;
+  /** Show Laboura's phone number with it. */
+  call: boolean;
+}
+
+export const ALREADY_WITH_TEAM = 'This number is already with our team. Call Laboura and we will bring your details into the app.';
+
+/** Why a sign-up was refused, in the person's words. The server's own wording (written for staff) is never shown. */
+export function registerProblem(t: Translate, err: unknown): RegisterProblem {
+  if (!isApiError(err) || err.isNetworkError) return { text: errorText(t, err), call: false };
+  const code = err.code;
+  if (err.status === 409 && (code === 'VALIDATION_FAILED' || code === null)) {
+    if (/already registered/i.test(err.message)) return { text: ALREADY_WITH_TEAM, call: true };
+    return { text: 'We could not finish this sign-up in the app. Call Laboura and we will complete it with you.', call: true };
+  }
+  if (code === 'OTP_INVALID' || code === 'OTP_EXPIRED' || code === 'OTP_LIMIT' || code === 'STEP_UP_REQUIRED') {
+    return { text: 'Sign-up in the app needs a code that we cannot send right now. Call Laboura and we will register you.', call: true };
+  }
+  if (code === 'VALIDATION_FAILED' || (code === null && (err.status === 400 || err.status === 422))) {
+    return { text: 'Some of your details were not accepted. Go back and check them, or call Laboura and we will help.', call: true };
+  }
+  return { text: errorText(t, err), call: false };
+}
+
+/** A refusal, with Laboura's own number from the server when it gives one. */
+export function ProblemNote({ problem, testID }: { problem: RegisterProblem; testID?: string }) {
+  const support = useSupport();
+  const phone = support.phone;
+  return (
+    <Col gap={8}>
+      <Note tone="bad">
+        <Txt v="note" color={NOTE_FG.bad} testID={testID}>
+          {problem.text}
+        </Txt>
+      </Note>
+      {problem.call && phone ? <Btn label={`Call Laboura · ${phone}`} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
+    </Col>
+  );
+}
+
+// ------------------------------------------------------------------ lists the server sends
+
+export interface KindOption {
+  value: string;
+  label: string;
+}
+
+export interface KindGroup {
+  key: string;
+  label: string;
+  types: KindOption[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isKindOption(value: unknown): value is KindOption {
+  return isRecord(value) && typeof value.value === 'string' && typeof value.label === 'string';
+}
+
+function isKindGroup(value: unknown): value is KindGroup {
+  return isRecord(value) && typeof value.key === 'string' && typeof value.label === 'string' && Array.isArray(value.types) && value.types.every(isKindOption);
+}
+
+/** One part of the form options that the client's type leaves out (`business`, the extra keys of `referral`). */
+function optionsPart(options: FormOptions, key: string): Record<string, unknown> | null {
+  const all: unknown = options;
+  if (!isRecord(all)) return null;
+  const part = all[key];
+  return isRecord(part) ? part : null;
+}
+
+/**
+ * The server's own kinds of business, in its groups (form options `business.businessTypeGroups`).
+ * Households are refused by the server, so they are never offered. Empty on a server that sends none.
+ */
+export function serverKindGroups(options: FormOptions): KindGroup[] {
+  const groups = optionsPart(options, 'business')?.businessTypeGroups;
+  if (!Array.isArray(groups)) return [];
+  return groups
+    .filter(isKindGroup)
+    .map((g) => ({ key: g.key, label: g.label, types: g.types.filter((type) => type.value !== 'household') }))
+    .filter((g) => g.types.length > 0);
+}
+
+/** The longest typed "what kind of business" the server keeps (80 unless it says otherwise). */
+export function serverKindOtherMax(options: FormOptions): number {
+  const max = optionsPart(options, 'business')?.businessTypeOtherMax;
+  return typeof max === 'number' && max > 0 ? max : 80;
+}
+
+/** The partner roles the server lists (form options `referral.individualRoles`); empty when it sends none. */
+export function serverPartnerRoles(options: FormOptions): string[] {
+  const roles = optionsPart(options, 'referral')?.individualRoles;
+  return Array.isArray(roles) ? roles.filter((role): role is string => typeof role === 'string') : [];
+}
+
+// ------------------------------------------------------------------ area and PIN code
+
+interface AreaPickerProps {
+  areas: readonly Area[];
+  /** The picked area's name ('' = none yet). */
+  area: string;
+  pincode: string;
+  onPick: (area: string, pincode: string) => void;
+  onPincode: (pincode: string) => void;
+  testID: string;
+}
+
+/** Most areas shown at once; typing narrows the list. */
+const AREAS_SHOWN = 30;
+
+/** A real area from Laboura's own list (searched by name or PIN code), and its PIN code. */
+export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: AreaPickerProps) {
+  const [q, setQ] = useState('');
+  const qq = q.trim().toLowerCase();
+  const hits = qq ? areas.filter((a) => a.name.toLowerCase().includes(qq) || a.pincode.includes(qq)) : areas;
+  const shown = hits.slice(0, AREAS_SHOWN);
+  return (
+    <>
+      {area ? (
+        <Row wrap gap={8}>
+          <Txt v="small" muted w={600}>
+            Area:
+          </Txt>
+          <Chip label={area} on />
+          <Txt v="link" onPress={() => onPick('', '')} testID={`${testID}-change`}>
+            Change
+          </Txt>
+        </Row>
+      ) : (
+        <>
+          <Input label="Area" placeholder="Type your area or PIN code" value={q} onChangeText={setQ} testID={`${testID}-search`} />
+          <Row wrap gap={8}>
+            {shown.map((a) => (
+              <Chip
+                key={`${a.name}-${a.pincode}`}
+                label={`${a.name} · ${a.pincode}`}
+                onPress={() => {
+                  onPick(a.name, a.pincode);
+                  setQ('');
+                }}
+              />
+            ))}
+          </Row>
+          {hits.length === 0 ? (
+            <Txt v="tiny" muted>
+              No area matches. Check the spelling, or pick the nearest area.
+            </Txt>
+          ) : null}
+          {hits.length > shown.length ? (
+            <Txt v="tiny" muted>
+              Type a few letters to see more areas.
+            </Txt>
+          ) : null}
+        </>
+      )}
+      <Input label="PIN code" value={pincode} onChangeText={(text) => onPincode(text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID={`${testID}-pincode`} />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ ask for a call
+
+/** "Ask Laboura to call me": a real call-back request (POST /me/callback-requests). */
+export function AskForCall({ profileId, topic, testID }: { profileId: string; topic: CallbackTopic; testID: string }) {
+  const api = useCustomerApi();
+  const router = useRouter();
+  const { t } = useI18n();
+  const ask = useMutation({ mutationFn: () => api.requestCallback({ profileId, topic, when: 'now', from: null, to: null, note: null }) });
+  if (ask.isSuccess) {
+    return (
+      <Note tone="ok">
+        <Txt v="note" color={NOTE_FG.ok} testID={`${testID}-done`}>
+          We have your request. A Laboura agent will call you back.
+        </Txt>
+      </Note>
+    );
+  }
+  return (
+    <Col gap={8}>
+      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : 'green'} d={ic.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
+      {ask.isError ? (
+        <Note tone="bad" onPress={() => router.push(routes.help)}>
+          <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>
+            {`${errorText(t, ask.error)} Tap here to open Help.`}
+          </Txt>
+        </Note>
+      ) : null}
+    </Col>
+  );
+}
+
+// ------------------------------------------------------------------ account (business "Account", partner "Me")
+
+const KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
+
+/** The connected account page: the real name, mobile number and code; Help, Privacy, Delete my account; Log out. */
+export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; title: string; testID: string }) {
+  const router = useRouter();
+  const { signOut } = useAuth();
+  const mine = useMyProfile(kind);
+  const [leaving, setLeaving] = useState(false);
+  const mobile = maskedMobile(mine.account);
+
+  const logOut = async () => {
+    setLeaving(true);
+    await signOut();
+    router.replace(routes.start);
+  };
+
+  let body: ReactNode = null;
+  if (mine.error) body = <ErrorBody error={mine.error} onRetry={mine.retry} />;
+  else if (!mine.profile) body = <LoadingBody />;
+  else {
+    body = (
+      <>
+        <Card variant="lift" gap={6}>
+          <Txt v="title" testID={`${testID}-name`}>
+            {mine.profile.displayName}
+          </Txt>
+          <Txt v="small" muted>
+            {KIND_WORDS[kind]}
+          </Txt>
+          {mine.profile.code ? (
+            <Txt v="small" w={700} testID={`${testID}-code`}>
+              {`ID ${mine.profile.code}`}
+            </Txt>
+          ) : null}
+          {mobile ? (
+            <Txt v="small" muted testID={`${testID}-mobile`}>
+              {`Mobile ${mobile}`}
+            </Txt>
+          ) : null}
+        </Card>
+        <List>
+          <Li title="Help and talk to Laboura" chevron onPress={() => router.push(routes.help)} testID={`${testID}-help`} />
+          <Li title="Privacy and my data" chevron onPress={() => router.push(routes.privacy)} testID={`${testID}-privacy`} />
+          <Li chevron last onPress={() => router.push(routes.deleteAccount)} testID={`${testID}-delete`}>
+            <Txt v="small" w={700} color={C.redText}>
+              Delete my account
+            </Txt>
+          </Li>
+        </List>
+        <Txt v="tiny" muted>
+          Changing your details and other settings come in the next version of the app. Until then, ask Laboura in Help.
+        </Txt>
+        <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID={`${testID}-logout`} />
+      </>
+    );
+  }
+
+  return (
+    <Screen testID={testID} header={<Header back title={title} />}>
+      {body}
+    </Screen>
+  );
+}

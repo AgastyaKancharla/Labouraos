@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useNav } from '../nav';
 import { useV2 } from '../store';
 import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Stepper, Tabs, Tile, Toggle, Txt, ic, soon, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveJ8Me from '../live/LiveJ8Me';
 
 /** What the six jobs near him pay (sample data of the design). */
 const NEAR_PAY = [18000, 20000, 16000, 22000, 15000, 14000] as const;
@@ -60,7 +62,7 @@ function RowIcon({ tone, d, sw = 2 }: { tone: Tone; d: string; sw?: number }) {
 }
 
 /** Design artboard J8Me: the Me tab, where every detail can be changed. */
-export default function J8Me() {
+function SampleJ8Me() {
   const nav = useNav();
   const { reset } = useV2();
   const [sal, setSal] = useState(16000);
@@ -166,6 +168,11 @@ export default function J8Me() {
       <Txt v="tiny" muted center>Laboura · version 2.0</Txt>
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J8Me() {
+  return isV2Connected() ? <LiveJ8Me /> : <SampleJ8Me />;
 }
 
 const styles = StyleSheet.create({

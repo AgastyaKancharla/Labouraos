@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNav } from '../nav';
 import { useV2 } from '../store';
 import { Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Toggle, Txt, ic, soon, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB7Account from '../live/LiveB7Account';
 
 /** Design "B7Account": the Account tab of a business (vacancies, payments and invoices, business details, settings). */
 
@@ -54,7 +56,7 @@ const TOGGLES: readonly { n: string; s: string }[] = [
   { n: 'Offers and news', s: 'Optional' },
 ];
 
-export default function B7Account() {
+function SampleB7Account() {
   const nav = useNav();
   const { reset } = useV2();
   const [v, setV] = useState<VTab>('Active');
@@ -173,4 +175,9 @@ export default function B7Account() {
       <Btn label="Log out" variant="line" onPress={logOut} testID="b7-logout" />
     </Screen>
   );
+}
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B7Account() {
+  return isV2Connected() ? <LiveB7Account /> : <SampleB7Account />;
 }

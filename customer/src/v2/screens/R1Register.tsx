@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useNav, useParams } from '../nav';
 import { B, Btn, C, Card, Chip, Col, Grid, Header, Hero, Icon, IdCard, Input, Li, List, Note, NOTE_FG, Row, Screen, Select, Tick, Tile, Txt, soon, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR1Register from '../live/LiveR1Register';
 
 const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and permission', 'Welcome'] as const;
 
@@ -58,7 +60,7 @@ function QrBox() {
 }
 
 /** Partner sign-up: how you earn, about you, your area, the rules and permission, and the Partner ID. */
-export default function R1Register() {
+function SampleR1Register() {
   const nav = useNav();
   const p = useParams();
   const [step, setStep] = useState(() => startStep(p.step));
@@ -205,4 +207,9 @@ export default function R1Register() {
       ) : null}
     </Screen>
   );
+}
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R1Register() {
+  return isV2Connected() ? <LiveR1Register /> : <SampleR1Register />;
 }

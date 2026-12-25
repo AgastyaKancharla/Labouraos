@@ -1,0 +1,213 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LANGUAGES, useI18n, type Language } from '@/i18n';
+import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { fonts } from '@/theme';
+import { FILM_WORDS, filmLang } from '../data/howItWorks';
+import { FitScroll } from '../fit';
+import { HowItWorks } from '../HowItWorks';
+import { useNav, useParams } from '../nav';
+import { useV2 } from '../store';
+import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
+
+/** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
+const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
+  { t: 'Free to join and look around', s: 'You pay once, only when you want to meet a business or a worker.', bg: C.gold, icon: ic.rupee },
+  { t: 'Everyone is checked', s: 'Government ID and live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
+  { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
+];
+
+/** The paler blue-white of the small lines on this dark page. */
+const PALE = '#C4D8F7';
+
+/**
+ * The connected first screen: choose a language, then the welcome page.
+ *
+ * What is real here: the languages are the app's own six (`LANGUAGES`), and the choice goes to the app's
+ * language setter, which saves it on the phone. The remade screens are written in English for now, and the
+ * page says so. The help number comes from the server (`GET /config`), and is left out when it has none.
+ */
+export default function LiveS1Welcome() {
+  const nav = useNav();
+  const p = useParams();
+  const { set } = useV2();
+  const { language, setLanguage } = useI18n();
+  const support = useSupport();
+  const [picked, setPicked] = useState<Language | null>(null);
+  const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' ? 'welcome' : 'lang');
+  const [film, setFilm] = useState(false);
+
+  // Until a card is tapped, the language the phone already has (English the first time).
+  const current = picked ?? language;
+  const name = LANGUAGES.find((l) => l.code === current)?.name ?? 'English';
+  /** The film plays in English, Hindi or Kannada; any other language gets the English one for now. */
+  const filmIn = filmLang(name);
+  const phone = support.phone;
+
+  const keep = () => {
+    // Saved on the phone by the app's own setter; a phone that cannot save still goes on in that language.
+    void setLanguage(current).catch(() => undefined);
+    set({ lang: name });
+    setStep('welcome');
+  };
+
+  return (
+    <View style={styles.app} testID="live-s1-welcome">
+      <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
+        <Row>
+          <Logo size={64} />
+          <Text style={styles.brand}>Laboura</Text>
+        </Row>
+        <View style={styles.stripe}>
+          <Swoosh />
+        </View>
+
+        {step === 'lang' ? (
+          <>
+            <Text accessibilityRole="header" style={styles.h1}>
+              Choose your language
+            </Text>
+            <Text style={styles.lead}>You can change it later.</Text>
+            <Grid cols={2} gap={8}>
+              {LANGUAGES.map((l) => {
+                const on = current === l.code;
+                const fg = on ? C.blue : C.white;
+                return (
+                  <Pressable
+                    key={l.code}
+                    onPress={() => setPicked(l.code)}
+                    accessibilityRole="button"
+                    accessibilityLabel={l.english}
+                    accessibilityState={{ selected: on }}
+                    testID={`s1-lang-${l.english}`}
+                    style={[styles.lang, on ? styles.langOn : null]}
+                  >
+                    <Col grow>
+                      <Text style={[styles.langName, { color: fg }]}>{l.name}</Text>
+                      <Text style={[styles.langEn, { color: fg }]}>{l.english}</Text>
+                    </Col>
+                  </Pressable>
+                );
+              })}
+            </Grid>
+            <Text style={styles.soon} testID="s1-lang-note">
+              Most screens are in English for now. Your choice is saved on this phone.
+            </Text>
+            <View style={styles.spacer} />
+            <Btn label="Continue" variant="white" size="lg" onPress={keep} testID="s1-continue" />
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={styles.h1Big}>
+              {'Verified workers.\nReal jobs nearby.'}
+            </Text>
+            <Text style={styles.leadBig}>For businesses that need staff, and for people who want work.</Text>
+            <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
+              <View style={styles.play}>
+                <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
+              </View>
+              <Text style={styles.videoT}>How Laboura works · 30 sec</Text>
+              <Text style={styles.videoS}>{`In ${FILM_WORDS[filmIn].name}`}</Text>
+            </Pressable>
+            <Col gap={8} style={styles.promises}>
+              {PROMISES.map((pr) => (
+                <Row key={pr.t} gap={12} style={styles.promise}>
+                  <Tile size={40} style={{ backgroundColor: pr.bg }}>
+                    <Icon d={pr.icon} size={20} color={C.navy} />
+                  </Tile>
+                  <Col grow gap={4}>
+                    <Text style={styles.promiseT}>{pr.t}</Text>
+                    <Text style={styles.promiseS}>{pr.s}</Text>
+                  </Col>
+                </Row>
+              ))}
+            </Col>
+            <View style={styles.spacer} />
+            <Btn label="Get started" variant="white" size="lg" onPress={() => nav.go('S2Login')} testID="s1-start" />
+            <Pressable onPress={() => nav.go('S2Login', { mode: 'Returning user' })} accessibilityRole="button" testID="s1-login" style={styles.login}>
+              <Text style={styles.loginT}>I already have an account · Log in</Text>
+            </Pressable>
+            <Pressable onPress={() => nav.go('X4Privacy')} accessibilityRole="link" testID="s1-privacy" style={styles.privacy}>
+              <Text style={styles.foot}>
+                {'Read our '}
+                <B color={C.white}>privacy policy and terms</B>
+                {' before you start.'}
+              </Text>
+            </Pressable>
+            {phone ? (
+              <Pressable onPress={() => openUrl(callUrl(phone))} accessibilityRole="button" testID="s1-help" style={styles.help}>
+                <Text style={styles.foot}>
+                  {'Need help? Call '}
+                  <B color={C.white}>{phone}</B>
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => setStep('lang')} accessibilityRole="button" testID="s1-change-lang" style={styles.change}>
+              <Text style={styles.changeT}>{`Language: ${name} · change`}</Text>
+            </Pressable>
+          </>
+        )}
+      </FitScroll>
+      <HowItWorks visible={film} lang={filmIn} onClose={() => setFilm(false)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  app: { flex: 1, backgroundColor: C.blueDark },
+  fill: { flex: 1 },
+  page: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 26 },
+  brand: { fontFamily: fonts.display800, fontSize: 30, color: C.white },
+  stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
+  spacer: { flex: 1, minHeight: 18 },
+
+  h1: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 31, color: C.white, marginTop: 26, marginBottom: 4 },
+  lead: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.onHero, marginBottom: 16 },
+  lang: {
+    minHeight: 58,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    paddingVertical: 6,
+    paddingLeft: 14,
+    paddingRight: 10,
+  },
+  langOn: { borderColor: C.white, backgroundColor: C.white },
+  langName: { fontFamily: fonts.body700, fontSize: 17, lineHeight: 24 },
+  langEn: { fontFamily: fonts.body400, fontSize: 12.5, lineHeight: 17, opacity: 0.85 },
+  soon: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: PALE, marginTop: 12 },
+
+  h1Big: { fontFamily: fonts.display800, fontSize: 30, lineHeight: 35, color: C.white, marginTop: 24 },
+  leadBig: { fontFamily: fonts.body400, fontSize: 16, lineHeight: 24, color: C.onHero, marginTop: 10 },
+  video: {
+    marginTop: 16,
+    minHeight: 104,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  play: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  videoT: { fontFamily: fonts.body700, fontSize: 15, color: C.white },
+  videoS: { fontFamily: fonts.body400, fontSize: 14, color: C.onHero },
+  promises: { marginTop: 14 },
+  promise: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
+  promiseT: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 20, color: C.white },
+  promiseS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 19, color: C.onHero },
+  login: { marginTop: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  loginT: { fontFamily: fonts.body600, fontSize: 16, color: C.white, textAlign: 'center' },
+  privacy: { marginTop: 4, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  foot: { fontFamily: fonts.body400, fontSize: 13, lineHeight: 20, color: C.onHeader, textAlign: 'center' },
+  help: { marginTop: 6, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  change: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  changeT: { fontFamily: fonts.body600, fontSize: 14, color: PALE, textAlign: 'center' },
+});

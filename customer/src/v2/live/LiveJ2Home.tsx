@@ -1,0 +1,138 @@
+import { useRouter } from 'expo-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { queryKeys } from '@/api/queryClient';
+import type { JobSeekerHome, StepState } from '@/api/types';
+import { useI18n } from '@/i18n';
+import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { rupees } from '@/lib/money';
+import { routes } from '@/navigation/routes';
+import { useNav } from '../nav';
+import { Btn, Card, Col, DL, Header, IconBtn, Li, List, Note, Screen, Txt, ic } from '../ui';
+import { plainError, useMyJobSeeker } from './jobSeekerForm';
+
+/**
+ * Job seeker home, connected (the remade J2Home on Laboura's real server), and modest: the person's
+ * name and Laboura ID, where the sign-up stands as the server says it, what happens next, a real
+ * "Request a call back", and the way to Me and Help. No jobs, counts, badges or money are drawn here:
+ * the server has no list of jobs for the app yet, and nothing is paid in this build.
+ */
+
+const STEP_WORDS: Record<StepState, string> = { done: 'Done', in_progress: 'Started', not_started: 'Not done yet' };
+const FEE_WORDS: Record<Exclude<JobSeekerHome['payment']['status'], 'not_paid'>, string> = { confirming: 'Being confirmed', paid: 'Paid' };
+
+const when = (iso: string) => `${formatDayIst(iso)}, ${formatTimeIst(iso)}`;
+
+interface Standing {
+  title: string;
+  body: string | null;
+  tone: 'good' | 'due' | undefined;
+}
+
+/** Where the person stands, in plain words, from the server's own answer. */
+export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing {
+  if (home.interview) {
+    return { title: 'Your interview is booked', body: `${when(home.interview.startsAt)} · ${home.interview.businessName} · ${home.interview.address}`, tone: 'good' };
+  }
+  if (home.offer) {
+    return { title: 'A business wants to meet you', body: `Interview time: ${when(home.offer.startsAt)}. To say yes or no, ask for a call below.`, tone: 'due' };
+  }
+  if (home.interviewAccepted) {
+    return { title: 'You said yes to an interview', body: `${when(home.interviewAccepted.startsAt)}. The details of the business are on their way.`, tone: 'good' };
+  }
+  if (home.guarantee.status === 'placed') return { title: 'You have joined a job', body: null, tone: 'good' };
+  const s = home.steps;
+  if (s.profile === 'done' && s.consent === 'done' && s.selfie === 'done' && s.idCheck === 'done') {
+    return { title: 'Your sign-up is complete', body: null, tone: 'good' };
+  }
+  if (home.stuckReason) {
+    return { title: 'Our team needs to talk to you', body: 'Something in your sign-up needs a call with our team. Ask for a call below.', tone: 'due' };
+  }
+  return {
+    title: 'Your sign-up is not finished yet',
+    body: teamWillCall
+      ? 'Laboura\'s team will call you to finish your ID check and photo. You can also ask for a call below.'
+      : 'Ask for a call below and our team will help you finish your ID check and photo.',
+    tone: undefined,
+  };
+}
+
+export default function LiveJ2Home() {
+  const nav = useNav();
+  const router = useRouter();
+  const { t } = useI18n();
+  const api = useCustomerApi();
+  const me = useMyJobSeeker();
+  const profileId = me.profile?.id ?? '';
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: profileId !== '' });
+  // A real request to Laboura's team (POST /me/callback-requests); one open request at a time on the server.
+  const callback = useMutation({ mutationFn: () => api.requestCallback({ profileId, topic: 'registration', when: 'now', from: null, to: null }) });
+
+  const data = home.data && home.data.kind === 'job_seeker' ? home.data : null;
+  const wrongKind = home.data !== undefined && data === null;
+  const loading = me.loading || (profileId !== '' && home.isLoading);
+  const failed = !loading && (me.error !== null || home.isError || wrongKind);
+  const code = data?.code ?? me.profile?.code ?? null;
+  const standing = data ? standingOf(data, me.account?.contactMe === true) : null;
+
+  return (
+    <Screen
+      testID="j2-home"
+      header={
+        <Header
+          title={data ? `Hello, ${data.firstName}` : 'Home'}
+          sub={code ? `Laboura ID ${code}` : undefined}
+          right={
+            <>
+              <IconBtn d={ic.help} label="Help" onPress={() => router.push(routes.help)} />
+              <IconBtn d={ic.user} label="Me" onPress={() => nav.go('J8Me')} />
+            </>
+          }
+        />
+      }
+    >
+      {loading ? <Txt v="note" testID="j2-loading">Loading…</Txt> : null}
+
+      {failed ? (
+        <>
+          <Note tone="bad">{plainError(t, me.error ?? home.error)}</Note>
+          <Btn label="Try again" variant="line" onPress={() => (me.error !== null ? me.retry() : void home.refetch())} testID="j2-retry" />
+        </>
+      ) : null}
+
+      {data && standing ? (
+        <>
+          <Card variant="focus" tone={standing.tone} gap={6} testID="j2-standing">
+            <Txt v="h2">{standing.title}</Txt>
+            {standing.body ? <Txt v="small" muted>{standing.body}</Txt> : null}
+          </Card>
+
+          <Card gap={0} testID="j2-steps">
+            <Txt v="lbl" style={{ marginBottom: 4 }}>Where your sign-up stands</Txt>
+            <DL k="Your details" v={STEP_WORDS[data.steps.profile]} />
+            <DL k="Permission" v={STEP_WORDS[data.steps.consent]} />
+            <DL k="Photo" v={STEP_WORDS[data.steps.selfie]} />
+            <DL k="ID check" v={STEP_WORDS[data.steps.idCheck]} last={data.payment.status === 'not_paid'} />
+            {data.payment.status !== 'not_paid' ? <DL k={`Fee of ${rupees(data.payment.amountPaise)}`} v={FEE_WORDS[data.payment.status]} last /> : null}
+          </Card>
+
+          <Col gap={8}>
+            {callback.isSuccess ? (
+              <Note tone="ok">We got your request. Our team will call you.</Note>
+            ) : (
+              <Btn label={callback.isPending ? 'Sending…' : 'Request a call back'} d={ic.phone} disabled={callback.isPending} onPress={() => callback.mutate()} testID="j2-callback" />
+            )}
+            {callback.isError ? <Note tone="bad">{plainError(t, callback.error)}</Note> : null}
+          </Col>
+
+          <Note tone="info">Jobs and interviews will show here soon.</Note>
+
+          <List>
+            <Li title="Me" sub="Your details, privacy, log out" chevron onPress={() => nav.go('J8Me')} testID="j2-me" />
+            <Li title="Help" sub="Talk to Laboura" chevron last onPress={() => router.push(routes.help)} testID="j2-help" />
+          </List>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

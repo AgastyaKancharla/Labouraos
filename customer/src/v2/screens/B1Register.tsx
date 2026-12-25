@@ -4,6 +4,8 @@ import { fonts } from '@/theme';
 import { ALL_BUSINESS_KINDS, ALL_WORK, type WorkGroup } from '../data/lists';
 import { useNav, useParams } from '../nav';
 import { B, Btn, C, Card, Chip, Col, Grid, Header, Icon, IdCard, Input, MapBox, NOTE_FG, Note, Pick, Pill, Row, Screen, Tick, Txt, ic, soon } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveB1Register from '../live/LiveB1Register';
 
 /**
  * Business sign-up (design component B1Register; artboards B1Register, B1b_Business, B1b2_BusinessList,
@@ -172,7 +174,7 @@ function PickList({ rows, q, canAdd, onPick, onAdd, onClose, testID }: PickListP
   );
 }
 
-export default function B1Register() {
+function SampleB1Register() {
   const nav = useNav();
   const p = useParams();
   const firstStep = startStep(p.step);
@@ -485,3 +487,8 @@ const st = StyleSheet.create({
   mapPill: { position: 'absolute', left: 10, bottom: 10, minHeight: 26, justifyContent: 'center', paddingVertical: 2, paddingHorizontal: 10, borderRadius: 13, backgroundColor: C.white },
   mapPillText: { fontFamily: fonts.body700, fontSize: 13.5, color: C.navy },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function B1Register() {
+  return isV2Connected() ? <LiveB1Register /> : <SampleB1Register />;
+}

@@ -1,0 +1,730 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { errorText } from '@/api/errorText';
+import { isApiError } from '@/api/errors';
+import { queryKeys } from '@/api/queryClient';
+import { numberReady, type AuthResult, type CustomerAccount, type PinStartState, type ProfileKind, type ProfileSummary } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
+import { signupIntent } from '@/auth/signupIntent';
+import { useI18n } from '@/i18n';
+import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { isMobile } from '@/lib/validate';
+import { useSignInMode } from '@/screens/shared/useSignInMode';
+import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
+import { fonts } from '@/theme';
+import { useNav, useParams } from '../nav';
+import { useV2, type V2State } from '../store';
+import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Txt, ic } from '../ui';
+import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
+
+/** Where the person is: what they want, their number, then what the server says to show for that number. */
+type Step = 'kind' | 'number' | PinStartState;
+
+interface KindCard {
+  /** The short name the remade screens use for this kind (the v2 store's `role`). */
+  key: V2State['role'];
+  kind: ProfileKind;
+  t: string;
+  s: string;
+  tag?: string;
+  bg: string;
+  ink: string;
+  icon: string;
+}
+
+/** The three choices of "What are you looking for?". No amount and no "verified" on them: only what is true for everyone. */
+const KIND_CARDS: readonly KindCard[] = [
+  {
+    key: 'job',
+    kind: 'job_seeker',
+    t: 'I want a job',
+    s: 'Cook, helper, waiter, driver, cleaner and more',
+    tag: 'Free to join',
+    bg: C.blue,
+    ink: C.blue,
+    icon: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
+  },
+  {
+    key: 'biz',
+    kind: 'business',
+    t: 'I need staff',
+    s: 'For your shop, hotel, restaurant or office',
+    tag: 'Free to join',
+    bg: '#E85D00',
+    ink: '#C24E00',
+    icon: 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5',
+  },
+  {
+    key: 'ref',
+    kind: 'referral_partner',
+    t: 'I want to refer people',
+    s: 'Bring people who need work',
+    bg: '#0E7A55',
+    ink: '#0E7A55',
+    icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
+  },
+];
+
+const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business: 'biz', referral_partner: 'ref' };
+
+const TITLES: Record<Step, string> = {
+  kind: 'What are you looking for?',
+  number: 'Your mobile number',
+  create_pin: 'Create a PIN',
+  enter_pin: 'Enter your PIN',
+  locked: 'Sign-in is locked',
+  needs_help: 'Call Laboura',
+};
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
+
+const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
+const HAS_PIN = 'This number already has a PIN. Enter it to log in.';
+const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
+
+/** The ten digits of a number as typed ("98765 43210", "+91 98765 43210"), or '' when it is not a full mobile number. */
+function mobileOf(typed: string): string {
+  const digits = typed.replace(/\D/g, '');
+  const ten = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  return isMobile(ten) ? ten : '';
+}
+
+/** When a locked sign-in opens again, as a 12-hour India time; with the day when that is not today. */
+function lockText(lockedUntil: string | null | undefined, now: number): string {
+  const until = lockedUntil ? new Date(lockedUntil).getTime() : Number.NaN;
+  if (Number.isNaN(until)) return 'Too many wrong PINs. Try again later.';
+  const day = formatDayIst(until);
+  const when = day === formatDayIst(now) ? formatTimeIst(until) : `${formatTimeIst(until)} on ${day}`;
+  return `Too many wrong PINs. Try again after ${when}.`;
+}
+
+/** The profile to open after sign-in: the kind just asked for if the account has it, else the one opened last, else the first. */
+function pickProfile(account: CustomerAccount, wanted: ProfileKind | null): ProfileSummary | null {
+  const profiles = account.profiles;
+  const asked = wanted ? profiles.find((profile) => profile.kind === wanted) : undefined;
+  return asked ?? profiles.find((profile) => profile.id === account.lastProfileId) ?? profiles[0] ?? null;
+}
+
+function Loading() {
+  return (
+    <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Loading" testID="s2-loading">
+      <ActivityIndicator color={C.blue} />
+      <Txt v="note">One moment</Txt>
+    </View>
+  );
+}
+
+/** `.rolecard`: the big coloured choices of "What are you looking for?". */
+function KindCards({ onPick }: { onPick: (card: KindCard) => void }) {
+  return (
+    <>
+      {KIND_CARDS.map((card) => (
+        <Pressable
+          key={card.key}
+          onPress={() => onPick(card)}
+          accessibilityRole="button"
+          accessibilityLabel={`${card.t}. ${card.s}`}
+          testID={`s2-role-${card.key}`}
+          style={({ pressed }) => [styles.role, { backgroundColor: card.bg, shadowColor: card.bg, opacity: pressed ? 0.9 : 1 }]}
+        >
+          <View style={styles.bubbleA} />
+          <View style={styles.bubbleB} />
+          <View style={styles.roleIcon}>
+            <Icon d={card.icon} size={36} color={card.ink} sw={2} />
+          </View>
+          <Col grow gap={4}>
+            <Text style={styles.roleT}>{card.t}</Text>
+            <Text style={styles.roleS}>{card.s}</Text>
+            {card.tag ? (
+              <View style={styles.roleTag}>
+                <Text style={styles.roleTagT}>{card.tag}</Text>
+              </View>
+            ) : null}
+          </Col>
+          <View style={styles.roleGo}>
+            <Icon d={ic.chev} size={20} color={card.ink} sw={2.8} />
+          </View>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+/** The four PIN boxes and the number keys. The digits never show. */
+function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => void }) {
+  const tap = (key: string) => {
+    if (key === 'del') onChange(pin.slice(0, -1));
+    else if (key && pin.length < 4) onChange(pin + key);
+  };
+  return (
+    <>
+      <Row gap={12} style={styles.pins}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.pin, i === pin.length ? { borderColor: C.blue } : null]}>
+            <Text style={styles.pinCh}>{i < pin.length ? '•' : ''}</Text>
+          </View>
+        ))}
+      </Row>
+      <Grid cols={3} gap={10}>
+        {KEYS.map((key) =>
+          key === '' ? (
+            <View key="blank" style={styles.keyBlank} />
+          ) : (
+            <Pressable
+              key={key}
+              onPress={() => tap(key)}
+              accessibilityRole="button"
+              accessibilityLabel={key === 'del' ? 'Delete' : key}
+              testID={`s2-key-${key}`}
+              style={({ pressed }) => [styles.key, pressed ? { backgroundColor: C.blue100 } : null]}
+            >
+              {key === 'del' ? <Icon d={BACKSPACE} size={24} color={C.navy} sw={2} /> : <Text style={styles.keyT}>{key}</Text>}
+            </Pressable>
+          ),
+        )}
+      </Grid>
+    </>
+  );
+}
+
+/** Laboura's own number from the server, as a button that opens the dialler. Nothing when the server has none. */
+function CallLaboura({ phone }: { phone: string | null }) {
+  if (!phone) return null;
+  return <Btn label={`Call ${phone}`} variant="line" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="s2-call" />;
+}
+
+/**
+ * The connected sign-in: the mobile number and a 4-digit PIN, as Laboura's server runs it today
+ * (`signInMode: "pin"`, docs/customer-app-api.md 3.1b). It follows the old app's PinSignInForm call for call.
+ *
+ * - A new person picks what they are looking for, types the number, and `POST /auth/pin/start` says what comes next:
+ *   make a PIN (typed twice), type the PIN, locked until a time, or call Laboura.
+ * - A PIN does not prove the number, so nothing here says it is checked, and no name shows before the PIN is accepted.
+ * - After sign-in: an account with a profile opens that profile's home; one with none starts that sign-up
+ *   (`POST /me/signups`, which tells the team a sign-up began) and opens its form.
+ * - No fingerprint and no code step: neither exists today.
+ */
+export default function LiveS2Login() {
+  const nav = useNav();
+  const p = useParams();
+  const { t } = useI18n();
+  const api = useCustomerApi();
+  const { set } = useV2();
+  const { status, account, accountError, completeSignIn, refreshAccount, setActiveProfileId, signOut } = useAuth();
+  const mode = useSignInMode();
+  const support = useSupport();
+  // The same question as useSignInMode asks (one request): here to tell "no answer" from "codes".
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  const returning = p.mode === 'Returning user';
+
+  const [step, setStep] = useState<Step>(returning ? 'number' : 'kind');
+  const [kind, setKind] = useState<ProfileKind | null>(null);
+  const [typed, setTyped] = useState('');
+  /** The ten digits the server was asked about. */
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
+  /** Making a PIN: the first entry, once typed; the second is `pin`. */
+  const [first, setFirst] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [consentWarn, setConsentWarn] = useState(false);
+  const [lock, setLock] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** Signed in and on the way to the next screen. */
+  const [going, setGoing] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Signed in with a number that may use the app (a PIN is set). */
+  const mine = status === 'signed_in' && account && numberReady(account) ? account : null;
+
+  const clearPin = () => {
+    setPin('');
+    setFirst(null);
+  };
+
+  const openHome = (profile: ProfileSummary) => {
+    signupIntent.clear();
+    setActiveProfileId(profile.id);
+    set({ role: ROLE[profile.kind] });
+    nav.replace(HOME_SCREEN[profile.kind]);
+  };
+
+  /** No profile yet: tell the server this sign-up has started, then open its form. */
+  const begin = async (wanted: ProfileKind) => {
+    setGoing(true);
+    setError(null);
+    try {
+      const { existingProfileId } = await api.startSignup(wanted);
+      if (existingProfileId) {
+        // The account already has this kind of profile: open it, not a second form.
+        const fresh = await refreshAccount();
+        const profile = fresh?.profiles.find((item) => item.id === existingProfileId);
+        if (profile) {
+          openHome(profile);
+          return;
+        }
+        signupIntent.clear();
+        setActiveProfileId(existingProfileId);
+        nav.replace(HOME_SCREEN[wanted]);
+        return;
+      }
+      nav.replace(REGISTER_SCREEN[wanted]);
+    } catch (err) {
+      // A server without this route yet: the form still works. Anything else: stay and say so.
+      if (isApiError(err) && (err.status === 404 || err.status === 501)) {
+        nav.replace(REGISTER_SCREEN[wanted]);
+        return;
+      }
+      setGoing(false);
+      setError(errorText(t, err));
+    }
+  };
+
+  const afterSignIn = async (result: AuthResult) => {
+    setGoing(true);
+    await completeSignIn(result);
+    const profile = pickProfile(result.account, kind);
+    if (profile) openHome(profile);
+    else if (kind) await begin(kind);
+    // Logged in with no profile and nothing picked yet: "What are you looking for?" shows.
+    else setGoing(false);
+  };
+
+  /** A refused call, in plain words. The server's own sentence is never shown. */
+  const fail = (err: unknown) => {
+    setGoing(false);
+    clearPin();
+    if (isApiError(err)) {
+      const code = err.code;
+      if (code === 'PIN_INVALID') {
+        const left = err.field<number>('attemptsLeft');
+        setError(typeof left === 'number' && left > 0 ? `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Wrong number or PIN.');
+        return;
+      }
+      if (code === 'PIN_LOCKED') {
+        setLock(lockText(err.field<string>('lockedUntil'), Date.now()));
+        setStep('locked');
+        return;
+      }
+      if (code === 'PIN_ALREADY_SET') {
+        setInfo(HAS_PIN);
+        setStep('enter_pin');
+        return;
+      }
+      if (code === 'PIN_NEEDS_HELP') {
+        setInfo(null);
+        setStep('needs_help');
+        return;
+      }
+      const field = err.field<string>('field');
+      if (err.status === 400 && field === 'pin') {
+        setError('This PIN is too easy to guess. Choose another.');
+        return;
+      }
+      if (err.status === 400 && field === 'pinAgain') {
+        setError('The two PINs are not the same. Type them again.');
+        return;
+      }
+    }
+    setError(errorText(t, err));
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = () => {
+    const ten = mobileOf(typed);
+    if (!ten) {
+      setError('Enter a 10-digit mobile number.');
+      return;
+    }
+    void run(async () => {
+      const answer = await api.pinStart(ten);
+      setPhone(ten);
+      clearPin();
+      setHelp(false);
+      setLock(answer.state === 'locked' ? lockText(answer.lockedUntil, Date.now()) : '');
+      setInfo(
+        answer.state === 'enter_pin' && !returning
+          ? HAS_PIN
+          : answer.state === 'create_pin' && returning
+            ? 'You can create a PIN for this number now. If you already have a PIN, check that the number is right.'
+            : null,
+      );
+      setStep(answer.state);
+    });
+  };
+
+  const keepFirst = () => {
+    if (pin.length !== 4) return;
+    setFirst(pin);
+    setPin('');
+    setError(null);
+  };
+
+  const create = () => {
+    if (first === null || pin.length !== 4) return;
+    if (pin !== first) {
+      clearPin();
+      setError('The two PINs are not the same. Type them again.');
+      return;
+    }
+    if (!consent) {
+      setConsentWarn(true);
+      return;
+    }
+    void run(async () => afterSignIn(await api.pinSet({ phone, pin: first, pinAgain: pin, contactConsent: consent })));
+  };
+
+  const enter = () => {
+    if (pin.length !== 4) return;
+    void run(async () => afterSignIn(await api.pinSignIn({ phone, pin })));
+  };
+
+  const pick = (card: KindCard) => {
+    setKind(card.kind);
+    signupIntent.set(card.kind);
+    set({ role: card.key });
+    setError(null);
+    if (mine) void begin(card.kind);
+    else setStep('number');
+  };
+
+  const changeNumber = () => {
+    setStep('number');
+    clearPin();
+    setHelp(false);
+    setLock('');
+    setInfo(null);
+    setError(null);
+  };
+
+  const leave = () => {
+    changeNumber();
+    if (!returning) setStep('kind');
+    void signOut();
+  };
+
+  const back = () => {
+    if (mine) nav.back();
+    else if (step === 'kind' || (step === 'number' && returning)) nav.back();
+    else if (step === 'number') {
+      setStep('kind');
+      setError(null);
+    } else changeNumber();
+  };
+
+  const shown = phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '';
+  const place = step === 'kind' ? 1 : step === 'number' ? 2 : 3;
+  const supportPhone = support.phone;
+  const view =
+    status === 'loading' || going || (status === 'signed_in' && !account && !accountError)
+      ? 'loading'
+      : mine
+        ? mine.profiles.length > 0
+          ? 'home'
+          : 'pick'
+        : config.isError && !config.data
+          ? 'offline'
+          : mode === null
+            ? 'loading'
+            : mode === 'otp'
+              ? 'codes'
+              : 'form';
+
+  const problem = error ? (
+    <View testID="s2-error">
+      <Note tone="bad">{error}</Note>
+    </View>
+  ) : null;
+  const notice = info ? (
+    <View testID="s2-info">
+      <Note tone="info">{info}</Note>
+    </View>
+  ) : null;
+  const otherNumber = (
+    <Txt v="link" center onPress={changeNumber} testID="s2-change" style={styles.link}>
+      Use another number
+    </Txt>
+  );
+
+  if (view !== 'form') {
+    const title = view === 'home' ? 'You are signed in' : view === 'pick' ? TITLES.kind : view === 'loading' ? 'Laboura' : 'Log in';
+    return (
+      <Screen testID="live-s2-login" header={<Header back onBack={() => nav.back()} title={title} />}>
+        {view === 'loading' ? <Loading /> : null}
+
+        {view === 'home' && mine ? (
+          <>
+            <Txt v="big">You are already signed in on this phone</Txt>
+            {mine.phoneLast4 ? <Txt v="note">{`With the number ending ${mine.phoneLast4}.`}</Txt> : null}
+            <Btn
+              label="Continue"
+              testID="s2-continue-home"
+              onPress={() => {
+                const profile = pickProfile(mine, null);
+                if (profile) openHome(profile);
+              }}
+            />
+            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
+              Not you? Sign out
+            </Txt>
+          </>
+        ) : null}
+
+        {view === 'pick' && mine ? (
+          <>
+            <Txt muted>{mine.phoneLast4 ? `Tap one. You are signed in with the number ending ${mine.phoneLast4}.` : 'Tap one.'}</Txt>
+            {problem}
+            <KindCards onPick={pick} />
+            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
+              Not you? Sign out
+            </Txt>
+          </>
+        ) : null}
+
+        {view === 'offline' ? (
+          <>
+            <View testID="s2-error">
+              <Note tone="bad">{errorText(t, config.error)}</Note>
+            </View>
+            <Btn label="Try again" onPress={() => void config.refetch()} testID="s2-retry" />
+          </>
+        ) : null}
+
+        {view === 'codes' ? (
+          <>
+            <Txt v="big">Sign-in is not open in this build</Txt>
+            <View testID="s2-codes">
+              <Note tone="warn">This test build signs in with a PIN and cannot be used right now.</Note>
+            </View>
+            {supportPhone ? <Txt v="note">Need help? Call Laboura.</Txt> : null}
+            <CallLaboura phone={supportPhone} />
+          </>
+        ) : null}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      testID="live-s2-login"
+      header={
+        <Header back onBack={back} kicker={returning ? 'Log in' : `Step ${place} of 3`} title={TITLES[step]}>
+          {returning ? null : (
+            <Row gap={6} style={styles.dots}>
+              {[1, 2, 3].map((i) => (
+                <View key={i} style={[styles.dot, i <= place ? { backgroundColor: C.white } : null]} />
+              ))}
+            </Row>
+          )}
+        </Header>
+      }
+    >
+      {step === 'kind' ? (
+        <>
+          <Txt muted>Tap one.</Txt>
+          <KindCards onPick={pick} />
+          <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
+            I already have an account · Log in
+          </Txt>
+        </>
+      ) : null}
+
+      {step === 'number' ? (
+        <>
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
+          <Input
+            label="Mobile number"
+            prefix="+91"
+            value={typed}
+            onChangeText={(text) => {
+              setTyped(text);
+              setError(null);
+            }}
+            placeholder="10-digit number"
+            keyboardType="number-pad"
+            maxLength={16}
+            testID="s2-phone"
+          />
+          {returning ? null : (
+            <Txt v="note">
+              {'We use this number to sign you in and to reach you. '}
+              <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
+                Read the privacy policy
+              </Txt>
+              .
+            </Txt>
+          )}
+          {problem}
+          <Btn label={busy ? 'Please wait' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
+          {returning ? (
+            <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
+              New to Laboura? Join free
+            </Txt>
+          ) : null}
+        </>
+      ) : null}
+
+      {step === 'create_pin' ? (
+        <>
+          <Col gap={4}>
+            <Txt v="h2" center>
+              {first === null ? 'Create a 4-digit PIN' : 'Type the PIN again'}
+            </Txt>
+            <Txt v="small" muted center>
+              {first === null ? 'You will use it to open the app. Keep it secret.' : 'Type the same 4 digits once more.'}
+            </Txt>
+            <Txt v="tiny" muted center>{`For ${shown}`}</Txt>
+          </Col>
+          {first === null ? notice : null}
+          <PinPad pin={pin} onChange={setPin} />
+          {first === null ? null : (
+            <>
+              <Tick
+                on={consent}
+                warn={consentWarn && !consent}
+                onPress={() => {
+                  setConsent(!consent);
+                  setConsentWarn(false);
+                }}
+              >
+                {CONSENT}
+              </Tick>
+              <Txt v="link" center onPress={() => nav.go('X4Privacy')} testID="s2-privacy" style={styles.link}>
+                Read the privacy policy
+              </Txt>
+            </>
+          )}
+          {problem}
+          {first === null ? (
+            <Btn label="Continue" onPress={keepFirst} disabled={pin.length !== 4} testID="s2-pin-continue" />
+          ) : (
+            <Btn label={busy ? 'Please wait' : 'Save PIN'} onPress={create} disabled={pin.length !== 4 || busy} testID="s2-pin-save" />
+          )}
+          {otherNumber}
+        </>
+      ) : null}
+
+      {step === 'enter_pin' ? (
+        <>
+          <Col gap={4}>
+            <Txt v="h2" center>
+              Type your 4-digit PIN
+            </Txt>
+            <Txt v="tiny" muted center>{`For ${shown}`}</Txt>
+          </Col>
+          {notice}
+          <PinPad pin={pin} onChange={setPin} />
+          {problem}
+          <Btn label={busy ? 'Please wait' : 'Log in'} onPress={enter} disabled={pin.length !== 4 || busy} testID="s2-log-in" />
+          <Txt v="link" center onPress={() => setHelp(true)} testID="s2-forgot" style={styles.link}>
+            Forgot PIN? Get help
+          </Txt>
+          {help ? (
+            <View testID="s2-help" style={styles.help}>
+              <Note tone="info">{FORGOT}</Note>
+              <CallLaboura phone={supportPhone} />
+            </View>
+          ) : null}
+          <Txt v="tiny" muted center>
+            5 wrong PINs lock sign-in for 15 minutes, then longer.
+          </Txt>
+          {otherNumber}
+        </>
+      ) : null}
+
+      {step === 'locked' ? (
+        <>
+          <Txt v="tiny" muted>{`For ${shown}`}</Txt>
+          <View testID="s2-locked">
+            <Note tone="bad">{lock}</Note>
+          </View>
+          <Note tone="info">{FORGOT}</Note>
+          <CallLaboura phone={supportPhone} />
+          {problem}
+          <Btn label={busy ? 'Please wait' : 'Try again'} variant="line" onPress={start} disabled={busy} testID="s2-retry" />
+          <Txt v="tiny" muted center>
+            5 wrong PINs lock sign-in for 15 minutes, then longer.
+          </Txt>
+          {otherNumber}
+        </>
+      ) : null}
+
+      {step === 'needs_help' ? (
+        <>
+          <Txt v="big">We need to check it is you</Txt>
+          <Txt v="tiny" muted>{`For ${shown}`}</Txt>
+          <View testID="s2-needs-help">
+            <Note tone="info">Call or WhatsApp Laboura. We will check it is you and help you set a PIN.</Note>
+          </View>
+          <CallLaboura phone={supportPhone} />
+          {otherNumber}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  link: { paddingVertical: 10 },
+  dots: { marginTop: 16 },
+  dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+  loading: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48 },
+  help: { gap: 10 },
+
+  role: {
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 152,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    shadowOpacity: 0.35,
+    shadowRadius: 11,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 5,
+  },
+  bubbleA: { position: 'absolute', right: -34, top: -34, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.14)' },
+  bubbleB: { position: 'absolute', right: 36, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.10)' },
+  roleIcon: { width: 68, height: 68, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  roleT: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 27, color: C.white },
+  roleS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.white, opacity: 0.95 },
+  roleTag: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
+  roleTagT: { fontFamily: fonts.body700, fontSize: 13, color: C.white },
+  roleGo: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+
+  pins: { justifyContent: 'center' },
+  pin: { width: 58, height: 62, borderRadius: 14, backgroundColor: C.white, borderWidth: 2, borderColor: C.inputLine, alignItems: 'center', justifyContent: 'center' },
+  pinCh: { fontFamily: fonts.display700, fontSize: 30, lineHeight: 36, color: C.navy },
+  key: {
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: C.navy,
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  keyBlank: { height: 56 },
+  keyT: { fontFamily: fonts.display600, fontSize: 22, color: C.navy },
+});

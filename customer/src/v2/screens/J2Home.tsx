@@ -3,6 +3,8 @@ import { fonts } from '@/theme';
 import { useNav, useParams, type V2Route } from '../nav';
 import { useV2 } from '../store';
 import { B, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, IconBtn, IdCard, Li, List, MapBox, Pill, Row, Screen, Sec, Slots, Step, Tabs, Tile, Txt, ic, soon, tileFg, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveJ2Home from '../live/LiveJ2Home';
 
 const STATES = ['Complete your profile', 'Verified', 'Search active', 'Joined', 'Refund due'] as const;
 type HomeState = (typeof STATES)[number];
@@ -105,7 +107,7 @@ function DaysRing({ day, of }: { day: number; of: number }) {
 }
 
 /** Job seeker home (design J2Home and its four other starting states). */
-export default function J2Home() {
+function SampleJ2Home() {
   const nav = useNav();
   const p = useParams();
   const { s } = useV2();
@@ -369,4 +371,9 @@ export default function J2Home() {
       </List>
     </Screen>
   );
+}
+
+/** The connected build draws the real screen; every other build draws the sample (no hooks here). */
+export default function J2Home() {
+  return isV2Connected() ? <LiveJ2Home /> : <SampleJ2Home />;
 }

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
 import { FitScroll } from '../fit';
 import { HowItWorks } from '../HowItWorks';
+import LiveS1Welcome from '../live/LiveS1Welcome';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
@@ -35,7 +37,7 @@ const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = 
 const PALE = '#C4D8F7';
 
 /** The first screen: choose a language, then the welcome page. Its own dark-blue full page, no header. */
-export default function S1Welcome() {
+function SampleS1Welcome() {
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
@@ -153,6 +155,11 @@ export default function S1Welcome() {
       <HowItWorks visible={film} lang={filmIn} onClose={() => setFilm(false)} />
     </View>
   );
+}
+
+/** The sample screen (made-up data, no server), or the connected one in the connected build. No hooks here. */
+export default function S1Welcome() {
+  return isV2Connected() ? <LiveS1Welcome /> : <SampleS1Welcome />;
 }
 
 const styles = StyleSheet.create({

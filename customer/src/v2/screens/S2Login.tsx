@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
+import { isV2Connected } from '../connected';
+import LiveS2Login from '../live/LiveS2Login';
 import { useNav, useParams, type V2Route } from '../nav';
 import { CODE_LENGTH, mayShowCallRecord, signInRules } from '../signIn';
 import { useV2 } from '../store';
@@ -104,7 +106,7 @@ function RoleCard({ card, onPress }: { card: RoleCardData; onPress: () => void }
 }
 
 /** Sign-up start (what are you looking for, mobile number, create a PIN) and the next-time log-in with PIN. */
-export default function S2Login() {
+function SampleS2Login() {
   const nav = useNav();
   const p = useParams();
   const { s: saved, set } = useV2();
@@ -311,6 +313,11 @@ export default function S2Login() {
       ) : null}
     </Screen>
   );
+}
+
+/** The sample screen (made-up data, no server), or the connected one in the connected build. No hooks here. */
+export default function S2Login() {
+  return isV2Connected() ? <LiveS2Login /> : <SampleS2Login />;
 }
 
 const styles = StyleSheet.create({

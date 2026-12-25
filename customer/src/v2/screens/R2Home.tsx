@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { useNav } from '../nav';
 import { useV2 } from '../store';
 import { Between, Btn, C, Card, Col, Grid, Header, Hero, IdCard, Li, List, Note, Pill, Row, Screen, Stat, Tabs, Tile, Txt, type Tone } from '../ui';
+import { isV2Connected } from '../connected';
+import LiveR2Home from '../live/LiveR2Home';
 
 const FUNNEL: readonly { v: string; k: string }[] = [
   { v: '5', k: 'referred' },
@@ -18,7 +20,7 @@ const PEOPLE: readonly { n: string; s: string; tone: Tone; st: string }[] = [
 ];
 
 /** Partner Home: the Partner ID on top, what to do first, the money and the people referred. */
-export default function R2Home() {
+function SampleR2Home() {
   const nav = useNav();
   const { s } = useV2();
 
@@ -100,3 +102,8 @@ export default function R2Home() {
 const styles = StyleSheet.create({
   box: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
 });
+
+/** The connected build draws the screen that works with Laboura's server; every other build draws the sample. */
+export default function R2Home() {
+  return isV2Connected() ? <LiveR2Home /> : <SampleR2Home />;
+}
