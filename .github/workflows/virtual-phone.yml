@@ -1,0 +1,48 @@
+# A virtual Android phone on GitHub's own machine, to press through the Laboura app by script.
+# Everything is made up: the server and its database live only inside this job, the app file is a test build that can only
+# talk to that server, and Laboura's live addresses are blocked. Nothing is deployed, sent, paid or published.
+name: Virtual phone
+
+on:
+  push:
+    branches: [test/virtual-phone]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: virtual-phone
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: laboura_phone }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: phone }
+      - name: Which app and server
+        run: cat phone/refs.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.SERVER_REF }}', path: server, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.21.0 }
+      - name: Laboura's live addresses cannot be reached from here
+        run: echo "127.0.0.1 app.laboura.in app.laboura.com laboura.in www.laboura.in laboura.com www.laboura.com u.expo.dev exp.host" | sudo tee -a /etc/hosts
+      - name: Let the virtual phone use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm
+      - name: Phone and server together
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash phone/session.sh
