@@ -87,7 +87,7 @@ export interface RegisterProblem {
   call: boolean;
 }
 
-export const ALREADY_WITH_TEAM = 'This number is already with our team. Call Laboura and we will bring your details into the app.';
+export const ALREADY_WITH_TEAM = "This number is already with Laboura's team. Talk to them and they will help you go on.";
 
 /** Why a sign-up was refused, in the person's words. The server's own wording (written for staff) is never shown. */
 export function registerProblem(t: Translate, err: unknown): RegisterProblem {
@@ -118,7 +118,44 @@ export function ProblemNote({ problem, testID }: { problem: RegisterProblem; tes
         </Txt>
       </Note>
       {problem.call && phone ? <Btn label={`Call Laboura · ${phone}`} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
+      {problem.call ? <AskForCall profileId={null} topic="registration" variant="line" testID={testID ? `${testID}-ask` : 'problem-ask'} /> : null}
     </Col>
+  );
+}
+
+// ------------------------------------------------------------------ the number is already with the team
+
+/** Sent with the call-back request, for the agent. */
+const WITH_TEAM_NOTE = 'Was registered by the team on a call before. Wants to use the app.';
+
+/**
+ * Someone Laboura's team already registered on a call. The app has no way to open that record by itself, and it
+ * never says whose number it is or shows any detail: only what to do next, a call or a call-back.
+ */
+export function WithTeamCard({ known, testID }: { known: boolean; testID: string }) {
+  const phone = useSupport().phone;
+  return (
+    <Card variant="focus" tone="due" gap={10} testID={testID}>
+      <Txt v="h2">{known ? "This number is already with Laboura's team" : 'Registered on a call before?'}</Txt>
+      <Txt v="small" muted>
+        {known
+          ? 'It was registered on a call, so there is no form to fill here. Talk to the team and they will help you go on.'
+          : 'Then do not fill the form again: it will not be accepted for the same number. Talk to the team and they will help you go on.'}
+      </Txt>
+      {phone ? <Btn label={`Call Laboura · ${phone}`} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
+      <AskForCall profileId={null} topic="registration" variant="line" note={WITH_TEAM_NOTE} testID={`${testID}-ask`} />
+    </Card>
+  );
+}
+
+/** On the first step of each sign-up: the way out for someone the team already registered, before any typing. */
+export function RegisteredBefore({ testID }: { testID: string }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <WithTeamCard known={false} testID={`${testID}-card`} />;
+  return (
+    <Txt v="link" center onPress={() => setOpen(true)} testID={testID}>
+      Did Laboura register you on a call before? Tap here
+    </Txt>
   );
 }
 
@@ -248,11 +285,11 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: 
 // ------------------------------------------------------------------ ask for a call
 
 /** "Ask Laboura to call me": a real call-back request (POST /me/callback-requests). */
-export function AskForCall({ profileId, topic, testID }: { profileId: string; topic: CallbackTopic; testID: string }) {
+export function AskForCall({ profileId, topic, testID, note = null, variant = 'green' }: { profileId: string | null; topic: CallbackTopic; testID: string; note?: string | null; variant?: 'green' | 'line' }) {
   const api = useCustomerApi();
   const nav = useNav();
   const { t } = useI18n();
-  const ask = useMutation({ mutationFn: () => api.requestCallback({ profileId, topic, when: 'now', from: null, to: null, note: null }) });
+  const ask = useMutation({ mutationFn: () => api.requestCallback({ profileId, topic, when: 'now', from: null, to: null, note }) });
   if (ask.isSuccess) {
     return (
       <Note tone="ok">
@@ -264,7 +301,7 @@ export function AskForCall({ profileId, topic, testID }: { profileId: string; to
   }
   return (
     <Col gap={8}>
-      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : 'green'} d={ic.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
+      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : variant} d={ic.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
       {ask.isError ? (
         <Note tone="bad" onPress={() => nav.go('X2Help')}>
           <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>

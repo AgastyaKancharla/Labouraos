@@ -116,6 +116,8 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
 
     await fireEvent.press(screen.getByTestId('r1-home'));
     expect(router.replace).toHaveBeenCalledWith('/v2/R2Home');
+    await fireEvent.press(screen.getByTestId('r1-go-on'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/J9Verify?for=referral_partner');
   });
 
   it('"A business" asks its name and kind, and sends the server\'s own value', async () => {

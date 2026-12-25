@@ -82,7 +82,8 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi {
 
   // Registration
   /** The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind. */
-  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null }>;
+  /** `withTeam`: Laboura's team already registered this number for this kind (only a newer server says so). */
+  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }>;
   formOptions(): Promise<FormOptions>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;

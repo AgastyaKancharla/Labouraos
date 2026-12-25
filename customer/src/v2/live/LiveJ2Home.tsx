@@ -17,7 +17,13 @@ import { plainError, useMyJobSeeker } from './jobSeekerForm';
  * badges or money are drawn here: the jobs are on their own screen, and nothing is paid in this build.
  */
 
-const STEP_WORDS: Record<StepState, string> = { done: 'Done', in_progress: 'Started', not_started: 'Not done yet' };
+/** The server's "in progress" only means "this is the next step": nothing was saved for it yet. */
+const STEP_WORDS: Record<StepState, string> = { done: 'Done', in_progress: 'Not done yet', not_started: 'Not done yet' };
+
+/** The ID check, with the one state that really is under way: a Team Lead is looking at it. */
+function idBeingChecked(home: JobSeekerHome): boolean {
+  return home.steps.idCheck !== 'done' && (home.idWaitingForTeamLead === true || home.idPartlyVerified === true) && home.anotherIdRequested !== true;
+}
 const FEE_WORDS: Record<Exclude<JobSeekerHome['payment']['status'], 'not_paid'>, string> = { confirming: 'Being confirmed', paid: 'Paid' };
 
 const when = (iso: string) => `${formatDayIst(iso)}, ${formatTimeIst(iso)}`;
@@ -31,7 +37,7 @@ interface Standing {
 /** Permission, photo and ID check can be done in the app; true while one of them is left. */
 export function canFinishHere(home: JobSeekerHome): boolean {
   const s = home.steps;
-  return s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done';
+  return s.consent !== 'done' || s.selfie !== 'done' || (s.idCheck !== 'done' && !idBeingChecked(home));
 }
 
 /** Where the person stands, in plain words, from the server's own answer. */
@@ -47,6 +53,9 @@ export function standingOf(home: JobSeekerHome, teamWillCall: boolean): Standing
   }
   if (home.guarantee.status === 'placed') return { title: 'You have joined a job', body: null, tone: 'good' };
   const s = home.steps;
+  if (!canFinishHere(home) && idBeingChecked(home)) {
+    return { title: 'Laboura is checking your ID', body: 'You have done your part. Our team looks at your ID and will tell you if they need anything else.', tone: 'good' };
+  }
   if (!canFinishHere(home) && s.profile === 'done') {
     if (home.payment.status === 'not_paid') {
       return { title: 'Only the fee is left', body: 'Paying in this app is coming soon, so nothing is paid here. Ask for a call below and our team will tell you the next step.', tone: 'due' };
@@ -128,7 +137,7 @@ export default function LiveJ2Home() {
             <DL k="Your details" v={STEP_WORDS[data.steps.profile]} />
             <DL k="Permission" v={STEP_WORDS[data.steps.consent]} />
             <DL k="Photo" v={STEP_WORDS[data.steps.selfie]} />
-            <DL k="ID check" v={STEP_WORDS[data.steps.idCheck]} last={data.payment.status === 'not_paid'} />
+            <DL k="ID check" v={idBeingChecked(data) ? 'Being checked' : STEP_WORDS[data.steps.idCheck]} last={data.payment.status === 'not_paid'} />
             {data.payment.status !== 'not_paid' ? <DL k={`Fee of ${rupees(data.payment.amountPaise)}`} v={FEE_WORDS[data.payment.status]} last /> : null}
           </Card>
 

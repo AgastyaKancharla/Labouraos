@@ -40,6 +40,23 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(screen.getByText('Finish your permission, photo and ID check here. If you get stuck, ask for a call below.')).toBeTruthy();
   });
 
+  it('the next step reads "Not done yet", and an ID a Team Lead is looking at reads "Being checked"', async () => {
+    const base = meenaHome();
+    if (base.kind !== 'job_seeker') throw new Error('fixture');
+    const steps = { ...base.steps, consent: 'in_progress' as const };
+    const first = await draw(fakeApi({ home: async () => ({ ...base, steps }) }));
+    expect(await screen.findByTestId('j2-steps')).toHaveTextContent(/Permission.*Not done yet/);
+    expect(screen.queryByText('Started')).toBeNull();
+    expect(screen.getByTestId('j2-finish')).toBeTruthy();
+    await first.unmount();
+
+    const waiting = { ...base, idWaitingForTeamLead: true, steps: { ...base.steps, consent: 'done' as const, selfie: 'done' as const, idCheck: 'in_progress' as const } };
+    await draw(fakeApi({ home: async () => waiting }));
+    expect(await screen.findByText('Laboura is checking your ID')).toBeTruthy();
+    expect(screen.getByTestId('j2-steps')).toHaveTextContent(/ID check.*Being checked/);
+    expect(screen.queryByTestId('j2-finish')).toBeNull();
+  });
+
   it('shows no sample value: no made-up name, job, money, badge or tab', async () => {
     await draw();
     await screen.findByText('Hello, Meena');

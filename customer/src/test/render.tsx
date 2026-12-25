@@ -37,7 +37,7 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
   api.signOut = jest.fn(async () => undefined);
   api.setLastProfile = jest.fn(async (_profileId: string) => undefined);
   api.ageCheck = jest.fn(async (_dateOfBirth: string) => ({ adult: true }));
-  api.startSignup = jest.fn(async (_kind: ProfileKind) => ({ existingProfileId: null as string | null }));
+  api.startSignup = jest.fn(async (_kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }> => ({ existingProfileId: null }));
   api.sendStepUp = jest.fn(async (_purpose: StepUpPurpose, _resendOf?: string): Promise<OtpSent> => ({ requestId: 'step-1', resendAvailableAt: new Date(Date.now() + 30_000).toISOString(), resendsLeft: 3 }));
   for (const [key, value] of Object.entries(overrides)) {
     (api as unknown as Record<string, unknown>)[key] = jest.isMockFunction(value) ? value : jest.fn(value as (...args: unknown[]) => unknown);

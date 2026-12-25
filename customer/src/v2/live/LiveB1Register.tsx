@@ -17,7 +17,18 @@ import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type Busi
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { useNav } from '../nav';
 import { B, Between, Btn, C, Card, Chip, Col, Grid, Header, Input, Note, NOTE_FG, Row, Screen, Seg, Stepper, Tick, Txt } from '../ui';
-import { AreaPicker, ErrorBody, LoadingBody, ProblemNote, registerProblem, serverKindGroups, serverKindOtherMax, type KindGroup, type RegisterProblem } from './accountParts';
+import {
+  AreaPicker,
+  ErrorBody,
+  LoadingBody,
+  ProblemNote,
+  RegisteredBefore,
+  registerProblem,
+  serverKindGroups,
+  serverKindOtherMax,
+  type KindGroup,
+  type RegisterProblem,
+} from './accountParts';
 import { HOME_SCREEN } from './liveScreens';
 
 /**
@@ -240,7 +251,12 @@ export default function LiveB1Register() {
       <Screen
         testID="b1-register"
         header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
-        footer={<Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />}
+        footer={
+          <>
+            <Btn label="Go on: photos and agreement" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />
+            <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
+          </>
+        }
       >
         <Card variant="focus" tone="good" gap={6}>
           <Txt v="tiny" muted w={600}>
@@ -263,7 +279,7 @@ export default function LiveB1Register() {
         ) : null}
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info}>
-            <B>Still to do:</B> the shop photo, the owner check, the business agreement and your vacancies. Do them from your home screen, under Set up and vacancies. Nothing is paid in this app.
+            <B>Still to do:</B> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in this app.
           </Txt>
         </Note>
         {done.willCall ? (
@@ -417,6 +433,7 @@ export default function LiveB1Register() {
     <Screen testID="b1-register" footer={footer} header={header(TITLES[step] ?? '', `${step + 1} of 5`, Math.round(((step + 1) / 5) * 100), back)}>
       {step === 0 ? (
         <>
+          <RegisteredBefore testID="b1-before" />
           <Input label="Your name" value={draft.contactName} onChangeText={(text) => set('contactName', text)} testID="b1-name" />
           <Txt v="lbl">You are the</Txt>
           <Row wrap gap={8}>

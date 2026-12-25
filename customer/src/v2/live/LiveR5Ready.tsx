@@ -12,7 +12,7 @@ import { HelpNote, NEEDS_CODE_TEXT, PAUSED_TEXT, checksDone, checksLeftHere, par
 
 function checkPill(check: PartnerCheck): { words: string; tone: Tone } {
   if (check.state === 'done') return { words: 'Done', tone: 'green' };
-  if (check.state === 'in_progress') return { words: 'Started', tone: 'amber' };
+  if (check.state === 'in_progress') return { words: 'Not done yet', tone: 'amber' };
   return { words: 'Waiting', tone: 'grey' };
 }
 

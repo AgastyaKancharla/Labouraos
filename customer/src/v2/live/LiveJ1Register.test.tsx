@@ -5,6 +5,9 @@ import { addDays, todayKeyIst } from '@/components/form';
 import { router } from '@/test/expo-router-mock';
 import { account, formOptions, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
+import { mockStepsApi } from '@/verify/mockSteps';
+import { PAGE_PASS_REQUEST_ID, type StepsApi } from '@/verify/stepsApi';
+import { StepsApiProvider } from '@/verify/StepsApiProvider';
 import J1Register from '../screens/J1Register';
 import { V2Provider } from '../store';
 import { ALREADY_WITH_TEAM } from './jobSeekerForm';
@@ -29,10 +32,23 @@ const withSupport = async () => ({
 
 const registered = async () => ({ profile: { ...jsProfile, id: 'p-new', code: 'JS-2001', displayName: 'Meena' }, existing: false });
 
-const draw = (api = fakeApi(), me = account()) =>
+const TOKEN = 'c'.repeat(64);
+/** The person's own link, as the server issues it after the sign-up. */
+const sheetLink = async () => ({ url: `https://app.test/p/register/${TOKEN}` });
+const NEEDED = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms'];
+
+function spied(withoutCode = true): jest.Mocked<StepsApi> {
+  const steps = mockStepsApi(0, undefined, { withoutCode });
+  for (const key of Object.keys(steps) as (keyof StepsApi)[]) jest.spyOn(steps, key);
+  return steps as jest.Mocked<StepsApi>;
+}
+
+const draw = (api = fakeApi(), me = account(), steps: StepsApi = spied()) =>
   renderWithApp(
     <V2Provider>
-      <LiveJ1Register />
+      <StepsApiProvider api={steps}>
+        <LiveJ1Register />
+      </StepsApiProvider>
     </V2Provider>,
     { api, account: me },
   );
@@ -81,6 +97,7 @@ async function fillToPermission() {
 }
 
 async function tickAll() {
+  await waitFor(() => expect(screen.queryByTestId('j1-terms-loading')).toBeNull());
   for (const box of screen.getAllByRole('checkbox')) await fireEvent.press(box);
 }
 
@@ -103,8 +120,9 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
   });
 
   it('the whole sign-up sends exactly the old form\'s request, then shows the real name and Laboura ID', async () => {
-    const api = fakeApi({ registerJobSeeker: registered });
-    await draw(api);
+    const api = fakeApi({ registerJobSeeker: registered, sheetLink });
+    const steps = spied();
+    await draw(api, account(), steps);
     await passAge();
     expect(api.ageCheck).toHaveBeenCalledWith('1995-03-10');
     // Work: the server's list. Years start unanswered.
@@ -138,9 +156,11 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByText('Kannada'));
     await fireEvent.press(screen.getByText('Hindi'));
     await next();
-    // Permission: nothing has been sent, and nothing says consent was saved.
+    // Permission: the server's own terms and ticks. Nothing has been sent yet.
+    expect(await screen.findByText('Job matching: Use my details to find me jobs.')).toBeTruthy();
+    expect(screen.getByText('Offers (if you want): Send me offers (optional).')).toBeTruthy();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
-    expect(screen.queryByText(/consent/i)).toBeNull();
+    expect(steps.submitConsent).not.toHaveBeenCalled();
     expect(screen.queryByText(/partner code/i)).toBeNull();
     await tickAll();
     // After saving, the reloaded account has the new profile.
@@ -173,13 +193,59 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     // "You are in": the name he typed and the code the server gave.
     expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('You are in, Meena Kumari');
     expect(screen.getByTestId('j1-done-code')).toHaveTextContent('JS-2001');
-    expect(screen.getByText(/Finish them from your home screen\./)).toBeTruthy();
+    // His ticks are saved on his own link, once, with the hash of the text he saw.
+    expect(api.sheetLink).toHaveBeenCalledWith('p-new', 'registration');
+    expect(steps.submitConsent).toHaveBeenCalledTimes(1);
+    expect(steps.submitConsent).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, [...NEEDED, 'promotions'], 'mock-hash');
+    expect(screen.getByText(/Your permission is saved\. Your photo and ID check are still to do\. Do them now, or later from your home screen\./)).toBeTruthy();
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Go on: photo and ID check');
     expect(screen.queryByText(/VERIFIED|Verified|LB-/)).toBeNull();
     expect(api.me).toHaveBeenCalled();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
     expect(router.replace).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('j1-home'));
     expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
+    await fireEvent.press(screen.getByTestId('j1-go-on'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/J9Verify');
+  });
+
+  it('a link that wants a code: the sign-up is saved, and the permission is said to be still to do', async () => {
+    const api = fakeApi({ registerJobSeeker: registered, sheetLink });
+    const steps = spied(false);
+    await draw(api, account(), steps);
+    await fillToPermission();
+    await tickAll();
+    await next();
+    expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
+    expect(steps.submitConsent).not.toHaveBeenCalled();
+    expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Finish my sign-up');
+  });
+
+  it('the terms do not load: the three plain ticks, and nothing is called saved', async () => {
+    const api = fakeApi({ registerJobSeeker: registered, sheetLink });
+    const steps = spied();
+    steps.legalDocument.mockRejectedValue(networkError());
+    await draw(api, account(), steps);
+    await fillToPermission();
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3));
+    await tickAll();
+    await next();
+    expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
+    expect(api.sheetLink).not.toHaveBeenCalled();
+    expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
+  });
+
+  it('registered on a call before: the first step offers a call or a call-back, before any typing', async () => {
+    const api = fakeApi({ config: withSupport, requestCallback: async () => ({ id: 'cb-1' }) });
+    await draw(api);
+    await fireEvent.press(await screen.findByTestId('j1-before'));
+    expect(screen.getByTestId('j1-before-card')).toHaveTextContent(/Registered on a call before\?/);
+    expect(await screen.findByTestId('j1-before-card-call')).toHaveTextContent('Call Laboura · +91 80000 00000');
+    await fireEvent.press(screen.getByTestId('j1-before-card-ask'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ profileId: null, topic: 'registration', when: 'now' })));
+    expect(await screen.findByTestId('j1-before-card-ask-done')).toBeTruthy();
+    expect(api.registerJobSeeker).not.toHaveBeenCalled();
   });
 
   it('own work, pay by the day, "Use my location" and the other choices are sent as the server names them', async () => {
@@ -337,11 +403,13 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     const api = fakeApi({ registerJobSeeker: registered });
     await draw(api);
     await fillToPermission();
+    await waitFor(() => expect(screen.queryByTestId('j1-terms-loading')).toBeNull());
     await next();
-    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(3);
+    // Five are needed; "Offers" is his choice.
+    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(5);
     const boxes = screen.getAllByRole('checkbox');
-    await fireEvent.press(boxes[0]);
-    await fireEvent.press(boxes[1]);
+    expect(boxes).toHaveLength(6);
+    for (const box of boxes.slice(0, 4)) await fireEvent.press(box);
     await next();
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(1);
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
@@ -366,7 +434,9 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await tickAll();
     await next();
     expect(await screen.findByTestId('j1-note')).toHaveTextContent(ALREADY_WITH_TEAM);
-    expect(ALREADY_WITH_TEAM).toBe('This number is already with our team. Call Laboura and we will bring your details into the app.');
+    expect(ALREADY_WITH_TEAM).toBe("This number is already with Laboura's team. Talk to them and they will help you go on.");
+    // More than a number to call: a call-back can be asked for here.
+    expect(screen.getByTestId('j1-ask')).toBeTruthy();
     expect(screen.getByTestId('j1-call')).toHaveTextContent('Call Laboura +91 80000 00000');
     expect(screen.queryByText(/Already registered/)).toBeNull();
     expect(screen.queryByTestId('j1-done-name')).toBeNull();

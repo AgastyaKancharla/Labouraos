@@ -473,6 +473,25 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     expect(api.setLastProfile).toHaveBeenCalledWith('p-js');
   });
 
+  it.each([
+    ['s2-role-job', 'job_seeker'],
+    ['s2-role-biz', 'business'],
+    ['s2-role-ref', 'referral_partner'],
+  ] as const)('a number the team already registered (%s) is told right after sign-in, with a call-back, and gets no form', async (card, kind) => {
+    const api = fakeApi({ config: pinConfig, startSignup: async () => ({ existingProfileId: null, withTeam: true }), requestCallback: async () => ({ id: 'cb-1' }) });
+    await draw(api, pinAccount());
+    await fireEvent.press(await screen.findByTestId(card));
+    await waitFor(() => expect(api.startSignup).toHaveBeenCalledWith(kind));
+    expect(await screen.findByTestId('s2-with-team')).toHaveTextContent(/This number is already with Laboura's team/);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('s2-with-team-call')).toHaveTextContent('Call Laboura · +91 80000 00000');
+    await fireEvent.press(screen.getByTestId('s2-with-team-ask'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ profileId: null, topic: 'registration' })));
+    // The other two kinds stay open to them.
+    await fireEvent.press(screen.getByTestId('s2-other-kind'));
+    expect(await screen.findByTestId('s2-role-job')).toBeTruthy();
+  });
+
   it('startSignup failing with no signal stays on the choice and says so; a second tap goes on', async () => {
     let attempts = 0;
     const api = fakeApi({

@@ -696,8 +696,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     startSignup: async (kind) => {
       try {
-        await api.post('/me/signups', { kind: toWireKind(kind), source: 'organic' });
-        return { existingProfileId: null };
+        const r = await api.post<{ withTeam?: boolean } | null>('/me/signups', { kind: toWireKind(kind), source: 'organic' });
+        return { existingProfileId: null, ...(r?.withTeam === true ? { withTeam: true } : {}) };
       } catch (err) {
         if (isApiError(err) && err.code === 'PROFILE_EXISTS') return { existingProfileId: err.field<string>('profileId') ?? null };
         throw err;

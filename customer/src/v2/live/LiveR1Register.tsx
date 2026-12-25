@@ -16,7 +16,18 @@ import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } f
 import { businessTypeChoices } from '@/screens/shared/choices';
 import { useNav } from '../nav';
 import { B, Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, Tile, Txt, type Tone } from '../ui';
-import { AreaPicker, ErrorBody, LoadingBody, ProblemNote, registerProblem, serverKindGroups, serverPartnerRoles, type KindGroup, type RegisterProblem } from './accountParts';
+import {
+  AreaPicker,
+  ErrorBody,
+  LoadingBody,
+  ProblemNote,
+  RegisteredBefore,
+  registerProblem,
+  serverKindGroups,
+  serverPartnerRoles,
+  type KindGroup,
+  type RegisterProblem,
+} from './accountParts';
 import { HOME_SCREEN } from './liveScreens';
 
 /**
@@ -143,7 +154,7 @@ export default function LiveR1Register() {
         </Card>
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            <B>Still to do:</B> the partner terms, your photo, the ID check and your UPI ID. Do the first three from your home screen. No money can be paid until all of them are done.
+            <B>Still to do:</B> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.
           </Txt>
         </Note>
         {done.willCall ? (
@@ -151,7 +162,8 @@ export default function LiveR1Register() {
         ) : (
           <Note tone="info">Want help with the next steps? You can ask for a call from Home.</Note>
         )}
-        <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
+        <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
+        <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
       </Screen>
     );
   }
@@ -275,6 +287,7 @@ export default function LiveR1Register() {
     <Screen testID="r1-register" header={header(TITLES[step] ?? '', `${step + 1} of 4`, Math.round(((step + 1) / 4) * 100), back)}>
       {step === 0 ? (
         <>
+          <RegisteredBefore testID="r1-before" />
           <List>
             <Li left={<Tile tone="blue">1</Tile>} title="You get your own partner code" sub="It links the people you refer to you" />
             <Li left={<Tile tone="blue">2</Tile>} title="They register on Laboura with your code" />

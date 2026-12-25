@@ -152,6 +152,8 @@ describe('connected business sign-up (LiveB1Register)', () => {
 
     await fireEvent.press(screen.getByTestId('b1-home'));
     expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
+    await fireEvent.press(screen.getByTestId('b1-go-on'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/B8Setup');
   });
 
   it('a missing answer sends nothing and says what to add', async () => {

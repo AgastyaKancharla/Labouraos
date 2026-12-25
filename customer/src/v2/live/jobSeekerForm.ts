@@ -196,7 +196,7 @@ export function firstProblem(d: JobSeekerDraft, todayKey: string): StepProblem |
 
 // ------------------------------------------------------------------ what the server refused
 
-export const ALREADY_WITH_TEAM = 'This number is already with our team. Call Laboura and we will bring your details into the app.';
+export const ALREADY_WITH_TEAM = "This number is already with Laboura's team. Talk to them and they will help you go on.";
 export const NOT_SAVED = 'We could not save your details. Please check your answers and try again.';
 export const CANNOT_FINISH_HERE = 'We could not finish your sign-up in the app right now. Nothing was saved. Please ask Laboura for a call.';
 

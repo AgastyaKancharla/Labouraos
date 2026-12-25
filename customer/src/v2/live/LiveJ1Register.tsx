@@ -16,9 +16,13 @@ import { routes } from '@/navigation/routes';
 import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
+import { LegalBox } from '@/verify/LegalBox';
+import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
+import { useStepsApi } from '@/verify/StepsApiProvider';
 import { ALL_WORK } from '../data/lists';
 import { useNav } from '../nav';
 import { B, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import { AskForCall, RegisteredBefore } from './accountParts';
 import {
   MONTHS,
   STARTS,
@@ -54,8 +58,10 @@ import { HOME_SCREEN } from './liveScreens';
  * the age check (the server stores nothing for it).
  *
  * Left out on purpose, because the server's sign-up does not take them: the other places to work, the
- * partner code and the "offers and news" tick. The ticks are the person's go-ahead to send the form;
- * the server records consent only later, so this screen never says it was saved.
+ * partner code. The last step is the real permission: the server's own terms and its own list of ticks. It is
+ * saved right after the record is made, on the person's own link, so nobody ticks the same things twice. When the
+ * terms cannot be loaded, or the server wants a code for that link, the ticks are only the go-ahead to send the
+ * form, and the permission stays to do on the home screen; the screen then says so.
  */
 
 const TITLES = ['How old are you?', 'What work do you do?', 'Your experience', 'Where do you stay?', 'How far can you go?', 'Salary you want', 'When can you work?', 'About you', 'Languages you speak', 'Your permission', 'Welcome'] as const;
@@ -83,7 +89,7 @@ const GENDERS: readonly (readonly [label: string, value: JobSeekerForm['gender']
 /** The English names the server keeps (the old form's list). */
 const LANGUAGES = ['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Urdu', 'Malayalam', 'Marathi', 'Bengali', 'Odia'] as const;
 
-/** What the person agrees to before anything is sent. All are needed. */
+/** What the person agrees to before anything is sent when the server's terms cannot be loaded. All are needed. */
 const PERMISSIONS = [
   'I agree that Laboura may use the details I gave here (name, mobile number, date of birth, gender, work, experience, area, salary, languages) to find me a job.',
   'I agree that Laboura may call me and send me WhatsApp messages about jobs and interviews.',
@@ -147,6 +153,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const support = useSupport();
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
+  const steps = useStepsApi();
+  const terms = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms'], queryFn: () => steps.legalDocument('job_seeker_terms'), staleTime: 10 * 60_000 });
   const today = todayKeyIst();
 
   // A saved draft that already passed the age check starts on the work step, as in the old form.
@@ -158,11 +166,11 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const [q, setQ] = useState('');
   const [qa, setQa] = useState('');
   const [locating, setLocating] = useState(false);
-  const [ticks, setTicks] = useState<boolean[]>(() => PERMISSIONS.map(() => false));
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
   const [note, setNote] = useState<StepNote | null>(null);
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<{ name: string; code: string | null } | null>(null);
+  const [done, setDone] = useState<{ name: string; code: string | null; permission: boolean } | null>(null);
 
   // Someone who already has a job seeker profile has nothing to fill in here: home. (Not after this
   // form was sent: then the "You are in" step is shown first.)
@@ -275,7 +283,27 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   // ---------------------------------------------------------------- step 9: send
 
-  const ready = ticks.every(Boolean);
+  const doc = terms.data && terms.data.consents.length > 0 ? terms.data : null;
+  const permissions: { key: string; text: string; required: boolean }[] = doc
+    ? doc.consents.map((c) => ({ key: c.purpose, text: `${c.title}${c.required ? '' : ' (if you want)'}: ${c.description}`, required: c.required }))
+    : PERMISSIONS.map((text) => ({ key: text, text, required: true }));
+  const ready = !terms.isLoading && permissions.every((p) => !p.required || ticks[p.key] === true);
+
+  /** The ticks, saved on the person's own link. False: nothing was saved, and the home screen asks for it. */
+  const savePermission = async (profileId: string): Promise<boolean> => {
+    if (!doc) return false;
+    try {
+      const token = tokenFromLink((await api.sheetLink(profileId, 'registration')).url);
+      if (!token) return false;
+      const open = await steps.registrationStatus(token, null);
+      if (open.otpRequired || !openWithoutCode(open)) return false;
+      if (open.steps.consent) return true;
+      await steps.submitConsent(token, PAGE_PASS_REQUEST_ID, doc.consents.filter((c) => ticks[c.purpose] === true).map((c) => c.purpose), doc.hash);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const send = async (): Promise<void> => {
     if (sending) return;
     if (!ready) {
@@ -330,7 +358,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       nav.replace(HOME_SCREEN.job_seeker);
       return;
     }
-    setDone({ name: form.fullName, code: result.profile.code });
+    const permission = await savePermission(result.profile.id);
+    setDone({ name: form.fullName, code: result.profile.code, permission });
     setStep(STEP.done);
     setSending(false);
   };
@@ -360,7 +389,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   const footer =
     step === LAST_STEP ? (
-      <Btn label="Go to my home" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+      <>
+        <Btn label={done?.permission ? 'Go on: photo and ID check' : 'Finish my sign-up'} onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />
+        <Btn label="Go to my home" variant="line" onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" />
+      </>
     ) : step === STEP.permission ? (
       <Btn label={sending ? 'Sending…' : 'Enter Laboura'} variant={ready ? 'primary' : 'dis'} disabled={sending || listsLoading || listsFailed} onPress={() => void send()} testID="j1-next" />
     ) : (
@@ -395,6 +427,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {shown.text}
             </Txt>
             {shown.call && supportPhone ? <Btn label={`Call Laboura ${supportPhone}`} d={ic.phone} variant="line" size="sm" onPress={() => openUrl(callUrl(supportPhone))} testID="j1-call" /> : null}
+            {shown.call ? <AskForCall profileId={null} topic="registration" variant="line" note="Was registered by the team on a call before. Wants to use the app." testID="j1-ask" /> : null}
           </Col>
         </Note>
       ) : null}
@@ -422,6 +455,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             </Col>
           </Row>
           <Txt v="tiny" muted>The same date as on your ID card.</Txt>
+          <RegisteredBefore testID="j1-before" />
           {under ? (
             <Note tone="warn">
               <Txt v="note" color={NOTE_FG.warn} testID="j1-under18">
@@ -644,14 +678,18 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.permission && options.data ? (
         <>
+          {doc ? <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" /> : null}
           <Txt v="lbl">
-            Your permission <Txt v="lbl" muted w={400}>· all are needed</Txt>
+            Your permission <Txt v="lbl" muted w={400}>{permissions.every((p) => p.required) ? '· all are needed' : '· needed, unless it says "if you want"'}</Txt>
           </Txt>
-          {PERMISSIONS.map((text, i) => (
-            <Tick key={text} on={ticks[i] === true} warn={ticks[i] !== true && tried} onPress={() => setTicks((cur) => cur.map((on, at) => (at === i ? !on : on)))}>
-              {text}
-            </Tick>
-          ))}
+          {terms.isLoading ? <Txt v="note" testID="j1-terms-loading">Loading…</Txt> : null}
+          {terms.isLoading
+            ? null
+            : permissions.map((p) => (
+                <Tick key={p.key} on={ticks[p.key] === true} warn={p.required && ticks[p.key] !== true && tried} onPress={() => setTicks((cur) => ({ ...cur, [p.key]: cur[p.key] !== true }))}>
+                  {p.text}
+                </Tick>
+              ))}
           <Txt v="tiny" muted>
             {'Nothing is sent until you tap Enter Laboura. You can ask us to delete your details any time, from Me. '}
             <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="j1-privacy">Read the privacy notice</Txt>
@@ -672,11 +710,9 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             </Card>
           ) : null}
           <Note tone="info">
-            {account?.contactMe === true
-              ? 'Your permission, photo and ID check are still to do. Finish them from your home screen, or with Laboura\'s team on a call.'
-              : 'Your permission, photo and ID check are still to do. Finish them from your home screen.'}
+            {`${done.permission ? 'Your permission is saved. Your photo and ID check are' : 'Your permission, photo and ID check are'} still to do. Do them now, or later from your home screen${account?.contactMe === true ? ", or with Laboura's team on a call" : ''}.`}
           </Note>
-          <Txt v="note" center>Jobs and interviews will show in the app soon.</Txt>
+          <Txt v="note" center>When Laboura finds an interview for you, it shows in the app.</Txt>
         </>
       ) : null}
     </Screen>

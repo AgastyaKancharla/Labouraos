@@ -17,6 +17,7 @@ import { fonts } from '@/theme';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
 import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Txt, ic } from '../ui';
+import { WithTeamCard } from './accountParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
 /** Where the person is: what they want, their number, then what the server says to show for that number. */
@@ -234,6 +235,8 @@ export default function LiveS2Login() {
   const [busy, setBusy] = useState(false);
   /** Signed in and on the way to the next screen. */
   const [going, setGoing] = useState(false);
+  /** The server said the team already registered this number: told here, before any form. */
+  const [withTeam, setWithTeam] = useState(false);
   const [help, setHelp] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -258,7 +261,7 @@ export default function LiveS2Login() {
     setGoing(true);
     setError(null);
     try {
-      const { existingProfileId } = await api.startSignup(wanted);
+      const { existingProfileId, withTeam: known } = await api.startSignup(wanted);
       if (existingProfileId) {
         // The account already has this kind of profile: open it, not a second form.
         const fresh = await refreshAccount();
@@ -270,6 +273,11 @@ export default function LiveS2Login() {
         signupIntent.clear();
         setActiveProfileId(existingProfileId);
         nav.replace(HOME_SCREEN[wanted]);
+        return;
+      }
+      if (known) {
+        setGoing(false);
+        setWithTeam(true);
         return;
       }
       nav.replace(REGISTER_SCREEN[wanted]);
@@ -406,6 +414,7 @@ export default function LiveS2Login() {
 
   const changeNumber = () => {
     setStep('number');
+    setWithTeam(false);
     clearPin();
     setHelp(false);
     setLock('');
@@ -437,7 +446,9 @@ export default function LiveS2Login() {
       : mine
         ? mine.profiles.length > 0
           ? 'home'
-          : 'pick'
+          : withTeam
+            ? 'team'
+            : 'pick'
         : config.isError && !config.data
           ? 'offline'
           : mode === null
@@ -463,7 +474,7 @@ export default function LiveS2Login() {
   );
 
   if (view !== 'form') {
-    const title = view === 'home' ? 'You are signed in' : view === 'pick' ? TITLES.kind : view === 'loading' ? 'Laboura' : 'Log in';
+    const title = view === 'home' ? 'You are signed in' : view === 'pick' ? TITLES.kind : view === 'team' ? 'Talk to Laboura' : view === 'loading' ? 'Laboura' : 'Log in';
     return (
       <Screen testID="live-s2-login" header={<Header back onBack={() => nav.back()} title={title} />}>
         {view === 'loading' ? <Loading /> : null}
@@ -491,6 +502,18 @@ export default function LiveS2Login() {
             <Txt muted>{mine.phoneLast4 ? `Tap one. You are signed in with the number ending ${mine.phoneLast4}.` : 'Tap one.'}</Txt>
             {problem}
             <KindCards onPick={pick} />
+            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
+              Not you? Sign out
+            </Txt>
+          </>
+        ) : null}
+
+        {view === 'team' ? (
+          <>
+            <WithTeamCard known testID="s2-with-team" />
+            <Txt v="link" center onPress={() => setWithTeam(false)} testID="s2-other-kind" style={styles.link}>
+              I came for something else
+            </Txt>
             <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
               Not you? Sign out
             </Txt>
