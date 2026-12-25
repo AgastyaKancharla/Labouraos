@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -12,7 +11,6 @@ import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
-import { routes } from '@/navigation/routes';
 import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type BusinessDraft, type StaffRow } from '@/screens/RegisterBusiness/form';
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { useNav } from '../nav';
@@ -183,13 +181,14 @@ interface Done {
   profile: ProfileSummary;
   /** The account has the "Laboura may call me" tick, so the team's call task is really made. */
   willCall: boolean;
+  /** The server lets only the owner take the photos and sign. */
+  owner: boolean;
   /** Staff rows went with the details. */
   staffSent: number;
 }
 
 export default function LiveB1Register() {
   const nav = useNav();
-  const router = useRouter();
   const api = useCustomerApi();
   const { t } = useI18n();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
@@ -230,12 +229,12 @@ export default function LiveB1Register() {
       await refreshAccount().catch(() => null);
       setActiveProfileId(result.profile.id);
       await clearDraft('business');
-      return { result, willCall, staffSent: rows.length };
+      return { result, willCall, staffSent: rows.length, owner: draft.contactRole === 'owner' };
     },
-    onSuccess: ({ result, willCall, staffSent }) => {
+    onSuccess: ({ result, willCall, staffSent, owner }) => {
       setDraft(startDraft());
       if (result.existing) nav.replace(HOME_SCREEN.business);
-      else setDone({ profile: result.profile, willCall, staffSent });
+      else setDone({ profile: result.profile, willCall, staffSent, owner });
     },
     onError: (err) => setProblem(registerProblem(t, err)),
   });
@@ -254,7 +253,7 @@ export default function LiveB1Register() {
         footer={
           <>
             <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
-            <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />
+            {done.owner ? <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" /> : <Btn label="See what is still to do" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />}
           </>
         }
       >
@@ -279,7 +278,7 @@ export default function LiveB1Register() {
         ) : null}
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info}>
-            <B>Still to do:</B> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in this app.
+            <B>Still to do:</B> {done.owner ? 'the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies.' : 'the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies.'}
           </Txt>
         </Note>
         {done.willCall ? (
@@ -400,10 +399,6 @@ export default function LiveB1Register() {
     if (step === 0) nav.back();
     else setStep(step - 1);
     setProblem(null);
-  };
-  const skipStaff = () => {
-    setDraft((d) => ({ ...d, staffNeeded: [] }));
-    setStep(4);
   };
   const submit = () => {
     if (send.isPending) return;
@@ -552,7 +547,8 @@ export default function LiveB1Register() {
               onRemove={() => removeRow(row)}
             />
           ))}
-          <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={skipStaff} testID="b1-skip" />
+          {/* Only while nothing is filled in: a tap here must never throw away what was typed. */}
+          {rows.length === 0 ? <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" /> : null}
         </>
       ) : null}
 
@@ -574,7 +570,7 @@ export default function LiveB1Register() {
           })}
           <Txt v="tiny" muted>
             This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. That is a later step, so nothing is signed on this page.{' '}
-            <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="b1-privacy">
+            <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="b1-privacy">
               Read the privacy notice
             </Txt>
           </Txt>

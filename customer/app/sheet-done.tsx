@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Redirect } from 'expo-router';
 import { routes } from '@/navigation/routes';
 import { closeSecureSheet } from '@/sheet/openSheet';
+import { isV2Connected } from '@/v2/connected';
 
 /**
  * laboura://sheet-done — a link page sends the person back here when its
@@ -12,5 +13,6 @@ export default function SheetDone() {
   useEffect(() => {
     void closeSecureSheet();
   }, []);
-  return <Redirect href={routes.home} />;
+  // The remade app's start opens the person's own home.
+  return <Redirect href={isV2Connected() ? routes.start : routes.home} />;
 }

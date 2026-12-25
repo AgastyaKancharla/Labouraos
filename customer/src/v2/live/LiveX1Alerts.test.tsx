@@ -147,17 +147,24 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(await screen.findByTestId('x1-item-m-1')).toBeTruthy();
   });
 
-  it('the notification switches are the server\'s own, saved with the same call as the present Settings', async () => {
+  it('chooses only the optional alerts, inside the app: nothing about quiet hours or messages outside it', async () => {
     const api = fakePushApi({ settings: jest.fn(async () => settings({ serviceLocked: true, quietStart: '22:00', quietEnd: '08:00', dailyCap: 4 })) });
     await draw(api);
-    expect(await screen.findByTestId('x1-quiet')).toHaveTextContent('Alerts between 10:00 PM and 8:00 AM wait until 8:00 AM. At most 4 a day.');
-    // Locked by the server: no switch to turn it off.
+    expect(await screen.findByTestId('x1-settings')).toHaveTextContent(/Which alerts you get.*Alerts show here, inside the app/);
+    expect(screen.queryByText(/wait until|a day|notification/i)).toBeNull();
+    // Interviews, payments and the status are always kept in the inbox by the server: no switch for them.
     expect(screen.queryByLabelText('Service updates')).toBeNull();
     expect(screen.getByText('Always on')).toBeTruthy();
     expect(screen.getByLabelText('Job updates')).toBeTruthy();
     await fireEvent(screen.getByLabelText('Offers and promotions'), 'valueChange', true);
     await waitFor(() => expect(api.updateSettings).toHaveBeenCalledWith({ promotions: true }));
     expect(api.updateSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('a business has no switch for job updates: they are only for job seekers', async () => {
+    await draw(fakePushApi(), account({ profiles: [bizProfile] }));
+    expect(await screen.findByLabelText('Offers and promotions')).toBeTruthy();
+    expect(screen.queryByLabelText('Job updates')).toBeNull();
   });
 
   it('a message opens its own remade screen only when that screen is connected', () => {
@@ -175,6 +182,12 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(alertScreen('interest_both', 'business')).toBe('B3People');
     expect(alertScreen('interview_reminder_soon', 'business', jobs)).toBe('B2Home');
     expect(alertScreen('payout_paid', 'referral_partner', jobs)).toBe('R2Home');
+    expect(alertScreen('payout_paid', 'referral_partner')).toBe('R4Payouts');
+    expect(alertScreen('referral_joined', 'referral_partner')).toBe('R4Payouts');
+    expect(alertScreen('candidates_shared', 'business')).toBe('B5Hiring');
+    expect(alertScreen('interview_reminder_soon', 'business')).toBe('B5Hiring');
+    expect(alertScreen('joining_confirmed', 'business')).toBe('B6Staff');
+    expect(alertScreen('visit_booked', 'business')).toBe('B2Home');
   });
 
   it('writes the time in 12-hour India time, and nothing for a time it cannot read', () => {

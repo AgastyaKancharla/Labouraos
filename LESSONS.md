@@ -712,3 +712,8 @@ Format:
 **Symptom:** The connected job page (`/v2/J4Job`) stayed on "Loading…" for a job that is on page 3 or later of the suitable jobs. Only the test `LiveJ4Job` showed it.
 **Cause:** `useKeepLooking` asked for the next page from an effect that ran when `isFetching` changed. When a page came back in the same moment, React never drew the "fetching" state, so nothing the effect watches had changed and it did not run again.
 **Fix:** `customer/src/v2/live/interestParts.tsx`: the effect also watches how many pages are loaded, so each new page leads to the next ask. The people list (`B4Candidate`) uses the same helper.
+
+## Customer app: opening a receipt in the remade app would ask for phone notifications (25 Dec 2026)
+**Symptom:** Found while walking the connected screens: the receipt is the one old-app screen the remade app opens, and the old Privacy, Messages, Settings and Home could also be reached from it (a link page's "back to the app" went to the old Home).
+**Cause:** Every old screen sits under `customer/app/(app)/_layout.tsx`, which also draws `PushBridge` (it explains and asks for notification permission). The remade app has no phone notifications.
+**Fix:** In the connected build that layout opens only `/receipt`, with no `PushBridge`; every other old address goes to the start, and so does `app/sheet-done.tsx`. `customer/src/v2/live/oldScreens.test.tsx` covers it.

@@ -251,6 +251,8 @@ export interface JobSeekerForm {
   /** English names, as the agent form stores them: "Kannada", "Hindi"… */
   languagesSpoken: string[];
   heardFrom: HeardFrom;
+  /** The partner's code, when a partner sent the person ("RF-…"). The server checks it. */
+  referralCode?: string;
 }
 
 export type BusinessContactRole = 'owner' | 'manager' | 'hr' | 'supervisor';
@@ -640,6 +642,8 @@ export interface DeletionInfo {
   guaranteeRunning: boolean;
   kept: KeptItem[];
   openRequest: boolean;
+  /** The open request can still be taken back (the team has not started on it). */
+  canTakeBack?: boolean;
 }
 
 export interface DeletionResult {

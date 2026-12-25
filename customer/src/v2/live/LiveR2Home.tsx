@@ -4,7 +4,7 @@ import { queryKeys } from '@/api/queryClient';
 import { rupees } from '@/lib/money';
 import { useNav } from '../nav';
 import { Btn, Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic } from '../ui';
-import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
 import { checksDone, rewardOf } from './partnerParts';
 
 /**
@@ -48,6 +48,8 @@ export default function LiveR2Home() {
       {!failed && !data ? <LoadingBody /> : null}
       {!failed && data ? (
         <>
+          <DeletionCard />
+          <TermsChangedCard kind="referral_partner" needed={data.legal?.needsReconsent === true} />
           {data.paused ? (
             <Card variant="focus" tone="due" gap={8} testID="r2-paused">
               <Pill tone="amber">Paused</Pill>

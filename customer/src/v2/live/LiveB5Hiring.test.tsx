@@ -69,7 +69,7 @@ describe('connected Hiring (LiveB5Hiring)', () => {
   it('a result that is due cannot be given here: it says so and offers a real call', async () => {
     const api = fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved([interview({ state: 'result_due' })]), requestCallback: async () => ({ id: 'cb-1' }) });
     await show(api);
-    expect(await screen.findByTestId('b5-result-soon')).toHaveTextContent(/needs a code, so it is not in this version of the app yet/);
+    expect(await screen.findByTestId('b5-result-call')).toHaveTextContent('Tell Laboura how the interview went. Ask for a call, and our team will note your answer.');
     await fireEvent.press(screen.getByTestId('b5-call'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-biz', topic: 'interview', when: 'now', from: null, to: null, note: null }));
   });

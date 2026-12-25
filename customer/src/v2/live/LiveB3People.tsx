@@ -7,7 +7,7 @@ import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, Screen, Tabs, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { payLine } from './bizParts';
-import { ComingSoon, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, useSuitablePeople, yearsWords } from './interestParts';
+import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, useSuitablePeople, yearsWords } from './interestParts';
 
 /**
  * "People for your vacancy", connected (the remade B3People on Laboura's real server): the people who
@@ -121,7 +121,7 @@ export default function LiveB3People() {
           <Btn label="Try again" variant="line" onPress={again} testID="b3-retry" />
         </>
       ) : off ? (
-        <ComingSoon side="business" testID="b3-soon" />
+        <TeamLooks side="business" testID="b3-soon" />
       ) : !ready ? (
         <LoadingBody />
       ) : picking ? (

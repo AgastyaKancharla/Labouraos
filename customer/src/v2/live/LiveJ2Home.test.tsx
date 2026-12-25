@@ -38,6 +38,8 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(screen.queryByText('Where your sign-up stands')).toBeNull();
     expect(screen.queryByText(/call back/i)).toBeNull();
     expect(screen.queryByTestId('j2-news')).toBeNull();
+    expect(screen.queryByTestId('terms-changed')).toBeNull();
+    expect(screen.queryByTestId('deletion-asked')).toBeNull();
   });
 
   it('shows no sample value: no made-up name, job, money or badge', async () => {
@@ -95,8 +97,31 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
   it('jobs switched off: says there are none to look through yet, and asks the server for none', async () => {
     const api = fakeApi({ home: async () => meenaHome() });
     await draw(api);
-    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/No jobs to look through yet.*the offer shows under Interviews/);
+    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/No jobs to look through yet.*starts looking for jobs that suit you when your sign-up steps below are done/);
     expect(api.suitableJobs).not.toHaveBeenCalled();
+  });
+
+  it('jobs switched off and every step done: the team is really looking, and the page says where the offer shows', async () => {
+    await draw(fakeApi({ home: async () => runningJsHome() }));
+    expect(await screen.findByTestId('j2-jobs-off')).toHaveTextContent(/team looks for jobs that suit you.*the offer shows under Interviews/);
+  });
+
+  it('a paused profile is told so, and nothing says that jobs are being looked for', async () => {
+    const base = runningJsHome();
+    await draw(fakeApi({ home: async () => runningJsHome({ guarantee: { ...base.guarantee, status: 'deactivated', hits: 3 } }) }));
+    expect(await screen.findByTestId('j2-news')).toHaveTextContent(/Your profile is paused.*after 3 warnings.*Talk to Laboura/);
+    expect(screen.queryByText('Jobs for you')).toBeNull();
+    expect(screen.queryByText(/looks for jobs/)).toBeNull();
+  });
+
+  it('changed terms and an open deletion request come first, each with its way on', async () => {
+    const legal = { documentKey: 'job_seeker_terms' as const, currentVersion: '1.5', acceptedVersion: '1.4', needsReconsent: true };
+    await draw(fakeApi({ home: async () => ({ ...meenaHome(), legal }) }), account({ profiles: [meena], status: 'deletion_requested' }));
+    await fireEvent.press(await screen.findByTestId('terms-changed-read'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify?for=job_seeker');
+    expect(screen.getByTestId('deletion-asked')).toHaveTextContent(/You asked us to delete your account/);
+    await fireEvent.press(screen.getByTestId('deletion-asked-open'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
   });
 
   it('jobs switched on: the first three, and the way to all of them', async () => {

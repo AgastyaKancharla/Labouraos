@@ -14,7 +14,7 @@ jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 const general: BusinessShift = { id: 'sh-1', name: 'General', startTime: '09:00', endTime: '18:00', label: 'General 09:00–18:00', category: 'day' };
 const base = {
-  config: async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const }),
+  config: async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const, jobsAndPeople: true }),
   home: async () => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } }),
   shifts: async () => [general],
   vacancyView: async () => vacancyView(),
@@ -56,6 +56,12 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B3People?vacancyId=v-1');
     await open.unmount();
     await show(fakeApi({ ...base, vacancyView: async () => vacancyView({ status: 'closed', canEdit: false, canClose: false }) }));
+    await screen.findByTestId('q6-details');
+    expect(screen.queryByTestId('q6-people')).toBeNull();
+  });
+
+  it('while there is no list of people in the app, no button leads to an empty page', async () => {
+    await show(fakeApi({ ...base, config: async () => ({ ...(await base.config()), jobsAndPeople: false }) }));
     await screen.findByTestId('q6-details');
     expect(screen.queryByTestId('q6-people')).toBeNull();
   });

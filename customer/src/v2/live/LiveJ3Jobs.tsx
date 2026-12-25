@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n';
 import { useNav } from '../nav';
 import { Between, Btn, Card, Header, Note, Row, Screen, Tabs, Tag, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
-import { ComingSoon, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobPay, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobPay, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -68,7 +68,7 @@ export default function LiveJ3Jobs() {
         </>
       ) : null}
 
-      {off && me.error === null ? <ComingSoon side="job_seeker" testID="j3-soon" /> : null}
+      {off && me.error === null ? <TeamLooks side="job_seeker" testID="j3-soon" /> : null}
 
       {!off && failed === null && first !== null ? (
         first.waiting !== null ? (

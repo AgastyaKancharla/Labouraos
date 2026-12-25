@@ -1,8 +1,9 @@
 import { Linking } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
+import { PIN_PROOF, type LegalDocumentView, type ProfileSummary } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
+import { account, bizProfile, jsHome, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { mockStepsApi } from '@/verify/mockSteps';
 import { PAGE_PASS_REQUEST_ID, type StepsApi } from '@/verify/stepsApi';
@@ -20,10 +21,10 @@ function spied(withoutCode = true): jest.Mocked<StepsApi> {
   return steps as jest.Mocked<StepsApi>;
 }
 
-async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` })) {
+async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` }), more: Parameters<typeof fakeApi>[0] = {}, own: Partial<ProfileSummary> = {}) {
   searchParams.current = kind === 'job_seeker' ? {} : { for: kind };
-  const profile = kind === 'job_seeker' ? jsProfile : kind === 'business' ? bizProfile : refProfile;
-  const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }) });
+  const profile = { ...(kind === 'job_seeker' ? jsProfile : kind === 'business' ? bizProfile : refProfile), ...own };
+  const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }), ...more });
   await renderWithApp(
     <V2Provider>
       <StepsApiProvider api={steps}>
@@ -95,6 +96,29 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/Coming soon/);
     await fireEvent.press(screen.getByTestId('reg-resume-continue'));
     expect(await screen.findByTestId('reg-id')).toBeTruthy();
+  });
+
+  it('new terms are read and accepted here with the PIN, then the steps go on', async () => {
+    const legal = { documentKey: 'job_seeker_terms' as const, currentVersion: '1.5', acceptedVersion: '1.4', needsReconsent: true };
+    const home = jest.fn().mockResolvedValueOnce({ ...jsHome(), legal }).mockResolvedValue({ ...jsHome(), legal: { ...legal, acceptedVersion: '1.5', needsReconsent: false } });
+    const doc: LegalDocumentView = { version: '1.5', title: 'Terms', summary: ['One new line.'], bodyHtml: '<p>Full.</p>', hash: 'h-15', consents: [{ purpose: 'job_matching', required: true, title: 'Job matching', description: 'Use my details.' }] };
+    const pin = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, signInMode: 'pin' as const });
+    const api = await draw('job_seeker', spied(), undefined, { home, config: pin, legalDocument: async () => doc, acceptTerms: async () => ({ version: '1.5' }) });
+    expect(await screen.findByText(/One new line/)).toBeTruthy();
+    expect(screen.queryByTestId('reg-consent')).toBeNull();
+    await fireEvent.press(screen.getByTestId('terms-tick-job_matching'));
+    await fireEvent.changeText(await screen.findByTestId('terms-otp-pin'), '4821');
+    await fireEvent.press(screen.getByTestId('terms-otp-pin-confirm'));
+    await waitFor(() => expect(api.acceptTerms).toHaveBeenCalledWith('p-js', { purposes: ['job_matching'], language: 'en', otp: { requestId: PIN_PROOF, code: '4821' }, textHash: 'h-15' }));
+    expect(await screen.findByTestId('reg-consent')).toBeTruthy();
+  });
+
+  it('business: someone who is not the owner is not sent into steps that end in a refusal', async () => {
+    const api = await draw('business', spied(), undefined, {}, { businessRole: 'manager' });
+    expect(await screen.findByTestId('j9-owner')).toHaveTextContent(/Only the owner of the business can take the photos and sign/);
+    expect(api.sheetLink).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('j9-owner-call'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p-biz', topic: 'registration' })));
   });
 
   it('when the server still asks for a code, the code step shows and nothing opens without it', async () => {

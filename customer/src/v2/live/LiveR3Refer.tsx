@@ -29,9 +29,9 @@ import { HelpNote, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerPar
 type Translate = Parameters<typeof errorText>[0];
 type LeadBody = Parameters<CustomerApi['sendReferralLead']>[1];
 
-export const LEADS_OFF_TEXT = "Sending a person's number to Laboura from this app is not switched on yet. Share your code or link instead.";
+export const LEADS_OFF_TEXT = "Laboura is not taking numbers from partners right now. Share your code or link instead.";
 export const LEADS_UNFINISHED_TEXT = "You can send a person's number after your four partner checks are done.";
-const LEADS_WHERE_TEXT = "Do your terms, photo and ID check under Before you can be paid. Your payout details need a 6-digit code that this app cannot send yet, so Laboura's team will help you with them.";
+const LEADS_WHERE_TEXT = "Do your terms, photo and ID check under Before you can be paid. For your payout details, ask Laboura's team for a call.";
 const OWN_NUMBER_TEXT = 'This is your own number. Type the number of the person you are referring.';
 const PHONE_TEXT = 'Type their 10-digit mobile number.';
 const NAME_TEXT = "Type their name: 2 to 80 letters, with no phone or ID number in it. A person's name has no numbers.";
@@ -338,16 +338,9 @@ export default function LiveR3Refer() {
         <>
           {home.paused ? <HelpNote tone="warn" text={PAUSED_TEXT} testID="r3-paused" /> : <ShareCard home={home} />}
 
-          <Sec title="Or send us their number" />
+          {config.data && !leadsOn ? null : <Sec title="Or send us their number" />}
           {config.isError ? <ErrorBody error={config.error} onRetry={() => void config.refetch()} /> : null}
           {!config.isError && !config.data ? <LoadingBody /> : null}
-          {config.data && !leadsOn ? (
-            <Note tone="info">
-              <Txt v="note" color={NOTE_FG.info} testID="r3-leads-off">
-                {LEADS_OFF_TEXT}
-              </Txt>
-            </Note>
-          ) : null}
           {leadsOn && leads.isError ? <ErrorBody error={leads.error} onRetry={() => void leads.refetch()} /> : null}
           {leadsOn && !leads.isError && !leads.data ? <LoadingBody /> : null}
           {leadsOn && leads.data ? (

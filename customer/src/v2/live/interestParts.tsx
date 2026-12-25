@@ -242,7 +242,7 @@ export function interestProblem(t: T, err: unknown, side: Side): string {
     default:
       if (err.status === 404 && err.code !== 'FEATURE_OFF') return gone;
   }
-  if (isFeatureOff(err)) return 'This part of the app is not open yet. Your answer was not saved.';
+  if (isFeatureOff(err)) return 'Your answer was not saved. Talk to Laboura in Help and tell them what you want.';
   if (err.status === 409) return 'This cannot be done right now. Talk to Laboura in Help.';
   return plainError(t, err);
 }
@@ -376,16 +376,16 @@ export function ProblemLine({ text, testID }: { text: string; testID: string }) 
 
 // ------------------------------------------------------------------ nothing to list: why, and what to do
 
-/** The feature is not switched on: said plainly, with what works today. */
-export function ComingSoon({ side, testID }: { side: Side; testID: string }) {
+/** No list to look through (the feature is off): an honest empty state, with who does the looking and where the answers show. */
+export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
   const nav = useNav();
   const seeker = side === 'job_seeker';
   return (
     <>
       <Card variant="focus" gap={6} testID={testID}>
-        <Txt v="h2">{seeker ? 'Looking through jobs in the app is coming soon' : 'Looking through people in the app is coming soon'}</Txt>
+        <Txt v="h2">{seeker ? 'No jobs to look through yet' : 'No people to look through yet'}</Txt>
         <Txt v="small" muted>
-          {seeker ? "Laboura's team finds jobs that suit you and sends you interview offers." : "Laboura's team finds people who suit your vacancies and fixes the interviews with you."}
+          {seeker ? "Laboura's team looks for jobs that suit you. When a business wants to meet you, the offer shows under Interviews." : "Laboura's team finds people who suit your vacancies. The people they show you, and your interviews, are under Hiring."}
         </Txt>
       </Card>
       <List>

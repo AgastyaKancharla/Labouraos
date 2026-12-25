@@ -1,7 +1,9 @@
 import { Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { LANGUAGE_STORAGE_KEY, LANGUAGES, useI18n } from '@/i18n';
+import { ApiError } from '@/api/errors';
 import { router, searchParams } from '@/test/expo-router-mock';
+import { account } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import S1Welcome from '../screens/S1Welcome';
 import { V2Provider } from '../store';
@@ -95,6 +97,27 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
     expect(router.push).toHaveBeenLastCalledWith('/v2/S2Login?mode=Returning%20user');
     await fireEvent.press(screen.getByTestId('s1-privacy'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X4Privacy');
+  });
+
+  it('promises looking around only while the lists are switched on', async () => {
+    searchParams.current = { step: 'welcome' };
+    const off = await draw(fakeApi({ config: withSupport }));
+    expect(await screen.findByText('Free to join')).toBeTruthy();
+    expect(screen.queryByText('Free to join and look around')).toBeNull();
+    await off.unmount();
+    await draw(fakeApi({ config: async () => ({ ...(await withSupport()), jobsAndPeople: true }) }));
+    expect(await screen.findByText('Free to join and look around')).toBeTruthy();
+  });
+
+  it('someone who was signed out is told why, and starts at Log in', async () => {
+    const expired = new ApiError({ status: 401, messages: ['Session expired'] });
+    await renderWithApp(
+      <V2Provider>
+        <LiveS1Welcome />
+      </V2Provider>,
+      { api: fakeApi({ me: jest.fn().mockRejectedValue(expired) }), account: account() },
+    );
+    expect(await screen.findByTestId('s1-signed-out')).toHaveTextContent('You were signed out. Log in again with your number and PIN.');
   });
 
   it('the help number is the server’s own, never one written in the app', async () => {

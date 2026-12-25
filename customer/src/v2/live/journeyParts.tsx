@@ -307,7 +307,7 @@ export function useOfferAnswer(profileId: string, interviewId: string | null, op
 export function replyError(t: T, err: unknown): string {
   if (isApiError(err) && !err.isNetworkError) {
     if (err.code === 'NOT_ALLOWED') return 'This offer is no longer waiting for an answer.';
-    if (err.code === 'RECONSENT_REQUIRED') return 'Laboura\'s terms have changed, and you need to accept them before you can answer. That step is not in this app yet. Talk to Laboura from Help.';
+    if (err.code === 'RECONSENT_REQUIRED') return "Laboura's terms have changed. Open Home, tap Read the new terms and say yes, then answer again.";
     if (err.code === 'UNDER_REVIEW') return 'Our team is checking your details. We will call you.';
   }
   return plainError(t, err);

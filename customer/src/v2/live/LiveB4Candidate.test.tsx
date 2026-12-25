@@ -90,7 +90,7 @@ describe('one connected person (LiveB4Candidate)', () => {
     ['NO_LONGER_SUITABLE', 409, /does not suit this vacancy any more, or has another job/],
     ['VACANCY_NOT_FOUND', 404, /We could not find this vacancy in your business/],
     ['NOT_ALLOWED', 403, /Your account cannot do this/],
-    ['FEATURE_OFF', 404, /not open yet. Your answer was not saved/],
+    ['FEATURE_OFF', 404, /^Your answer was not saved. Talk to Laboura in Help/],
     ['ALREADY_BOTH', 409, /You both said yes already/],
   ])('a refusal %s is said in plain words', async (code, status, words) => {
     await show(fakeApi({ config: configWith(true), suitablePeople: async () => peoplePage(), sayInterestedInPerson: jest.fn().mockRejectedValue(refused(status, { code })) }));

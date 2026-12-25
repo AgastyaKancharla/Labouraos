@@ -169,7 +169,7 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     await fireEvent.press(screen.getByTestId('b7-account-help'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByTestId('b7-account-privacy'));
-    expect(router.push).toHaveBeenLastCalledWith('/privacy');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X4Privacy');
     await fireEvent.press(screen.getByTestId('b7-account-delete'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
     // The old Help, Messages and Delete screens are not opened from here any more.

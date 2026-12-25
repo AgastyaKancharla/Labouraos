@@ -7,12 +7,13 @@ import { legalMinimumOf, type BusinessHome, type OtpProof, type VacancyDraft, ty
 import { v3bQueryKeys } from '@/api/v3b';
 import { formatDateKey, todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { clearDraft, useDraft } from '@/lib/drafts';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { experienceYears } from '@/screens/shared/choices';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
-import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { FirstHireNote, PinConfirm, VACANCY_WORDS, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, peopleWord, shownStatus, type VacancyFields } from './bizParts';
 import { businessStatus } from './LiveB2Home';
 
@@ -29,6 +30,14 @@ import { businessStatus } from './LiveB2Home';
  */
 
 type View = 'steps' | 'form' | 'confirm';
+
+/** What the vacancy form keeps on the phone until it is saved. */
+interface TypedVacancy {
+  trade: string;
+  fields: VacancyFields;
+}
+
+const emptyTyped = (): TypedVacancy => ({ trade: '', fields: emptyFields() });
 
 /** The draft that waits for its confirmation. */
 interface Pending {
@@ -76,9 +85,11 @@ export default function LiveB8Setup() {
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
   const [view, setView] = useState<View>(p.add === '1' ? 'form' : 'steps');
-  const [trade, setTrade] = useState('');
+  // Kept on this phone while it is being typed, so going to Help or answering a call loses nothing.
+  const [typed, setTyped, draftReady] = useDraft<TypedVacancy>('vacancy_v2', emptyTyped());
+  const { trade, fields } = typed;
+  const setTrade = (name: string) => setTyped((x) => ({ ...x, trade: name }));
   const [tradeQ, setTradeQ] = useState('');
-  const [fields, setFields] = useState<VacancyFields>(emptyFields);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -156,9 +167,9 @@ export default function LiveB8Setup() {
       setTickFor(made.belowLegalMinimum && !knows ? (made.legalMinimumPaise ?? 0) : null);
       setProved(false);
       setConfirmed(null);
-      setTrade('');
+      setTyped(emptyTyped());
       setTradeQ('');
-      setFields(emptyFields());
+      void clearDraft('vacancy_v2').catch(() => undefined);
       setTried(false);
       setView('confirm');
       await client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
@@ -254,7 +265,7 @@ export default function LiveB8Setup() {
     const tradeQq = tradeQ.trim().toLowerCase();
     const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq)) : trades).slice(0, 30);
     const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? `Usual pay for this work: ${rupees(picked.salaryMinPaise)} to ${rupees(picked.salaryMaxPaise)} a month.` : null;
-    const ready = !!profileId && !!options.data;
+    const ready = !!profileId && !!options.data && draftReady;
     return (
       <Screen
         testID="b8-setup"
@@ -299,7 +310,7 @@ export default function LiveB8Setup() {
                 ) : null}
               </>
             )}
-            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => ({ ...f, ...patch }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} today={today} testID="b8" />
+            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} today={today} testID="b8" />
             <Txt v="tiny" muted>
               The pay is offered by you, the employer. Laboura only introduces people. After you save, you confirm the vacancy with your PIN.
             </Txt>
@@ -332,6 +343,7 @@ export default function LiveB8Setup() {
   const posted = (hiring.data?.vacancies ?? []).map((v) => ({ ...v, status: shownStatus(v.status, biz) }));
   const visit = biz ? visitWords(biz.tracker) : null;
   const canAdd = !!biz && !biz.suspension;
+  const owner = mine.profile !== null && isBusinessOwner(mine.profile);
 
   return (
     <Screen
@@ -366,22 +378,25 @@ export default function LiveB8Setup() {
           </Card>
           <List>
             <Li title="Your photos and the business agreement" right={<Pill tone={AGREEMENT_WORDS[biz.tracker.agreement].tone}>{AGREEMENT_WORDS[biz.tracker.agreement].pill}</Pill>} testID="b8-step-agreement" />
-            <Li title="Laboura's visit to your shop" sub={visit.sub} right={<Pill tone={visit.tone}>{visit.pill}</Pill>} testID="b8-step-visit" />
+            {/* A business approved without a visit has none to wait for. */}
+            {approved && biz.tracker.visit === 'not_booked' ? null : <Li title="Laboura's visit to your shop" sub={visit.sub} right={<Pill tone={visit.tone}>{visit.pill}</Pill>} testID="b8-step-visit" />}
             <Li title="Laboura's approval" last right={<Pill tone={APPROVAL_WORDS[biz.tracker.approval].tone}>{APPROVAL_WORDS[biz.tracker.approval].pill}</Pill>} testID="b8-step-approval" />
           </List>
           {approved ? null : (
             <>
-              {biz.tracker.agreement === 'signed' ? null : (
+              {biz.tracker.agreement === 'signed' ? null : !owner ? (
+                <OwnerMustSign profileId={profileId} testID="b8-owner" />
+              ) : (
                 <>
                   <Btn label="Take my photos and sign" variant="line" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="b8-sign" />
                   <Note tone="info">
                     <Txt v="note" color={NOTE_FG.info} testID="b8-sign-note">
-                      You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid in this app. Want help? Ask for a call.
+                      You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid here. Want help? Ask for a call.
                     </Txt>
                   </Note>
                 </>
               )}
-              <AskForCall profileId={profileId} topic="registration" testID="b8-call" />
+              {biz.tracker.agreement !== 'signed' && !owner ? null : <AskForCall profileId={profileId} topic="registration" testID="b8-call" />}
             </>
           )}
           {biz.suspension ? (

@@ -101,7 +101,8 @@ export function rewardWords(status: 'due' | 'approved' | 'paid', paidAt: string 
 
 export const PAUSED_TEXT = 'Your partner account is paused. New referrals are not taken for now. Money you already earned is still paid.';
 
-export const NEEDS_CODE_TEXT = "Your payout details need a 6-digit code that this app cannot send yet. Laboura's team will help you with them.";
+/** Payout details are never typed in the app (they need a code to the number): the way on is a call with the team. */
+export const PAYOUT_CALL_TEXT = "To add or change your payout details, ask Laboura's team for a call.";
 
 /** The partner terms, the photo and the ID check can be done in the app; true while one of them is left. */
 export function checksLeftHere(home: ReferralHome): boolean {

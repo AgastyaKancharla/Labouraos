@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '@/auth/AuthProvider';
 import { LANGUAGES, useI18n, type Language } from '@/i18n';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
@@ -8,7 +9,8 @@ import { FitScroll } from '../fit';
 import { HowItWorks } from '../HowItWorks';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
+import { B, Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, Swoosh, Tile, Txt, ic } from '../ui';
+import { useJobsAndPeople } from './interestParts';
 
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
@@ -16,6 +18,15 @@ const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = 
   { t: 'Everyone is checked', s: 'Government ID and live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
   { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
 ];
+
+/** While the lists of jobs and people are switched off there is nothing to look around in, so it is not promised. */
+const FREE_TO_JOIN = 'Free to join';
+
+/** Why the person is out, when it was not their own Log out. */
+const SIGNED_OUT_WORDS = {
+  expired: 'You were signed out. Log in again with your number and PIN.',
+  deleted: 'We have your request to delete your account. Our team does this by hand.',
+} as const;
 
 /** The paler blue-white of the small lines on this dark page. */
 const PALE = '#C4D8F7';
@@ -33,8 +44,10 @@ export default function LiveS1Welcome() {
   const { set } = useV2();
   const { language, setLanguage } = useI18n();
   const support = useSupport();
+  const { signedOutReason } = useAuth();
+  const looks = useJobsAndPeople() === 'on';
   const [picked, setPicked] = useState<Language | null>(null);
-  const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' ? 'welcome' : 'lang');
+  const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' || signedOutReason === 'expired' ? 'welcome' : 'lang');
   const [film, setFilm] = useState(false);
 
   // Until a card is tapped, the language the phone already has (English the first time).
@@ -43,6 +56,7 @@ export default function LiveS1Welcome() {
   /** The film plays in English, Hindi or Kannada; any other language gets the English one for now. */
   const filmIn = filmLang(name);
   const phone = support.phone;
+  const out = signedOutReason === 'expired' || signedOutReason === 'deleted' ? SIGNED_OUT_WORDS[signedOutReason] : null;
 
   const keep = () => {
     // Saved on the phone by the app's own setter; a phone that cannot save still goes on in that language.
@@ -61,6 +75,13 @@ export default function LiveS1Welcome() {
         <View style={styles.stripe}>
           <Swoosh />
         </View>
+        {out ? (
+          <Note tone="info">
+            <Txt v="note" color={NOTE_FG.info} testID="s1-signed-out">
+              {out}
+            </Txt>
+          </Note>
+        ) : null}
 
         {step === 'lang' ? (
           <>
@@ -110,13 +131,13 @@ export default function LiveS1Welcome() {
               <Text style={styles.videoS}>{`In ${FILM_WORDS[filmIn].name}`}</Text>
             </Pressable>
             <Col gap={8} style={styles.promises}>
-              {PROMISES.map((pr) => (
+              {PROMISES.map((pr, i) => (
                 <Row key={pr.t} gap={12} style={styles.promise}>
                   <Tile size={40} style={{ backgroundColor: pr.bg }}>
                     <Icon d={pr.icon} size={20} color={C.navy} />
                   </Tile>
                   <Col grow gap={4}>
-                    <Text style={styles.promiseT}>{pr.t}</Text>
+                    <Text style={styles.promiseT}>{i === 0 && !looks ? FREE_TO_JOIN : pr.t}</Text>
                     <Text style={styles.promiseS}>{pr.s}</Text>
                   </Col>
                 </Row>
@@ -130,7 +151,7 @@ export default function LiveS1Welcome() {
             <Pressable onPress={() => nav.go('X4Privacy')} accessibilityRole="link" testID="s1-privacy" style={styles.privacy}>
               <Text style={styles.foot}>
                 {'Read our '}
-                <B color={C.white}>privacy policy and terms</B>
+                <B color={C.white}>privacy policy</B>
                 {' before you start.'}
               </Text>
             </Pressable>

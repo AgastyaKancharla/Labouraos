@@ -6,6 +6,7 @@ import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer } from '@/test/v3bFixtures';
+import { clearDraft } from '@/lib/drafts';
 import B8Setup from '../screens/B8Setup';
 import { V2Provider } from '../store';
 import LiveB8Setup from './LiveB8Setup';
@@ -45,9 +46,10 @@ async function typePin(pin: string) {
   await fireEvent.press(screen.getByTestId('b8-confirm-go'));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   searchParams.current = {};
+  await clearDraft('vacancy_v2');
 });
 
 describe('connected business set-up (LiveB8Setup)', () => {
@@ -56,7 +58,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     expect(await screen.findByTestId('b8-check')).toHaveTextContent(/Not checked yet/);
     expect(screen.getByTestId('b8-step-agreement')).toHaveTextContent(/Not signed/);
     expect(screen.getByTestId('b8-step-visit')).toHaveTextContent(/Asked for/);
-    expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in this app/);
+    expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid here/);
     await fireEvent.press(screen.getByTestId('b8-sign'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=business');
     expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook · 2 people/);
@@ -68,6 +70,34 @@ describe('connected business set-up (LiveB8Setup)', () => {
     expect(screen.queryByText(/Location checked/)).toBeNull();
     await fireEvent.press(screen.getByTestId('b8-vac-v-1'));
     expect(router.push).toHaveBeenCalledWith('/v2/Q6Vacancy?vacancyId=v-1');
+  });
+
+  it('what is typed for a vacancy is kept on the phone when the page is left, and gone once it is saved', async () => {
+    const api = fakeApi({ ...base, createVacancy: async () => made() });
+    const first = await show(api);
+    await fillCook('26000', '28000');
+    await first.unmount();
+
+    const second = await show(api);
+    await fireEvent.press(await screen.findByTestId('b8-add'));
+    expect((await screen.findByTestId('b8-pay-from')).props.value).toBe('26000');
+    expect(screen.getByText('Cook')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b8-save'));
+    expect(await screen.findByTestId('b8-draft-saved')).toBeTruthy();
+    await second.unmount();
+
+    await show(api);
+    await fireEvent.press(await screen.findByTestId('b8-add'));
+    expect((await screen.findByTestId('b8-pay-from')).props.value).toBe('');
+  });
+
+  it('someone who is not the owner is told who has to sign, with a real call', async () => {
+    const api = fakeApi({ ...base, requestCallback: async () => ({ id: 'cb-1' }) });
+    await renderWithApp(<V2Provider><LiveB8Setup /></V2Provider>, { api, account: account({ pinSet: true, phoneVerified: false, profiles: [{ ...bizProfile, businessRole: 'manager' }] }) });
+    expect(await screen.findByTestId('b8-owner')).toHaveTextContent(/The owner has to sign/);
+    expect(screen.queryByTestId('b8-sign')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b8-owner-call'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p-biz', topic: 'registration' })));
   });
 
   it('saves a vacancy and confirms it with the PIN, with exactly what the server takes', async () => {
@@ -188,7 +218,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     const api = fakeApi({ ...base, config: async () => ({ ...(await pinConfig()), signInMode: 'otp' as const }) });
     await show(api);
     await fireEvent.press(await screen.findByTestId('b8-draft-confirm-v-1'));
-    expect(await screen.findByTestId('b8-confirm-no-code')).toHaveTextContent(/Codes are not in this version of the app yet/);
+    expect(await screen.findByTestId('b8-confirm-no-code')).toHaveTextContent(/^This step cannot be done in the app right now\. Ask Laboura for a call and we will do it with you\.$/);
     expect(screen.queryByTestId('b8-confirm-pin')).toBeNull();
     expect(api.sendStepUp).not.toHaveBeenCalled();
   });

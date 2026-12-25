@@ -71,7 +71,7 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     await fireEvent.press(screen.getByTestId('j8-help'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByTestId('j8-privacy'));
-    expect(router.push).toHaveBeenLastCalledWith('/privacy');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X4Privacy');
     await fireEvent.press(screen.getByTestId('j8-delete'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
     // The old Help, Messages and Delete screens are not opened from here any more.

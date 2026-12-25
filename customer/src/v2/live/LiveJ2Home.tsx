@@ -7,6 +7,7 @@ import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { useNav } from '../nav';
 import { Btn, Card, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { DeletionCard, TermsChangedCard } from './accountParts';
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { JobCard } from './LiveJ3Jobs';
@@ -39,6 +40,9 @@ export function newsOf(home: JobSeekerHome): HomeNews | null {
     return { title: 'You said yes to an interview', body: `${when(home.interviewAccepted.startsAt)}. The details of the business are on their way.`, tone: 'good' };
   }
   if (home.guarantee.status === 'placed') return { title: 'You have joined a job', body: null, tone: 'good' };
+  if (home.guarantee.status === 'deactivated') {
+    return { title: 'Your profile is paused', body: `Interview offers stop after ${home.guarantee.maxHits} warnings. Talk to Laboura to know what to do next.`, tone: 'due' };
+  }
   // The server's note about why is for staff, and is never shown.
   if (home.stuckReason) return { title: 'Our team needs to talk to you', body: 'Open Help to call Laboura or to ask for a call.', tone: 'due' };
   return null;
@@ -71,16 +75,25 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
   return null;
 }
 
+/** Every step the server asks for before the team looks for a job (the fee counts from when it is being confirmed). */
+export function stepsDone(home: JobSeekerHome): boolean {
+  const s = home.steps;
+  return s.consent === 'done' && s.selfie === 'done' && s.idCheck === 'done' && (s.payment === 'done' || home.payment.status !== 'not_paid');
+}
+
 /** How many jobs the home shows before "See all". */
 const HOME_JOBS = 3;
 
-function JobsPart({ profileId }: { profileId: string }) {
+function JobsPart({ profileId, paused, ready }: { profileId: string; paused: boolean; ready: boolean }) {
   const nav = useNav();
   const { t } = useI18n();
   const feature = useJobsAndPeople();
   const { list, first, jobs } = useSuitableJobs(profileId, feature === 'on');
   const off = feature === 'off' || isFeatureOff(list.error);
   const all = () => nav.replace('J3Jobs');
+
+  // No offer comes to a paused profile, so nothing here says that jobs are being looked for. The card above says why.
+  if (paused) return null;
 
   if (off) {
     return (
@@ -89,7 +102,9 @@ function JobsPart({ profileId }: { profileId: string }) {
         <Card gap={6} testID="j2-jobs-off">
           <Txt v="lbl">No jobs to look through yet</Txt>
           <Txt v="small" muted>
-            {"Laboura's team looks for jobs that suit you. When a business wants to meet you, the offer shows under Interviews."}
+            {ready
+              ? "Laboura's team looks for jobs that suit you. When a business wants to meet you, the offer shows under Interviews."
+              : "Laboura's team starts looking for jobs that suit you when your sign-up steps below are done."}
           </Txt>
         </Card>
       </>
@@ -184,6 +199,8 @@ export default function LiveJ2Home() {
 
       {data ? (
         <>
+          <DeletionCard />
+          <TermsChangedCard kind="job_seeker" needed={home.data?.legal?.needsReconsent === true} />
           {news ? (
             <Card variant="focus" tone={news.tone} gap={6} testID="j2-news">
               <Txt v="h2">{news.title}</Txt>
@@ -196,7 +213,7 @@ export default function LiveJ2Home() {
             </Card>
           ) : null}
 
-          <JobsPart profileId={profileId} />
+          <JobsPart profileId={profileId} paused={data.guarantee.status === 'deactivated'} ready={stepsDone(data)} />
 
           <Sec title="Your interviews" />
           <List>
