@@ -2981,3 +2981,74 @@ Real jobs nearby.
 OK the job seeker pays
 
 ### directions and calls
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000042"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00012
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-90bea03a-2915-4843-ba34-3ecc63236c50|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  tap ^match-.*-map$ "Directions Directions"
+  * outside / seeker-directions "seeker-directions": opened com.google.android.apps.maps/com.google.android.maps.MapsActivity
