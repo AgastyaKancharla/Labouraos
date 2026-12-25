@@ -365,7 +365,7 @@ export class FinanceTaxService {
       // placement and no job seeker: it is the business's refund, with the business as the party.
       const firstHireRefund = p.type === 'refund' && !p.placement && !p.jobSeeker && (p.refundKind === 'first_hire_unfilled' || Boolean(p.business));
       const what =
-        p.type === 'referral_payout' ? 'Referral payout' : p.type === 'duplicate_refund' ? 'Paid twice · extra refunded' : p.placement ? 'Business refund' : firstHireRefund ? 'Business first-hire refund' : 'Registration refund';
+        p.type === 'referral_payout' ? 'Referral payout' : p.type === 'duplicate_refund' ? 'Paid twice · extra refunded' : p.placement ? 'Business refund' : firstHireRefund ? (p.refundKind === 'position_fee' ? 'Position fee refund (Laboura app)' : 'Business first-hire refund') : 'Registration refund';
       const party = p.referral ? `${p.referral.code} ${p.referral.name}` : p.placement ? (p.placement.business?.name ?? p.placement.code) : firstHireRefund ? (p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
       lines.push({ at: p.paidAt!, cells: [istDay(p.paidAt!), 'Out', what, party, p.placement?.invoiceCode ? `${p.code} (against ${p.placement.invoiceCode})` : p.code, rupees(-p.amount), '', '', p.bankUtr ?? '', 'UPI'] });
     }

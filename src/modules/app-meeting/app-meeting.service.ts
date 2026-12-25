@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AppMeeting, AppPosition, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -21,7 +21,7 @@ import { rescheduleSlot } from '../vacancy/interview-change';
 import { RESULT_SOURCE_OWNER_APP } from '../vacancy/interview-result-source';
 import { AppShopCheckService, type ShopCheckNeed } from './app-shop-check.service';
 import {
-  afterMeeting, COUNTED_FOR_SEEKER, isPositionPlan, LIVE_MEETING, MAX_TIMES, POSITION_PAYMENT_TYPE, positionOpenForNext, positionPrice,
+  afterMeeting, COUNTED_FOR_SEEKER, isPositionPlan, LIVE_MEETING, MAX_TIMES, POSITION_PAYMENT_TYPE, POSITION_REFUND_KIND, positionOpenForNext, positionPrice,
   waitingForSeekerAnswer, type PositionPlan,
 } from './app-meeting.rules';
 
@@ -791,6 +791,42 @@ export class AppMeetingService {
   private async tellBusiness(meeting: Pick<AppMeeting, 'id' | 'businessId' | 'vacancyId'>, kind: 'meeting_not_taken' | 'meeting_needs_times' | 'meeting_fixed', key = meeting.id): Promise<void> {
     const vacancy = await this.prisma.vacancy.findUnique({ where: { id: meeting.vacancyId }, select: { branchId: true } });
     await this.notifications.notifySafely({ businessId: meeting.businessId, branchId: vacancy?.branchId ?? null }, kind, {}, { dedupeKey: `${kind}:${key}:business` });
+  }
+
+  /**
+   * Staff give a position fee back by hand (Finance or the CEO, always with a written reason). There is no automatic rule for
+   * it: a business that paid and got no interview picks its next person on the same payment. The refund waits in Refunds and is
+   * paid like every other one; the position closes at once, so it cannot be used and refunded.
+   */
+  async refundPosition(actor: { id: string }, body: { paymentCode?: unknown; reason?: unknown }) {
+    const code = typeof body?.paymentCode === 'string' ? body.paymentCode.trim().toUpperCase().slice(0, 40) : '';
+    const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
+    if (!code) throw new BadRequestException('Give the code of the payment to refund');
+    if (reason.length < 5) throw new BadRequestException('Write why this is refunded');
+    const refundCode = await this.ids.generateCode('payment');
+    const done = await this.prisma.$transaction(async (tx) => {
+      const paid = await tx.payment.findUnique({ where: { code } });
+      if (!paid || paid.type !== POSITION_PAYMENT_TYPE || !paid.businessId) throw new NotFoundException(`${code} is not a position fee paid in the app`);
+      if (!['succeeded', 'completed'].includes(paid.status)) throw new BadRequestException(`${code} is not received in the bank, so there is nothing to refund`);
+      await tx.$queryRaw`SELECT "id" FROM "Payment" WHERE "id" = ${paid.id} FOR UPDATE`;
+      if (await tx.payment.count({ where: { type: 'refund', refundsPaymentId: paid.id, status: { notIn: ['rejected', 'cancelled'] } } })) throw new ConflictException(`${code} already has a refund`);
+      const position = await tx.appPosition.findUnique({ where: { paymentId: paid.id }, include: { meetings: { select: { status: true } } } });
+      if (position?.meetings.some((m) => LIVE_MEETING.includes(m.status))) throw new ConflictException('An interview is still open for this position. Close that first, then refund.');
+      if (position?.status === 'filled') throw new ConflictException('Someone was selected for this position, so this fee is used. A replacement refund goes through the placement.');
+      const refund = await tx.payment.create({
+        data: {
+          code: refundCode, city: paid.city, type: 'refund', amount: paid.amount, status: 'pending', subjectType: 'business', subjectId: paid.businessId,
+          businessId: paid.businessId, refundKind: POSITION_REFUND_KIND, refundsPaymentId: paid.id, approvalNote: `Position fee ${paid.code}: ${reason}`,
+        },
+      });
+      if (position) await tx.appPosition.update({ where: { id: position.id }, data: { status: 'cancelled', closedAt: this.clock.now() } });
+      return { refund, paid };
+    });
+    await this.audit.log({
+      actorId: actor.id, action: 'app_position.refund_recorded', entityType: 'payment', entityCode: done.refund.code, city: done.paid.city,
+      after: { refundOf: done.paid.code, amountPaise: done.refund.amount, reason }, changedFields: ['status'],
+    });
+    return { id: done.refund.id, code: done.refund.code, amountPaise: done.refund.amount, status: done.refund.status };
   }
 
   /** Codes and choices only: never a name or a number. */

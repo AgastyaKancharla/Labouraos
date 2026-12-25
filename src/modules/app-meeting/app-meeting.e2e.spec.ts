@@ -4,6 +4,7 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { AnonymisationService } from '../../common/anonymisation/anonymisation.service';
 import { PaymentService } from '../payment/payment.service';
+import { FinanceRefundsService } from '../finance/finance-refunds.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerTokenService } from '../../common/customer-auth/customer-token.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
@@ -353,6 +354,33 @@ describe('Laboura app: paid interviews (API and database)', () => {
     await app.get(AppMeetingService).sweep();
     expect((await prisma.appMeeting.findUniqueOrThrow({ where: { id: late.id } })).status).toBe('not_taken');
     expect(await prisma.appPosition.findUniqueOrThrow({ where: { id: position.id } })).toMatchObject({ status: 'open', peopleUsed: 0 });
+  });
+
+  it('staff give an interview fee back by hand: with a reason, once, never while an interview is open, and the position closes', async () => {
+    const service = app.get(AppMeetingService);
+    const fee = await prisma.payment.create({
+      data: { code: `PAY-MT${stamp}`, city: 'Bengaluru', type: 'position_fee', amount: 58882, status: 'succeeded', confirmedAt: new Date(), subjectType: 'business', subjectId: businessId, businessId },
+    });
+    const pair = await prisma.matchInterest.findFirstOrThrow({ where: { vacancyId, jobSeekerId: seekerId } });
+    const position = await prisma.appPosition.create({
+      data: { vacancyId, businessId, plan: 'single', status: 'open', peopleAllowed: 1, rebookingsAllowed: 1, feePaise: 49900, gstPaise: 8982, gstPercent: 18, paidAt: new Date(), boughtByAccountId: people.owner.account, paymentId: fee.id },
+    });
+    const open = await prisma.appMeeting.create({
+      data: { positionId: position.id, matchInterestId: pair.id, vacancyId, businessId, jobSeekerId: seekerId, status: 'waiting_seeker', timesOffered: [new Date(Date.now() + 48 * HOUR)], seekerAskedAt: new Date(), seekerPayBy: new Date(Date.now() + 20 * HOUR) },
+    });
+    const ask = (body: object) => service.refundPosition({ id: ceoId }, body);
+    await expect(ask({ paymentCode: fee.code })).rejects.toThrow('Write why');
+    await expect(ask({ paymentCode: fee.code, reason: 'Nobody could come' })).rejects.toThrow('still open');
+    await prisma.appMeeting.update({ where: { id: open.id }, data: { status: 'not_taken' } });
+    const refund = await ask({ paymentCode: fee.code.toLowerCase(), reason: 'Nobody could come' });
+    expect(refund).toMatchObject({ amountPaise: 58882, status: 'pending' });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: refund.id } })).toMatchObject({ type: 'refund', businessId, refundsPaymentId: fee.id, refundKind: 'position_fee' });
+    expect((await prisma.appPosition.findUniqueOrThrow({ where: { id: position.id } })).status).toBe('cancelled');
+    await expect(ask({ paymentCode: fee.code, reason: 'Nobody could come' })).rejects.toThrow('already has a refund');
+    // Finance sees it in Refunds with the reason.
+    const detail = await app.get(FinanceRefundsService).detail(ceoId, `pay-${refund.id}`);
+    expect(detail).toMatchObject({ kind: 'business', amountPaise: 58882 });
+    expect(JSON.stringify(detail)).toContain('Nobody could come');
   });
 
   it('anonymising the job seeker removes his meetings; the paid position stays', async () => {

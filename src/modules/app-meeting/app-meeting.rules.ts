@@ -12,6 +12,8 @@ import { calculateGst, calculatePlacementFee } from '../../common/money/money';
  * The numbers are settings (PricingPolicy.app*), frozen on the position when it is bought. No database here.
  */
 export const POSITION_PAYMENT_TYPE = 'position_fee';
+/** Payment.refundKind of a position fee staff gave back by hand. */
+export const POSITION_REFUND_KIND = 'position_fee';
 
 export const POSITION_PLANS = ['single', 'full'] as const;
 export type PositionPlan = (typeof POSITION_PLANS)[number];
