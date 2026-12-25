@@ -533,3 +533,57 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap b1-next "Continue Continue"
+  keyboard top 682, box b1-name at [71, 439, 649, 485]
+  type b1-name "Meena Rao"
+  tap Owner "Owner Owner"
+  tap b1-next "Continue Continue"
+  keyboard top 682, box b1-biz-name at [71, 311, 649, 357]
+  type b1-biz-name "Green Leaf Cafe"
+  keyboard top 682, box b1-kind-search at [71, 394, 649, 440]
+  type b1-kind-search "Restaurant"
+  tap Restaurant "Restaurant Restaurant"
+  tap 1-5 people "1-5 people 1-5 people"
+  tap b1-next "Continue Continue"
+  ?? ENGLISH ON THE SCREEN [] "Banashankari · 560070"
+  ?? ENGLISH ON THE SCREEN [] "Banaswadi · 560043"
+  ?? ENGLISH ON THE SCREEN [] "Basavanagudi · 560004"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |the area
+     [b1-area-search|Type your area or PIN code
+     [|Banashankari · 560070
+      |Banashankari · 560070
+     [|Banaswadi · 560043
+      |Banaswadi · 560043
+     [|Basavanagudi · 560004
+      |Basavanagudi · 560004
+     [b1-next|Continue
+      |Continue
+  keyboard top 682, box b1-area-search at [71, 447, 649, 493]
+  type b1-area-search "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [] "Jayanagar · 560041"
+  ?? ENGLISH ON THE SCREEN [] "Vijayanagar · 560040"
+  ?? ENGLISH ON THE SCREEN [] "PIN code"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+     [b1-area-search|Jayanagar
+     [|Jayanagar · 560041
+      |Jayanagar · 560041
+     [|Vijayanagar · 560040
+      |Vijayanagar · 560040
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+     [b1-next|Continue
+      |Continue
