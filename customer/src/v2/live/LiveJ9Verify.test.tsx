@@ -80,7 +80,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await scan('<qr text>');
     await waitFor(() => expect(steps.registrationAadhaarQr).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, '<qr text>'));
 
-    expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your ID check is done.*Only the fee is left.*nothing is paid here/);
+    expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your ID check is done.*Only the fee is left.*Nothing is paid here/);
     for (const call of [steps.acceptRegistrationTerms, steps.registrationTerms, steps.paymentSummary, steps.utrHint, steps.sendPaymentOnlyLink, steps.sendLinkOtp]) expect(call).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
 
@@ -90,7 +90,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
   });
 
-  it('job seeker: someone who comes back sees what is done, and that paying is coming soon', async () => {
+  it('job seeker: someone who comes back sees what is done, and that nothing is paid here', async () => {
     const steps = spied();
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
     await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
@@ -166,7 +166,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     for (const tick of ['terms', 'authority', 'recording']) await fireEvent.press(screen.getByTestId(`agree-tick-${tick}`));
     await fireEvent.press(screen.getByTestId('agree-sign'));
     await waitFor(() => expect(steps.signAgreementWithoutCode).toHaveBeenCalledWith(TOKEN, 'Test Owner'));
-    expect(await screen.findByTestId('agree-signed')).toHaveTextContent(/nothing is paid here/);
+    expect(await screen.findByTestId('agree-signed')).toHaveTextContent(/Nothing is paid here/);
     // The first-hire payment is not offered in this build.
     expect(screen.queryByTestId('agree-first-hire')).toBeNull();
     expect(screen.queryByTestId('j9-first-hire')).toBeNull();
