@@ -651,3 +651,48 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000031"
   tap s2-next "Continue Continue"
+  tap s2-forgot "Forgot PIN? Get a code on WhatsApp"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Log in
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00031. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 30 seconds (off)
+      |Send again in 30 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+  office code {'phone': '9000000031'} -> {'code': '961967'}
+  type s2-code "961967"
+  tap s2-code-check "Continue Continue"
+  tap s2-pin-continue "Continue Continue"
+  tap s2-pin-save "Save PIN Save PIN"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |What are you looking for?
+      |Tap one. You are signed in with the number ending 0031.
+     [s2-role-job|I want a job. Cook, helper, waiter, driver, cleaner and more
+      |I want a job
+      |Cook, helper, waiter, driver, cleaner and more
+      |Free to join
+     [s2-role-biz|I need staff. For your shop, hotel, restaurant or office
+      |I need staff
+      |For your shop, hotel, restaurant or office
+      |Free to join
+     [s2-role-ref|I want to refer people. Bring people who need work
+      |I want to refer people
+      |Bring people who need work
+      s2-sign-out|Not you? Sign out
+OK job seeker forgot the PIN
+
+### business logs in later with the PIN only
+  tap s1-lang-English "English English English"
