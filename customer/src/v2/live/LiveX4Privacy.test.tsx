@@ -10,6 +10,7 @@ describe('connected build: privacy', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<LiveX4Privacy />);
     expect(screen.getByText('This test build takes no payment.')).toBeTruthy();
+    expect(screen.getByText(/a selfie and your government ID/)).toBeTruthy();
     // Nothing from the sample page's summary of terms that are not in force.
     expect(screen.queryByText(/3 jobs/)).toBeNull();
     expect(screen.queryByText(/Nobody sees your number/)).toBeNull();

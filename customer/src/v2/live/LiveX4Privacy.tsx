@@ -9,7 +9,8 @@ import { Btn, Card, Col, Header, Note, Screen, Txt } from '../ui';
  */
 const IN_THIS_APP: readonly { title: string; text: string }[] = [
   { title: 'What this app takes', text: 'Your mobile number, and the answers you type when you sign up: your name, date of birth, gender, work, area, salary and languages, or your business details.' },
-  { title: 'What it is used for', text: 'To register you with Laboura and to let our team call you about jobs or staff.' },
+  { title: 'For your checks', text: 'With your permission: a selfie and your government ID. A business may be asked for a photo of the shop and its place on the map. The camera and your location are used only when you tap for them.' },
+  { title: 'What it is used for', text: 'To register you with Laboura, to check that it is really you, and to let our team call you about jobs or staff.' },
   { title: 'Payments', text: 'This test build takes no payment.' },
   { title: 'Your choices', text: 'You can ask us to delete your account from the Me or Account page, or by calling Laboura.' },
 ];
