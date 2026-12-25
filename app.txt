@@ -1,9 +1,4 @@
-eee3ac3 On a small phone the next step opens at its top, in sign-up, log in, checks and delete account
-src/v2/fit.tsx(51,53): error TS2339: Property 'scrollTo' does not exist on type '((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ Context: Context<...>; }>'.
-src/v2/fit.tsx(73,17): error TS2322: Type 'RefObject<(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<...>) | null>' is not assignable to type 'Ref<ScrollViewInstance> | undefined'.
-  Type 'RefObject<(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<...>) | null>' is not assignable to type 'RefObject<ScrollViewInstance | null>'.
-    Type '(((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ ...; }>) | null' is not assignable to type 'ScrollViewInstance | null'.
-      Type '((props: Omit<ScrollViewProps, "ref"> & { ref?: Ref<ScrollViewInstance> | undefined; }) => ReactNode) & Readonly<{ Context: Context<...>; }>' is not assignable to type 'ScrollViewInstance | null'.
+89ca0f8 Typing the new PIN a second time opens at the top on a small phone
 FAIL iOS src/v2/i18n/reading.test.tsx
   ● what a person agrees to, read in their language › shows the reading first, says that the English text is what is agreed to, and opens it
     Unable to find an element with testID: legal-reading
@@ -37,6 +32,49 @@ FAIL iOS src/v2/i18n/reading.test.tsx
      [90m 40 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'legal-english'[39m))[33m;[39m
      [90m 41 |[39m     expect(screen[33m.[39mgetByTestId([32m'legal-short'[39m))[33m.[39mtoHaveTextContent([35m/Our promise: if you go to your interviews/[39m)[33m;[39m[0m
   ● Console
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 365 |[39m     }
+     [90m 366 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+    [31m[1m>[22m[39m[90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 370 |[39m   }[33m;[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 366 |[39m     [36mconst[39m permission [33m=[39m [36mawait[39m savePermission(result[33m.[39mprofile[33m.[39mid)[33m;[39m
+     [90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+    [31m[1m>[22m[39m[90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m 370 |[39m   }[33m;[39m
+     [90m 371 |[39m[0m
+      An update to SignUp inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 367 |[39m     setDone({ name[33m:[39m form[33m.[39mfullName[33m,[39m code[33m:[39m result[33m.[39mprofile[33m.[39mcode[33m,[39m permission })[33m;[39m
+     [90m 368 |[39m     setStep([33mSTEP[39m[33m.[39mdone)[33m;[39m
+    [31m[1m>[22m[39m[90m 369 |[39m     setSending([36mfalse[39m)[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m 370 |[39m   }[33m;[39m
+     [90m 371 |[39m
+     [90m 372 |[39m   [36mconst[39m next [33m=[39m () [33m=>[39m {[0m
+  ● Console
       An update to ContactSheet inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
@@ -51,7 +89,7 @@ FAIL iOS src/v2/i18n/reading.test.tsx
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to PartnerHome inside a test was not wrapped in act(...).
+      An update to BizHome inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -361,39 +399,7 @@ FAIL iOS src/v2/i18n/reading.test.tsx
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
-      An update to LiveJ9Verify inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to AskForCall inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to PayForPosition inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
       An update to ProblemNote inside a test was not wrapped in act(...).
-      When testing, code that causes React state updates should be wrapped into act(...):
-      act(() => {
-        /* fire events that update state */
-      });
-      /* assert on the output */
-      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-  ● Console
-      An update to LiveX3Delete inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -417,17 +423,16 @@ FAIL iOS src/v2/i18n/reading.test.tsx
      [90m 117 |[39m       [36mvoid[39m api[33m.[39msetLastProfile(id)[33m.[39m[36mcatch[39m(() [33m=>[39m undefined)[33m;[39m[0m
       The current testing environment is not configured to support act(...)
       The current testing environment is not configured to support act(...)
-      The current testing environment is not configured to support act(...)
-      The current testing environment is not configured to support act(...)
-  ● Console
-      An update to LiveS1Welcome inside a test was not wrapped in act(...).
+      An update to InboxScreen inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
       });
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-      An update to LiveS1Welcome inside a test was not wrapped in act(...).
+      The current testing environment is not configured to support act(...)
+  ● Console
+      An update to Me inside a test was not wrapped in act(...).
       When testing, code that causes React state updates should be wrapped into act(...):
       act(() => {
         /* fire events that update state */
@@ -443,7 +448,45 @@ FAIL iOS src/v2/i18n/reading.test.tsx
       /* assert on the output */
       This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
   ● Console
+      An update to LiveS1Welcome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to LiveS1Welcome inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
       The current testing environment is not configured to support act(...)
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to SignedCopies inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
 Summary of all failing tests
 FAIL src/v2/i18n/reading.test.tsx
   ● what a person agrees to, read in their language › shows the reading first, says that the English text is what is agreed to, and opens it
@@ -480,5 +523,5 @@ FAIL src/v2/i18n/reading.test.tsx
 Test Suites: 1 failed, 117 passed, 118 total
 Tests:       1 failed, 1360 passed, 1361 total
 Snapshots:   0 total
-Time:        47.421 s
+Time:        45.222 s, estimated 47 s
 Ran all test suites.
