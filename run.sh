@@ -1,7 +1,9 @@
 cd "$ROOT"; . "$ROOT/steps/refs.env"
 source steps/server.sh
 if [ ! -f app-$APP_REF.apk ]; then
-  RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=phone-app-$APP_REF" --jq '.artifacts[0].workflow_run.id'); echo "app from run $RUN"
+  for i in $(seq 1 100); do
+    RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=phone-app-$APP_REF" --jq '.artifacts[0].workflow_run.id'); [ -n "$RUN" ] && break; sleep 20
+  done; echo "app from run $RUN"
   gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "phone-app-$APP_REF" -D .
 fi
 ls -l app-*.apk; adb install -r app-$APP_REF.apk
