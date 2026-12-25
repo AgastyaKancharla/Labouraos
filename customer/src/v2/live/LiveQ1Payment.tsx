@@ -45,9 +45,12 @@ function dateOf(iso: string | null | undefined): string | null {
   return formatStampIst(iso).split(',')[0] ?? null;
 }
 
+/** How it was paid, from the server's code ("upi_direct"). */
+const METHOD_WORDS: Readonly<Record<string, string>> = { upi: 'UPI', upi_direct: 'UPI', gateway_card: 'card', cash: 'cash', bank_transfer: 'bank transfer', other: 'outside the app' };
+
 /** "12 Dec 2026 · UPI · ref. ending 4821": only what the server sent. */
 export function paidLine(p: Pick<Paid, 'paidAt' | 'method' | 'referenceLast4'>): string {
-  const method = p.method ? (p.method === 'upi' ? 'UPI' : p.method.replace(/_/g, ' ')) : null;
+  const method = p.method ? t2(METHOD_WORDS[p.method] ?? p.method.replace(/_/g, ' ')) : null;
   return [dateOf(p.paidAt), method, p.referenceLast4 ? t2('ref. ending {last4}', { last4: p.referenceLast4 }) : null].filter(Boolean).join(' · ');
 }
 

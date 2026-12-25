@@ -170,4 +170,5 @@ export const WORK_LINES: readonly Line[] = [
   ['Restaurant / hotel', 'रेस्टोरेंट / होटल', 'ರೆಸ್ಟೋರೆಂಟ್ / ಹೋಟೆಲ್'],
   ['Retail shop', 'दुकान', 'ಅಂಗಡಿ'],
   ['Hospital / clinic', 'अस्पताल / क्लिनिक', 'ಆಸ್ಪತ್ರೆ / ಕ್ಲಿನಿಕ್'],
+  ['Maternity / children\'s hospital', 'प्रसूति / बच्चों का अस्पताल', 'ಹೆರಿಗೆ / ಮಕ್ಕಳ ಆಸ್ಪತ್ರೆ'],
 ];

@@ -10,6 +10,7 @@ import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
 import { Btn, Card, Li, List, NOTE_FG, Note, Pill, Txt, type Tone } from '../ui';
+import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { PaySoon, payLine } from './bizParts';
 import { plainError } from './jobSeekerForm';
 
@@ -256,16 +257,9 @@ function tidy(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const KIND_WORDS: Record<string, string> = {
-  restaurant_hotel: 'Restaurant or hotel',
-  retail_shop: 'Shop',
-  apartment_society: 'Apartment or society',
-  hospital_clinic: 'Hospital or clinic',
-};
-
 /** The kind of business; null when the server sends none, or only "other". */
 export function businessKindWords(kind: string | null): string | null {
-  return kind === null || kind === 'other' ? null : t2(KIND_WORDS[kind] ?? tidy(kind));
+  return kind === null || kind === 'other' ? null : t2(BUSINESS_KIND_WORDS[kind] ?? tidy(kind));
 }
 
 const SHIFT_WORDS: Record<string, string> = { day: 'Day shift', night: 'Night shift', rotational: 'Changing shifts', any: 'Any shift' };

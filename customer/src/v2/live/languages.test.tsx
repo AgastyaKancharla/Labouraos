@@ -3,16 +3,22 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { I18nProvider, LANGUAGE_STORAGE_KEY, type Language, useI18n } from '@/i18n';
 import { createMemoryStore } from '@/lib/storage';
 import { searchParams } from '@/test/expo-router-mock';
-import { account, jsHome, jsProfile } from '@/test/fixtures';
+import type { Journey, JourneyEntry, PaymentsView } from '@/api/types';
+import { account, bizProfile, jsHome, jsProfile, runningJsHome } from '@/test/fixtures';
+import { configWith, jobsPage, peoplePage, suitableJob, suitablePerson } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { mockStepsApi } from '@/verify/mockSteps';
 import { StepsApiProvider } from '@/verify/StepsApiProvider';
 import { V2Provider } from '../store';
 import { Btn, List } from '../ui';
 import { LanguageRow } from './LanguageRow';
+import LiveB4Candidate from './LiveB4Candidate';
 import LiveJ1Register from './LiveJ1Register';
 import LiveJ2Home from './LiveJ2Home';
+import LiveJ4Job from './LiveJ4Job';
+import LiveJ7MyJobs from './LiveJ7MyJobs';
 import LiveJ8Me from './LiveJ8Me';
+import LiveQ1Payment from './LiveQ1Payment';
 import LiveS2Login from './LiveS2Login';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -34,7 +40,7 @@ function wordsOnScreen(): string[] {
 }
 
 /** English words that are right on a Hindi or Kannada screen: names, codes and the few kept as they are. */
-const KEPT = /Laboura|Meena|JS-7001|Test Tiffins|12 Test Road|WhatsApp|PIN|ID|AM|PM|code/g;
+const KEPT = /Laboura|Meena|Deepa|JS-7001|Test Tiffins|12 Test Road|Test Nagar|BTM Layout|WhatsApp|Interested|PIN|ID|AM|PM|PF|ESI|UPI|GST|km|code|ra•••@okaxis/g;
 const englishLeft = () => wordsOnScreen().filter((text) => /[A-Za-z]{2,}/.test(text.replace(KEPT, '')));
 
 describe('the connected screens in Hindi and Kannada', () => {
@@ -128,6 +134,73 @@ describe('the connected screens in Hindi and Kannada', () => {
     await fireEvent.press(screen.getByTestId('s2-next'));
     expect(await screen.findByText(pinTitle)).toBeTruthy();
     expect(screen.getByText(forNumber)).toBeTruthy();
+    expect(englishLeft()).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------ screens full of what the server sent
+
+const step = (over: Partial<JourneyEntry> & Pick<JourneyEntry, 'id' | 'kind'>): JourneyEntry => ({
+  at: '2026-12-05T06:00:00Z', trade: 'Housekeeping', area: 'BTM Layout', salaryMinPaise: 1_700_000, salaryMaxPaise: 1_900_000, salaryPeriod: 'monthly',
+  startsAt: null, replyDueAt: null, businessName: null, address: null, latitude: null, longitude: null, result: null, resultReason: null,
+  selectedSalaryPaise: null, joiningDate: null, hit: false, interviewId: null, canReply: false, canAskTimeChange: false, timeChangeRequested: false,
+  cancelReason: null, newStartsAt: null, ...over,
+});
+
+const journey: Journey = {
+  guarantee: { day: 12, of: 30, startsAt: '2098-12-20T00:00:00Z', endsAt: '2099-01-19T00:00:00Z' },
+  counts: { shared: 3, offers: 2, interviews: 1, hits: 1, hitsMax: 3 },
+  entries: [
+    step({ id: 'e-offer', kind: 'offer', interviewId: 'iv-2', startsAt: '2099-01-02T05:30:00Z', replyDueAt: '2099-01-01T12:00:00Z', canReply: true, interviewType: 'in_person' }),
+    step({ id: 'e-booked', kind: 'interview_booked', interviewId: 'iv-1', businessName: 'Test Tiffins', address: '12 Test Road', startsAt: '2099-01-03T05:30:00Z' }),
+    step({ id: 'e-missed', kind: 'interview_missed', interviewId: 'iv-0', businessName: 'Test Tiffins', hit: true }),
+    step({ id: 'e-shared', kind: 'shared' }),
+  ],
+  hits: [{ id: 'h-1', reason: 'interview_no_show', at: '2026-12-01T06:00:00Z', interviewId: 'iv-0', reversed: false }],
+};
+
+const payments: PaymentsView = {
+  due: [],
+  paid: [{ id: 'pay-1', kind: 'job_seeker_fee', amountPaise: 49_900, paidAt: '2026-12-01T06:00:00Z', method: 'bank_transfer', referenceLast4: '4821', receiptUrl: 'https://app.test/r/1', invoiceUrl: null }],
+  refunds: [{ id: 'rf-1', amountPaise: 49_900, status: 'approved', dueBy: '2026-12-20', paidAt: null, referenceLast4: null }],
+  payoutDetails: { type: 'upi', masked: 'ra•••@okaxis' },
+};
+
+describe.each(['hi', 'kn'] as const)('no English is left over in %s on a screen full of server data', (language) => {
+  beforeEach(() => {
+    searchParams.current = {};
+    jest.clearAllMocks();
+  });
+  const words = { hi: { shift: 'दिन की शिफ्ट', booked: 'इंटरव्यू तय', way: 'बैंक ट्रांसफर', work: 'हाउसकीपिंग' }, kn: { shift: 'ಹಗಲು ಶಿಫ್ಟ್', booked: 'ಇಂಟರ್ವ್ಯೂ ನಿಗದಿಯಾಗಿದೆ', way: 'ಬ್ಯಾಂಕ್ ಟ್ರಾನ್ಸ್‌ಫರ್', work: 'ಹೌಸ್‌ಕೀಪಿಂಗ್' } }[language];
+
+  it('one job', async () => {
+    searchParams.current = { jobId: 'job-1' };
+    const api = fakeApi({ config: configWith(true), suitableJobs: async () => jobsPage([suitableJob()]) });
+    await renderWithApp(<V2Provider><LiveJ4Job /></V2Provider>, { api, account: account({ profiles: [jsProfile] }), language });
+    expect(await screen.findByText(new RegExp(words.shift))).toBeTruthy();
+    expect(screen.getAllByText(words.work).length).toBeGreaterThan(0);
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it('one person', async () => {
+    searchParams.current = { vacancyId: 'v-1', ref: 'ref-1' };
+    const api = fakeApi({ config: configWith(true), suitablePeople: async () => peoplePage([suitablePerson()]) });
+    await renderWithApp(<V2Provider><LiveB4Candidate /></V2Provider>, { api, account: account({ profiles: [bizProfile] }), language });
+    expect(await screen.findByTestId('b4-facts')).toHaveTextContent(new RegExp(words.work));
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it('my jobs, with an offer, an interview, a warning and the guarantee', async () => {
+    const api = fakeApi({ journey: async () => journey, home: async () => runningJsHome() });
+    await renderWithApp(<V2Provider><LiveJ7MyJobs /></V2Provider>, { api, account: account({ profiles: [jsProfile] }), language });
+    expect(await screen.findByTestId('j7-entry-e-booked')).toHaveTextContent(new RegExp(words.booked));
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it('my payments, with a refund on its way', async () => {
+    const api = fakeApi({ payments: async () => payments });
+    await renderWithApp(<V2Provider><LiveQ1Payment /></V2Provider>, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id, language });
+    expect(await screen.findByTestId('q1-paid-pay-1')).toHaveTextContent(new RegExp(words.way));
     expect(englishLeft()).toEqual([]);
   });
 });

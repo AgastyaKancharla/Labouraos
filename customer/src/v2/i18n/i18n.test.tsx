@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { render, screen } from '@testing-library/react-native';
 import ts from 'typescript';
+import { BUSINESS_KIND_WORDS } from '../live/businessKinds';
 import { Input, Txt } from '../ui';
 import { formatDayIst } from './format';
 import { asTyped, setV2Language, t2, t2In, t2Join, v2Speaks } from './index';
@@ -126,10 +127,14 @@ describe('the remade screens in Hindi and Kannada: every sentence has a line', (
   it('every kind of work and business the server lists has a line', () => {
     const server = join(V2, '../../../src/modules');
     const trades = [...readFileSync(join(server, 'trade/trade-catalogue.ts'), 'utf8').matchAll(/^\s+t\('([^']+)'/gm)].map((m) => m[1]!);
-    const kinds = [...readFileSync(join(server, 'business/business-types.ts'), 'utf8').matchAll(/label: '([^']+)'/g)].map((m) => m[1]!);
+    const kinds = [...readFileSync(join(server, 'business/business-types.ts'), 'utf8').matchAll(/label: (?:'([^']+)'|"([^"]+)")/g)].map((m) => (m[1] ?? m[2])!);
     expect(trades.length).toBeGreaterThan(60);
     expect(kinds.length).toBeGreaterThan(80);
     expect([...trades, ...kinds].filter((name) => !KEYS.has(name))).toEqual([]);
+    // A job card gets the server's code ("it_company"): each has a name of its own.
+    const codes = [...readFileSync(join(server, 'business/business-types.ts'), 'utf8').matchAll(/value: '([^']+)', label/g)].map((m) => m[1]!);
+    expect(codes.length).toBeGreaterThan(80);
+    expect(codes.filter((code) => code !== 'other' && !KEYS.has(BUSINESS_KIND_WORDS[code] ?? ''))).toEqual([]);
   });
 });
 
@@ -139,7 +144,7 @@ const marks = (text: string) => (text.match(/\{\w+\}|<\/?b>|\n/g) ?? []).sort().
 const numbers = (text: string) => (text.replace(/\{\w+\}/g, '').match(/\d+/g) ?? []).sort().join(' ');
 
 /** Lines that are the same letters in every language. */
-const SAME_EVERYWHERE = new Set(['HR', 'PIN code', '7 am', '3 pm', 'ID {code}', 'Laboura ID', 'Laboura ID {code}', '{n} of {total}', '{amount} + {percent}% GST', '{n} km']);
+const SAME_EVERYWHERE = new Set(['HR', 'UPI', 'PIN code', '7 am', '3 pm', 'ID {code}', 'Laboura ID', 'Laboura ID {code}', '{n} of {total}', '{amount} + {percent}% GST', '{n} km']);
 
 describe('the lines themselves', () => {
   it('no sentence is there twice, and none is empty', () => {
