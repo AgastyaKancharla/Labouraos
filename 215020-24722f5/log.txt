@@ -584,3 +584,5 @@ Real jobs nearby.
   tap Restaurant "Restaurant Restaurant"
   tap 1-5 people "1-5 people 1-5 people"
   tap b1-next "Continue Continue"
+stopped: newer steps
+exit 143
