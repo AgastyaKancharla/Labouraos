@@ -1628,3 +1628,32 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap shop-photo-take "Take photo Take photo"
+  tap shop-photo-use "Use this photo Use this photo"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Sign the business agreement first. Then you can fix interviews.
+     [match-0b5xIRiLajwFV05sakAFgexp-sign|Read and sign the agreement
+      |Read and sign the agreement
+      |Your vacancies
+     [b5-vac-4dfa37c6-c966-4853-8fe0-e52ee07d4acd|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No interview yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No interview yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
