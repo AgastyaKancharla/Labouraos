@@ -368,3 +368,5 @@ Real jobs nearby.
   tap ^(Now|Today|This week|At once) "Now Now"
   tap Full time "Full time"
   tap j1-next "Continue Continue"
+stopped: newer steps
+exit 143
