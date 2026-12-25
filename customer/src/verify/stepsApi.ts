@@ -41,7 +41,8 @@ export interface StepsApi {
   registrationStatus(token: string, requestId?: string | null): Promise<RegistrationStatus>;
   sendLinkOtp(token: string): Promise<OtpSent>;
   verifyRegistrationOtp(token: string, requestId: string, code: string): Promise<RegistrationOpen>;
-  legalDocument(key: 'job_seeker_terms' | 'business_agreement' | 'referral_terms'): Promise<LegalDocument>;
+  /** `lang`: the app's language. The server answers in English for a language it has no text in. */
+  legalDocument(key: 'job_seeker_terms' | 'business_agreement' | 'referral_terms', lang?: string): Promise<LegalDocument>;
   submitConsent(token: string, requestId: string, purposes: string[], textHash?: string): Promise<{ success: boolean }>;
   registrationSelfie(token: string, requestId: string, photo: PhotoFile): Promise<unknown>;
   registrationAadhaarQr(token: string, requestId: string, qrText: string): Promise<AadhaarQrResult>;
@@ -121,6 +122,8 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     const pass = passes.get(token);
     return pass ? { 'x-page-pass': pass } : {};
   };
+  // The language of each text the server showed: consent is recorded in the language the person really read.
+  const shownIn = new Map<string, string>();
   const pub = (token: string) => ({ auth: false as const, headers: passHeaders(token) });
   const noted = async <T extends { pageGate?: PageGate }>(token: string, answer: Promise<T>): Promise<T> => {
     const data = await answer;
@@ -132,9 +135,13 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     registrationStatus: (token, requestId) => noted(token, api.get<RegistrationStatus>(`/registration/${enc(token)}/status`, { ...pub(token), query: { requestId: requestId ?? undefined } })),
     sendLinkOtp: (token) => api.post('/consent/send-otp', { token }, pub(token)),
     verifyRegistrationOtp: (token, requestId, code) => api.post(`/registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
-    legalDocument: (key) => api.get(`/legal/documents/${key}`, { ...PUBLIC, query: { lang: 'en' } }),
+    legalDocument: async (key, lang = 'en') => {
+      const doc = await api.get<LegalDocument>(`/legal/documents/${key}`, { ...PUBLIC, query: { lang } });
+      shownIn.set(doc.hash, doc.language ?? 'en');
+      return doc;
+    },
     submitConsent: (token, requestId, purposes, textHash) =>
-      api.post('/consent/submit', { token, otpRequestId: requestId, purposes, language: 'en', ...(textHash ? { textHash } : {}) }, pub(token)),
+      api.post('/consent/submit', { token, otpRequestId: requestId, purposes, language: shownIn.get(textHash ?? '') ?? 'en', ...(textHash ? { textHash } : {}) }, pub(token)),
     registrationSelfie: (token, requestId, photo) => upload(token, `/registration/${enc(token)}/selfie`, photoForm({ requestId }, photo)),
     registrationAadhaarQr: (token, requestId, qrText) => api.post(`/registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, pub(token)),
     registrationCaptureNonce: (token, requestId) => api.post(`/registration/${enc(token)}/other-id/capture-nonce`, { requestId }, pub(token)),

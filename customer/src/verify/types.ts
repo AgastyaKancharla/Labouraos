@@ -122,6 +122,8 @@ export interface LegalTick {
 export interface LegalDocument {
   key: string;
   version: string;
+  /** The language the server answered in: English when it has no text in the language asked for. */
+  language?: string;
   title: string;
   summary: string[];
   summaryHtml: string;
