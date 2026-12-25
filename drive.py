@@ -150,7 +150,7 @@ def size(): return [int(x) for x in re.findall(r'(\d+)x(\d+)', adb('shell', 'wm'
 W, H = size()
 
 def swipe(up=True, part=.45):
-    a, b = int(H * .72), int(H * (.72 - part)); a, b = (a, b) if up else (b, a)
+    a, b = int(H * .72), int(H * (.72 - part)); a, b = (a, b) if up else (int(H * .38), int(H * min(.38 + part, .8)))  # on a small phone the blue top reaches a third of the way down
     adb('shell', 'input', 'swipe', str(W // 2), str(a), str(W // 2), str(b), '350'); time.sleep(.5)
 
 def seen(n): return n.h > 4 and n.box[1] < H - 60 and n.box[3] > 90
