@@ -390,3 +390,63 @@ Real jobs nearby.
       |Continue
   type b1-staff-min-0 "15000"
   type b1-staff-max-0 "18000"
+  -- b1-register-body-content
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [|Housekeeping
+      |Housekeeping
+     [|Cook
+      |Cook
+     [|Kitchen helper
+      |Kitchen helper
+     [|Waiter
+      |Waiter
+     [|Driver
+      |Driver
+     [|Delivery rider
+      |Delivery rider
+     [|Security guard
+      |Security guard
+     [|Electrician
+      |Electrician
+     [|Plumber
+      |Plumber
+     [|Carpenter
+      |Carpenter
+     [|Painter
+      |Painter
+     [|AC technician
+      |AC technician
+     [|Helper / loader
+      |Helper / loader
+     [|Warehouse packer
+      |Warehouse packer
+     [|Retail staff
+      |Retail staff
+     [|Caretaker / nanny
+      |Caretaker / nanny
+     [|Barista
+      |Barista
+     [|Bakery / pastry chef
+      |Bakery / pastry chef
+     [|Head chef
+      |Head chef
+     [|Restaurant captain
+      |Restaurant captain
+     [|Housekeeping supervisor
+      |Housekeeping supervisor
+     [|Office boy / peon
+      |Office boy / peon
+     [b1-next|Continue
+      |Continue
+FAILED business sign-up: not on the screen: 'Any', screen b1-register-body-content
+OFFICE READY
+exit 0
