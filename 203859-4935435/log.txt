@@ -983,3 +983,35 @@ Real jobs nearby.
   type b8-confirm-pin "4826"
   !! TYPED WRONG: the box b8-confirm-pin holds "•••6"
   tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Vacancy
+      |Confirm your vacancy
+      b8-draft-saved|Your Cook vacancy is not open yet. Type your PIN to open it.
+      b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
+     [|I know the legal minimum wage
+      |I know the legal minimum wage
+     [b8-confirm-ticked|Confirm this vacancy
+      |Confirm this vacancy
+     [b8-later|Do it later
+      |Do it later
+FAILED business opens job: not on the screen: 'b8-confirmed', screen b8-setup-body-content
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Vacancy
+      |Confirm your vacancy
+      b8-draft-saved|Your Cook vacancy is not open yet. Type your PIN to open it.
+      b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
+     [|I know the legal minimum wage
+      |I know the legal minimum wage
+     [b8-confirm-ticked|Confirm this vacancy
+      |Confirm this vacancy
+     [b8-later|Do it later
+      |Do it later
+OFFICE READY
+20:45:55 POST /customer-api/v1/me/profiles/e80d9274-813a-44fa-a66f-9172b16fe6ca/vacancy-drafts/555eff52-1a5d-43c4-94f7-83665e35204e/confirm 409 50ms
+exit 0
