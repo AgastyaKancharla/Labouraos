@@ -609,3 +609,7 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap b1-next "Continue Continue"
+  keyboard top 682, box b1-name at [71, 415, 649, 461]
+  type b1-name "Meena Rao"
+stopped: newer steps
+exit 143
