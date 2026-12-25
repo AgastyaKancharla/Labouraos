@@ -1450,3 +1450,126 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap b2-match-go "See the next step See the next step"
+  ?? ENGLISH ON THE SCREEN [] "Ravi"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Vacancies open now
+      |1
+      |Interviews today
+      |0
+      |Staff under guarantee
+      |0
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+     [match-r228ucPr518AHmqFMN4zG4Lw-open|Fix an interview
+      |Fix an interview
+      |Your vacancies
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Vacancies open now
+      |1
+      |Interviews today
+      |0
+      |Staff under guarantee
+      |0
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+      |Before your first payment, we make sure that your shop is real.
+      |1. Find your shop on Google Maps
+      |Type the name of your shop
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  type shop-search "Green Leaf"
