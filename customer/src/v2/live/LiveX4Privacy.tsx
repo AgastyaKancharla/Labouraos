@@ -28,7 +28,7 @@ export default function LiveX4Privacy() {
           ))}
         </Col>
       </Card>
-      <Note tone="info">The full privacy policy is on Laboura's website. It opens in your browser.</Note>
+      <Note tone="info">{"The full privacy policy is on Laboura's website. It opens in your browser."}</Note>
       <Btn label="Read the privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} testID="x4-privacy-open" />
     </Screen>
   );
