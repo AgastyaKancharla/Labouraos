@@ -1736,3 +1736,74 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |An interview is waiting for you
+      |See what to do next.
+     [j2-match-go|See the next step
+      |See the next step
+      |Jobs for you
+      |See all 1
+     [j3-job-39b141c6-adcb-4b8e-92f7-82e7efb4052d|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-39b141c6-adcb-4b8e-92f7-82e7efb4052d
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |An interview is waiting
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      |Pick the time you can go
+     [match-39b141c6-adcb-4b8e-92f7-82e7efb4052d-time-2026-12-27T05:00:00.000Z|Sun 27 Dec, 10:30 AM
+      |Sun 27 Dec, 10:30 AM
+     [match-39b141c6-adcb-4b8e-92f7-82e7efb4052d-no|I cannot take this interview
+      |I cannot take this interview
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-time- "Sun 27 Dec, 10:30 AM Sun 27 Dec, 10:30 AM"
+  -- match-39b141c6-adcb-4b8e-92f7-82e7efb4052d
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Almost there
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      match-39b141c6-adcb-4b8e-92f7-82e7efb4052d-chosen|You picked Sun 27 Dec, 10:30 AM.
+      |Next: your ID check. It comes before the fee, so you never pay before it is done.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker accepts
+
+### seeker id
