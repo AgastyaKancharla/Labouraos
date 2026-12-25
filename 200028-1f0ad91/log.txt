@@ -293,3 +293,6 @@ Real jobs nearby.
       |Need help? Call 08048318000
      [s1-change-lang|Language: English · change
       |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000031"
+  tap s2-next "Continue Continue"
