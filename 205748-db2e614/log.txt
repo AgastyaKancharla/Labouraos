@@ -1683,3 +1683,109 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000052"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Two
+      |Business ID BZ-00005
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  -- b7-account-body-content
+      |Laboura
+      |Account
+      b7-account-name|Green Leaf Two
+      |Business
+      b7-account-code|ID BZ-00005
+      b7-account-mobile|Mobile +91 ••••••0052
+     [b7-account-details|Edit my details, Your business, address and bills
+      |Edit my details
+      |Your business, address and bills
+     [b7-account-payments|My payments, What you paid, and your receipts
+      |My payments
+      |What you paid, and your receipts
+     [b7-account-alerts|Alerts
+      |Alerts
+     [b7-account-language|Language, English
+      |Language
+      |English
+     [b7-account-help|Help and talk to Laboura
+      |Help and talk to Laboura
+     [b7-account-privacy|Privacy and my data
+      |Privacy and my data
+     [b7-account-delete|Delete my account
+      |Delete my account
+      |Your other profiles
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^Delete my account "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-continue|Continue to delete
+      |Continue to delete
+     [x3-keep|Keep my account
+      |Keep my account
+  tap x3-continue "Continue to delete Continue to delete"
+  -- x3-delete-live-body
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      |Enter your PIN to confirm
+     [x3-pin|4-digit PIN
+      |After this you are signed out of the app on this phone.
+     [x3-delete|Delete my account (off)
+      |Delete my account
+     [x3-go-back|Go back
+      |Go back
+  type x3-pin "1357"
+  tap x3-delete "Delete my account Delete my account"
