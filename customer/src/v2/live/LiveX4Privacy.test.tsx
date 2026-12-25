@@ -1,0 +1,20 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import { PRIVACY_URL } from '@/screens/Privacy';
+import LiveX4Privacy from './LiveX4Privacy';
+
+jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+describe('connected build: privacy', () => {
+  it('opens without a sign-in, says no payment is taken and opens the real policy', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<LiveX4Privacy />);
+    expect(screen.getByText('This test build takes no payment.')).toBeTruthy();
+    // Nothing from the sample page's summary of terms that are not in force.
+    expect(screen.queryByText(/3 jobs/)).toBeNull();
+    expect(screen.queryByText(/Nobody sees your number/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('x4-privacy-open'));
+    expect(open).toHaveBeenCalledWith(PRIVACY_URL);
+    open.mockRestore();
+  });
+});

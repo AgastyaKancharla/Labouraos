@@ -1,3 +1,5 @@
+import { isV2Connected } from '../connected';
+import LiveX4Privacy from '../live/LiveX4Privacy';
 import { Btn, Card, Col, Header, Li, List, Note, Screen, Txt, soon } from '../ui';
 
 const READ_IN_FULL: readonly { title: string; sub: string }[] = [
@@ -30,8 +32,13 @@ const CHOICES: readonly { title: string; sub: string }[] = [
   { title: 'Correct my details', sub: 'Name, date of birth and gender follow your ID' },
 ];
 
-/** Privacy, terms and company details: a page that opens without logging in. */
+/** Privacy: the sample page, or in the connected build the page that says only what that build does. */
 export default function X4Privacy() {
+  return isV2Connected() ? <LiveX4Privacy /> : <SampleX4Privacy />;
+}
+
+/** Privacy, terms and company details: a page that opens without logging in. */
+function SampleX4Privacy() {
   return (
     <Screen header={<Header back title="Privacy and terms" sub="You can read this before you sign up" />} testID="x4-privacy">
       <Note tone="info">This page opens without logging in, and shows in the language you chose.</Note>
