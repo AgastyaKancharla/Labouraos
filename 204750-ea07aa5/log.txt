@@ -187,3 +187,56 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancies
+      |For which vacancy?
+     [b3-pick-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+      |Cook
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
