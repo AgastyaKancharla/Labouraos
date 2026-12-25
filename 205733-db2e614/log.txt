@@ -2119,3 +2119,36 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [pay-call|Ask Laboura to call me
+      |Ask Laboura to call me
+     [match-j86tZHNZVrYQCyYTIUOVmCud-refresh|Check again
+      |Check again
+     [match-j86tZHNZVrYQCyYTIUOVmCud-cancel|Pick someone else
+      |Pick someone else
+      |Your vacancies
+     [b5-vac-401c7727-0933-4108-9f19-8cb858bb5451|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No one shown yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No one shown yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000091'} -> {'done': [{'id': '44d367c1-5428-4782-b20f-fba633cc2ba4', 'amount': 1062000}]}
