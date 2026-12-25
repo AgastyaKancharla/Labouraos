@@ -4987,3 +4987,10 @@ OK partner sign-up
   * rp-terms-legal-short / rp-terms-legal-toggle "Read the full terms Read the full terms": changed the page
   * rp-terms-legal-full / rp-terms-legal-toggle "Hide the full terms Hide the full terms": went to rp-terms-legal
   * rp-terms-legal / rp-terms-legal-toggle "Read the full terms Read the full terms": went to rp-terms-legal-full
+  * r5-ready-body-content / r5-payouts "See payouts See payouts": went to r4-payouts-body-content
+  * r4-payouts-body-content / payout-open "Add or change payout details Add or change payout details": changed the page
+  * r4-payouts-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / r2-payouts "Payouts and your people, What Laboura paid you and what is c": went to r4-payouts-body-content
+  * r4-payouts-body-content / Payouts "Payouts Payouts": NOTHING CHANGED
+  * r4-payouts-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / r6-me-details "Edit my details, Your name, what you do and your area Edit m": went to j2f-edit-body-content
