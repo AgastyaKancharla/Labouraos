@@ -3302,3 +3302,20 @@ Real jobs nearby.
      [j4-interested|I'm interested
       |I'm interested
   tap j4-interested "I'm interested I'm interested"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Both said yes
+      |The next step shows under Interviews. You pay nothing now.
+     [j4-next|See the next step
+      |See the next step
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Shift
+      |Any shift
+      j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+OK second job seeker says Interested
+
+### no second payment
