@@ -471,3 +471,87 @@ OK partner sign-up
   * r2-home-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
   * r2-home-body-content / Me "Me Me": went to r6-me-body-content
   * r6-me-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
+  pressed 51; seen and not pressed: 107
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-lang-Telugu
+    - s1-body-content s1-lang-Tamil
+    - s1-body-content s1-lang-Malayalam
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-call
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body-content s2-forgot
+    - live-s2-login-body-content s2-retry
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - live-s2-login-body s2-call
+    - j1-register-body Back
+    - j1-register-body j1-dob-day
+    - j1-register-body Month: Choose
+    - j1-register-body j1-dob-year
+    - j1-register-body j1-next
+    - b1-register-body Back
+    - b1-register-body b1-name
+    - b1-register-body Owner
+    - b1-register-body Manager
+    - b1-register-body HR
+    - b1-register-body Supervisor
+    - b1-register-body b1-next
+    - r1-register-body-content Back
+    - r1-register-body-content r1-name
+    - r1-register-body-content Shop staff
+    - r1-register-body-content Shop owner
+    - r1-register-body-content Security guard
+    - r1-register-body-content Working person
+    - r1-register-body-content Other
+    - r1-register-body-content A business
+    - r1-register-body-content r1-locate
+    - r1-register-body-content r1-area-search
+    - r1-register-body-content Banashankari · 560070
+    - r1-register-body-content Banaswadi · 560043
+    - r1-register-body-content Basavanagudi · 560004
+    - r1-register-body-content Bellandur · 560103
+    - r1-register-body-content Bommanahalli · 560068
+    - r1-register-body-content BTM Layout 2nd Stage · 560076
+    - r1-register-body-content Domlur · 560071
+    - r1-register-body-content Electronic City · 560100
+    - r1-register-body-content Frazer Town · 560005
+    - r1-register-body-content Gandhinagar (Majestic) · 560009
+    - r1-register-body-content Hebbal · 560024
+    - r1-register-body-content Hennur · 560043
+    - r1-register-body-content HSR Layout · 560102
+    - r1-register-body-content Indiranagar · 560038
+    - r1-register-body-content Jalahalli · 560013
+    - r1-register-body-content JP Nagar · 560078
+    - r1-register-body-content Kengeri · 560060
+    - r1-register-body-content Koramangala · 560034
+    - r1-register-body-content KR Puram · 560036
+    - r1-register-body-content Kumaraswamy Layout · 560078
+    - r1-register-body-content Madiwala · 560068
+    - r1-register-body-content Mahadevapura · 560048
+    - r1-register-body-content Jayanagar
+    - r1-register-body-content r1-area-pincode
+    - r1-register-body-content Read the privacy notice
+    - r1-register-body-content r1-go-on
+    - x2-help-live-body-content Back
+    - com.android.systemui Registration
+    - com.android.systemui Referrals and payouts
+    - com.android.systemui Change my details
+    - com.android.systemui Something else
+    - com.android.systemui As soon as possible
+    - com.android.systemui At a time I choose
+    - com.android.systemui x2-request-callback
+    - x1-alerts-live-body-content Back
+OK partner: every button from home
+
+### partner deletes the account
