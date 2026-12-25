@@ -536,3 +536,116 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000041"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Referral partner
+      |Suma
+      |Your code RF-00002
+      |Refer someone
+      r2-reward|You earn ₹200 when a person you referred joins a job.
+     [r2-refer|Share your code
+      |Share your code
+      |Your money
+     [r2-payouts|Payouts and your people, What Laboura paid you and what is coming
+      |Payouts and your people
+      |What Laboura paid you and what is coming
+     [r2-ready|Before you can be paid, 0 of 4 checks done
+      |Before you can be paid
+      |0 of 4 checks done
+     [r2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap Me "Me Me"
+  -- r6-me-body-content
+      |Laboura
+      |Me
+      r6-me-name|Suma
+      |Referral partner
+      r6-me-code|ID RF-00002
+      r6-me-mobile|Mobile +91 ••••••0041
+     [r6-me-details|Edit my details, Your name, what you do and your area
+      |Edit my details
+      |Your name, what you do and your area
+     [r6-me-payouts|Payouts, Money Laboura sent you
+      |Payouts
+      |Money Laboura sent you
+     [r6-me-alerts|Alerts
+      |Alerts
+     [r6-me-language|Language, English
+      |Language
+      |English
+     [r6-me-help|Help and talk to Laboura
+      |Help and talk to Laboura
+     [r6-me-privacy|Privacy and my data
+      |Privacy and my data
+     [r6-me-delete|Delete my account
+      |Delete my account
+      |Your other profiles
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap ^Delete my account "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+      |!
+      |It is not done at once
+      |Our team deletes each account by hand after you ask.
+     [x3-continue|Continue to delete
+      |Continue to delete
+     [x3-keep|Keep my account
+      |Keep my account
+  tap x3-continue "Continue to delete Continue to delete"
+  -- x3-delete-live-body
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      |Enter your PIN to confirm
+     [x3-pin|4-digit PIN
+      |After this you are signed out of the app on this phone.
+     [x3-delete|Delete my account (off)
+      |Delete my account
+     [x3-go-back|Go back
+      |Go back
+  type x3-pin "1357"
+  tap x3-delete "Delete my account Delete my account"
+  -- x3-delete-live-body
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Delete my account
+      |Enter your PIN to confirm
+     [x3-pin|4-digit PIN
+      x3-problem|Wrong PIN. 4 tries left.
+      |After this you are signed out of the app on this phone.
+     [x3-delete|Delete my account (off)
+      |Delete my account
+     [x3-go-back|Go back
+      |Go back
+     [input_method_nav_back|Back
+     [input_method_nav_ime_switcher|Switch input method
+  type x3-pin "4826"
+  tap x3-delete "Delete my account Delete my account"
