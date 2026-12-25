@@ -163,3 +163,4 @@ Traceback (most recent call last):
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 RuntimeError: the phone had to start again
 OFFICE READY
+exit 0
