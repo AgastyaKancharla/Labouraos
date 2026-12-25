@@ -26,13 +26,16 @@ def js_register(name='Ravi Kumar', trade='Cook', area='Jayanagar', years=3):
 def biz_register(name='Meena Rao', shop='Green Leaf Cafe', kind='Restaurant', trade='Cook', pay=('15000', '18000')):
     find('b1-name', wait=20); look(); shot('b1-you'); tap('b1-next'); shot('b1-you-missing'); type_('b1-name', name); tap('Owner'); shot('b1-you-filled'); tap('b1-next')
     find('b1-biz-name'); shot('b1-shop'); type_('b1-biz-name', shop); type_('b1-kind-search', kind); tap(kind); tap('1-5 people'); shot('b1-shop-kind'); tap('b1-next')
-    find('b1-street'); look(); shot('b1-where'); type_('b1-street', '12 Test Street'); tap('b1-area'); time.sleep(1); look(); shot('b1-area-open')
-    n = [x for x in dump() if x.cls.endswith('EditText') and x.id not in ('b1-street', 'b1-door', 'b1-landmark')]
-    if n: adb('shell', 'input', 'tap', *map(str, n[0].mid)); adb('shell', 'input', 'text', 'Jayanagar'); time.sleep(1); look()
-    tap(re.compile('^Jayanagar')); time.sleep(1); look(); shot('b1-area'); tap('b1-next'); time.sleep(1); look(); shot('b1-staff')
+    find('b1-street'); look(); shot('b1-where'); type_('b1-area-search', 'Jayanagar'); look(); shot('b1-area-open'); tap(re.compile('^Jayanagar')); time.sleep(.6); type_('b1-street', '12 Test Street'); look(); shot('b1-area'); tap('b1-next'); time.sleep(1); look(); shot('b1-staff')
     type_('b1-trade-search', trade); tap(trade); time.sleep(.5); look(); shot('b1-staff-picked')
     type_('b1-staff-min-0', pay[0]); type_('b1-staff-max-0', pay[1]); tap('Any'); look(); shot('b1-staff-filled'); tap('b1-next'); time.sleep(1); look(); shot('b1-last')
 
+def inside(q):
+    n = find(q, must=False, wait=6, scroll=False)
+    if not n: return ''
+    return ' '.join(dict.fromkeys(k.text or k.desc for k in LASTNODES() if (k.text or k.desc) and k.box[1] >= n.box[1] - 2 and k.box[3] <= n.box[3] + 2))
+def LASTNODES():
+    import drive; return drive.LAST
 def try_(name, f):
     print(f'\n### {name}')
     try: f(); print(f'OK {name}'); return True

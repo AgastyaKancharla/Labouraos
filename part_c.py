@@ -1,6 +1,6 @@
 # The code by itself: every way it can go, for a job seeker and a business. No code leaves this computer.
 from flows import *
-def err(): n = find('s2-error', must=False, wait=6, scroll=False); print('  ERROR ON SCREEN:', n.words() if n else None); return n.words() if n else ''
+def err(): w = inside('s2-error'); print('  ERROR ON SCREEN:', w); return w
 def part(name): print(f'\n### {name}')
 def step(name, f):
     part(name)
