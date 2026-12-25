@@ -3445,3 +3445,11 @@ OK log in b2-home
   * b8-setup-body-content / New is fine "New is fine New is fine": changed the page
   * b8-setup-body-content / 1 year "1 year 1 year": changed the page
   * b8-setup-body-content / 2 years "2 years 2 years": changed the page
+  * b8-setup-body-content / 3 years "3 years 3 years": changed the page
+  * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b2-home-body-content / b2-staff "Your staff, People you hired through Laboura Your staff Peop": went to b6-staff-body
+  * b2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / match-0b5xIRiLajwFV05sakAFgexp-not-selected "Not selected Not selected": changed the page
+  * b5-hiring-body-content / match-0b5xIRiLajwFV05sakAFgexp-no-show "The person did not come The person did not come": changed the page
+  * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
