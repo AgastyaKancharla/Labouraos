@@ -668,3 +668,59 @@ Real jobs nearby.
   tap b1-next "Continue Continue"
   * b1-shop / Restaurant "Restaurant Restaurant": changed the page
   b1-shop: 1 choices, silent: []
+  keyboard top 1517, box b1-biz-name at [93, 706, 987, 766]
+  type b1-biz-name "Green Leaf Cafe"
+  -- b1-register-body
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |2 of 5
+      |Your business
+      |Business name (as on the board)
+     [b1-biz-name|Green Leaf Cafe
+      |Kind:
+     [|Restaurant
+      |Restaurant
+      b1-kind-change|Change
+      |How many people work there now?
+     [|1-5 people
+      |1-5 people
+     [|6-20 people
+      |6-20 people
+     [|21-50 people
+      |21-50 people
+     [|51-200 people
+      |51-200 people
+     [|200+ people
+      |200+ people
+     [b1-next|Continue
+      |Continue
+FAILED every choice of the business sign-up: not on the screen: 'b1-kind-search', screen b1-register-body
+  -- b1-register-body
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |2 of 5
+      |Your business
+      |Business name (as on the board)
+     [b1-biz-name|Green Leaf Cafe
+      |Kind:
+     [|Restaurant
+      |Restaurant
+      b1-kind-change|Change
+      |How many people work there now?
+     [|1-5 people
+      |1-5 people
+     [|6-20 people
+      |6-20 people
+     [|21-50 people
+      |21-50 people
+     [|51-200 people
+      |51-200 people
+     [|200+ people
+      |200+ people
+     [b1-next|Continue
+      |Continue
+fees {"count":1}
+OFFICE READY
+exit 0
