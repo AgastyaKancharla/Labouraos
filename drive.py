@@ -145,7 +145,7 @@ def type_(q, text, **k):
     print(f'  type {q} "{text}"')
     if isinstance(q, str):
         m = [k for k in dump() if k.id == q]
-        if m and m[0].text.strip() != text.strip(): shot('TYPED-WRONG'); print(f'  !! TYPED WRONG: the box {q} holds "{m[0].text}"')
+        if m and '•' not in m[0].text and m[0].text.strip() != text.strip(): shot('TYPED-WRONG'); print(f'  !! TYPED WRONG: the box {q} holds "{m[0].text}"')
 
 def look(ns=None):
     ns = ns or dump(); print(f'  -- {screen(ns)}')

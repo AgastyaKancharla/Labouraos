@@ -13,7 +13,9 @@ def business_opens_job():
     if not find('b2-draft-go', must=False, wait=3): return print('  the job opened with the sign-up')
     tap('b2-draft-go'); page('b8-confirm')
     if find(RX('^I know the legal minimum wage'), must=False, wait=1): tap(RX('^I know the legal minimum wage'))
-    type_('b8-confirm-pin', '4826'); shot('b8-pin'); tap('b8-confirm-go'); find('b8-confirmed', wait=15); page('b8-open'); tap('b8-see-people'); page('b3-people')
+    type_('b8-confirm-pin', '4826'); shot('b8-pin'); tap('b8-confirm-go')
+    if find('b8-confirm-ticked', must=False, wait=4): page('b8-tick'); tap(RX('^I know the legal minimum wage')); tap('b8-confirm-ticked')
+    find('b8-confirmed', wait=15); page('b8-open'); tap('b8-see-people'); page('b3-people')
 def business_interested():
     biz(); goto('People'); page('b3-people'); tap(RX('^b3-person-')); page('b4-person'); tap(RX('^Interested')); page('b4-interested')
 def seeker_interested():
