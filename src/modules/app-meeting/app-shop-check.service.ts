@@ -64,6 +64,8 @@ export class AppShopCheckService {
   /** Where a business stands before its first payment. */
   async needOf(business: Business, now: Date): Promise<ShopCheckNeed> {
     if (business.appCheckStatus === 'failed') return 'failed';
+    // A store reviewer has no shop to photograph, and never meets a real person.
+    if (business.storeReview) return 'done';
     const free = { ...business, firstHireRequired: false };
     const approved = businessCandidateAccess(free, now).allowed;
     const onlyNotChecked = NOT_CHECKED_YET_STATUSES.includes(business.verificationStatus ?? 'lead')

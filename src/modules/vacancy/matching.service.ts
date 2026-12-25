@@ -43,6 +43,8 @@ const OPTIONAL_PROFILE_FIELDS = [
 type FactorName = (typeof WEIGHT_KEYS)[number];
 type MatchCandidate = {
   id: string;
+  /** Made with a store reviewer's number: meets only the other store review account. */
+  storeReview?: boolean;
   status: string;
   name: string;
   minSalary: number;
@@ -120,7 +122,7 @@ type VacancyForMatching = {
   /** The picked business shift's times (17 Nov): day/night is read from them. */
   shiftStartTime?: string | null;
   shiftEndTime?: string | null;
-  business: BusinessCandidateAccessInput;
+  business: BusinessCandidateAccessInput & { storeReview?: boolean };
 };
 
 type CandidateMatch = {
@@ -263,8 +265,9 @@ export class MatchingService {
   /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
   private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}): Promise<Prisma.JobSeekerWhereInput> {
     const ids = await this.consentOnlyIds();
-    if (ids.length === 0) return { status: 'active', ...extra };
-    return { AND: [{ OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
+    // A store reviewer's record is never offered to a real shop.
+    if (ids.length === 0) return { status: 'active', storeReview: false, ...extra };
+    return { AND: [{ storeReview: false, OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
   }
 
   /**
@@ -396,7 +399,7 @@ export class MatchingService {
     const result = new Map<string, string[] | null>();
     if (vacancyIds.length === 0) return result;
     const vacancies = (await this.prisma.vacancy.findMany({
-      where: { id: { in: vacancyIds } },
+      where: { id: { in: vacancyIds }, business: { storeReview: false } },
       include: { business: true },
     })) as unknown as VacancyForMatching[];
     const listedTrades = new Set(
@@ -536,7 +539,7 @@ export class MatchingService {
 
     const weights = this.readWeights(policy.matchingWeights);
     const vacancies = await this.prisma.vacancy.findMany({
-      where: { status: 'open', latitude: { not: null }, longitude: { not: null }, ...(options.vacancyId ? { id: options.vacancyId } : {}) },
+      where: { status: 'open', business: { storeReview: false }, latitude: { not: null }, longitude: { not: null }, ...(options.vacancyId ? { id: options.vacancyId } : {}) },
       include: {
         business: true,
         interviewSlots: {
@@ -690,7 +693,8 @@ export class MatchingService {
 
     const now = this.clock.now();
     const pool = options.freeMatching
-      ? (await this.loadCandidatePool(FREE_MATCHING_POOL)).map(withoutLiveOffers)
+      // The two store review accounts meet only each other.
+      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
       : (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active');
     const { matches } = this.evaluate(
       { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
@@ -775,7 +779,7 @@ export class MatchingService {
     const trades = await loadTradeResolver(this.prisma);
     const listedTrades = await this.listedTradeKeys();
     const vacancies = await this.prisma.vacancy.findMany({
-      where: { status: options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open', latitude: { not: null }, longitude: { not: null }, ...(onlyVacancyId ? { id: onlyVacancyId } : {}) },
+      where: { status: options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open', latitude: { not: null }, longitude: { not: null }, business: { storeReview: seeker.storeReview === true }, ...(onlyVacancyId ? { id: onlyVacancyId } : {}) },
       include: { business: true },
     });
     const full = await this.fullVacancyIds(vacancies);

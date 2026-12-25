@@ -21,6 +21,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -637,7 +638,8 @@ export class BusinessService {
       const savedBusiness = await tx.business.create({
         data: {
           code,
-          name: dto.name.trim(),
+          name: isStoreReviewPhone(phone) ? storeReviewName(dto.name.trim()) : dto.name.trim(),
+          storeReview: isStoreReviewPhone(phone),
           address: dto.address?.trim() ?? null,
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).

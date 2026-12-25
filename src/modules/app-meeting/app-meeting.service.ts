@@ -87,7 +87,9 @@ export class AppMeetingService {
     await this.assertOn();
     const profile = await this.scope.profile(accountId, profileId);
     if (profile.kind !== 'job_seeker' && profile.kind !== 'business') return { matches: [] };
-    await this.settle(profile.kind === 'business' ? { businessId: profile.businessId! } : { jobSeekerId: profile.jobSeekerId! });
+    const own = profile.kind === 'business' ? { businessId: profile.businessId! } : { jobSeekerId: profile.jobSeekerId! };
+    await this.settleStoreReview(own);
+    await this.settle(own);
     const rows = await this.prisma.matchInterest.findMany({
       where: {
         ...(profile.kind === 'business' ? { businessId: profile.businessId!, ...(profile.branchId ? { vacancy: { branchId: profile.branchId } } : {}) } : { jobSeekerId: profile.jobSeekerId! }),
@@ -97,7 +99,7 @@ export class AppMeetingService {
       },
       orderBy: { updatedAt: 'desc' },
       take: 100,
-      include: { vacancy: { select: VACANCY }, jobSeeker: { select: { id: true, name: true, status: true, paymentReceivedAt: true } } },
+      include: { vacancy: { select: VACANCY }, jobSeeker: { select: { id: true, name: true, status: true, paymentReceivedAt: true, storeReview: true } } },
     });
     const meetings = await this.prisma.appMeeting.findMany({
       where: { matchInterestId: { in: rows.map((r) => r.id) } },
@@ -123,7 +125,8 @@ export class AppMeetingService {
         const v = row.vacancy;
         const isBusiness = profile.kind === 'business';
         // Names, the time's place and the map: only once it is fixed, which is after both paid and the ID check.
-        const fixed = m !== null && m.bookedAt !== null && interview !== null;
+        const review = m !== null && m.bookedAt !== null && m.interviewId === null && row.jobSeeker.storeReview;
+        const fixed = m !== null && m.bookedAt !== null && (interview !== null || review);
         return {
           vacancyId: v.id,
           job: {
@@ -139,8 +142,8 @@ export class AppMeetingService {
             timeChosen: m.timeChosen,
             // Null while the hours are stopped (our team is looking at his ID): the business never reads that anything is "checked".
             payBy: times.has(m.id) && !times.get(m.id)!.stopped ? times.get(m.id)!.until : null,
-            startsAt: interview?.slotStartsAt ?? null,
-            endsAt: interview?.slotEndsAt ?? null,
+            startsAt: interview?.slotStartsAt ?? (review ? m.timeChosen : null),
+            endsAt: interview?.slotEndsAt ?? (review && m.timeChosen ? new Date(m.timeChosen.getTime() + BOOKED_SLOT_MS) : null),
             myAnswer: isBusiness ? m.businessAnswer : m.seekerAnswer,
             ...(isBusiness && profile.role === 'owner' && !profile.branchId
               ? { plan: m.position.plan, totalPaise: m.position.feePaise + m.position.gstPaise, paid: m.position.paidAt !== null }
@@ -322,7 +325,7 @@ export class AppMeetingService {
   }
 
   /** The bank has the money of a position (after-payment hook; safe to run twice). */
-  async onPositionPaid(paymentId: string, confirmedAt: Date): Promise<void> {
+  async onPositionPaid(paymentId: string, confirmedAt: Date, invoice = true): Promise<void> {
     const position = await this.prisma.appPosition.findUnique({ where: { paymentId } });
     if (!position) return;
     const now = this.clock.now();
@@ -343,7 +346,7 @@ export class AppMeetingService {
         },
       });
     });
-    await this.issueInvoice(paymentId, position);
+    if (invoice) await this.issueInvoice(paymentId, position);
     if (asked?.status === 'waiting_seeker') await this.tellSeekerWaiting(asked, policy.appSeekerPayHours);
     if (asked?.status === 'needs_times') await this.tellBusiness(asked, 'meeting_needs_times');
   }
@@ -392,11 +395,17 @@ export class AppMeetingService {
     if (!meeting || meeting.status !== 'waiting_seeker' || !meeting.timeChosen || !meeting.seekerAcceptedAt) return false;
     const now = this.clock.now();
     if (meeting.timeChosen.getTime() <= now.getTime() + FIX_AHEAD_MS) return false;
-    const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: meeting.jobSeekerId }, select: { status: true } });
+    const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: meeting.jobSeekerId }, select: { status: true, storeReview: true } });
     const ready = seeker.status === 'active'
       || (['consented', 'pending_activation', 'paid_waiting_id'].includes(seeker.status) && (await jobSeekersFree(this.switches)));
     // The ID check is never skipped, whoever pays: a worker's ID is checked before he goes to any business.
     if (!ready || !(await idPassedAt(this.prisma, meeting.jobSeekerId))) return false;
+    if (seeker.storeReview) {
+      // An example only: the app shows the fixed interview, and no real interview, call or staff task is made.
+      const shown = await this.prisma.appMeeting.updateMany({ where: { id: meeting.id, status: 'waiting_seeker' }, data: { status: 'booked', bookedAt: now } });
+      if (shown.count === 1) await this.prisma.appPosition.update({ where: { id: meeting.positionId }, data: { peopleUsed: { increment: 1 } } });
+      return shown.count === 1;
+    }
     const booked = await this.interviews.bookFromApp(
       { vacancyId: meeting.vacancyId, jobSeekerId: meeting.jobSeekerId, startsAt: meeting.timeChosen, endsAt: new Date(meeting.timeChosen.getTime() + BOOKED_SLOT_MS), now },
       async (tx, interviewId) => {
@@ -491,7 +500,44 @@ export class AppMeetingService {
   async sweep(): Promise<number> {
     if (!(await appInterviewsOn(this.switches))) return 0;
     await this.shop.tellResults();
+    await this.tidyStoreReview();
     return this.settle({});
+  }
+
+  /**
+   * The two store review accounts (JobSeeker/Business.storeReview): nobody pays, so a typed UPI reference is taken as the
+   * example of a payment and the next screen opens. No payment is confirmed, no invoice is made and no bank line is matched.
+   */
+  private async settleStoreReview(where: { businessId?: string; jobSeekerId?: string }): Promise<void> {
+    if (where.businessId) {
+      const business = await this.prisma.business.findUnique({ where: { id: where.businessId }, select: { storeReview: true } });
+      if (!business?.storeReview) return;
+      const paid = await this.prisma.payment.findMany({
+        where: { businessId: where.businessId, type: POSITION_PAYMENT_TYPE, status: 'pending', payerUtrHint: { not: null } }, select: { id: true },
+      });
+      for (const payment of paid) await this.onPositionPaid(payment.id, this.clock.now(), false);
+      return;
+    }
+    if (!where.jobSeekerId) return;
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: where.jobSeekerId }, select: { storeReview: true, paymentReceivedAt: true } });
+    if (!seeker?.storeReview || seeker.paymentReceivedAt) return;
+    const typed = await this.prisma.payment.count({ where: { jobSeekerId: where.jobSeekerId, type: 'activation', status: 'pending', payerUtrHint: { not: null } } });
+    if (typed > 0) await this.prisma.jobSeeker.update({ where: { id: where.jobSeekerId }, data: { status: 'active', paymentReceivedAt: this.clock.now() } });
+  }
+
+  /** What the store review accounts leave behind never becomes work for staff: open tasks close, and day-old example payments too. */
+  private async tidyStoreReview(): Promise<void> {
+    const [seekers, businesses] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { storeReview: true }, select: { id: true } }),
+      this.prisma.business.findMany({ where: { storeReview: true }, select: { id: true } }),
+    ]);
+    const ids = [...seekers, ...businesses].map((row) => row.id);
+    if (ids.length === 0) return;
+    await this.prisma.followUpTask.updateMany({ where: { subjectId: { in: ids }, status: 'pending' }, data: { status: 'done' } });
+    await this.prisma.payment.updateMany({
+      where: { status: 'pending', createdAt: { lt: new Date(this.clock.now().getTime() - 24 * HOUR_MS) }, OR: [{ jobSeekerId: { in: ids } }, { businessId: { in: ids } }] },
+      data: { status: 'failed' },
+    });
   }
 
   private async settle(where: Prisma.AppMeetingWhereInput): Promise<number> {

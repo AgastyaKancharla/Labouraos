@@ -19,6 +19,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -389,7 +390,8 @@ export class JobSeekerService {
       const created = await tx.jobSeeker.create({
         data: {
           code,
-          name: form.name,
+          name: isStoreReviewPhone(phone) ? storeReviewName(form.name) : form.name,
+          storeReview: isStoreReviewPhone(phone),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
           phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
