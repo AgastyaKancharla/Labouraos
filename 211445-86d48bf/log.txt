@@ -2954,3 +2954,69 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap Interviews "Interviews"
+  -- match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Interview fixed
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99-when|Sun 27 Dec, 10:30 AM
+      |Business
+      |Green Leaf Cafe
+      |Address
+      |Jayanagar
+      |Ask for
+      |Meena Rao
+     [match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99-map|Directions
+      |Directions
+     [match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99-call|Call through Laboura
+      |Call through Laboura
+      |Our team answers and connects you to the business. Numbers are not shown.
+     [match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99-change|Change the time
+      |Change the time
+     [match-67057d2a-4f07-44a9-b5c8-c1cbdc1cee99-issue|I have a problem
+      |I have a problem
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK no internet for a while
+
+### a problem on the day
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000081"
+  tap s2-next "Continue Continue"
