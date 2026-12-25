@@ -2172,3 +2172,7 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
