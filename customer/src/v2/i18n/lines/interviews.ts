@@ -138,6 +138,8 @@ export const INTERVIEW_LINES: readonly Line[] = [
   ["With replacement: {fee}% of one month's salary", 'रिप्लेसमेंट के साथ: एक महीने की सैलरी का {fee}%', 'ಬದಲಿಯೊಂದಿಗೆ: ಒಂದು ತಿಂಗಳ ಸಂಬಳದ {fee}%'],
   ["With replacement: {fee}% of one month's salary + {gst}% GST", 'रिप्लेसमेंट के साथ: एक महीने की सैलरी का {fee}% + {gst}% GST', 'ಬದಲಿಯೊಂದಿಗೆ: ಒಂದು ತಿಂಗಳ ಸಂಬಳದ {fee}% + {gst}% GST'],
   ['Paid in full before the first interview. If the first person does not fit, you meet the next one for the same position and do not pay again.', 'पहले इंटरव्यू से पहले पूरा पेमेंट। अगर पहला व्यक्ति ठीक न लगे, तो उसी पद के लिए अगले व्यक्ति से मिलें, दोबारा पेमेंट नहीं करना है।', 'ಮೊದಲ ಸಂದರ್ಶನದ ಮೊದಲು ಪೂರ್ತಿ ಪಾವತಿ. ಮೊದಲ ವ್ಯಕ್ತಿ ಸರಿಹೊಂದದಿದ್ದರೆ, ಅದೇ ಹುದ್ದೆಗೆ ಮುಂದಿನ ವ್ಯಕ್ತಿಯನ್ನು ಭೇಟಿ ಮಾಡಿ, ಮತ್ತೆ ಹಣ ಕೊಡಬೇಕಿಲ್ಲ.'],
+  ['Your interview is fixed', 'आपका इंटरव्यू तय है', 'ನಿಮ್ಮ ಸಂದರ್ಶನ ನಿಗದಿಯಾಗಿದೆ'],
+  ['See the details', 'पूरी जानकारी देखें', 'ವಿವರಗಳನ್ನು ನೋಡಿ'],
   ['Open phone settings', 'फोन की सेटिंग खोलें', 'ಫೋನ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಿರಿ'],
   ['Your shop is confirmed. You can fix interviews.', 'आपकी दुकान की पुष्टि हो गई है। आप इंटरव्यू तय कर सकते हैं।', 'ನಿಮ್ಮ ಅಂಗಡಿ ಖಚಿತವಾಗಿದೆ. ನೀವು ಇಂಟರ್ವ್ಯೂ ನಿಗದಿ ಮಾಡಬಹುದು.'],
   ['Laboura will call you about your shop', 'Laboura आपकी दुकान के बारे में आपको कॉल करेगा', 'Laboura ನಿಮ್ಮ ಅಂಗಡಿ ಬಗ್ಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ'],

@@ -162,7 +162,7 @@ export default function LiveJ9Verify() {
       header={
         <Header
           back
-          title={kind === 'business' && meetings ? 'Business agreement' : kind === 'job_seeker' && meetings ? 'Photo and ID check' : TITLE[kind]}
+          title={kind === 'business' && meetings ? 'Business agreement' : kind === 'job_seeker' && meetings ? (feeNow ? 'Confirm your interview' : 'Photo and ID check') : TITLE[kind]}
           right={
             <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
               Need help?

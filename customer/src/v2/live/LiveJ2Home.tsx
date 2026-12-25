@@ -12,7 +12,7 @@ import { DeletionCard, TermsChangedCard } from './accountParts';
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { JobCard } from './LiveJ3Jobs';
-import { MatchNews } from './matchParts';
+import { fixedNext, MatchNews, useMatches } from './matchParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -175,7 +175,9 @@ export default function LiveJ2Home() {
   const loading = me.loading || (profileId !== '' && home.isLoading);
   const failed = !loading && (me.error !== null || home.isError || wrongKind);
   const code = data?.code ?? me.profile?.code ?? null;
-  const news = data ? newsOf(data) : null;
+  // A fixed interview of a match has its own card, with the details a tap away: it is not said twice.
+  const { matches } = useMatches(profileId);
+  const news = data ? newsOf(fixedNext(matches) ? { ...data, interview: null, interviewAccepted: null } : data) : null;
   // With paid interviews on, the fee is asked for only when an interview waits (its own card), never here.
   const line = data ? leftToDo(data, payOn, feeWithInterview) : null;
   const interview = data?.interview ?? null;

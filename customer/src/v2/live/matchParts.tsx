@@ -523,18 +523,35 @@ export function Matches({ side, profile, now }: { side: Side; profile: ProfileSu
   );
 }
 
-/** On the homes: one card when a match waits for this person. */
+/** The interview that is fixed and still to come, the nearest first. */
+export const fixedNext = (matches: Match[]): Match | null =>
+  matches.filter((m) => stateOf(m) === 'booked' && m.meeting?.startsAt).sort((a, b) => Date.parse(a.meeting!.startsAt!) - Date.parse(b.meeting!.startsAt!))[0] ?? null;
+
+/** On the homes: a card when a match waits for this person, and one for the next fixed interview. */
 export function MatchNews({ side, profileId, testID }: { side: Side; profileId: string; testID: string }) {
   const nav = useNav();
   const { matches } = useMatches(profileId);
   const waiting = matches.filter((m) => needsYou(m, side)).length;
-  if (waiting === 0) return null;
+  const fixed = fixedNext(matches);
+  const go = () => nav.go(side === 'business' ? 'B5Hiring' : 'J5Requests');
+  const who = fixed ? (side === 'business' ? fixed.person?.name : fixed.place?.name) : null;
   return (
-    <Card variant="focus" tone="due" gap={6} testID={testID}>
-      <Txt v="h2">{side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
-      <Txt v="small" muted>{side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
-      <Btn label="See the next step" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go(side === 'business' ? 'B5Hiring' : 'J5Requests')} testID={`${testID}-go`} />
-    </Card>
+    <>
+      {waiting > 0 ? (
+        <Card variant="focus" tone="due" gap={6} testID={testID}>
+          <Txt v="h2">{side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
+          <Txt v="small" muted>{side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
+          <Btn label="See the next step" size="sm" style={{ marginTop: 6 }} onPress={go} testID={`${testID}-go`} />
+        </Card>
+      ) : null}
+      {fixed ? (
+        <Card variant="focus" tone="good" gap={6} testID={`${testID}-fixed`}>
+          <Txt v="h2">Your interview is fixed</Txt>
+          <Txt v="small" muted>{asTyped([whenIst(fixed.meeting!.startsAt!), who].filter(Boolean).join(' · '))}</Txt>
+          <Btn label="See the details" variant="line" size="sm" style={{ marginTop: 6 }} onPress={go} testID={`${testID}-fixed-go`} />
+        </Card>
+      ) : null}
+    </>
   );
 }
 

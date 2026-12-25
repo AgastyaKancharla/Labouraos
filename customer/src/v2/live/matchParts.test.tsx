@@ -6,7 +6,7 @@ import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { V2Provider } from '../store';
-import { mapUrl, Matches, matchWords, needsYou, pickable } from './matchParts';
+import { mapUrl, Matches, MatchNews, matchWords, needsYou, pickable } from './matchParts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -147,6 +147,16 @@ describe('paid interviews: the words and the days', () => {
     expect(needsYou(match({ meeting: meeting({ state: 'waiting_payment' }) }), 'job_seeker')).toBe(false);
     expect(needsYou(match(), 'business')).toBe(true);
     expect(needsYou(match(), 'job_seeker')).toBe(false);
+  });
+
+  it('on the homes: a fixed interview shows its time and place or person, one tap from the details', async () => {
+    const booked = match({ key: 'v-1', person: null, place: { name: 'Test Tiffins', address: null, area: null, contactPerson: null, latitude: null, longitude: null }, meeting: meeting({ state: 'booked', startsAt: TIME }) });
+    const api = fakeApi({ config, matches: async () => [booked] });
+    await renderWithApp(<V2Provider><MatchNews side="job_seeker" profileId={jsProfile.id} testID="news" /></V2Provider>, { api, account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByTestId('news-fixed')).toHaveTextContent(/Your interview is fixed.*30 Dec, 12:00 PM · Test Tiffins/);
+    expect(screen.queryByTestId('news')).toBeNull();
+    await fireEvent.press(screen.getByTestId('news-fixed-go'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J5Requests');
   });
 
   it('offers only times the server allows', () => {
