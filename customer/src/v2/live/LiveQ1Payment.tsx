@@ -9,34 +9,23 @@ import { useAuth } from '@/auth/AuthProvider';
 import { formatStampIst } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { openSecureSheet } from '@/sheet/openSheet';
-import { isPayOn } from '../connected';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, Card, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { kindOf } from './LiveJ9Verify';
+import { usePaySwitch } from './payParts';
+import { paymentWords } from './paymentWords';
 
 /**
  * "My payments", connected (GET /me/profiles/:id/payments): what is due, what was paid with its receipt, the
  * refunds, and where refunds go. For a job seeker, and for the owner of a business (`?for=business`); the
  * server shows a business's payments to nobody else. A partner pays nothing: their money is under Payouts.
- * Nothing is paid here: a payment that is due leads to the fee page.
+ * Nothing is paid here: a payment that is due leads to the fee page, which shows how to pay it (when paying is switched
+ * on) and takes the UPI reference number of a payment already made.
  */
 
 type Paid = PaymentsView['paid'][number];
 type Refund = PaymentsView['refunds'][number];
-
-const KIND_WORDS: Record<string, string> = {
-  job_seeker_fee: 'Registration fee',
-  first_hire: 'First hire fee',
-  placement_fee: 'Hiring fee',
-  guarantee_upgrade: 'Guarantee added',
-  replacement_upgrade: 'Replacement salary difference',
-};
-
-/** What a payment was for. A kind this app does not know is never shown raw. */
-export function paymentWords(kind: string): string {
-  return KIND_WORDS[kind] ?? 'Payment to Laboura';
-}
 
 /** "12 Dec 2026" (India time); null when the server sent no date or one that cannot be read. */
 function dateOf(iso: string | null | undefined): string | null {
@@ -129,7 +118,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
   const router = useRouter();
   const nav = useNav();
   const { activeProfile, setActiveProfileId } = useAuth();
-  const payOn = isPayOn();
+  const paySwitch = usePaySwitch();
   const query = useQuery({ queryKey: queryKeys.payments(profile.id), queryFn: () => api.payments(profile.id), refetchOnMount: 'always' });
   const data = query.data;
 
@@ -151,14 +140,16 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
               <Li
                 key={d.id}
                 title={paymentWords(d.kind)}
-                sub="Not paid yet"
+                sub={`Not paid yet · Tap ${paySwitch === 'on' ? 'to pay by UPI' : 'to see it'}`}
+                chevron
+                onPress={() => nav.go('P1Pay', { for: kind, ...(d.kind === 'first_hire' ? {} : { pay: d.id }) })}
                 right={<Txt v="money">{amountText(d.amountPaise)}</Txt>}
                 last={i === data.due.length - 1}
                 testID={`q1-due-${d.id}`}
               />
             ))}
           </List>
-          {payOn ? null : (
+          {paySwitch !== 'off' ? null : (
             <Note tone="info">
               <Txt v="note" color={NOTE_FG.info} testID="q1-pay-off">
                 {PAY_OFF_TEXT}

@@ -391,7 +391,7 @@ export default function LiveB8Setup() {
                   <Btn label="Take my photos and sign" variant="line" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="b8-sign" />
                   <Note tone="info">
                     <Txt v="note" color={NOTE_FG.info} testID="b8-sign-note">
-                      You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid here. Want help? Ask for a call.
+                      You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid in these steps. Want help? Ask for a call.
                     </Txt>
                   </Note>
                 </>

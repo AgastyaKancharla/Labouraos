@@ -25,16 +25,12 @@ beforeEach(() => {
 });
 
 describe('connected build: privacy', () => {
-  afterEach(() => {
-    delete process.env.EXPO_PUBLIC_V2;
-    delete process.env.EXPO_PUBLIC_V2_PAY;
-  });
-
   it('opens without a sign-in, says only what is true, and opens the real policy', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const api = fakeApi({ config });
     await renderWithApp(<LiveX4Privacy />, { api });
-    expect(screen.getByText('No payment is taken in this app.')).toBeTruthy();
+    expect(screen.getByText('If you pay Laboura, you pay by UPI from your own UPI app. This app never asks for your UPI PIN, card number or bank password.')).toBeTruthy();
+    expect(screen.queryByText(/no payment is taken/i)).toBeNull();
     expect(screen.queryByText(/test build/i)).toBeNull();
     expect(screen.getByText(/a selfie and your government ID/)).toBeTruthy();
     // Nothing from the sample page's summary of terms that are not in force.
@@ -46,14 +42,6 @@ describe('connected build: privacy', () => {
     await fireEvent.press(screen.getByTestId('x4-privacy-open'));
     expect(open).toHaveBeenCalledWith(PRIVACY_URL);
     open.mockRestore();
-  });
-
-  it('with paying switched on it no longer says that no payment is taken', async () => {
-    process.env.EXPO_PUBLIC_V2 = '1';
-    process.env.EXPO_PUBLIC_V2_PAY = '1';
-    await renderWithApp(<LiveX4Privacy />, { api: fakeApi({ config }) });
-    expect(screen.queryByText('No payment is taken in this app.')).toBeNull();
-    expect(screen.getByText(/You pay Laboura from your own UPI app/)).toBeTruthy();
   });
 
   it('signed in: the documents the person agreed to, and Delete my account', async () => {

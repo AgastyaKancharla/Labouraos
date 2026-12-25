@@ -94,7 +94,7 @@ describe('the words of a journey (journeyParts)', () => {
     expect(stepsLeft(runningJsHome())).toEqual([]);
     const waiting = waitingOf(jsHome());
     expect(waiting?.title).toBe('Interview offers start after your sign-up is complete');
-    expect(waiting?.body).toBe('Still to do: permission, photo, fee, ID check. Tap Finish my sign-up on Home to do your permission, photo and ID check. Paying in this app is coming soon.');
+    expect(waiting?.body).toBe('Still to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Paying in this app is coming soon.');
     expect(waitingOf(runningJsHome())).toBeNull();
     expect(waitingOf(null)).toBeNull();
     // A fee the server is still confirming is not asked for again.
@@ -103,6 +103,9 @@ describe('the words of a journey (journeyParts)', () => {
     expect(confirming?.body).not.toMatch(/Paying in this app/);
     const paused = waitingOf(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
     expect(paused?.title).toBe('Your profile is paused');
+    // Paying switched on by the server: nothing says "coming soon".
+    expect(waitingOf(jsHome(), true)?.body).toMatch(/The fee is under Me, My payments\.$/);
+    expect(waitingOf(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }), true)?.body).toBe('After 3 warnings interview offers stop. To start again, talk to Laboura from Help.');
   });
 
   it('builds the body of a "no" with only what was chosen', () => {

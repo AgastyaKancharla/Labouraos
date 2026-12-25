@@ -48,7 +48,8 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
   const [requestId, setRequestId] = useState<string | null>(null);
   const [codeRanOut, setCodeRanOut] = useState(false);
   const [resumeSeen, setResumeSeen] = useState(false);
-  const [paidTapped, setPaidTapped] = useState(false);
+  /** null: not said here yet, so the server's answer decides (a UPI reference number given before = "being checked"). */
+  const [paidSaid, setPaidSaid] = useState<boolean | null>(null);
   const [idNow, setIdNow] = useState(false);
   const [entered, setEntered] = useState(false);
   const key = ['verify', 'registration', token, requestId] as const;
@@ -59,7 +60,7 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
     // While "Paid — confirming": ask again every 5 seconds until the bank confirms.
     refetchInterval: (q) => {
       const d = q.state.data;
-      return d && !d.otpRequired && paidTapped && d.payment.state !== 'confirmed' && d.payment.state !== 'failed' ? 5_000 : false;
+      return d && !d.otpRequired && (paidSaid ?? d.payment.state === 'confirming') && d.payment.state !== 'confirmed' && d.payment.state !== 'failed' ? 5_000 : false;
     },
   });
   const codeExpired = useCallback(() => {
@@ -114,6 +115,8 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
 
   // No payment in this build: the ID check is next (the server needs only his consent and selfie for it).
   const payLater = moneyLater !== undefined;
+  // He already gave the reference number of a payment: show that it is being checked, never the QR code again by itself.
+  const paidTapped = paidSaid ?? (!payLater && data.payment.state === 'confirming');
   const step: RegistrationStep = payLater && data.currentStep === 'payment' && !data.steps.idCheck ? 'id_check' : data.currentStep;
   if (!resumeSeen && step !== 'complete' && !paidTapped) {
     return <Resume status={data} step={step} payLater={payLater} onContinue={() => setResumeSeen(true)} />;
@@ -124,12 +127,12 @@ export function JobSeekerSteps({ token, openInBrowser, browserBusy, onFinished, 
   // Rev 211: paid while the bank confirms → he can do the ID check straight away.
   if (idNow && !data.steps.idCheck && step !== 'complete') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
   if (step === 'complete' || (paidTapped && step === 'payment')) {
-    return <Paid status={data} onBackToPay={() => setPaidTapped(false)} onIdCheck={() => setIdNow(true)} onFinished={onFinished} />;
+    return <Paid status={data} onBackToPay={() => setPaidSaid(false)} onIdCheck={() => setIdNow(true)} onFinished={onFinished} />;
   }
   if (step === 'consent') return <ConsentStep {...common} />;
   if (step === 'selfie') return <SelfieStep {...common} />;
   if (step === 'id_check') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
-  return <PaymentStep {...common} onPaid={() => setPaidTapped(true)} />;
+  return <PaymentStep {...common} onPaid={() => setPaidSaid(true)} />;
 }
 
 function anyStepDone(data: RegistrationOpen): boolean {

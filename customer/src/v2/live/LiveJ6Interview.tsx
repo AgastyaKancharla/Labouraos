@@ -10,6 +10,7 @@ import { useNow } from '@/lib/useNow';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Col, DL, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
 import { addressOf, businessOf, directionsUrl, interviewKind, leftWords, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
+import { usePaySwitch } from './payParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -88,7 +89,8 @@ export default function LiveJ6Interview() {
   const kind = e ? interviewKind(e) : null;
   const directions = e ? directionsUrl(e) : null;
   const left = e ? leftWords(e.startsAt, now) : null;
-  const waiting = waitingOf(mine.home);
+  const payOn = usePaySwitch() === 'on';
+  const waiting = waitingOf(mine.home, payOn);
 
   return (
     <Screen testID="j6-interview" header={<Header back kicker="Interview" title={business ?? e?.trade ?? 'Your interview'} />}>

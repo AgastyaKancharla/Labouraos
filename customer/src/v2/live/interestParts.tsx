@@ -449,7 +449,7 @@ export function PeopleWaitingCard({ waiting, vacancyId, testID }: { waiting: Peo
   return (
     <>
       <WaitingCard words={PEOPLE_WAITING_WORDS[waiting]} params={waiting === 'not_confirmed' ? { vacancyId } : undefined} testID={testID} />
-      {waiting === 'fee_due' ? <PaySoon testID={`${testID}-pay-soon`} /> : null}
+      {waiting === 'fee_due' ? <PaySoon to="P1Pay" testID={`${testID}-pay-soon`} /> : null}
     </>
   );
 }

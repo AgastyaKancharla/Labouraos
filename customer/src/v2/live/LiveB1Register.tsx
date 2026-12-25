@@ -278,7 +278,7 @@ export default function LiveB1Register() {
         ) : null}
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info}>
-            <B>Still to do:</B> {done.owner ? 'the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies.' : 'the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies.'}
+            <B>Still to do:</B> {done.owner ? 'the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.' : 'the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.'}
           </Txt>
         </Note>
         {done.willCall ? (

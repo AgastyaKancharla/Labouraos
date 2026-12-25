@@ -17,6 +17,7 @@ import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { useNav } from '../nav';
 import { Btn, C, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody } from './accountParts';
+import { usePaySwitch } from './payParts';
 
 /**
  * Parts shared by the connected business screens (set-up and vacancies, Hiring, one vacancy, Your staff).
@@ -109,6 +110,7 @@ export function bizProblem(t: Translate, err: unknown): string {
   if (!isApiError(err) || err.isNetworkError) return errorText(t, err);
   const code = err.code;
   if (code === 'PIN_INVALID' || code === 'PIN_LOCKED') return errorText(t, err);
+  if (code === 'PAYMENTS_OFF') return 'Paying in this app is not open right now. Nothing was asked and nothing was charged.';
   if (code === 'STEP_UP_REQUIRED') return 'Please type your PIN again.';
   if (code === 'NOT_ALLOWED' && err.status === 403) return 'Only the owner or the contact person of this business can do this.';
   if (code === 'NOT_ALLOWED' || code === 'VACANCY_NOT_CLOSABLE') return 'This cannot be done right now. Ask Laboura for a call and we will help.';
@@ -123,11 +125,24 @@ export function bizProblem(t: Translate, err: unknown): string {
   return errorText(t, err);
 }
 
-// ------------------------------------------------------------------ payment: read only
+// ------------------------------------------------------------------ payment
 
-/** Where the server says money is due: nothing is paid in this app yet. */
-export function PaySoon({ testID }: { testID?: string }) {
+/**
+ * Where the server says money is due. Paying switched on: the way to the page that asks for it (`to`: the first hire
+ * fee; else the list of what is due). Off: nothing is paid in this app yet.
+ */
+export function PaySoon({ testID, to = 'Q1Payment' }: { testID?: string; to?: 'P1Pay' | 'Q1Payment' }) {
   const nav = useNav();
+  const payOn = usePaySwitch() === 'on';
+  if (payOn) {
+    return (
+      <Note tone="info" onPress={() => nav.go(to, { for: 'business' })}>
+        <Txt v="note" color={NOTE_FG.info} testID={testID}>
+          The owner can pay this by UPI in this app. Tap here to see it.
+        </Txt>
+      </Note>
+    );
+  }
   return (
     <Note tone="info" onPress={() => nav.go('X2Help')}>
       <Txt v="note" color={NOTE_FG.info} testID={testID}>
@@ -137,7 +152,7 @@ export function PaySoon({ testID }: { testID?: string }) {
   );
 }
 
-/** The first hire fee as the server reports it (GET …/first-hire): its amount and whether it is paid. Never a pay button. */
+/** The first hire fee as the server reports it (GET …/first-hire): its amount and whether it is paid. Paying is on its own page. */
 export function FirstHireNote({ profileId, testID }: { profileId: string; testID: string }) {
   const api = useCustomerApi();
   const firstHire = useQuery({ queryKey: queryKeys.firstHire(profileId), queryFn: () => api.firstHire(profileId), enabled: !!profileId, retry: false });
@@ -151,7 +166,7 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
           {f.paid ? `First hire fee ${rupees(f.firstHireFeePaise)}: paid.` : `First hire fee ${rupees(f.firstHireFeePaise)}: not paid yet.`}
         </Txt>
       </Note>
-      {f.paid ? null : <PaySoon testID={`${testID}-soon`} />}
+      {f.paid ? null : <PaySoon to="P1Pay" testID={`${testID}-soon`} />}
     </Col>
   );
 }

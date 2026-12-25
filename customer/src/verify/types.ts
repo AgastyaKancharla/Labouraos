@@ -148,6 +148,18 @@ export interface PaymentSummary {
   upiReference: string;
   confirmedAt: string | null;
   pay: PaymentPage | null;
+  /** A hiring fee: what it is worked out from, in the server's own numbers (paise). */
+  placement?: {
+    candidateFirstName: string | null;
+    agreedSalaryPaise: number | null;
+    feePercent: number | null;
+    placementFeePaise: number | null;
+    gstPercent: number | null;
+    gstPaise: number | null;
+    /** The first hire fee already paid, taken off this one. */
+    firstHireCreditPaise?: number | null;
+    paymentDueAt: string | null;
+  } | null;
 }
 
 // ---- Referral partner ----

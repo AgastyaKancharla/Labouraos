@@ -1,19 +1,20 @@
-import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import type { FirstHirePayment, FirstHirePlan, FirstHireStatus, JobSeekerHome, ProfileSummary } from '@/api/types';
+import type { FirstHirePlan, FirstHireStatus, JobSeekerHome, PaymentsView, ProfileKind, ProfileSummary } from '@/api/types';
 import { formatDateKey } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst } from '@/lib/format';
-import { isPayOn } from '../connected';
+import { formatDayIst, formatTimeIst } from '@/lib/format';
+import type { PaymentSummary } from '@/verify/types';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Col, DL, Header, Icon, Note, NOTE_FG, Pill, Row, Screen, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { bizProblem } from './bizParts';
 import { kindOf } from './LiveJ9Verify';
+import { AskedPayment, PayingFor, UpiCard, isPaymentsOff, usePaySwitch } from './payParts';
+import { paymentWords } from './paymentWords';
 
 /**
  * "Pay the fee", connected: what is due, from the server only.
@@ -21,10 +22,13 @@ import { kindOf } from './LiveJ9Verify';
  *   in "Finish your sign-up" (J9Verify), with its terms.
  * - Business (`?for=business`): the first hire (GET …/first-hire): the plan, the amount, where it stands and the
  *   refund rule with the server's own numbers.
+ * - One other payment the server already asked for (`?pay=<id>` of a "To pay" row in My payments), such as the hiring
+ *   fee after a person is selected.
  *
- * Paying is switched off unless `isPayOn()`: the page then only reads. No payment request is made, and a UPI link or
- * QR code the server may send for an open request is not shown. Switched on, the business's owner chooses the plan and
- * pays by UPI as in the present First hire screen. "Paid" always comes from the server, never from a tap.
+ * Paying is switched on and off by the server (`usePaySwitch`). Off: the page only reads. No payment request is made, and
+ * a UPI link or QR code the server may send for an open request is not shown. On, the business's owner chooses the plan
+ * and pays by UPI. Either way a person who already paid can give the UPI reference number, and "Paid" always comes from
+ * the server (Laboura's Finance team matches the money by hand), never from a tap.
  */
 
 // ------------------------------------------------------------------ shared
@@ -62,7 +66,7 @@ function FeeCard({ title, amount, pill, tone, children }: { title: string; amoun
 
 const FEE_STATE: Record<JobSeekerHome['payment']['status'], { pill: string; tone: Tone }> = {
   not_paid: { pill: 'Not paid yet', tone: 'amber' },
-  confirming: { pill: 'Waiting for the bank', tone: 'blue' },
+  confirming: { pill: 'Being checked', tone: 'blue' },
   paid: { pill: 'Paid', tone: 'green' },
 };
 
@@ -73,15 +77,23 @@ export function daysLine(g: JobSeekerHome['guarantee']): string | null {
   return null;
 }
 
-function JobSeekerFee({ profileId }: { profileId: string }) {
+type Due = PaymentsView['due'][number];
+
+/** The payments the server is waiting for. Not read (or nobody may see them): the page goes on without them. */
+function useDue(profileId: string, enabled: boolean) {
   const api = useCustomerApi();
+  return useQuery({ queryKey: queryKeys.payments(profileId), queryFn: () => api.payments(profileId), enabled, refetchOnMount: 'always', retry: false });
+}
+
+function JobSeekerFee({ profileId, home }: { profileId: string; home: { data: JobSeekerHome; isFetching: boolean; refetch: () => unknown } }) {
   const nav = useNav();
-  const payOn = isPayOn();
-  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), refetchOnMount: 'always' });
-  const js = home.data?.kind === 'job_seeker' ? home.data : null;
-  if (!js) return home.isError || home.data ? <ErrorBody error={home.error} onRetry={() => void home.refetch()} /> : <LoadingBody />;
-  const { status, amountPaise } = js.payment;
-  const days = status === 'paid' ? daysLine(js.guarantee) : null;
+  const pay = usePaySwitch();
+  const { status, amountPaise } = home.data.payment;
+  const asked = useDue(profileId, status !== 'paid');
+  // The request that is open now, whoever asked for it (the person in this app, or Laboura's team with a link).
+  const token = asked.data?.due.find((d) => d.kind === 'job_seeker_fee')?.payPageToken ?? null;
+  const days = status === 'paid' ? daysLine(home.data.guarantee) : null;
+  const toPay = () => nav.go('J9Verify');
   return (
     <>
       <FeeCard title="Registration fee" amount={amountPaise > 0 ? amountText(amountPaise) : null} {...FEE_STATE[status]}>
@@ -91,21 +103,103 @@ function JobSeekerFee({ profileId }: { profileId: string }) {
           </Txt>
         ) : null}
       </FeeCard>
-      {status === 'confirming' ? (
+      {status === 'confirming' && token === null ? (
         <>
-          <Note tone="warn">{"Do not pay again. It shows as paid here once Laboura's bank confirms it."}</Note>
+          <Note tone="warn">{"Do not pay again. It shows as paid here once our team finds it in Laboura's bank."}</Note>
           <Btn label={home.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={home.isFetching} onPress={() => void home.refetch()} testID="p1-check" />
         </>
       ) : null}
-      {status === 'not_paid' && payOn ? (
+      {status === 'not_paid' && pay === 'on' ? (
         <>
           <Txt v="note">
-            {"First come your permission, your selfie and Laboura's terms, if they are not done yet. Then you see how to pay by UPI. It counts as paid only when Laboura's bank confirms it."}
+            {"First come your permission, your selfie and Laboura's terms, if they are not done yet. Then you see how to pay by UPI. It counts as paid only when our team finds the money in Laboura's bank."}
           </Txt>
-          <Btn label="Go to the payment" size="lg" onPress={() => nav.go('J9Verify')} testID="p1-go" />
+          <Btn label="Go to the payment" size="lg" onPress={toPay} testID="p1-go" />
         </>
       ) : null}
-      {status === 'not_paid' && !payOn ? <PayOff profileId={profileId} /> : null}
+      {status === 'not_paid' && pay === 'off' ? <PayOff profileId={profileId} /> : null}
+      {status !== 'paid' && token !== null ? <AskedPayment token={token} profileId={profileId} canPay={false} onPay={pay === 'on' ? toPay : undefined} /> : null}
+    </>
+  );
+}
+
+function JobSeekerBody({ profileId, payId }: { profileId: string; payId: string | null }) {
+  const api = useCustomerApi();
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), refetchOnMount: 'always' });
+  const js = home.data?.kind === 'job_seeker' ? home.data : null;
+  if (!js) return home.isError || home.data ? <ErrorBody error={home.error} onRetry={() => void home.refetch()} /> : <LoadingBody />;
+  // The registration fee has its own terms first; only a later payment (a balance) is paid from its own request.
+  if (payId !== null && js.payment.status === 'paid') return <OnePayment profileId={profileId} kind="job_seeker" payId={payId} />;
+  return <JobSeekerFee profileId={profileId} home={{ data: js, isFetching: home.isFetching, refetch: home.refetch }} />;
+}
+
+// ------------------------------------------------------------------ one payment already asked for
+
+/** What a hiring fee is worked out from, as the server sends it: "15% of ₹20,000", the tax, what is taken off. */
+export function feeRows(s: PaymentSummary): { k: string; v: string }[] {
+  const p = s.placement;
+  if (!p) return [];
+  const rows: { k: string; v: string }[] = [];
+  if (p.candidateFirstName) rows.push({ k: 'Person', v: p.candidateFirstName });
+  if (p.placementFeePaise) rows.push({ k: p.feePercent && p.agreedSalaryPaise ? `Fee, ${p.feePercent}% of ${amountText(p.agreedSalaryPaise)}` : 'Fee', v: amountText(p.placementFeePaise) });
+  if (p.gstPaise) rows.push({ k: p.gstPercent ? `GST, ${p.gstPercent}%` : 'GST', v: amountText(p.gstPaise) });
+  if (p.firstHireCreditPaise) rows.push({ k: 'First hire fee already paid', v: `- ${amountText(p.firstHireCreditPaise)}` });
+  if (p.paymentDueAt) rows.push({ k: 'Pay by', v: `${formatDayIst(p.paymentDueAt)}, ${formatTimeIst(p.paymentDueAt)}` });
+  return rows;
+}
+
+function OneFee({ due }: { due: Due }) {
+  return <FeeCard title={paymentWords(due.kind)} amount={amountText(due.amountPaise)} pill="Not paid yet" tone="amber" />;
+}
+
+/** A payment from "To pay" in My payments: the server's own request for it, in whatever state it is. */
+function OnePayment({ profileId, kind, payId }: { profileId: string; kind: ProfileKind; payId: string }) {
+  const nav = useNav();
+  const pay = usePaySwitch();
+  const list = useDue(profileId, true);
+  if (!list.data) return list.isError ? <ErrorBody error={list.error} onRetry={() => void list.refetch()} /> : <LoadingBody />;
+  const due = list.data.due.find((d) => d.id === payId);
+  const paid = list.data.paid.find((p) => p.id === payId);
+  const toList = <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />;
+  if (paid) {
+    return (
+      <>
+        <FeeCard title={paymentWords(paid.kind)} amount={amountText(paid.amountPaise)} pill="Paid" tone="green" />
+        {toList}
+      </>
+    );
+  }
+  if (!due) {
+    return (
+      <>
+        <Txt v="note" testID="p1-gone">
+          This payment is not waiting any more. Do not pay for it.
+        </Txt>
+        {toList}
+      </>
+    );
+  }
+  return (
+    <>
+      <OneFee due={due} />
+      {pay === 'off' ? <PayOff profileId={profileId} /> : null}
+      {due.payPageToken ? (
+        <AskedPayment token={due.payPageToken} profileId={profileId} canPay={pay === 'on'}>
+          {(summary) => {
+            const rows = feeRows(summary);
+            return rows.length > 0 ? (
+              <Card gap={0} testID="p1-fee-rows">
+                {rows.map((row, i) => (
+                  <DL key={row.k} k={row.k} v={row.v} last={i === rows.length - 1} />
+                ))}
+              </Card>
+            ) : null;
+          }}
+        </AskedPayment>
+      ) : pay === 'off' ? null : (
+        <AskForCall profileId={profileId} topic="payment" testID="p1-call" />
+      )}
+      {toList}
     </>
   );
 }
@@ -223,50 +317,13 @@ function PlanPick({ s, busy, onPick }: PlanPickProps) {
   );
 }
 
-interface UpiPayProps {
-  payment: FirstHirePayment;
-  qrSvg: string;
-  amount: string;
-  checking: boolean;
-  onCheck: () => void;
-}
-
-/** The server's own UPI request: its QR code and its link. Opening the UPI app changes nothing here; the bank does. */
-function UpiPay({ payment, qrSvg, amount, checking, onCheck }: UpiPayProps) {
-  const [noUpiApp, setNoUpiApp] = useState(false);
-  const { upiUri } = payment;
-  const open = async (uri: string) => {
-    setNoUpiApp(false);
-    try {
-      await Linking.openURL(uri);
-    } catch {
-      setNoUpiApp(true);
-    }
-  };
-  return (
-    <Card variant="focus" gap={12} testID="p1-qr">
-      <Txt v="h2" center>
-        {`Scan to pay ${amount}`}
-      </Txt>
-      <View style={styles.qr} accessible accessibilityLabel={`UPI QR code for ${amount}`}>
-        <SvgXml xml={qrSvg} width={220} height={220} />
-      </View>
-      {upiUri ? <Btn label="Pay with a UPI app" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
-      {noUpiApp ? <Note tone="warn">No UPI app opened. Scan the QR code from another phone.</Note> : null}
-      <Txt v="note" center testID="p1-waiting">
-        Waiting for the bank. If you have paid, do not pay again: it shows here once the bank confirms it.
-      </Txt>
-      <Btn label={checking ? 'Checking…' : 'Check again'} variant="line" disabled={checking} onPress={onCheck} testID="p1-check" />
-    </Card>
-  );
-}
-
 function BusinessFee({ profile }: { profile: ProfileSummary }) {
   const api = useCustomerApi();
   const client = useQueryClient();
   const nav = useNav();
   const { t } = useI18n();
-  const payOn = isPayOn();
+  const paySwitch = usePaySwitch();
+  const payOn = paySwitch === 'on';
   const profileId = profile.id;
   const owner = isBusinessOwner(profile);
   const query = useQuery({
@@ -279,8 +336,8 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
   });
   const act = useMutation({
     mutationFn: async (action: 'pay' | FirstHirePlan): Promise<FirstHireStatus> => {
-      // The last gate: with paying switched off nothing here reaches the server.
-      if (!isPayOn()) throw new Error('Paying is switched off');
+      // The last gate in the app: with paying switched off nothing here reaches the server (which refuses it too).
+      if (!payOn) throw new Error('Paying is switched off');
       return action === 'pay' ? api.payFirstHire(profileId) : api.chooseFirstHirePlan(profileId, action);
     },
     onSuccess: (next) => {
@@ -288,7 +345,13 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
       void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
       void client.invalidateQueries({ queryKey: queryKeys.payments(profileId) });
     },
+    onError: (error) => {
+      // Switched off meanwhile: read the switch again, so the page says so.
+      if (isPaymentsOff(error)) void client.invalidateQueries({ queryKey: queryKeys.config });
+    },
   });
+  const waiting = query.data !== undefined && firstHireStanding(query.data) === 'waiting';
+  const asks = useDue(profileId, owner && waiting);
 
   const s = query.data;
   if (!s) return query.isError ? <ErrorBody error={query.error} onRetry={() => void query.refetch()} /> : <LoadingBody />;
@@ -303,18 +366,29 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
   const qrSvg = standing === 'waiting' ? s.payment?.qrSvg : undefined;
   const refundBy = s.paid && s.refund.after && !s.firstPlacement ? formatDayIst(s.refund.after) : null;
 
+  // The open request's own pay page (the server gives it to the owner only): its state, and where the UTR goes.
+  const token = standing === 'waiting' ? (asks.data?.due.find((d) => d.kind === 'first_hire')?.payPageToken ?? null) : null;
+
   let pay: ReactNode = null;
-  if (open && payOn && !owner) {
-    pay = (
+  if (open && !owner) {
+    pay = payOn ? (
       <Note tone="info">
         <Txt v="note" color={NOTE_FG.info} testID="p1-owner-only">
           Only the owner of the business can choose the first hire and pay for it.
         </Txt>
       </Note>
+    ) : paySwitch === 'off' ? <PayOff profileId={profileId} /> : null;
+  } else if (open && !payOn) {
+    pay = paySwitch === 'loading' ? <LoadingBody /> : (
+      <>
+        <PayOff profileId={profileId} />
+        {token ? <AskedPayment token={token} profileId={profileId} canPay={false} /> : null}
+      </>
     );
-  } else if (open && !payOn) pay = <PayOff profileId={profileId} />;
+  } else if (standing === 'waiting' && asks.isLoading) pay = <LoadingBody />;
+  else if (token) pay = <AskedPayment token={token} profileId={profileId} canPay />;
   else if (open && s.payment && qrSvg) {
-    pay = <UpiPay payment={s.payment} qrSvg={qrSvg} amount={asked === null ? firstHireAmount(s) : amountText(asked)} checking={query.isFetching} onCheck={() => void query.refetch()} />;
+    pay = <UpiCard amountPaise={s.payment.amountPaise ?? s.firstHireFeePaise} qrSvg={qrSvg} upiUri={s.payment.upiUri ?? null} checking={query.isFetching} onCheck={() => void query.refetch()} />;
   } else if (open && !chosen) pay = <Txt v="note" testID="p1-choose-first">Choose one of the two first. Then you can pay.</Txt>;
   else if (open) {
     pay = <Btn label={act.isPending ? 'Please wait…' : `Pay ${firstHireAmount(s)}`} size="lg" disabled={act.isPending} onPress={() => act.mutate('pay')} testID="p1-pay" />;
@@ -373,18 +447,22 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
 
 export default function LiveP1Pay() {
   const nav = useNav();
-  const kind = kindOf(useParams().for);
+  const params = useParams();
+  const kind = kindOf(params.for);
+  const payId = params.pay ?? null;
   const mine = useMyProfile(kind);
 
   let body: ReactNode;
   if (mine.error) body = <ErrorBody error={mine.error} onRetry={mine.retry} />;
   else if (!mine.profile) body = <LoadingBody />;
-  else if (kind === 'job_seeker') body = <JobSeekerFee profileId={mine.profile.id} />;
+  else if (kind === 'job_seeker') body = <JobSeekerBody profileId={mine.profile.id} payId={payId} />;
+  else if (kind === 'business' && payId !== null && isBusinessOwner(mine.profile)) body = <OnePayment profileId={mine.profile.id} kind="business" payId={payId} />;
   else if (kind === 'business') body = <BusinessFee profile={mine.profile} />;
   else body = <Txt v="note" testID="p1-partner">There is nothing to pay here. The money for your referrals is under Payouts.</Txt>;
 
   return (
-    <Screen testID="p1-pay-live" header={<Header back title={kind === 'business' ? 'Your first hire fee' : 'Your fee'} />}>
+    <Screen testID="p1-pay-live" header={<Header back title={kind === 'business' && payId === null ? 'Your first hire fee' : 'Your fee'} />}>
+      {mine.profile && kind !== 'referral_partner' ? <PayingFor name={mine.profile.displayName} code={mine.profile.code} /> : null}
       {body}
       {mine.profile ? <Btn label="Help" variant="line" onPress={() => nav.go('X2Help')} testID="p1-help" /> : null}
     </Screen>
@@ -394,5 +472,4 @@ export default function LiveP1Pay() {
 const styles = StyleSheet.create({
   plan: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white },
   planOn: { borderColor: C.blue, backgroundColor: C.soft },
-  qr: { alignItems: 'center', paddingVertical: 8 },
 });

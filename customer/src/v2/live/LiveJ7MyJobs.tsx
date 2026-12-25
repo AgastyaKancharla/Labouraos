@@ -7,6 +7,7 @@ import { useNow } from '@/lib/useNow';
 import { useNav } from '../nav';
 import { Bar, Between, Btn, C, Card, Col, Header, Hero, Li, List, Note, Pill, Row, Screen, Sec, Stat, Txt } from '../ui';
 import { WARNING_WORDS, addressOf, interviewKind, newestFirst, openOffers, salaryWords, statusOf, titleOf, useMyJourney, waitingOf, whenIst } from './journeyParts';
+import { usePaySwitch } from './payParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -54,7 +55,8 @@ export default function LiveJ7MyJobs() {
   const entries = data ? newestFirst(data.entries) : [];
   const waitingOffers = data ? openOffers(data).length : 0;
   const hits = data ? [...data.hits].sort((a, b) => b.at.localeCompare(a.at)) : [];
-  const waiting = waitingOf(mine.home);
+  const payOn = usePaySwitch() === 'on';
+  const waiting = waitingOf(mine.home, payOn);
   // After the last warning the server stops offers: said even when there are earlier steps to show.
   const paused = mine.home?.guarantee.status === 'deactivated';
 

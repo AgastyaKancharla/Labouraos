@@ -104,6 +104,11 @@ export interface AppConfig {
    */
   jobsAndPeople?: boolean;
   /**
+   * 25 Dec 2026: paying by UPI in the app is switched on (the server's switch `app_upi_payment`). False or missing
+   * (an older server) = off: the app makes no payment request and shows no UPI link or QR code.
+   */
+  appPayments?: boolean;
+  /**
    * Codes may be asked for by SMS (`channel: 'sms'`). False while SMS is off on the
    * server (production: WhatsApp only); the server then refuses with SMS_NOT_AVAILABLE.
    * The app has no "Send by SMS" today, so nothing reads it yet.

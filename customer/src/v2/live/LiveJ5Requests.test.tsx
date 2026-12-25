@@ -194,7 +194,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     await draw(apiWith({ journey: async () => journey({ guarantee: null, entries: [] }), home: async () => jsHome() }));
     const card = await screen.findByTestId('j5-waiting');
     expect(card).toHaveTextContent(/Interview offers start after your sign-up is complete/);
-    expect(card).toHaveTextContent(/Still to do: permission, photo, fee, ID check\. Tap Finish my sign-up on Home/);
+    expect(card).toHaveTextContent(/Still to do: permission, photo, fee, ID check\. Go to Home to do/);
     expect(card).toHaveTextContent(/Paying in this app is coming soon\./);
     expect(screen.queryByTestId('j5-empty')).toBeNull();
   });

@@ -63,6 +63,9 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true })).toEqual({ title: 'Your ID is being checked', sub: "Laboura's team will tell you if they need anything else", to: null });
     expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true, anotherIdRequested: true })?.to).toBe('J9Verify');
     expect(leftToDo(steps({}))).toEqual({ title: 'Your fee of ₹499', sub: 'Paying in the app is not open yet. Nothing is charged.', to: 'P1Pay' });
+    // Paying switched on by the server, and a payment our team has not matched yet.
+    expect(leftToDo(steps({}), true)).toEqual({ title: 'Your fee of ₹499', sub: 'Tap to see how to pay by UPI', to: 'P1Pay' });
+    expect(leftToDo({ ...steps({}), payment: { status: 'confirming', amountPaise: 49_900 } }, true)).toMatchObject({ title: 'Your payment is being checked', to: 'P1Pay' });
     expect(leftToDo(runningJsHome())).toBeNull();
   });
 

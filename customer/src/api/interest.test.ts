@@ -31,6 +31,11 @@ describe('jobs for me, people for my vacancy, Interested (live)', () => {
     expect((await live({ 'GET /config': { body: {} } }).api.config()).jobsAndPeople).toBe(false);
   });
 
+  it('GET /config appPayments: true only when the server says so', async () => {
+    expect((await live({ 'GET /config': { body: { appPayments: true } } }).api.config()).appPayments).toBe(true);
+    for (const body of [{ appPayments: false }, { appPayments: 'on' }, {}]) expect((await live({ 'GET /config': { body } }).api.config()).appPayments).toBe(false);
+  });
+
   it('sends each call to the contract\'s own path, with my profile, the page and encoded ids', async () => {
     const { api, calls } = live({
       'GET /me/profiles/p-1/suitable-jobs?page=2': { body: { page: 2, pageSize: 1, total: 3, waiting: null, canSayInterested: true, jobs: [wireJob] } },

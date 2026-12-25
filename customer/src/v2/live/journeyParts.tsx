@@ -178,21 +178,21 @@ export function stepsLeft(home: JobSeekerHome): string[] {
 
 /**
  * Why no interview offer can come yet, from the server's own Home answer; null when nothing is missing
- * (or Home could not be read). The fee cannot be paid in this app yet, so it says so.
+ * (or Home could not be read). `payOn`: the fee can be paid in this app now; else it says that it cannot yet.
  */
-export function waitingOf(home: JobSeekerHome | null): Waiting | null {
+export function waitingOf(home: JobSeekerHome | null, payOn = false): Waiting | null {
   if (!home) return null;
   if (home.guarantee.status === 'deactivated') {
     return {
       title: 'Your profile is paused',
-      body: `After ${home.guarantee.maxHits} warnings interview offers stop. To start again, talk to Laboura from Help. Paying in this app is coming soon.`,
+      body: `After ${home.guarantee.maxHits} warnings interview offers stop. To start again, talk to Laboura from Help.${payOn ? '' : ' Paying in this app is coming soon.'}`,
     };
   }
   const left = stepsLeft(home);
   if (left.length === 0) return null;
-  const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? ' Paying in this app is coming soon.' : '';
+  const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? (payOn ? ' The fee is under Me, My payments.' : ' Paying in this app is coming soon.') : '';
   const s = home.steps;
-  const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Tap Finish my sign-up on Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
+  const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Go to Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
   return {
     title: 'Interview offers start after your sign-up is complete',
     body: `Still to do: ${left.join(', ')}. ${here}${pay}`,
