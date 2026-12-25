@@ -5000,3 +5000,10 @@ OK partner sign-up
   * r6-me-body-content / r6-me-language "Language, English Language English": went to com.laboura.app
   * com.laboura.app / English "English English": went to r6-me-body-content
   * r6-me-body-content / r6-me-help "Help and talk to Laboura Help and talk to Laboura": went to x2-help-live-body-content
+  * r6-me-body-content / r6-me-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
+  * x4-privacy-live-body-content / x4-privacy-open "Read the privacy policy Read the privacy policy": opened com.android.chrome
+  * r6-me-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / r2-ready "Before you can be paid, 0 of 4 checks done Before you can be": went to r5-ready-body-content
+  * r2-home-body-content / r2-help "Talk to Laboura, Help, phone and email Talk to Laboura Help,": went to x2-help-live-body-content
+  * r2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * r2-home-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
