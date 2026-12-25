@@ -98,8 +98,8 @@ describe('Job seeker steps in the app', () => {
 
     // Never "done" on tapping Pay: it waits for the bank.
     expect(await screen.findByTestId('reg-confirming')).toHaveTextContent(/Paid — confirming/);
-    // Rev 211: paid while the bank confirms → his ID check comes now; the 30 days start once it passes.
-    expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/Your 30 days start only after your government ID is verified/);
+    // Rev 211: paid while the bank confirms → his ID check comes now; the interview is fixed once it passes.
+    expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/Your interview is fixed only after your government ID is checked/);
     await fireEvent.press(screen.getByTestId('reg-paid-id-now'));
     // ID: the Aadhaar QR's text only.
     await fireEvent.press(await screen.findByTestId('id-scan'));
