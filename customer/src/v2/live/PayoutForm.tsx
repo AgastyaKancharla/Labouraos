@@ -39,6 +39,11 @@ export function PayoutForm({ profileId, onSaved }: { profileId: string; onSaved:
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What was wrong with a box is no longer true once the person types in it again.
+  const typed = (set: (text: string) => void) => (text: string) => {
+    setError(null);
+    set(text);
+  };
   const [saved, setSaved] = useState<{ maskedValue: string; status: string } | null>(null);
 
   useEffect(() => {
@@ -128,7 +133,7 @@ export function PayoutForm({ profileId, onSaved }: { profileId: string; onSaved:
           <Txt v="small" testID="payout-code-where">
             We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
           </Txt>
-          <Input label="6-digit code" value={code} onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))} placeholder="6 digits" keyboardType="number-pad" testID="payout-code" />
+          <Input label="6-digit code" value={code} onChangeText={typed((text) => setCode(text.replace(/\D/g, '').slice(0, 6)))} placeholder="6 digits" keyboardType="number-pad" testID="payout-code" />
         </>
       ) : (
         <>
@@ -141,11 +146,11 @@ export function PayoutForm({ profileId, onSaved }: { profileId: string; onSaved:
             }}
           />
           {method === UPI ? (
-            <Input label="UPI ID" value={upiId} onChangeText={setUpiId} placeholder="name@okaxis" keyboardType="email-address" maxLength={320} testID="payout-upi" />
+            <Input label="UPI ID" value={upiId} onChangeText={typed(setUpiId)} placeholder="name@okaxis" keyboardType="email-address" maxLength={320} testID="payout-upi" />
           ) : (
             <>
-              <Input label="Bank account number" value={account} onChangeText={(text) => setAccount(text.replace(/\D/g, '').slice(0, 18))} keyboardType="number-pad" testID="payout-account" />
-              <Input label="IFSC" value={ifsc} onChangeText={(text) => setIfsc(text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} placeholder="HDFC0001234" testID="payout-ifsc" />
+              <Input label="Bank account number" value={account} onChangeText={typed((text) => setAccount(text.replace(/\D/g, '').slice(0, 18)))} keyboardType="number-pad" testID="payout-account" />
+              <Input label="IFSC" value={ifsc} onChangeText={typed((text) => setIfsc(text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11)))} placeholder="HDFC0001234" testID="payout-ifsc" />
             </>
           )}
         </>

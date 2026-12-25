@@ -119,6 +119,9 @@ describe('connected payouts (LiveR4Payouts)', () => {
     expect(screen.queryByTestId('r4-payout-help')).toBeNull();
     await fireEvent.press(screen.getByTestId('payout-send'));
     expect(screen.getByTestId('payout-error')).toHaveTextContent('Type your UPI ID, like name@okaxis.');
+    // Typing in the box again takes the old message away.
+    await fireEvent.changeText(screen.getByTestId('payout-upi'), 'name@okaxis');
+    expect(screen.queryByTestId('payout-error')).toBeNull();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId('payout-upi'), ' ravi@okaxis ');
     await fireEvent.press(screen.getByTestId('payout-send'));
