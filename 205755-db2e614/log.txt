@@ -764,3 +764,59 @@ Real jobs nearby.
       |Account
   tap -plan-single$ "One interview, ₹588.82, ₹499 + ₹89.82 GST, One per"
   tap -start$ "Go to pay ₹588.82 Go to pay ₹588.82"
+  -- p1-qr
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Cook
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+      p1-payee|The money goes to Made Up Payee
+     [p1-upi|Pay with a UPI app
+      |Pay with a UPI app
+      |Pay ₹588.82 exactly, and only once. A different amount cannot be matched.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [pay-call|Ask Laboura to call me
+      |Ask Laboura to call me
+     [match-clrzP_IaB4p2SVfriz1M1-11-refresh|Check again
+      |Check again
+     [match-clrzP_IaB4p2SVfriz1M1-11-cancel|Pick someone else
+      |Pick someone else
+      |Your vacancies
+     [b5-vac-f9ae2720-df8e-4bf7-925e-3bc468e659d0|Cook, Open, VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, No one shown yet, S
+      |Cook
+      |Open
+      |VC-00007 · 0 of 1 filled · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |No one shown yet
+      |See this vacancy
+      |Interviews
+      b5-no-interviews|No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000021'} -> {'done': [{'id': '3a009c5e-f1fd-4e08-b867-9530f0319420', 'amount': 58882}]}
