@@ -5,7 +5,7 @@ if [ ! -f app-$APP_REF.apk ]; then
   gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "phone-app-$APP_REF" -D .
 fi
 ls -l app-*.apk; adb install -r app-$APP_REF.apk
-pip list 2>/dev/null | grep -i pillow
+python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow
 PYTHONPATH=steps python3 -u - <<'P'
 from drive import *
 fresh(); time.sleep(6); look(); shot('first')
