@@ -361,6 +361,20 @@ describe('MatchingService', () => {
     expect(old.matches.map((m) => m.jobSeekerId)).toEqual(['night']);
   });
 
+  it('25 Dec: a vacancy open to any shift is shown to day, night and rotational people', async () => {
+    const seekers = ['day', 'night', 'rotational', 'any'].map((pref) => baseCandidate(pref, { shiftPreference: pref }));
+    consentRows = seekers.flatMap(({ id }) => [
+      { subjectId: id, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
+      { subjectId: id, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
+    ]);
+    policy = { ...policy, matchPageSize: 10 }; // four people: the default page of 3 would hide one
+    const open = await run(seekers, { shift: 'any' });
+    expect(open.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'day', 'night', 'rotational']);
+    // A rotational vacancy includes nights: only people who chose rotational or any.
+    const rotational = await run(seekers, { shift: 'rotational' });
+    expect(rotational.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'rotational']);
+  });
+
   it('excludes a business that rejected the seeker through a placement, replacement or interview result', async () => {
     candidates = [
       baseCandidate('placement-rejected', { placements: [{ status: 'rejected', businessId: 'business-id', replacementCandidates: [] }] }),

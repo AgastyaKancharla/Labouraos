@@ -12,7 +12,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
-import { vacancyShiftCategory } from '../business/business-shift';
+import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
   loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
@@ -384,8 +384,7 @@ export class MatchingService {
         continue;
       }
       const vacancyShift = vacancyShiftCategory(vacancy);
-      if (seeker.shiftPreference !== 'any' && seeker.shiftPreference && vacancyShift &&
-        seeker.shiftPreference.toLowerCase() !== vacancyShift) {
+      if (seeker.shiftPreference && vacancyShift && !shiftFits(seeker.shiftPreference, vacancyShift)) {
         shiftOnly += 1;
         continue;
       }
@@ -654,9 +653,8 @@ export class MatchingService {
     if (vacancy.genderRequirement && !['none', 'any'].includes(vacancy.genderRequirement.toLowerCase()) &&
       seeker.gender?.toLowerCase() !== vacancy.genderRequirement.toLowerCase()) return false;
     // 17 Nov: a vacancy that picked a business shift is day or night by its times; older ones by their word.
-    if (seeker.shiftPreference !== 'any' && (
-      !seeker.shiftPreference || seeker.shiftPreference.toLowerCase() !== vacancyShiftCategory(vacancy)
-    )) return false;
+    // 25 Dec: a vacancy open to any shift fits day, night and rotational people alike (it used to be hidden from them).
+    if (!shiftFits(seeker.shiftPreference, vacancyShiftCategory(vacancy))) return false;
     if (!businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked }).allowed) return false;
     return true;
   }
