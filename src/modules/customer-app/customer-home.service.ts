@@ -13,6 +13,7 @@ import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/
 import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { ensureShareSlug, shareLinkUrl } from '../referral/referral-share-link';
+import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RegistrationJourneyService } from '../job-seeker/registration-journey.service';
 import { firstName } from '../customer-account/customer-account.service';
@@ -50,6 +51,7 @@ export class CustomerHomeService {
     private readonly journey: RegistrationJourneyService,
     @Optional() private readonly legal?: LegalDocumentService,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly candidatePhotos?: CandidatePhotoStorage,
+    @Optional() private readonly wages?: VacancyConfirmationService,
   ) {}
 
   async home(accountId: string, profileId: string) {
@@ -376,10 +378,13 @@ export class CustomerHomeService {
         : visitDone ? { state: 'done', requestedFor: null, agentFirstName: null } : null,
       vacancies: vacancyRows,
       interviews,
-      drafts: drafts.map((d) => {
+      drafts: await Promise.all(drafts.map(async (d) => {
         const form = (d.form ?? {}) as Record<string, unknown>;
         const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
         const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+        const trade = text(form.tradeSkill);
+        const from = count(form.salaryMinPaise);
+        const wage = this.wages && trade && from ? await this.wages.checkLegalMinimum(trade, from, text(form.salaryPeriod), { businessId }) : null;
         return {
           id: d.id,
           trade: text(form.tradeSkill),
@@ -389,8 +394,11 @@ export class CustomerHomeService {
           salaryMaxPaise: count(form.salaryMaxPaise),
           salaryPeriod: text(form.salaryPeriod),
           updatedAt: d.updatedAt,
+          // Said beside the PIN box, not after a refusal: the owner has to tick that he knows the legal minimum.
+          belowLegalMinimum: wage?.below === true,
+          legalMinimumPaise: wage?.legalMinimumPaise ?? null,
         };
-      }),
+      })),
       counts: {
         interviewsUpcoming: vacancyRows.reduce((sum, v) => sum + v.interviewsUpcoming, 0),
         placements: vacancyRows.reduce((sum, v) => sum + v.placements, 0),

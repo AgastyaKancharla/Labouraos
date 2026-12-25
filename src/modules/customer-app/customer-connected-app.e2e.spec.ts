@@ -579,7 +579,7 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
         const at = `/me/profiles/${made.body.profileId}`;
         const first = await home(shopkeeper, made.body.profileId);
         expect(first.vacancies).toEqual([expect.objectContaining({ code: made.body.vacancies.opened[0], trade, status: 'open' })]);
-        expect(first.drafts).toEqual([expect.objectContaining({ trade, salaryMinPaise: 1000000 })]);
+        expect(first.drafts).toEqual([expect.objectContaining({ trade, salaryMinPaise: 1000000, belowLegalMinimum: true, legalMinimumPaise: expect.any(Number) })]);
         await get(shopkeeper, `${at}/vacancies/${made.body.vacancies.opened[0]}`).expect(200);
 
         // The other one opens with the PIN, and only with the tick.
