@@ -6,11 +6,12 @@ import type { ProfileKind, SheetPurpose } from '@/api/types';
 import { AgreementSteps } from '@/screens/Verify/AgreementSteps';
 import { JobSeekerSteps } from '@/screens/Verify/JobSeekerSteps';
 import { PartnerSteps } from '@/screens/Verify/PartnerSteps';
+import { UpdatedTerms } from '@/screens/UpdatedTerms';
 import { tokenFromLink } from '@/verify/stepsApi';
 import { isPayOn } from '../connected';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Header, Screen, Txt } from '../ui';
-import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { HOME_SCREEN } from './liveScreens';
 
 /**
@@ -38,7 +39,7 @@ export function kindOf(raw: string | undefined): ProfileKind {
 const LATER: Record<ProfileKind, { title: string; body: string }> = {
   job_seeker: { title: 'Your ID check is done', body: 'Only the fee is left. Paying in this app is coming soon, so nothing is paid here. Ask for a call and our team will tell you the next step.' },
   business: { title: 'What happens next', body: "Laboura's team checks your business. Payment in this app is coming soon, so nothing is paid here." },
-  referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. They need a 6-digit code that this app cannot send yet. Ask for a call and our team will help you.' },
+  referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. Ask for a call and our team will tell you how to give them.' },
 };
 
 /** What follows the agreement once paying is switched on. */
@@ -54,10 +55,17 @@ export default function LiveJ9Verify() {
   const profileId = mine.profile?.id ?? '';
   const purpose = PURPOSE[kind];
 
+  // The server lets only the owner sign for a business: nobody else is sent into steps that end in a refusal.
+  const notOwner = kind === 'business' && mine.profile !== null && !isBusinessOwner(mine.profile);
+
+  // New terms since the person said yes: they are read and accepted first (a business signs its new agreement below).
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: profileId !== '' && kind !== 'business' });
+  const legal = kind !== 'business' && home.data?.legal?.needsReconsent ? home.data.legal : null;
+
   const link = useQuery({
     queryKey: ['verify', 'link', profileId, purpose],
     queryFn: () => api.sheetLink(profileId, purpose),
-    enabled: profileId !== '',
+    enabled: profileId !== '' && !notOwner,
     // One link per visit: the server allows 10 links an hour for a profile.
     staleTime: Infinity,
     gcTime: 0,
@@ -97,7 +105,9 @@ export default function LiveJ9Verify() {
 
   let body: ReactNode;
   if (failed) body = <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void link.refetch())} />;
-  else if (!token) body = <LoadingBody />;
+  else if (notOwner) body = <OwnerMustSign profileId={profileId} testID="j9-owner" />;
+  else if (legal) body = <UpdatedTerms profileId={profileId} legal={legal} />;
+  else if (!token || home.isLoading) body = <LoadingBody />;
   else {
     // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
     // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.

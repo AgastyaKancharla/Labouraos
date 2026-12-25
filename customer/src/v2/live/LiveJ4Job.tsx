@@ -3,7 +3,7 @@ import { useNav, useParams } from '../nav';
 import { Btn, Card, Col, DL, Header, Note, Screen, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
 import {
-  ComingSoon,
+  TeamLooks,
   InterestButtons,
   InterestCard,
   JobsWaitingCard,
@@ -56,7 +56,7 @@ export default function LiveJ4Job() {
     return (
       <Screen testID="j4-job-live" header={header}>
         {problem}
-        <ComingSoon side="job_seeker" testID="j4-soon" />
+        <TeamLooks side="job_seeker" testID="j4-soon" />
       </Screen>
     );
   }

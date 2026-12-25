@@ -183,7 +183,7 @@ export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmPro
     return (
       <Note tone="info">
         <Txt v="note" color={NOTE_FG.info} testID={`${testID}-no-code`}>
-          This step needs a code sent to your phone. Codes are not in this version of the app yet. Ask Laboura for a call and we will do it with you.
+          This step cannot be done in the app right now. Ask Laboura for a call and we will do it with you.
         </Txt>
       </Note>
     );

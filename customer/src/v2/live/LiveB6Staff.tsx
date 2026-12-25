@@ -114,7 +114,7 @@ export function reportStatus(r: Pick<WorkerLeftReport, 'status' | 'claimDecision
 function reportProblem(t: Translate, err: unknown): string {
   if (isApiError(err) && !err.isNetworkError) {
     if (err.code === 'PROFILE_NOT_FOUND') return 'We could not find this person in your staff. Ask Laboura for a call.';
-    if (err.code === 'NOT_IMPLEMENTED' || err.status === 501) return 'Reporting here is not open yet. Ask Laboura for a call.';
+    if (err.code === 'NOT_IMPLEMENTED' || err.status === 501) return 'This cannot be reported in the app right now. Ask Laboura for a call.';
     if (err.code === 'NOT_ALLOWED' && err.status === 409) {
       const why = err.field<string>('reason');
       const words = why === 'reported' || why === 'claim_open' || why === 'not_again' || why === 'guarantee_over' || why === 'not_started' || why === 'no_guarantee' ? WORKER_STATE_WORDS[why] : null;
@@ -202,7 +202,7 @@ export default function LiveB6Staff() {
       );
     }
     if (!data.open || !worker || worker.state !== 'can_report') {
-      const words = !data.open ? 'Reporting a worker here is not open yet.' : worker && worker.state !== 'can_report' ? WORKER_STATE_WORDS[worker.state] : 'This person cannot be reported here.';
+      const words = !data.open ? 'This cannot be reported in the app right now.' : worker && worker.state !== 'can_report' ? WORKER_STATE_WORDS[worker.state] : 'This person cannot be reported here.';
       return (
         <Screen testID="b6-staff" header={header} footer={<Btn variant="line" label="Go back" onPress={closeReport} testID="b6-report-back" />}>
           <Note tone="info">

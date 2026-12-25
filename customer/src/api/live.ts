@@ -338,6 +338,9 @@ export function toBusinessHome(w: any): BusinessHome {
     code: null,
     trade: d.trade ?? '',
     openings: d.headcount ?? null,
+    salaryMinPaise: d.salaryMinPaise ?? null,
+    salaryMaxPaise: d.salaryMaxPaise ?? null,
+    salaryPeriod: d.salaryPeriod ?? null,
     status: 'draft',
     belowLegalMinimum: !!d.belowLegalMinimum,
   }));
@@ -365,7 +368,8 @@ export function toBusinessHome(w: any): BusinessHome {
       visit: t.visitDone ? 'done' : t.visitBooked ? 'booked' : visit.state === 'requested' ? 'requested' : 'not_booked',
       visitAt: visit.requestedFor ?? null,
       visitAgentFirstName: visit.agentFirstName ?? null,
-      approval: t.approved ? 'approved' : w.verificationStatus === 'paused' ? 'paused' : 'waiting',
+      // Paused by Laboura's team comes first: a paused business can also be an approved one.
+      approval: w.paused === true || w.verificationStatus === 'paused' ? 'paused' : t.approved ? 'approved' : 'waiting',
     },
     vacancies: [...drafts, ...vacancies],
     interviews: (w.interviews ?? []).map(
@@ -750,6 +754,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           jobType: f.jobType,
           spokenLanguages: f.languagesSpoken,
           heardFrom: f.heardFrom,
+          ...(f.referralCode ? { referralCode: f.referralCode } : {}),
           otp,
         },
         'job_seeker',
@@ -923,12 +928,16 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         guaranteeRunning: !!r.guaranteeRunning,
         kept: (r.keptByLaw ?? []).filter((k): k is KeptItem => (KEPT as string[]).includes(k)),
         openRequest: !!r.openRequest,
+        canTakeBack: (r.openRequest as { status?: string } | null | undefined)?.status === 'requested',
       };
     },
     requestDeletion: async ({ otp, acceptGuaranteeLoss }) => {
       await verifyStepUp('delete_account', otp.requestId, otp.code);
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
+    },
+    cancelDeletion: async () => {
+      await api.post('/me/deletion/cancel', {});
     },
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).

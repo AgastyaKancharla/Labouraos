@@ -3,7 +3,7 @@ import { useParams } from '../nav';
 import { Btn, Card, Col, DL, Header, Note, Screen, Txt } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
 import {
-  ComingSoon,
+  TeamLooks,
   InterestButtons,
   InterestCard,
   PeopleWaitingCard,
@@ -54,7 +54,7 @@ export default function LiveB4Candidate() {
     return (
       <Screen testID="b4-candidate-live" header={header}>
         {problem}
-        <ComingSoon side="business" testID="b4-soon" />
+        <TeamLooks side="business" testID="b4-soon" />
       </Screen>
     );
   }

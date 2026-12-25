@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -11,7 +10,6 @@ import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
-import { routes } from '@/navigation/routes';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } from '@/screens/RegisterReferral/form';
 import { businessTypeChoices } from '@/screens/shared/choices';
 import { useNav } from '../nav';
@@ -84,7 +82,6 @@ interface Done {
 
 export default function LiveR1Register() {
   const nav = useNav();
-  const router = useRouter();
   const api = useCustomerApi();
   const { t } = useI18n();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
@@ -302,7 +299,7 @@ export default function LiveR1Register() {
               <Txt v="hs">for each person you refer who joins a job.</Txt>
             </Hero>
           ) : null}
-          <Note tone="info">After you sign up you can share your code from the app and do your ID check. Your UPI ID needs a code that this app cannot send yet.</Note>
+          <Note tone="info">After you sign up you can share your code from the app and do your ID check. For your payout details, ask Laboura's team for a call.</Note>
         </>
       ) : null}
 
@@ -421,7 +418,7 @@ export default function LiveR1Register() {
           })}
           <Txt v="tiny" muted>
             This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on this page.{' '}
-            <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="r1-privacy">
+            <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="r1-privacy">
               Read the privacy notice
             </Txt>
           </Txt>

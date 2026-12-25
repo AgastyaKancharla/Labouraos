@@ -966,6 +966,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.account = null;
         return { status: 'requested' as const };
       }),
+    cancelDeletion: () => wait(() => undefined),
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
     ...mockBusinessPartnerApi({

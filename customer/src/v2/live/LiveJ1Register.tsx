@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -12,7 +11,6 @@ import { useI18n } from '@/i18n';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
-import { routes } from '@/navigation/routes';
 import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
@@ -57,8 +55,7 @@ import { HOME_SCREEN } from './liveScreens';
  * exactly what the old app sends. Nothing is sent before the last button, except the date of birth for
  * the age check (the server stores nothing for it).
  *
- * Left out on purpose, because the server's sign-up does not take them: the other places to work, the
- * partner code. The last step is the real permission: the server's own terms and its own list of ticks. It is
+ * Left out on purpose, because the server's sign-up does not take them: the other places to work. The last step is the real permission: the server's own terms and its own list of ticks. It is
  * saved right after the record is made, on the person's own link, so nobody ticks the same things twice. When the
  * terms cannot be loaded, or the server wants a code for that link, the ticks are only the go-ahead to send the
  * form, and the permission stays to do on the home screen; the screen then says so.
@@ -147,7 +144,6 @@ interface StepNote {
 
 function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch<SetStateAction<JobSeekerDraft>> }) {
   const nav = useNav();
-  const router = useRouter();
   const { t } = useI18n();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
@@ -690,9 +686,16 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                   {p.text}
                 </Tick>
               ))}
+          <Input
+            label="Partner code (only if someone sent you)"
+            value={draft.referralCode ?? ''}
+            onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
+            placeholder="RF-…"
+            testID="j1-partner-code"
+          />
           <Txt v="tiny" muted>
             {'Nothing is sent until you tap Enter Laboura. You can ask us to delete your details any time, from Me. '}
-            <Txt v="link" size={14} onPress={() => router.push(routes.privacy)} testID="j1-privacy">Read the privacy notice</Txt>
+            <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
           </Txt>
         </>
       ) : null}

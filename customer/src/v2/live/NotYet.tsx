@@ -4,8 +4,8 @@ import { useNav } from '../nav';
 import { Btn, Header, Note, Screen, Txt } from '../ui';
 
 /**
- * Shown in the connected build for a remade screen that does not work with Laboura's server yet.
- * It says so plainly and offers what is real: going back, and talking to Laboura (the remade Help).
+ * Shown in the connected build for a remade screen that does not work with Laboura's server (an old link: nothing in
+ * the app leads here). It says so plainly and offers what is real: going back, and talking to Laboura (the remade Help).
  */
 export default function NotYet() {
   const router = useRouter();
@@ -14,7 +14,7 @@ export default function NotYet() {
   return (
     <Screen
       testID="v2-not-yet"
-      header={<Header back onBack={back} title="Coming soon" />}
+      header={<Header back onBack={back} title="Not in the app" />}
       footer={
         <>
           <Btn label="Go back" onPress={back} testID="v2-not-yet-back" />
@@ -22,8 +22,8 @@ export default function NotYet() {
         </>
       }
     >
-      <Txt v="big">This part of the app is not ready yet</Txt>
-      <Txt v="note" size={16}>We are still building it. Nothing was sent and nothing was paid.</Txt>
+      <Txt v="big">This page is not in the app</Txt>
+      <Txt v="note" size={16}>Nothing was sent and nothing was paid.</Txt>
       <Note tone="info">Need something now? Our team can help you on a call.</Note>
     </Screen>
   );

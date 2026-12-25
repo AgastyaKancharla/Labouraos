@@ -70,6 +70,9 @@ const KIND_CARDS: readonly KindCard[] = [
 
 const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business: 'biz', referral_partner: 'ref' };
 
+/** The button that starts a second profile on a number that has one of another kind. */
+const NEW_KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Sign up to find a job too', business: 'Sign up my business too', referral_partner: 'Sign up as a partner too' };
+
 const TITLES: Record<Step, string> = {
   kind: 'What are you looking for?',
   number: 'Your mobile number',
@@ -119,10 +122,10 @@ function Loading() {
 }
 
 /** `.rolecard`: the big coloured choices of "What are you looking for?". */
-function KindCards({ onPick }: { onPick: (card: KindCard) => void }) {
+function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not?: readonly ProfileKind[] }) {
   return (
     <>
-      {KIND_CARDS.map((card) => (
+      {KIND_CARDS.filter((card) => !not.includes(card.kind)).map((card) => (
         <Pressable
           key={card.key}
           onPress={() => onPick(card)}
@@ -205,7 +208,8 @@ function CallLaboura({ phone }: { phone: string | null }) {
  *   make a PIN (typed twice), type the PIN, locked until a time, or call Laboura.
  * - A PIN does not prove the number, so nothing here says it is checked, and no name shows before the PIN is accepted.
  * - After sign-in: an account with a profile opens that profile's home; one with none starts that sign-up
- *   (`POST /me/signups`, which tells the team a sign-up began) and opens its form.
+ *   (`POST /me/signups`, which tells the team a sign-up began) and opens its form. When the number has a profile of
+ *   another kind than the one just asked for, the person chooses: open it, or sign up for the new kind too.
  * - No fingerprint and no code step: neither exists today.
  */
 export default function LiveS2Login() {
@@ -220,6 +224,8 @@ export default function LiveS2Login() {
   // The same question as useSignInMode asks (one request): here to tell "no answer" from "codes".
   const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
   const returning = p.mode === 'Returning user';
+  /** From Me or Account, "Add another profile": the kinds this person does not have yet. */
+  const adding = p.add === '1';
 
   const [step, setStep] = useState<Step>(returning ? 'number' : 'kind');
   const [kind, setKind] = useState<ProfileKind | null>(null);
@@ -295,8 +301,11 @@ export default function LiveS2Login() {
   const afterSignIn = async (result: AuthResult) => {
     setGoing(true);
     await completeSignIn(result);
+    const profiles = result.account.profiles;
     const profile = pickProfile(result.account, kind);
-    if (profile) openHome(profile);
+    // They asked for a kind this number does not have, and it has another: they choose, nothing is opened by itself.
+    if (kind && profiles.length > 0 && !profiles.some((item) => item.kind === kind)) setGoing(false);
+    else if (profile) openHome(profile);
     else if (kind) await begin(kind);
     // Logged in with no profile and nothing picked yet: "What are you looking for?" shows.
     else setGoing(false);
@@ -444,10 +453,10 @@ export default function LiveS2Login() {
     status === 'loading' || going || (status === 'signed_in' && !account && !accountError)
       ? 'loading'
       : mine
-        ? mine.profiles.length > 0
-          ? 'home'
-          : withTeam
-            ? 'team'
+        ? withTeam
+          ? 'team'
+          : mine.profiles.length > 0 && !adding
+            ? 'home'
             : 'pick'
         : config.isError && !config.data
           ? 'offline'
@@ -456,6 +465,9 @@ export default function LiveS2Login() {
             : mode === 'otp'
               ? 'codes'
               : 'form';
+
+  /** The kind just asked for, when this account has profiles but not that one. */
+  const newKind = mine && kind && !mine.profiles.some((profile) => profile.kind === kind) ? kind : null;
 
   const problem = error ? (
     <View testID="s2-error">
@@ -481,16 +493,26 @@ export default function LiveS2Login() {
 
         {view === 'home' && mine ? (
           <>
-            <Txt v="big">You are already signed in on this phone</Txt>
+            <Txt v="big">{newKind ? 'This number already has an account' : 'You are already signed in on this phone'}</Txt>
             {mine.phoneLast4 ? <Txt v="note">{`With the number ending ${mine.phoneLast4}.`}</Txt> : null}
-            <Btn
-              label="Continue"
-              testID="s2-continue-home"
-              onPress={() => {
-                const profile = pickProfile(mine, null);
-                if (profile) openHome(profile);
-              }}
-            />
+            {problem}
+            {newKind ? (
+              <>
+                {mine.profiles.map((profile) => (
+                  <Btn key={profile.id} label={`Open ${profile.displayName || 'my account'}`} testID={`s2-open-${profile.id}`} onPress={() => openHome(profile)} />
+                ))}
+                <Btn label={NEW_KIND_WORDS[newKind]} variant="line" testID="s2-start-kind" onPress={() => void begin(newKind)} />
+              </>
+            ) : (
+              <Btn
+                label="Continue"
+                testID="s2-continue-home"
+                onPress={() => {
+                  const profile = pickProfile(mine, null);
+                  if (profile) openHome(profile);
+                }}
+              />
+            )}
             <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
               Not you? Sign out
             </Txt>
@@ -501,7 +523,7 @@ export default function LiveS2Login() {
           <>
             <Txt muted>{mine.phoneLast4 ? `Tap one. You are signed in with the number ending ${mine.phoneLast4}.` : 'Tap one.'}</Txt>
             {problem}
-            <KindCards onPick={pick} />
+            <KindCards onPick={pick} not={mine.profiles.map((profile) => profile.kind)} />
             <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
               Not you? Sign out
             </Txt>
@@ -531,11 +553,10 @@ export default function LiveS2Login() {
 
         {view === 'codes' ? (
           <>
-            <Txt v="big">Sign-in is not open in this build</Txt>
+            <Txt v="big">This app cannot sign you in right now</Txt>
             <View testID="s2-codes">
-              <Note tone="warn">This test build signs in with a PIN and cannot be used right now.</Note>
+              <Note tone="warn">Close the app, update it from where you got it, and try again. If it still does not open, call Laboura.</Note>
             </View>
-            {supportPhone ? <Txt v="note">Need help? Call Laboura.</Txt> : null}
             <CallLaboura phone={supportPhone} />
           </>
         ) : null}

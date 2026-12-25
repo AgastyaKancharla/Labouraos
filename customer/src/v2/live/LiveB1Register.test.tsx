@@ -87,6 +87,34 @@ beforeEach(() => {
 });
 
 describe('connected business sign-up (LiveB1Register)', () => {
+  it('"Not sure yet" is gone once a job is picked: a tap can never throw away what was typed', async () => {
+    await show(fakeApi({ formOptions: async () => options, config: pinConfig }));
+    await fillYou();
+    await fillBusiness();
+    await fillWhere();
+    expect(screen.getByTestId('b1-skip')).toBeTruthy();
+    await pressText('Cook');
+    expect(screen.getByTestId('b1-staff-0')).toBeTruthy();
+    expect(screen.queryByTestId('b1-skip')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-staff-remove-0'));
+    expect(screen.getByTestId('b1-skip')).toBeTruthy();
+  });
+
+  it('a manager is told that the owner has to do the photos and sign', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
+    await show(api);
+    await fireEvent.changeText(await screen.findByTestId('b1-name'), 'Asha Rao');
+    await pressText('Manager');
+    await next();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    expect(await screen.findByText(/which the owner has to do/)).toBeTruthy();
+    expect(screen.getByTestId('b1-go-on')).toHaveTextContent('See what is still to do');
+  });
+
   it('starts empty: no sample name, business or ID', async () => {
     await show(fakeApi({ formOptions: async () => options, config: pinConfig }));
     expect((await screen.findByTestId('b1-name')).props.value).toBe('');

@@ -165,7 +165,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J1Register'));
   });
 
-  it('a new person whose number already has a PIN types it, and lands on the profile the account has', async () => {
+  it('a new person whose number already has a PIN types it, and chooses: open that account, or sign up for the new kind too', async () => {
     const api = fakeApi({
       config: pinConfig,
       pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null }),
@@ -177,10 +177,44 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     expect(await screen.findByTestId('s2-info')).toHaveTextContent('This number already has a PIN. Enter it to log in.');
     await typePin('4821');
     await fireEvent.press(screen.getByTestId('s2-log-in'));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J2Home'));
+    // They asked for staff and the number has a job seeker account: nothing is opened by itself.
+    expect(await screen.findByText('This number already has an account')).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
     expect(api.startSignup).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('s2-start-kind'));
+    await waitFor(() => expect(api.startSignup).toHaveBeenCalledWith('business'));
+    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith('/v2/B1Register'));
     expect(api.pinSet).not.toHaveBeenCalled();
+  });
+
+  it('the same number with the other account: opening it goes to its home and starts no sign-up', async () => {
+    const api = fakeApi({
+      config: pinConfig,
+      pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null }),
+      pinSignIn: async () => ({ accessToken: 'tok', account: pinAccount({ profiles: [jsProfile] }) }),
+    });
+    await draw(api);
+    await fireEvent.press(await screen.findByTestId('s2-role-ref'));
+    await giveNumber();
+    await screen.findByText('Type your 4-digit PIN');
+    await typePin('4821');
+    await fireEvent.press(screen.getByTestId('s2-log-in'));
+    await fireEvent.press(await screen.findByTestId('s2-open-p-js'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
+    expect(api.startSignup).not.toHaveBeenCalled();
     expect(signupIntent.get()).toBeNull();
+  });
+
+  it('"Add another profile": only the kinds this person does not have, and that sign-up starts', async () => {
+    searchParams.current = { add: '1' };
+    const api = fakeApi({ config: pinConfig });
+    await draw(api, pinAccount({ profiles: [jsProfile] }));
+    expect(await screen.findByTestId('s2-role-biz')).toBeTruthy();
+    expect(screen.getByTestId('s2-role-ref')).toBeTruthy();
+    expect(screen.queryByTestId('s2-role-job')).toBeNull();
+    await fireEvent.press(screen.getByTestId('s2-role-ref'));
+    await waitFor(() => expect(api.startSignup).toHaveBeenCalledWith('referral_partner'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/R1Register'));
   });
 
   it('pinSet answering "this number already has a PIN" moves to typing the PIN', async () => {
@@ -415,10 +449,11 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
 
   // ------------------------------------------------------------ the server's setting
 
-  it('when the server asks for codes, the screen says this build cannot sign in, and builds no code step', async () => {
+  it('when the server asks for codes, the screen says this app cannot sign in now, and builds no code step', async () => {
     const api = fakeApi({ config: async () => ({ ...base, signInMode: 'otp' as const, support: { phone: '+91 80000 00000', email: null } }) });
     await draw(api);
-    expect(await screen.findByTestId('s2-codes')).toHaveTextContent('This test build signs in with a PIN and cannot be used right now.');
+    expect(await screen.findByTestId('s2-codes')).toHaveTextContent(/update it from where you got it.*call Laboura/);
+    expect(screen.queryByText(/test build/i)).toBeNull();
     expect(screen.getByTestId('s2-call')).toHaveTextContent('Call +91 80000 00000');
     expect(screen.queryByTestId('s2-phone')).toBeNull();
     expect(screen.queryByTestId('s2-role-job')).toBeNull();

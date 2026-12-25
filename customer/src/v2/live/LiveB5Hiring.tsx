@@ -12,7 +12,7 @@ import { FirstHireNote, VACANCY_WORDS, dayAndTime, interviewWords, payLine, peop
  * The Hiring tab, connected to Laboura's server: every vacancy with its state and how far it got
  * (GET …/hiring), and the interviews Laboura's team has fixed (from GET …/home), in plain words.
  * Today Laboura's team picks the people and fixes the interviews, so nothing here says "Interested",
- * and no result or fee is taken here: those need a code or a payment, which this version does not have.
+ * and no result or fee is taken here: a result needs a code to the owner's number, so the team takes it on a call.
  */
 
 /** How far a vacancy got, from the server's own counts. */
@@ -116,8 +116,8 @@ export default function LiveB5Hiring() {
           ) : null}
           {resultDue ? (
             <Col gap={8}>
-              <Txt v="tiny" muted testID="b5-result-soon">
-                Giving the result of an interview needs a code, so it is not in this version of the app yet. Ask Laboura for a call and tell us how it went.
+              <Txt v="tiny" muted testID="b5-result-call">
+                Tell Laboura how the interview went. Ask for a call, and our team will note your answer.
               </Txt>
               <AskForCall profileId={profileId} topic="interview" testID="b5-call" />
             </Col>

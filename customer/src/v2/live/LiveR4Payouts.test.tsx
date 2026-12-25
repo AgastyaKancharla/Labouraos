@@ -85,12 +85,10 @@ describe('connected payouts (LiveR4Payouts)', () => {
   it('shows payout details read-only as the server masks them, and has no field for a UPI ID or bank number', async () => {
     await show(fakeApi({ earnings: async () => earningsAnswer(), referrals: async () => referralTracks(), home: async () => refHome() }));
     expect(await screen.findByTestId('r4-payout')).toHaveTextContent(/UPI · te••@okaxis.*From Laboura's records/);
-    expect(screen.getByTestId('r4-payout-soon')).toHaveTextContent(
-      "Adding or changing your payout details in this app is coming soon. It needs a 6-digit code that this app cannot send yet. Laboura's team will help. Tap here to open Help.",
-    );
+    expect(screen.getByTestId('r4-payout-help')).toHaveTextContent("To add or change your payout details, ask Laboura's team for a call. Tap here to open Help.");
     expect(elementTypes()).not.toContain('TextInput');
     expect(screen.queryByLabelText(/UPI|bank|account|IFSC/i)).toBeNull();
-    await fireEvent.press(screen.getByTestId('r4-payout-soon'));
+    await fireEvent.press(screen.getByTestId('r4-payout-help'));
     expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
     expect(router.push).not.toHaveBeenCalledWith('/payout');
   });

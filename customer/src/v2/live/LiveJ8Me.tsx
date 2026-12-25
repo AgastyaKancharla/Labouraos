@@ -9,6 +9,7 @@ import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { useNav } from '../nav';
 import { Btn, Card, DL, Header, Li, List, Note, Pill, Screen, Tabs, Txt } from '../ui';
+import { OtherProfiles } from './accountParts';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -105,10 +106,11 @@ export default function LiveJ8Me() {
             <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
             <Li title="Alerts" sub="Messages from Laboura" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
             <Li title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
-            <Li title="Privacy" sub="How Laboura uses your details" chevron onPress={() => router.push(routes.privacy)} testID="j8-privacy" />
+            <Li title="Privacy" sub="How Laboura uses your details" chevron onPress={() => nav.go('X4Privacy')} testID="j8-privacy" />
             <Li title="Delete my account" chevron last onPress={() => nav.go('X3Delete')} testID="j8-delete" />
           </List>
 
+          <OtherProfiles current={profile} />
           <Btn label={leaving ? 'Logging out…' : 'Log out'} variant="lineDanger" disabled={leaving} onPress={() => void logOut()} testID="j8-logout" />
         </>
       ) : null}

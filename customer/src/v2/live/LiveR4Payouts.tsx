@@ -7,7 +7,7 @@ import { formatDateKey } from '@/components/form';
 import { rupees } from '@/lib/money';
 import { Btn, C, Card, DL, Grid, Header, Li, List, Pill, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import { HelpNote, dayOf, rewardWords } from './partnerParts';
+import { HelpNote, PAYOUT_CALL_TEXT, dayOf, rewardWords } from './partnerParts';
 
 /**
  * Partner "Payouts", connected to Laboura's server: the money (GET /me/profiles/:id/earnings) and the people
@@ -113,8 +113,8 @@ function Money({ earnings }: { earnings: EarningsAnswer }) {
       </List>
       <HelpNote
         tone="info"
-        text={"Adding or changing your payout details in this app is coming soon. It needs a 6-digit code that this app cannot send yet. Laboura's team will help."}
-        testID="r4-payout-soon"
+        text={PAYOUT_CALL_TEXT}
+        testID="r4-payout-help"
       />
     </>
   );

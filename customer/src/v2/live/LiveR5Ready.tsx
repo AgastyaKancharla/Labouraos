@@ -1,13 +1,13 @@
 import { useNav } from '../nav';
 import { Btn, Card, Header, Icon, Li, List, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody } from './accountParts';
-import { HelpNote, NEEDS_CODE_TEXT, PAUSED_TEXT, checksDone, checksLeftHere, partnerChecks, usePartner, type PartnerCheck } from './partnerParts';
+import { HelpNote, PAUSED_TEXT, PAYOUT_CALL_TEXT, checksDone, checksLeftHere, partnerChecks, usePartner, type PartnerCheck } from './partnerParts';
 
 /**
  * Partner "Before you can be paid", connected to Laboura's server (GET /me/profiles/:id/home `steps`):
  * the partner terms, the photo, the ID check and the payout details, each as the server reports it.
- * The first three are done in the app (J9Verify). The payout details need a 6-digit code that cannot be sent
- * yet, so the screen says so and offers a real call-back request and Help. No UPI field here.
+ * The first three are done in the app (J9Verify). The payout details need a code to the number, so they are never
+ * typed here: the screen offers a real call-back request and Help. No UPI field.
  */
 
 function checkPill(check: PartnerCheck): { words: string; tone: Tone } {
@@ -62,7 +62,7 @@ export default function LiveR5Ready() {
           {allDone ? null : (
             <>
               {checksLeftHere(home) ? <Btn label="Do my checks now" onPress={() => nav.go('J9Verify', { for: 'referral_partner' })} testID="r5-do" /> : null}
-              <HelpNote tone="info" text={NEEDS_CODE_TEXT} testID="r5-needs-code" />
+              <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r5-payout-help" />
               <AskForCall profileId={partner.profile.id} topic="registration" testID="r5-call" />
             </>
           )}

@@ -6,10 +6,10 @@ import type { CallbackRequest, CallbackRequestItem, CallbackTopic, ProfileKind }
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
-import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { useNav } from '../nav';
 import { Btn, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { CompanyCard } from './accountParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -79,7 +79,6 @@ export default function LiveX2Help() {
   const queryClient = useQueryClient();
   const { activeProfile } = useAuth();
   const support = useSupport();
-  const company = useCompany();
   const [sheet, setSheet] = useState(false);
   const [topic, setTopic] = useState<CallbackTopic | null>(null);
   const [when, setWhen] = useState<string>(NOW);
@@ -109,12 +108,6 @@ export default function LiveX2Help() {
     if (when === LATER && callWindow === null) return;
     ask.mutate({ profileId: activeProfile?.id ?? null, topic, when: callWindow ? 'later' : 'now', from: callWindow?.from ?? null, to: callWindow?.to ?? null, note: null });
   };
-
-  const officer = company.grievanceOfficer;
-  const officerLine = [officer.name, officer.email, officer.phone].filter(Boolean).join(' · ');
-  const companyLine = [company.cin ? `CIN ${company.cin}` : null, company.registeredOffice].filter(Boolean).join('\n');
-  // Only what the server sent about the company: with none of it, nothing is drawn.
-  const showCompany = companyLine !== '' || officerLine !== '';
 
   return (
     <Screen
@@ -227,15 +220,9 @@ export default function LiveX2Help() {
         </List>
       ) : null}
 
-      <Txt v="tiny" muted center>We never ask you to pay anyone for a job. If someone asks you for money, tell us.</Txt>
+      <Txt v="tiny" muted center>The only fees are the ones this app shows you. If anyone asks you for other money, tell us.</Txt>
 
-      {showCompany ? (
-        <Card variant="soft" gap={4} testID="x2-company">
-          <Txt v="small" w={700}>{company.legalName}</Txt>
-          {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
-          {officerLine ? <Txt v="tiny" muted>{`Grievance Officer: ${officerLine}`}</Txt> : null}
-        </Card>
-      ) : null}
+      <CompanyCard testID="x2-company" />
       <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="x2-privacy">Privacy ›</Txt>
     </Screen>
   );

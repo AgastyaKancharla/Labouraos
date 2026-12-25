@@ -89,10 +89,11 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');
   });
 
-  it.each([[false], [undefined]])('switched off in the config (%s): coming soon, and no list is asked for', async (flag) => {
+  it.each([[false], [undefined]])('switched off in the config (%s): an honest empty state, never "coming soon", and no list is asked for', async (flag) => {
     const api = fakeApi({ config: configWith(flag) });
     await show(api);
-    expect(await screen.findByTestId('j3-soon')).toHaveTextContent(/Looking through jobs in the app is coming soon.*team finds jobs that suit you and sends you interview offers/);
+    expect(await screen.findByTestId('j3-soon')).toHaveTextContent(/No jobs to look through yet.*team looks for jobs that suit you.*the offer shows under Interviews/);
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(api.suitableJobs).not.toHaveBeenCalled();
     expect(screen.queryByTestId('j3-retry')).toBeNull();
     await fireEvent.press(screen.getByTestId('j3-soon-offers'));
@@ -104,7 +105,7 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
   it.each([
     ['FEATURE_OFF', { code: 'FEATURE_OFF' }],
     ['a plain 404', { statusCode: 404, message: 'Cannot GET' }],
-  ])('the server answers %s: coming soon, never an error', async (_name, body) => {
+  ])('the server answers %s: the empty state, never an error', async (_name, body) => {
     await show(fakeApi({ ...on, suitableJobs: jest.fn().mockRejectedValue(refused(404, body)) }));
     expect(await screen.findByTestId('j3-soon')).toBeTruthy();
     expect(screen.queryByTestId('j3-retry')).toBeNull();
@@ -143,7 +144,7 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     expect(await screen.findByTestId('j3-job-job-1')).toBeTruthy();
   });
 
-  it('a profile the server does not find is a plain message, not "coming soon"', async () => {
+  it('a profile the server does not find is a plain message, not the empty state', async () => {
     await show(fakeApi({ ...on, suitableJobs: jest.fn().mockRejectedValue(refused(404, { code: 'PROFILE_NOT_FOUND' })) }));
     expect(await screen.findByText('We could not find your profile. Talk to Laboura in Help.')).toBeTruthy();
     expect(screen.queryByTestId('j3-soon')).toBeNull();

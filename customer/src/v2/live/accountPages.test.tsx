@@ -77,7 +77,22 @@ describe('the details and money entries of the connected account pages', () => {
   });
 });
 
-describe('"Coming soon" (NotYet)', () => {
+describe('more than one profile on one number', () => {
+  it('opens the other profile, and offers to add the kind that is missing', async () => {
+    await renderWithApp(
+      <V2Provider>
+        <LiveB7Account />
+      </V2Provider>,
+      { api: fakeApi(), account: account({ pinSet: true, phoneVerified: false, profiles: [bizProfile, refProfile] }), activeProfileId: bizProfile.id },
+    );
+    await fireEvent.press(await screen.findByTestId('other-profile-p-ref'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/R2Home');
+    await fireEvent.press(screen.getByTestId('other-profile-add'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/S2Login?add=1');
+  });
+});
+
+describe('a page the app does not have (NotYet)', () => {
   it('"Talk to Laboura" opens the remade Help, not the old one', async () => {
     await render(<NotYet />);
     await fireEvent.press(screen.getByTestId('v2-not-yet-help'));
@@ -94,8 +109,10 @@ describe('"Coming soon" (NotYet)', () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
-  it('says nothing was sent or paid', async () => {
+  it('says so plainly, that nothing was sent or paid, and promises nothing', async () => {
     await render(<NotYet />);
-    expect(screen.getByText('We are still building it. Nothing was sent and nothing was paid.')).toBeTruthy();
+    expect(screen.getByText('This page is not in the app')).toBeTruthy();
+    expect(screen.getByText('Nothing was sent and nothing was paid.')).toBeTruthy();
+    expect(screen.queryByText(/coming soon|still building|yet/i)).toBeNull();
   });
 });

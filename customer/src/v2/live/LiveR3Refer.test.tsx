@@ -91,10 +91,11 @@ describe('connected refer someone (LiveR3Refer): the code and the link', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
   });
 
-  it('while leads are switched off on the server it says so, asks for no list and shows no form', async () => {
+  it('while leads are switched off on the server that part is left out, and no list is asked for', async () => {
     const api = fakeApi({ home: async () => refHome() });
     await show(api);
-    expect(await screen.findByTestId('r3-leads-off')).toHaveTextContent(LEADS_OFF_TEXT);
+    expect(await screen.findByTestId('r3-code')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Or send us their number')).toBeNull());
     expect(screen.queryByTestId('r3-form')).toBeNull();
     expect(api.referralLeads).not.toHaveBeenCalled();
     expect(api.sendReferralLead).not.toHaveBeenCalled();
@@ -214,7 +215,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
   it('every refusal the server can give for a lead has plain words', () => {
     expect(leadProblem(t, refused(501, 'NOT_IMPLEMENTED', 'Sending leads is not switched on yet'))).toBe(LEADS_OFF_TEXT);
     expect(leadProblem(t, refused(403, 'REFERRAL_PAUSED', 'Your referral account is paused'))).toBe('Your partner account is paused. New referrals are not taken for now. Money you already earned is still paid.');
-    expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Finish your partner registration first', { reason: 'registration_unfinished' }))).toMatch(/after your four partner checks are done.*6-digit code that this app cannot send yet/);
+    expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Finish your partner registration first', { reason: 'registration_unfinished' }))).toMatch(/after your four partner checks are done.*For your payout details, ask Laboura's team for a call/);
     expect(leadProblem(t, refused(403, 'NOT_ALLOWED', 'Only the owner can do this'))).toBe('This is not open for your partner account. Ask Laboura in Help.');
     expect(leadProblem(t, refused(400, 'VALIDATION_FAILED', 'This is your own number', { field: 'phone' }))).toBe('This is your own number. Type the number of the person you are referring.');
     expect(leadProblem(t, refused(400, 'VALIDATION_FAILED', 'Give a 10-digit Indian mobile number', { field: 'phone' }))).toBe('Type their 10-digit mobile number.');
@@ -251,7 +252,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
   it('a partner whose checks are not finished gets no form: it says why and opens what is left', async () => {
     const api = fakeApi({ config: leadsOn, home: async () => refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } }), referralLeads: async () => answer({ leads: [] }) });
     await show(api);
-    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. Do your terms, photo and ID check under Before you can be paid\. Your payout details need a 6-digit code/);
+    expect(await screen.findByTestId('r3-leads-unfinished')).toHaveTextContent(/You can send a person's number after your four partner checks are done\. Do your terms, photo and ID check under Before you can be paid\. For your payout details, ask Laboura's team for a call/);
     expect(screen.queryByTestId('r3-form')).toBeNull();
     // The code and the link can still be shared.
     expect(screen.getByTestId('r3-code')).toHaveTextContent('RF-0042');

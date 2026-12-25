@@ -197,6 +197,7 @@ export function firstProblem(d: JobSeekerDraft, todayKey: string): StepProblem |
 // ------------------------------------------------------------------ what the server refused
 
 export const ALREADY_WITH_TEAM = "This number is already with Laboura's team. Talk to them and they will help you go on.";
+export const PARTNER_CODE_REFUSED = 'This partner code does not work. Check it with the person who gave it, or leave it empty.';
 export const NOT_SAVED = 'We could not save your details. Please check your answers and try again.';
 export const CANNOT_FINISH_HERE = 'We could not finish your sign-up in the app right now. Nothing was saved. Please ask Laboura for a call.';
 
@@ -230,6 +231,7 @@ export function registerProblem(t: T, err: unknown): RegisterProblem {
   const said = `${typeof field === 'string' ? field : ''} ${err.messages.join(' ')}`;
   if (code === 'UNDER_18' || /at least \d+ years old/i.test(said)) return { kind: 'under18' };
   if (code === 'PROFILE_EXISTS') return { kind: 'exists' };
+  if (field === 'referralCode' || code === 'REFERRAL_UNUSABLE') return { kind: 'step', step: STEP.permission, text: PARTNER_CODE_REFUSED };
   // A record the team made on a call: 409 "Already registered — open it" (never joined to a PIN account).
   if (/already registered/i.test(said) || (err.status === 409 && code === 'VALIDATION_FAILED')) return { kind: 'already', text: ALREADY_WITH_TEAM };
   if (code === 'VALIDATION_FAILED') {

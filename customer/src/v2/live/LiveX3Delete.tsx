@@ -52,7 +52,7 @@ export default function LiveX3Delete() {
   const router = useRouter();
   const { t } = useI18n();
   const api = useCustomerApi();
-  const { signOut } = useAuth();
+  const { signOut, refreshAccount } = useAuth();
   const mode = useSignInMode();
   const info = useQuery({ queryKey: ['deletion-info'], queryFn: () => api.deletionInfo() });
   const [step, setStep] = useState<0 | 1 | 2>(0);
@@ -63,11 +63,14 @@ export default function LiveX3Delete() {
   // The server asked for the tick when the request was sent (a refund that is owed is not in its first answer).
   const [serverAsksTick, setServerAsksTick] = useState<'ends' | 'owed' | null>(null);
   const [closing, setClosing] = useState(false);
+  const [takingBack, setTakingBack] = useState(false);
+  const [staying, setStaying] = useState(false);
 
   const guaranteeRunning = info.data?.guaranteeRunning === true;
   const needTick = guaranteeRunning || serverAsksTick !== null;
   const owedOnly = serverAsksTick === 'owed' && !guaranteeRunning;
   const openRequest = info.data?.openRequest === true;
+  const canTakeBack = info.data?.canTakeBack === true;
   const kept = keptLine(info.data?.kept ?? []);
   const pinReady = /^\d{4}$/.test(pin);
   const canDelete = mode === 'pin' && pinReady && (!needTick || accepted) && !busy;
@@ -94,6 +97,24 @@ export default function LiveX3Delete() {
     }
   };
 
+  /** "Keep my account" on an open request: the server takes it back while the team has not started. */
+  const takeBack = async (): Promise<void> => {
+    if (takingBack) return;
+    setTakingBack(true);
+    setProblem(null);
+    try {
+      await api.cancelDeletion();
+      setStaying(true);
+      await Promise.all([refreshAccount(), info.refetch()]);
+    } catch (err) {
+      const started = isApiError(err) && err.status === 409;
+      setProblem(started ? 'Our team has already started on it, so it cannot be taken back here. Talk to Laboura from Help.' : deleteProblem(t, err));
+      if (started) void info.refetch();
+    } finally {
+      setTakingBack(false);
+    }
+  };
+
   const close = async (): Promise<void> => {
     if (closing) return;
     setClosing(true);
@@ -102,8 +123,12 @@ export default function LiveX3Delete() {
     router.replace(routes.start);
   };
 
+  const toFirst = () => {
+    setStep(0);
+    setProblem(null);
+  };
   const headerBack = () => {
-    if (step === 1) setStep(0);
+    if (step === 1) toFirst();
     else nav.back();
   };
 
@@ -112,14 +137,15 @@ export default function LiveX3Delete() {
     footer = (
       <>
         {info.data && !openRequest ? <Btn label="Continue to delete" variant="danger" onPress={() => setStep(1)} testID="x3-continue" /> : null}
-        <Btn label="Keep my account" variant="line" onPress={nav.back} testID="x3-keep" />
+        {openRequest && canTakeBack ? <Btn label={takingBack ? 'One moment…' : 'Keep my account'} disabled={takingBack} onPress={() => void takeBack()} testID="x3-take-back" /> : null}
+        <Btn label={openRequest || staying ? 'Go back' : 'Keep my account'} variant="line" onPress={nav.back} testID="x3-keep" />
       </>
     );
   } else if (step === 1) {
     footer = (
       <>
         {mode === 'pin' ? <Btn label={busy ? 'Sending…' : 'Delete my account'} variant="danger" disabled={!canDelete} onPress={() => void submit()} testID="x3-delete" /> : null}
-        <Btn label="Go back" variant="line" onPress={() => setStep(0)} testID="x3-go-back" />
+        <Btn label="Go back" variant="line" onPress={toFirst} testID="x3-go-back" />
       </>
     );
   } else {
@@ -154,7 +180,21 @@ export default function LiveX3Delete() {
               {openRequest ? (
                 <Note tone="info">
                   <Txt v="note" color={NOTE_FG.info} testID="x3-open-request">
-                    {ALREADY_ASKED}
+                    {canTakeBack ? `${ALREADY_ASKED} You can still take it back: tap Keep my account.` : `${ALREADY_ASKED} If you changed your mind, talk to Laboura from Help.`}
+                  </Txt>
+                </Note>
+              ) : null}
+              {staying ? (
+                <Note tone="ok">
+                  <Txt v="note" color={NOTE_FG.ok} testID="x3-kept-account">
+                    Your account stays. Nothing was deleted.
+                  </Txt>
+                </Note>
+              ) : null}
+              {problem ? (
+                <Note tone="bad">
+                  <Txt v="note" color={NOTE_FG.bad} testID="x3-take-back-problem">
+                    {problem}
                   </Txt>
                 </Note>
               ) : null}

@@ -92,7 +92,7 @@ describe('connected staff (LiveB6Staff)', () => {
   it('with reports switched off on the server it says so and offers a call', async () => {
     await show(fakeApi({ ...base, workers: async () => workersAnswer({ open: false }) }));
     await fireEvent.press(await screen.findByTestId('b6-left-pl-1'));
-    expect(await screen.findByTestId('b6-report-closed')).toHaveTextContent(/Reporting a worker here is not open yet/);
+    expect(await screen.findByTestId('b6-report-closed')).toHaveTextContent(/This cannot be reported in the app right now/);
     expect(screen.getByTestId('b6-report-call')).toBeTruthy();
     expect(screen.queryByTestId('b6-report-send')).toBeNull();
   });

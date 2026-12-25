@@ -95,7 +95,7 @@ const TONE_FG: Record<Tone, string> = {
  * another app: `onPress={soon}` says so plainly, so no button is ever dead.
  */
 export function soon(): void {
-  if (isV2Connected()) Alert.alert('Coming soon', 'This part of the app is not ready yet. Nothing was sent.');
+  if (isV2Connected()) Alert.alert('Not in the app', 'This cannot be done in the app. Nothing was sent. Open Help to talk to Laboura.');
   else Alert.alert('Not in this sample yet', 'This button will work once the app is connected to Laboura.');
 }
 

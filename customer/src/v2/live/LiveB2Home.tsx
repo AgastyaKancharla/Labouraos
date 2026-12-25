@@ -4,7 +4,7 @@ import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
 import { useNav } from '../nav';
 import { Card, Header, IconBtn, Li, List, Pill, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
-import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
+import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, useMyProfile } from './accountParts';
 import { useJobsAndPeople } from './interestParts';
 
 /**
@@ -25,10 +25,10 @@ export interface HomeStatus {
 export function businessStatus(home: BusinessHome): HomeStatus {
   if (home.suspension) return { tone: 'red', pill: 'On hold', title: 'Your business account is on hold', next: 'Talk to Laboura to know why and what to do next.' };
   const tracker = home.tracker;
+  if (tracker.approval === 'paused') return { tone: 'amber', pill: 'Paused', title: 'Your business is paused', next: 'Talk to Laboura to start again.' };
   if (tracker.approval === 'approved') {
     return { tone: 'green', pill: 'Checked', title: 'Your business is checked', next: "Add your vacancies below. Laboura's team picks people who fit and fixes the interviews with you." };
   }
-  if (tracker.approval === 'paused') return { tone: 'amber', pill: 'Paused', title: 'Your business is paused', next: 'Talk to Laboura to start again.' };
   if (tracker.visit === 'booked') return { tone: 'blue', pill: 'Visit booked', title: 'A Laboura visit to your shop is booked', next: 'After the visit, Laboura checks your business.' };
   if (tracker.agreement === 'signed') return { tone: 'blue', pill: 'Being checked', title: 'Laboura is checking your business', next: "The agreement is signed. The check is with Laboura's team." };
   return {
@@ -77,6 +77,8 @@ export default function LiveB2Home() {
       {!failed && !status ? <LoadingBody /> : null}
       {!failed && status ? (
         <>
+          <DeletionCard />
+          <TermsChangedCard kind="business" needed={data?.legal?.needsReconsent === true} />
           {stopped ? (
             <Card variant="focus" tone="due" gap={8} testID="b2-stopped">
               <Pill tone={status.tone}>{status.pill}</Pill>

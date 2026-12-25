@@ -44,13 +44,13 @@ describe('connected "before you can be paid" (LiveR5Ready)', () => {
     expect(screen.getByTestId('r5-check-selfie')).toHaveTextContent(/Your photo.*Done$/);
     expect(screen.getByTestId('r5-check-idCheck')).toHaveTextContent(/ID check.*Waiting$/);
     expect(screen.getByTestId('r5-check-upi')).toHaveTextContent(/Payout details.*Not done yet$/);
-    expect(screen.getByTestId('r5-needs-code')).toHaveTextContent("Your payout details need a 6-digit code that this app cannot send yet. Laboura's team will help you with them. Tap here to open Help.");
+    expect(screen.getByTestId('r5-payout-help')).toHaveTextContent("To add or change your payout details, ask Laboura's team for a call. Tap here to open Help.");
 
     // The terms, the photo and the ID check are done in the app.
     await fireEvent.press(screen.getByTestId('r5-do'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=referral_partner');
     // Help is the real Help screen; the call back is a real request.
-    await fireEvent.press(screen.getByTestId('r5-needs-code'));
+    await fireEvent.press(screen.getByTestId('r5-payout-help'));
     expect(router.push).toHaveBeenCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByTestId('r5-call'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-ref', topic: 'registration', when: 'now', from: null, to: null, note: null }));
@@ -79,7 +79,7 @@ describe('connected "before you can be paid" (LiveR5Ready)', () => {
     expect(await screen.findByText('4 of 4 done')).toBeTruthy();
     expect(screen.getByTestId('r5-status')).toHaveTextContent(/All done.*Your four checks are done.*Laboura has your partner terms, photo, ID check and payout details\./);
     for (const key of ['terms', 'selfie', 'idCheck', 'upi']) expect(screen.getByTestId(`r5-check-${key}`)).toHaveTextContent(/Done$/);
-    expect(screen.queryByTestId('r5-needs-code')).toBeNull();
+    expect(screen.queryByTestId('r5-payout-help')).toBeNull();
     expect(screen.queryByTestId('r5-call')).toBeNull();
     expect(screen.queryByText(/VERIFIED|PARTNER ID/)).toBeNull();
     await fireEvent.press(screen.getByTestId('r5-payouts'));

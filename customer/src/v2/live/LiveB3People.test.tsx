@@ -73,10 +73,11 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
   });
 
-  it('switched off in the config: coming soon, and no list is asked for', async () => {
+  it('switched off in the config: an honest empty state, never "coming soon", and no list is asked for', async () => {
     const api = fakeApi({ config: configWith(undefined) });
     await show(api);
-    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/Looking through people in the app is coming soon/);
+    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/No people to look through yet.*team finds people who suit your vacancies.*under Hiring/);
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('b3-soon-hiring'));
     expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
@@ -87,7 +88,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it.each([
     ['FEATURE_OFF', { code: 'FEATURE_OFF' }],
     ['a plain 404', { statusCode: 404, message: 'Cannot GET' }],
-  ])('the server answers %s: coming soon, never an error', async (_name, body) => {
+  ])('the server answers %s: the empty state, never an error', async (_name, body) => {
     await show(fakeApi({ ...base, suitablePeople: jest.fn().mockRejectedValue(refused(404, body)) }));
     expect(await screen.findByTestId('b3-soon')).toBeTruthy();
     expect(screen.queryByTestId('b3-retry')).toBeNull();

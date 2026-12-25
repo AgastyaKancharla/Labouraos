@@ -164,10 +164,32 @@ describe('the connected "Delete my account" (LiveX3Delete)', () => {
   it('a request that is already open: says so and offers no second one', async () => {
     const api = fakeApi({ config: pinConfig, deletionInfo: async () => info({ openRequest: true }) });
     await draw(api);
-    expect(await screen.findByTestId('x3-open-request')).toHaveTextContent('Your request to delete your account is already being handled.');
+    expect(await screen.findByTestId('x3-open-request')).toHaveTextContent('Your request to delete your account is already being handled. If you changed your mind, talk to Laboura from Help.');
+    expect(screen.queryByTestId('x3-take-back')).toBeNull();
     expect(screen.queryByTestId('x3-continue')).toBeNull();
     expect(screen.getByTestId('x3-keep')).toBeTruthy();
     expect(api.requestDeletion).not.toHaveBeenCalled();
+  });
+
+  it('an open request can be taken back while the team has not started', async () => {
+    const deletionInfo = jest.fn().mockResolvedValueOnce(info({ openRequest: true, canTakeBack: true })).mockResolvedValue(info());
+    const api = fakeApi({ config: pinConfig, deletionInfo, cancelDeletion: async () => undefined });
+    await draw(api);
+    expect(await screen.findByTestId('x3-open-request')).toHaveTextContent(/You can still take it back: tap Keep my account/);
+    await fireEvent.press(screen.getByTestId('x3-take-back'));
+    expect(await screen.findByTestId('x3-kept-account')).toHaveTextContent('Your account stays. Nothing was deleted.');
+    expect(api.cancelDeletion).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByTestId('x3-open-request')).toBeNull());
+    expect(api.requestDeletion).not.toHaveBeenCalled();
+  });
+
+  it('too late to take it back: says so plainly, never that the account stays', async () => {
+    const started = new ApiError({ status: 409, messages: ['There is no deletion request that can still be cancelled'], body: { code: 'NOT_ALLOWED' } });
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => info({ openRequest: true, canTakeBack: true }), cancelDeletion: jest.fn().mockRejectedValue(started) });
+    await draw(api);
+    await fireEvent.press(await screen.findByTestId('x3-take-back'));
+    expect(await screen.findByTestId('x3-take-back-problem')).toHaveTextContent('Our team has already started on it, so it cannot be taken back here. Talk to Laboura from Help.');
+    expect(screen.queryByTestId('x3-kept-account')).toBeNull();
   });
 
   it('"Keep my account" goes back and sends nothing', async () => {

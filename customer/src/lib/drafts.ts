@@ -8,8 +8,8 @@ import { secureStorage, type KeyValueStore } from '@/lib/storage';
  * phone only, in the encrypted store, and are deleted when the form is sent
  * and on sign-out.
  */
-export type DraftKind = 'job_seeker' | 'business' | 'referral_partner' | 'vacancy';
-const KINDS: DraftKind[] = ['job_seeker', 'business', 'referral_partner', 'vacancy'];
+export type DraftKind = 'job_seeker' | 'business' | 'referral_partner' | 'vacancy' | 'vacancy_v2';
+const KINDS: DraftKind[] = ['job_seeker', 'business', 'referral_partner', 'vacancy', 'vacancy_v2'];
 export const draftKey = (kind: DraftKind) => `laboura_draft_${kind}`;
 
 export async function clearDraft(kind: DraftKind, storage: KeyValueStore = secureStorage): Promise<void> {

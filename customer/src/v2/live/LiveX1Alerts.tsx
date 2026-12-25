@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { defaultPushApi, type InboxMessage, type NotificationSettings, type PushApi } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
 import { useNav, type V2Route } from '../nav';
@@ -14,14 +14,14 @@ import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
 /**
  * "Alerts", connected (the remade X1Alerts on Laboura's real server): the person's own inbox, as the
  * present app's Messages screen reads it (GET /me/inbox). Newest first, the server's own words and time,
- * read on open, "Mark all read", older pages on request, and the three notification switches of the
- * present Settings screen. Nothing is made up: an empty inbox says so.
+ * read on open, "Mark all read", older pages on request, and which optional alerts are wanted (GET and PUT
+ * /me/notification-settings). Alerts show inside the app only, so nothing here promises a message outside it. Nothing is made up: an empty inbox says so.
  */
 
 /** The same key as the present app's notification switches, so both read one answer. */
 const SETTINGS_QUERY_KEY = ['push', 'settings'] as const;
 
-type SettingsChange = Partial<Pick<NotificationSettings, 'service' | 'jobUpdates' | 'promotions'>>;
+type SettingsChange = Partial<Pick<NotificationSettings, 'jobUpdates' | 'promotions'>>;
 
 /** "Mon 9 Nov, 9:12 AM" in India time; empty when the server sent no usable time. */
 export function alertTime(iso: string): string {
@@ -41,12 +41,29 @@ function jobSeekerScreen(kind: string): V2Route | null {
   return null;
 }
 
+/** The remade screen a business's message is about; null when it has none of its own. */
+function businessScreen(kind: string): V2Route | null {
+  const k = kind.toLowerCase();
+  if (k.startsWith('interest_')) return 'B3People';
+  if (k.startsWith('interview') || k === 'candidates_shared' || k === 'vacancy_confirmed') return 'B5Hiring';
+  if (k.startsWith('joining_') || k === 'claim_decided' || k === 'replacement_found' || k === 'replacement_cancelled') return 'B6Staff';
+  return null;
+}
+
+/** A partner's people and rewards are all under Payouts. */
+function partnerScreen(kind: string): V2Route | null {
+  const k = kind.toLowerCase();
+  return k.startsWith('referral_') || k.startsWith('payout_') ? 'R4Payouts' : null;
+}
+
+const OWN_SCREEN: Record<ProfileKind, (kind: string) => V2Route | null> = { job_seeker: jobSeekerScreen, business: businessScreen, referral_partner: partnerScreen };
+
 /**
  * Where a tap on a message goes: its own remade screen only when that screen is connected, else the
  * home of that kind of profile. A message can never open an address of its own.
  */
 export function alertScreen(kind: string, role: ProfileKind, live: ReadonlySet<V2Route> = LIVE_SCREENS): V2Route {
-  const own = role === 'job_seeker' ? jobSeekerScreen(kind) : role === 'business' && kind.toLowerCase().startsWith('interest_') ? 'B3People' : null;
+  const own = OWN_SCREEN[role](kind);
   return own && live.has(own) ? own : HOME_SCREEN[role];
 }
 
@@ -154,17 +171,17 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
         </>
       ) : null}
 
-      <AlertSwitches pushApi={pushApi} />
+      <AlertSwitches pushApi={pushApi} jobs={profiles.some((p) => p.kind === 'job_seeker')} />
     </Screen>
   );
 }
 
 /**
- * The three switches of the present Settings screen, with the same two calls (GET and PUT
- * /me/notification-settings). "Service updates" cannot be turned off while the server locks it.
- * Nothing is drawn until the server has answered.
+ * Which optional alerts come to this page. The server always keeps interviews, offers, payments and the person's
+ * status in this inbox, whatever its own "service" switch says (that one is only about messages outside the app), so
+ * they have no switch here. Nothing is drawn until the server has answered.
  */
-function AlertSwitches({ pushApi }: { pushApi: PushApi }) {
+function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
   const queryClient = useQueryClient();
   const [saveError, setSaveError] = useState(false);
   const settings = useQuery({ queryKey: SETTINGS_QUERY_KEY, queryFn: () => pushApi.settings() });
@@ -176,29 +193,29 @@ function AlertSwitches({ pushApi }: { pushApi: PushApi }) {
   });
   if (!settings.data) return null;
   const s = settings.data;
-  const change = (key: 'service' | 'jobUpdates' | 'promotions', value: boolean) => {
+  const change = (key: 'jobUpdates' | 'promotions', value: boolean) => {
     if (!save.isPending) save.mutate({ [key]: value });
   };
-  const quiet = s.quietStart && s.quietEnd ? `Alerts between ${formatShiftTime(s.quietStart)} and ${formatShiftTime(s.quietEnd)} wait until ${formatShiftTime(s.quietEnd)}. At most ${s.dailyCap} a day.` : null;
   return (
     <Card gap={12} testID="x1-settings">
-      <Txt v="h2">Notification settings</Txt>
+      <Txt v="h2">Which alerts you get</Txt>
+      <Txt v="tiny" muted>Alerts show here, inside the app.</Txt>
       <Between gap={12}>
         <Col grow gap={2}>
-          <Txt v="small" w={700}>Service updates</Txt>
-          <Txt v="tiny" muted>
-            {s.serviceLocked ? 'Cannot be turned off while your guarantee is running, so that you never miss an offer.' : 'Interviews, offers and your status.'}
-          </Txt>
+          <Txt v="small" w={700}>Interviews, payments and your status</Txt>
+          <Txt v="tiny" muted>Always shown.</Txt>
         </Col>
-        {s.serviceLocked ? <Pill tone="grey">{s.service ? 'Always on' : 'Off'}</Pill> : <Toggle on={s.service} onChange={(value) => change('service', value)} label="Service updates" />}
+        <Pill tone="grey">Always on</Pill>
       </Between>
-      <Between gap={12}>
-        <Col grow gap={2}>
-          <Txt v="small" w={700}>Job updates</Txt>
-          <Txt v="tiny" muted>New jobs that suit you.</Txt>
-        </Col>
-        <Toggle on={s.jobUpdates} onChange={(value) => change('jobUpdates', value)} label="Job updates" />
-      </Between>
+      {jobs ? (
+        <Between gap={12}>
+          <Col grow gap={2}>
+            <Txt v="small" w={700}>Job updates</Txt>
+            <Txt v="tiny" muted>A business is interested in you, and how your job is going.</Txt>
+          </Col>
+          <Toggle on={s.jobUpdates} onChange={(value) => change('jobUpdates', value)} label="Job updates" />
+        </Between>
+      ) : null}
       <Between gap={12}>
         <Col grow gap={2}>
           <Txt v="small" w={700}>Offers and promotions</Txt>
@@ -206,7 +223,6 @@ function AlertSwitches({ pushApi }: { pushApi: PushApi }) {
         </Col>
         <Toggle on={s.promotions} onChange={(value) => change('promotions', value)} label="Offers and promotions" />
       </Between>
-      {quiet ? <Txt v="tiny" muted testID="x1-quiet">{quiet}</Txt> : null}
       {saveError ? <Txt v="tiny" w={600} color={C.redText} testID="x1-settings-error">Could not save. Please try again.</Txt> : null}
     </Card>
   );

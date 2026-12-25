@@ -161,7 +161,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByText('Offers (if you want): Send me offers (optional).')).toBeTruthy();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
     expect(steps.submitConsent).not.toHaveBeenCalled();
-    expect(screen.queryByText(/partner code/i)).toBeNull();
+    // A partner's code can be typed, and nobody has to.
+    expect(screen.getByTestId('j1-partner-code').props.value).toBe('');
     await tickAll();
     // After saving, the reloaded account has the new profile.
     api.me = jest.fn(async () => account({ profiles: [{ ...jsProfile, id: 'p-new', code: 'JS-2001', displayName: 'Meena' }] }));
@@ -207,6 +208,26 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
     await fireEvent.press(screen.getByTestId('j1-go-on'));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J9Verify');
+  });
+
+  it('a partner code goes with the sign-up; one the server refuses is said here, and nothing typed is lost', async () => {
+    const refusal = new ApiError({ status: 422, messages: ['staff words'], body: { code: 'REFERRAL_UNUSABLE', field: 'referralCode' } });
+    const registerJobSeeker = jest.fn().mockRejectedValueOnce(refusal).mockImplementation(registered);
+    const api = fakeApi({ registerJobSeeker, sheetLink });
+    await draw(api);
+    await fillToPermission();
+    await tickAll();
+    await fireEvent.changeText(screen.getByTestId('j1-partner-code'), 'rf-0042 ');
+    await next();
+    expect(await screen.findByTestId('j1-note')).toHaveTextContent('This partner code does not work. Check it with the person who gave it, or leave it empty.');
+    expect(registerJobSeeker.mock.calls[0]?.[0]).toMatchObject({ fullName: 'Meena Kumari', referralCode: 'RF-0042' });
+    expect(screen.getByTestId('j1-partner-code').props.value).toBe('RF-0042');
+
+    // Left empty, the sign-up goes on without it.
+    await fireEvent.changeText(screen.getByTestId('j1-partner-code'), '');
+    await next();
+    await waitFor(() => expect(registerJobSeeker).toHaveBeenCalledTimes(2));
+    expect(registerJobSeeker.mock.calls[1]?.[0]).not.toHaveProperty('referralCode');
   });
 
   it('a link that wants a code: the sign-up is saved, and the permission is said to be still to do', async () => {
@@ -415,7 +436,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
     // The privacy notice is the app's real screen.
     await fireEvent.press(screen.getByTestId('j1-privacy'));
-    expect(router.push).toHaveBeenCalledWith('/privacy');
+    expect(router.push).toHaveBeenCalledWith('/v2/X4Privacy');
   });
 
   it('a number the team already registered on a call: "call Laboura", never the server\'s staff wording', async () => {

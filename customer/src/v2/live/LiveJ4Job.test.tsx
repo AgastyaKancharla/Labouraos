@@ -130,13 +130,13 @@ describe('one connected job (LiveJ4Job)', () => {
     expect(screen.queryByTestId('j4-problem')).toBeNull();
   });
 
-  it('the feature goes off while answering: coming soon, and the answer is not called saved', async () => {
+  it('the feature goes off while answering: the empty state, and the answer is not called saved', async () => {
     const off = refused(404, { code: 'FEATURE_OFF' });
     const suitableJobs = jest.fn().mockResolvedValueOnce(jobsPage()).mockRejectedValue(off);
     await show(fakeApi({ config: configWith(true), suitableJobs, sayInterestedInJob: jest.fn().mockRejectedValue(off) }));
     await fireEvent.press(await screen.findByTestId('j4-interested'));
     expect(await screen.findByTestId('j4-soon')).toBeTruthy();
-    expect(screen.getByTestId('j4-problem')).toHaveTextContent('This part of the app is not open yet. Your answer was not saved.');
+    expect(screen.getByTestId('j4-problem')).toHaveTextContent('Your answer was not saved. Talk to Laboura in Help and tell them what you want.');
   });
 
   it('a job on a later page is found, and one that is in no page is said to be gone', async () => {

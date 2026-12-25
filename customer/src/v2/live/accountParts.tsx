@@ -11,9 +11,10 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { rupeesExact } from '@/screens/Receipt/receipt';
+import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
-import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Tabs, Txt, ic } from '../ui';
+import { useNav, type V2Route } from '../nav';
+import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
 
 /**
  * Parts shared by the connected business and partner screens (sign-up, home, account).
@@ -313,6 +314,24 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
   );
 }
 
+// ------------------------------------------------------------------ the company
+
+/** The registered company and its Grievance Officer. Only what the server sent: with none of it, nothing is drawn. */
+export function CompanyCard({ testID }: { testID: string }) {
+  const company = useCompany();
+  const officer = company.grievanceOfficer;
+  const officerLine = [officer.name, officer.email, officer.phone].filter(Boolean).join(' · ');
+  const companyLine = [company.cin ? `CIN ${company.cin}` : null, company.registeredOffice].filter(Boolean).join('\n');
+  if (companyLine === '' && officerLine === '') return null;
+  return (
+    <Card variant="soft" gap={4} testID={testID}>
+      <Txt v="small" w={700}>{company.legalName}</Txt>
+      {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
+      {officerLine ? <Txt v="tiny" muted>{`Grievance Officer: ${officerLine}`}</Txt> : null}
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------ money: read only
 
 /** Said wherever money is due while paying is switched off (`isPayOn`). */
@@ -328,9 +347,85 @@ export function isBusinessOwner(profile: ProfileSummary): boolean {
   return profile.kind === 'business' && (profile.businessRole ?? 'owner') === 'owner' && !profile.branchName;
 }
 
+// ------------------------------------------------------------------ who signs for a business
+
+/** The server lets only the owner take the photos and sign: someone else is told so, with a real way on. */
+export function OwnerMustSign({ profileId, testID }: { profileId: string; testID: string }) {
+  return (
+    <Card variant="soft" gap={10} testID={testID}>
+      <Txt v="h2">The owner has to sign</Txt>
+      <Txt v="small" muted>{"Only the owner of the business can take the photos and sign the agreement. Ask Laboura for a call, and our team will do it with the owner."}</Txt>
+      <AskForCall profileId={profileId} topic="registration" note="The owner has to sign the agreement; the app account is not the owner's." testID={`${testID}-call`} />
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ what a home must say first
+
+/** Laboura's terms changed since the person said yes (home `legal.needsReconsent`): read them and answer. */
+export function TermsChangedCard({ kind, needed }: { kind: ProfileKind; needed: boolean }) {
+  const nav = useNav();
+  if (!needed) return null;
+  return (
+    <Card variant="focus" tone="due" gap={6} testID="terms-changed">
+      <Txt v="h2">{"Laboura's terms have changed"}</Txt>
+      <Txt v="small" muted>{kind === 'business' ? 'Please read the new agreement and sign it, so that we can go on with your hiring.' : 'Please read them and say yes, so that we can go on.'}</Txt>
+      <Btn label="Read the new terms" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J9Verify', { for: kind })} testID="terms-changed-read" />
+    </Card>
+  );
+}
+
+/** The person asked to delete the account and it is not done yet: said on every home, with the way to take it back. */
+export function DeletionCard() {
+  const nav = useNav();
+  const { account } = useAuth();
+  if (account?.status !== 'deletion_requested') return null;
+  return (
+    <Card variant="focus" tone="due" gap={6} testID="deletion-asked">
+      <Txt v="h2">You asked us to delete your account</Txt>
+      <Txt v="small" muted>{"Laboura's team does this by hand. Until then you cannot start anything new here."}</Txt>
+      <Btn label="Changed your mind?" size="sm" variant="line" style={{ marginTop: 6 }} onPress={() => nav.go('X3Delete')} testID="deletion-asked-open" />
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------ account (business "Account", partner "Me")
 
 const KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
+const PROFILE_HOME: Record<ProfileKind, V2Route> = { job_seeker: 'J2Home', business: 'B2Home', referral_partner: 'R2Home' };
+
+/** One number can be a job seeker, a business and a partner: the other profiles to open, and the way to add one. */
+export function OtherProfiles({ current }: { current: ProfileSummary }) {
+  const nav = useNav();
+  const { account, setActiveProfileId } = useAuth();
+  const profiles = account?.profiles ?? [];
+  const others = profiles.filter((p) => p.id !== current.id);
+  const canAdd = (Object.keys(KIND_WORDS) as ProfileKind[]).some((kind) => !profiles.some((p) => p.kind === kind));
+  if (others.length === 0 && !canAdd) return null;
+  const open = (profile: ProfileSummary) => {
+    setActiveProfileId(profile.id);
+    nav.replace(PROFILE_HOME[profile.kind]);
+  };
+  return (
+    <>
+      <Sec title="Your other profiles" />
+      <List>
+        {others.map((profile, i) => (
+          <Li
+            key={profile.id}
+            title={profile.displayName || KIND_WORDS[profile.kind]}
+            sub={[KIND_WORDS[profile.kind], profile.code].filter(Boolean).join(' · ')}
+            chevron
+            last={!canAdd && i === others.length - 1}
+            onPress={() => open(profile)}
+            testID={`other-profile-${profile.id}`}
+          />
+        ))}
+        {canAdd ? <Li title="Add another profile" sub="With the same number: find a job, find staff or refer people" chevron last onPress={() => nav.go('S2Login', { add: '1' })} testID="other-profile-add" /> : null}
+      </List>
+    </>
+  );
+}
 
 /**
  * The connected account page: the real name, mobile number and code; Edit my details; the money page (a business's
@@ -385,13 +480,14 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
           )}
           <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{`${unread} new`}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
           <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
-          <Li title="Privacy and my data" chevron onPress={() => router.push(routes.privacy)} testID={`${testID}-privacy`} />
+          <Li title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID={`${testID}-privacy`} />
           <Li chevron last onPress={() => nav.go('X3Delete')} testID={`${testID}-delete`}>
             <Txt v="small" w={700} color={C.redText}>
               Delete my account
             </Txt>
           </Li>
         </List>
+        <OtherProfiles current={mine.profile} />
         <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID={`${testID}-logout`} />
       </>
     );

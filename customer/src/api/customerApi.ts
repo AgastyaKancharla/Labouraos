@@ -152,4 +152,6 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi {
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;
   deletionInfo(): Promise<DeletionInfo>;
   requestDeletion(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeletionResult>;
+  /** "Keep my account": takes the request back, while Laboura's team has not started on it (409 after that). */
+  cancelDeletion(): Promise<void>;
 }
