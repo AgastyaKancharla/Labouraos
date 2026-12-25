@@ -1079,3 +1079,71 @@ Real jobs nearby.
      [b8-later|Do it later
       |Do it later
   tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  keyboard top 1633, box b8-confirm-pin at [93, 1338, 987, 1398]
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Set up and vacancies
+      |Business ID BZ-00005
+      |Your Cook vacancy is confirmed
+      b8-confirmed-code|Vacancy VC-00008
+      |It is open. People who suit it show under People.
+     [b8-see-people|See people
+      |See people
+      |Before your first interview
+     [b8-shop|Show us your shop, One photo at your shop
+      |Show us your shop
+      |One photo at your shop
+     [b8-agreement|Business agreement, Read it and sign it with your PIN or a code
+      |Business agreement
+      |Read it and sign it with your PIN or a code
+      |Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first int
+      |Your vacancies
+     [b8-vac-76775614-d642-4b60-8984-fabd09af6396|Cook · 1 person, VC-00008 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, Open
+      |Cook · 1 person
+      |VC-00008 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |Open
+     [b8-add|Add a vacancy
+      |Add a vacancy
+  tap b8-see-people "See people See people"
+  -- b3-people-live-body-content
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00008
+      b3-count|3 people suit this vacancy
+     [b3-person-S6bGV8mKUZB_z1ClVBhKyDha|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [b3-person-d-Xxbj0mUehtDpaMwg1cYL4O|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [b3-person-qBoTFLIdEG3PCDc3JJRufevq|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business opens the job
+
+### the shop step from home, and the photo again
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
