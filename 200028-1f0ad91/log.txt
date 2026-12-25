@@ -578,3 +578,33 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-start "Get started Get started"
+  -- live-s2-login-body
+     [|Back
+      |Laboura
+      |Log in
+      |Could not reach Laboura. Check your internet and try again.
+     [s2-retry|Try again
+      |Try again
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 1 of 4
+      |What are you looking for?
+      |Tap one.
+     [s2-role-job|I want a job. Cook, helper, waiter, driver, cleaner and more
+      |I want a job
+      |Cook, helper, waiter, driver, cleaner and more
+      |Free to join
+     [s2-role-biz|I need staff. For your shop, hotel, restaurant or office
+      |I need staff
+      |For your shop, hotel, restaurant or office
+      |Free to join
+     [s2-role-ref|I want to refer people. Bring people who need work
+      |I want to refer people
+      |Bring people who need work
+      s2-have-account|I already have an account · Log in
+OK no internet
+
+### a server that has no codes yet
+  office switch {'key': 'app_signup_code', 'value': 'off'} -> {'key': 'app_signup_code', 'value': 'off'}
+  tap s1-lang-English "English English English"
