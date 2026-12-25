@@ -530,6 +530,9 @@ export function Matches({ side, profile, now }: { side: Side; profile: ProfileSu
   );
 }
 
+/** The interview of a match is fixed or already held: its own card and page say everything about it. */
+export const interviewTold = (matches: Match[]): boolean => matches.some((m) => ['booked', 'answer_due', 'waiting_other_answer', 'check'].includes(stateOf(m)));
+
 /** The interview that is fixed and still to come, the nearest first. */
 export const fixedNext = (matches: Match[]): Match | null =>
   matches.filter((m) => stateOf(m) === 'booked' && m.meeting?.startsAt).sort((a, b) => Date.parse(a.meeting!.startsAt!) - Date.parse(b.meeting!.startsAt!))[0] ?? null;

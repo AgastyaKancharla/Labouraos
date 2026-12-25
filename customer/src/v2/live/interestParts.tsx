@@ -320,7 +320,7 @@ const STATE_WORDS: Record<Side, Record<Exclude<Interest, 'none'>, { title: strin
   job_seeker: {
     you: { title: 'You said you are interested', body: 'We told the business. If they also say yes, the next step shows under Interviews.' },
     other_side: { title: 'This business is interested in you', body: 'Tap Interested if you like this job. It is free.' },
-    both: { title: 'Both said yes', body: 'The next step shows under Interviews. You pay nothing now.' },
+    both: { title: 'Both said yes', body: 'The next step shows under Interviews.' },
   },
   business: {
     you: { title: 'You said you are interested', body: 'We told this person. If they also say yes, the next step shows under Hiring.' },

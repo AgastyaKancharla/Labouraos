@@ -62,7 +62,7 @@ describe('one connected job (LiveJ4Job)', () => {
     await show(serverWith({ interest: 'other_side' }));
     expect(await screen.findByTestId('j4-state')).toHaveTextContent(/This business is interested in you/);
     await fireEvent.press(screen.getByTestId('j4-interested'));
-    await waitFor(() => expect(screen.getByTestId('j4-state')).toHaveTextContent('Both said yesThe next step shows under Interviews. You pay nothing now.'));
+    await waitFor(() => expect(screen.getByTestId('j4-state')).toHaveTextContent('Both said yesThe next step shows under Interviews.'));
     expect(screen.queryByTestId('j4-interested')).toBeNull();
     expect(screen.queryByTestId('j4-take-back')).toBeNull();
   });

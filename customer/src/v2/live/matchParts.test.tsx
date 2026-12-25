@@ -6,7 +6,7 @@ import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { V2Provider } from '../store';
-import { mapUrl, Matches, MatchNews, matchWords, needsYou, pickable } from './matchParts';
+import { interviewTold, mapUrl, Matches, MatchNews, matchWords, needsYou, pickable } from './matchParts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -164,6 +164,11 @@ describe('paid interviews: the words and the days', () => {
     await renderWithApp(<V2Provider><MatchNews side="business" profileId={jsProfile.id} testID="news" /></V2Provider>, { api, account: account({ profiles: [jsProfile] }) });
     expect(await screen.findByTestId('news')).toHaveTextContent(/How did the interview go\?.*Selected or Not selected.*Give your answer/);
     expect(screen.getByTestId('news')).not.toHaveTextContent(/A match is waiting/);
+  });
+
+  it('an interview that is fixed or already held is told by its own card, not a second time by the home', () => {
+    for (const state of ['booked', 'answer_due', 'waiting_other_answer', 'check'] as const) expect(interviewTold([match(), match({ meeting: meeting({ state }) })])).toBe(true);
+    for (const state of ['waiting_seeker', 'not_taken', 'not_selected'] as const) expect(interviewTold([match({ meeting: meeting({ state }) })])).toBe(false);
   });
 
   it('offers only times the server allows', () => {

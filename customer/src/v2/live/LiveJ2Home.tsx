@@ -12,7 +12,7 @@ import { DeletionCard, TermsChangedCard } from './accountParts';
 import { JobsWaitingCard, isFeatureOff, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { JobCard } from './LiveJ3Jobs';
-import { fixedNext, MatchNews, useMatches } from './matchParts';
+import { interviewTold, MatchNews, useMatches } from './matchParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -179,7 +179,7 @@ export default function LiveJ2Home() {
   const { matches } = useMatches(profileId);
   // The jobs part already says "You have a job", with the way to it.
   const told = feeWithInterview && data?.guarantee.status === 'placed' && !data.interview && !data.offer;
-  const news = data && !told ? newsOf(fixedNext(matches) ? { ...data, interview: null, interviewAccepted: null } : data) : null;
+  const news = data && !told ? newsOf(interviewTold(matches) ? { ...data, interview: null, interviewAccepted: null } : data) : null;
   // With paid interviews on, the fee is asked for only when an interview waits (its own card), never here.
   const line = data ? leftToDo(data, payOn, feeWithInterview) : null;
   const interview = data?.interview ?? null;
