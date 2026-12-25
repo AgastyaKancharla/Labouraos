@@ -90,6 +90,19 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/v2/B3People');
   });
 
+  it('a job left as a draft by the sign-up: one tap opens it; with the old flow nothing is said', async () => {
+    const on = async () => ({ ...(await configWith(true)()), appInterviews: true });
+    const shown = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: on, home: async () => bizHome() }), account: bizAccount() });
+    expect(await screen.findByTestId('b2-draft')).toHaveTextContent(/Your Cook vacancy is not open yet/);
+    await fireEvent.press(screen.getByTestId('b2-draft-go'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/B8Setup?open=1');
+    await shown.unmount();
+
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome() }), account: bizAccount() });
+    await screen.findByTestId('b2-people');
+    expect(screen.queryByTestId('b2-draft')).toBeNull();
+  });
+
   it('a failed load can be tried again', async () => {
     const home = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue(bizHome());
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home }), account: bizAccount() });

@@ -144,6 +144,15 @@ export default function LiveB8Setup() {
     setView('confirm');
   };
 
+  // Straight from the sign-up or the home ("Open my vacancy"): the only draft opens by itself, once.
+  const [arrived, setArrived] = useState(p.open !== '1');
+  if (!arrived && biz) {
+    setArrived(true);
+    const waiting = biz.vacancies.filter((v) => v.status === 'draft');
+    const only = waiting.length === 1 ? waiting[0] : undefined;
+    if (only) openDraft(only);
+  }
+
   const save = async () => {
     if (saving || !profileId) return;
     setTried(true);
@@ -230,7 +239,9 @@ export default function LiveB8Setup() {
       <Screen testID="b8-setup" header={<Header back onBack={toSteps} kicker="Vacancy" title="Confirm your vacancy" right={help} />}>
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="b8-draft-saved">
-            {pending.trade
+            {meetings
+              ? pending.trade ? t2('Your {work} vacancy is not open yet. Type your PIN to open it.', { work: t2(pending.trade) }) : 'Your vacancy is not open yet. Type your PIN to open it.'
+              : pending.trade
               ? t2('Your {work} vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.', { work: t2(pending.trade) })
               : t2('Your vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.')}
           </Txt>

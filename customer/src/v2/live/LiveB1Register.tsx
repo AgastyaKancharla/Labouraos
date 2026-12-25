@@ -30,6 +30,7 @@ import {
   type RegisterProblem,
 } from './accountParts';
 import { HOME_SCREEN } from './liveScreens';
+import { useMeetingsOn } from './payParts';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
@@ -194,6 +195,7 @@ export default function LiveB1Register() {
   const api = useCustomerApi();
   const { t } = useI18n();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
+  const meetings = useMeetingsOn();
   const [draft, setDraft, ready] = useDraft('business', startDraft());
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
@@ -255,8 +257,9 @@ export default function LiveB1Register() {
         header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
         footer={
           <>
-            <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
-            {done.owner ? <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" /> : <Btn label="See what is still to do" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />}
+            {meetings && done.staffSent > 0 ? <Btn label="Open my vacancy now" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : null}
+            <Btn label="Go to Home" variant={meetings && done.staffSent > 0 ? 'line' : 'primary'} onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
+            {meetings ? null : done.owner ? <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" /> : <Btn label="See what is still to do" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />}
           </>
         }
       >
@@ -273,23 +276,33 @@ export default function LiveB1Register() {
             </Txt>
           ) : null}
           <Txt v="small" muted>
-            Your details are with Laboura. Your business is not checked yet.
+            {meetings ? 'Your details are with Laboura.' : 'Your details are with Laboura. Your business is not checked yet.'}
           </Txt>
         </Card>
-        {done.staffSent > 0 ? (
-          <Note tone="info">The staff you need went with your details as draft vacancies. They are not open yet.</Note>
-        ) : null}
-        <Note tone="info">
-          <Txt v="note" color={NOTE_FG.info}>
-            {done.owner
-              ? rich('<b>Still to do:</b> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.')
-              : rich('<b>Still to do:</b> the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.')}
-          </Txt>
-        </Note>
-        {done.willCall ? (
-          <Note tone="ok">{"Laboura's team will call you to help you finish the checks."}</Note>
+        {meetings ? (
+          <Note tone="info">
+            {done.staffSent > 0
+              ? 'One step is left: open your vacancy with your PIN. Then you see the people who suit it. Looking and tapping Interested is free.'
+              : 'Next: add a vacancy. Then you see the people who suit it. Looking and tapping Interested is free.'}
+          </Note>
         ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
+          <>
+            {done.staffSent > 0 ? (
+              <Note tone="info">The staff you need went with your details as draft vacancies. They are not open yet.</Note>
+            ) : null}
+            <Note tone="info">
+              <Txt v="note" color={NOTE_FG.info}>
+                {done.owner
+                  ? rich('<b>Still to do:</b> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.')
+                  : rich('<b>Still to do:</b> the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.')}
+              </Txt>
+            </Note>
+            {done.willCall ? (
+              <Note tone="ok">{"Laboura's team will call you to help you finish the checks."}</Note>
+            ) : (
+              <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
+            )}
+          </>
         )}
       </Screen>
     );
@@ -530,7 +543,7 @@ export default function LiveB1Register() {
 
       {step === 3 ? (
         <>
-          <Txt v="note">Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.</Txt>
+          <Txt v="note">{meetings ? 'Pick the work, then fill its details. You open the vacancy right after signing up.' : 'Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.'}</Txt>
           <Input label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
           {/* Once some work is picked its card comes right under the box, not under a long list. */}
           {rows.length > 0 && !tradeQq && !moreWork ? (

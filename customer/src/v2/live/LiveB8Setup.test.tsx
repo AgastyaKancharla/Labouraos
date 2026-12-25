@@ -288,3 +288,24 @@ describe('the switch', () => {
     expect(screen.queryByTestId('b8-next')).toBeNull();
   });
 });
+
+describe('straight to the only draft (Open my vacancy)', () => {
+  const on = async () => ({ ...(await pinConfig()), appInterviews: true });
+  const one = async () => bizHome({ vacancies: bizHome().vacancies.slice(0, 1) });
+
+  it('one draft: its confirmation is open at once, and Back leads to the list', async () => {
+    searchParams.current = { open: '1' };
+    await show(fakeApi({ ...base, config: on, home: one }));
+    expect(await screen.findByText('Your Cook vacancy is not open yet. Type your PIN to open it.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b8-later'));
+    expect(await screen.findByTestId('b8-draft-v-1')).toBeTruthy();
+  });
+
+  it('two drafts: the list, to choose from', async () => {
+    searchParams.current = { open: '1' };
+    const draft = bizHome().vacancies[0]!;
+    await show(fakeApi({ ...base, config: on, home: async () => bizHome({ vacancies: [draft, { ...draft, id: 'v-9', trade: 'Waiter' }] }) }));
+    expect(await screen.findByTestId('b8-draft-v-1')).toBeTruthy();
+    expect(screen.getByTestId('b8-draft-v-9')).toBeTruthy();
+  });
+});

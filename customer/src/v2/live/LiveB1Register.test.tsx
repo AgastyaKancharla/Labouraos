@@ -184,6 +184,24 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/v2/B8Setup');
   });
 
+  it('with the new interviews: signed up, then straight to opening the vacancy, and nobody to wait for', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: async () => ({ ...(await pinConfig()), appInterviews: true }), registerBusiness: async () => registered });
+    await show(api);
+    await fireEvent.changeText(await screen.findByTestId('b1-name'), 'Asha Rao');
+    await pressText('Owner');
+    await next();
+    await fillBusiness();
+    await fillWhere();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    expect(await screen.findByText(/^Next: add a vacancy\./)).toBeTruthy();
+    expect(screen.queryByText(/not checked yet|Still to do|will call you/)).toBeNull();
+    expect(screen.queryByTestId('b1-open-vacancy')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-home'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
+  });
+
   it('a missing answer sends nothing and says what to add', async () => {
     const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
     await show(api);
