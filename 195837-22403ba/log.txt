@@ -34,3 +34,15 @@ phone up again: device
 restarting adbd as root
 
   warm-up: the phone had to start again
+  -- com.android.systemui
+     [scrim_behind|
+     [|Internet, AndroidWifi
+     [|Bluetooth, On
+     [|Flashlight, Off
+     [|Do Not Disturb, Off
+     [header_label|Silent
+     [alternate_expand_target|
+     [expand_button|Expand
+     [manage_text|Manage
+     [clock|8:01 
+  warm-up: not on the screen: 's1-lang-English', screen com.android.systemui
