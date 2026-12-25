@@ -1,14 +1,14 @@
-PASS src/modules/business/business-candidate-access-paid.spec.ts
 PASS src/modules/consent/withdrawal-call-window.spec.ts
+PASS src/modules/business/quick-onboarding.spec.ts
 
 Test Suites: 176 passed, 176 total
 Tests:       1812 passed, 1812 total
 Snapshots:   0 total
-Time:        234.148 s
+Time:        231.683 s, estimated 233 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
 Test Suites: 115 passed, 115 total
-Tests:       1343 passed, 1343 total
+Tests:       1344 passed, 1344 total
 Snapshots:   0 total
-Time:        44.746 s
+Time:        46.535 s
 Ran all test suites.
-exit 0 for 1e0d347
+exit 0 for ed90757

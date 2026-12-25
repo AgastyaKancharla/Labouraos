@@ -109,6 +109,45 @@ All migrations have been successfully applied.
 warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
 For more information, see: https://pris.ly/prisma-config
 
+          "timeOfDay": "pm",
+          "attemptedAt": "2026-12-22T12:30:00.000Z",
+          "hitId": null
+        },
+        {
+          "id": "0adb4139-3d3f-496d-869c-c39b2c38fa2e",
+          "channel": "sms",
+          "outcome": "no_pickup",
+          "timeOfDay": "pm",
+          "attemptedAt": "2026-12-22T12:30:00.000Z",
+          "hitId": null
+        }
+      ]
+
+
+    console.log
+      
+      [E2E STEP 3 OUTPUT] POST /jobs/no-pickup-evaluation/run Sweep 1 Completed:
+
+
+    console.log
+      {
+        "httpStatus": 201,
+        "jobId": "128",
+        "workerResult": {
+          "evaluated": 10,
+          "hitsRecorded": 1,
+          "hitJobSeekerIds": [
+            "2e70d064-c01a-45bf-8fb1-9633ef0a813b"
+          ]
+        }
+      }
+
+
+    console.log
+      
+      [E2E STEP 4 OUTPUT] Confirm Exactly 1 Hit Recorded:
+
+
     console.log
       {
         "jobSeekerStatus": "active",
@@ -128,7 +167,7 @@ For more information, see: https://pris.ly/prisma-config
     console.log
       {
         "httpStatus": 201,
-        "jobId": "130",
+        "jobId": "129",
         "workerHitsRecorded": 0,
         "jobSeekerHitCount": 1,
         "totalHitsInDb": 1,
@@ -163,9 +202,9 @@ For more information, see: https://pris.ly/prisma-config
       {
         "jobSeekerApiRefundGuaranteeFlag": false,
         "domainEvaluatorEligible": false,
-        "domainIneligibleReason": "Job seeker 'JS-00032' is deactivated and carries no refund entitlement",
+        "domainIneligibleReason": "Job seeker 'JS-00016' is deactivated and carries no refund entitlement",
         "foundOnRefundsDueListing": false,
-        "totalDueRefundsListed": 0
+        "totalDueRefundsListed": 8
       }
 
 
@@ -177,235 +216,196 @@ For more information, see: https://pris.ly/prisma-config
     console.log
       [
         {
-          "id": "acadf4ef-4a91-42eb-ba22-7aa8552fcb9a",
+          "id": "45f98e23-7bbb-4858-b803-03106b2799e4",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 3,
+          "evaluated": 10,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:52:02.907Z",
-          "finishedAt": "2026-12-25T20:52:02.933Z"
+          "startedAt": "2026-12-25T20:57:00.399Z",
+          "finishedAt": "2026-12-25T20:57:00.464Z"
         },
         {
-          "id": "724b82cc-ce86-478b-b0ff-f86b7da6a9c7",
+          "id": "f22561d0-27c6-413b-b5f5-b759ce783a83",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 3,
+          "evaluated": 10,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:52:02.869Z",
-          "finishedAt": "2026-12-25T20:52:02.896Z"
+          "startedAt": "2026-12-25T20:57:00.316Z",
+          "finishedAt": "2026-12-25T20:57:00.368Z"
         },
         {
-          "id": "c4976d57-49f8-4770-8a95-daf9f8c6704d",
+          "id": "b6ff4afd-e786-478d-ab70-3a8e7b683141",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 3,
+          "evaluated": 10,
           "hitsRecorded": 0,
-          "startedAt": "2026-12-25T20:52:02.839Z",
-          "finishedAt": "2026-12-25T20:52:02.855Z"
+          "startedAt": "2026-12-25T20:57:00.259Z",
+          "finishedAt": "2026-12-25T20:57:00.301Z"
         },
         {
-          "id": "0d4d55a2-37f9-4881-a830-2038957db4c6",
+          "id": "59535a52-6143-4afa-b50e-d5b8694128fa",
           "jobName": "daily-no-pickup-evaluation",
           "outcome": "success",
-          "evaluated": 3,
+          "evaluated": 10,
           "hitsRecorded": 1,
-          "startedAt": "2026-12-25T20:52:02.788Z",
-          "finishedAt": "2026-12-25T20:52:02.824Z"
+          "startedAt": "2026-12-25T20:57:00.190Z",
+          "finishedAt": "2026-12-25T20:57:00.246Z"
         }
       ]
 
 
-PASS src/modules/job-seeker/guide-rules-job-seeker.spec.ts
-PASS src/modules/business/anti-fraud.spec.ts
-PASS src/modules/job-seeker/phase-20-gate-e2e-proof.spec.ts
-PASS src/modules/job-seeker/phase-3-rbac-seed.spec.ts
-  ● Console
-
-    console.log
-      Approved device for TL-00001 (team_lead): seed-device-TL-00001
-
-
-    console.log
-      Approved device for CA-00001 (call_agent): seed-device-CA-00001
-
-
-    console.log
-      Approved device for FA-00001 (field_agent): seed-device-FA-00001
-
-
-    console.log
-      Seeded staff log in with their staff code.
-
-
-PASS src/modules/job-seeker/phase-3-contact-attempts.spec.ts
-PASS src/modules/business/phase-13-gate-e2e-proof.spec.ts
-PASS src/modules/consent/phase-12-gate-e2e-proof.spec.ts
-PASS src/modules/job-seeker/phase-12-task-7-deprecate-old-fields.spec.ts
-PASS src/modules/finance/refund-reject.e2e.spec.ts
-PASS src/modules/consent/consent-withdrawal-state.spec.ts
-PASS src/modules/consent/no-code-link-pages.spec.ts
-PASS src/modules/finance/ca-pack.e2e.spec.ts
-PASS src/modules/job-seeker/phase-6.6-field-agent-onboarding.spec.ts (6.294 s)
-PASS src/modules/business/same-visit-selling.spec.ts
-PASS src/modules/finance/statutory-settings.e2e.spec.ts
-PASS src/modules/finance/petrol-allowance.e2e.spec.ts
-PASS src/jobs/backup-restore.spec.ts
-PASS src/jobs/process-role-all.spec.ts
-PASS src/modules/finance/finance.e2e.spec.ts
-PASS src/modules/finance/go-live.spec.ts
-PASS src/modules/job-seeker/phase-20-terms-and-payment.spec.ts
-PASS src/modules/consent/consent-capture.spec.ts
-PASS src/modules/job-seeker/split-registration-links.e2e.spec.ts
-PASS src/modules/job-seeker/dpdp-erasure.spec.ts
-PASS src/jobs/job-schedule-keeper.spec.ts
+PASS src/jobs/interview-reply.job.spec.ts
 PASS src/modules/finance/payroll-statutory.e2e.spec.ts
-PASS src/modules/job-seeker/phase-12-task-2-fields.spec.ts
-PASS src/modules/customer-app/app-upi-payment.e2e.spec.ts
-PASS src/modules/finance/settlement.e2e.spec.ts
-PASS src/modules/app-meeting/app-store-review.e2e.spec.ts
-PASS src/modules/job-seeker/refunded-job-seeker.spec.ts
+PASS src/jobs/backup-restore.spec.ts
+PASS src/modules/job-seeker/dpdp-erasure.spec.ts
+PASS src/modules/consent/consent-withdrawal-state.spec.ts
+PASS src/modules/legal/terms-two-part.spec.ts
 PASS src/modules/job-seeker/phase-3-reactivation.spec.ts
-PASS src/modules/job-seeker/phase-2-rbac.spec.ts
 PASS src/modules/job-seeker/phase-3-hit-recording.spec.ts
+PASS src/modules/finance/settlement.e2e.spec.ts
+PASS src/modules/customer-app/app-upi-payment.e2e.spec.ts
+PASS src/modules/finance/petrol-allowance.e2e.spec.ts
+PASS src/modules/business/anti-fraud.spec.ts
 PASS src/modules/business/business-profile-fields.spec.ts
-PASS src/modules/job-seeker/jobseeker-hit-reversal.spec.ts
-PASS src/modules/business-journey/business-journey.e2e.spec.ts
-[31m[Nest] 37291  - [39m12/25/2026, 8:53:17 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
-PASS src/common/otp/real-otp.provider.spec.ts
-PASS src/modules/business/area-auto-fill.spec.ts
-PASS src/modules/business/business-shift.e2e.spec.ts
-PASS src/modules/business/business-field-visit-verification.e2e.spec.ts
+PASS src/modules/job-seeker/phase-3-contact-attempts.spec.ts
+PASS src/modules/job-seeker/refunded-job-seeker.spec.ts
 PASS src/modules/business/phase-4-rbac-seed.spec.ts
-PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
-PASS src/modules/customer-app/customer-interest.e2e.spec.ts
-PASS src/modules/consent/copy-links-everywhere.e2e.spec.ts
-PASS src/modules/business-journey/business-journey-entry-points.e2e.spec.ts
-PASS src/modules/job-seeker/phase-3-deactivation.spec.ts
-PASS src/modules/consent/security-ac3-public-otp.spec.ts
-PASS src/modules/consent/consent-once.spec.ts
-PASS src/modules/business/business-agent-view.spec.ts
+PASS src/modules/business-journey/business-journey.e2e.spec.ts
+PASS src/jobs/process-role-all.spec.ts
 PASS src/modules/business-journey/business-journey-split.e2e.spec.ts
+PASS src/modules/finance/refund-reject.e2e.spec.ts
+PASS src/modules/business/business-shift.e2e.spec.ts
+PASS src/modules/consent/consent-capture.spec.ts
+PASS src/modules/business/same-visit-selling.spec.ts
+PASS src/modules/app-meeting/app-shop-check.e2e.spec.ts
+PASS src/modules/job-seeker/guide-rules-job-seeker.spec.ts
+PASS src/modules/business-journey/business-journey-entry-points.e2e.spec.ts
+PASS src/modules/consent/consent-once.spec.ts
 PASS src/modules/job-seeker/jobseeker-trade-language.spec.ts
+PASS src/modules/consent/phase-12-gate-e2e-proof.spec.ts
+PASS src/modules/consent/security-ac3-public-otp.spec.ts
+PASS src/modules/business/business-verification.spec.ts
+PASS src/modules/finance/go-live.spec.ts
 PASS src/modules/job-seeker/team-lead-scope.spec.ts
-PASS src/modules/consent/business-agreement.spec.ts
-{"timestamp":"2026-12-25T20:53:47.647Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-{"timestamp":"2026-12-25T20:53:47.724Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-PASS src/jobs/no-pickup-evaluation.job.spec.ts
-{"timestamp":"2026-12-25T20:53:47.785Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
 PASS src/modules/consent/consent-withdrawal.spec.ts
-PASS src/modules/customer-app/customer-agreement.spec.ts
-PASS src/modules/consent/consent.spec.ts
+{"timestamp":"2026-12-25T20:58:04.931Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+{"timestamp":"2026-12-25T20:58:05.006Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+PASS src/jobs/no-pickup-evaluation.job.spec.ts
+{"timestamp":"2026-12-25T20:58:05.068Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+PASS src/modules/finance/ca-pack.e2e.spec.ts
+PASS src/modules/legal/app-terms.spec.ts
 PASS src/modules/business-journey/business-journey-gate.e2e.spec.ts
 PASS src/modules/job-seeker/identity-verification.spec.ts
-PASS src/modules/finance/finance-invoice-actions.e2e.spec.ts
 PASS src/modules/business/business-details-screens.spec.ts
-{"timestamp":"2026-12-25T20:53:57.551Z","level":"INFO","message":"Starting background worker application context...","context":"WorkerBootstrap"}
-{"timestamp":"2026-12-25T20:53:57.551Z","level":"INFO","message":"Worker application context initialized and running (PROCESS_ROLE=worker)","context":"WorkerBootstrap"}
-PASS src/jobs/worker.spec.ts
-PASS src/modules/job-seeker/security-link-phone-binding.spec.ts
-PASS src/modules/finance/payroll-window.unit.spec.ts
+PASS src/modules/job-seeker/phase-12-task-7-deprecate-old-fields.spec.ts
 PASS src/jobs/job-queue.spec.ts
+{"timestamp":"2026-12-25T20:58:13.656Z","level":"INFO","message":"Starting background worker application context...","context":"WorkerBootstrap"}
+{"timestamp":"2026-12-25T20:58:13.656Z","level":"INFO","message":"Worker application context initialized and running (PROCESS_ROLE=worker)","context":"WorkerBootstrap"}
+PASS src/jobs/worker.spec.ts
+PASS src/modules/finance/finance-browser-5dec.unit.spec.ts
 PASS src/modules/consent/phase-18-task-2-referral-terms.spec.ts
 PASS src/common/otp/whatsapp-first-otp.provider.spec.ts
 PASS src/jobs/worker-heartbeat.spec.ts
 PASS src/jobs/scheduler.spec.ts
-PASS src/jobs/manual-trigger.spec.ts
-PASS src/jobs/job-schedules.spec.ts
-PASS src/modules/business/business-tl-own-approve.spec.ts
-PASS src/modules/vacancy/matching.service.spec.ts
-PASS src/modules/customer-app/customer-partner-payout-link.spec.ts
-PASS src/modules/legal/legal-reconsent.spec.ts
-PASS src/modules/business/business-introductions.spec.ts
-PASS src/jobs/deployment-config.spec.ts
-PASS src/modules/consent/consent-method.spec.ts
-PASS src/modules/customer-account/google-id-token.verifier.spec.ts
-PASS src/common/otp/otp.spec.ts
-PASS src/modules/finance/finance-must-5dec.unit.spec.ts
-PASS src/modules/legal/terms-two-part.spec.ts
 PASS src/jobs/job-catalog.spec.ts
-PASS src/jobs/sweep-staleness.spec.ts
-{"timestamp":"2026-12-25T20:54:08.211Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-{"timestamp":"2026-12-25T20:54:08.215Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
-PASS src/modules/customer-app/customer-deletion-desk.spec.ts
-PASS src/modules/job-seeker/guarantee-start.spec.ts
-PASS src/modules/finance/finance-link-paid-outside.unit.spec.ts
-PASS src/modules/job-seeker/registration-public.spec.ts
+PASS src/jobs/manual-trigger.spec.ts
 PASS src/jobs/job-run-now.controller.spec.ts
-PASS src/modules/business/business-auto-check.unit.spec.ts
-PASS src/jobs/forgotten-logout-catch-up.spec.ts
-PASS src/modules/customer-app/customer-hiring.spec.ts
-PASS src/common/otp/otp-test-mode.spec.ts
-PASS src/modules/job-seeker/registration-duplicates.spec.ts
-PASS src/modules/customer-app/customer-journey.spec.ts
-PASS src/modules/finance/finance-phase2-5dec.unit.spec.ts
-PASS src/modules/customer-app/customer-interest.spec.ts
-PASS src/modules/consent/used-interview-link.spec.ts
-PASS src/modules/job-seeker/registration-journey-locked.spec.ts
-PASS src/modules/customer-app/customer-workers.spec.ts
-PASS src/modules/customer-app/customer-profile-details.spec.ts
-PASS src/jobs/interview-reply.job.spec.ts
-PASS src/modules/customer-app/customer-reuse.spec.ts
-PASS src/modules/customer-app/customer-payments-partner.spec.ts
-PASS src/modules/legal/legal-documents.spec.ts
-PASS src/modules/customer-app/customer-home.spec.ts
-PASS src/modules/legal/public-company-details.spec.ts
-PASS src/modules/customer-app/customer-claim-state.spec.ts
-PASS src/modules/customer-app/customer-phone-change.spec.ts
-PASS src/modules/consent/public-otp-limit.spec.ts
-PASS src/modules/customer-app/customer-referral-leads.spec.ts
-PASS src/modules/consent/registration-link-hours.spec.ts
-PASS src/modules/finance/money-totals-audit.spec.ts
-PASS src/common/banned/not-banned.spec.ts
-PASS src/modules/legal/app-terms.spec.ts
+PASS src/jobs/job-schedule-keeper.spec.ts
 PASS src/jobs/first-hire-daily.job.spec.ts
-PASS src/modules/business/interview-attendance-visit.spec.ts
-PASS src/modules/customer-app/customer-first-hire.spec.ts
-PASS src/modules/finance/finance-csv.unit.spec.ts
-PASS src/modules/customer-app/customer-detail-change.spec.ts
+PASS src/modules/customer-app/customer-journey.spec.ts
+PASS src/modules/finance/finance-must-5dec.unit.spec.ts
+PASS src/modules/customer-app/customer-profile-details.spec.ts
+PASS src/modules/customer-app/customer-phone-change.spec.ts
+PASS src/modules/legal/legal-reconsent.spec.ts
+PASS src/jobs/job-schedules.spec.ts
+PASS src/common/otp/otp.spec.ts
+PASS src/modules/customer-app/customer-home.spec.ts
+PASS src/modules/business/area-auto-fill.spec.ts
+PASS src/modules/customer-app/customer-referral-leads.spec.ts
+PASS src/jobs/deployment-config.spec.ts
+PASS src/modules/customer-app/customer-deletion-desk.spec.ts
+PASS src/modules/customer-account/google-id-token.verifier.spec.ts
+PASS src/modules/customer-app/customer-interest.spec.ts
+PASS src/modules/customer-app/customer-hiring.spec.ts
+PASS src/modules/job-seeker/registration-public.spec.ts
+PASS src/jobs/sweep-staleness.spec.ts
+[31m[Nest] 39062  - [39m12/25/2026, 8:58:24 PM [31m  ERROR[39m [38;5;3m[RealOtpProvider] [39m[31mReal SMS vendor returned status 402: Insufficient SMS credits with DLT vendor[39m
+{"timestamp":"2026-12-25T20:58:23.886Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+{"timestamp":"2026-12-25T20:58:23.889Z","level":"INFO","message":"Executing evaluateNoPickups sweep","context":"NoPickupEvaluationJob"}
+PASS src/common/otp/real-otp.provider.spec.ts
+PASS src/modules/customer-app/customer-agreement.spec.ts
+PASS src/modules/customer-app/customer-partner-payout-link.spec.ts
+PASS src/modules/business/business-auto-check.unit.spec.ts
+PASS src/modules/finance/finance-phase2-5dec.unit.spec.ts
+PASS src/modules/customer-app/customer-payments-partner.spec.ts
+PASS src/modules/consent/used-interview-link.spec.ts
+PASS src/modules/legal/legal-documents.spec.ts
+PASS src/modules/vacancy/matching.service.spec.ts
+PASS src/modules/business/business-introductions.spec.ts
 PASS src/modules/job-seeker/activation-pricing-required.spec.ts
-PASS src/modules/finance/finance-browser-5dec.unit.spec.ts
+PASS src/modules/job-seeker/registration-duplicates.spec.ts
+PASS src/modules/finance/money-totals-audit.spec.ts
+PASS src/jobs/claim-overdue.job.spec.ts
+PASS src/modules/consent/public-otp-limit.spec.ts
+PASS src/modules/business/interview-attendance-visit.spec.ts
+PASS src/modules/job-seeker/job-seeker-registration.validator.spec.ts
+PASS src/modules/customer-app/customer-detail-change.spec.ts
+PASS src/modules/consent/consent-method.spec.ts
+PASS src/modules/job-seeker/guarantee-start.spec.ts
+PASS src/modules/finance/go-live.unit.spec.ts
+PASS src/modules/customer-app/customer-first-hire.spec.ts
+PASS src/modules/consent/registration-link-hours.spec.ts
+PASS src/modules/customer-app/customer-workers.spec.ts
+PASS src/common/banned/not-banned.spec.ts
 PASS src/modules/job-seeker/terms-version.spec.ts
 PASS src/jobs/placement-completion.job.spec.ts
-PASS src/jobs/claim-overdue.job.spec.ts
-PASS src/modules/finance/settlement-rules.unit.spec.ts
-PASS src/modules/finance/finance-payouts.unit.spec.ts
-[31m[Nest] 37291  - [39m12/25/2026, 8:54:19 PM [31m  ERROR[39m [38;5;3m[JobRunRecorder] [39m[31mCould not record JobRun for daily-follow-up: no table[39m
+[31m[Nest] 39062  - [39m12/25/2026, 8:58:32 PM [31m  ERROR[39m [38;5;3m[JobRunRecorder] [39m[31mCould not record JobRun for daily-follow-up: no table[39m
 PASS src/jobs/job-run-recording.spec.ts
-PASS src/common/otp/sms-availability.spec.ts
 PASS src/modules/finance/payroll-rules.unit.spec.ts
+PASS src/modules/customer-app/customer-claim-state.spec.ts
+PASS src/modules/legal/public-company-details.spec.ts
+PASS src/modules/customer-app/customer-reuse.spec.ts
+PASS src/modules/business/business-stage.spec.ts
+PASS src/modules/business/business-tl-own-approve.spec.ts
+PASS src/common/otp/sms-availability.spec.ts
+PASS src/common/otp/otp-test-mode.spec.ts
+PASS src/modules/finance/finance-rules.unit.spec.ts
+PASS src/modules/finance/finance-payouts.unit.spec.ts
+PASS src/modules/job-seeker/preferred-areas.spec.ts
 PASS src/modules/job-seeker/registration-journey.spec.ts
 PASS src/modules/finance/statutory-rules.unit.spec.ts
-PASS src/modules/job-seeker/preferred-areas.spec.ts
-PASS src/modules/finance/go-live.unit.spec.ts
-PASS src/modules/job-seeker/job-seeker-refund-guards.spec.ts
-PASS src/modules/finance/finance-rules.unit.spec.ts
-PASS src/modules/finance/ca-pack/ca-pack-files.unit.spec.ts
-PASS src/modules/business-journey/business-journey.rules.spec.ts
-PASS src/modules/legal/acceptance-list.unit.spec.ts
-PASS src/modules/customer-app/customer-interview-change.spec.ts
-PASS src/modules/business/business-shift.unit.spec.ts
-PASS src/jobs/job-queue-purge.spec.ts
-PASS src/modules/job-seeker/photo-storage.spec.ts
-PASS src/modules/job-seeker/job-seeker-registration.validator.spec.ts
-PASS src/modules/job-seeker/id-payment-gate.spec.ts
-PASS src/modules/customer-app/customer-interview-type.spec.ts
-PASS src/jobs/legacy-queues.spec.ts
-PASS src/modules/business/business-check-route.spec.ts
-PASS src/common/otp/store-review-login.spec.ts
-PASS src/modules/legal/job-seeker-terms-clauses.spec.ts
-PASS src/modules/business/business-types.spec.ts
+PASS src/modules/finance/settlement-rules.unit.spec.ts
 PASS src/modules/job-seeker/age-ist-day.spec.ts
-PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/modules/finance/finance-link-paid-outside.unit.spec.ts
 PASS src/modules/business/other-licences.spec.ts
-PASS src/modules/business/business-stage.spec.ts
-PASS src/modules/legal/legal-copy-link.spec.ts
-PASS src/modules/business/quick-onboarding.spec.ts
-PASS src/modules/job-seeker/pay-warning.spec.ts
+PASS src/common/otp/store-review-login.spec.ts
+PASS src/modules/job-seeker/registration-journey-locked.spec.ts
+PASS src/modules/job-seeker/id-payment-gate.spec.ts
+PASS src/modules/finance/finance-csv.unit.spec.ts
+PASS src/modules/business/business-shift.unit.spec.ts
+PASS src/modules/app-meeting/app-meeting.rules.spec.ts
+PASS src/jobs/forgotten-logout-catch-up.spec.ts
+PASS src/modules/finance/ca-pack/ca-pack-files.unit.spec.ts
+PASS src/modules/customer-app/customer-interview-change.spec.ts
+PASS src/modules/business/business-check-route.spec.ts
+PASS src/modules/job-seeker/photo-storage.spec.ts
 PASS src/modules/business/business-candidate-access-paid.spec.ts
+PASS src/modules/legal/job-seeker-terms-clauses.spec.ts
+PASS src/jobs/job-queue-purge.spec.ts
+PASS src/modules/finance/payroll-window.unit.spec.ts
+PASS src/modules/business/business-types.spec.ts
+PASS src/modules/job-seeker/job-seeker-refund-guards.spec.ts
+PASS src/modules/business-journey/business-journey.rules.spec.ts
+PASS src/jobs/legacy-queues.spec.ts
+PASS src/modules/legal/legal-copy-link.spec.ts
+PASS src/modules/customer-app/customer-interview-type.spec.ts
+PASS src/modules/legal/acceptance-list.unit.spec.ts
+PASS src/modules/job-seeker/pay-warning.spec.ts
 PASS src/modules/consent/withdrawal-call-window.spec.ts
+PASS src/modules/business/quick-onboarding.spec.ts
 
 Test Suites: 176 passed, 176 total
 Tests:       1812 passed, 1812 total
 Snapshots:   0 total
-Time:        234.148 s
+Time:        231.683 s, estimated 233 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
