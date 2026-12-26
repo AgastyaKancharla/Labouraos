@@ -1049,3 +1049,58 @@ Real jobs nearby.
      [|Me
       |Me
   tap Jobs "Jobs Jobs"
+  -- j3-jobs-live-body-content
+      |Laboura
+      |Jobs for you
+      |Nearest first
+      j3-count|1 job suits you
+     [j3-job-0d6a5338-7c7b-484b-aefe-c2cbe7ee11fb|Cook, They are interested, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift
+      |Cook
+      |They are interested
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^j3-job- "Cook, They are interested, Restaurant · Jayanagar "
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |This business is interested in you
+      |Tap Interested if you like this job. It is free.
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Shift
+      |Any shift
+      j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+     [j4-interested|I'm interested
+      |I'm interested
+  tap j4-interested "I'm interested I'm interested"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Both said yes
+      |The next step shows under Interviews.
+     [j4-next|See the next step
+      |See the next step
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Shift
+      |Any shift
+      j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+OK seeker interested
+
+### business shop
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
