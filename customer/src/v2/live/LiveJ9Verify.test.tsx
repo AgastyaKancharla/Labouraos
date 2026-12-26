@@ -252,7 +252,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await fireEvent.press(screen.getByTestId('reg-resume-continue'));
 
       // The terms and the amount are the server's; there is nothing to pay with before the tick.
-      expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/₹499/);
+      await waitFor(() => expect(screen.getByTestId('reg-pay')).toHaveTextContent(/₹499/));
       expect(steps.registrationTerms).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID);
       expect(steps.acceptRegistrationTerms).not.toHaveBeenCalled();
       expect(screen.queryByTestId('reg-pay-qr')).toBeNull();

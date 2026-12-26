@@ -263,7 +263,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     );
     expect(await screen.findByTestId('j2-interview')).toHaveTextContent(/Mon 28 Dec, 11:00 AM.*Walk-in.*Cook · Test Tiffins.*12 Test Road.*Directions.*Call Laboura/);
     expect(screen.queryByTestId('j2-interview-pin')).toBeNull();
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await fireEvent.press(screen.getByTestId('j2-interview-map'));
     expect(open).toHaveBeenLastCalledWith('https://www.google.com/maps/dir/?api=1&destination=12%20Test%20Road');
     await fireEvent.press(screen.getByTestId('j2-interview-call'));

@@ -1,13 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
-import type { BusinessInterview } from '@/api/types';
-import type { ProfileDetails } from '@/api/types';
+import type { BusinessInterview, ProfileDetails } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refHome, refProfile } from '@/test/fixtures';
 import { configWith, peoplePage, suitablePerson } from '@/test/interestFixtures';
-import { referralTracks } from '@/test/v3bFixtures';
+import { referralTracks, hiringAnswer, staffMembers, teamMembers } from '@/test/v3bFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
-import { hiringAnswer, staffMembers, teamMembers } from '@/test/v3bFixtures';
 import B7Account from '../screens/B7Account';
 import R2Home from '../screens/R2Home';
 import { V2Provider } from '../store';
