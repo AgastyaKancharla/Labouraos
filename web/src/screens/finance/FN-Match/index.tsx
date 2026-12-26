@@ -11,6 +11,8 @@ import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { formatINR } from '../../../lib/format/money';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { periodFor, periodToUtcRange } from '../../../lib/period';
+import { useNow } from '../../../lib/useNow';
 import { FormAction } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { SetAside } from '../_kit/statement';
@@ -130,6 +132,80 @@ function MatchButton({ c, creditId, onDone }: { c: Candidate; creditId: string; 
   );
 }
 
+interface UnlinkedRow {
+  id: string;
+  kind: 'bank_credit' | 'card';
+  at: string;
+  utr: string | null;
+  payerName: string | null;
+  payerVpaMasked: string | null;
+  remark: string | null;
+  receivedPaise: number;
+  status: string;
+}
+
+/** Statuses of a bank credit that is not linked to anybody (money in, FN-MoneyIn): not matched, short, wrong amount. */
+const UNLINKED = ['not_matched', 'less', 'wrong_amount'];
+
+/**
+ * "Bank money not linked yet" (owner, 27 Dec 2026): the Money today tile opens here. Every bank credit Finance typed in that is not
+ * tied to a person or business yet, every day (Money in lists them whatever the period), each with its own Match button.
+ */
+function UnlinkedCredits() {
+  const to = useScreenPath();
+  const now = useNow(60_000);
+  const query = useQuery({
+    queryKey: ['finance', 'money-in', 'unlinked'],
+    queryFn: () => api.get<{ rows: UnlinkedRow[] }>('/finance/money-in', { query: periodToUtcRange(periodFor('month', now)) }),
+  });
+  const rows = (query.data?.rows ?? []).filter((r) => r.kind === 'bank_credit' && UNLINKED.includes(r.status));
+  const total = rows.reduce((sum, r) => sum + r.receivedPaise, 0);
+  const columns: Column<UnlinkedRow>[] = [
+    { key: 'when', header: 'Received', cell: (r) => formatDateTimeIST(r.at), sortValue: (r) => r.at, csv: (r) => r.at },
+    { key: 'from', header: 'From', cell: (r) => (r.payerName ? `${r.payerName}${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}` : `Unknown UPI ID${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}`), csv: (r) => r.payerName },
+    { key: 'utr', header: 'UTR', cell: (r) => r.utr ?? '—', hideOnPhone: true, csv: (r) => r.utr },
+    { key: 'note', header: 'Note', cell: (r) => r.remark ?? 'No reference in the note', hideOnPhone: true, csv: (r) => r.remark },
+    { key: 'amount', header: 'Amount', align: 'right', cell: (r) => formatINR(r.receivedPaise), sortValue: (r) => r.receivedPaise, csv: (r) => r.receivedPaise / 100 },
+    {
+      key: 'match',
+      header: '',
+      align: 'right',
+      cell: (r) => (
+        <ButtonLink size="compact" to={`${to('FN-Match')}?credit=${encodeURIComponent(r.id)}`}>
+          Match
+        </ButtonLink>
+      ),
+    },
+  ];
+  return (
+    <>
+      <div className="rule" style={{ borderLeftColor: 'var(--gold-raw)', fontSize: 13 }} data-testid="unlinked-total">
+        {query.data ? (
+          <>
+            <strong>Bank money not linked yet: {formatINR(total)}</strong> in {rows.length} bank credit{rows.length === 1 ? '' : 's'}, every day. It is real money in the bank, but it is not in Revenue until each credit is matched to a person or business.
+          </>
+        ) : (
+          'Bank money not linked yet'
+        )}
+      </div>
+      <Card flush>
+        <DataTable
+          columns={columns}
+          rows={query.data ? rows : undefined}
+          rowKey={(r) => r.id}
+          caption="Bank money not linked yet"
+          loading={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          pageSize={50}
+          emptyTitle="Every bank credit is linked."
+        />
+      </Card>
+      <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched in Money in</ButtonLink>
+    </>
+  );
+}
+
 export default function MatchPayment() {
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -183,10 +259,7 @@ export default function MatchPayment() {
     return (
       <div className="lb-page">
         <TopBar icon="moneyIn" iconTone="cyan" back={back} title="Match a payment" subtitle="Find what an unclaimed bank credit was for." showSearch={false} />
-        <Card>
-          <EmptyState emoji="🔎" title="Choose a bank credit to match.">Open Money in and press Match on a credit nobody claimed.</EmptyState>
-          <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched</ButtonLink>
-        </Card>
+        <UnlinkedCredits />
       </div>
     );
   }

@@ -58,6 +58,11 @@ describe('RuntimeSwitchService', () => {
     expect(await automaticHitsOn(build({ automatic_hits: 'on' }).service)).toBe(true);
   });
 
+  it('mine().idCheck is false while the selfie and ID check switch is off (the default), true when the CEO turns it on (27 Dec 2026)', async () => {
+    expect((await build().service.mine('CA-00001')).idCheck).toBe(false);
+    expect((await build({ registration_selfie_id: 'on' }).service.mine('CA-00001')).idCheck).toBe(true);
+  });
+
   it('a stored value beats the default; the environment kill beats the stored value', async () => {
     const { service, clock } = build({ flood_mode: 'on', outcome_gate: 'off' });
     expect(await service.isOn('flood_mode')).toBe(true);

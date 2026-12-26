@@ -10,9 +10,10 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { formatDateIST, formatDays, formatDayMonthIST, formatLongDateIST, formatMonthIST, istPartOfDay, istStartOfDay } from '../../../lib/format/date';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
-import { periodFor, periodRangeLabel, type Period } from '../../../lib/period';
+import { customPeriod, periodFor, periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
 import { MiniTile } from '../_kit/MiniTile';
@@ -169,6 +170,14 @@ export default function CommandCenter() {
   const to = useScreenPath();
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
   const { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching } = useCommandCenter(period);
+  // 27 Dec 2026: the "At 2 of 3 hits" line belongs to the automatic hit rule and the "Waiting on ID check" line to the ID check step;
+  // each is hidden while its switch is off (nobody can be at 2 of 3 automatic hits, and nobody is waiting in a queue nobody works).
+  const switches = useRuntimeSwitches();
+  const jobSeekerLines = (js: NonNullable<typeof verticals.data>['jobSeekers']): [string, string][] => [
+    [`${js.nearRefund} near 30-day refund deadline`, 'var(--orange-raw)'],
+    ...(switches.automaticHits ? [[`${js.atTwoHits} at 2 of 3 hits`, 'var(--gold-raw)'] as [string, string]] : []),
+    ...(switches.idCheck ? [[`${js.waitingOnKyc} waiting on ID check`, 'var(--royal)'] as [string, string]] : []),
+  ];
   // C-1: the "Today" row asks for two more things (HR today, complaints), shared with the CEO's bell, which now holds
   // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
@@ -207,7 +216,7 @@ export default function CommandCenter() {
 
       {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
       {/* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */}
-      <HomeEight verticals={verticals} today={today} period={period} />
+      <HomeEight verticals={verticals} today={today} period={period} money={money} />
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />
@@ -343,7 +352,16 @@ export default function CommandCenter() {
             <div className="ceo-stages">
               <Stage to={to('C-FieldOps')} label="Field visits" value={p?.businesses.fieldVisits} foot="photo + selfie + GPS" fill={100} warm loading={!p} />
               <Stage to={to('C-Businesses')} label="Businesses signed up" value={p?.businesses.signedUp} foot="owner confirmed by OTP" fill={percent(p?.businesses.signedUp ?? 0, p?.businesses.fieldVisits ?? 0)} warm loading={!p} />
-              <Stage to={to('C-Vacancies')} label="Job openings added" value={p?.businesses.openingsAdded} foot={`${p?.businesses.vacanciesAdded ?? 0} vacancies from businesses`} fill={100} warm loading={!p} />
+              {/* 27 Dec 2026: vacancies and people needed always together; "open now" is a different group (confirmed, not filled, not closed). */}
+              <Stage
+                to={to('C-Vacancies')}
+                label="Job openings added"
+                value={<span data-testid="cc-openings-added">{`${p?.businesses.vacanciesAdded ?? 0} vacancies · ${p?.businesses.openingsAdded ?? 0} people needed`}</span>}
+                foot={p?.businesses.openNow ? <span data-testid="cc-openings-open">{`open now ${p.businesses.openNow.vacancies} vacancies · ${p.businesses.openNow.people} people needed`}</span> : 'added in these days, whatever their status'}
+                fill={100}
+                warm
+                loading={!p}
+              />
               <Stage to={to('C-Placements')} label="Openings filled" value={p?.businesses.filled} foot={`${p?.businesses.fillPercent ?? 0}% fill rate`} fill={p?.businesses.fillPercent ?? 0} warm goal="g" loading={!p} />
               <Stage to={to('C-Claims')} label="Workers who dropped out" value={p?.businesses.droppedOut} foot={`${p?.businesses.replacingNow ?? 0} being replaced now`} fill={percent(p?.businesses.droppedOut ?? 0, p?.businesses.filled ?? 0)} loading={!p} />
               <NearStage to={to('C-NearRefund')} side={p?.businesses.closeToRefund} noun="businesses" windowDays={windowDays} loading={!p} />
@@ -362,14 +380,14 @@ export default function CommandCenter() {
           <ErrorState error={verticals.error} onRetry={() => void verticals.refetch()} />
         ) : (
           <div className="vgrid">
-            <Vertical to={to('JobSeekers')} name="Job Seekers" icon="jobSeekers" tile="t-cyan" loading={!v} value={v?.jobSeekers.activeInPool} unit="active in pool" lines={v ? [[`${v.jobSeekers.nearRefund} near 30-day refund deadline`, 'var(--orange-raw)'], [`${v.jobSeekers.atTwoHits} at 2 of 3 hits`, 'var(--gold-raw)'], [`${v.jobSeekers.waitingOnKyc} waiting on ID check`, 'var(--royal)']] : []} />
+            <Vertical to={to('JobSeekers')} name="Job Seekers" icon="jobSeekers" tile="t-cyan" loading={!v} value={v?.jobSeekers.activeInPool} unit="active in pool" lines={v ? jobSeekerLines(v.jobSeekers) : []} />
             <Vertical to={to('C-Referrals')} name="Referrals" icon="referrals" tile="t-orange" loading={!v} value={v?.referrals.partners} unit="partners" lines={v ? [[`${v.referrals.referredJoined} referred candidates joined`, 'var(--good)'], [`${v.referrals.payoutsDueCount} payouts due · ${formatINR(v.referrals.payoutsDuePaise)}`, 'var(--gold-raw)'], [`${v.referrals.individual} individual · ${v.referrals.business} business`, 'var(--royal)']] : []} />
             <Vertical to={to('C-Businesses')} name="Businesses" icon="businesses" tile="t-royal" loading={!v} value={v?.businesses.active} unit="active clients" lines={v ? [[`${v.businesses.signedInRange} signed in ${label}`, 'var(--good)'], [`${v.businesses.geofenceFlagged} visit${v.businesses.geofenceFlagged === 1 ? '' : 's'} flagged by geofence`, 'var(--orange-raw)'], [v.businesses.topArea ? `Top area: ${v.businesses.topArea} · most signed businesses${v.businesses.topAreaSigned ? ` (${v.businesses.topAreaSigned})` : ''}` : 'Top area: — (no signed business yet)', 'var(--royal)']] : []} />
             <Vertical to={to('C-Vacancies')} name="Vacancies" icon="vacancies" tile="t-gold" loading={!v} value={v?.vacancies.open} unit={`open · ${v?.vacancies.positions ?? 0} positions`} lines={v ? [[`${v.vacancies.over15Days} open more than 15 days`, 'var(--orange-raw)'], [`${v.vacancies.replacements} are replacements`, 'var(--gold-raw)'], [`Avg time to fill: ${v.vacancies.averageDaysToFill !== null ? formatDays(v.vacancies.averageDaysToFill) : '—'}`, 'var(--royal)']] : []} />
             <Vertical to={to('C-Placements')} name="Placements" icon="placements" tile="t-navy" loading={!v} value={v?.placements.working} unit="working now" lines={v ? [[`${v.placements.replacing} in replacement window`, 'var(--orange-raw)'], [`${v.placements.paused} clock paused (rejections)`, 'var(--gold-raw)'], [`${v.placements.cleared} cleared the 60-day guarantee`, 'var(--good)']] : []} />
             <Vertical to={to('C-Payments')} name="Payments" icon="payments" tile="t-gold" loading={!v} value={v ? formatINRCompact(v.payments.receivedInclGstPaise) : ''} unit="received incl. GST" lines={v ? [[`${v.payments.failed} payouts failed`, 'var(--red-raw)'], [`${v.payments.processing} still processing`, 'var(--gold-raw)'], [`${v.payments.settled} settled`, 'var(--good)']] : []} />
             <Vertical to={to('C-Refunds')} name="Refund Approvals" icon="refundApprovals" tile="t-red" loading={!v} value={v?.refunds.waiting} unit={`waiting · ${v ? formatINR(v.refunds.waitingPaise) : ''}`} lines={v ? [[`${v.refunds.businessCount} business · ${formatINR(v.refunds.businessPaise)}`, 'var(--orange-raw)'], [`${v.refunds.jobSeekerCount} job-seeker · ${formatINR(v.refunds.jobSeekerPaise)}`, 'var(--gold-raw)'], [v.refunds.oldestDays !== null ? `Oldest waiting ${v.refunds.oldestDays} days` : 'Nothing waiting', 'var(--royal)']] : []} />
-            <Vertical to={to('C-CallCenter')} name="Call Center" icon="callCenter" tile="t-cyan" loading={!v} value={v?.callCenter.callsToday} unit="calls today" lines={v ? [[`${v.callCenter.connectPercent}% connect rate`, 'var(--good)'], [`${v.callCenter.missedToReturn} missed calls to return`, 'var(--gold-raw)']] : []} />
+            <Vertical to={to('C-CallCenter')} name="Call Center" icon="callCenter" tile="t-cyan" loading={!v} value={v?.callCenter.callsMade} unit={`calls we made · ${label}`} lines={v ? [[`${v.callCenter.madePickedUp} picked up · ${v.callCenter.connectPercent}% of the calls we made`, 'var(--good)'], [`${v.callCenter.incomingPickedUp} calls to us picked up · ${v.callCenter.missedPeople} people missed`, 'var(--royal)'], [`${v.callCenter.missedWaiting} missed calls waiting · all days`, 'var(--gold-raw)']] : []} />
             <Vertical to={to('C-FieldOps')} name="Field Ops" icon="fieldOps" tile="t-orange" loading={!v} value={v?.fieldOps.visitsToday} unit="visits today" lines={v ? [[`${v.fieldOps.vacanciesThisWeek} vacancies captured this week`, 'var(--good)'], [`${v.fieldOps.geofenceToday} geofence mismatch today`, 'var(--orange-raw)'], [`${v.fieldOps.agentsInField} agents in the field`, 'var(--royal)']] : []} />
             <Vertical to={to('C-Team')} name="Team & Access" icon="teamAndAccess" tile="t-royal" loading={!v} value={v?.team.accounts} unit="staff accounts" lines={v ? [[v.team.twoFactorOnAllManagement ? '2FA on every management account' : '2FA missing on a management account', v.team.twoFactorOnAllManagement ? 'var(--good)' : 'var(--red-raw)'], [`${v.team.invitesPending} invites not accepted`, 'var(--gold-raw)'], [`${v.team.signedInNow} signed in now`, 'var(--royal)']] : []} />
           </div>
@@ -409,7 +427,7 @@ export default function CommandCenter() {
       ) : ins ? (
         <div className="three-col">
           <Card title="Revenue by week" aside="ex-GST, net of refunds">
-            <Bars items={ins.revenueByWeek.map((w) => ({ label: formatDayMonthIST(istStartOfDay(w.week)), value: w.netPaise }))} format={(n) => formatINRCompact(n)} />
+            <Bars items={ins.revenueByWeek.map((w) => ({ label: w.end ? periodRangeLabel(customPeriod(w.week, w.end)) : formatDayMonthIST(istStartOfDay(w.week)), value: w.netPaise }))} format={(n) => formatINRCompact(n)} />
           </Card>
           <Card title="Candidates joined by week" aside="placements">
             <Bars warm items={ins.joinedByWeek.map((w) => ({ label: formatDayMonthIST(istStartOfDay(w.week)), value: w.count }))} format={(n) => String(n)} />

@@ -8,6 +8,7 @@ import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { guaranteePill, seekerStatusOf } from '../_kit/labels';
@@ -96,6 +97,7 @@ function salary(r: { salaryMinPaise: number; salaryMaxPaise: number }) {
 
 export default function JobSeekersList() {
   const { api: base, ceo, sections, teamLead, link, to } = useRecordsPortal();
+  const switches = useRuntimeSwitches();
   const [section, setSection] = useSection();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -303,11 +305,13 @@ export default function JobSeekersList() {
       {!bannedOnly && <StatGrid>
         <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
-        <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
+        {/* 27 Dec 2026: no queue to work while the ID check step is switched off, so no tile (it came back with the switch). */}
+        {switches.idCheck && <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />}
         {/* Rev 211: paid, the ID check has not passed — not active, the 30 days have not started (view only). */}
         <StatTile label="Paid, waiting for ID" value={s?.paidWaitingForId ?? '—'} tone="orange" loading={loading} onClick={tile('paid_waiting_id')} active={status === 'paid_waiting_id'} />
         <StatTile label="Within 5 days of refund" value={s?.withinFiveDaysOfRefund ?? '—'} tone="orange" loading={loading} to={nearRefund ?? undefined} />
-        <StatTile label="At 2 of 3 hits" value={s?.atTwoOfThreeHits ?? '—'} tone="gold" loading={loading} onClick={tile('two_hits')} active={status === 'two_hits'} />
+        {/* The automatic hit rule is paused (owner, 26 Dec 2026), so nobody gets to 2 of 3 hits by it: no tile while its switch is off. */}
+        {switches.automaticHits && <StatTile label="At 2 of 3 hits" value={s?.atTwoOfThreeHits ?? '—'} tone="gold" loading={loading} onClick={tile('two_hits')} active={status === 'two_hits'} />}
         <StatTile
           label="Deactivated this month"
           value={s?.deactivatedThisMonth ?? '—'}

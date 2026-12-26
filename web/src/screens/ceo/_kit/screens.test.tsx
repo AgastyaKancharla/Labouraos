@@ -477,6 +477,28 @@ describe('Money in and claims lists', () => {
     expect(screen.getByRole('button', { name: 'Add from statement' })).toBeInTheDocument();
   });
 
+  it('27 Dec 2026: "Bank money not linked yet" shows the rupees and the count of bank credits not tied to anybody', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/payments/in': {
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 25,
+        summary: { receivedInclGstPaise: 0, matched: 0, unmatchedCredits: 29, unmatchedPaise: 527100, amountMismatches: 0, duplicatesToRefund: 0 },
+        byType: { activationPaise: 0, activationCount: 0, placementFeePaise: 0, placementCount: 0, gstPaise: 0, refundsPaidPaise: 0, netPaise: 0 },
+        unmatched: [],
+        unpaidFees: { withinDue: [], overdue: [] },
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<PaymentsIn />, { portal: 'ceo', path: '/ceo/payments', now: NOW });
+    const label = await screen.findByText('Bank money not linked yet');
+    const tile = label.closest('div') as HTMLElement;
+    await waitFor(() => expect(tile.textContent).toContain('₹5,271'));
+    expect(tile.textContent).toContain('29 bank credits');
+  });
+
   it('payments: a paid no-bypass charge shows as its own line and row type', async () => {
     mockApi({
       ...common,
