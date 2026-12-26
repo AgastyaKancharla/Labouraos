@@ -1030,3 +1030,16 @@ Real jobs nearby.
      [|Account
       |Account
   tap Hiring "Hiring Hiring"
+  tap ^match-.*-call$ "Call through Laboura Call through Laboura"
+  * outside / business-call "business-call": opened com.google.android.dialer/com.android.dialer.main.impl.MainActivity
+OK directions and calls
+
+######## part g
+Traceback (most recent call last):
+  File "/home/runner/work/Labouraos/Labouraos/steps/part_t.py", line 56, in <module>
+    print(f'\n######## part {p}', flush=True); subprocess.run([sys.executable, '-u', f'steps/part_{p}.py'], env=os.environ)
+                                                               ^^^
+NameError: name 'sys' is not defined. Did you forget to import 'sys'?
+fees {"count":1}
+OFFICE READY
+exit 0
