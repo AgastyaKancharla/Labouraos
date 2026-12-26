@@ -16,7 +16,8 @@ import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { NeedsAction, useNeedsActionCount } from './NeedsAction';
 import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
-import { cleanFit, FitLine, Grouped, NobodyYet, type Distance, type Fit, type MatchGroup } from './fitBits';
+import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
+import { cleanFit, FitLine, NobodyYet, type Distance, type Fit } from './fitBits';
 
 /**
  * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
@@ -265,46 +266,8 @@ function useRecordLinks(portalKey: string) {
 }
 
 function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; showPast: boolean; portalKey: string }) {
-  const links = useRecordLinks(portalKey);
-  const [booking, setBooking] = useState<string | null>(null);
-  const q = useQuery({
-    queryKey: ['matches', 'vacancy', vacancyId, showPast],
-    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; distance?: Distance; bookable: boolean; group?: MatchGroup }>; nobody?: string[] }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
-  });
-  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (!q.data) return <p className="sub mt-pad">Loading…</p>;
-  const v = q.data.vacancy;
-  return (
-    <div className="mt-pairs">
-      {v.readiness.key !== 'ready' && <p className="mt-note">This vacancy: {v.readiness.label}. Next: {v.readiness.next}.</p>}
-      {q.data.people.length === 0 && <NobodyYet why={q.data.nobody} />}
-      <Grouped people={q.data.people}>
-        {(p) => (
-        <div className="mt-pair" data-testid="match-person">
-          <div className="mt-pair__main">
-            <Link to={links.seeker(p.code)}><b>{p.firstName}</b></Link>
-            {p.age !== null ? ` ${p.age} yrs old · ` : ' '}{p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}
-            <PersonChips p={p} fit={p.fit} />
-            {(p.readiness.key !== 'ready' || cleanFit(p.fit)) && <Pill r={p.readiness} />}
-            <FitLine fit={p.fit} distance={p.distance} />
-            <ContactLines c={p.lastContact} />
-          </div>
-          <div className="mt-act">
-            <DisabledBook gate={p.payGate} />
-            {p.bookable && links.boxOnly(Boolean(v.notFieldChecked)) ? (
-              <button type="button" className="btn bp" aria-expanded={booking === p.id} onClick={() => setBooking(booking === p.id ? null : p.id)}>Book interview</button>
-            ) : p.bookable && links.book ? (
-              <Link className="btn bp" to={links.book(p.code, v.id)}>Book interview</Link>
-            ) : (
-              <Link className="btn bs" to={links.seeker(p.code)}>{p.readiness.key === 'ready' ? 'Open' : p.readiness.next}</Link>
-            )}
-          </div>
-          {booking === p.id && <BookInterviewBox vacancyId={v.id} jobSeekerId={p.code} onClose={() => setBooking(null)} />}
-        </div>
-        )}
-      </Grouped>
-    </div>
-  );
+  // The vacancy work card (owner, 26 Dec 2026). The card above already shows the business payment block.
+  return <VacancyWorkCard vacancyId={vacancyId} portalKey={portalKey} showPast={showPast} showPayment={false} />;
 }
 
 function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string }) {

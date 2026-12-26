@@ -22,12 +22,14 @@ export interface Distance {
   text: string;
 }
 
-export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short';
+export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short' | 'hard_to_reach';
 const GROUPS: Array<[MatchGroup, string]> = [
   ['ready', 'Ready'],
   ['not_paid', 'Would fit but not paid'],
   ['related', 'Related: ask first'],
   ['short', 'Close but something is short'],
+  // Owner, 26 Dec 2026: three tries on three days: last, so the agent starts with people who answer.
+  ['hard_to_reach', 'Hard to reach'],
 ];
 
 /** Same work with nothing to ask first: only then is a person "Ready" for this job. */
