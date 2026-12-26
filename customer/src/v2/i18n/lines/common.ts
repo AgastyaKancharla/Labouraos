@@ -2,6 +2,16 @@ import type { Line } from './line';
 
 /** The shared building blocks, the parts several screens use, and small words: English, Hindi, Kannada. */
 export const COMMON_LINES: readonly Line[] = [
+  ['Do it now', 'अभी करें', 'ಈಗಲೇ ಮಾಡಿ'],
+  ['Later', 'बाद में', 'ಆಮೇಲೆ'],
+  ['Still to do', 'अभी बाकी है', 'ಇನ್ನೂ ಬಾಕಿ ಇದೆ'],
+  ['Give your permission to see jobs. It is free.', 'नौकरियां देखने के लिए अपनी सहमति दें। यह मुफ़्त है।', 'ಕೆಲಸಗಳನ್ನು ನೋಡಲು ನಿಮ್ಮ ಸಮ್ಮತಿ ನೀಡಿ. ಇದು ಉಚಿತ.'],
+  ['See jobs and tap Interested. It is free.', 'नौकरियां देखें और "Interested" दबाएं। यह मुफ़्त है।', 'ಕೆಲಸಗಳನ್ನು ನೋಡಿ, "Interested" ಒತ್ತಿ. ಇದು ಉಚಿತ.'],
+  ['Next: add your photo and show your ID', 'आगे: अपनी फोटो लगाएं और ID दिखाएं', 'ಮುಂದೆ: ನಿಮ್ಮ ಫೋಟೋ ಸೇರಿಸಿ, ID ತೋರಿಸಿ'],
+  ['Next: your permission, photo and ID', 'आगे: आपकी सहमति, फोटो और ID', 'ಮುಂದೆ: ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID'],
+  ['<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.', '<b>पैसे पाने के लिए:</b> शर्तें मानें, फिर अपनी फोटो, ID और UPI ID जोड़ें।', '<b>ಹಣ ಪಡೆಯಲು:</b> ನಿಯಮಗಳನ್ನು ಒಪ್ಪಿ, ನಂತರ ನಿಮ್ಮ ಫೋಟೋ, ID ಮತ್ತು UPI ID ಸೇರಿಸಿ.'],
+  ['Jobs that suit you will show here', 'आपके लिए सही नौकरियां यहां दिखेंगी', 'ನಿಮಗೆ ಹೊಂದುವ ಕೆಲಸಗಳು ಇಲ್ಲಿ ಕಾಣುತ್ತವೆ'],
+  ['When a business wants to meet you, we tell you.', 'जब कोई बिज़नेस आपसे मिलना चाहेगा, हम आपको बताएंगे।', 'ಯಾವುದಾದರೂ ಬಿಸಿನೆಸ್ ನಿಮ್ಮನ್ನು ಭೇಟಿಯಾಗಲು ಬಯಸಿದಾಗ, ನಾವು ತಿಳಿಸುತ್ತೇವೆ.'],
   ['Need something now? Our team can help you on a call.', 'अभी कुछ चाहिए? हमारी टीम कॉल पर मदद कर सकती है।', 'ಈಗಲೇ ಏನಾದರೂ ಬೇಕೇ? ನಮ್ಮ ತಂಡ ಕರೆಯಲ್ಲಿ ಸಹಾಯ ಮಾಡಬಹುದು.'],
   ['This number is already with Laboura\'s team. Talk to them and they will help you go on.', 'यह नंबर पहले से Laboura की टीम के पास है। उनसे बात करें, वे आगे बढ़ने में मदद करेंगे।', 'ಈ ನಂಬರ್ ಈಗಾಗಲೇ Laboura ತಂಡದ ಬಳಿ ಇದೆ. ಅವರ ಜೊತೆ ಮಾತಾಡಿ, ಮುಂದುವರಿಯಲು ಅವರು ಸಹಾಯ ಮಾಡುತ್ತಾರೆ.'],
   ['We could not finish this sign-up in the app. Call Laboura and we will complete it with you.', 'यह रजिस्ट्रेशन ऐप में पूरा नहीं हो पाया। Laboura को कॉल करें, हम आपके साथ इसे पूरा करेंगे।', 'ಈ ನೋಂದಣಿ ಆ್ಯಪ್‌ನಲ್ಲಿ ಮುಗಿಸಲು ಆಗಲಿಲ್ಲ. Laboura ಗೆ ಕರೆ ಮಾಡಿ, ನಿಮ್ಮೊಂದಿಗೆ ಮುಗಿಸುತ್ತೇವೆ.'],

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { LANGUAGES, useI18n, type Language } from '@/i18n';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
@@ -7,22 +8,19 @@ import { fonts } from '@/theme';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
 import { FitScroll } from '../fit';
 import { HowItWorks } from '../HowItWorks';
-import { SPOKEN_LANGUAGES, t2, t2In, tallScript, v2Speaks } from '../i18n';
+import { asTyped, SPOKEN_LANGUAGES, t2, t2In, tallScript, v2Speaks } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, Swoosh, Tile, Txt, ic } from '../ui';
-import { useJobsAndPeople } from './interestParts';
+import { Btn, C, Col, Icon, Logo, NOTE_FG, Note, Row, Swoosh, Txt, ic } from '../ui';
+import { useCompany } from '@/screens/shared/useCompany';
 
-/** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
-const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
-  { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', bg: C.gold, icon: ic.rupee },
-  { t: 'Checked before an interview', s: 'Workers show a government ID and a live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
-  { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
+/** What a person can count on, each in a few words. Only what Laboura really does today. */
+const PROMISES: readonly { t: string; icon: string }[] = [
+  { t: 'Free to join', icon: ic.check },
+  { t: 'Your number stays private', icon: ic.lock },
+  { t: 'Real people you can call', icon: ic.phone },
 ];
-
-/** While the lists of jobs and people are switched off there is nothing to look around in, so it is not promised. */
-const FREE_TO_JOIN = 'Free to join';
 
 /** Why the person is out, when it was not their own Log out. */
 const SIGNED_OUT_WORDS = {
@@ -41,13 +39,15 @@ const PALE = '#C4D8F7';
  * the app's language setter, which saves it on the phone. The help number comes from the server (`GET /config`), and is left out when it has none.
  */
 export default function LiveS1Welcome() {
+  // The phone's own bottom bar lies over the page: the last button ends above it.
+  const insets = useSafeAreaInsets();
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
   const { language, setLanguage } = useI18n();
   const support = useSupport();
   const { signedOutReason } = useAuth();
-  const looks = useJobsAndPeople() === 'on';
+  const company = useCompany();
   const [picked, setPicked] = useState<Language | null>(null);
   const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' || signedOutReason === 'expired' ? 'welcome' : 'lang');
   const [film, setFilm] = useState(false);
@@ -68,7 +68,7 @@ export default function LiveS1Welcome() {
   };
 
   return (
-    <View style={styles.app} testID="live-s1-welcome">
+    <View style={[styles.app, { paddingBottom: insets.bottom }]} testID="live-s1-welcome">
       <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />
@@ -90,8 +90,8 @@ export default function LiveS1Welcome() {
             <Text accessibilityRole="header" style={styles.h1}>
               {t2In(current, 'Choose your language')}
             </Text>
-            <Text style={styles.lead}>{t2In(current, 'You can change it later.')}</Text>
-            <Grid cols={2} gap={8}>
+            <Text style={styles.lead}>{t2In(current, 'We will talk to you in this language.')}</Text>
+            <Col gap={12}>
               {SPOKEN_LANGUAGES.map((l) => {
                 const on = current === l.code;
                 const fg = on ? C.blue : C.white;
@@ -109,22 +109,20 @@ export default function LiveS1Welcome() {
                       <Text style={[styles.langName, { color: fg }]}>{l.name}</Text>
                       <Text style={[styles.langEn, { color: fg }]}>{l.english}</Text>
                     </Col>
+                    {on ? <Icon d={ic.check} size={22} color={C.blue} sw={3} /> : null}
                   </Pressable>
                 );
               })}
-            </Grid>
-            <Text style={styles.soon} testID="s1-lang-note">
-              {t2In(current, 'Your choice is saved on this phone.')}
-            </Text>
+            </Col>
             <View style={styles.spacer} />
             <Btn label={t2In(current, 'Continue')} variant="white" size="lg" onPress={keep} testID="s1-continue" />
           </>
         ) : (
           <>
             <Text accessibilityRole="header" style={[styles.h1Big, tallScript() ? styles.h1BigTall : null]}>
-              {t2('Verified workers.\nReal jobs nearby.')}
+              {t2('Good jobs.\nGood people.')}
             </Text>
-            <Text style={styles.leadBig}>{t2('For businesses that need staff, and for people who want work.')}</Text>
+            <Text style={styles.leadBig}>{t2('Laboura brings workers and businesses together, and stays with you till the interview.')}</Text>
             <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
@@ -132,16 +130,13 @@ export default function LiveS1Welcome() {
               <Text style={styles.videoT}>{t2('How Laboura works · 30 sec')}</Text>
               <Text style={styles.videoS}>{t2('In {language}', { language: FILM_WORDS[filmIn].name })}</Text>
             </Pressable>
-            <Col gap={8} style={styles.promises}>
-              {PROMISES.map((pr, i) => (
-                <Row key={pr.t} gap={12} style={styles.promise}>
-                  <Tile size={40} style={{ backgroundColor: pr.bg }}>
-                    <Icon d={pr.icon} size={20} color={C.navy} />
-                  </Tile>
-                  <Col grow gap={4}>
-                    <Text style={styles.promiseT}>{t2(i === 0 && !looks ? FREE_TO_JOIN : pr.t)}</Text>
-                    <Text style={styles.promiseS}>{t2(pr.s)}</Text>
-                  </Col>
+            <Col gap={14} style={styles.promises}>
+              {PROMISES.map((pr) => (
+                <Row key={pr.t} gap={12}>
+                  <View style={styles.promiseIcon}>
+                    <Icon d={pr.icon} size={18} color={C.white} sw={2.4} />
+                  </View>
+                  <Text style={styles.promiseT}>{t2(pr.t)}</Text>
                 </Row>
               ))}
             </Col>
@@ -165,6 +160,9 @@ export default function LiveS1Welcome() {
             <Pressable onPress={() => setStep('lang')} accessibilityRole="button" testID="s1-change-lang" style={styles.change}>
               <Text style={styles.changeT}>{t2('Language: {language} · change', { language: name })}</Text>
             </Pressable>
+            <Text style={styles.company} testID="s1-company">
+              {[asTyped(company.legalName), company.cin ? `CIN ${company.cin}` : null].filter(Boolean).join('\n')}
+            </Text>
           </>
         )}
       </FitScroll>
@@ -184,8 +182,8 @@ const styles = StyleSheet.create({
   h1: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 36, color: C.white, marginTop: 24, marginBottom: 4 },
   lead: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.onHero, marginBottom: 16 },
   lang: {
-    minHeight: 58,
-    borderRadius: 14,
+    minHeight: 72,
+    borderRadius: 18,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.3)',
     backgroundColor: 'rgba(255,255,255,0.06)',
@@ -194,16 +192,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
     paddingVertical: 6,
-    paddingLeft: 14,
-    paddingRight: 10,
+    paddingHorizontal: 18,
   },
   langOn: { borderColor: C.white, backgroundColor: C.white },
-  langName: { fontFamily: fonts.body700, fontSize: 17, lineHeight: 24 },
-  langEn: { fontFamily: fonts.body400, fontSize: 12.5, lineHeight: 17, opacity: 0.85 },
-  soon: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: PALE, marginTop: 12 },
+  langName: { fontFamily: fonts.body700, fontSize: 20, lineHeight: 28 },
+  langEn: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 19, opacity: 0.85 },
 
-  h1Big: { fontFamily: fonts.display800, fontSize: 30, lineHeight: 35, color: C.white, marginTop: 24 },
-  h1BigTall: { fontSize: 27, lineHeight: 40 },
+  h1Big: { fontFamily: fonts.display800, fontSize: 38, lineHeight: 46, color: C.white, marginTop: 28 },
+  h1BigTall: { fontSize: 32, lineHeight: 46 },
   leadBig: { fontFamily: fonts.body400, fontSize: 16, lineHeight: 24, color: C.onHero, marginTop: 10 },
   video: {
     marginTop: 16,
@@ -220,10 +216,10 @@ const styles = StyleSheet.create({
   play: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   videoT: { fontFamily: fonts.body700, fontSize: 15, color: C.white },
   videoS: { fontFamily: fonts.body400, fontSize: 14, color: C.onHero },
-  promises: { marginTop: 14 },
-  promise: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
-  promiseT: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 22, color: C.white },
-  promiseS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 21, color: C.onHero },
+  promises: { marginTop: 22 },
+  promiseIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  promiseT: { flex: 1, fontFamily: fonts.body600, fontSize: 17, lineHeight: 25, color: C.white },
+  company: { marginTop: 10, fontFamily: fonts.body400, fontSize: 12, lineHeight: 18, color: PALE, textAlign: 'center' },
   login: { marginTop: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   loginT: { fontFamily: fonts.body600, fontSize: 16, color: C.white, textAlign: 'center' },
   privacy: { marginTop: 4, minHeight: 36, alignItems: 'center', justifyContent: 'center' },

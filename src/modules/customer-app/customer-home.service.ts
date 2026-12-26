@@ -90,7 +90,7 @@ export class CustomerHomeService {
     const [seeker, policy, journey] = await Promise.all([
       this.prisma.jobSeeker.findUniqueOrThrow({
         where: { id },
-        select: { code: true, name: true, status: true, hitCount: true, paymentReceivedAt: true, guaranteeStartsAt: true },
+        select: { code: true, name: true, status: true, hitCount: true, paymentReceivedAt: true, guaranteeStartsAt: true, photoStoragePath: true },
       }),
       this.pricing.current(),
       this.journey.status(id, true),
@@ -163,6 +163,11 @@ export class CustomerHomeService {
         }
       : null;
 
+    // Their own selfie, for their own ID card: a private link that ends by itself, only in their own signed-in home.
+    const photoUrl = seeker.photoStoragePath && this.candidatePhotos
+      ? await this.candidatePhotos.signedUrl(seeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS).catch(() => null)
+      : null;
+
     const hits = { count: seeker.hitCount, max: 3 };
     let nextAction = 'none';
     if (status.stopped) nextAction = 'none';
@@ -185,6 +190,7 @@ export class CustomerHomeService {
       profileId: profile.id,
       code: seeker.code,
       firstName: firstName(seeker.name),
+      photoUrl,
       status: seeker.status,
       steps: {
         phone: true,

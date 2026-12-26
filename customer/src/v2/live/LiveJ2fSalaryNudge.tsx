@@ -28,7 +28,7 @@ import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { SalaryCard } from './designForms';
 import { MONTHS, STARTS, TRAVEL_KM, dobKey, dobParts, dobUsable, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
@@ -275,7 +275,17 @@ function DobField({ value, onChange, today }: { value: string; onChange: (key: s
           <Input label="Year" value={parts.year} onChangeText={(text) => change({ ...parts, year: text.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" maxLength={4} testID="j2f-dob-year" />
         </Col>
       </Row>
-      <Select label="Month" options={MONTHS} value={parts.month} onChange={(month) => change({ ...parts, month })} open={open} onToggle={() => setOpen((o) => !o)} />
+      <Select label="Month" options={[]} value={parts.month || 'Choose'} onChange={() => undefined} open={false} onToggle={() => setOpen((o) => !o)} />
+      {open ? (
+        <MonthGrid
+          months={MONTHS}
+          value={parts.month}
+          onPick={(month) => {
+            change({ ...parts, month });
+            setOpen(false);
+          }}
+        />
+      ) : null}
     </Col>
   );
 }

@@ -157,7 +157,7 @@ export function RegisteredBefore({ testID }: { testID: string }) {
   if (open) return <WithTeamCard known={false} testID={`${testID}-card`} />;
   return (
     <Txt v="link" center onPress={() => setOpen(true)} testID={testID}>
-      Did Laboura register you on a call before? Tap here
+      Already joined on a call with us?
     </Txt>
   );
 }

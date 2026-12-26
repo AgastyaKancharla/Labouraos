@@ -312,7 +312,6 @@ export default function LiveB1Register() {
       >
         <Col gap={4}>
           <Txt v="big" center>Your Business ID is ready</Txt>
-          <Txt v="note" center>Your details are with Laboura. You can use the app now.</Txt>
         </Col>
         <View testID="b1-done-card">
           <LabouraCard
@@ -341,9 +340,6 @@ export default function LiveB1Register() {
           </Note>
         ) : (
           <>
-            {done.staffSent > 0 ? (
-              <Note tone="info">The staff you need went with your details as draft vacancies. They are not open yet.</Note>
-            ) : null}
             <Card variant="focus" gap={6} testID="b1-done-next">
               <Txt v="h2">Shop photo, owner check, then your vacancies</Txt>
               <Txt v="small" muted>

@@ -17,7 +17,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Txt, ic } from '../ui';
 import { WithTeamCard } from './accountParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
@@ -30,7 +30,6 @@ interface KindCard {
   kind: ProfileKind;
   t: string;
   s: string;
-  tag?: string;
   bg: string;
   ink: string;
   icon: string;
@@ -42,8 +41,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'job',
     kind: 'job_seeker',
     t: 'I want a job',
-    s: 'Cook, helper, waiter, driver, cleaner and more',
-    tag: 'Free to join',
+    s: 'Free to join. Find work near you.',
     bg: C.blue,
     ink: C.blue,
     icon: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
@@ -52,8 +50,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'biz',
     kind: 'business',
     t: 'I need staff',
-    s: 'For your shop, hotel, restaurant or office',
-    tag: 'Free to join',
+    s: 'Free to join. Meet people for your shop, hotel or office.',
     bg: '#E85D00',
     ink: '#C24E00',
     icon: 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5',
@@ -62,7 +59,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'ref',
     kind: 'referral_partner',
     t: 'I want to refer people',
-    s: 'Bring people who need work',
+    s: 'Know someone who needs work? Help them.',
     bg: '#0E7A55',
     ink: '#0E7A55',
     icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
@@ -75,18 +72,23 @@ const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business
 const NEW_KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Sign up to find a job too', business: 'Sign up my business too', referral_partner: 'Sign up as a partner too' };
 
 const TITLES: Record<Step, string> = {
-  kind: 'What are you looking for?',
-  number: 'Your mobile number',
-  code: 'Type the code',
-  create_pin: 'Create a PIN',
-  enter_pin: 'Enter your PIN',
+  kind: 'How can we help you?',
+  number: 'What is your WhatsApp number?',
+  code: 'Check your WhatsApp',
+  create_pin: 'Choose a 4-digit PIN',
+  enter_pin: 'Welcome back',
   locked: 'Sign-in is locked',
   needs_help: 'Call Laboura',
 };
 
+/** One line under the question: why it is asked, or what happens next. */
+const SUBS: Partial<Record<Step, string>> = {
+  number: 'We use it to sign you in and to reach you. Nobody else in the app sees it.',
+  create_pin: 'It keeps your account safe. Do not share it with anyone, not even us.',
+  enter_pin: 'Type your 4-digit PIN.',
+};
+
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
-/** The design's WhatsApp bubble. */
-const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
 const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
 const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
@@ -106,7 +108,7 @@ const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura
 const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
 const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
 const CODE_WAIT = 'Too many codes were asked for. Try again after an hour, or call Laboura.';
-const CODE_NONE = 'No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you make a PIN without a code.';
+const CODE_NONE = 'No code yet? Call us and we will help you in.';
 const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
 
 /** The ten digits of a number as typed ("98765 43210", "+91 98765 43210"), or '' when it is not a full mobile number. */
@@ -152,25 +154,16 @@ function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not
           accessibilityRole="button"
           accessibilityLabel={`${t2(card.t)}. ${t2(card.s)}`}
           testID={`s2-role-${card.key}`}
-          style={({ pressed }) => [styles.role, { backgroundColor: card.bg, shadowColor: card.bg, opacity: pressed ? 0.9 : 1 }]}
+          style={({ pressed }) => [styles.role, pressed ? { borderColor: card.ink } : null]}
         >
-          <View style={styles.bubbleA} />
-          <View style={styles.bubbleB} />
-          <View style={styles.roleIcon}>
-            <Icon d={card.icon} size={36} color={card.ink} sw={2} />
+          <View style={[styles.roleIcon, { backgroundColor: card.bg }]}>
+            <Icon d={card.icon} size={28} color={C.white} sw={2} />
           </View>
           <Col grow gap={4}>
             <Text style={styles.roleT}>{t2(card.t)}</Text>
             <Text style={styles.roleS}>{t2(card.s)}</Text>
-            {card.tag ? (
-              <View style={styles.roleTag}>
-                <Text style={styles.roleTagT}>{t2(card.tag)}</Text>
-              </View>
-            ) : null}
           </Col>
-          <View style={styles.roleGo}>
-            <Icon d={ic.chev} size={20} color={card.ink} sw={2.8} />
-          </View>
+          <Icon d={ic.chev} size={20} color={C.grey} sw={2.4} />
         </Pressable>
       ))}
     </>
@@ -709,20 +702,11 @@ export default function LiveS2Login() {
       page={first === null ? 'one' : 'again'}
       whole={step === 'create_pin' || step === 'enter_pin'}
       header={
-        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]}>
-          {returning ? null : (
-            <Row gap={6} style={styles.dots}>
-              {Array.from({ length: total }, (_, i) => i + 1).map((i) => (
-                <View key={i} style={[styles.dot, i <= place ? { backgroundColor: C.white } : null]} />
-              ))}
-            </Row>
-          )}
-        </Header>
+        <Header back onBack={back} title={returning && step === 'number' ? 'Welcome back' : step === 'create_pin' && first !== null ? 'Type it once more' : step === 'code' && !sent ? 'Get a code on WhatsApp' : TITLES[step]} sub={SUBS[step]} progress={returning ? undefined : (place / total) * 100} />
       }
     >
       {step === 'kind' ? (
         <>
-          <Txt muted>Tap one. You can add another later from Me or Account.</Txt>
           <KindCards onPick={pick} />
           <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
             I already have an account · Log in
@@ -732,7 +716,6 @@ export default function LiveS2Login() {
 
       {step === 'number' ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
           <Input
             label="Mobile number"
             prefix="+91"
@@ -746,32 +729,15 @@ export default function LiveS2Login() {
             maxLength={16}
             testID="s2-phone"
           />
-          {codes || !returning ? (
-            <Row align="flex-start">
-              <Tile small tone="green">
-                <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
-              </Tile>
-              <Col grow gap={6}>
-                {codes ? (
-                  <Txt v="note" testID="s2-code-note">
-                    We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
-                  </Txt>
-                ) : null}
-                {returning ? null : (
-                  <Txt v="note">
-                    {'We use this number to sign you in and to reach you. '}
-                    <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
-                      Read the privacy policy
-                    </Txt>
-                    .
-                  </Txt>
-                )}
-              </Col>
-            </Row>
-          ) : null}
+          {codes ? <Txt v="note" testID="s2-code-note">We send a 6-digit code to this number the first time.</Txt> : null}
           {problem}
           <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
           {callInstead}
+          {returning ? null : (
+            <Txt v="tiny" muted center>
+              <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="s2-privacy">Read the privacy policy</Txt>
+            </Txt>
+          )}
           {returning ? (
             <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
               New to Laboura? Join free
@@ -783,7 +749,6 @@ export default function LiveS2Login() {
       {step === 'code' ? (
         <>
           <Col gap={4}>
-            <Txt v="big">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
             <Txt v="small" muted testID="s2-code-where">
               {sent ? t2('We sent it on WhatsApp to {number}. It works for 5 minutes.', { number: shown }) : t2('For {number}', { number: shown })}
             </Txt>
@@ -830,15 +795,7 @@ export default function LiveS2Login() {
 
       {step === 'create_pin' ? (
         <>
-          <Col gap={4}>
-            <Txt v="h2" center>
-              {first === null ? 'Create a 4-digit PIN' : 'Type the PIN again'}
-            </Txt>
-            <Txt v="small" muted center>
-              {first === null ? 'You will use it to open the app. Keep it secret.' : 'Type the same 4 digits once more.'}
-            </Txt>
-            <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
-          </Col>
+          <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           {first === null ? notice : null}
           <PinPad pin={pin} onChange={setPin} />
           {first === null || resetting ? null : (
@@ -853,9 +810,6 @@ export default function LiveS2Login() {
               >
                 {CONSENT}
               </Tick>
-              <Txt v="link" center onPress={() => nav.go('X4Privacy')} testID="s2-privacy" style={styles.link}>
-                Read the privacy policy
-              </Txt>
             </>
           )}
           {problem}
@@ -870,12 +824,7 @@ export default function LiveS2Login() {
 
       {step === 'enter_pin' ? (
         <>
-          <Col gap={4}>
-            <Txt v="h2" center>
-              Type your 4-digit PIN
-            </Txt>
-            <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
-          </Col>
+          <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           {notice}
           <PinPad pin={pin} onChange={setPin} />
           {problem}
@@ -931,33 +880,13 @@ export default function LiveS2Login() {
 
 const styles = StyleSheet.create({
   link: { paddingVertical: 10 },
-  dots: { marginTop: 16 },
-  dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48 },
   help: { gap: 10 },
 
-  role: {
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: 152,
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    shadowOpacity: 0.35,
-    shadowRadius: 11,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 5,
-  },
-  bubbleA: { position: 'absolute', right: -34, top: -34, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.14)' },
-  bubbleB: { position: 'absolute', right: 36, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.10)' },
-  roleIcon: { width: 68, height: 68, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  roleT: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 27, color: C.white },
-  roleS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.white, opacity: 0.95 },
-  roleTag: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
-  roleTagT: { fontFamily: fonts.body700, fontSize: 13, color: C.white },
-  roleGo: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  role: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 104, paddingVertical: 18, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
+  roleIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  roleT: { fontFamily: fonts.display700, fontSize: 19, lineHeight: 25, color: C.navy },
+  roleS: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.grey },
 
   pins: { justifyContent: 'center' },
   pin: { width: 58, height: 62, borderRadius: 14, backgroundColor: C.white, borderWidth: 2, borderColor: C.inputLine, alignItems: 'center', justifyContent: 'center' },

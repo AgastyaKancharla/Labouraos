@@ -189,14 +189,12 @@ export default function LiveR1Register() {
         {link ? <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            {rich('<b>Still to do:</b> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.')}
+            {rich('<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.')}
           </Txt>
         </Note>
         {done.willCall ? (
           <Note tone="ok">{"Laboura's team will call you to help you finish these steps."}</Note>
-        ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
-        )}
+        ) : null}
         <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
         <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
       </Screen>

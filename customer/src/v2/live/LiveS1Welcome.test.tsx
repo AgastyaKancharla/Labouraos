@@ -1,4 +1,5 @@
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { LANGUAGE_STORAGE_KEY, useI18n } from '@/i18n';
 import { ApiError } from '@/api/errors';
@@ -41,6 +42,16 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
   beforeEach(() => {
     searchParams.current = {};
     jest.clearAllMocks();
+  });
+
+  it("ends above the phone's own bottom bar, so Continue is never half hidden", async () => {
+    await renderWithApp(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 48, left: 0 }}>
+        <V2Provider><LiveS1Welcome /></V2Provider>
+      </SafeAreaInsetsContext.Provider>,
+      { api: fakeApi() },
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('live-s1-welcome').props.style).paddingBottom).toBe(48);
   });
 
   it('starts on the language picker and offers only the languages the app really has', async () => {

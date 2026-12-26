@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '@/theme';
 import { isV2Connected } from '../connected';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
@@ -38,6 +39,7 @@ const PALE = '#C4D8F7';
 
 /** The first screen: choose a language, then the welcome page. Its own dark-blue full page, no header. */
 function SampleS1Welcome() {
+  const insets = useSafeAreaInsets();
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
@@ -48,7 +50,7 @@ function SampleS1Welcome() {
   const filmIn = filmLang(lang);
 
   return (
-    <View style={styles.app} testID="s1-welcome">
+    <View style={[styles.app, { paddingBottom: insets.bottom }]} testID="s1-welcome">
       <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />

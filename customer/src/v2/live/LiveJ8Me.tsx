@@ -185,7 +185,7 @@ export default function LiveJ8Me() {
         <>
           <Card variant="lift" gap={8} style={{ alignItems: 'center' }} testID="j8-who">
             <View>
-              <Avatar w={92} h={92} radius={46} ring={C.white} />
+              <Avatar w={92} h={92} radius={46} ring={C.white} uri={home?.photoUrl} />
               {idDone ? (
                 <View style={styles.badge} accessible accessibilityLabel={t2('ID check done')}>
                   <Icon d="M7 12.5l3.2 3.2L17 9" size={20} color={C.white} sw={2.4} />

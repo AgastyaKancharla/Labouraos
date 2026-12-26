@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 import {
   Alert,
   Image,
@@ -29,6 +29,7 @@ import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen } from './fit';
+import { useOwnTopTone } from './topTone';
 import { t2, tallScript, trText } from './i18n';
 import { useNav, type V2Params, type V2Route } from './nav';
 
@@ -224,7 +225,12 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
+/** Inside a white page top: words and buttons written for the blue one turn blue. */
+const OnLight = createContext(false);
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
+  const onLight = useContext(OnLight);
+  const ink = onLight && color === C.white ? C.blue : color;
   return (
     <Text
       testID={testID}
@@ -240,7 +246,7 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
         center ? { textAlign: 'center' } : null,
         w ? { fontFamily: WEIGHT[w] } : null,
         size ? { fontSize: size, lineHeight: Math.round(size * 1.35), ...tall(size * 1.35) } : null,
-        color ? { color } : null,
+        ink ? { color: ink } : null,
         style,
       ]}
     >
@@ -327,18 +333,48 @@ interface HeaderProps {
 export function Header({ title, sub, kicker, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
   const nav = useNav();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
+  // A step or an inner page is white and calm; the blue top is for the main pages and for what stands in it.
+  const light = (back === true || typeof progress === 'number') && !children;
+  useOwnTopTone(light ? 'light' : 'blue');
   if (useContext(Tight)) {
     return (
-      <LinearGradient colors={[C.blue, C.blueDark]} style={[styles.hd, { paddingTop: 8, paddingBottom: 8 }]}>
-        <Row gap={10}>
-          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+      <OnLight.Provider value={light}>
+        <LinearGradient colors={light ? [C.white, C.white] : [C.blue, C.blueDark]} style={[styles.hd, { paddingTop: 8, paddingBottom: 8 }]}>
+          <Row gap={10}>
+            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+            {title ? (
+              <Text accessibilityRole="header" numberOfLines={1} style={[styles.h1, { flex: 1, fontSize: 18, lineHeight: 28 }, light ? { color: C.navy } : null]}>
+                {t2(title)}
+              </Text>
+            ) : null}
+          </Row>
+        </LinearGradient>
+      </OnLight.Provider>
+    );
+  }
+  if (light) {
+    return (
+      <OnLight.Provider value>
+        <View style={styles.hdLight}>
+          <Between>
+            <Row gap={8}>
+              {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+              {left}
+            </Row>
+            <Row gap={12}>
+              {right}
+              {kicker ? <Txt v="tiny" w={600} muted>{kicker}</Txt> : null}
+            </Row>
+          </Between>
+          {typeof progress === 'number' ? <Bar pct={progress} thin style={{ marginTop: 14 }} /> : null}
           {title ? (
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.h1, { flex: 1, fontSize: 18, lineHeight: 28 }]}>
+            <Text accessibilityRole="header" style={[styles.h1Light, tall(34)]}>
               {t2(title)}
             </Text>
           ) : null}
-        </Row>
-      </LinearGradient>
+          {sub ? <Txt v="note" size={16} style={{ marginTop: 6 }}>{sub}</Txt> : null}
+        </View>
+      </OnLight.Provider>
     );
   }
   return (
@@ -395,10 +431,12 @@ export const SHORT_PHONE = 720;
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
-  const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
+  const props = isValidElement<{ title?: unknown; progress?: unknown; children?: ReactNode }>(header) ? header.props : null;
+  // One question on one white page.
+  const ground = bg ?? (typeof props?.progress === 'number' ? C.white : C.page);
   const title = typeof props?.title === 'string' ? props.title : '';
   // A header with more in it (the ID card on Home) moves away with the page: on a small phone it would fill half the screen.
   const small = useWindowDimensions().height < SHORT_PHONE && whole;
@@ -407,7 +445,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
   const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
-    <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
+    <View style={{ flex: 1, backgroundColor: ground }} testID={testID}>
       {moves ? null : <Tight.Provider value={tight || small}>{header}</Tight.Provider>}
       <FitScroll
         top={moves ? header : undefined}
@@ -616,13 +654,18 @@ export function BigIcon({ bg, d, color, children }: { bg: string; d?: string; co
 }
 
 /** The grey head-and-shoulders picture that stands for a person's photo. */
-export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; style?: StyleProp<ViewStyle> }) {
+export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, uri, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; /** The person's own photo; the drawn figure stays when there is none or it does not load. */ uri?: string | null; style?: StyleProp<ViewStyle> }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: bg, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }, ring ? { borderWidth: 3, borderColor: ring } : null, style]}>
-      <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
-        <Circle cx={12} cy={9} r={5} fill={fg} />
-        <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
-      </Svg>
+      {uri && broken !== uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(uri)} accessibilityIgnoresInvertColors testID="own-photo" />
+      ) : (
+        <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
+          <Circle cx={12} cy={9} r={5} fill={fg} />
+          <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
+        </Svg>
+      )}
     </View>
   );
 }
@@ -720,10 +763,11 @@ interface IconBtnProps {
 /** `.ib`: the 44 px square icon button of a header. */
 export function IconBtn({ d, label, onPress, to, params, light, dot, badge }: IconBtnProps) {
   const nav = useNav();
+  const onLight = useContext(OnLight);
   const press = onPress ?? (to ? () => nav.go(to, params) : undefined);
   return (
-    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : null]}>
-      <Icon d={d} size={20} color={light ? C.blue : C.white} sw={2.4} />
+    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : onLight ? { backgroundColor: C.soft } : null]}>
+      <Icon d={d} size={20} color={light ? C.blue : onLight ? C.navy : C.white} sw={2.4} />
       {dot ? <View style={styles.ibDot} /> : null}
       {badge ? (
         <View style={[styles.badge, { top: -6, right: -6 }]}>
@@ -886,6 +930,17 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
   );
 }
 
+/** The twelve months, three in a row over the whole page: under the Day, Month and Year boxes, not squeezed into the middle one. */
+export function MonthGrid({ months, value, onPick }: { months: readonly string[]; value: string; onPick: (month: string) => void }) {
+  return (
+    <Grid cols={3} gap={8}>
+      {months.map((month) => (
+        <Chip key={month} label={month} on={month === value} onPress={() => onPick(month)} center style={{ alignSelf: 'stretch', paddingHorizontal: 4 }} />
+      ))}
+    </Grid>
+  );
+}
+
 /** `.tick` in a row: a box to tick with its sentence (a permission). `warn` shows "Please tick this to continue". */
 export function Tick({ on, onPress, warn, warnText = 'Please tick this to continue', children }: { on: boolean; onPress: () => void; warn?: boolean; warnText?: string; children?: ReactNode }) {
   const spot = useShowWhen(warn === true);
@@ -1005,13 +1060,13 @@ export function Step({ color = C.blue, last, title, sub, muted, children }: { co
 }
 
 /** `.bar`: a progress bar. `on` says where it sits: a light page, a hero card (gold) or a header (white). */
-export function Bar({ pct, on = 'page', color, style }: { pct: number; on?: 'page' | 'hero' | 'header'; color?: string; style?: StyleProp<ViewStyle> }) {
+export function Bar({ pct, on = 'page', thin, color, style }: { pct: number; thin?: boolean; on?: 'page' | 'hero' | 'header'; color?: string; style?: StyleProp<ViewStyle> }) {
   const track = on === 'page' ? '#E2E7F3' : 'rgba(255,255,255,0.24)';
   const fill = color ?? (on === 'hero' ? C.gold : on === 'header' ? C.white : C.blue);
   const width = `${Math.max(0, Math.min(100, pct))}%` as const;
   return (
-    <View style={[{ height: 8, borderRadius: 4, backgroundColor: track, overflow: 'hidden' }, style]}>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: fill, width }} />
+    <View style={[{ height: thin ? 5 : 8, borderRadius: 4, backgroundColor: track, overflow: 'hidden' }, style]}>
+      <View style={{ height: thin ? 5 : 8, borderRadius: 4, backgroundColor: fill, width }} />
     </View>
   );
 }
@@ -1207,10 +1262,12 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
 
 const styles = StyleSheet.create({
   hd: { paddingTop: 14, paddingHorizontal: 20, paddingBottom: 18 },
+  hdLight: { backgroundColor: C.white, paddingTop: 10, paddingHorizontal: 20, paddingBottom: 14 },
+  h1Light: { fontFamily: fonts.display700, fontSize: 26, lineHeight: 34, color: C.navy, marginTop: 18 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
   body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
   cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, padding: 16 },
+  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 20, padding: 18, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   cardLift: { borderColor: '#E2E7F3', shadowColor: C.navy, shadowOpacity: 0.09, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   cardFocus: { borderWidth: 2, padding: 15, shadowColor: C.blue, shadowOpacity: 0.16, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   hero: { borderRadius: 22, padding: 18 },

@@ -9,7 +9,7 @@ import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, C, Header, IconBtn, Li, List, Note, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { Btn, C, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { DeletionCard, TermsChangedCard } from './accountParts';
 import { payLine } from './bizParts';
 import {
@@ -141,11 +141,11 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
         <Sec title="Jobs for you" />
         <EmptyCard
           d={ic.briefcase}
-          title={off ? 'No jobs to look through yet' : 'No job suits you right now'}
-          body={off ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.' : 'New jobs that suit your work, pay and area will show here.'}
+          title={off ? 'Jobs that suit you will show here' : 'No job suits you right now'}
+          body={off ? 'When a business wants to meet you, we tell you.' : 'New jobs that suit your work, pay and area will show here.'}
           testID={off ? 'j2-jobs-off' : 'j2-jobs-empty'}
         >
-          <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />
+          {off ? null : <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />}
         </EmptyCard>
       </>
     );
@@ -251,16 +251,14 @@ export default function LiveJ2Home() {
         >
           {data ? (
             <>
-              <Row wrap gap={6} style={{ marginTop: 12 }}>
-                <Txt v="small" w={700} color={C.white}>{t2('Hello, {name}', { name: data.firstName })}</Txt>
-                <Txt v="tiny" color={C.onHeader}>Tap your card to change your details</Txt>
-              </Row>
+              <Txt v="title" color={C.white} style={{ marginTop: 12 }}>{t2('Hello, {name}', { name: data.firstName })}</Txt>
               <SeekerIdCard
                 name={facts.name ?? (data.firstName || (me.profile?.displayName ?? ''))}
                 code={code}
                 facts={facts}
                 verified={data.steps.idCheck === 'done'}
                 hasPhoto={data.steps.selfie === 'done'}
+                photoUrl={data.photoUrl ?? null}
                 onPress={() => nav.go('J2fSalaryNudge')}
               />
             </>
@@ -288,6 +286,17 @@ export default function LiveJ2Home() {
           {news.map(({ id, buttonId, label, to, ...card }) => (
             <Happening key={id} {...card} testID={id} button={label && to ? { label, onPress: () => go(to), testID: buttonId ?? `${id}-go` } : null} />
           ))}
+          {/* What is still to do comes near the top with its own button, and what is done has a tick (owner, 26 Dec 2026). */}
+          {line?.to === 'J9Verify' ? (
+            <Happening
+              pill="Still to do"
+              title={line.title}
+              body={line.sub}
+              done={data.steps.selfie === 'done' ? ['Photo done'] : []}
+              button={{ label: 'Do it now', onPress: () => nav.go('J9Verify'), testID: 'j2-left-go' }}
+              testID="j2-left"
+            />
+          ) : null}
           {wantsYou ? (
             <Happening
               tone="due"
@@ -324,13 +333,12 @@ export default function LiveJ2Home() {
           {paused || placed ? null : <JobsPart profileId={profileId} off={off} suitable={suitable} />}
 
           <List>
-            {line ? (
+            {line && line.to !== 'J9Verify' ? (
               <Li left={<IconTile d={line.to === 'P1Pay' ? ic.rupee : ic.shield} tone="amber" />} title={line.title} sub={line.sub} chevron={line.to !== null} onPress={line.to !== null ? () => nav.go(line.to!) : undefined} testID="j2-left" />
             ) : null}
             {hits > 0 && !paused ? (
               <Li left={<IconTile d={ic.warn} tone="orange" />} title={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} sub="My jobs shows each one and its date" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" />
             ) : null}
-            <Li left={<IconTile d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
             <Li left={<IconTile d={ic.briefcase} tone="green" />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-my-jobs" />
             <Li left={<IconTile d={HEADSET} />} title="Talk to Laboura" sub={talk ? asTyped(talk) : 'Help, phone and email'} chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
           </List>

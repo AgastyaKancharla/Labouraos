@@ -135,8 +135,10 @@ interface IdCardProps {
   facts: SeekerFacts;
   /** Only the server's own ID check. */
   verified: boolean;
-  /** The photo step is done. The server sends no picture, so the grey one stays. */
+  /** The photo step is done. */
   hasPhoto: boolean;
+  /** The picture itself, when the server sent it. */
+  photoUrl?: string | null;
   onPress: () => void;
 }
 
@@ -144,7 +146,7 @@ interface IdCardProps {
  * The design's ID card with the person's own details. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top
  * line on one row, so on a phone of 390 points or less "Not verified yet" is cut off; here the line wraps.
  */
-export function SeekerIdCard({ name, code, facts, verified, hasPhoto, onPress }: IdCardProps) {
+export function SeekerIdCard({ name, code, facts, verified, hasPhoto, photoUrl, onPress }: IdCardProps) {
   const where = facts.area && facts.travelKm ? t2('{area} · up to {n} km away', { area: facts.area, n: facts.travelKm }) : facts.area;
   const chips = [facts.pay ? t2('Wants {pay}', { pay: facts.pay }) : null, [shiftName(facts.shift), facts.jobType].filter(Boolean).join(' · ') || null].filter((x): x is string => x !== null);
   const state = t2(verified ? 'VERIFIED' : 'Not verified yet');
@@ -167,10 +169,10 @@ export function SeekerIdCard({ name, code, facts, verified, hasPhoto, onPress }:
           </View>
           <Row gap={12} align="flex-start">
             <View>
-              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
-              {hasPhoto ? null : (
+              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} uri={photoUrl} />
+              {hasPhoto && photoUrl ? null : (
                 <View style={styles.idHint}>
-                  <Text style={styles.idHintText}>{t2('Add photo')}</Text>
+                  <Text style={styles.idHintText}>{t2(hasPhoto ? 'Photo done' : 'Add photo')}</Text>
                 </View>
               )}
             </View>
@@ -211,13 +213,15 @@ interface HappeningProps {
   title: string;
   /** The job it is about. */
   about?: string | null;
+  /** What is done already: green ticks under the words. */
+  done?: readonly string[];
   body: string | null;
   button?: { label: string; onPress: () => void; testID: string } | null;
   testID: string;
 }
 
 /** The design's first card: what is going on now, and the one thing to do next. */
-export function Happening({ pill = "What's happening", tone, when, title, about, body, button, testID }: HappeningProps) {
+export function Happening({ pill = "What's happening", tone, when, title, about, body, done = [], button, testID }: HappeningProps) {
   return (
     <Card variant="focus" tone={tone} testID={testID}>
       <Between style={styles.wrap}>
@@ -227,6 +231,11 @@ export function Happening({ pill = "What's happening", tone, when, title, about,
       <Txt v="title">{title}</Txt>
       {about ? <Txt v="small" w={600}>{about}</Txt> : null}
       {body ? <Txt v="small" muted>{body}</Txt> : null}
+      {done.length > 0 ? (
+        <Row wrap gap={6}>
+          {done.map((word) => <Pill key={word} tone="green" d={ic.check}>{word}</Pill>)}
+        </Row>
+      ) : null}
       {button ? <Btn size="lg" label={button.label} onPress={button.onPress} testID={button.testID} /> : null}
     </Card>
   );
@@ -326,24 +335,22 @@ export function shortTime(iso: string, now: number): string {
 
 export function Latest({ items, onAll }: { items: InboxMessage[]; onAll: () => void }) {
   const now = useNow();
+  // An empty box says nothing: the part shows once there is news.
+  if (items.length === 0) return null;
   return (
     <>
       <Sec title="Latest" link={t2('All')} onLink={onAll} />
-      {items.length === 0 ? (
-        <EmptyCard d={ic.bell} title="No alerts yet" body="News about your jobs and interviews will show here." testID="j2-latest-empty" />
-      ) : (
-        <Card gap={0} onPress={onAll} testID="j2-latest">
-          {items.map((m, i) => (
-            <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
-              <Between align="flex-start">
-                <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
-                <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
-              </Between>
-              <Txt v="tiny" muted>{alertText(m.body)}</Txt>
-            </Step>
-          ))}
-        </Card>
-      )}
+      <Card gap={0} onPress={onAll} testID="j2-latest">
+        {items.map((m, i) => (
+          <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
+            <Between align="flex-start">
+              <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
+              <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
+            </Between>
+            <Txt v="tiny" muted>{alertText(m.body)}</Txt>
+          </Step>
+        ))}
+      </Card>
     </>
   );
 }

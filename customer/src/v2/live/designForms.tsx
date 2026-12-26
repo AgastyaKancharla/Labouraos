@@ -150,15 +150,17 @@ interface SalaryCardProps {
   daily: boolean;
   /** The server's usual pay for this work, for a month. */
   usual?: { minPaise: number; maxPaise: number; work: string } | null;
+  /** Where the first tap on + or − starts: the pay hoped for starts at the lowest one, never under it. */
+  from?: number | null;
   testID: string;
 }
 
 const RUPEE = 100;
 
 /** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
-export function SalaryCard({ label, paise, onChange, daily, usual = null, testID }: SalaryCardProps) {
+export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
-  const start = usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
+  const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
   const dot = usual && paise !== null ? (`${salaryDot(paise, usual)}%` as const) : null;
   return (

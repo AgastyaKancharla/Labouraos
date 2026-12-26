@@ -264,6 +264,7 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
   return {
     kind: 'job_seeker',
     code: w.code ?? null,
+    photoUrl: typeof w.photoUrl === 'string' && w.photoUrl.startsWith('https://') ? w.photoUrl : null,
     firstName: w.firstName ?? '',
     steps: {
       phone: st(steps.phone, 'phone'),
