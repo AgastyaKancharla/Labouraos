@@ -80,3 +80,69 @@ Real jobs nearby.
      [film-back|Back
      [film-pause|Pause
      [film-next|Next
+  FILM: ['Close', 'Pause Checked before an interview A work', 'Back', 'Pause', 'Next']
+  tap s1-privacy "Read our privacy policy before you start. Read our"
+  -- x4-privacy-live-body-content
+     [|Back
+      |Laboura
+      |Privacy and terms
+      |You can read this before you sign up
+      |This page opens without logging in, and shows in the language you chose.
+      |Read in full
+     [x4-privacy-open|Privacy policy, On Laboura's website. It opens in your browser.
+      |Privacy policy
+      |On Laboura's website. It opens in your browser.
+      |In short
+      |What this app takes
+      |Your mobile number, and the answers you type when you sign up: your name, date of birth, gender, work, area, s
+      |For your checks
+      |With your permission: a selfie and your government ID. A business may be asked for a photo of the shop and its
+      |What it is used for
+      |To register you with Laboura, to check that it is really you, and to let our team call you about jobs or staff
+      |Payments
+      |If you pay Laboura, you pay by UPI from your own UPI app. This app never asks for your UPI PIN, card number or
+  tap s1-change-lang "Language: English · change Language: English · cha"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Choose your language
+      |You can change it later.
+     [s1-lang-English|English
+      |English
+      |English
+     [s1-lang-Hindi|Hindi
+      |हिन्दी
+      |Hindi
+     [s1-lang-Kannada|Kannada
+      |ಕನ್ನಡ
+      |Kannada
+      s1-lang-note|Your choice is saved on this phone.
+     [s1-continue|Continue
+      |Continue
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+  tap ^Read the privacy policy "Read the privacy policy"
+  -- x4-privacy-live-body-content
+     [|Back
+      |Laboura
+      |Privacy and terms
+      |You can read this before you sign up
+      |This page opens without logging in, and shows in the language you chose.
+      |Read in full
+     [x4-privacy-open|Privacy policy, On Laboura's website. It opens in your browser.
+      |Privacy policy
+      |On Laboura's website. It opens in your browser.
+      |In short
+      |What this app takes
+      |Your mobile number, and the answers you type when you sign up: your name, date of birth, gender, work, area, s
+      |For your checks
+      |With your permission: a selfie and your government ID. A business may be asked for a photo of the shop and its
+      |What it is used for
+      |To register you with Laboura, to check that it is really you, and to let our team call you about jobs or staff
+      |Payments
+      |If you pay Laboura, you pay by UPI from your own UPI app. This app never asks for your UPI PIN, card number or
+OK the first page: call, film, privacy, language
+
+### job seeker signs up, place found by the phone
