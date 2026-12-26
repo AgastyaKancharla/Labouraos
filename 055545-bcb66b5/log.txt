@@ -2817,3 +2817,74 @@ Real jobs nearby.
      [|I have read and agree to these terms
       reg-pay-agree|I have read and agree to these terms
       |Tick the box above to see how to pay.
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+     [|I have read and agree to these terms
+      reg-pay-agree|I have read and agree to these terms
+      |Tick the box above to see how to pay.
+  tap reg-pay-agree "I have read and agree to these terms"
+  -- reg-pay-qr
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |Scan to pay ₹499
+      |UPI QR code for ₹499
+      |To: Made Up Payee · ref PAY-00004-d409e595
+     [reg-pay-upi|Pay with a UPI app
+      |Pay with a UPI app
+     [reg-pay-paid|I have paid
+      |I have paid
+     [reg-pay-other|Someone else will pay — send them a link
+      |Someone else will pay — send them a link
+  tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr|Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr-send|Send reference number (off)
+      |Send reference number
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [reg-confirming-home|Back to home
+      |Back to home
+  keyboard top 1633, box reg-paid-utr at [160, 1143, 922, 1200]
+  type reg-paid-utr "431212008878"
+  tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Thank you. We'll match it when the money reaches our bank.
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [reg-confirming-home|Back to home
+      |Back to home
