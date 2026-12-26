@@ -24,7 +24,9 @@ export function LanguagePicker({ values, onChange }: { values: readonly string[]
   };
   // The ones he chose from the long list stay in sight with the common ones.
   const chips = [...COMMON_LANGUAGES, ...values.filter((name) => !COMMON_LANGUAGES.some((common) => common === name))];
-  const shown = ALL_LANGUAGES.filter((l) => !low || l.name.toLowerCase().includes(low) || t2(l.name).includes(typed) || l.also.includes(low));
+  const shown = ALL_LANGUAGES.filter((l) => !low || l.name.toLowerCase().includes(low) || t2(l.name).includes(typed) || l.also.includes(low))
+    // Names that begin with what was typed come first.
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(low)) - Number(!b.name.toLowerCase().startsWith(low)));
   const own = low.length > 1 && !ALL_LANGUAGES.some((l) => l.name.toLowerCase() === low || l.also.split(', ').includes(low));
   return (
     <>

@@ -425,7 +425,8 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
         top={moves ? header : undefined}
         page={`${title}|${page}`}
         style={{ flex: 1 }}
-        contentStyle={[styles.body, { paddingBottom: pad }, middle && keyboard === 'closed' ? { flexGrow: 1, justifyContent: 'center' } : null]}
+        contentStyle={[styles.body, { paddingBottom: pad }]}
+        middle={middle && keyboard === 'closed'}
         testID={testID ? `${testID}-body` : undefined}
       >
         {children}

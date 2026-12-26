@@ -357,7 +357,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByText('3 km'));
     expect(await screen.findByTestId('j1-covers')).toHaveTextContent('Covers 1 areaJayanagar');
     await fireEvent.press(screen.getByText('5 km'));
-    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more than 3 km');
+    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more areas than 3 km');
   });
 
   it('every language: more than the common ten, found by another name, or typed', async () => {

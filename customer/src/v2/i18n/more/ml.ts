@@ -2500,7 +2500,7 @@ export const ML: Words = {
   "Which part of {area}?": "{area}-ന്റെ ഏത് ഭാഗം?",
   "Covers 1 area": "1 ഏരിയ ഉൾപ്പെടും",
   "Covers {n} areas": "{n} ഏരിയകൾ ഉൾപ്പെടും",
-  "{n} more than {km} km": "{km} km-നേക്കാൾ {n} കൂടുതൽ",
+  "{n} more areas than {km} km": "{km} km-നേക്കാൾ {n} ഏരിയകൾ കൂടുതൽ",
   "What businesses in Bengaluru pay: {work}": "ബെംഗളൂരുവിൽ ബിസിനസുകൾ നൽകുന്ന ശമ്പളം: {work}",
   "What businesses pay": "ബിസിനസുകൾ നൽകുന്നത്",
   "Least pay you will accept": "നിങ്ങൾ സമ്മതിക്കുന്ന കുറഞ്ഞ ശമ്പളം",

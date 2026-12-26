@@ -550,7 +550,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Row>
             </View>
           ) : null}
-          <TickMissing show={step === STEP.permission && tried && !ready && !terms.isLoading} testID="j1-tick-missing" />
+          <TickMissing show={step === STEP.permission && tried && doc !== null && !ready} testID="j1-tick-missing" />
           {footer}
         </>
       }
@@ -756,7 +756,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             <Card variant="soft" gap={6} testID="j1-covers">
               <Txt v="h2">{covered.names.length === 1 ? t2('Covers 1 area') : t2('Covers {n} areas', { n: covered.names.length })}</Txt>
               <Txt v="small" muted>{asTyped(covered.words)}</Txt>
-              {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
+              {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
             </Card>
           ) : null}
           <AreaRing area={draft.travelKm === null ? draft.area : `${draft.area} · ${t2('{n} km', { n: draft.travelKm })}`} />
@@ -808,7 +808,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             ))}
           </Grid>
           <Txt v="lbl">When can you start?</Txt>
-          <Grid cols={3} gap={8}>
+          <Grid cols={2} gap={8}>
             {STARTS.map((label) => (
               <Chip key={label} label={label} on={startChoiceOf(draft.availableFrom, today) === label} onPress={() => set('availableFrom', startDate(label, today))} center style={{ alignSelf: 'stretch' }} />
             ))}

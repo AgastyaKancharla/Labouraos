@@ -17,7 +17,7 @@ export const OWNER_TEST_LINES: readonly Line[] = [
   ["Which part of {area}?", "{area} का कौन सा हिस्सा?", "{area} ನ ಯಾವ ಭಾಗ?"],
   ["Covers 1 area", "1 इलाका आता है", "1 ಏರಿಯಾ ಸೇರುತ್ತದೆ"],
   ["Covers {n} areas", "{n} इलाके आते हैं", "{n} ಏರಿಯಾಗಳು ಸೇರುತ್ತವೆ"],
-  ["{n} more than {km} km", "{km} km से {n} ज़्यादा", "{km} km ಗಿಂತ {n} ಹೆಚ್ಚು"],
+  ["{n} more areas than {km} km", "{km} km से {n} इलाके ज़्यादा", "{km} km ಗಿಂತ {n} ಏರಿಯಾ ಹೆಚ್ಚು"],
   ["What businesses in Bengaluru pay: {work}", "बेंगलुरु में बिज़नेस कितना देते हैं: {work}", "ಬೆಂಗಳೂರಿನಲ್ಲಿ ಬಿಸಿನೆಸ್‌ಗಳು ಕೊಡುವ ಸಂಬಳ: {work}"],
   ["What businesses pay", "बिज़नेस इतना देते हैं", "ಬಿಸಿನೆಸ್‌ಗಳು ಕೊಡುವುದು"],
   ["Least pay you will accept", "कम से कम कितना वेतन लेंगे", "ನೀವು ಒಪ್ಪುವ ಕಡಿಮೆ ಸಂಬಳ"],
