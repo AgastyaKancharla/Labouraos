@@ -46,11 +46,12 @@ def other_id():
     js(); page('j2-id-with-team'); goto('Interviews'); page('j5-id-with-team'); office('idok', phone=j.J); js(); page('j2-id-ok')
 def after_fixed():
     js(); goto('Interviews'); outside(RX('^match-.*-map$'), 'seeker-directions'); js(); goto('Interviews'); outside(RX('^match-.*-call$'), 'seeker-call'); biz(); goto('Hiring'); outside(RX('^match-.*-call$'), 'business-call')
+def pays_now(): biz(); goto('Hiring'); tap(RX('^match-.*-open$')); time.sleep(3); finds_payment()
 def seeker_language():
     js(); goto('Me'); tap('j8-language'); time.sleep(2); page('j8-language-page'); back()
 warm(); stage('the first page: call, film, privacy, language', first_page, tries=2)
 people('9000000041', '9000000051')
-if tell([('job seeker signs up, place found by the phone', place_buttons), ('business signs up', j.business_signs_up), ('business opens the job', j.business_opens_job), ('business says Interested', j.business_interested), ('business takes it back and says it again', takes_back), ('job seeker says Interested', j.seeker_interested), ('shop check', j.business_shop), ('let this person go, then keep', let_go), ('agreement', j.business_agreement), ('the business pays', j.business_pays)]):
+if tell([('job seeker signs up, place found by the phone', place_buttons), ('business signs up', j.business_signs_up), ('business opens the job', j.business_opens_job), ('business says Interested', j.business_interested), ('business takes it back and says it again', takes_back), ('job seeker says Interested', j.seeker_interested), ('shop check', j.business_shop), ('agreement', j.business_agreement), ('the business opens the payment', not_paid_yet), ('let this person go, then keep', let_go), ('the business pays', pays_now)]):
     stage('language in Me', seeker_language, tries=1); stage('the job seeker says no', says_no, tries=1)
     people('9000000042', '9000000051')
     tell([('second job seeker signs up', j.seeker_signs_up), ('business says Interested', j.business_interested), ('second job seeker says Interested', j.seeker_interested), ('no second payment', next_person_free), ('the job seeker accepts', j.seeker_accepts), ('another ID, checked by the team', other_id), ('the job seeker pays', j.seeker_pays), ('directions and calls', after_fixed)])
