@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
@@ -17,7 +17,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { WithTeamCard } from './accountParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
@@ -179,6 +179,7 @@ function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not
 
 /** The four PIN boxes and the number keys. The digits never show. */
 function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => void }) {
+  const short = useWindowDimensions().height < SHORT_PHONE;
   const tap = (key: string) => {
     if (key === 'del') onChange(pin.slice(0, -1));
     else if (key && pin.length < 4) onChange(pin + key);
@@ -203,7 +204,7 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
               accessibilityRole="button"
               accessibilityLabel={key === 'del' ? t2('Delete') : key}
               testID={`s2-key-${key}`}
-              style={({ pressed }) => [styles.key, pressed ? { backgroundColor: C.blue100 } : null]}
+              style={({ pressed }) => [styles.key, short ? styles.keyShort : null, pressed ? { backgroundColor: C.blue100 } : null]}
             >
               {key === 'del' ? <Icon d={BACKSPACE} size={24} color={C.navy} sw={2} /> : <Text style={styles.keyT}>{key}</Text>}
             </Pressable>
@@ -706,6 +707,7 @@ export default function LiveS2Login() {
     <Screen
       testID="live-s2-login"
       page={first === null ? 'one' : 'again'}
+      whole={step === 'create_pin' || step === 'enter_pin'}
       header={
         <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]}>
           {returning ? null : (
@@ -972,6 +974,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  keyBlank: { height: 56 },
+  /** Still 48, the least a finger needs. */
+  keyShort: { height: 48 },
+  keyBlank: { height: 48 },
   keyT: { fontFamily: fonts.display600, fontSize: 22, color: C.navy },
 });

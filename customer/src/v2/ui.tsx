@@ -20,6 +20,7 @@ import {
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -379,29 +380,35 @@ interface ScreenProps {
   sheet?: ReactNode;
   /** Which step this is, for a page that changes its steps under one title: a new step opens at the top. */
   page?: string | number;
+  /** A page that must be seen whole, like the PIN keys: on a short phone its top is one small line. */
+  whole?: boolean;
   /** Page colour; the design's light blue unless given. */
   bg?: string;
   testID?: string;
   children?: ReactNode;
 }
 
+/** A phone this short has no room for a tall page top and the number keys together. */
+export const SHORT_PHONE = 720;
+
 /**
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
   const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
   const title = typeof props?.title === 'string' ? props.title : '';
   // A header with more in it (the ID card on Home) moves away with the page: on a small phone it would fill half the screen.
-  const moves = Boolean(props?.children);
+  const small = useWindowDimensions().height < SHORT_PHONE && whole;
+  const moves = Boolean(props?.children) && !small;
   const keyboard = useKeyboardRoom();
   const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
-      {moves ? null : <Tight.Provider value={tight}>{header}</Tight.Provider>}
+      {moves ? null : <Tight.Provider value={tight || small}>{header}</Tight.Provider>}
       <FitScroll
         top={moves ? header : undefined}
         page={`${title}|${page}`}

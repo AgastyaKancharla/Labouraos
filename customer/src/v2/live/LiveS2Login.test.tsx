@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { ApiError, networkError } from '@/api/errors';
 import type { CustomerAccount } from '@/api/types';
 import { signupIntent } from '@/auth/signupIntent';
@@ -66,6 +67,21 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await giveNumber();
     expect(await screen.findByTestId('s2-error')).toHaveTextContent(words);
     expect(screen.getByTestId('s2-call')).toBeTruthy();
+  });
+
+  it('on a short phone the PIN page has a small top and lower keys, so the last keys and the button show without scrolling', async () => {
+    const size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 1 });
+    try {
+      await draw(fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'create_pin' as const, lockedUntil: null }) }));
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+      await giveNumber();
+      expect(StyleSheet.flatten((await screen.findByTestId('s2-key-0')).props.style)).toMatchObject({ height: 48 });
+      expect(screen.queryByText('Step 3 of 3')).toBeNull();
+      expect(screen.getByLabelText('Back')).toBeTruthy();
+    } finally {
+      size.mockRestore();
+    }
   });
 
   it('nothing could be read from the server at the start: try again, or call', async () => {
