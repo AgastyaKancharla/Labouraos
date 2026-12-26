@@ -1,15 +1,6 @@
 import { deviceInfo, installationId } from '@/auth/installation';
 import { usableAreas } from '@/lib/areaFromLocation';
-import type { MyPermission } from './types';
-import type { SessionStore } from '@/auth/session';
-import type { ApiClient } from './client';
-import type { CustomerApi } from './customerApi';
-import { isApiError } from './errors';
-import { liveInterestApi } from './interest';
-import { liveMeetingsApi } from './meetings';
-import { liveShopCheckApi } from './shopCheck';
-import { liveBusinessPartnerApi } from './v3b';
-import type { BusinessInterview,
+import type { MyPermission , BusinessInterview,
   PinStartState,
   Trade,
   BusinessShift,
@@ -33,6 +24,14 @@ import type { BusinessInterview,
   VacancyStatus,
   VacancySummary,
   LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
+import type { SessionStore } from '@/auth/session';
+import type { ApiClient } from './client';
+import type { CustomerApi } from './customerApi';
+import { isApiError } from './errors';
+import { liveInterestApi } from './interest';
+import { liveMeetingsApi } from './meetings';
+import { liveShopCheckApi } from './shopCheck';
+import { liveBusinessPartnerApi } from './v3b';
 import { PIN_PROOF } from './types';
 
 /**

@@ -21,6 +21,8 @@ import { businessStatus } from './LiveB2Home';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 import { ShopCheckSteps, useShopCheck } from './shopParts';
 
+import { findWork, WorkList } from './workSearch';
+
 /**
  * "Complete your profile", connected to Laboura's server, with only what can really be done today.
  * - The owner's selfie, the shop photo and the agreement are done in J9Verify (`?for=business`); this screen
@@ -40,8 +42,6 @@ interface TypedVacancy {
   trade: string;
   fields: VacancyFields;
 }
-
-import { findWork, WorkList } from './workSearch';
 const emptyTyped = (): TypedVacancy => ({ trade: '', fields: emptyFields() });
 
 /** The draft that waits for its confirmation. */
