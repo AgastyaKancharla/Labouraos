@@ -822,3 +822,94 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  keyboard top 1517, box b1-street at [117, 1027, 963, 1083]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area:
+     [|Jayanagar
+      |Jayanagar
+      b1-area-change|Change
+      |PIN code
+     [b1-area-pincode|560041
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+      |Or tap a picture (as many as you need)
+     [b1-work-Cook|Cook
+      |Cook
+     [b1-work-Kitchen helper|Kitchen helper
+      |Kitchen helper
+     [b1-work-Waiter|Waiter
+      |Waiter
+     [b1-work-Housekeeping|Housekeeping
+      |Housekeeping
+     [b1-work-Driver|Driver
+      |Driver
+     [b1-work-Security guard|Security guard
+      |Security guard
+     [b1-work-Delivery rider|Delivery rider
+      |Delivery rider
+     [b1-work-House maid|House maid
+      |House maid
+     [b1-work-all|All work
+      |All work
+     [b1-skip|Not sure yet · skip
+      |Not sure yet · skip
+     [b1-next|Continue
+      |Continue
+  keyboard top 1517, box b1-trade-search at [167, 880, 988, 940]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+      |You need:
+      |Cook · 1
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|Pay from (₹ a month)
+     [b1-staff-max-0|Pay up to (₹ a month)
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [b1-next|Continue
+      |Continue
+  keyboard top 1633, box b1-staff-min-0 at [138, 1053, 488, 1113]
+  type b1-staff-min-0 "15000"
