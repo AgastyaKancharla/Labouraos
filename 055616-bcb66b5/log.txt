@@ -3339,3 +3339,5 @@ OK log in b2-home
   * x4-privacy-live-body-content / x4-copy "Ask for a copy of my data, Ask our team from Help Ask for a ": went to x2-help-live-body-content
   * x4-privacy-live-body-content / x4-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
   * b7-account-body-content / other-profile-add "Add another profile, With the same number: find a job, find ": went to live-s2-login-body-content
+  * b2-protect / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b2-protect / Account "Account Account": went to b7-account-body-content
