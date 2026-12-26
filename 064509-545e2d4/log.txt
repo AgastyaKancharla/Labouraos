@@ -526,3 +526,6 @@ OK partner sign-up
   * x4-privacy-live-body-content / x4-alerts "Choose your alerts, Offers and news are optional Choose your": went to x1-alerts-live-body-content
   * x4-privacy-live-body-content / x4-details "Correct my details, Change what is wrong or old Correct my d": went to j2f-edit-body-content
   * x4-privacy-live-body-content / x4-copy "Ask for a copy of my data, Ask our team from Help Ask for a ": went to x2-help-live-body-content
+  * x4-privacy-live-body-content / x4-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
+  * r6-me-body-content / other-profile-add "Add another profile, With the same number: find a job, find ": went to live-s2-login-body-content
+  * r2-home-body-content / r2-help "!, Never take money from anyone, Laboura never asks you to c": went to x2-help-live-body-content
