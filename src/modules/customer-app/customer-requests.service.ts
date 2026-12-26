@@ -1,5 +1,5 @@
 import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -32,6 +32,11 @@ const VACANCY_FIELDS = [
   'interviewType', 'walkInDate', 'interviewSlots', 'interviewContactName', 'branchId', 'businessShiftId',
 ] as const;
 const ACTIVE_JOB_SEEKER_STATUSES_ENDED = ['placed', 'closed', 'deactivated', 'refunded'];
+/** One "who do you need" row of the business's own sign-up, checked by the business service. */
+export type SignupJobRow = {
+  trade: string; headcount: number; salaryMinPaise: number; salaryMaxPaise: number; salaryPeriod?: string | null; shift: string; startDate: string;
+  experienceRequiredYears?: number | null; extras?: string[];
+};
 /** Open vacancy drafts one account may keep. */
 export const MAX_OPEN_DRAFTS = 20;
 /** Links issued to the app per profile per hour. */
@@ -53,6 +58,8 @@ function minutes(hhmm: string): number {
  */
 @Injectable()
 export class CustomerRequestsService {
+  private readonly logger = new Logger(CustomerRequestsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: CustomerAuthClock,
@@ -479,7 +486,43 @@ export class CustomerRequestsService {
     await this.prisma.customerVacancyDraft.update({ where: { id: draft.id }, data: { status: 'discarded' } });
   }
 
+  /**
+   * Paid interviews in the app (owner, 26 Dec 2026: nobody waits to enter): the jobs a business typed in its own
+   * sign-up open right away. The contact person proved the mobile and typed them a moment ago, so no second PIN is
+   * asked. A job that cannot open by itself (pay under the legal minimum needs the owner's tick) stays a draft the
+   * app shows as "not open yet"; the sign-up itself never fails because of it.
+   */
+  async openSignupVacancies(accountId: string, profileId: string, rows: readonly SignupJobRow[]): Promise<{ opened: string[]; waiting: number }> {
+    const opened: string[] = [];
+    let waiting = 0;
+    for (const row of rows.slice(0, MAX_OPEN_DRAFTS)) {
+      const form = {
+        tradeSkill: row.trade.trim(), headcount: row.headcount, salaryMinPaise: row.salaryMinPaise, salaryMaxPaise: row.salaryMaxPaise,
+        salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly', shift: row.shift.trim(), startDate: row.startDate,
+        ...(typeof row.experienceRequiredYears === 'number' ? { experienceRequiredYears: row.experienceRequiredYears } : {}),
+        ...(row.extras?.length ? { extras: Array.from(new Set(row.extras)) } : {}),
+      };
+      const draft = await this.createDraft(accountId, profileId, { form });
+      if (draft.warnings.belowLegalMinimum) {
+        waiting += 1;
+        continue;
+      }
+      try {
+        opened.push((await this.postDraft(accountId, profileId, draft.id, {}, null)).vacancy.code);
+      } catch (error) {
+        waiting += 1;
+        this.logger.warn(`A sign-up vacancy stays a draft: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+    }
+    return { opened, waiting };
+  }
+
   async confirmDraft(accountId: string, sessionId: string, profileId: string, draftId: string, body: Body) {
+    return this.postDraft(accountId, profileId, draftId, body, sessionId);
+  }
+
+  /** `sessionId` null: the owner's own sign-up, where the mobile was proved a moment ago. Otherwise a fresh PIN or code is used up. */
+  private async postDraft(accountId: string, profileId: string, draftId: string, body: Body, sessionId: string | null) {
     await this.assertNotDeleting(accountId);
     const { draft } = await this.ownDraft(accountId, profileId, draftId);
     const form = draft.form as Record<string, unknown>;
@@ -508,7 +551,7 @@ export class CustomerRequestsService {
     if (claimed.count !== 1) throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.VALIDATION, 'This draft is already being posted');
     let vacancyId: string | null = null;
     try {
-      await this.signIn.consumeStepUp(sessionId, 'confirm_vacancy');
+      if (sessionId !== null) await this.signIn.consumeStepUp(sessionId, 'confirm_vacancy');
       const vacancy = await this.vacancies.create(draft.businessId, dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId });
       vacancyId = vacancy.id;
       const confirmed = await this.vacancyConfirmation.confirmInApp(vacancy.id, account.phone, `customer:${accountId}`, vacancy.updatedAt);

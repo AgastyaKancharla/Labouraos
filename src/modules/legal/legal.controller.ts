@@ -53,9 +53,9 @@ export class LegalController {
 
   @Get('documents/:key')
   @Public('public legal document text (In short + full text), in English; no personal data')
-  document(@Param('key') key: string, @Query('lang') lang?: string) {
+  document(@Param('key') key: string, @Query('lang') lang?: string, @Query('in') shownIn?: string) {
     if (!isLegalDocumentKey(key)) throw new NotFoundException('No such legal document');
-    return this.legal.publicDocument(key, languageOf(lang));
+    return this.legal.publicDocument(key, languageOf(lang), shownIn === 'app');
   }
 
   /** Which version each person accepted (C-JobSeeker, C-Business, C-Partner). Laboura Field reads it on the scoped status screen. */

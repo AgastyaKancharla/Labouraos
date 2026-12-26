@@ -200,6 +200,27 @@ export class CustomerNotificationHooks {
   }
 
   /**
+   * InterviewService.applyOwnerResult: the result is saved (owner's link, field agent or office agent).
+   * Selected and not selected each send one message; "did not come" sends nothing. "Not selected" says
+   * Laboura keeps looking, which is true only while he is in the matching pool (status active), so
+   * nobody else gets it. The reason and the business are never in the message.
+   */
+  async interviewResultRecorded(interviewId: string): Promise<void> {
+    await this.safely('interview_result', async () => {
+      const interview = await this.prisma.interview.findUnique({
+        where: { id: interviewId },
+        select: { jobSeekerId: true, result: true, jobSeeker: { select: { status: true } } },
+      });
+      if (!interview) return;
+      if (interview.result === 'selected') {
+        await this.notifications.notify({ jobSeekerId: interview.jobSeekerId }, 'interview_selected', {}, { dedupeKey: `interview_selected:${interviewId}` });
+      } else if (interview.result === 'not_selected' && interview.jobSeeker.status === 'active') {
+        await this.notifications.notify({ jobSeekerId: interview.jobSeekerId }, 'interview_not_selected', {}, { dedupeKey: `interview_not_selected:${interviewId}` });
+      }
+    });
+  }
+
+  /**
    * BusinessVerificationService.assign: a field agent is assigned to visit the
    * business at the time the owner picked in the app (visit_booked). Only when
    * a time is known (requestedFor).

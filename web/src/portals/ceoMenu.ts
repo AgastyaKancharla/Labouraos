@@ -40,6 +40,7 @@ export const CEO_HUBS: readonly Hub[] = [
     tabs: [
       { screen: 'JobSeekers', label: 'Job seekers' },
       { screen: 'C-AppSignups', label: 'App sign-ups' },
+      { screen: 'App-SignInHelp', label: 'App sign-in help' },
     ],
   },
   { item: 'C-Businesses', tabs: [{ screen: 'C-Businesses', label: 'Businesses' }] },

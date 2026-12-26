@@ -1,0 +1,195 @@
+import { MatchingService } from './matching.service';
+
+/**
+ * The matcher's read-only views for the Laboura app (switch app_jobs_and_people): "Jobs for me", "People for my vacancy"
+ * and "is this pair still suitable". Same rules as staff matching, with nothing private in the answers.
+ */
+describe('MatchingService: the Laboura app lists', () => {
+  const now = new Date('2027-01-05T06:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const seeker = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, code: `JS-${id}`, status: 'active', name: 'Ravi Kumar', phone: '+910000001234', minSalary: 1_500_000, maxSalary: 2_000_000, salaryPeriod: 'monthly',
+    guaranteeFloorPaise: null, paymentReceivedAt: new Date(now.getTime() - 5 * DAY), guaranteeStartsAt: new Date(now.getTime() - 5 * DAY),
+    dateOfBirth: new Date('1995-01-01T00:00:00.000Z'), gender: 'male', latitude: 12.9716, longitude: 77.5946, travelDistanceKm: 10, availableFrom: null,
+    shiftPreference: 'day', drivingLicenceType: null, certificates: [], preferredLocalities: [], keySkills: [], anonymisedAt: null, locality: 'Home Area',
+    photoStoragePath: `job-seekers/${id}/photo.jpg`,
+    trades: [{ trade: 'Electrician', yearsExperience: 4, isPrimary: true }],
+    languages: [{ language: 'Kannada', speaks: true }, { language: 'Hindi', speaks: false }],
+    hits: [], placements: [], interviews: [], replacementCandidateOffers: [], payments: [],
+    ...extra,
+  });
+  const vacancy = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, code: `VC-${id}`, status: 'open', headcount: 1, city: 'Bengaluru', businessId: 'biz-1', tradeSkill: 'Electrician', roleTitle: 'Site electrician',
+    salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000, salaryPeriod: 'monthly', latitude: 12.98, longitude: 77.6, locality: 'Jayanagar',
+    experienceRequiredYears: 2, languagesRequired: ['Kannada'], licencesRequired: [], startDate: null, ageMin: null, ageMax: null, genderRequirement: null,
+    shift: 'day', shiftStartTime: null, shiftEndTime: null, workingHours: '9 AM to 6 PM', weeklyOff: 'Sunday', extras: ['food'],
+    business: { name: 'Green Leaf Traders', businessType: 'Shop', locality: 'Jayanagar', address: '1 Test Street', phone: '+910000009999', verificationStatus: 'verified', firstHirePlan: 'starter' },
+    ...extra,
+  });
+
+  function setup(opts: { seekers?: Array<Record<string, unknown>>; vacancies?: Array<Record<string, unknown>>; consents?: string[]; banReview?: boolean; under18?: boolean; deleting?: boolean; placements?: unknown[] } = {}) {
+    const seekers = opts.seekers ?? [seeker('js-1')];
+    const vacancies = opts.vacancies ?? [vacancy('v-1')];
+    const purposes = opts.consents ?? ['job_matching', 'profile_sharing'];
+    const prisma = {
+      jobSeeker: { findMany: jest.fn(async (q: { where: { id?: string; status?: string } }) => seekers.filter((s) => (!q.where.id || s.id === q.where.id) && (!q.where.status || s.status === q.where.status))) },
+      consent: { findMany: jest.fn(async () => seekers.flatMap((s) => purposes.map((purpose) => ({ subjectId: s.id, purpose, granted: true, grantedAt: now, withdrawnAt: null })))) },
+      trade: { findMany: jest.fn().mockResolvedValue([{ name: 'Electrician', nameKey: 'electrician', alsoCalled: [], category: 'Repairs' }]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-1' }) },
+      area: { findMany: jest.fn().mockResolvedValue([]) },
+      placement: { findMany: jest.fn().mockResolvedValue(opts.placements ?? []) },
+      vacancy: {
+        findMany: jest.fn(async (q: { where: { status: string; id?: string } }) => vacancies.filter((v) => v.status === q.where.status && (!q.where.id || v.id === q.where.id))),
+        findFirst: jest.fn(async (q: { where: { id: string } }) => vacancies.find((v) => v.id === q.where.id) ?? null),
+      },
+      reviewFlag: { findFirst: jest.fn().mockResolvedValue(opts.banReview ? { id: 'flag-1', raisedAt: now } : null) },
+      identityVerification: { findFirst: jest.fn().mockResolvedValue(opts.under18 ? { id: 'iv-1' } : null) },
+      customerProfile: { findFirst: jest.fn().mockResolvedValue(opts.deleting ? { id: 'prof-1' } : null) },
+    };
+    const pricing = {
+      current: jest.fn().mockResolvedValue({
+        matchPageSize: 2, salaryDaysPerMonth: 26, jobSeekerGuaranteeDays: 30, refundPriorityWindowDays: 15, maxHits: 3, adultMinimumAge: 18,
+        matchingWeights: { clock: 30, distance: 20, experience: 15, salary: 15, reliability: 10, completeness: 5, pastResults: 5 },
+      }),
+    };
+    const photos = { signedUrl: jest.fn().mockResolvedValue('https://photos.test/signed') };
+    const service = new MatchingService(prisma as never, pricing as never, { now: () => now } as never, photos as never);
+    return { service, prisma, photos };
+  }
+
+  describe('jobs for one job seeker', () => {
+    it('lists a suitable job with only the allowed fields: no business name, address, code, pin or slot', async () => {
+      const { service } = setup();
+      const page = await service.appJobsForSeeker('js-1', { page: 1 });
+      expect(page).toMatchObject({ page: 1, pageSize: 2, total: 1, waiting: null, canSayInterested: true });
+      expect(Object.keys(page.jobs[0]!).sort()).toEqual([
+        'area', 'businessKind', 'distanceKm', 'extras', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'vacancyId', 'weeklyOff', 'workingHours',
+      ]);
+      expect(page.jobs[0]).toMatchObject({ vacancyId: 'v-1', trade: 'Electrician', businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000, distanceKm: 1 });
+      expect(JSON.stringify(page)).not.toMatch(/Green Leaf|Test Street|00009999|VC-|biz-1/);
+    });
+
+    it('drops free text that names the business or carries a phone number', async () => {
+      const { service } = setup({ vacancies: [vacancy('v-1', { roleTitle: 'Electrician at Green Leaf Traders', workingHours: 'Call 00000 09999', weeklyOff: 'Sunday' })] });
+      const page = await service.appJobsForSeeker('js-1', { page: 1 });
+      expect(page.jobs[0]).toMatchObject({ roleTitle: null, workingHours: null, weeklyOff: 'Sunday' });
+    });
+
+    it('gives a daily wage per month', async () => {
+      const { service } = setup({ vacancies: [vacancy('v-1', { salaryPeriod: 'daily', salaryMinPaise: 60_000, salaryMaxPaise: 80_000 })] });
+      expect((await service.appJobsForSeeker('js-1', { page: 1 })).jobs[0]).toMatchObject({ salaryMinPaise: 60_000 * 26, salaryMaxPaise: 80_000 * 26 });
+    });
+
+    it.each(['consented', 'pending_activation', 'paid_waiting_id'])('%s with consent given: the same jobs as a preview, not yet Interested', async (status) => {
+      const { service } = setup({ seekers: [seeker('js-1', { status, paymentReceivedAt: null, guaranteeStartsAt: null })] });
+      const page = await service.appJobsForSeeker('js-1', { page: 1 });
+      expect(page).toMatchObject({ total: 1, waiting: null, canSayInterested: false });
+      expect(await service.appPairCheck('v-1', 'js-1')).toBe('sign_up_not_finished');
+    });
+
+    it.each([
+      ['placed', 'placed'], ['paused', 'paused'], ['deactivated', 'paused'], ['closed', 'paused'], ['refunded', 'paused'], ['banned', 'paused'], ['lead', 'consent'],
+    ])('status %s: no jobs, waiting %s', async (status, waiting) => {
+      const { service } = setup({ seekers: [seeker('js-1', { status })] });
+      expect(await service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 0, waiting, canSayInterested: false, jobs: [] });
+      expect(await service.appPairCheck('v-1', 'js-1')).not.toBe('suitable');
+    });
+
+    it('under a ban review, under 18, anonymised or being deleted: paused, never a preview and never a pair', async () => {
+      const cases = [
+        setup({ banReview: true }),
+        setup({ under18: true }),
+        setup({ deleting: true }),
+        setup({ seekers: [seeker('js-1', { anonymisedAt: now })] }),
+        setup({ seekers: [seeker('js-1', { status: 'consented', dateOfBirth: new Date('2012-01-01T00:00:00.000Z') })] }),
+      ];
+      for (const { service } of cases) {
+        expect(await service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 0, waiting: 'paused', jobs: [] });
+        expect(await service.appPairCheck('v-1', 'js-1')).toBe('not_suitable');
+      }
+    });
+
+    it('consent missing, an open offer, or missing details say why', async () => {
+      expect((await setup({ consents: ['job_matching'] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('consent');
+      expect((await setup({ seekers: [seeker('js-1', { interviews: [{ status: 'offered', businessId: 'biz-9', result: null, offerSentAt: now }] })] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('offer_open');
+      for (const missing of [{ latitude: null, longitude: null }, { travelDistanceKm: null }, { trades: [{ trade: 'Unlisted work', yearsExperience: 1, isPrimary: true }] }]) {
+        expect((await setup({ seekers: [seeker('js-1', missing)] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('details');
+      }
+    });
+
+    it('leaves out full, closed, unverified and salary near-miss vacancies, and the ones staff closed for him', async () => {
+      const business = vacancy('x').business as Record<string, unknown>;
+      const { service } = setup({
+        vacancies: [
+          vacancy('ok'), vacancy('hidden'), vacancy('done', { status: 'cancelled' }),
+          vacancy('unverified', { business: { ...business, verificationStatus: 'pending_visit' } }),
+          vacancy('near-miss', { salaryMinPaise: 1_300_000, salaryMaxPaise: 1_400_000 }),
+          vacancy('full'),
+        ],
+        placements: [{ vacancyId: 'full', status: 'confirmed', paymentDueAt: null }],
+      });
+      const page = await service.appJobsForSeeker('js-1', { page: 1, hiddenVacancyIds: ['hidden'] });
+      expect(page.jobs.map((j) => j.vacancyId)).toEqual(['ok']);
+      expect(page.total).toBe(1);
+      expect(await service.appPairCheck('ok', 'js-1')).toBe('suitable');
+      for (const id of ['done', 'unverified', 'near-miss', 'full']) expect(await service.appPairCheck(id, 'js-1')).toBe('not_suitable');
+    });
+
+    it('pages like the staff list', async () => {
+      const { service } = setup({ vacancies: ['a', 'b', 'c'].map((id) => vacancy(id)) });
+      expect((await service.appJobsForSeeker('js-1', { page: 1 })).jobs.map((j) => j.vacancyId)).toEqual(['a', 'b']);
+      expect((await service.appJobsForSeeker('js-1', { page: 2 })).jobs.map((j) => j.vacancyId)).toEqual(['c']);
+      await expect(service.appJobsForSeeker('js-1', { page: 0 })).rejects.toThrow('page must be a positive integer');
+    });
+  });
+
+  describe('people for one vacancy', () => {
+    it('shows exactly the people and order of match(), with only the allowed fields and no photo link signed', async () => {
+      const seekers = [
+        seeker('js-1'),
+        seeker('js-2', { name: 'Suma Devi', latitude: 12.98, longitude: 77.6 }),
+        seeker('js-near-miss', { minSalary: 2_000_000 }),
+        seeker('js-consented', { status: 'consented' }),
+      ];
+      const { service, photos } = setup({ seekers });
+      const staff = await service.match('v-1', { page: 1 });
+      photos.signedUrl.mockClear();
+      const page = await service.appPeopleForVacancy('v-1', { page: 1 });
+      expect(page.people.map((p) => p.jobSeekerId)).toEqual(staff.matches.map((m) => m.jobSeekerId));
+      expect(page.total).toBe(staff.total);
+      expect(page.waiting).toBeNull();
+      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'distanceKm', 'firstName', 'jobSeekerId', 'languages', 'shift', 'trade', 'yearsExperience']);
+      expect(page.people.find((p) => p.jobSeekerId === 'js-1')).toMatchObject({ firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], shift: 'day' });
+      expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|00001234|Home Area|photo|score|priority|JS-/);
+      expect(photos.signedUrl).not.toHaveBeenCalled();
+    });
+
+    it('leaves out the people staff closed for this vacancy, before counting and paging', async () => {
+      const { service } = setup({ seekers: [seeker('js-1'), seeker('js-2')] });
+      const page = await service.appPeopleForVacancy('v-1', { page: 1, hiddenJobSeekerIds: ['js-1'] });
+      expect(page.total).toBe(1);
+      expect(page.people.map((p) => p.jobSeekerId)).toEqual(['js-2']);
+    });
+
+    it.each([
+      [{ status: 'draft' }, 'not_confirmed'],
+      [{ status: 'awaiting_confirmation' }, 'not_confirmed'],
+      [{ status: 'pending_tl_check' }, 'not_approved'],
+      [{ status: 'filled' }, 'closed'],
+      [{ status: 'cancelled' }, 'closed'],
+      [{ business: { verificationStatus: 'pending_visit', firstHirePlan: 'starter' } }, 'not_approved'],
+      [{ business: { verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: null, firstHirePlan: 'starter' } }, 'fee_due'],
+      [{ business: { verificationStatus: 'verified', pausedAt: new Date('2027-01-01T00:00:00.000Z'), firstHirePlan: 'starter' } }, 'paused'],
+      [{ business: { verificationStatus: 'verified', suspendedAt: new Date('2027-01-01T00:00:00.000Z'), suspendedUntil: null, firstHirePlan: 'starter' } }, 'paused'],
+    ])('%j shows nobody: %s', async (extra, waiting) => {
+      const { service, prisma } = setup({ vacancies: [vacancy('v-1', extra as Record<string, unknown>)] });
+      expect(await service.appPeopleForVacancy('v-1', { page: 1 })).toEqual({ page: 1, pageSize: 2, total: 0, waiting, people: [] });
+      expect(prisma.jobSeeker.findMany).not.toHaveBeenCalled();
+    });
+
+    it('a full vacancy shows nobody', async () => {
+      const { service } = setup({ placements: [{ vacancyId: 'v-1', status: 'confirmed', paymentDueAt: null }] });
+      expect((await service.appPeopleForVacancy('v-1', { page: 1 })).waiting).toBe('full');
+    });
+  });
+});

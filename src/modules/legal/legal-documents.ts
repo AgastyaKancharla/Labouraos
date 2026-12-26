@@ -6,6 +6,7 @@ import { JOB_SEEKER_TERMS_EN } from './content/job-seeker-terms.en';
 import { BUSINESS_AGREEMENT_EN } from './content/business-agreement.en';
 import { REFERRAL_TERMS_EN } from './content/referral-terms.en';
 import {
+  applyChanges,
   BusinessPlanKey,
   JobSeekerPaymentKind,
   PaymentBox,
@@ -14,6 +15,7 @@ import {
   jobSeekerPaymentBox,
   jobSeekerTwoPartSource,
 } from './content/two-part-terms.en';
+import { BUSINESS_APP_CHANGES, JOB_SEEKER_APP_CHANGES } from './content/app-terms.en';
 import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 
 /**
@@ -106,6 +108,11 @@ export interface LegalNumbers {
   payoutDetailsCoolingHours: number;
   /** Switch terms_two_part: the first part of the two-part payment (₹99). Absent: FIRST_PAYMENT_PAISE. */
   firstPartPaise?: number;
+  /** Paid interviews in the app (the app's own wording only). Absent: the Settings defaults. */
+  appSeekerInterviews?: number;
+  appSeekerPayHours?: number;
+  appFullPlanPeople?: number;
+  appFreeRebookings?: number;
 }
 
 const NOT_YET: Record<LegalLanguage, string> = {
@@ -159,6 +166,10 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     // Switch terms_two_part only (the normal texts never use these two): ₹99 now and the rest (₹400) when the job is finalised.
     firstPart: money(numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE),
     secondPart: money(Math.max(0, numbers.activationFeePaise - (numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE))),
+    seekerInterviews: String(numbers.appSeekerInterviews ?? 3),
+    seekerPayHours: String(numbers.appSeekerPayHours ?? 24),
+    fullPlanPeople: String(numbers.appFullPlanPeople ?? 3),
+    freeRebookings: String(numbers.appFreeRebookings ?? 1),
     guaranteeDays: String(numbers.jobSeekerGuaranteeDays),
     offerReplyHours: String(numbers.offerReplyHours),
     maxHits: String(numbers.maxHits),
@@ -234,6 +245,8 @@ export interface RenderVariant {
   twoPart: boolean;
   payment?: JobSeekerPaymentKind;
   plan?: BusinessPlanKey;
+  /** Paid interviews in the app: the app's own wording (content/app-terms.en.ts). It goes before the two-part wording. */
+  app?: boolean;
 }
 
 /** The plain words of a box line: markdown bold marks removed. */
@@ -251,7 +264,9 @@ export function renderLegalDocument(
   let source = legalDocumentSource(key, language);
   const twoPart = variant?.twoPart === true;
   let boxSource: PaymentBox | null = null;
-  if (twoPart && key === 'job_seeker_terms') {
+  if (variant?.app && key === 'job_seeker_terms') source = applyChanges(source, JOB_SEEKER_APP_CHANGES);
+  else if (variant?.app && key === 'business_agreement') source = applyChanges(source, BUSINESS_APP_CHANGES);
+  else if (twoPart && key === 'job_seeker_terms') {
     source = jobSeekerTwoPartSource(source);
     if (variant?.payment) boxSource = jobSeekerPaymentBox(variant.payment);
   } else if (twoPart && key === 'business_agreement' && variant?.plan) {

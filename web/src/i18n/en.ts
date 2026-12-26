@@ -39,6 +39,7 @@ import { waQuickLabelsEn } from './waQuickLabels';
 import { callRequestsEn } from './callRequests';
 import { personPageEn } from './personPage';
 import { ceoRegroupEn } from './ceoRegroup';
+import { appSignInEn } from './appSignIn';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
@@ -879,6 +880,7 @@ export const en = {
   ...callRequestsEn,
   ...personPageEn,
   ...ceoRegroupEn,
+  ...appSignInEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,

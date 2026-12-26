@@ -52,6 +52,33 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   job_match: {
     en: { title: 'A new job that suits you', body: 'Open Laboura to see it and tap "I\'m interested".' },
   },
+  interest_from_business: {
+    en: { title: 'A business is interested in you', body: 'Open Laboura to see the job and tap "Interested".' },
+  },
+  meeting_match: {
+    en: { title: 'Both of you are interested', body: 'Open Laboura to see the next step for the interview.' },
+  },
+  meeting_waiting: {
+    en: { title: 'An interview is waiting for you', body: 'Pick a time in Laboura within {hours} hours, or the business can choose someone else.' },
+  },
+  meeting_fixed: {
+    en: { title: 'Your interview is fixed', body: 'Open Laboura for the name, the time and the place.' },
+  },
+  meeting_not_taken: {
+    en: { title: 'This person did not take the interview', body: 'Open Laboura to pick the next person. You do not pay again for this position.' },
+  },
+  shop_check_ok: {
+    en: { title: 'Your shop is confirmed', body: 'Open Laboura to fix an interview with the people who are interested.' },
+  },
+  shop_check_not_ok: {
+    en: { title: 'We could not confirm your shop', body: 'Your jobs are not shown now. Talk to us in Help in Laboura.' },
+  },
+  match_gone: {
+    en: { title: 'A job is no longer open', body: 'One job you matched with is closed. You paid nothing for it. Open Laboura to see other jobs.' },
+  },
+  meeting_needs_times: {
+    en: { title: 'Please pick new interview times', body: 'The times you picked have passed. Open Laboura to pick new ones.' },
+  },
   interview_booked: {
     en: { title: 'You have an interview offer', body: 'Reply within {hours} hours. Open Laboura for the details.' },
   },
@@ -60,6 +87,14 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   },
   interview_reminder_soon: {
     en: { title: 'Interview in 2 hours', body: 'Your interview is in about 2 hours. Open Laboura for directions.' },
+  },
+  interview_selected: {
+    // The business still has its part to do (its fee, the joining date), so no promise of the job here.
+    en: { title: 'Good news about your interview', body: 'You were selected. The Laboura team will call you with the next step.' },
+  },
+  interview_not_selected: {
+    // Never the reason. "Not selected" is never a hit (AGENTS.md section 6) and he stays in matching: the hook sends this only while he is active.
+    en: { title: 'About your interview', body: 'You were not selected this time. This is not a hit. Laboura keeps looking for other jobs for you.' },
   },
   offer_check: {
     en: { title: 'Did they offer you the job?', body: 'Tell us in Laboura: yes or no.' },
@@ -101,6 +136,12 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   },
   candidates_shared: {
     en: { title: 'New candidates for you', body: 'Laboura shared candidates for your vacancy. Open Laboura to see them.' },
+  },
+  interest_from_job_seeker: {
+    en: { title: 'Someone suitable is interested in your vacancy', body: 'Open Laboura to see them and tap "Interested".' },
+  },
+  interest_both: {
+    en: { title: 'Both of you are interested', body: 'Laboura will call you to fix the interview.' },
   },
   interview_result_due: {
     en: { title: 'Record the interview result', body: 'Please record the interview result in Laboura.' },
