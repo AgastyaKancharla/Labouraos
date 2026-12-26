@@ -1188,3 +1188,101 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000052"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Business
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [b2-setup|Set up and vacancies, Your vacancies, your shop and the agreement
+      |Set up and vacancies
+      |Your vacancies, your shop and the agreement
+     [b2-help|Talk to Laboura, Help, phone and email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-DE8Vs7neEoefrfMqqd0elcHz|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b3-people-live-body
+      |Laboura
+      |Business
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-DE8Vs7neEoefrfMqqd0elcHz|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^b3-person- "Ravi, 30, Cook · 3 years of work, Speaks Kannada, "
+  -- b4-candidate-live-body-content
+     [|Back
+      |Laboura
+      |For your vacancy
+      |Ravi, 30
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Kannada, Hindi
+      |Distance
+      |Less than 1 km away
+      |Shift
+      |Day shift
+      b4-no-number|Interested is free. Phone numbers are not shown. When you both say yes, you pick the interview time and pay fo
+     [b4-interested|I'm interested
+      |I'm interested
