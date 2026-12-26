@@ -69,3 +69,14 @@ Real jobs nearby.
       |Language: English · change
   tap s1-help "Need help? Call 08048318000 Need help? Call 080483"
   * outside / help-call "help-call": opened com.google.android.dialer/com.android.dialer.main.impl.MainActivity
+  tap s1-video "How Laboura works · 30 sec, In English How Laboura"
+  -- film-stage
+      |Laboura
+      |How Laboura works
+     [film-close|Close
+     [film-stage|Pause
+      film-title|Free to join
+      film-line|Joining is free. Looking at jobs or people near you is free too.
+     [film-back|Back
+     [film-pause|Pause
+     [film-next|Next
