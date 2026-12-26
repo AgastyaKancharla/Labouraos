@@ -93,6 +93,7 @@ describe('Vacancy work card: results, tries, removal, undo, distance', () => {
     jwt = app.get(JwtService);
     await staff('mgr', 'manager');
     await staff('tl', 'team_lead', people.mgr.id);
+    await staff('tl2', 'team_lead', people.mgr.id);
     await staff('agentA', 'call_agent', people.tl.id);
     await staff('agentB', 'call_agent', people.tl.id);
     await staff('field', 'field_agent', people.tl.id);
@@ -202,6 +203,8 @@ describe('Vacancy work card: results, tries, removal, undo, distance', () => {
   it('Undo: the same agent the same day; another agent no; a Team Lead any time; the list gets him back', async () => {
     const live = await prisma.vacancyMatchMark.findFirstOrThrow({ where: { vacancyId: ids.V1, jobSeekerId: ids.centre, kind: 'not_for_job', liftedAt: null } });
     await api().post(`/vacancy-marks/${live.id}/undo`).set('Authorization', bearer('agentB')).send({}).expect(403);
+    // vacancy mark undo: a Team Lead of another team is 404, another agent is 403
+    await api().post(`/vacancy-marks/${live.id}/undo`).set('Authorization', bearer('tl2')).send({}).expect(404);
     // Yesterday's mark: even its own agent cannot undo it; a Team Lead can.
     await prisma.vacancyMatchMark.update({ where: { id: live.id }, data: { createdAt: new Date(Date.now() - 2 * 86_400_000) } });
     await api().post(`/vacancy-marks/${live.id}/undo`).set('Authorization', bearer('agentA')).send({}).expect(403);
@@ -265,7 +268,6 @@ describe('Vacancy work card: results, tries, removal, undo, distance', () => {
     for (const who of ['finance', 'hr']) await mark(who, { vacancyId: ids.V1, jobSeekerId: ids.real, result: 'interested' }).expect(403);
     for (const who of ['field', 'tl', 'mgr', 'ceo']) await mark(who, { vacancyId: ids.V1, jobSeekerId: ids.real, result: 'interested' }).expect(201);
     // A Team Lead of another team cannot touch this vacancy.
-    await staff('tl2', 'team_lead', people.mgr.id);
     await mark('tl2', { vacancyId: ids.V1, jobSeekerId: ids.real, result: 'interested' }).expect(404);
     await mark('agentA', { vacancyId: 'VC-NOPE', jobSeekerId: ids.real, result: 'interested' }).expect(404);
   });

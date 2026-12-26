@@ -36,6 +36,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/matches/matches-booking.e2e.spec.ts',
     proof: "// book options: another team's vacancy or job seeker is 404 for a Team Lead",
   },
+  // ---------------------------------------------------------------- Vacancy work card results (26 Dec 2026)
+  'VacancyMarksController.undo': {
+    reason: "VacancyMarksService.undo reads the mark, then looks its vacancy and job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree) so another team's record is 404, and mayUndo allows only the agent who made it on the same India day, or a Team Lead, Manager or CEO: anyone else is 403.",
+    test: 'modules/vacancy-marks/vacancy-marks.e2e.spec.ts',
+    proof: '// vacancy mark undo: a Team Lead of another team is 404, another agent is 403',
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
