@@ -1515,3 +1515,10 @@ Real jobs nearby.
   * b8-setup-body-content / 2 years "2 years 2 years": changed the page
   * b8-setup-body-content / 3 years "3 years 3 years": changed the page
   * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b5-hiring-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-staff "People you hired through Laboura, Once someone joins, they s": went to b6-staff-body
+  * b6-staff-body / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / b5-vac-938843e0-bce4-4093-82d0-3d6d201f3e49 "Cook, Not open yet, VC-00007 · ₹15,000 to ₹18,000 a month · ": went to q6-details
+  * q6-details / q6-draft-go "Open my vacancy Open my vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / b8-sign "Take my photos and sign Take my photos and sign": went to agree
