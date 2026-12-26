@@ -1487,3 +1487,84 @@ Real jobs nearby.
      [j1-next|Continue
       |Continue
   tap March "March March"
+  keyboard top 1633, box j1-dob-year at [772, 859, 987, 919]
+  type j1-dob-year "1996"
+  tap j1-next "Continue Continue"
+  keyboard top 1517, box j1-work-search at [167, 729, 988, 789]
+  type j1-work-search "Cook"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 of 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef, also called: sous chef kitchen supervisor master cook
+      |Head chef
+      |also called: sous chef kitchen supervisor master cook
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-pictures|Show the pictures
+      |Show the pictures
+     [j1-next|Continue
+      |Continue
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 of 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Type your area or PIN code
+     [j1-area-Banashankari|Banashankari, 560070
+      |Banashankari
+      |560070
+     [j1-area-Banaswadi|Banaswadi, 560043
+      |Banaswadi
+      |560043
+     [j1-area-Basavanagudi|Basavanagudi, 560004
+      |Basavanagudi
+      |560004
+     [j1-area-Bellandur|Bellandur, 560103
+      |Bellandur
+      |560103
+     [j1-area-Bommanahalli|Bommanahalli, 560068
+      |Bommanahalli
+      |560068
+     [j1-area-BTM Layout 2nd Stage|BTM Layout 2nd Stage, 560076
+      |BTM Layout 2nd Stage
+      |560076
+     [j1-area-Domlur|Domlur, 560071
+      |Domlur
+      |560071
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  keyboard top 1517, box j1-area-search at [167, 813, 988, 873]
+  type j1-area-search "Jayanagar"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 of 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Jayanagar
+     [j1-area-Jayanagar|Jayanagar, 560041
+      |Jayanagar
+      |560041
+     [j1-area-Vijayanagar|Vijayanagar, 560040
+      |Vijayanagar
+      |560040
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  tap Jayanagar "Jayanagar"
