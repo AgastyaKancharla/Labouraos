@@ -388,14 +388,23 @@ interface ScreenProps {
 export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
-  const title = isValidElement<{ title?: unknown }>(header) && typeof header.props.title === 'string' ? header.props.title : '';
+  const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
+  const title = typeof props?.title === 'string' ? props.title : '';
+  // A header with more in it (the ID card on Home) moves away with the page: on a small phone it would fill half the screen.
+  const moves = Boolean(props?.children);
   const keyboard = useKeyboardRoom();
   const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
-      <Tight.Provider value={tight}>{header}</Tight.Provider>
-      <FitScroll page={`${title}|${page}`} style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
+      {moves ? null : <Tight.Provider value={tight}>{header}</Tight.Provider>}
+      <FitScroll
+        top={moves ? header : undefined}
+        page={`${title}|${page}`}
+        style={{ flex: 1 }}
+        contentStyle={[styles.body, { paddingBottom: pad }]}
+        testID={testID ? `${testID}-body` : undefined}
+      >
         {children}
       </FitScroll>
       {footer && !tight ? <View style={[styles.cta, { paddingBottom: keyboard === 'open' ? 8 : 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}

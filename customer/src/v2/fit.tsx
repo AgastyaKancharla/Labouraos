@@ -48,6 +48,8 @@ interface FitScrollProps {
   contentStyle?: StyleProp<ViewStyle>;
   /** The content is at least as tall as the phone, so a `flex: 1` spacer inside it pushes the last buttons down. */
   grow?: boolean;
+  /** A tall page top (the home's ID card) that moves away with the page, so it never eats a small phone's room. */
+  top?: ReactNode;
   testID?: string;
   children?: ReactNode;
 }
@@ -56,7 +58,7 @@ interface FitScrollProps {
  * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
-export function FitScroll({ page = '', style, contentStyle, grow, testID, children }: FitScrollProps) {
+export function FitScroll({ page = '', style, contentStyle, grow, top, testID, children }: FitScrollProps) {
   const scroller = useRef<Scroller>(null);
   const toTop = useCallback(() => scroll.up(scroller.current), []);
   const shown = useRef(page);
@@ -90,6 +92,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
   }, []);
   const [view, setView] = useState({ w: 0, h: 0 });
   const [content, setContent] = useState(0);
+  const [above, setAbove] = useState(0);
 
   const onView = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -104,10 +107,17 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
     setContent((c) => (c === height ? c : height));
   }, []);
 
-  const scale = fitScale(content, view.h);
+  const onTop = useCallback((e: LayoutChangeEvent) => {
+    const height = Math.round(e.nativeEvent.layout.height);
+    setAbove((h) => (h === height ? h : height));
+  }, []);
+
+  const room = top ? view.h - above : view.h;
+  const scale = fitScale(content, room);
   const shrunk = scale < 1;
   return (
     <ScrollView ref={scroller} style={style} onLayout={onView} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" testID={testID}>
+      {top ? <View collapsable={false} onLayout={onTop}>{top}</View> : null}
       {/*
         `collapsable={false}` on both: Android leaves a View without a look of its own out of the real screen. These two get
         their look only while the page is shrunk, so a page that starts or stops shrinking (an error line comes or goes under
@@ -120,7 +130,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, testID, childr
           testID={testID ? `${testID}-content` : undefined}
           style={[
             contentStyle,
-            grow && view.h > 0 ? { minHeight: view.h } : null,
+            grow && room > 0 ? { minHeight: room } : null,
             shrunk ? { transform: [{ scale }], transformOrigin: ['50%', '0%', 0] } : null,
           ]}
         >
