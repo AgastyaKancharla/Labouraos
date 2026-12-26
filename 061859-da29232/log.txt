@@ -1202,3 +1202,101 @@ OK business signs up
   words on bz-home: fine
   words on bz-home: fine
   tap People "People People"
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancies
+      |No people to look through yet
+      |People who suit your vacancies will show here. Your interviews are under Hiring.
+     [b3-soon-hiring|Hiring, Your vacancies, the people shown and interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b3-soon-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  words on bz-people: fine
+  tap Hiring "Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |0
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Active · 1
+      |Active · 1
+     [|Interviews · 0
+      |Interviews · 0
+     [|Done · 0
+      |Done · 0
+     [b5-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5|Cook, Not open yet, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 0 of 1 filled, No one shown
+      |Cook
+      |Not open yet
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |0 of 1 filled
+      |No one shown yet
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  words on bz-hiring: fine
+  tap Account "Account Account"
+  -- b7-account-body-content
+      |Laboura
+      |Account
+      b7-account-name|Green Leaf Cafe
+      |Restaurant · Jayanagar
+      b7-account-code|ID BZ-00004
+      b7-account-mobile|Mobile +91 ••••••0071
+      |Vacancies
+      |+ Add
+     [|Active · 1
+      |Active · 1
+     [|Filled · 0
+      |Filled · 0
+     [|Closed · 0
+      |Closed · 0
+     [b7-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5|Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0 of 1 filled · No one shown yet
+      |Cook · 1 person
+      |Not open yet
+      |₹15,000 to ₹18,000 a month
+      |0 of 1 filled · No one shown yet
+     [b7-hiring|See all in Hiring, Your vacancies, the people shown and interviews
+      |See all in Hiring
+      |Your vacancies, the people shown and interviews
+      |Payments and invoices
+     [b7-account-payments|My payments, What you paid, and your receipts
+      |My payments
+      |What you paid, and your receipts
+      |Business details
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  words on bz-account: fine
+  words on bz-account: fine
+  words on bz-account: fine
+  words on bz-account: fine
+OK business pages
+
+### every button, business
