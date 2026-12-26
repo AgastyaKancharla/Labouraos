@@ -498,3 +498,11 @@ OK partner sign-up
   * r2-home-body-content / r2-refer "Refer someone now Refer someone now": went to r3-refer-body-content
   * r3-refer-body-content / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
   * r3-refer-body-content / r3-copy "Copy link Copy link": changed the page
+  * r3-refer-body-content / You can send a person's number after your four partner checks are done. Do your terms, photo and ID check under Before you can be paid. Your payout details are under Payouts. Tap here to open Help. "You can send a person's number after your four partner check": went to x2-help-live-body-content
+  * r3-refer-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * r2-home-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
+  * r4-payouts-body-content / Payouts "Payouts Payouts": NOTHING CHANGED
+  * r4-payouts-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
+  * r4-payouts-body-content / r4-refer "Refer someone Refer someone": went to r3-refer-body-content
