@@ -805,3 +805,107 @@ OK partner deletes the account
 ### partner takes it back
   tap s1-lang-English "English English English"
   tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000041"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Suma · tap your card to change details
+     [|Suma Devi. PARTNER ID
+      |Laboura
+      |Laboura
+      |PARTNER ID
+      |Not verified yet
+      |Suma Devi
+      |Other
+      |Jayanagar · 560041
+      |Add photo
+      |RF-00002
+      |₹200 per joining
+      |0 referred
+      |1 of 4 checks
+      |Edit ›
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+     [|Before you can be paid: 1 of 4 checks done ›
+      r2-ready|Before you can be paid: 1 of 4 checks done ›
+      |Earned so far
+      |₹0
+      |Waiting for you
+      |₹0
+     [r2-refer|Refer someone now
+      |Refer someone now
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Suma · tap your card to change details
+     [|Suma Devi. PARTNER ID
+      |Laboura
+      |Laboura
+      |PARTNER ID
+      |Not verified yet
+      |Suma Devi
+      |Other
+      |Jayanagar · 560041
+      |Add photo
+      |RF-00002
+      |₹200 per joining
+      |0 referred
+      |1 of 4 checks
+      |Edit ›
+      |You asked us to delete your account
+      |Laboura's team does this by hand. Until then you cannot start anything new here.
+     [deletion-asked-open|Changed your mind?
+      |Changed your mind?
+     [|Before you can be paid: 1 of 4 checks done ›
+      r2-ready|Before you can be paid: 1 of 4 checks done ›
+      |Earned so far
+      |₹0
+      |Waiting for you
+      |₹0
+     [r2-refer|Refer someone now
+      |Refer someone now
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap Me "Me Me"
