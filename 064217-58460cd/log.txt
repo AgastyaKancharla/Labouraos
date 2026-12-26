@@ -472,3 +472,107 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000042"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00012
+      |Kannada, Hindi
+      |Change ›
+      |What's happening
+      |in 23 hours
+      |Confirm your interview
+      |Cook · Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+     [j2-match-go|See the next step
+      |See the next step
+      |Latest
+      |All
+     [j2-latest|An interview is waiting for you, 12:06 PM, Pick a time in Laboura within 24 hours, or the business can choose 
+      |An interview is waiting for you
+      |12:06 PM
+      |Pick a time in Laboura within 24 hours, or the business can choose someone else.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 1
+      |New · 1
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |Finish in 23 hours
+      |Almost there
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-chosen|You picked Sun 27 Dec, 12:30 PM.
+      |ID check done
+      |Confirm your interview
+      |You pay ₹499 once, GST included. It covers up to 3 interviews.
+     [match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-pay|Confirm your interview
+      |Confirm your interview
+     [match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Confirm your interview
+      |Pay once · ₹499, GST included
+      |For Ravi · JS-00012
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |What the fee pays for
+      |1
+      |Your interview is fixed
+      |You see the business, the time, the address and the way there.
+      |2
+      |Up to 3 interviews
+      |You pay once. The next ones are in the same fee.
+      |3
+      |Help from our team
+      |You can call Laboura about your interview from the app.
+      p1-promise|Our promise. If you go to your interviews and no business selects you in 30 days, your ₹499 comes back.
+      |Good to know before you pay
+      |ID check
+      |It comes first, so you never pay before it is done.
+      |Done
