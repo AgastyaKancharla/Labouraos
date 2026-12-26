@@ -1851,6 +1851,37 @@ model ContactBlock {
   @@index([subjectType, subjectId])
 }
 
+/// The result of a call or chat about ONE job seeker for ONE vacancy (owner, 26 Dec 2026, the vacancy work card). Additive, no
+/// relations (like ContactBlock): `interested` | `no_answer` | `call_back` | `not_for_job` | `not_looking`. "Never call me" and
+/// "wrong number" are NOT marks: they use the existing ContactBlock. No phone number is stored here.
+model VacancyMatchMark {
+  id              String    @id @default(uuid())
+  vacancyId       String
+  jobSeekerId     String
+  kind            String
+  /// not_for_job: too_far, pay_too_low, shift, kind_of_work, other. not_looking: got_job, left_city, later.
+  reason          String?
+  /// A short note typed by the agent ("other" needs one). Never a phone number.
+  note            String?
+  /// not_looking: hidden from every vacancy list until this day (IST date). call_back: the day to call back.
+  untilDate       DateTime? @db.Date
+  /// call_back: the exact time the agent set.
+  callBackAt      DateTime?
+  staffId         String
+  callRecordId    String?
+  /// "vacancyId|jobSeekerId|kind" while live, null once lifted: one live mark per vacancy, person and kind. Always null for
+  /// `no_answer`, where every try is its own row (the tries are counted).
+  liveKey         String?   @unique
+  createdAt       DateTime  @default(now())
+  liftedAt        DateTime?
+  liftedByStaffId String?
+  liftedReason    String?
+
+  @@index([vacancyId, jobSeekerId])
+  @@index([jobSeekerId, kind, liftedAt])
+  @@index([vacancyId, kind, liftedAt])
+}
+
 model StaffDevice {
   id                String             @id @default(uuid())
   staffId           String

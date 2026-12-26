@@ -13,6 +13,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
+import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
   loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
@@ -270,6 +271,15 @@ export class MatchingService {
    * Owner, 22 Dec 2026: a person who has not paid is not matched. Only `active` people (who have paid) are in the pool.
    * The consent-only rule stays in RegistrationStepsPolicy for the Rs 99 registration step that comes next.
    */
+  /**
+   * Owner, 26 Dec 2026: who is left off a vacancy's list: a person taken off THAT vacancy ("not for this job", a live mark on
+   * the vacancy work card) or "not looking now" until a date (every vacancy). Read once per call; the answer is a pair test.
+   */
+  private async offListFor(vacancyIds: string[], now: Date): Promise<(vacancyId: string, jobSeekerId: string) => boolean> {
+    const [removed, hidden] = await Promise.all([loadRemovedPeople(this.prisma, { vacancyIds }), loadHiddenSeekerIds(this.prisma, now)]);
+    return (vacancyId, jobSeekerId) => hidden.has(jobSeekerId) || removed.get(vacancyId)?.has(jobSeekerId) === true;
+  }
+
   private async consentOnlyIds(): Promise<string[]> {
     return [];
   }
@@ -339,7 +349,9 @@ export class MatchingService {
     }
     const consentOnly = new Set(await this.consentOnlyIds());
     const poolWhere = await this.matchablePoolWhere(teamWhere);
-    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id)));
+    // Owner, 26 Dec 2026: a person taken off THIS vacancy ("not for this job") or "not looking now" is not shown for it.
+    const offList = await this.offListFor([vacancy.id], now);
+    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => (seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id))) && !offList(vacancy.id, seeker.id));
     const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
@@ -423,6 +435,7 @@ export class MatchingService {
     const pool = await this.loadCandidatePool(seekerWhere ?? (await this.matchablePoolWhere()));
     const full = await this.fullVacancyIds(vacancies);
     const trades = await loadTradeResolver(this.prisma);
+    const offList = await this.offListFor(vacancies.map((x) => x.id), now);
     for (const vacancy of vacancies) {
       if (
         full.has(vacancy.id) ||
@@ -435,7 +448,7 @@ export class MatchingService {
         continue;
       }
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now);
-      result.set(vacancy.id, matches.map((match) => match.jobSeekerId));
+      result.set(vacancy.id, matches.map((match) => match.jobSeekerId).filter((id) => !offList(vacancy.id, id)));
     }
     return result;
   }
@@ -565,8 +578,10 @@ export class MatchingService {
     const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number; origin: TravelOrigin | null }> = [];
     const seekerOrigins = originsOf(seeker);
     const full = await this.fullVacancyIds(vacancies);
+    // Owner, 26 Dec 2026: a vacancy he was taken off ("not for this job") is not listed for him.
+    const offList = await this.offListFor(vacancies.map((x) => x.id), now);
     for (const row of vacancies) {
-      if (full.has(row.id)) continue;
+      if (full.has(row.id) || offList(row.id, seeker.id)) continue;
       const vacancy = row as unknown as VacancyForMatching;
       if (!seekerTrades.includes(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
@@ -722,7 +737,8 @@ export class MatchingService {
     }
     matches.sort(compareMatches);
     const hidden = new Set(options.hiddenJobSeekerIds ?? []);
-    const shown = matches.filter((match) => !hidden.has(match.jobSeekerId));
+    const offList = await this.offListFor([vacancy.id], now);
+    const shown = matches.filter((match) => !hidden.has(match.jobSeekerId) && !offList(vacancy.id, match.jobSeekerId));
     const offset = (options.page - 1) * pageSize;
     return {
       page: options.page,
