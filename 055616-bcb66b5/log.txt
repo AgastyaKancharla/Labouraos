@@ -1309,3 +1309,46 @@ Real jobs nearby.
       |Account
   tap shop-photo-take "Take photo Take photo"
   tap shop-photo-use "Use this photo Use this photo"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Sign the business agreement first. Then you can fix interviews.
+     [match-OA9wB1k5eBC5yiW3g4OPkNZ2-sign|Read and sign the agreement
+      |Read and sign the agreement
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Sign the business agreement first. Then you can fix interviews.
+     [match-OA9wB1k5eBC5yiW3g4OPkNZ2-sign|Read and sign the agreement
+      |Read and sign the agreement
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business shop
+
+### business agreement
