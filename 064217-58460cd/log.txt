@@ -41,3 +41,49 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  keyboard top 1633, box s2-phone at [186, 839, 987, 899]
+  type s2-phone "9000000042"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00012
+      |Kannada, Hindi
+      |Change ›
+      |What's happening
+      |in 23 hours
+      |Confirm your interview
+      |Cook · Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+     [j2-match-go|See the next step
+      |See the next step
+      |Latest
+      |All
+     [j2-latest|An interview is waiting for you, 12:06 PM, Pick a time in Laboura within 24 hours, or the business can choose 
+      |An interview is waiting for you
+      |12:06 PM
+      |Pick a time in Laboura within 24 hours, or the business can choose someone else.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap j2-match-go "See the next step See the next step"
+  tap ^match-.*-id$ "Do my ID check Do my ID check"
