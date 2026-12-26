@@ -162,7 +162,7 @@ export class WhatsAppInboxService {
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
     // 22 Dec 2026: "All WhatsApp chats to"; optional only for specs built by hand.
     @Optional() private readonly switches?: RuntimeSwitchService,
-    // 28 Dec 2026 (money build 1): a 12-digit UPI number typed in the chat while a payment waits is saved as a payment proof (a hint).
+    // 27 Dec 2026 (money build 1): a 12-digit UPI number typed in the chat while a payment waits is saved as a payment proof (a hint).
     @Optional() private readonly paymentProofs?: PaymentProofService,
   ) {}
 

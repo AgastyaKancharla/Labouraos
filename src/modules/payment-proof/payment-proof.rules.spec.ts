@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { parseProofInput, utrsInChatText } from './payment-proof.rules';
 
-describe('payment proof rules (owner, 28 Dec 2026)', () => {
+describe('payment proof rules (owner, 27 Dec 2026)', () => {
   const now = new Date('2026-12-28T10:00:00.000Z');
 
   describe('parseProofInput: what the agent form may hold', () => {

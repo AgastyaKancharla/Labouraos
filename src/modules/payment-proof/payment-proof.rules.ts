@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 /**
- * Payment proof (owner, 28 Dec 2026, money build 1). The pure rules: what a typed proof may hold, and which
+ * Payment proof (owner, 27 Dec 2026, money build 1). The pure rules: what a typed proof may hold, and which
  * 12-digit numbers in a WhatsApp message may be taken as a UPI transaction number. No database here.
  */
 

@@ -9,7 +9,7 @@ const row = (extra: Record<string, unknown> = {}) => ({
   source: 'agent_form', capturedAt: '2026-12-28T05:00:00.000Z', ...extra,
 });
 
-describe('Payment proof on a person page (owner, 28 Dec 2026, money build 1)', () => {
+describe('Payment proof on a person page (owner, 27 Dec 2026, money build 1)', () => {
   it('saves the 12 digits, the name, the amount and the time as a note, and says in words that it does not mark anyone paid', async () => {
     const user = userEvent.setup();
     signInAs('call_agent');

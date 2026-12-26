@@ -46,7 +46,7 @@ const MESSAGES = {
 } as const;
 
 /**
- * Payment proof (owner, 28 Dec 2026, money build 1). What a customer or an agent says about a payment: the 12-digit UPI number,
+ * Payment proof (owner, 27 Dec 2026, money build 1). What a customer or an agent says about a payment: the 12-digit UPI number,
  * the name shown on the payer's app, the amount and the time. It is ONLY a hint. The AU bank line carries just the 12-digit UTR,
  * so this number is the one thing that says whose a bank credit is; but a screenshot or a typed number never marks anyone paid.
  * A payment counts only when a real bank credit with the same UTR and the same amount is linked to it (PaymentService.

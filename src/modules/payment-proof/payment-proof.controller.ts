@@ -10,7 +10,7 @@ import { PaymentProofService } from './payment-proof.service';
 type Authed = Request & { user: JwtPayload };
 
 /**
- * Who may write down what a customer says about a payment (owner, 28 Dec 2026): call agents, Team Leads, the CEO and Finance.
+ * Who may write down what a customer says about a payment (owner, 27 Dec 2026): call agents, Team Leads, the CEO and Finance.
  * A Manager sees no money at all, and a field agent does not take payments. It is only a hint: none of these routes marks anyone
  * paid. The person is checked by RbacGuard through the :id in the path (a Team Lead: his own team's job seekers and businesses).
  * Finance reads job seekers and businesses everywhere, so the read permission is the one asked for here (like the extra numbers).

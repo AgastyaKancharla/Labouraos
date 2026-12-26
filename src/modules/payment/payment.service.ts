@@ -860,7 +860,7 @@ export class PaymentService {
   ): Promise<BankFeedWebhookResult> {
     const credit = { id: creditId };
     const { bankUtr, amountPaise, receivedAt, remark } = event;
-    // 28 Dec 2026 (money build 1): the bank line carries only a 12-digit UTR, never a payer or a note, so the first thing tried
+    // 27 Dec 2026 (money build 1): the bank line carries only a 12-digit UTR, never a payer or a note, so the first thing tried
     // is a UTR the customer or an agent already gave (a payment proof) with the same amount. Linked only by a real bank credit.
     // When someone claimed this UTR but it could not be linked (two people, another amount...), Finance has the flag: nothing else is tried.
     const byUtr = await this.autoLinkCreditByUtr(credit.id);
@@ -885,7 +885,7 @@ export class PaymentService {
     // The full reference (code and its random suffix) first, as before.
     let found = candidatePayments.find((p) => p.upiReference && note.includes(p.upiReference.toUpperCase()));
     if (!found) {
-      // 28 Dec 2026: the company's merchant UPI link carries only the payment code (PAY-00036) as its note, never the full
+      // 27 Dec 2026: the company's merchant UPI link carries only the payment code (PAY-00036) as its note, never the full
       // reference, so the code as a whole word counts too (PAY-0003 inside PAY-00036 does not). The Finance match list already did.
       const codes = [...new Set(note.match(/[A-Z]{2,}-\d+/g) ?? [])];
       if (codes.length) {
@@ -1049,7 +1049,7 @@ export class PaymentService {
   }
 
   /**
-   * 28 Dec 2026 (owner, money build 1): links an unmatched bank credit by the 12-digit UTR a customer or an agent gave
+   * 27 Dec 2026 (owner, money build 1): links an unmatched bank credit by the 12-digit UTR a customer or an agent gave
    * (a PaymentProof, or the old Payment.payerUtrHint), when the amount is the same. The proof alone never changes a payment:
    * the bank credit is the proof, the typed number only says whose it is. Works in both orders (the credit comes after the
    * number is typed: matchNewCredit; the number is typed after the credit is in the books: PaymentProofService).
@@ -1324,7 +1324,7 @@ export class PaymentService {
     tds?: { tdsDeductedPaise?: number; tdsNote?: string },
     now = new Date(),
     /**
-     * 28 Dec 2026 (money build 1): set only by the automatic link by UTR (autoLinkCreditByUtr): the same confirmation as
+     * 27 Dec 2026 (money build 1): set only by the automatic link by UTR (autoLinkCreditByUtr): the same confirmation as
      * Finance's, recorded as confirmedBy 'utr_hint' with no staff member as the confirmer (nobody pressed a button).
      */
     auto?: { confirmedBy: 'utr_hint' },

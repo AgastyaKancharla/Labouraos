@@ -9,7 +9,7 @@ import { payPageTokenFor, payPageTokenHash } from '../payment/pay-page-token';
 import { WhatsAppInboxService } from '../whatsapp-inbox/whatsapp-inbox.service';
 
 /**
- * Payment proof and the automatic link by UTR (owner, 28 Dec 2026, money build 1), against a real database.
+ * Payment proof and the automatic link by UTR (owner, 27 Dec 2026, money build 1), against a real database.
  *
  * The AU bank line carries only a 12-digit UTR, never a payer or a note. So what a customer or an agent says about a payment
  * (the UTR) is saved as a HINT, and the software links a bank credit to a payment by itself only when the UTR and the amount are

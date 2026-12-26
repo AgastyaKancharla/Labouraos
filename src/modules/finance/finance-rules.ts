@@ -170,7 +170,7 @@ export function moneyInStatus(input: {
   if (input.creditStatus === 'matched') {
     if (input.matchedType === 'duplicate_refund') return 'duplicate';
     if (input.hasTds) return 'tds_recorded';
-    // A bank feed, or a UTR the customer gave that equals the bank line (28 Dec 2026): matched by itself.
+    // A bank feed, or a UTR the customer gave that equals the bank line (27 Dec 2026): matched by itself.
     return input.confirmedBy === 'bank_feed' || input.confirmedBy === 'utr_hint' ? 'matched_auto' : 'matched_finance';
   }
   if (input.flagReason === 'short_possible_tds') return 'less';

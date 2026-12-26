@@ -158,7 +158,7 @@ describe('Laboura app: paying by UPI, matched by Finance (API and database)', ()
     expect((await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200)).body.payment.state).toBe('confirming');
 
     // Typing the number never pays (still waiting for the bank). Finance types the bank line: the same UTR and the same amount link it
-    // by itself (owner, 28 Dec 2026), so no one presses Match. The bank line is the proof, not the number he typed.
+    // by itself (owner, 27 Dec 2026), so no one presses Match. The bank line is the proof, not the number he typed.
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: rows[0].id } })).status).toBe('pending');
     const credit = await app.get(PaymentService).recordManualBankCredit({ bankUtr: utr, amountPaise: 49900, receivedAt: new Date().toISOString() }, staff.finance);
     expect(credit.match).toMatchObject({ status: 'succeeded', paymentId: rows[0].id });

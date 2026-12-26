@@ -87,7 +87,7 @@ export class UpiCollectionService {
     @Optional() private readonly pricing?: PricingService,
     @Optional() @Inject(BANK_COLLECTION_PROVIDER) private readonly bank?: BankCollectionProvider,
     @Optional() private readonly audit?: AuditService,
-    // 28 Dec 2026: a UTR typed on the pay page also becomes a payment proof (and is linked at once when the bank line is in).
+    // 27 Dec 2026: a UTR typed on the pay page also becomes a payment proof (and is linked at once when the bank line is in).
     @Optional() private readonly proofs?: PaymentProofService,
   ) {}
 

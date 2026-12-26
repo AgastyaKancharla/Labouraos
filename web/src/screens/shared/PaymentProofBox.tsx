@@ -10,7 +10,7 @@ import { formatDateTimeIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
 
 /**
- * "Payment proof" on a job seeker's or a business's page (owner, 28 Dec 2026, money build 1).
+ * "Payment proof" on a job seeker's or a business's page (owner, 27 Dec 2026, money build 1).
  *
  * The bank line carries only the 12-digit UPI number, so when a customer says "I paid" (or sends a screenshot) the agent writes
  * down what the screenshot shows: the name on the payer's app, the 12 digits (or only the last 4), the amount and the time.
