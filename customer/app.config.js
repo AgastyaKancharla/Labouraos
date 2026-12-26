@@ -85,6 +85,8 @@ module.exports = () => ({
   },
   android: {
     package: ANDROID_PACKAGE,
+    // Android must not copy the app's data to Google Drive or a new phone: the sign-in stays on this phone.
+    allowBackup: false,
     // versionCode is counted by EAS for store builds (eas.json: appVersionSource remote, autoIncrement).
     ...(GOOGLE_SERVICES_FILE ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     adaptiveIcon: {
