@@ -257,13 +257,14 @@ describe('Flood board v0 (21 Dec 2026): GET /inbox/board and the oldest-first Wa
     expect([...sorted].sort()).toEqual(sorted);
   });
 
-  it('the missed-call list puts the longest-waiting number first, with or without a date filter', async () => {
+  it('the missed-call list puts the newest call first, with or without a date filter (owner, 24 Dec 2026)', async () => {
+    const newestFirst = (xs: string[]) => [...xs].sort().reverse();
     const plain = await api().get('/telephony/missed-calls').set('Authorization', bearer(tl)).expect(200);
-    const firsts = plain.body.rows.map((r: { firstCalledAt: string }) => r.firstCalledAt);
-    expect([...firsts].sort()).toEqual(firsts);
+    const lasts = plain.body.rows.map((r: { lastCalledAt: string }) => r.lastCalledAt);
+    expect(newestFirst(lasts)).toEqual(lasts);
     const day = '2027-04-21';
     const filtered = await api().get(`/telephony/missed-calls?status=waiting&from=${day}&to=${day}`).set('Authorization', bearer(tl)).expect(200);
-    const f = filtered.body.rows.map((r: { firstCalledAt: string }) => r.firstCalledAt);
-    expect([...f].sort()).toEqual(f);
+    const f = filtered.body.rows.map((r: { lastCalledAt: string }) => r.lastCalledAt);
+    expect(newestFirst(f)).toEqual(f);
   });
 });
