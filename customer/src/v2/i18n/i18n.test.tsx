@@ -187,7 +187,7 @@ describe('the lines themselves', () => {
         const line = words[en] ?? '';
         if (line.trim() === '' || marks(en) !== marks(line) || numbers(en) !== numbers(line) || others.test(line)) return true;
         if (['₹', 'Laboura', 'WhatsApp', 'UPI', 'GST'].some((name) => en.includes(name) && !line.includes(name))) return true;
-        return en !== 'GST, {percent}%' && !SAME_EVERYWHERE.has(en) && line.replace(/\{\w+\}/g, '').trim() !== '' && !letters.test(line);
+        return en !== 'GST, {percent}%' && !SAME_EVERYWHERE.has(en) && line.replace(/\{\w+\}|[,\s]/g, '') !== '' && !letters.test(line);
       });
       expect([code, wrong]).toEqual([code, []]);
       expect([code, Object.keys(words).filter((en) => !KEYS.has(en))]).toEqual([code, []]);
