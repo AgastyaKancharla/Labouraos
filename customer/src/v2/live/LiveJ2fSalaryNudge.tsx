@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
-import type { DetailsLockReason, FormOptions, ProfileDetails, ProfileKind } from '@/api/types';
+import type { DetailsLockReason, FormOptions, ProfileDetails, ProfileKind, Trade } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { formatClock, todayKeyIst } from '@/components/form';
 import { placeOfArea, readPin } from '@/device/location';
@@ -53,6 +53,7 @@ import { kindOf } from './LiveJ9Verify';
 
 // ------------------------------------------------------------------ plain words
 
+import { findWork } from './workSearch';
 const LABEL: Record<string, string> = {
   name: 'Full name',
   dateOfBirth: 'Date of birth',
@@ -322,13 +323,14 @@ function TimeSelect({ label, value, from, to, onChange }: { label: string; value
 const WORKS_SHOWN = 20;
 
 /** Up to three kinds of work, each with its years: from the server's list, or typed in the person's own words. */
-function TradesField({ rows, listed, onChange }: { rows: TradeRow[]; listed: readonly string[]; onChange: (rows: TradeRow[]) => void }) {
+function TradesField({ rows, works, onChange }: { rows: TradeRow[]; works: readonly Trade[]; onChange: (rows: TradeRow[]) => void }) {
   const [q, setQ] = useState('');
   const own = q.trim().replace(/\s+/g, ' ');
   const low = own.toLowerCase();
   const full = rows.length >= MAX_TRADES;
   const has = (name: string) => rows.some((row) => tradeLabel(row).toLowerCase() === name.toLowerCase());
-  const hits = listed.filter((name) => (name.toLowerCase().includes(low) || t2(name).includes(low)) && !has(name));
+  const listed = works.map((tr) => tr.name);
+  const hits = findWork(works, own).map((h) => h.trade.name).filter((name) => !has(name));
   const canAddOwn = own.length > 1 && !has(own) && !listed.some((name) => name.toLowerCase() === low || t2(name) === low);
   const add = (next: TradeRow[]) => {
     onChange(next);
@@ -645,7 +647,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
         return <Choices label={label} choices={choices} values={[now]} onPick={(next) => set(f.key, f.choices === 'travel' ? Number(next) : next)} />;
       }
       case 'trades':
-        return <TradesField rows={rowsOf(draft)} listed={lists.trades.map((tr) => tr.name)} onChange={(rows) => set('trades', rows)} />;
+        return <TradesField rows={rowsOf(draft)} works={lists.trades} onChange={(rows) => set('trades', rows)} />;
       default:
         return null;
     }

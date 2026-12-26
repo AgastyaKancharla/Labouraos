@@ -42,6 +42,7 @@ import { useMeetingsOn } from './payParts';
  * The answers are kept as the old form's draft (`BusinessDraft`), so the request is built by `toBusinessForm`.
  */
 
+import { findWork, WorkList } from './workSearch';
 const TITLES = ['What is your name?', 'Tell us about your business', 'Where is it?', 'Who do you need?', 'Your permission', 'You are registered'] as const;
 
 /** One line under each question: why Laboura asks it. */
@@ -416,7 +417,7 @@ export default function LiveB1Register() {
   // Who they need: jobs from the server's own list.
   const rows = draft.staffNeeded.filter((r) => staffTradeName(r));
   const tradeQq = tradeQ.trim().toLowerCase();
-  const tradeHits = tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades;
+  const tradeHits = findWork(trades, tradeQ);
   const workTiles = pictured(WORK_PICTURES, trades.map((tr) => tr.name));
   const showWorkList = allWork || tradeQq.length > 0 || workTiles.length === 0;
   const toggleTrade = (name: string) => {
@@ -677,13 +678,7 @@ export default function LiveB1Register() {
             <Btn variant="line" size="sm" label="Add another work" onPress={() => setMoreWork(true)} testID="b1-more-work" />
           ) : showWorkList ? (
             <>
-              <View style={styles.listBox}>
-                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
-                  {tradeHits.map((tr) => (
-                    <ListRow key={tr.id} label={tr.name} on={rows.some((r) => r.trade === tr.name)} onPress={() => toggleTrade(tr.name)} />
-                  ))}
-                </ScrollView>
-              </View>
+              <WorkList trades={trades} typed={tradeQ} isOn={(name) => rows.some((r) => r.trade === name)} onPick={toggleTrade} testPrefix="b1-trade" />
               {workTiles.length > 0 ? (
                 <Btn
                   variant="line"

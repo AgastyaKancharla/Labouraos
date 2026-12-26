@@ -11,13 +11,13 @@ import { useI18n } from '@/i18n';
 import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
+import { findWork, WorkList } from './workSearch';
 import { useLater } from '@/lib/useLater';
 import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
-import { ALL_WORK } from '../data/lists';
 import { LanguagePicker } from './LanguagePicker';
 import { asTyped, t2 } from '../i18n';
 import { permissionReading } from '../i18n/reading';
@@ -107,9 +107,6 @@ const GENDERS: readonly (readonly [label: string, value: JobSeekerForm['gender']
 
 const LOCATE_ICON = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
 const LAST_STEP = STEP.done;
-
-/** Other words people use for a work (the design's list), so "chef" finds the server's "Cook". */
-const ALSO_CALLED: ReadonlyMap<string, string> = new Map(ALL_WORK.flatMap(([, entries]) => entries.map(([name, aka]) => [name.toLowerCase(), aka] as const)));
 
 const labelOf = <V extends string>(pairs: readonly (readonly [string, V])[], value: string): string => pairs.find(([, v]) => v === value)?.[0] ?? '';
 const valueOf = <V extends string>(pairs: readonly (readonly [string, V])[], label: string): V | undefined => pairs.find(([l]) => l === label)?.[1];
@@ -227,7 +224,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   const qLow = q.trim().toLowerCase();
   const tradeNames = trades.map((tr) => tr.name);
-  const shownTrades = trades.filter((tr) => !qLow || tr.name.toLowerCase().includes(qLow) || t2(tr.name).includes(qLow) || (ALSO_CALLED.get(tr.name.toLowerCase()) ?? '').includes(qLow));
+  const shownTrades = findWork(trades, q);
   const canAddOwn = qLow.length > 1 && !tradeNames.some((name) => name.toLowerCase() === qLow || t2(name) === qLow);
   const applyTrades = (result: { rows: TradeRow[]; full: boolean }) => {
     if (result.full) {
@@ -604,22 +601,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} testID="j1-work-search" />
           {showWorkList ? (
             <>
-              <View style={styles.listBox}>
-                <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                  {shownTrades.map((tr) => {
-                    const on = rows.some((row) => row.trade === tr.name);
-                    const also = ALSO_CALLED.get(tr.name.toLowerCase()) ?? '';
-                    const byOther = qLow !== '' && !tr.name.toLowerCase().includes(qLow) && !t2(tr.name).includes(qLow) && also !== '';
-                    return (
-                      <Pressable key={tr.id} onPress={() => applyTrades(toggleTrade(rows, tr.name))} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]} testID={`j1-trade-${tr.name}`}>
-                        <Col grow>
-                          <Txt v="small" w={600} size={15.5}>{tr.name}</Txt>
-                          {byOther ? <Txt v="cap" muted>{t2('also called: {words}', { words: also })}</Txt> : null}
-                        </Col>
-                        {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
-                      </Pressable>
-                    );
-                  })}
+              <WorkList trades={trades} typed={q} isOn={(name) => rows.some((row) => row.trade === name)} onPick={(name) => applyTrades(toggleTrade(rows, name))} testPrefix="j1-trade">
                   {canAddOwn ? (
                     <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
                       <Icon d={ic.plus} size={20} color={C.orangeText} />
@@ -634,8 +616,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                       <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
                     </View>
                   ) : null}
-                </ScrollView>
-              </View>
+              </WorkList>
               {workTiles.length > 0 ? (
                 <Btn
                   label="Show the pictures"

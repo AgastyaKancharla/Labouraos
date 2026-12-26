@@ -41,6 +41,7 @@ interface TypedVacancy {
   fields: VacancyFields;
 }
 
+import { findWork, WorkList } from './workSearch';
 const emptyTyped = (): TypedVacancy => ({ trade: '', fields: emptyFields() });
 
 /** The draft that waits for its confirmation. */
@@ -288,8 +289,7 @@ export default function LiveB8Setup() {
   // ---------------------------------------------------------------- add a vacancy
 
   if (view === 'form' && !biz?.suspension) {
-    const tradeQq = tradeQ.trim().toLowerCase();
-    const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades).slice(0, 30);
+    const tradeHits = findWork(trades, tradeQ);
     const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(picked.salaryMinPaise), to: rupees(picked.salaryMaxPaise) }) : null;
     const ready = !!profileId && !!options.data && draftReady;
     // How many of the six questions have their answer: the bar in the header (the last tenth is the confirmation).
@@ -338,18 +338,18 @@ export default function LiveB8Setup() {
             ) : (
               <>
                 <SearchField placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b8-trade-search" />
-                <Row wrap gap={8}>
-                  {tradeHits.map((tr) => (
-                    <Chip
-                      key={tr.id}
-                      label={tr.name}
-                      onPress={() => {
-                        setTrade(tr.name);
-                        setTradeQ('');
-                      }}
-                    />
-                  ))}
-                </Row>
+                {tradeHits.length > 0 ? (
+                  <WorkList
+                    trades={trades}
+                    typed={tradeQ}
+                    isOn={() => false}
+                    onPick={(name) => {
+                      setTrade(name);
+                      setTradeQ('');
+                    }}
+                    testPrefix="b8-trade"
+                  />
+                ) : null}
                 {tradeHits.length === 0 ? (
                   <Txt v="tiny" muted>
                     This work is not in our list yet. Tell Laboura in Help and we will add the vacancy with you.

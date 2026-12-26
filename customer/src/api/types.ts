@@ -227,6 +227,9 @@ export interface Trade {
   legalMinimumPaise: number;
   /** The same for each zone (rev 193): the business's zone picks one (legalMinimumOf). */
   legalMinimumPaiseByZone?: Partial<Record<'1' | '2' | '3', number>>;
+  /** The group it is listed under ("Doctors"), and the other words people use for it. */
+  category?: string | null;
+  alsoCalled?: string[];
 }
 
 /** The legal minimum for a trade in a business's minimum wage zone (Zone 1 when not known). */
