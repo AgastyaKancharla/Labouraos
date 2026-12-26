@@ -1593,3 +1593,63 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+      |Pick 1 to 3 times that suit you
+     [|Sun 27 Dec 2026
+      |Sun 27 Dec 2026
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^\d+:\d\d (AM|PM)$ "10:30 AM 10:30 AM"
+  -- b5-hiring-body-content
+      |Laboura
+      |Business
+      |Hiring
+      |Your vacancies and interviews
+     [|Fri 1 Jan 2027
+      |Fri 1 Jan 2027
+     [|Sat 2 Jan 2027
+      |Sat 2 Jan 2027
+     [|10:30 AM
+      |10:30 AM
+     [|11:30 AM
+      |11:30 AM
+     [|12:30 PM
+      |12:30 PM
+     [|1:30 PM
+      |1:30 PM
+     [|2:30 PM
+      |2:30 PM
+     [|3:30 PM
+      |3:30 PM
+     [|4:30 PM
+      |4:30 PM
+      match-wHQBIIRp_Rj-69-adc0O9Plq-picked|Your times: Sun 27 Dec 2026, 10:30 AM
+      |Choose how you want to pay for this position
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap -plan-single$ "One interview, ₹588.82, ₹499 + ₹89.82 GST, One per"
