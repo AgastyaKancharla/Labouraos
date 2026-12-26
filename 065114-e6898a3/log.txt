@@ -2821,3 +2821,66 @@ Real jobs nearby.
      [reg-pay-other|Someone else will pay — send them a link
       |Someone else will pay — send them a link
   tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr|Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-paid-utr-send|Send reference number (off)
+      |Send reference number
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [reg-confirming-home|Back to home
+      |Back to home
+  keyboard top 1633, box reg-paid-utr at [151, 1143, 931, 1201]
+  type reg-paid-utr "431212008878"
+  tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Thank you. We'll match it when the money reaches our bank.
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [reg-confirming-home|Back to home
+      |Back to home
+  office money {'phone': '9000000081'} -> {'done': [{'id': '70269ffc-3798-4eb9-9a0a-e49b6b53b1cf', 'amount': 49900}]}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
