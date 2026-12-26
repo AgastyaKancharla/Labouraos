@@ -228,7 +228,6 @@ describe.each(cases)('Grey "what this counts" line: $name (27 Dec 2026)', (c) =>
     const { container } = renderScreen(c.screen, { portal: 'ceo', path: c.path, now: NOW });
     await c.ready();
     const tiles = Array.from(container.querySelectorAll<HTMLElement>(TILE));
-    if (process.env.DBG) console.log(tiles.map((t) => JSON.stringify((t.textContent ?? '').slice(0, 70))).join('\n'));
     for (const [label, line] of c.lines) {
       const tile = tiles.find((t) => label.test(t.textContent ?? ''));
       expect(tile, String(label)).toBeTruthy();
