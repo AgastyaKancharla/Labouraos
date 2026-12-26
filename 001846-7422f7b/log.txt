@@ -2870,3 +2870,102 @@ OK log in j2-home
   * j8-me-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
   * x1-settings / Job updates "Job updates": changed the page
   * x1-settings / Offers and promotions "Offers and promotions": changed the page
+  pressed 33; seen and not pressed: 281
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-code-again
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - j1-register-body-content Back
+    - j1-register-body-content j1-dob-day
+    - j1-register-body-content j1-dob-year
+    - j1-register-body-content Jan
+    - j1-register-body-content Feb
+    - j1-register-body-content Apr
+    - j1-register-body-content Month: Mar
+    - j1-register-body-content j1-work-search
+    - j1-register-body-content j1-trade-Housekeeping
+    - j1-register-body-content j1-trade-Kitchen helper
+    - j1-register-body-content j1-trade-Waiter
+    - j1-register-body-content j1-trade-Driver
+    - j1-register-body-content j1-trade-Head chef
+    - j1-register-body-content j1-trade-Home cook
+    - j1-register-body-content Cook
+    - j1-register-body-content Fewer years as Cook
+    - j1-register-body-content I am new, or less than 1 year
+    - j1-register-body-content j1-locate
+    - j1-register-body-content j1-area-search
+    - j1-register-body-content j1-area-Banashankari
+    - j1-register-body-content j1-area-Banaswadi
+    - j1-register-body-content j1-area-Basavanagudi
+    - j1-register-body-content j1-area-Bellandur
+    - j1-register-body-content j1-area-Vijayanagar
+    - j1-register-body-content j1-pincode
+    - j1-register-body-content Each month
+    - j1-register-body-content Each day
+    - j1-register-body-content j1-salary-min
+    - j1-register-body-content j1-salary-max
+    - j1-register-body-content Night
+    - j1-register-body-content Any shift
+    - j1-register-body-content In 1 week
+    - j1-register-body-content In 1 month
+    - j1-register-body-content j1-partner-code
+    - j1-register-body-content Read the privacy notice
+    - j1-register-body-content j1-jobs
+    - j1-register-body Back
+    - j1-register-body 3 km
+    - j1-register-body 5 km
+    - j1-register-body 8 km
+    - j1-register-body 15 km
+    - j1-register-body 20 km
+    - j1-register-body j1-name
+    - j1-register-body Female
+    - j1-register-body Other
+    - j1-register-body English
+    - j1-register-body Tamil
+    - j1-register-body Telugu
+    - j1-register-body Urdu
+    - j1-register-body Malayalam
+    - j1-register-body Marathi
+    - j1-register-body Bengali
+    - j1-register-body Odia
+    - j1-legal-reading Back
+    - j1-legal-reading j1-next
+    - j2-home-body-content j3-job-0d6a5338-7c7b-484b-aefe-c2cbe7ee11fb
+    - j2-home-body-content j2-match-fixed-go
+    - b1-register-body-content Back
+    - b1-register-body-content b1-name
+    - b1-register-body-content Owner
+    - b1-register-body-content Manager
+    - b1-register-body-content HR
+OK every button from j2-home
+
+### log in b2-home
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In Kannada
+      |How Laboura works · 30 sec
+      |In Kannada
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
