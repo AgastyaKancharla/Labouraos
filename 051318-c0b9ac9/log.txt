@@ -768,3 +768,129 @@ Real jobs nearby.
   * j7-my-jobs-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * j5-requests-body / Home "Home Home": went to j2-home-body-content
+  pressed 102; seen and not pressed: 149
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-biz
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - j1-register-body Back
+    - j1-register-body j1-dob-day
+    - j1-register-body j1-dob-year
+    - j1-register-body Month: March
+    - j1-register-body j1-work-search
+    - j1-register-body j1-trade-Head chef
+    - j1-register-body j1-trade-Home cook
+    - j1-register-body j1-pictures
+    - j1-register-body Fewer years as Cook
+    - j1-register-body I am new, or less than 1 year
+    - j1-register-body j1-locate
+    - j1-register-body j1-area-search
+    - j1-register-body j1-area-Vijayanagar
+    - j1-register-body 3 km
+    - j1-register-body 5 km
+    - j1-register-body 8 km
+    - j1-register-body 15 km
+    - j1-register-body 20 km
+    - j1-register-body j1-name
+    - j1-register-body Female
+    - j1-register-body Other
+    - j1-register-body English
+    - j1-register-body Tamil
+    - j1-register-body Telugu
+    - j1-register-body Urdu
+    - j1-register-body Malayalam
+    - j1-register-body Marathi
+    - j1-register-body Bengali
+    - j1-register-body Odia
+    - j1-register-body-content Back
+    - j1-register-body-content j1-dob-day
+    - j1-register-body-content Month: Choose
+    - j1-register-body-content j1-dob-year
+    - j1-register-body-content January
+    - j1-register-body-content February
+    - j1-register-body-content April
+    - j1-register-body-content May
+    - j1-register-body-content June
+    - j1-register-body-content July
+    - j1-register-body-content August
+    - j1-register-body-content September
+    - j1-register-body-content October
+    - j1-register-body-content November
+    - j1-register-body-content December
+    - j1-register-body-content j1-work-search
+    - j1-register-body-content j1-trade-Cook
+    - j1-register-body-content j1-trade-Kitchen helper
+    - j1-register-body-content j1-trade-Waiter
+    - j1-register-body-content j1-trade-Housekeeping
+    - j1-register-body-content j1-trade-Driver
+    - j1-register-body-content j1-trade-Security guard
+    - j1-register-body-content j1-trade-Delivery rider
+    - j1-register-body-content j1-trade-House maid
+    - j1-register-body-content j1-all-work
+    - j1-register-body-content Cook
+    - j1-register-body-content j1-locate
+    - j1-register-body-content j1-area-search
+    - j1-register-body-content j1-area-Banashankari
+    - j1-register-body-content j1-area-Banaswadi
+    - j1-register-body-content j1-area-Basavanagudi
+    - j1-register-body-content j1-area-Bellandur
+OK every button, job seeker
+
+### business signs up
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-start "Get started Get started"
+  tap s2-role-biz "I need staff. For your shop, hotel, restaurant or "
+  -- live-s2-login-body
+     [|Back
+      |Laboura
+      |Step 2 of 3
+      |Your mobile number
+      |Use your WhatsApp mobile number
+      |Mobile number
+      |+91
+     [s2-phone|10-digit number
+      |We use this number to sign you in and to reach you. Read the privacy policy.
+     [|Read the privacy policy
+     [s2-next|Continue
+      |Continue
