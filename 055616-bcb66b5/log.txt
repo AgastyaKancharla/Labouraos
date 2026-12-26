@@ -2167,3 +2167,18 @@ Real jobs nearby.
       |₹499
       |Scan to pay ₹499
       |UPI QR code for ₹499
+  tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-confirming-home|Back to home
+      |Back to home
+  keyboard top 770, box reg-paid-utr at [105, 544, 615, 590]
+  type reg-paid-utr "431212008878"
+  tap reg-paid-utr-send "Send reference number Send reference number"
