@@ -598,3 +598,66 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  keyboard top 682, box b1-street at [71, 456, 649, 502]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+      |the street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+      |ಅಥವಾ ಚಿತ್ರ ಒತ್ತಿ (ಬೇಕಾದಷ್ಟು)
+     [b1-work-Cook|Cook
+      |Cook
+     [b1-work-Kitchen helper|Kitchen helper
+      |Kitchen helper
+     [b1-work-Waiter|Waiter
+      |Waiter
+     [b1-work-Housekeeping|Housekeeping
+     [b1-work-Driver|Driver
+     [b1-work-Security guard|Security guard
+     [b1-next|Continue
+      |Continue
+  keyboard top 682, box b1-trade-search at [127, 456, 649, 502]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Which staff do you need?
+      |You need:
+      |Cook · 1
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |Person
+     [|More: Cook
+     [b1-next|Continue
+      |Continue
+  keyboard top 770, box b1-staff-min-0 at [105, 540, 319, 586]
+  type b1-staff-min-0 "15000"
