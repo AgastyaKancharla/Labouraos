@@ -14,6 +14,7 @@ import {
   type EraseCheckOptions,
   type EraseSubject,
 } from './erase-blockers';
+import { wipeContactTraces } from './contact-traces';
 import { PricingService } from '../../modules/pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
 import {
@@ -78,6 +79,8 @@ export class AnonymisationService {
 
     // Idempotent: safe no-op if already anonymised
     if (record.anonymisedAt) {
+      // Safe to repeat: finishes the chat and call-row wipe if an earlier erase stopped before it (contact-traces.ts).
+      await wipeContactTraces(this.prisma, subjectType, id);
       return {
         message: `${subjectType} already anonymised`,
         id,
@@ -88,6 +91,9 @@ export class AnonymisationService {
 
     // Refusal checks
     await this.assertNoOpenDisputesOrMoney(subjectType, id);
+
+    // The numbers this record has now, read before they are wiped: the chats and call rows on them go too (contact-traces.ts).
+    const traceNumbers = await this.numbersOf(subjectType, record, id);
 
     const now = new Date();
     const changedFields: string[] = ['name', 'phone', 'anonymisedAt'];
@@ -334,6 +340,9 @@ export class AnonymisationService {
       }
     }
 
+    // 26 Dec 2026: no readable number or name stays in a chat thread or a call row either.
+    for (const touched of await wipeContactTraces(this.prisma, subjectType, id, traceNumbers)) changedFields.push(`copies:${touched}`);
+
     // Wipe payout accounts
     await this.prisma.payoutAccount.updateMany({
       where: { ownerType: subjectType, ownerId: id },
@@ -371,6 +380,20 @@ export class AnonymisationService {
       code,
       anonymisedAt: now,
     };
+  }
+
+  /** Every number the record holds now (main, WhatsApp, extra contact, branches), for wiping their copies. */
+  private async numbersOf(subjectType: AnonymisableSubjectType, record: Record<string, unknown>, id: string): Promise<string[]> {
+    const numbers: Array<unknown> = [record.phone, record.whatsappPhone, record.additionalContactPhone, record.contactWhatsAppPhone];
+    if ((this.prisma as Partial<PrismaService>).extraContactNumber && subjectType !== 'referral') {
+      const extras = await this.prisma.extraContactNumber.findMany({ where: { subjectType, subjectId: id }, select: { phone: true } });
+      numbers.push(...extras.map((e) => e.phone));
+    }
+    if (subjectType === 'business' && (this.prisma as Partial<PrismaService>).businessBranch) {
+      const branches = await this.prisma.businessBranch.findMany({ where: { businessId: id }, select: { contactPersonPhone: true, contactWhatsAppPhone: true } });
+      for (const b of branches) numbers.push(b.contactPersonPhone, b.contactWhatsAppPhone);
+    }
+    return numbers.filter((n): n is string => typeof n === 'string' && n.length > 0);
   }
 
   private async loadRecord(
