@@ -3030,3 +3030,10 @@ OK log in b2-home
   * b8-setup-body-content / 3 years "3 years 3 years": changed the page
   * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
   * b5-hiring / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
+  * b2-home-body-content / b2-hiring "ನೇಮಕಾತಿ, ನಿಮ್ಮ ಹುದ್ದೆಗಳು, ತೋರಿಸಿದ ಜನ ಮತ್ತು interviews Hiring": went to b5-hiring
+  * b5-hiring / People "People People": went to b3-people-live-body-content
+  * b3-people-live-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * b2-home-body-content / b2-staff "Your staff, People you hired through Laboura Your staff Peop": went to b6-staff-body
+  * b2-home-body-content / b2-setup "ಸೆಟಪ್ and ಹುದ್ದೆಗಳು, ನಿಮ್ಮ ಹುದ್ದೆಗಳು, ನಿಮ್ಮ ಅಂಗಡಿ and ಒಪ್ಪಂದ": went to b8-setup-body-content
