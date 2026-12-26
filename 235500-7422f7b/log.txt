@@ -2892,3 +2892,103 @@ Real jobs nearby.
 OK log in j2-home
 
 ### every button from j2-home
+  pressed 0; seen and not pressed: 735
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-lang-Telugu
+    - s1-body-content s1-lang-Tamil
+    - s1-body-content s1-lang-Malayalam
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-call
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body-content s2-forgot
+    - live-s2-login-body-content s2-retry
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - live-s2-login-body s2-call
+    - j1-register-body Back
+    - j1-register-body j1-dob-day
+    - j1-register-body j1-dob-year
+    - j1-register-body Month: March
+    - j1-register-body j1-work-search
+    - j1-register-body j1-trade-Head chef
+    - j1-register-body j1-trade-Home cook
+    - j1-register-body Fewer years as Cook
+    - j1-register-body I am new, or less than 1 year
+    - j1-register-body j1-locate
+    - j1-register-body j1-area-search
+    - j1-register-body j1-area-Vijayanagar
+    - j1-register-body 3 km
+    - j1-register-body 5 km
+    - j1-register-body 8 km
+    - j1-register-body 15 km
+    - j1-register-body 20 km
+    - j1-register-body j1-name
+    - j1-register-body Female
+    - j1-register-body Other
+    - j1-register-body English
+    - j1-register-body Tamil
+    - j1-register-body Telugu
+    - j1-register-body Urdu
+    - j1-register-body Malayalam
+    - j1-register-body Marathi
+    - j1-register-body Bengali
+    - j1-register-body Odia
+    - j1-register-body j1-jobs
+    - b1-register-body Back
+    - b1-register-body b1-name
+    - b1-register-body Manager
+    - b1-register-body HR
+    - b1-register-body Supervisor
+    - b1-register-body b1-biz-name
+    - b1-register-body Restaurant
+    - b1-register-body 6-20 people
+    - b1-register-body 21-50 people
+    - b1-register-body 51-200 people
+    - b1-register-body 200+ people
+    - b1-register-body b1-trade-search
+    - b1-register-body Home cook
+    - b1-register-body b1-skip
+    - b1-register-body b1-open-vacancy
+    - r1-register-body-content Back
+    - r1-register-body-content r1-name
+    - r1-register-body-content Shop staff
+    - r1-register-body-content Shop owner
+    - r1-register-body-content Security guard
+    - r1-register-body-content Working person
+    - r1-register-body-content Other
+    - r1-register-body-content A business
+    - r1-register-body-content r1-locate
+    - r1-register-body-content r1-area-search
+    - r1-register-body-content Banashankari · 560070
+    - r1-register-body-content Banaswadi · 560043
+    - r1-register-body-content Basavanagudi · 560004
+    - r1-register-body-content Bellandur · 560103
+OK every button from j2-home
+
+### log in b2-home
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
