@@ -1062,3 +1062,189 @@ Real jobs nearby.
       |Continue
   tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
   keyboard top 1517, box b1-street at [117, 1208, 963, 1264]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area:
+     [|Jayanagar
+      |Jayanagar
+      b1-area-change|Change
+      |PIN code
+     [b1-area-pincode|560041
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+      |Or tap a picture (as many as you need)
+     [b1-work-Cook|Cook
+      |Cook
+     [b1-work-Kitchen helper|Kitchen helper
+      |Kitchen helper
+     [b1-work-Waiter|Waiter
+      |Waiter
+     [b1-work-Housekeeping|Housekeeping
+      |Housekeeping
+     [b1-work-Driver|Driver
+      |Driver
+     [b1-work-Security guard|Security guard
+      |Security guard
+     [b1-work-Delivery rider|Delivery rider
+      |Delivery rider
+     [b1-work-House maid|House maid
+      |House maid
+     [b1-work-all|All work
+      |All work
+     [b1-skip|Not sure yet · skip
+      |Not sure yet · skip
+     [b1-next|Continue
+      |Continue
+  keyboard top 1517, box b1-trade-search at [167, 880, 988, 940]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.
+      |Which staff do you need?
+      |You need:
+      |Cook · 1
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|Pay from (₹ a month)
+     [b1-staff-max-0|Pay up to (₹ a month)
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [b1-next|Continue
+      |Continue
+  keyboard top 1633, box b1-staff-min-0 at [138, 1053, 488, 1113]
+  type b1-staff-min-0 "15000"
+  keyboard top 1633, box b1-staff-max-0 at [594, 1053, 944, 1113]
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
+  -- b1-staff-0
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|15000
+     [b1-staff-max-0|18000
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+      |When should they start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |Experience needed
+     [|New is fine
+      |New is fine
+     [|1 year
+      |1 year
+     [|2 years
+      |2 years
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 of 5
+      |Before we send
+      |Please tick · the first 2 are needed
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. Th
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  ticked Use my business details (name, kind, place, my name and mobile number)
+  ticked Show my kind of business and area to job seekers. They see the name an
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  tap b1-send "Send my details Send my details"
+  -- b1-register-body-content
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |Your Business ID is ready
+      |Your details are with Laboura. You can use the app now.
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |Add shop photo
+      |Needs: Cook
+      |Owner: Meena Rao
+      |ID BZ-00004
+      |12 Test Street
+      |The staff you need went with your details as draft vacancies. They are not open yet.
+      |Shop photo, owner check, then your vacancies
+      |Do them now, or later from your home screen, under Set up and vacancies.
+     [b1-home|Go to Home
+      |Go to Home
+     [b1-go-on|Do the photos and agreement now
+      |Do the photos and agreement now
