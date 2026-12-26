@@ -480,3 +480,12 @@ OK partner sign-up
   * j2f-edit-body-content / Jayanagar "Jayanagar Jayanagar": NOTHING CHANGED
   * j2f-edit-body-content / j2f-save "Save Save": changed the page
   * r6-me-body-content / r6-detail-role "You are a, Other, Change You are a Other Change": went to j2f-edit-body-content
+  * r6-me-body-content / r6-detail-area "Area, Jayanagar · 560041, Change Area Jayanagar · 560041 Cha": went to j2f-edit-body-content
+  * r6-me-body-content / r6-me-details "Edit my details, Your name, what you do and your area Edit m": went to j2f-edit-body-content
+  * r6-me-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / Before you can be paid: 1 of 4 checks done › "Before you can be paid: 1 of 4 checks done › Before you can ": went to r5-ready-body-content
+  * r5-ready-body-content / r5-do "Do my checks now Do my checks now": went to rp-terms
+  * rp-terms / rp-terms-legal-toggle "Read the full terms Read the full terms": went to rp-terms-legal-full
+  * rp-terms-legal-full / rp-terms-legal-toggle "Hide the full terms Hide the full terms": went to rp-terms
+  * rp-terms / rp-terms-tick-terms "I agree to the Laboura referral partner terms I agree to the": changed the page
+  * rp-terms / rp-terms-tick-recording "I agree that my calls with Laboura are recorded I agree that": changed the page
