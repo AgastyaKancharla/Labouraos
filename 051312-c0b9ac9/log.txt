@@ -3190,3 +3190,5 @@ OK log in j2-home
   * x1-settings / x1-item-0e5512bb-3cef-4f5e-b7cd-0855a892f772 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
   * x1-settings / Job updates "Job updates": changed the page
   * x1-settings / Offers and promotions "Offers and promotions": changed the page
+  * x1-alerts-live-body-content / Job updates "Job updates": changed the page
+  * x1-settings / x1-item-86347c5e-9149-4a57-9fc3-b258f7f9d8b2 "Payment received. Your receipt is in Laboura. Your 30-day gu": went to j2-id-card
