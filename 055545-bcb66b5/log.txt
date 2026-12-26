@@ -428,3 +428,27 @@ Real jobs nearby.
   tap ^(Now|Today|This week|At once) "Now Now"
   tap Full time "Full time Full time Work every day, go home after "
   tap j1-next "Continue Continue"
+  keyboard top 1517, box j1-name at [93, 739, 987, 799]
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-reading
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 / 10
+      |Your permission
+      |Partner code (only if someone sent you)
+     [j1-partner-code|RF-…
+      |In short
+      |• रजिस्टर करना, नौकरियां देखना and "रुचि है" दबाना मुफ्त है। आप ₹499 एक बार देते हैं, and सिर्फ तब जब एक असली 
+     [j1-next|Enter Laboura
+      |Enter Laboura
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. प्रोफाइल दिखाना: मैं सहमत हूं कि Laboura मेरा काम का अनुभव and Want
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID की जांच (आधार या दूसरी ID): मैं सहमत हूं कि Laboura मेरी ID जांच
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
