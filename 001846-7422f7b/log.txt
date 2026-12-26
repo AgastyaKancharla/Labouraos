@@ -589,3 +589,71 @@ Real jobs nearby.
      [b1-next|Continue
       |Continue
   tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  keyboard top 682, box b1-street at [71, 456, 649, 502]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+      |the street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [|Housekeeping
+      |Housekeeping
+     [|Cook
+      |Cook
+     [|Kitchen helper
+      |Kitchen helper
+     [|Waiter
+      |Waiter
+     [|Driver
+      |Driver
+     [|Delivery rider
+      |Delivery rider
+     [|Security guard
+      |Security guard
+     [|Electrician
+      |Electrician
+     [b1-next|Continue
+      |Continue
+  keyboard top 682, box b1-trade-search at [71, 443, 649, 489]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+      |1
+     [b1-next|Continue
+      |Continue
+  keyboard top 770, box b1-staff-min-0 at [105, 544, 319, 590]
+  type b1-staff-min-0 "15000"
+  keyboard top 770, box b1-staff-max-0 at [401, 288, 615, 334]
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
