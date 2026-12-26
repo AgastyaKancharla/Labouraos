@@ -3021,3 +3021,10 @@ OK log in j2-home
   * j2-id-card / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
   * j2-id-card / Home "Home Home": NOTHING CHANGED
   * j2-home-body / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
+  * j2-home-body / Home "Home Home": went to j2-id-card
+  * j2-home-body / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / j3-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
+  * j7-my-jobs-body-content / Over · 0 "Over · 0 Over · 0": changed the page
+  * j7-my-jobs-body-content / Me "Me Me": went to j8-who
+  * j8-who / Home "Home Home": went to j2-id-card
