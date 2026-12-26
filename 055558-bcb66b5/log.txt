@@ -789,3 +789,50 @@ Real jobs nearby.
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- b2-card
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not checked yet
+      |Add the shop photo
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |No open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |ತಿದ್ದಿ ›
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap b2-draft-go "Open my vacancy Open my vacancy"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Vacancy
+      |Confirm your vacancy
+      b8-draft-saved|Your Cook vacancy is not open yet. Type your PIN to open it.
+      |Cook
+      |1
+      |Person
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Not open yet
+      b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
+  tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  keyboard top 770, box b8-confirm-pin at [71, 544, 649, 590]
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
