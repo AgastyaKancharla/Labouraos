@@ -21,3 +21,138 @@ WARM
 ### job seeker signs up
   tap s1-lang-English "English English English"
   tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+  -- live-s2-login-body
+     [|Back
+      |Laboura
+      |Step 2 of 3
+      |Your mobile number
+      |Use your WhatsApp mobile number
+      |Mobile number
+      |+91
+     [s2-phone|10-digit number
+      |We use this number to sign you in and to reach you. Read the privacy policy.
+     [|Read the privacy policy
+     [s2-next|Continue
+      |Continue
+  keyboard top 1633, box s2-phone at [186, 894, 987, 954]
+  type s2-phone "9000000061"
+  tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 3
+      |Create a PIN
+      |Create a 4-digit PIN
+      |You will use it to open the app. Keep it secret.
+      |For +91 90000 00061
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-pin-continue|Continue (off)
+      |Continue
+      s2-change|Use another number
+  tap s2-pin-continue "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 3
+      |Create a PIN
+      |Type the PIN again
+      |Type the same 4 digits once more.
+      |For +91 90000 00061
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [|Laboura may call or WhatsApp me to help me finish registering.
+      |Laboura may call or WhatsApp me to help me finish registering.
+      s2-privacy|Read the privacy policy
+     [s2-pin-save|Save PIN
+      |Save PIN
+      s2-change|Use another number
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |1 of 10
+      |How old are you?
+      |Tell us your date of birth. You must be 18 or older to get a job here.
+      |Day
+      |Month
+      |Year
+     [j1-dob-day|DD
+     [|Month: Choose
+      |Choose
+     [j1-dob-year|YYYY
+      |The same date as on your ID card.
+      j1-before|Did Laboura register you on a call before? Tap here
+     [j1-next|Continue
+      |Continue
