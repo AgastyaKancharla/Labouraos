@@ -1728,3 +1728,23 @@ Real jobs nearby.
      [|Account
       |Account
   tap -plan-single$ "One interview, ₹588.82, ₹499 + ₹89.82 GST, One per"
+  tap -start$ "Go to pay ₹588.82"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
