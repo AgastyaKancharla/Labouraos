@@ -1381,3 +1381,43 @@ Real jobs nearby.
       |Need help? Call 08048318000
      [s1-change-lang|Language: English · change
       |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000051"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Add the shop photo
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |What is happening now
+      |1 person suits your Cook vacancy
+      |R
+     [b2-people|See people
+      |See people
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
