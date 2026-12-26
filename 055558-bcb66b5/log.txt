@@ -661,3 +661,112 @@ Real jobs nearby.
       |Continue
   keyboard top 770, box b1-staff-min-0 at [105, 540, 319, 586]
   type b1-staff-min-0 "15000"
+  keyboard top 770, box b1-staff-max-0 at [401, 288, 615, 334]
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
+  -- b1-staff-0
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Shift
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+      |When should they start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |experience needed
+     [|New is fine
+      |New is fine
+     [|1 year
+      |1 year
+     [|2 years
+      |2 years
+     [|3 years
+      |3 years
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 / 5
+      |Before we send
+      |Wants ದಯವಿಟ್ಟು ಟಿಕ್ ಮಾಡಿ · ಮೊದಲ 2 ಬೇಕೇ
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+     [b1-send|Send my details
+      |Send my details
+  ticked Use my business details (name, kind, place, my name and mobile number)
+  ticked Show my kind of business and area to job seekers. They see the name an
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  tap b1-send "Send my details Send my details"
+  ?? ENGLISH ON THE SCREEN [] "Green Leaf Cafe"
+  -- b1-register-body-content
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |Your Business ID is ready
+      |Your details are with Laboura. You can use the app now.
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not checked yet
+      |Green Leaf Cafe
+      |Restaurant
+     [b1-open-vacancy|Open my vacancy now
+      |Open my vacancy now
+     [b1-home|Go to Home
+      |Go to Home
+  tap b1-home "Go to Home Go to Home"
+  ?? ENGLISH ON THE SCREEN [] "12 Test Street"
+  -- b2-card
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not checked yet
+      |Add the shop photo
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |No open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |ತಿದ್ದಿ ›
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business signs up
+
+### business opens job
