@@ -245,7 +245,7 @@ export default function LiveB2Home() {
           {meetings && !stopped ? <NotOpenYet home={data} testID="b2-draft" /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
           {people === 'off' ? (
-            <CalmCard d={ic.users} title="People who suit you will show here" body="People who suit your vacancies will show here. Your interviews are under Hiring." testID="b2-people-off" />
+            <CalmCard d={ic.users} title="People who suit you will show here" body="We look for people for your vacancies. Your interviews are under Hiring." testID="b2-people-off" />
           ) : (
             <PeopleNews profileId={profileId} open={open} on={people === 'on'} />
           )}
