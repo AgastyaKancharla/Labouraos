@@ -1394,3 +1394,59 @@ Real jobs nearby.
      [j4-interested|I'm interested
       |I'm interested
   tap j4-interested "I'm interested I'm interested"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Pays what you want
+      |Both said yes
+      |The next step shows under Interviews.
+     [j4-next|See the next step
+      |See the next step
+      |Distance
+      |0 km
+      |From the place you gave us
+      |Shift
+      |Any shift
+      |Business
+      |Restaurant
+      |Area
+      |Jayanagar
+      |Why it suits you
+      |This is your work: Cook
+OK job seeker says Interested
+
+### business shows the shop
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000071"
+  tap s2-next "Continue Continue"
