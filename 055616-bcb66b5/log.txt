@@ -3288,3 +3288,13 @@ OK log in b2-home
   * b5-hiring-body-content / Interviews · 0 "Interviews · 0 Interviews · 0": changed the page
   * b5-hiring-body-content / Done · 2 "Done · 2 Done · 2": changed the page
   * b5-hiring-body-content / b5-vac-cd9c398a-a82d-4ed1-b413-348905812901 "Cook, Filled, VC-00007 · ₹15,000 to ₹18,000 a month · Start ": went to q6-details
+  * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / b8-shift-save "Save this shift Save this shift": changed the page
+  * b8-setup-body-content / Now "Now": changed the page
+  * b8-setup-body-content / In 1 week "In 1 week": changed the page
+  * b8-setup-body-content / In 1 month "In 1 month": changed the page
+  * b8-setup-body-content / New is fine "New is fine New is fine": changed the page
+  * b8-setup-body-content / 1 year "1 year 1 year": changed the page
+  * b8-setup-body-content / 2 years "2 years 2 years": changed the page
+  * b8-setup-body-content / 3 years "3 years 3 years": changed the page
+  * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
