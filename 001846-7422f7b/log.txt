@@ -2856,3 +2856,8 @@ OK log in j2-home
   * j2-home-body-content / j2-help "Laboura ಜೊತೆ ಮಾತಾಡಿ, ಸಹಾಯ, ಫೋನ್ and Email Talk to Laboura He": went to x2-help-live-body-content
   * x1-alerts-live-body-content / x1-item-3246dddc-1ee2-4aac-9996-5cc6bfd3364c "Your Interview ಬಗ್ಗೆ ಒಳ್ಳೆಯ ಸುದ್ದಿ. ನೀವು ಆಯ್ಕೆಯಾಗಿದ್ದೀರಿ. ಮು": went to j7-my-jobs-body-content
   * x1-alerts-live-body-content / x1-item-e213afff-4bab-47c1-8c87-00f08093c99a "Your interview is fixed. Open Laboura for the name, the time": went to j2-home-body-content
+  * x1-alerts-live-body-content / x1-item-89947c42-7bbf-4abb-b65e-f73f20bf209f "ಪಾವತಿ ಬಂದಿದೆ. ನಿಮ್ಮ ರಸೀದಿ Laboura ದಲ್ಲಿದೆ. ನಿಮ್ಮ 30 ದಿನಗಳ ಗ್": went to j2-home-body-content
+  * x1-alerts-live-body-content / x1-item-64e15cb0-5e05-4da1-9a48-4bdfaaf19218 "An interview is waiting for you. Pick a time in Laboura with": went to j2-home-body-content
+  * x1-alerts-live-body-content / x1-item-3ae3b768-b9ce-4a01-888e-3791b14e83c4 "Both of you are interested. Open Laboura to see the next ste": went to j2-home-body-content
+  * x1-alerts-live-body-content / x1-item-0e7a79d9-fdd5-4f27-b3e9-ad66e93378d1 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
+  * j3-jobs-live-body / Jobs "Jobs Jobs": NOTHING CHANGED
