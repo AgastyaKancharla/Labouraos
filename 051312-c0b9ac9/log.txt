@@ -26,3 +26,9 @@ Mem:           15983        6328         785          76        9306        9654
  05:13:24 up 5 min,  0 users,  load average: 3.04, 1.10, 0.40
 * daemon not running; starting now at tcp:5037
 * daemon started successfully
+phone up again: device
+restarting adbd as root
+app from run 51900993929
+-rw-r--r-- 1 runner runner 47886924 Dec 26 05:13 app-285f87fc13fe12f869fcbb5bf5ea1c6c425be63d.apk
+Performing Streamed Install
+Success
