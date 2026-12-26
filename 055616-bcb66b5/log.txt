@@ -3331,3 +3331,8 @@ OK log in b2-home
   * b7-account-body-content / b7-account-language "Language, English Language English": went to com.laboura.app
   * com.laboura.app / English "English English": went to b7-account-body-content
   * b7-account-body-content / b7-account-help "Help and talk to Laboura": went to x2-help-live-body-content
+  * b7-account-body-content / b7-account-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
+  * x4-privacy-live-body-content / x4-privacy-open "Privacy policy, On Laboura's website. It opens in your brows": opened com.android.chrome
+  * x4-privacy-live-body-content / x4-signed-business_agreement "Business agreement, You agreed on Sat 26 Dec Business agreem": changed the page
+  * x4-privacy-live-body-content / x4-alerts "Choose your alerts, Offers and news are optional Choose your": went to x1-alerts-live-body-content
+  * x4-privacy-live-body-content / x4-details "Correct my details, Change what is wrong or old Correct my d": went to j2f-edit-body-content
