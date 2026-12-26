@@ -2008,3 +2008,33 @@ Real jobs nearby.
       |To do
      [reg-resume-continue|Continue to payment
       |Continue to payment
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 4 of 4 · Payment
+      |100.0
+      |Pay ₹499 · Interview fee
+      |Confirm your interview
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+     [reg-pay-agree|I have read and agree to these terms
+      |I have read and agree to these terms
+  tap reg-pay-agree "I have read and agree to these terms I have read a"
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 4 of 4 · Payment
+      |100.0
+      |Pay ₹499 · Interview fee
+      |Confirm your interview
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+     [reg-pay-agree|I have read and agree to these terms (off)
+      |✓
+      |I have read and agree to these terms
