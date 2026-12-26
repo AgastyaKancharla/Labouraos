@@ -645,3 +645,88 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  pressed 0; seen and not pressed: 598
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-code-again
+    - live-s2-login-body-content s2-call
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - j1-register-body Back
+    - j1-register-body j1-dob-day
+    - j1-register-body j1-dob-year
+    - j1-register-body Month: March
+    - j1-register-body j1-work-search
+    - j1-register-body j1-trade-Head chef
+    - j1-register-body j1-trade-Home cook
+    - j1-register-body j1-pictures
+    - j1-register-body Fewer years as Cook
+    - j1-register-body I am new, or less than 1 year
+    - j1-register-body j1-locate
+    - j1-register-body j1-area-search
+    - j1-register-body j1-area-Vijayanagar
+    - j1-register-body 3 km
+    - j1-register-body 5 km
+    - j1-register-body 8 km
+    - j1-register-body 15 km
+    - j1-register-body 20 km
+    - j1-register-body j1-name
+    - j1-register-body Female
+    - j1-register-body Other
+    - j1-register-body English
+    - j1-register-body Tamil
+    - j1-register-body Telugu
+    - j1-register-body Urdu
+    - j1-register-body Malayalam
+    - j1-register-body Marathi
+    - j1-register-body Bengali
+    - j1-register-body Odia
+    - j1-register-body Month: Mar
+    - j1-register-body I am new as Cook, or less than 1 year
+    - j1-register-body-content Back
+    - j1-register-body-content j1-dob-day
+    - j1-register-body-content Month: Choose
+    - j1-register-body-content j1-dob-year
+    - j1-register-body-content January
+    - j1-register-body-content February
+    - j1-register-body-content April
+    - j1-register-body-content May
+    - j1-register-body-content June
+    - j1-register-body-content July
+    - j1-register-body-content August
+    - j1-register-body-content September
+    - j1-register-body-content October
+    - j1-register-body-content November
+    - j1-register-body-content December
+    - j1-register-body-content j1-work-search
+    - j1-register-body-content j1-trade-Cook
+    - j1-register-body-content j1-trade-Kitchen helper
+    - j1-register-body-content j1-trade-Waiter
+    - j1-register-body-content j1-trade-Housekeeping
+    - j1-register-body-content j1-trade-Driver
+    - j1-register-body-content j1-trade-Security guard
+    - j1-register-body-content j1-trade-Delivery rider
+    - j1-register-body-content j1-trade-House maid
+    - j1-register-body-content j1-all-work
+    - j1-register-body-content Cook
+    - j1-register-body-content j1-locate
+OK every button, job seeker
+
+### business signs up
+  tap s1-lang-English "English English English"
