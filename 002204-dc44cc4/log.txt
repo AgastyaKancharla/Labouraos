@@ -2747,3 +2747,45 @@ Real jobs nearby.
      [|Me
       |Me
   tap Home "Home Home"
+  tap j2-my-jobs "My jobs, Your Offer, Interviews and ಫಲಿತಾಂಶಗಳು My "
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your offers, interviews and results
+      |0
+      |Profile sent
+      |1
+      |Offers
+      |1
+      |Interviews
+      |Everything so far
+      |Selected
+      |Sat 26 Dec
+      |Selected at Green Leaf Cafe
+      |Pay ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 / 3
+      |No warnings.
+  office meetings {} -> {'meetings': [{'id': 'cd26db81-64d2-407c-994f-bb61d55a57b0', 'positionId': '60dead40-245f-4d77-9b2a-0223a7267c41', 'matchInterestId': '57a114e1-06b3-4943-b2df-f281de1389e6', 'vacancyId': '20a4d997-8614-40a2-a9c3-efa30b315b65', 'businessId': '3aa59b8e-348b-4676-a245-8d3470ed0826', 'jobSeekerId': 'de2
+{"meetings": [{"id": "cd26db81-64d2-407c-994f-bb61d55a57b0", "positionId": "60dead40-245f-4d77-9b2a-0223a7267c41", "matchInterestId": "57a114e1-06b3-4943-b2df-f281de1389e6", "vacancyId": "20a4d997-8614-40a2-a9c3-efa30b315b65", "businessId": "3aa59b8e-348b-4676-a245-8d3470ed0826", "jobSeekerId": "de24e1b3-23a2-4205-81db-414ae8241970", "status": "selected", "timesOffered": ["2026-12-27T05:00:00.000Z"], "timeChosen": "2026-12-27T05:00:00.000Z", "seekerAskedAt": "2026-12-26T00:41:16.095Z", "seekerPayBy": "2026-12-27T00:41:16.095Z", "seekerAcceptedAt": "2026-12-26T00:42:13.213Z", "interviewId": "b77e0ec0-4682-47a0-9523-a55a439cd035", "bookedAt": "2026-12-26T00:45:51.817Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-26T00:52:46.552Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-26T00:40:45.897Z", "updatedAt": "2026-12-26T00:52:46.892Z"}], "positions": [{"id": "60dead40-245f-4d77-9b2a-0223a7267c41", "vacancyId": "20a4d997-8614-40a2-a9c3-efa30b315b65", "businessId": "3aa59b8e-348b-4676-a245-8d3470ed0826", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "f1390442-ef35-4556-9d1c-4f057727c7ce", "paidAt": "2026-12-26T00:41:16.038Z", "boughtByAccountId": "e8fb4037-edb2-458b-935c-afa3d0ad2d52", "closedAt": "2026-12-26T00:52:46.899Z", "createdAt": "2026-12-26T00:40
+OK answers
+
+### log in j2-home
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In Kannada
+      |How Laboura works · 30 sec
+      |In Kannada
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
