@@ -87,3 +87,48 @@ Real jobs nearby.
       |Me
   tap j2-match-go "See the next step See the next step"
   tap ^match-.*-id$ "Do my ID check Do my ID check"
+  -- reg-id
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 2 of 3
+      |Check your ID
+      |Point at the QR on your Aadhaar
+      |Point at the QR on your Aadhaar
+      |Why your ID? It proves you are a real person and 18 or older.
+      |We keep only the last 4 digits of your Aadhaar number, never a picture of the card.
+      id-other|No Aadhaar, or QR not working? Use PAN, driving licence or voter ID
+      |Read: the QR code on your Aadhaar, on your own phone. Only its data is sent — never a picture of the card or y
+     [id-scan|Scan my Aadhaar
+      |Scan my Aadhaar
+  tap id-other "No Aadhaar, or QR not working? Use PAN, driving li"
+  -- id-other-form
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 2 of 3
+      |Use another ID
+      |Which ID do you have?
+     [|PAN card
+      |PAN card
+     [|Driving licence
+      |Driving licence
+     [|Voter ID
+      |Voter ID
+      |Next you take a photo of the front of your PAN card
+      |Next you take a photo of the front of your PAN card
+      |PAN number (like ABCDE1234F)
+     [id-number|PAN number (like ABCDE1234F)
+      |1
+      |Only a photo of the card. No selfie with the card: your selfie is already taken.
+      |2
+      |Our team compares the card with your selfie, and tells you in Alerts.
+     [id-next|Next: photo of the card (off)
+      |Next: photo of the card
+     [id-scan|Scan my Aadhaar
+      |Scan my Aadhaar
+  tap PAN card "PAN card PAN card"
+  tap Driving licence "Driving licence Driving licence"
+  tap Voter ID "Voter ID Voter ID"
+  tap Voter ID "Voter ID Voter ID"
+  keyboard top 1517, box id-number at [93, 862, 987, 922]
