@@ -29,3 +29,7 @@ Mem:           15982        5989         816          77        9598        9992
 phone up again: device
 app from run 51900993929
 -rw-r--r-- 1 runner runner 47886924 Dec 26 05:18 app-285f87fc13fe12f869fcbb5bf5ea1c6c425be63d.apk
+Performing Streamed Install
+Success
+
+######## part u
