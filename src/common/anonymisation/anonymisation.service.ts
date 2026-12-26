@@ -3,8 +3,18 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  checkEraseBlockers,
+  disputeAndMoneyBlockers,
+  eraseBlockedError,
+  type EraseCheck,
+  type EraseCheckOptions,
+  type EraseSubject,
+} from './erase-blockers';
+import { PricingService } from '../../modules/pricing/pricing.service';
 import { AuditService } from '../audit/audit.service';
 import {
   CANDIDATE_PHOTO_STORAGE,
@@ -38,6 +48,8 @@ export class AnonymisationService {
     private readonly auditService: AuditService,
     @Inject(CANDIDATE_PHOTO_STORAGE)
     private readonly photoStorage: CandidatePhotoStorage,
+    /** Guarantee days for the delete check; the 30-day default is used when absent (hand-built specs). */
+    @Optional() private readonly pricing?: PricingService,
   ) {}
 
   async canAnonymise(
@@ -409,125 +421,27 @@ export class AnonymisationService {
     subjectType: AnonymisableSubjectType,
     id: string,
   ): Promise<void> {
-    // 1. Open replacement claim check
-    if (subjectType === 'job_seeker') {
-      const openClaim = await this.prisma.replacementClaim.findFirst({
-        where: {
-          placement: { jobSeekerId: id },
-          OR: [
-            { decision: null },
-            {
-              decision: 'accepted',
-              placement: {
-                status: { in: ['dropped_out', 'active', 'confirmed'] },
-              },
-            },
-          ],
-        },
-      });
-      if (openClaim) {
-        throw new BadRequestException(
-          'Cannot anonymise: subject has an open replacement claim',
-        );
-      }
-      const droppedOutPlacement = await this.prisma.placement.findFirst({
-        where: {
-          jobSeekerId: id,
-          status: 'dropped_out',
-        },
-      });
-      if (droppedOutPlacement) {
-        throw new BadRequestException(
-          'Cannot anonymise: subject has an open replacement claim',
-        );
-      }
-    } else if (subjectType === 'business') {
-      const openClaim = await this.prisma.replacementClaim.findFirst({
-        where: {
-          placement: { businessId: id },
-          OR: [
-            { decision: null },
-            {
-              decision: 'accepted',
-              placement: {
-                status: { in: ['dropped_out', 'active', 'confirmed'] },
-              },
-            },
-          ],
-        },
-      });
-      if (openClaim) {
-        throw new BadRequestException(
-          'Cannot anonymise: subject has an open replacement claim',
-        );
-      }
-      const droppedOutPlacement = await this.prisma.placement.findFirst({
-        where: {
-          businessId: id,
-          status: 'dropped_out',
-        },
-      });
-      if (droppedOutPlacement) {
-        throw new BadRequestException(
-          'Cannot anonymise: subject has an open replacement claim',
-        );
-      }
-    }
+    // Open replacement claim, open bypass_suspected flag, money not yet paid: one implementation, shared with
+    // the "can this profile be deleted" check (erase-blockers.ts). The first reason stops the erase.
+    const [first] = await disputeAndMoneyBlockers(this.prisma, subjectType, id);
+    if (first) throw new BadRequestException(first.legacy ?? first.text);
+  }
 
-    // 2. Open bypass_suspected flag check
-    const placementIds: string[] = [];
-    if (subjectType === 'business') {
-      const pl = await this.prisma.placement.findMany({
-        where: { businessId: id },
-        select: { id: true },
-      });
-      placementIds.push(...pl.map((p) => p.id));
-    } else if (subjectType === 'job_seeker') {
-      const pl = await this.prisma.placement.findMany({
-        where: { jobSeekerId: id },
-        select: { id: true },
-      });
-      placementIds.push(...pl.map((p) => p.id));
-    }
+  /**
+   * Every reason this job seeker or business cannot be deleted now, in plain words (empty: it can).
+   * The one check behind the direct erase, the approval of an "Ask to delete" request and the app's
+   * delete-my-account desk (erase-blockers.ts).
+   */
+  async eraseBlockers(subject: EraseSubject, id: string, options: EraseCheckOptions = {}): Promise<EraseCheck> {
+    const record = await this.loadRecord(subject, id);
+    // Already erased: nothing to block (the erase itself is a no-op).
+    if (record.anonymisedAt) return { blocked: false, reasons: [] };
+    return checkEraseBlockers(this.prisma, this.pricing, subject, record.id as string, options);
+  }
 
-    const openFlag = await this.prisma.reviewFlag.findFirst({
-      where: {
-        kind: 'bypass_suspected',
-        status: 'open',
-        OR: [
-          { subjectType, subjectId: id },
-          ...(placementIds.length
-            ? [
-                {
-                  subjectType: 'placement',
-                  subjectId: { in: placementIds },
-                },
-              ]
-            : []),
-        ],
-      },
-    });
-    if (openFlag) {
-      throw new BadRequestException(
-        'Cannot anonymise: subject has an open bypass_suspected flag',
-      );
-    }
-
-    // 3. Money owed to or by them that is not yet paid (pending or approved)
-    const pendingPayment = await this.prisma.payment.findFirst({
-      where: {
-        OR: [
-          { jobSeekerId: id },
-          { businessId: id },
-          { referralId: id },
-        ],
-        status: { in: ['pending', 'approved'] },
-      },
-    });
-    if (pendingPayment) {
-      throw new BadRequestException(
-        'Cannot anonymise: subject has unpaid money pending or approved',
-      );
-    }
+  /** Throws 409 ERASE_BLOCKED with every reason when the profile cannot be deleted now. */
+  async assertCanErase(subject: EraseSubject, id: string, options: EraseCheckOptions = {}): Promise<void> {
+    const check = await this.eraseBlockers(subject, id, options);
+    if (check.blocked) throw eraseBlockedError(check.reasons);
   }
 }
