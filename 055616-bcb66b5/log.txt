@@ -3029,3 +3029,38 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-id-card
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |You got the job
+      |Cook · Green Leaf Cafe
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK log in j2-home
+
+### every button from j2-home
+  * j2-joined / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
+  * j2-joined / j2-joined-map "Directions to work Directions to work": opened com.google.android.permissioncontroller
