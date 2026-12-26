@@ -96,4 +96,28 @@ describe('Profile layout (CA04)', () => {
     expect(await within(drawer).findByText('Suresh Patil')).toBeInTheDocument();
     expect(within(drawer).getByText('Lakshmi Bai')).toBeInTheDocument();
   });
+
+  it('a job seeker and a business both have "Ask to delete" (a call agent only asks; the CEO decides)', async () => {
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile(),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+      'GET /screens/call-registration/job-seekers/js1': status,
+      'GET /call-work/people/js1/registration-status': { type: 'job_seeker', id: 'js1', code: 'JS-00198', name: 'Ramesh Gowda', status: 'active', guarantee: { daysLeft: 3 }, registration: { phoneVerified: true, consentsGranted: 5, consentsAsked: 5, consentAt: '2026-12-01T04:00:00Z', selfieAt: null, idCheck: null, paymentAt: null } },
+    });
+    signInAs('call_agent');
+    const seeker = renderScreen(<Profile />, seekerOpts);
+    expect(await screen.findByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete profile' })).toBeNull();
+    seeker.unmount();
+
+    mockApi({
+      'GET /call-work/people/BZ-00013': business,
+      'GET /call-work/home': homeData(),
+      'GET /businesses/b13/journey': journey,
+      'GET /businesses/b13/first-hire': { required: true, agreementSigned: false, agreementVersion: null, plan: 'full_at_selection', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null },
+    });
+    renderScreen(<Profile />, bizOpts);
+    expect(await screen.findByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
+  });
 });

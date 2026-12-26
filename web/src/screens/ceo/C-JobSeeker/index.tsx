@@ -21,6 +21,7 @@ import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
 import { StuckBox } from '../../shared/StuckBox';
 import { ProfileHero } from '../_kit/photos';
 import { ActionButton, CorrectNameButton } from '../_kit/actions';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
@@ -310,6 +311,7 @@ export default function JobSeekerDetail() {
             )}
             {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <CorrectNameButton jobSeekerId={d.id} currentName={d.name} />}
             {(role === 'ceo' || role === 'manager') && <BanButton subjectType="job_seeker" subjectId={d.id} name={d.name} />}
+            <DeleteProfileButton kind="job_seeker" id={d.id} code={d.code} />
           </div>
           }
         />
