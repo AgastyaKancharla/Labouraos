@@ -98,6 +98,21 @@ describe('Customer PIN sign-in', () => {
     expect(stillLocked.body.code).toBe('PIN_LOCKED');
   });
 
+  it('many guesses at the same moment, each from another phone, are no way round the 5 tries', async () => {
+    const phone = newPhone();
+    await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '2580', device: device() }).expect(200);
+    const pins = app.get(CustomerPinService);
+    const guesses = await Promise.allSettled(Array.from({ length: 40 }, (_, i) =>
+      pins.signInWithPin({ phone, pin: String(7000 + i) }, { ip: `10.9.0.${i}`, userAgent: null, installationId: `${installation}-guess-${i}` })));
+    const codes = guesses.map((g) => (g.status === 'rejected' ? (g.reason as { getResponse(): { code: string } }).getResponse().code : 'IN'));
+    expect(codes.filter((c) => c === 'PIN_INVALID').length).toBeLessThanOrEqual(4);
+    expect(codes.filter((c) => c === 'PIN_LOCKED').length).toBeGreaterThanOrEqual(36);
+    const row = await prisma.customerAccount.findUniqueOrThrow({ where: { phone: `+91${phone}` } });
+    expect(row.pinLockedUntil).not.toBeNull();
+    // One lock, not one for each guess: the next lock is still the 1-hour one.
+    expect(row.pinLockCount).toBe(1);
+  });
+
   it('an unknown number answers like a wrong PIN', async () => {
     const res = await json(http().post(`${API}/auth/pin/verify`)).send({ phone: newPhone(), pin: '2580', device: device() }).expect(400);
     expect(res.body.code).toBe('PIN_INVALID');

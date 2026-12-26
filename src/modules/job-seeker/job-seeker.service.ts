@@ -19,6 +19,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { detectSelfieImageType } from '../../common/image-type';
 import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
@@ -157,6 +158,8 @@ const NEVER_EDITED_JOB_SEEKER_FIELDS = ['policeVerified', 'cvStoragePath'];
 
 /** Who pays through a payment-only link (design CA08e "Who is it?"). Never personal data beyond the relation. */
 export const PAYMENT_PAYER_RELATIONS = ['brother', 'sister', 'parent', 'spouse', 'friend', 'other'] as const;
+
+const PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
 @Injectable()
 export class JobSeekerService {
@@ -1797,7 +1800,10 @@ export class JobSeekerService {
   }
 
   async uploadPhoto(jobSeekerId: string, photo: { buffer: Buffer; mimetype: string }, actorId: string) {
-    if (!photo.buffer.length || !photo.mimetype.toLowerCase().startsWith('image/')) {
+    // The type kept with the file is read from its bytes, else one of the photo types: never an SVG or a page a browser would run.
+    const claimed = photo.mimetype.toLowerCase();
+    const contentType = detectSelfieImageType(photo.buffer) ?? (PHOTO_TYPES.includes(claimed) ? claimed : null);
+    if (!photo.buffer.length || !contentType) {
       throw new BadRequestException('A valid image file is required');
     }
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId } });
@@ -1818,7 +1824,7 @@ export class JobSeekerService {
 
     const path = `job-seekers/${seeker.id}/profile-photo`;
     const photoTakenAt = this.consentClock.now();
-    await this.photoStorage.put(path, photo.buffer, photo.mimetype);
+    await this.photoStorage.put(path, photo.buffer, contentType);
     const updated = await this.prisma.jobSeeker.update({
       where: { id: seeker.id },
       data: { photoStoragePath: path, photoTakenAt },

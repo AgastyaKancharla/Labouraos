@@ -29,7 +29,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** A picked time must still be this far away when it is fixed. */
 const FIX_AHEAD_MS = HOUR_MS;
 const BOOKED_SLOT_MS = HOUR_MS;
-const SWEEP_MAX = 200;
+const SWEEP_PAGE = 200;
 /** Review flags on an interview that keep the next person locked until staff close them. */
 const LOCKING_FLAGS = ['interview_result_mismatch', 'interview_no_result'];
 
@@ -540,17 +540,25 @@ export class AppMeetingService {
     });
   }
 
+  /** Goes through every live interview, a page at a time: with only the oldest page, 200 that wait for their day would hold up all later ones. */
   private async settle(where: Prisma.AppMeetingWhereInput): Promise<number> {
-    const rows = await this.prisma.appMeeting.findMany({ where: { AND: [where, { status: { in: ['waiting_seeker', 'booked', 'check'] } }] }, orderBy: { updatedAt: 'asc' }, take: SWEEP_MAX });
     let moved = 0;
-    for (const row of rows) {
-      try {
-        if (row.status === 'waiting_seeker' ? await this.settleWaiting(row) : await this.settleInterview(row)) moved += 1;
-      } catch (error) {
-        this.logger.warn(`App interview ${row.id} could not be brought up to date: ${(error as Error).message}`);
+    let after: string | undefined;
+    for (;;) {
+      const rows = await this.prisma.appMeeting.findMany({
+        where: { AND: [where, { status: { in: ['waiting_seeker', 'booked', 'check'] } }, ...(after ? [{ id: { gt: after } }] : [])] },
+        orderBy: { id: 'asc' }, take: SWEEP_PAGE,
+      });
+      for (const row of rows) {
+        try {
+          if (row.status === 'waiting_seeker' ? await this.settleWaiting(row) : await this.settleInterview(row)) moved += 1;
+        } catch (error) {
+          this.logger.warn(`App interview ${row.id} could not be brought up to date: ${(error as Error).message}`);
+        }
       }
+      if (rows.length < SWEEP_PAGE) return moved;
+      after = rows[rows.length - 1]!.id;
     }
-    return moved;
   }
 
   private async settleWaiting(meeting: AppMeeting): Promise<boolean> {

@@ -57,6 +57,43 @@ describe('MatchingService: the Laboura app lists', () => {
     return { service, prisma, photos };
   }
 
+  describe('nobody can work out an exact place or a number from the lists (26 Dec 2026)', () => {
+    it('moving a pin around cannot narrow a home or a shop below about a kilometre', async () => {
+      // Two homes 700 m apart in the same square kilometre read the same from every shop pin.
+      const distances = async (home: { latitude: number; longitude: number }) => {
+        const out: number[] = [];
+        for (let i = 0; i < 12; i += 1) {
+          const { service } = setup({ seekers: [seeker('js-1', home)], vacancies: [vacancy('v-1', { latitude: 12.93 + i * 0.007, longitude: 77.55 + i * 0.006 })] });
+          const people = await service.appPeopleForVacancy('v-1', { page: 1 });
+          const jobs = await service.appJobsForSeeker('js-1', { page: 1 });
+          out.push(people.people[0]?.distanceKm ?? -1, jobs.jobs[0]?.distanceKm ?? -1);
+        }
+        return out;
+      };
+      expect(await distances({ latitude: 12.9662, longitude: 77.5962 })).toEqual(await distances({ latitude: 12.9738, longitude: 77.6038 }));
+    });
+
+    it('both lists and the pair check agree at the edge of his travel distance', async () => {
+      for (let i = 0; i < 25; i += 1) {
+        const { service } = setup({ seekers: [seeker('js-1', { travelDistanceKm: 5 })], vacancies: [vacancy('v-1', { latitude: 13.0 + i * 0.001, longitude: 77.6 })] });
+        const listed = (await service.appJobsForSeeker('js-1', { page: 1 })).total === 1;
+        expect((await service.appPeopleForVacancy('v-1', { page: 1 })).total === 1).toBe(listed);
+        expect(await service.appPairCheck('v-1', 'js-1')).toBe(listed ? 'suitable' : 'not_suitable');
+      }
+    });
+
+    it('a mobile number with dots, or typed as the area, is not shown; ordinary hours are', async () => {
+      const { service } = setup({ vacancies: [vacancy('v-1', { locality: 'Call 98.45.01.23.45', weeklyOff: '(98450) 12345', workingHours: '9.30-6.30, 10.30-7.30' })] });
+      expect((await service.appJobsForSeeker('js-1', { page: 1 })).jobs[0]).toMatchObject({ area: 'Jayanagar', weeklyOff: null, workingHours: '9.30-6.30, 10.30-7.30' });
+    });
+
+    it("a store reviewer's shop is shown nobody by the staff matcher's pool", async () => {
+      const row = vacancy('v-1');
+      const { service } = setup({ vacancies: [{ ...row, business: { ...row.business, storeReview: true } }] });
+      expect(await service.appPeopleForVacancy('v-1', { page: 1 })).toMatchObject({ total: 0, people: [] });
+    });
+  });
+
   describe('jobs for one job seeker', () => {
     it('lists a suitable job with only the allowed fields: no business name, address, code, pin or slot', async () => {
       const { service } = setup();
@@ -65,7 +102,7 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(Object.keys(page.jobs[0]!).sort()).toEqual([
         'area', 'businessKind', 'distanceKm', 'extras', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'vacancyId', 'weeklyOff', 'workingHours',
       ]);
-      expect(page.jobs[0]).toMatchObject({ vacancyId: 'v-1', trade: 'Electrician', businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000, distanceKm: 1 });
+      expect(page.jobs[0]).toMatchObject({ vacancyId: 'v-1', trade: 'Electrician', businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000, distanceKm: 2 });
       expect(JSON.stringify(page)).not.toMatch(/Green Leaf|Test Street|00009999|VC-|biz-1/);
     });
 
