@@ -20,15 +20,16 @@ const DAY_MS = 24 * HOUR_MS;
 export const CUSTOMER_OTP_LIMITS = {
   perPhonePerHour: 5,
   perPhonePerDay: 10,
-  perAddressPerHour: 60,
+  /** 200, was 60 (27 Dec 2026): on mobile data thousands of phones share one address. The daily total still holds. */
+  perAddressPerHour: 200,
   perDevicePerHour: 10,
   /** Wrong codes for one phone from one installation: someone else cannot lock a person's number (N4). */
   wrongCodesPerPhonePerHour: 10,
-  wrongCodesPerAddressPerHour: 50,
+  wrongCodesPerAddressPerHour: 200,
   wrongCodesPerDevicePerHour: 20,
   /** New app accounts made with a PIN (no code proves the number, so nobody may take many numbers): the code limits again. */
   newPinsPerDevicePerHour: 10,
-  newPinsPerAddressPerHour: 60,
+  newPinsPerAddressPerHour: 200,
   /** From this many codes in an hour (phone or installation), a human check is asked for. */
   humanCheckAfter: 3,
 } as const;

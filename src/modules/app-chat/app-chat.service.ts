@@ -1,5 +1,6 @@
 import { ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { AppChat, Prisma } from '@prisma/client';
+import { BusyGate } from '../../common/busy-gate';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
@@ -74,7 +75,20 @@ export class AppChatService {
     return { unread: await this.prisma.appChatMessage.count({ where: { chatId: chat.id, sender: 'staff', ...(chat.customerReadAt ? { createdAt: { gt: chat.customerReadAt } } : {}) } }) };
   }
 
+  /** One message of an account at a time, in order: taps in a row can neither pass the limits nor cross each other's answers. */
+  private readonly turns = new Map<string, BusyGate>();
+
   async send(accountId: string, body: Body) {
+    const turn = this.turns.get(accountId) ?? new BusyGate(1, 3);
+    this.turns.set(accountId, turn);
+    try {
+      return await turn.run(() => this.sendInTurn(accountId, body));
+    } finally {
+      if (turn.idle) this.turns.delete(accountId);
+    }
+  }
+
+  private async sendInTurn(accountId: string, body: Body) {
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     if (!text) throw invalid('Write a message first', 'text');
     if (text.length > MAX_MESSAGE) throw invalid(`A message can have ${MAX_MESSAGE} letters at most`, 'text');

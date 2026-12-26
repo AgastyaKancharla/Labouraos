@@ -13,7 +13,7 @@ export type AppInstallStep = (typeof APP_INSTALL_STEPS)[number];
 const INSTALLATION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR_MS = 60 * 60 * 1000;
 /** New phones counted for one internet address in an hour: many phones share one carrier address, a script makes far more. */
-export const NEW_INSTALLS_PER_ADDRESS_PER_HOUR = 60;
+export const NEW_INSTALLS_PER_ADDRESS_PER_HOUR = 600;
 const ADDRESSES_KEPT = 5000;
 
 /**

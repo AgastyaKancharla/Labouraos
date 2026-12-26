@@ -1,4 +1,4 @@
-import { MatchingService } from './matching.service';
+import { MatchingService, squareAround } from './matching.service';
 
 /**
  * The matcher's read-only views for the Laboura app (switch app_jobs_and_people): "Jobs for me", "People for my vacancy"
@@ -38,7 +38,9 @@ describe('MatchingService: the Laboura app lists', () => {
       trade: { findMany: jest.fn().mockResolvedValue([{ name: 'Electrician', nameKey: 'electrician', alsoCalled: [], category: 'Repairs' }]), findFirst: jest.fn().mockResolvedValue({ id: 'trade-1' }) },
       area: { findMany: jest.fn().mockResolvedValue([]) },
       placement: { findMany: jest.fn().mockResolvedValue(opts.placements ?? []) },
+      jobSeekerTrade: { groupBy: jest.fn(async () => [{ trade: 'Electrician' }, { trade: 'Cook' }]) },
       vacancy: {
+        groupBy: jest.fn(async () => [...new Set(vacancies.map((v) => v.tradeSkill))].map((tradeSkill) => ({ tradeSkill }))),
         findMany: jest.fn(async (q: { where: { status: string; id?: string } }) => vacancies.filter((v) => v.status === q.where.status && (!q.where.id || v.id === q.where.id))),
         findFirst: jest.fn(async (q: { where: { id: string } }) => vacancies.find((v) => v.id === q.where.id) ?? null),
       },
@@ -237,5 +239,20 @@ describe('MatchingService: the Laboura app lists', () => {
       const { service } = setup({ placements: [{ vacancyId: 'v-1', status: 'confirmed', paymentDueAt: null }] });
       expect((await service.appPeopleForVacancy('v-1', { page: 1 })).waiting).toBe('full');
     });
+  });
+});
+
+describe('squareAround: the database filter never leaves out a place the distance rule would take', () => {
+  it('holds every point on the circle, in the south and the north of India', () => {
+    for (const at of [{ latitude: 8.1, longitude: 77.5 }, { latitude: 12.97, longitude: 77.59 }, { latitude: 34.1, longitude: 74.8 }]) {
+      for (const km of [1, 5, 20, 40, 100]) {
+        const box = squareAround(at, km);
+        for (let angle = 0; angle < 360; angle += 15) {
+          const lat = at.latitude + ((km / 6371) * (180 / Math.PI)) * Math.sin((angle * Math.PI) / 180);
+          const lon = at.longitude + ((km / 6371) * (180 / Math.PI) * Math.cos((angle * Math.PI) / 180)) / Math.cos((at.latitude * Math.PI) / 180);
+          expect(lat >= box.latitude.gte && lat <= box.latitude.lte && lon >= box.longitude.gte && lon <= box.longitude.lte).toBe(true);
+        }
+      }
+    }
   });
 });

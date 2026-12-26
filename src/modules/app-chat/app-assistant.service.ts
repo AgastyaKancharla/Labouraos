@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BusyGate } from '../../common/busy-gate';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { supportContact } from '../../common/customer-auth/customer-app.constants';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
@@ -40,6 +41,9 @@ const REPLY_TOOL = {
 @Injectable()
 export class AppAssistantService {
   private readonly logger = new Logger(AppAssistantService.name);
+
+  /** Questions with the AI company at the same moment; more wait, and too many go to the team. */
+  private readonly gate = new BusyGate(20, 40);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -111,7 +115,7 @@ export class AppAssistantService {
     const support = supportContact();
     try {
       const sheet = answerSheet(await this.pricing.current(), support);
-      const response = await fetch(API_URL, {
+      const response = await this.gate.run(() => fetch(API_URL, {
         method: 'POST',
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -126,7 +130,7 @@ export class AppAssistantService {
           tool_choice: { type: 'tool', name: 'reply' },
           messages,
         }),
-      });
+      }));
       if (!response.ok) {
         this.logger.warn(`Assistant not answering: HTTP ${response.status}`);
         return null;

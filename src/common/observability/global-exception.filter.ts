@@ -30,6 +30,15 @@ function codeOf(details: unknown): string | null {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : null;
 }
 
+/** 4xx of Express' body reader (http-errors: `type` like "entity.too.large"), which is no HttpException of Nest. */
+function requestFault(exception: unknown): number | null {
+  const e = exception as { type?: unknown; statusCode?: unknown } | null;
+  // Text with a zero byte in it, which the database refuses to keep: no keyboard types that.
+  if (exception instanceof Error && /invalid byte sequence for encoding .{1,8}UTF8.{1,8} 0x00/.test(exception.message)) return HttpStatus.BAD_REQUEST;
+  const ours = typeof e?.type === 'string' && /^(entity|request|encoding|charset|parameters|stream)\./.test(e.type);
+  return ours && typeof e?.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : null;
+}
+
 @Injectable()
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -58,6 +67,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = (resObj.message as string) || exception.message;
         errorDetails = resObj;
       }
+    } else if (requestFault(exception)) {
+      // The body reader's own answers (too big, not JSON, cut off): the sender's fault, never an alarm for us.
+      status = requestFault(exception)!;
+      message = status === HttpStatus.PAYLOAD_TOO_LARGE ? 'This is too much text or too big a file' : 'The request could not be read';
     } else if (exception instanceof Error) {
       message = exception.message;
     }

@@ -261,6 +261,7 @@ model JobSeekerTrade {
 
   @@unique([jobSeekerId, trade])
   @@index([jobSeekerId])
+  @@index([trade])
 }
 
 model Trade {
@@ -904,6 +905,7 @@ model Vacancy {
   @@index([branchId])
   @@index([replacementForPlacementId])
   @@index([tradeSkill])
+  @@index([status, tradeSkill])
   @@index([belowLegalMinimum])
   @@index([status])
   @@index([businessShiftId])

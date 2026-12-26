@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { BusyGate } from '../../common/busy-gate';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
@@ -71,6 +72,9 @@ export class CustomerInterestService {
     private readonly notifications: CustomerNotificationService,
   ) {}
 
+  /** The jobs lists worked out at the same moment; the rest wait their turn (load test, 27 Dec 2026). */
+  private readonly jobsGate = new BusyGate(6, 300);
+
   // ─── Job seeker ───────────────────────────────────────────────────────
 
   async suitableJobs(accountId: string, profileId: string, pageText: unknown) {
@@ -83,11 +87,11 @@ export class CustomerInterestService {
     });
     const freeMatching = await appInterviewsOn(this.switches);
     const over = freeMatching ? await this.pairsOver({ jobSeekerId }) : new Set<string>();
-    const list = await this.matching.appJobsForSeeker(jobSeekerId, {
+    const list = await this.jobsGate.run(() => this.matching.appJobsForSeeker(jobSeekerId, {
       page,
       freeMatching,
       hiddenVacancyIds: rows.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.vacancyId),
-    });
+    }));
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
     return {
       page: list.page,
