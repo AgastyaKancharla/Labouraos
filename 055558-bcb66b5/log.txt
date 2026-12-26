@@ -2388,3 +2388,62 @@ Real jobs nearby.
      [|Me
       |Me
   tap Me "Me Me"
+  tap j8-payments "My payments, What you paid, and your receipts My p"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |Paid
+     [q1-paid-720b5c77-6ab3-4878-8d8b-c5b781cab6b1|Interview fee, 26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 6377 · ರಸೀದಿಗೆ ಒತ್ತಿ, ₹499
+      |Interview fee
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 6377 · ರಸೀದಿಗೆ ಒತ್ತಿ
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-fee|When do I pay?
+  tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  ?? ENGLISH ON THE SCREEN [] "UPI ID"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+  keyboard top 682, box payout-upi at [105, 456, 615, 502]
+  type payout-upi "ravi.test@okaxis"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
