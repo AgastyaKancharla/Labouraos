@@ -3298,3 +3298,9 @@ OK log in b2-home
   * b8-setup-body-content / 2 years "2 years 2 years": changed the page
   * b8-setup-body-content / 3 years "3 years 3 years": changed the page
   * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b7-account-body-content / Home "Home Home": went to b2-home-body
+  * b2-home-body-content / Home "Home Home": went to b2-home-body
+  * b2-home-body-content / People "People People": went to b3-people-live-body-content
+  * b3-people-live-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / b7-vac-cd9c398a-a82d-4ed1-b413-348905812901 "Cook · 1 person, Filled, ₹15,000 to ₹18,000 a month, 1 of 1 ": went to q6-details
+  * b7-account-body-content / People "People People": went to b3-people-live-body-content
