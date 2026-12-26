@@ -26,3 +26,8 @@ Mem:           15983        6287         817          77        9305        9695
  00:19:01 up 2 min,  0 users,  load average: 3.40, 1.35, 0.51
 * daemon not running; starting now at tcp:5037
 * daemon started successfully
+phone up again: device
+app from run 51867072849
+-rw-r--r-- 1 runner runner 47600204 Dec 26 00:19 app-e68dfefe14a3d42fc7043279dba32518697b55f4.apk
+Performing Streamed Install
+Success
