@@ -3503,3 +3503,54 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap Jobs "Jobs Jobs"
+  -- j3-jobs-live-body-content
+      |1 job suits you
+      |Laboura
+      |Jobs
+      |Jobs that suit your work, pay and area
+     [j3-salary|Salary you want, ₹14,000 to ₹17,000 a month, Change
+      |Salary you want
+      |₹14,000 to ₹17,000 a month
+      |Change
+     [j3-job-657b0ed8-51e4-41b5-bc95-8bcde9bb4165|They are interested, Cook, Restaurant · Jayanagar, Less than 1 km away, Salary every month, ₹15,000–18,000, An
+      |They are interested
+      |Cook
+      |Restaurant · Jayanagar
+      |Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Any shift
+      |See this job
+      |You see the name and the place of the business when the interview is fixed.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^j3-job- "They are interested, Cook, Restaurant · Jayanagar,"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Pays what you want
+      |This business is interested in you
+      |Tap Interested if you like this job. It is free.
+      |Distance
+      |0 km
+      |From the place you gave us
+      |Shift
+      |Any shift
+      |Business
+      |Restaurant
+      |Area
+      |Jayanagar
+     [j4-interested|I'm interested
+      |I'm interested
+  tap j4-interested "I'm interested I'm interested"
