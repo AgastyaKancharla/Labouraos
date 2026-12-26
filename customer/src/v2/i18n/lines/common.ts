@@ -2,6 +2,13 @@ import type { Line } from './line';
 
 /** The shared building blocks, the parts several screens use, and small words: English, Hindi, Kannada. */
 export const COMMON_LINES: readonly Line[] = [
+  ['Your ID is being checked', 'आपकी ID की जांच हो रही है', 'ನಿಮ್ಮ ID ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ'],
+  ['ID being checked', 'ID की जांच जारी', 'ID ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ'],
+  ['Your Aadhaar is genuine. Its name is written differently from the name you gave, so our team is checking it.', 'आपका आधार असली है। उस पर नाम आपके बताए नाम से अलग लिखा है, इसलिए हमारी टीम जांच रही है।', 'ನಿಮ್ಮ ಆಧಾರ್ ಅಸಲಿ. ಅದರ ಹೆಸರು ನೀವು ಕೊಟ್ಟ ಹೆಸರಿಗಿಂತ ಬೇರೆ ರೀತಿ ಬರೆದಿದೆ, ಹಾಗಾಗಿ ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತಿದೆ.'],
+  ['Our team is checking the ID you sent. We tell you here when it is done.', 'हमारी टीम आपकी भेजी ID जांच रही है। पूरा होने पर हम आपको यहां बताएंगे।', 'ನೀವು ಕಳಿಸಿದ ID ಅನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತಿದೆ. ಮುಗಿದ ಮೇಲೆ ಇಲ್ಲಿ ತಿಳಿಸುತ್ತೇವೆ.'],
+  ['Nothing to do now', 'अभी कुछ नहीं करना है', 'ಈಗ ಏನೂ ಮಾಡಬೇಕಾಗಿಲ್ಲ'],
+  ['ID received', 'ID मिल गई', 'ID ಸಿಕ್ಕಿದೆ'],
+  ['Do this first', 'पहले यह करें', 'ಮೊದಲು ಇದನ್ನು ಮಾಡಿ'],
   ['When were you born?', 'आपका जन्म कब हुआ?', 'ನೀವು ಯಾವಾಗ ಹುಟ್ಟಿದಿರಿ?'],
   ['How long have you done it?', 'आप यह काम कब से कर रहे हैं?', 'ಎಷ್ಟು ಸಮಯದಿಂದ ಈ ಕೆಲಸ ಮಾಡುತ್ತಿದ್ದೀರಿ?'],
   ['Which area do you live in?', 'आप किस इलाके में रहते हैं?', 'ನೀವು ಯಾವ ಏರಿಯಾದಲ್ಲಿ ಇದ್ದೀರಿ?'],

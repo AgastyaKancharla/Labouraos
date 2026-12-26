@@ -30,6 +30,7 @@ import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen } from './fit';
 import { t2, tallScript, trText } from './i18n';
+import { strongParts } from './i18n/emphasis';
 import { useNav, type V2Params, type V2Route } from './nav';
 
 const logoMark = require('../../assets/logo-mark.png');
@@ -224,6 +225,14 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
+/** The words of a <Txt> in the app's language, the few that matter most bold: navy on a page, white on the blue top. */
+function weighted(children: ReactNode, muted: boolean | undefined, color: string | undefined): ReactNode {
+  const cut = typeof children === 'string' ? strongParts(children, t2(children)) : null;
+  if (!cut) return trText(children);
+  const ink = color === C.onHeader || color === C.onHero ? C.white : muted ? C.navy : undefined;
+  return [cut[0], <Text key="strong" style={[{ fontFamily: fonts.body700 }, ink ? { color: ink } : null]}>{cut[1]}</Text>, cut[2]];
+}
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   return (
     <Text
@@ -244,7 +253,7 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
         style,
       ]}
     >
-      {trText(children)}
+      {weighted(children, muted || v === 'note', v === 'hs' ? C.onHero : color)}
     </Text>
   );
 }
@@ -341,27 +350,26 @@ export function Header({ title, sub, kicker, back, backTo, backParams, onBack, r
       </LinearGradient>
     );
   }
+  // The page name stands on the logo's own line, as in the design: no empty blue above it (owner, 26 Dec 2026).
+  const beside = title !== undefined && !kicker && !left && !right;
+  const name = title ? (
+    <Text accessibilityRole="header" style={[styles.h1, tall(28), beside ? styles.h1Beside : { marginTop: 8 }]}>
+      {t2(title)}
+    </Text>
+  ) : null;
   return (
     <View>
       <LinearGradient colors={[C.blue, C.blueDark]} style={styles.hd}>
-        <Between>
-          <Row gap={8}>
-            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
-            {left}
-          </Row>
-          <Row gap={8}>
-            {right}
-            {logo ? <Logo /> : null}
-          </Row>
-        </Between>
-        {kicker ? <Txt v="kicker" style={{ marginTop: 12 }}>{kicker}</Txt> : null}
-        {title ? (
-          <Text accessibilityRole="header" style={[styles.h1, tall(28), { marginTop: kicker ? 2 : 12 }]}>
-            {t2(title)}
-          </Text>
-        ) : null}
+        <Row gap={10}>
+          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+          {left ? <Row gap={8}>{left}</Row> : null}
+          {beside ? name : kicker ? <Txt v="kicker" style={styles.h1Beside}>{kicker}</Txt> : <View style={styles.h1Beside} />}
+          {right}
+          {logo ? <Logo /> : null}
+        </Row>
+        {beside ? null : name}
         {sub ? <Txt v="tiny" color={C.onHeader} style={{ marginTop: 4 }}>{sub}</Txt> : null}
-        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 12 }} /> : null}
+        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 10 }} /> : null}
         {children}
       </LinearGradient>
       <Swoosh />
@@ -1222,8 +1230,9 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingTop: 14, paddingHorizontal: 20, paddingBottom: 18 },
+  hd: { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 14 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
+  h1Beside: { flex: 1 },
   body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
   cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
   card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 18, padding: 16, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },

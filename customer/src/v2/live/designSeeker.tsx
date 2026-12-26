@@ -135,6 +135,8 @@ interface IdCardProps {
   facts: SeekerFacts;
   /** Only the server's own ID check. */
   verified: boolean;
+  /** Our team is looking at the ID. */
+  checking?: boolean;
   /** The photo step is done. */
   hasPhoto: boolean;
   /** The picture itself, when the server sent it. */
@@ -146,10 +148,10 @@ interface IdCardProps {
  * The design's ID card with the person's own details. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top
  * line on one row, so on a phone of 390 points or less "Not verified yet" is cut off; here the line wraps.
  */
-export function SeekerIdCard({ name, code, facts, verified, hasPhoto, photoUrl, onPress }: IdCardProps) {
+export function SeekerIdCard({ name, code, facts, verified, checking = false, hasPhoto, photoUrl, onPress }: IdCardProps) {
   const where = facts.area && facts.travelKm ? t2('{area} · up to {n} km away', { area: facts.area, n: facts.travelKm }) : facts.area;
   const chips = [facts.pay ? t2('Wants {pay}', { pay: facts.pay }) : null, [shiftName(facts.shift), facts.jobType].filter(Boolean).join(' · ') || null].filter((x): x is string => x !== null);
-  const state = t2(verified ? 'VERIFIED' : 'Not verified yet');
+  const state = t2(verified ? 'VERIFIED' : checking ? 'ID being checked' : 'Not verified yet');
   const words = [name, state, facts.work, where, ...chips, facts.languages, code ? t2('Laboura ID {code}', { code }) : null, t2('Edit my details')].filter(Boolean).join('. ');
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} style={styles.idWrap} testID="j2-id-card">
@@ -208,6 +210,8 @@ interface HappeningProps {
   /** The small word above the title. */
   pill?: string;
   tone?: 'good' | 'due';
+  /** The person waits for our team: an amber word and a quiet button. */
+  waiting?: boolean;
   /** On the right of the small word: how long there is. */
   when?: string | null;
   title: string;
@@ -221,11 +225,11 @@ interface HappeningProps {
 }
 
 /** The design's first card: what is going on now, and the one thing to do next. */
-export function Happening({ pill = "What's happening", tone, when, title, about, body, done = [], button, testID }: HappeningProps) {
+export function Happening({ pill = "What's happening", tone, waiting, when, title, about, body, done = [], button, testID }: HappeningProps) {
   return (
     <Card variant="focus" tone={tone} testID={testID}>
       <Between style={styles.wrap}>
-        <Pill tone={tone === 'due' ? 'orange' : tone === 'good' ? 'green' : 'blue'}>{pill}</Pill>
+        <Pill tone={waiting ? 'amber' : tone === 'due' ? 'orange' : tone === 'good' ? 'green' : 'blue'}>{pill}</Pill>
         {when ? <Txt v="tiny" muted w={600}>{when}</Txt> : null}
       </Between>
       <Txt v="title">{title}</Txt>
@@ -236,7 +240,7 @@ export function Happening({ pill = "What's happening", tone, when, title, about,
           {done.map((word) => <Pill key={word} tone="green" d={ic.check}>{word}</Pill>)}
         </Row>
       ) : null}
-      {button ? <Btn size="lg" label={button.label} onPress={button.onPress} testID={button.testID} /> : null}
+      {button ? <Btn size="lg" variant={waiting ? 'line' : 'primary'} label={button.label} onPress={button.onPress} testID={button.testID} /> : null}
     </Card>
   );
 }
@@ -335,24 +339,22 @@ export function shortTime(iso: string, now: number): string {
 
 export function Latest({ items, onAll }: { items: InboxMessage[]; onAll: () => void }) {
   const now = useNow();
+  // As in the design: this part shows once there is news.
+  if (items.length === 0) return null;
   return (
     <>
       <Sec title="Latest" link={t2('All')} onLink={onAll} />
-      {items.length === 0 ? (
-        <EmptyCard d={ic.bell} title="You are up to date" body="We tell you here as soon as something happens." testID="j2-latest-empty" />
-      ) : (
-        <Card gap={0} onPress={onAll} testID="j2-latest">
-          {items.map((m, i) => (
-            <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
-              <Between align="flex-start">
-                <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
-                <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
-              </Between>
-              <Txt v="tiny" muted>{alertText(m.body)}</Txt>
-            </Step>
-          ))}
-        </Card>
-      )}
+      <Card gap={0} onPress={onAll} testID="j2-latest">
+        {items.map((m, i) => (
+          <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
+            <Between align="flex-start">
+              <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
+              <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
+            </Between>
+            <Txt v="tiny" muted>{alertText(m.body)}</Txt>
+          </Step>
+        ))}
+      </Card>
     </>
   );
 }

@@ -88,7 +88,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
 
   it('what is still to do is one small line that opens the real steps, and is never called done', async () => {
     await draw();
-    expect(await screen.findByTestId('j2-left')).toHaveTextContent(/Still to do.*Your permission, photo and ID check.*Finish it now and be ready for your first interview.*Do it now/);
+    expect(await screen.findByTestId('j2-left')).toHaveTextContent(/Do this first.*Your permission, photo and ID check.*Finish it now and be ready for your first interview.*Do it now/);
     await fireEvent.press(screen.getByTestId('j2-left-go'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');
   });
@@ -125,7 +125,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const steps = (over: Partial<typeof base.steps>) => meenaHome({ steps: { ...base.steps, consent: 'done', selfie: 'done', idCheck: 'done', ...over } });
     expect(leftToDo(steps({ selfie: 'not_started', idCheck: 'not_started' }))).toEqual({ title: 'Your photo and ID check', sub: 'Finish it now and be ready for your first interview', to: 'J9Verify' });
     expect(leftToDo(steps({ idCheck: 'in_progress' }))?.title).toBe('Your ID check');
-    expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true })).toEqual({ title: 'We have your ID', sub: 'You can use the app as usual. We tell you if anything else is needed.', to: null });
+    expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true })).toEqual({ title: 'Your ID is being checked', sub: 'Our team is checking the ID you sent. We tell you here when it is done.', to: null });
     expect(leftToDo({ ...steps({ idCheck: 'in_progress' }), idWaitingForTeamLead: true, anotherIdRequested: true })?.to).toBe('J9Verify');
     // Not paid is not "to do": the card of an interview that waits asks for the fee.
     expect(leftToDo(steps({}))).toBeNull();
@@ -155,16 +155,14 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(matchNews([match({ meeting: meeting({ state: 'not_taken' }) })], now)).toBeNull();
   });
 
-  it('Help, Alerts, the tabs, Interview offers and My jobs lead to their screens', async () => {
+  it('Help, Alerts and the tabs lead to their screens', async () => {
     await draw();
     await fireEvent.press(await screen.findByTestId('j2-help'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
     await fireEvent.press(screen.getByLabelText('Alerts'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X1Alerts');
-    await fireEvent.press(screen.getByTestId('j2-offers'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J5Requests');
-    await fireEvent.press(screen.getByTestId('j2-my-jobs'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J7MyJobs');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Interviews' }));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/J5Requests');
     await fireEvent.press(screen.getByRole('tab', { name: 'Me' }));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J8Me');
     expect(screen.queryByTestId('j2-answer')).toBeNull();
@@ -179,8 +177,17 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(api.matches).not.toHaveBeenCalled();
     for (const never of [/fee/i, /pay /i, /₹499/, /sign-up/i, /steps/i]) expect(screen.queryByText(never)).toBeNull();
     expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/Meena Kumari/);
-    await fireEvent.press(screen.getByTestId('j2-jobs-details'));
+    await fireEvent.press(screen.getByTestId('j2-id-card'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
+  });
+
+  it('an Aadhaar whose name differs: a card near the top says it is being checked and why, and who to talk to', async () => {
+    const base = meenaHome();
+    await draw(fakeApi({ home: async () => ({ ...base, steps: { ...base.steps, consent: 'done', selfie: 'done', idCheck: 'in_progress' }, idPartlyVerified: true, idWaitingForTeamLead: true }) }));
+    expect(await screen.findByTestId('j2-left')).toHaveTextContent(/Your ID is being checked.*Your Aadhaar is genuine\. Its name is written differently.*Photo done.*ID received/);
+    expect(screen.getByTestId('j2-id-state')).toHaveTextContent('ID being checked');
+    await fireEvent.press(screen.getByTestId('j2-left-help'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
   });
 
   it('every step done and not paid: still no word about a fee', async () => {
@@ -323,10 +330,11 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
       calls.mockRestore();
     });
 
-    it('none yet: it says what will show; an inbox that fails leaves the part out and the home works', async () => {
+    it('none yet, or an inbox that fails: the part is left out and the home works', async () => {
       const calls = inbox([]);
       const first = await draw();
-      expect(await screen.findByTestId('j2-latest-empty')).toHaveTextContent(/You are up to date/);
+      expect(await screen.findByTestId('j2-help')).toBeTruthy();
+      expect(screen.queryByText('Latest')).toBeNull();
       await first.unmount();
       calls.mockRejectedValue(networkError());
       await draw();
