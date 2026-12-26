@@ -168,6 +168,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
       journey({ entries: [entry({ id: 'e-res', kind: 'interview_done', at: '2026-12-08T06:00:00Z', result, businessName: 'Test Tiffins' })] });
     const { unmount } = await draw(apiWith({ config, matches: async () => [], journey: done('selected') }));
     expect(await screen.findByTestId('j7-entry-e-res')).toHaveTextContent(/Selected.*Housekeeping · Test Tiffins/);
+    expect(screen.getByTestId('j7-counts')).toHaveTextContent(/1.*Jobs got/);
     await waitFor(() => expect(screen.queryByTestId('j7-guarantee')).toBeNull());
     await unmount();
     await draw(apiWith({ config, matches: async () => [], journey: done('not_selected') }));
