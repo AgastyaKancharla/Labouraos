@@ -1,0 +1,713 @@
+285f87f The real screens drawn as the approved design, with real details, and no fee before a match
+
+/home/runner/work/Labouraos/Labouraos/app/customer/src/v2/live/LiveBizPartnerHome.test.tsx
+   3:40  warning  '/home/runner/work/Labouraos/Labouraos/app/customer/src/api/types.ts' imported multiple times         import/no-duplicates
+   4:37  warning  '/home/runner/work/Labouraos/Labouraos/app/customer/src/api/types.ts' imported multiple times         import/no-duplicates
+   8:32  warning  '/home/runner/work/Labouraos/Labouraos/app/customer/src/test/v3bFixtures.ts' imported multiple times  import/no-duplicates
+  10:57  warning  '/home/runner/work/Labouraos/Labouraos/app/customer/src/test/v3bFixtures.ts' imported multiple times  import/no-duplicates
+
+✖ 4 problems (0 errors, 4 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+
+ESLint found too many warnings (maximum: 0).
+src/v2/live/LiveJ2Home.test.tsx(266,67): error TS2345: Argument of type 'boolean' is not assignable to parameter of type 'void | Promise<void>'.
+                [33maccessible[39m=[32m{true}[39m
+              [36m>[39m
+                [36m<RNSVGSvgView[39m
+                  [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                  [33mimportantForAccessibility[39m=[32m"no"[39m
+                [36m>[39m
+                  [36m<RNSVGGroup>[39m
+                    [36m<RNSVGPath />[39m
+                  [36m</RNSVGGroup>[39m
+                [36m</RNSVGSvgView>[39m
+              [36m</View>[39m
+            [36m</View>[39m
+            [36m<View>[39m
+              [36m<Text[39m
+                [33maccessibilityRole[39m=[32m"link"[39m
+                [33mtestID[39m=[32m"j1-help"[39m
+              [36m>[39m
+                [0mNeed help?[0m
+              [36m</Text>[39m
+              [36m<Image[39m
+                [33maccessibilityLabel[39m=[32m"Laboura"[39m
+              [36m/>[39m
+            [36m</View>[39m
+          [36m</View>[39m
+          [36m<Text>[39m
+            [0m2 of 10[0m
+          [36m</Text>[39m
+          [36m<Text[39m
+            [33maccessibilityRole[39m=[32m"header"[39m
+          [36m>[39m
+            [0mWhat work do you do?[0m
+          [36m</Text>[39m
+          [36m<View>[39m
+            [36m<View />[39m
+          [36m</View>[39m
+        [36m</View>[39m
+        [36m<View />[39m
+      [36m</View>[39m
+      [36m<RCTScrollView[39m
+        [33mtestID[39m=[32m"j1-register-body"[39m
+      [36m>[39m
+        [36m<View>[39m
+          [36m<View>[39m
+            [36m<View[39m
+              [33mtestID[39m=[32m"j1-register-body-content"[39m
+            [36m>[39m
+              [36m<View>[39m
+                [36m<Text>[39m
+                  [0mYour work:[0m
+                [36m</Text>[39m
+                [36m<View[39m
+                  [33maccessibilityRole[39m=[32m"button"[39m
+                  [33maccessibilityState[39m=[32m{
+                    {
+                      "selected": true,
+                    }
+                  }[39m
+                  [33maccessible[39m=[32m{true}[39m
+                [36m>[39m
+                  [36m<Text>[39m
+                    [0mBarista[0m
+                  [36m</Text>[39m
+                  [36m<RNSVGSvgView[39m
+                    [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                    [33mimportantForAccessibility[39m=[32m"no"[39m
+                  [36m>[39m
+                    [36m<RNSVGGroup>[39m
+                      [36m<RNSVGPath />[39m
+                    [36m</RNSVGGroup>[39m
+                  [36m</RNSVGSvgView>[39m
+                [36m</View>[39m
+                [36m<Text>[39m
+                  [0mYou can pick up to 3.[0m
+                [36m</Text>[39m
+              [36m</View>[39m
+              [36m<View>[39m
+                [36m<RNSVGSvgView[39m
+                  [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                  [33mimportantForAccessibility[39m=[32m"no"[39m
+                [36m>[39m
+                  [36m<RNSVGGroup>[39m
+                    [36m<RNSVGPath />[39m
+                  [36m</RNSVGGroup>[39m
+                [36m</RNSVGSvgView>[39m
+                [36m<TextInput[39m
+                  [33maccessibilityLabel[39m=[32m"Search work"[39m
+                  [33mplaceholder[39m=[32m"Type your work: cook, driver…"[39m
+                  [33mtestID[39m=[32m"j1-work-search"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</View>[39m
+              [36m<Text>[39m
+                [0mOr tap a picture[0m
+              [36m</Text>[39m
+              [36m<View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-trade-Cook"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mCook[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-trade-Kitchen helper"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mKitchen helper[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-all-work"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mAll work[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+              [36m</View>[39m
+            [36m</View>[39m
+          [36m</View>[39m
+        [36m</View>[39m
+      [36m</RCTScrollView>[39m
+      [36m<View>[39m
+        [36m<View[39m
+          [33maccessibilityRole[39m=[32m"button"[39m
+          [33maccessibilityState[39m=[32m{
+            {
+              "disabled": false,
+            }
+          }[39m
+          [33maccessible[39m=[32m{true}[39m
+          [33mtestID[39m=[32m"j1-next"[39m
+        [36m>[39m
+          [36m<Text>[39m
+            [0mContinue[0m
+          [36m</Text>[39m
+        [36m</View>[39m
+      [36m</View>[39m
+    [36m</View>[39m
+    [0m [90m 287 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'j1-trade-Barista'[39m))[33m;[39m
+     [90m 288 |[39m     [90m// Picked: its chip shows, and the pictures are back.[39m
+    [31m[1m>[22m[39m[90m 289 |[39m     expect(screen[33m.[39mgetByLabelText([32m'Remove Barista'[39m))[33m.[39mtoBeTruthy()[33m;[39m
+     [90m     |[39m                   [31m[1m^[22m[39m
+     [90m 290 |[39m     expect(screen[33m.[39mgetByText([32m'Or tap a picture'[39m))[33m.[39mtoBeTruthy()[33m;[39m
+     [90m 291 |[39m     [90m// Another word for a work finds it, and says why.[39m
+     [90m 292 |[39m     [36mawait[39m fireEvent[33m.[39mchangeText(screen[33m.[39mgetByTestId([32m'j1-work-search'[39m)[33m,[39m [32m'chef'[39m)[33m;[39m[0m
+  ● Console
+      An update to LiveB2Home inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to LiveR6Me inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+FAIL iOS src/v2/live/LiveJ9Verify.test.tsx
+  ● Console
+      An update to LiveJ9Verify inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● connected "Finish your sign-up" (LiveJ9Verify) › with paying switched on › job seeker: after the selfie comes the server's own payment step, and only the bank makes it paid
+    expect(instance).toHaveTextContent()
+    Expected instance to have text content:
+      /₹499/
+    Received:
+      Loading…
+    [0m [90m 253 |[39m
+     [90m 254 |[39m       [90m// The terms and the amount are the server's; there is nothing to pay with before the tick.[39m
+    [31m[1m>[22m[39m[90m 255 |[39m       expect([36mawait[39m screen[33m.[39mfindByTestId([32m'reg-pay'[39m))[33m.[39mtoHaveTextContent([35m/₹499/[39m)[33m;[39m
+     [90m     |[39m                                                    [31m[1m^[22m[39m
+     [90m 256 |[39m       expect(steps[33m.[39mregistrationTerms)[33m.[39mtoHaveBeenCalledWith([33mTOKEN[39m[33m,[39m [33mPAGE_PASS_REQUEST_ID[39m)[33m;[39m
+     [90m 257 |[39m       expect(steps[33m.[39macceptRegistrationTerms)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
+     [90m 258 |[39m       expect(screen[33m.[39mqueryByTestId([32m'reg-pay-qr'[39m))[33m.[39mtoBeNull()[33m;[39m[0m
+  ● Console
+      An update to ShiftPick inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to AskedPayment inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to PickThisPerson inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to AuthProvider inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    [0m [90m 112 |[39m   [36mconst[39m setActiveProfileId [33m=[39m useCallback(
+     [90m 113 |[39m     (id[33m:[39m string) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 114 |[39m       setActiveId(id)[33m;[39m
+     [90m     |[39m       [31m[1m^[22m[39m
+     [90m 115 |[39m       [36mvoid[39m storage[33m.[39msetItem([33mACTIVE_PROFILE_KEY[39m[33m,[39m id)[33m;[39m
+     [90m 116 |[39m       [90m// Remembered on the server too, for the next sign-in on another phone (PUT /me/last-profile).[39m
+     [90m 117 |[39m       [36mvoid[39m api[33m.[39msetLastProfile(id)[33m.[39m[36mcatch[39m(() [33m=>[39m undefined)[33m;[39m[0m
+      An update to InboxScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      The current testing environment is not configured to support act(...)
+      An update to InboxScreen inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      The current testing environment is not configured to support act(...)
+  ● Console
+      An update to LiveX1Alerts inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ProblemNote inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to ContactSheet inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to OfferCard inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Jobs inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to ContactSheet inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(View) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+      An update to Animated(Text) inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      The current testing environment is not configured to support act(...)
+  ● Console
+      An update to Me inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+  ● Console
+      An update to Bell inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+Summary of all failing tests
+FAIL src/v2/live/LiveJ1Register.test.tsx (12.044 s)
+  ● the connected job seeker sign-up (LiveJ1Register) › the pictures are the works of the server's own list, and "All work" opens the whole list
+    Unable to find an element with accessibility label: Remove Barista
+    [36m<View[39m
+      [33mtestID[39m=[32m"j1-register"[39m
+    [36m>[39m
+      [36m<View>[39m
+        [36m<View>[39m
+          [36m<View>[39m
+            [36m<View>[39m
+              [36m<View[39m
+                [33maccessibilityLabel[39m=[32m"Back"[39m
+                [33maccessibilityRole[39m=[32m"button"[39m
+                [33maccessible[39m=[32m{true}[39m
+              [36m>[39m
+                [36m<RNSVGSvgView[39m
+                  [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                  [33mimportantForAccessibility[39m=[32m"no"[39m
+                [36m>[39m
+                  [36m<RNSVGGroup>[39m
+                    [36m<RNSVGPath />[39m
+                  [36m</RNSVGGroup>[39m
+                [36m</RNSVGSvgView>[39m
+              [36m</View>[39m
+            [36m</View>[39m
+            [36m<View>[39m
+              [36m<Text[39m
+                [33maccessibilityRole[39m=[32m"link"[39m
+                [33mtestID[39m=[32m"j1-help"[39m
+              [36m>[39m
+                [0mNeed help?[0m
+              [36m</Text>[39m
+              [36m<Image[39m
+                [33maccessibilityLabel[39m=[32m"Laboura"[39m
+              [36m/>[39m
+            [36m</View>[39m
+          [36m</View>[39m
+          [36m<Text>[39m
+            [0m2 of 10[0m
+          [36m</Text>[39m
+          [36m<Text[39m
+            [33maccessibilityRole[39m=[32m"header"[39m
+          [36m>[39m
+            [0mWhat work do you do?[0m
+          [36m</Text>[39m
+          [36m<View>[39m
+            [36m<View />[39m
+          [36m</View>[39m
+        [36m</View>[39m
+        [36m<View />[39m
+      [36m</View>[39m
+      [36m<RCTScrollView[39m
+        [33mtestID[39m=[32m"j1-register-body"[39m
+      [36m>[39m
+        [36m<View>[39m
+          [36m<View>[39m
+            [36m<View[39m
+              [33mtestID[39m=[32m"j1-register-body-content"[39m
+            [36m>[39m
+              [36m<View>[39m
+                [36m<Text>[39m
+                  [0mYour work:[0m
+                [36m</Text>[39m
+                [36m<View[39m
+                  [33maccessibilityRole[39m=[32m"button"[39m
+                  [33maccessibilityState[39m=[32m{
+                    {
+                      "selected": true,
+                    }
+                  }[39m
+                  [33maccessible[39m=[32m{true}[39m
+                [36m>[39m
+                  [36m<Text>[39m
+                    [0mBarista[0m
+                  [36m</Text>[39m
+                  [36m<RNSVGSvgView[39m
+                    [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                    [33mimportantForAccessibility[39m=[32m"no"[39m
+                  [36m>[39m
+                    [36m<RNSVGGroup>[39m
+                      [36m<RNSVGPath />[39m
+                    [36m</RNSVGGroup>[39m
+                  [36m</RNSVGSvgView>[39m
+                [36m</View>[39m
+                [36m<Text>[39m
+                  [0mYou can pick up to 3.[0m
+                [36m</Text>[39m
+              [36m</View>[39m
+              [36m<View>[39m
+                [36m<RNSVGSvgView[39m
+                  [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                  [33mimportantForAccessibility[39m=[32m"no"[39m
+                [36m>[39m
+                  [36m<RNSVGGroup>[39m
+                    [36m<RNSVGPath />[39m
+                  [36m</RNSVGGroup>[39m
+                [36m</RNSVGSvgView>[39m
+                [36m<TextInput[39m
+                  [33maccessibilityLabel[39m=[32m"Search work"[39m
+                  [33mplaceholder[39m=[32m"Type your work: cook, driver…"[39m
+                  [33mtestID[39m=[32m"j1-work-search"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</View>[39m
+              [36m<Text>[39m
+                [0mOr tap a picture[0m
+              [36m</Text>[39m
+              [36m<View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-trade-Cook"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mCook[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-trade-Kitchen helper"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mKitchen helper[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+                [36m<View>[39m
+                  [36m<View[39m
+                    [33maccessibilityRole[39m=[32m"button"[39m
+                    [33maccessibilityState[39m=[32m{
+                      {
+                        "selected": false,
+                      }
+                    }[39m
+                    [33maccessible[39m=[32m{true}[39m
+                    [33mtestID[39m=[32m"j1-all-work"[39m
+                  [36m>[39m
+                    [36m<RNSVGSvgView[39m
+                      [33maccessibilityElementsHidden[39m=[32m{true}[39m
+                      [33mimportantForAccessibility[39m=[32m"no"[39m
+                    [36m>[39m
+                      [36m<RNSVGGroup>[39m
+                        [36m<RNSVGPath />[39m
+                      [36m</RNSVGGroup>[39m
+                    [36m</RNSVGSvgView>[39m
+                    [36m<Text>[39m
+                      [0mAll work[0m
+                    [36m</Text>[39m
+                  [36m</View>[39m
+                [36m</View>[39m
+              [36m</View>[39m
+            [36m</View>[39m
+          [36m</View>[39m
+        [36m</View>[39m
+      [36m</RCTScrollView>[39m
+      [36m<View>[39m
+        [36m<View[39m
+          [33maccessibilityRole[39m=[32m"button"[39m
+          [33maccessibilityState[39m=[32m{
+            {
+              "disabled": false,
+            }
+          }[39m
+          [33maccessible[39m=[32m{true}[39m
+          [33mtestID[39m=[32m"j1-next"[39m
+        [36m>[39m
+          [36m<Text>[39m
+            [0mContinue[0m
+          [36m</Text>[39m
+        [36m</View>[39m
+      [36m</View>[39m
+    [36m</View>[39m
+    [0m [90m 287 |[39m     [36mawait[39m fireEvent[33m.[39mpress(screen[33m.[39mgetByTestId([32m'j1-trade-Barista'[39m))[33m;[39m
+     [90m 288 |[39m     [90m// Picked: its chip shows, and the pictures are back.[39m
+    [31m[1m>[22m[39m[90m 289 |[39m     expect(screen[33m.[39mgetByLabelText([32m'Remove Barista'[39m))[33m.[39mtoBeTruthy()[33m;[39m
+     [90m     |[39m                   [31m[1m^[22m[39m
+     [90m 290 |[39m     expect(screen[33m.[39mgetByText([32m'Or tap a picture'[39m))[33m.[39mtoBeTruthy()[33m;[39m
+     [90m 291 |[39m     [90m// Another word for a work finds it, and says why.[39m
+     [90m 292 |[39m     [36mawait[39m fireEvent[33m.[39mchangeText(screen[33m.[39mgetByTestId([32m'j1-work-search'[39m)[33m,[39m [32m'chef'[39m)[33m;[39m[0m
+FAIL src/v2/live/LiveJ9Verify.test.tsx
+  ● connected "Finish your sign-up" (LiveJ9Verify) › with paying switched on › job seeker: after the selfie comes the server's own payment step, and only the bank makes it paid
+    expect(instance).toHaveTextContent()
+    Expected instance to have text content:
+      /₹499/
+    Received:
+      Loading…
+    [0m [90m 253 |[39m
+     [90m 254 |[39m       [90m// The terms and the amount are the server's; there is nothing to pay with before the tick.[39m
+    [31m[1m>[22m[39m[90m 255 |[39m       expect([36mawait[39m screen[33m.[39mfindByTestId([32m'reg-pay'[39m))[33m.[39mtoHaveTextContent([35m/₹499/[39m)[33m;[39m
+     [90m     |[39m                                                    [31m[1m^[22m[39m
+     [90m 256 |[39m       expect(steps[33m.[39mregistrationTerms)[33m.[39mtoHaveBeenCalledWith([33mTOKEN[39m[33m,[39m [33mPAGE_PASS_REQUEST_ID[39m)[33m;[39m
+     [90m 257 |[39m       expect(steps[33m.[39macceptRegistrationTerms)[33m.[39mnot[33m.[39mtoHaveBeenCalled()[33m;[39m
+     [90m 258 |[39m       expect(screen[33m.[39mqueryByTestId([32m'reg-pay-qr'[39m))[33m.[39mtoBeNull()[33m;[39m[0m
+Test Suites: 2 failed, 118 passed, 120 total
+Tests:       2 failed, 1454 passed, 1456 total
+Snapshots:   0 total
+Time:        41.779 s
+Ran all test suites.

@@ -1,0 +1,7 @@
+skipped
+Test Suites: 2 failed, 118 passed, 120 total
+Tests:       2 failed, 1454 passed, 1456 total
+Snapshots:   0 total
+Time:        41.779 s
+Ran all test suites.
+exit 0 for 3680a52
