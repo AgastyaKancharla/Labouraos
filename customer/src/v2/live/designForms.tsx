@@ -1419,8 +1419,8 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
   }, [termsCodeExpired, onCodeExpired]);
 
   const fee = amountText(status.payment.amountPaise);
-  const page = (children: ReactNode) => (
-    <StepPage title="Confirm your interview" {...place} testID="reg-pay">
+  const page = (children: ReactNode, step = 'terms') => (
+    <StepPage title="Confirm your interview" {...place} page={step} testID="reg-pay">
       {children}
     </StepPage>
   );
@@ -1452,9 +1452,9 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
     });
   };
 
-  return page(
+  // Before the tick this is what the person reads first; after it the QR takes its place and this stands under it.
+  const agreed = (
     <>
-      <PayingTo title="Interview fee" sub="Paid once · GST included" amount={fee} pill="Not paid yet" tone="amber" />
       <Note tone="ok">
         <Col gap={4}>
           <Txt v="note" color={NOTE_FG.ok}>{t('pay.guaranteeLine', { days: tr.guaranteeDays, amount: rupees(tr.amountPaise) })}</Txt>
@@ -1466,6 +1466,13 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
       <Tick on={accepted} onPress={accept}>
         <Txt v="tiny" w={500} testID="reg-pay-agree">{t('pay.agree')}</Txt>
       </Tick>
+    </>
+  );
+
+  return page(
+    <>
+      <PayingTo title="Interview fee" sub="Paid once · GST included" amount={fee} pill="Not paid yet" tone="amber" />
+      {accepted && pay ? null : agreed}
       <StepError text={error} testID="reg-pay-error" />
       {accepted && pay ? (
         <>
@@ -1511,11 +1518,13 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
             </Card>
           ) : null}
           <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
+          {agreed}
         </>
       ) : (
         <Txt v="note">{busy || summary.isLoading ? 'Loading…' : t('pay.tickFirst')}</Txt>
       )}
     </>,
+    accepted && pay ? 'qr' : 'terms',
   );
 }
 
