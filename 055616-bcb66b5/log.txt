@@ -3309,3 +3309,8 @@ OK log in b2-home
   * b2-home-body-content / Account "Account Account": went to b7-account-body-content
   * b7-account-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * x1-alerts-live-body-content / x1-item-1dadd050-6fcd-4514-b387-e0f69a4f52bd "Your business is verified. Laboura can now share candidates ": went to b2-home-body
+  * b2-home-body-content / b2-staff-3ae649a7-421f-42a8-ac92-21e07a4415d4 "Ravi · Cook, First hire option: no free replacement R Ravi ·": went to b6-staff-body-content
+  * b6-staff-body-content / People "People People": went to b3-people-live-body-content
+  * b2-home-body-content / b2-staff "People you hired through Laboura People you hired through La": went to b6-staff-body-content
+  * b6-staff-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
