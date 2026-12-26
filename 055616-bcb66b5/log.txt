@@ -1487,3 +1487,73 @@ Real jobs nearby.
       |With replacement: 15% of one month's salary + 18% GST
       |Paid in full before the first interview. If the first person does not fit, you meet the next one for the same 
       |Free replacement (with 15%)
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |I agree my calls with Laboura are recorded
+      |Write your name and tick the three boxes first.
+     [agree-sign|Sign the agreement (off)
+      |Sign the agreement
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |✓
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |✓
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree my calls with Laboura are recorded
+      |✓
+      |I agree my calls with Laboura are recorded
+     [agree-sign|Sign the agreement
+      |Sign the agreement
+  tap agree-sign "Sign the agreement Sign the agreement"
+  -- agree-signed
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Agreement signed, Meena Rao
+      |Signed
+      |26 Dec 2026, 11:38 AM IST
+     [agree-copy|Download the signed copy
+      |Download the signed copy
+      |Your agreement is signed
+      |Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.
+     [j9-hiring|Go to Hiring
+      |Go to Hiring
+     [j9-home|Back to home
+      |Back to home
+OK business agreement
+
+### business pays
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
