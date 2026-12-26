@@ -2099,3 +2099,41 @@ Real jobs nearby.
       |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
       |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
       reg-pay-legal|Version 1.4
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+  tap reg-pay-agree "I have read and agree to these terms"
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |Scan to pay ₹499
+      |UPI QR code for ₹499
+  tap reg-pay-paid "I have paid I have paid"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)
+     [reg-confirming-home|Back to home
+      |Back to home
