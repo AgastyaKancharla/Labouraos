@@ -26,7 +26,7 @@ import { CalmCard, IconTile, InterviewCard, workIcon } from './designBusiness';
 
 type Tab = 'open' | 'interviews' | 'done';
 const TABS: readonly Tab[] = ['open', 'interviews', 'done'];
-const TAB_WORDS: Record<Tab, string> = { open: 'Open', interviews: 'Interviews', done: 'Done' };
+const TAB_WORDS: Record<Tab, string> = { open: 'Active', interviews: 'Interviews', done: 'Done' };
 
 export default function LiveB5Hiring() {
   const nav = useNav();
@@ -101,7 +101,7 @@ export default function LiveB5Hiring() {
   ));
 
   return (
-    <Screen testID="b5-hiring" page={shop?.state ?? ''} header={<Header title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
+    <Screen testID="b5-hiring" page={shop?.state ?? ''} header={<Header title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void hiring.refetch())} /> : null}
       {!failed && !data ? <LoadingBody /> : null}
       {!failed && data ? (
@@ -153,6 +153,8 @@ export default function LiveB5Hiring() {
           ) : null}
           {tab === 'done' ? held.map((iv) => <InterviewCard key={iv.id} iv={iv} past testID={`b5-interview-${iv.id}`} />) : null}
           {tab === 'done' && done.length + held.length === 0 && biz ? <CalmCard d={ic.check} title="Nothing done yet" body="Filled and closed vacancies, and interviews with a result, show here." testID="b5-none-done" /> : null}
+          {/* In the page and not fixed under it: on a small phone it took the room of the step that waits. */}
+          <Btn label="Add a vacancy" variant={active.length > 0 ? 'line' : undefined} to="B8Setup" params={{ add: '1' }} testID="b5-add" />
         </>
       ) : null}
     </Screen>

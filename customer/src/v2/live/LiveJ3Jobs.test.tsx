@@ -105,7 +105,7 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     const first = await show(fakeApi({ ...on, suitableJobs: async () => jobsPage(), profileDetails: async () => details }));
     expect(await screen.findByTestId('j3-salary')).toHaveTextContent(/Salary you want.*₹18,000 to ₹22,000 a month.*Change/);
     await fireEvent.press(screen.getByTestId('j3-salary'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?first=minSalary');
     await first.unmount();
     await show(fakeApi({ ...on, suitableJobs: async () => jobsPage(), profileDetails: jest.fn().mockRejectedValue(networkError()) }));
     expect(await screen.findByTestId('j3-job-job-1')).toBeTruthy();

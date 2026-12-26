@@ -417,7 +417,7 @@ interface Message {
   text: string;
 }
 
-function EditForm({ profileId, details, lists, reload }: { profileId: string; details: ProfileDetails; lists: FormOptions; reload: () => Promise<unknown> }) {
+function EditForm({ profileId, details, lists, first, reload }: { profileId: string; details: ProfileDetails; lists: FormOptions; first?: string; reload: () => Promise<unknown> }) {
   const api = useCustomerApi();
   const client = useQueryClient();
   const { t } = useI18n();
@@ -600,6 +600,9 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
     if (last && last.title === f.section) last.fields.push(f);
     else sections.push({ title: f.section, fields: [f] });
   }
+  // Opened from "Change" beside one detail: that detail's part comes first, so it is what the person sees.
+  const asked = sections.findIndex((section) => section.fields.some((f) => f.key === first));
+  if (asked > 0) sections.unshift(...sections.splice(asked, 1));
   // The area's own picker has the PIN code in it.
   const inPicker = (f: FieldSpec) => f.key === 'pincode' && editable('pincode') && editable('locality') && fields.some((x) => x.key === 'locality');
   const canSave = fields.some((f) => editable(f.key));
@@ -698,14 +701,15 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
 export default function LiveJ2fSalaryNudge() {
   const api = useCustomerApi();
   const nav = useNav();
-  const kind = kindOf(useParams().for);
+  const params = useParams();
+  const kind = kindOf(params.for);
   const mine = useMyProfile(kind);
   const profileId = mine.profile?.id ?? '';
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: profileId !== '' });
   const lists = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
   if (!mine.error && mine.profile && details.data && lists.data) {
-    return <EditForm profileId={profileId} details={details.data} lists={lists.data} reload={() => details.refetch()} />;
+    return <EditForm profileId={profileId} details={details.data} lists={lists.data} first={params.first} reload={() => details.refetch()} />;
   }
   const failed: unknown = mine.error ?? (!details.data && details.isError ? details.error : !lists.data && lists.isError ? lists.error : null);
   const retry = () => {

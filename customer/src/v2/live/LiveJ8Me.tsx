@@ -160,7 +160,7 @@ export default function LiveJ8Me() {
   const refunds = (money.data?.refunds ?? []).slice(0, 2);
   const payout = money.data?.payoutDetails ?? null;
   const version = Constants.expoConfig?.version;
-  const edit = () => nav.go('J2fSalaryNudge');
+  const edit = (first?: string) => nav.go('J2fSalaryNudge', first ? { first } : undefined);
 
   const logOut = async (): Promise<void> => {
     if (leaving) return;
@@ -227,16 +227,16 @@ export default function LiveJ8Me() {
               <Txt v="small" muted w={600}>Salary you want</Txt>
               <Txt v="big" size={24} center>{pay}</Txt>
               <Txt v="tiny" muted center>{details.data?.values.salaryPeriod === 'daily' ? 'Each day' : 'Each month'}</Txt>
-              <Btn label="Change the salary" variant="sec2" size="sm" block onPress={edit} testID="j8-pay-change" />
+              <Btn label="Change the salary" variant="sec2" size="sm" block onPress={() => edit('minSalary')} testID="j8-pay-change" />
             </Card>
           ) : null}
           <View testID="j8-details">
             <List>
               {rows.map((row) => {
                 const lock = details.data?.locked[row.key];
-                return <DetailLi key={row.key} row={row} checked={lock === 'id_verified'} locked={lock !== undefined} last={false} onPress={edit} />;
+                return <DetailLi key={row.key} row={row} checked={lock === 'id_verified'} locked={lock !== undefined} last={false} onPress={() => edit(row.key)} />;
               })}
-              <Li left={<RowIcon tone="blue" d={ic.doc} />} title="Edit my details" sub="Work, area, salary, languages" chevron last onPress={edit} testID="j8-edit" />
+              <Li left={<RowIcon tone="blue" d={ic.doc} />} title="Edit my details" sub="Work, area, salary, languages" chevron last onPress={() => edit()} testID="j8-edit" />
             </List>
           </View>
           {rows.length > 0 ? <Note tone="info">If a detail is fixed, Edit my details says why and lets you ask us to change it.</Note> : null}

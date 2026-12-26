@@ -490,6 +490,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     // Five are needed; "Offers" is his choice.
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(5);
+    // The reason stands beside the button too: the boxes can be far up the page.
+    expect(screen.getByTestId('j1-tick-missing')).toHaveTextContent('Tick the box marked in red to go on.');
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(6);
     for (const box of boxes.slice(0, 4)) await fireEvent.press(box);

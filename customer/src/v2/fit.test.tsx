@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Keyboard, StyleSheet, Text } from 'react-native';
 import { FitScroll, MIN_FIT, fitScale, scroll, useTopOn } from './fit';
 import { Header, Screen } from './ui';
@@ -149,5 +149,23 @@ describe('a next step put into the same page opens at the top (small phone, 26 D
     up.mockClear();
     await rerender(<Screen header={<Header title="When can you work?" />}><Text>b</Text></Screen>);
     expect(up).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a page top with more in it, like the ID card on Home', () => {
+  it('moves away with the page, while a plain top stays', async () => {
+    await render(
+      <Screen testID="home" header={<Header><Text>My ID card</Text></Header>}>
+        <Text>Jobs for you</Text>
+      </Screen>,
+    );
+    expect(within(screen.getByTestId('home-body')).getByText('My ID card')).toBeTruthy();
+    await screen.rerender(
+      <Screen testID="home" header={<Header title="Jobs" />}>
+        <Text>Jobs for you</Text>
+      </Screen>,
+    );
+    expect(within(screen.getByTestId('home-body')).queryByText('Jobs')).toBeNull();
+    expect(screen.getByText('Jobs')).toBeTruthy();
   });
 });

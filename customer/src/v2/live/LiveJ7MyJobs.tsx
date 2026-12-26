@@ -83,6 +83,8 @@ export default function LiveJ7MyJobs() {
 
   const matchIn = (tab: JobsTab) => (tab === 'joined' ? [] : loose.filter((m) => (seekerTab(m) === 'past') === (tab === 'closed')));
   const rowsIn = (tab: JobsTab) => entries.filter((e) => jobsTab(e) === tab);
+  // Selected is a job got, also before the first day at work. Joining adds a second step to the same job, never a second job.
+  const got = Math.max(rowsIn('joined').length, entries.filter((e) => e.kind === 'interview_done' && e.result === 'selected').length);
   const count = (tab: JobsTab) => rowsIn(tab).length + matchIn(tab).length;
   const tab: JobsTab = picked ?? (['active', 'joined', 'closed'] as const).find((key) => count(key) > 0) ?? 'active';
   const labels: Record<JobsTab, string> = { active: t2('Active · {n}', { n: count('active') }), joined: t2('Joined · {n}', { n: count('joined') }), closed: t2('Closed · {n}', { n: count('closed') }) };
@@ -117,7 +119,7 @@ export default function LiveJ7MyJobs() {
             <Grid cols={3} gap={8}>
               <Count value={upcomingInterviews(data, now).length + loose.filter((m) => m.meeting?.state === 'booked').length} label="Interviews now" bg={C.blue} fg={C.white} />
               <Count value={entries.filter((e) => resultDue(e, now)).length} label="Waiting for result" bg="#FFF1E6" fg="#B94E12" />
-              <Count value={rowsIn('joined').length} label="Jobs got" bg={C.green100} fg={C.greenText} />
+              <Count value={got} label="Jobs got" bg={C.green100} fg={C.greenText} />
             </Grid>
           </View>
 

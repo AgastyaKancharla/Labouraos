@@ -110,5 +110,11 @@ export const DESIGN_BUSINESS_LINES: readonly Line[] = [
   ['Business details', 'बिज़नेस की जानकारी', 'ಬಿಸಿನೆಸ್ ವಿವರ'],
   ['People who can log in', 'जो लोग लॉग इन कर सकते हैं', 'ಲಾಗ್ ಇನ್ ಮಾಡಬಹುದಾದವರು'],
   ['You', 'आप', 'ನೀವು'],
+  // A vacancy that is not filled or closed; it may still wait to be opened, so never "Open" on the tab.
+  ['Active', 'चालू', 'ಚಾಲ್ತಿ'],
+  // While the list of people is switched off, the page must not promise it.
+  ['Open it with your PIN. Then Laboura looks for people who suit it.', 'इसे अपने PIN से खोलें। फिर Laboura इसके लिए सही लोग ढूंढता है।', 'ಅದನ್ನು ನಿಮ್ಮ PIN ನಿಂದ ತೆರೆಯಿರಿ. ನಂತರ Laboura ಇದಕ್ಕೆ ಸರಿಹೊಂದುವವರನ್ನು ಹುಡುಕುತ್ತದೆ.'],
+  // True before and after the business says it has paid: our team still has to find the money.
+  ['Waiting for payment', 'पेमेंट का इंतज़ार', 'ಪೇಮೆಂಟ್‌ಗೆ ಕಾಯುತ್ತಿದೆ'],
   ['App settings', 'ऐप की सेटिंग', 'ಆ್ಯಪ್ ಸೆಟ್ಟಿಂಗ್ಸ್'],
 ];

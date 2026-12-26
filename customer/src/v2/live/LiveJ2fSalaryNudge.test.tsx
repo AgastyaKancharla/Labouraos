@@ -65,6 +65,18 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     expect(api.updateProfileDetails).not.toHaveBeenCalled();
   });
 
+  it('opened from "Change" beside the salary: the salary part comes first', async () => {
+    const parts = () => screen.getAllByText(/^(About you|Where you stay|Your work|Salary you want)$/).map((x) => String(x.props.children));
+    const plain = await renderWithApp(<V2Provider><LiveJ2fSalaryNudge /></V2Provider>, { api: fakeApi(saves(jsDetails())), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await screen.findByTestId('j2f-name');
+    expect(parts()[0]).toBe('About you');
+    await plain.unmount();
+    searchParams.current = { first: 'minSalary' };
+    await renderWithApp(<V2Provider><LiveJ2fSalaryNudge /></V2Provider>, { api: fakeApi(saves(jsDetails())), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await screen.findByTestId('j2f-name');
+    expect(parts()).toEqual(['Salary you want', 'About you', 'Where you stay', 'Your work']);
+  });
+
   it('a new expected salary: sends only the two amounts, in paise', async () => {
     const api = await draw(fakeApi(saves(jsDetails())));
     await fireEvent.changeText(await screen.findByTestId('j2f-minSalary'), '16000');

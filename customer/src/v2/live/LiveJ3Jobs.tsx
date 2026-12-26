@@ -140,7 +140,7 @@ export default function LiveJ3Jobs() {
           ) : null}
 
           {wanted ? (
-            <Card row onPress={() => nav.go('J2fSalaryNudge')} testID="j3-salary">
+            <Card row onPress={() => nav.go('J2fSalaryNudge', { first: 'minSalary' })} testID="j3-salary">
               <IconTile d={ic.rupee} tone="green" />
               <Col grow gap={2}>
                 <Txt v="tiny" muted w={600}>Salary you want</Txt>

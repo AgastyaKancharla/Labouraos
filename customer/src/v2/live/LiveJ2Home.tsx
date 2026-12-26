@@ -282,6 +282,9 @@ export default function LiveJ2Home() {
           <DeletionCard />
           <TermsChangedCard kind="job_seeker" needed={home.data?.legal?.needsReconsent === true} />
 
+          {/* A person who got the job sees that first. */}
+          {placed ? <JobFoundHero profileId={profileId} /> : null}
+
           {news.map(({ id, buttonId, label, to, ...card }) => (
             <Happening key={id} {...card} testID={id} button={label && to ? { label, onPress: () => go(to), testID: buttonId ?? `${id}-go` } : null} />
           ))}
@@ -315,7 +318,6 @@ export default function LiveJ2Home() {
 
           {latest ? <Latest items={latest.items} onAll={() => nav.go('X1Alerts')} /> : null}
 
-          {placed ? <JobFoundHero profileId={profileId} /> : null}
           {data.refund ? <RefundPart refund={data.refund} /> : null}
 
           {/* No offer comes to a paused profile, and a person with a job is shown no other: the cards above say why. */}

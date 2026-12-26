@@ -22,7 +22,7 @@ export function ListRow({ title, subtitle, leading, trailing, onPress, last, tes
     <>
       {leading}
       <View style={styles.text}>
-        <Text>{title}</Text>
+        <Text variant="bodyStrong" color={colors.navy}>{title}</Text>
         {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
       </View>
       {trailing}

@@ -20,6 +20,7 @@ import {
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +28,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
-import { FitScroll } from './fit';
+import { FitScroll, useShowWhen } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { useNav, type V2Params, type V2Route } from './nav';
 
@@ -211,6 +212,8 @@ interface TxtProps {
   size?: number;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** One line, made smaller when it does not fit: an email address must not break in two. */
+  fit?: boolean;
   onPress?: () => void;
   testID?: string;
   children?: ReactNode;
@@ -221,11 +224,13 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
-export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, onPress, testID, children }: TxtProps) {
+export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   return (
     <Text
       testID={testID}
-      numberOfLines={numberOfLines}
+      numberOfLines={fit ? 1 : numberOfLines}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.75 : undefined}
       onPress={onPress}
       accessibilityRole={onPress ? 'link' : undefined}
       style={[
@@ -375,27 +380,42 @@ interface ScreenProps {
   sheet?: ReactNode;
   /** Which step this is, for a page that changes its steps under one title: a new step opens at the top. */
   page?: string | number;
+  /** A page that must be seen whole, like the PIN keys: on a short phone its top is one small line. */
+  whole?: boolean;
   /** Page colour; the design's light blue unless given. */
   bg?: string;
   testID?: string;
   children?: ReactNode;
 }
 
+/** A phone this short has no room for a tall page top and the number keys together. */
+export const SHORT_PHONE = 720;
+
 /**
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, page = '', bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
-  const title = isValidElement<{ title?: unknown }>(header) && typeof header.props.title === 'string' ? header.props.title : '';
+  const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
+  const title = typeof props?.title === 'string' ? props.title : '';
+  // A header with more in it (the ID card on Home) moves away with the page: on a small phone it would fill half the screen.
+  const small = useWindowDimensions().height < SHORT_PHONE && whole;
+  const moves = Boolean(props?.children) && !small;
   const keyboard = useKeyboardRoom();
   const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
-      <Tight.Provider value={tight}>{header}</Tight.Provider>
-      <FitScroll page={`${title}|${page}`} style={{ flex: 1 }} contentStyle={[styles.body, { paddingBottom: pad }]} testID={testID ? `${testID}-body` : undefined}>
+      {moves ? null : <Tight.Provider value={tight || small}>{header}</Tight.Provider>}
+      <FitScroll
+        top={moves ? header : undefined}
+        page={`${title}|${page}`}
+        style={{ flex: 1 }}
+        contentStyle={[styles.body, { paddingBottom: pad }]}
+        testID={testID ? `${testID}-body` : undefined}
+      >
         {children}
       </FitScroll>
       {footer && !tight ? <View style={[styles.cta, { paddingBottom: keyboard === 'open' ? 8 : 16 + (tabs ? 0 : insets.bottom) }]}>{footer}</View> : null}
@@ -868,14 +888,25 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
 
 /** `.tick` in a row: a box to tick with its sentence (a permission). `warn` shows "Please tick this to continue". */
 export function Tick({ on, onPress, warn, warnText = 'Please tick this to continue', children }: { on: boolean; onPress: () => void; warn?: boolean; warnText?: string; children?: ReactNode }) {
+  const spot = useShowWhen(warn === true);
   return (
     <Col gap={4}>
-      <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
+      <Pressable ref={spot} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
         <View style={[styles.tick, on ? { backgroundColor: C.green, borderColor: C.green } : null]}>{on ? <Icon d={ic.check} size={16} color={C.white} sw={3.2} /> : null}</View>
         <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt v="tiny" w={500}>{children}</Txt> : children}</View>
       </Pressable>
       {warn ? <Txt v="tiny" color={C.redText} w={600}>{warnText}</Txt> : null}
     </Col>
+  );
+}
+
+/** Beside the send button while a needed tick is missing: a grey button alone looked dead (phone run, 26 Dec 2026). */
+export function TickMissing({ show, testID }: { show: boolean; testID?: string }) {
+  if (!show) return null;
+  return (
+    <Note tone="bad">
+      <Txt v="note" color={C.redText} testID={testID}>Tick the box marked in red to go on.</Txt>
+    </Note>
   );
 }
 

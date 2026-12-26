@@ -17,7 +17,7 @@ import { businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2, t2Join } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, Tile, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
 import {
   AreaPicker,
   ErrorBody,
@@ -329,6 +329,7 @@ export default function LiveR1Register() {
         </Note>
       ) : null}
       {step === 3 && problem ? <ProblemNote problem={problem} testID="r1-error" /> : null}
+      <TickMissing show={step === 3 && ticksTried && !ticksReady} testID="r1-tick-missing" />
       {step < 3 ? (
         <Btn label="Continue" onPress={next} testID="r1-cta" />
       ) : (

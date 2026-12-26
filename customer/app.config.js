@@ -61,7 +61,7 @@ module.exports = () => ({
   owner: EAS_OWNER,
   scheme: 'laboura',
   // The version people see in the stores. Raise it with every store release that changes native parts.
-  version: '1.0.0',
+  version: '1.1.0',
   runtimeVersion: { policy: 'fingerprint' },
   updates: {
     url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,

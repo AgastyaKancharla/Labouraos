@@ -213,6 +213,9 @@ interface LabouraCardProps {
   photoHint: string;
 }
 
+/** A shop front, in place of a face, on a business's card. */
+const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
+
 /**
  * The design's blue ID card. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top and bottom lines on one row,
  * so on a small phone, or in Hindi and Kannada, "Not verified yet" is cut off; here both lines wrap.
@@ -237,7 +240,13 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
           </View>
           <Row gap={12} align="flex-start">
             <View>
-              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+              {kind === 'BUSINESS ID' ? (
+                <View style={[styles.idShop, verified ? { borderColor: C.gold } : null]}>
+                  <Icon d={SHOP} size={42} color="#7FA6DC" sw={1.8} />
+                </View>
+              ) : (
+                <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+              )}
               {verified ? null : (
                 <View style={styles.idHint}>
                   <Text style={styles.idHintText}>{t2(photoHint)}</Text>
@@ -743,6 +752,8 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
       footer={
         <>
           <StepError text={error} testID="reg-consent-error" />
+          {/* Beside the button: a grey button must say what it waits for. */}
+          {!allRequired ? <Txt v="tiny" muted center>{t('verify.needAll')}</Txt> : null}
           <Btn label={busy ? 'Please wait…' : t('verify.agreeContinue')} disabled={!allRequired || busy} onPress={agree} testID="reg-consent-agree" />
         </>
       }
@@ -777,7 +788,6 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
           {english ? d.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
         </Card>
       ) : null}
-      {!allRequired ? <Txt v="tiny" muted>{t('verify.needAll')}</Txt> : null}
     </StepPage>
   );
 }
@@ -1411,8 +1421,8 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
   }, [termsCodeExpired, onCodeExpired]);
 
   const fee = amountText(status.payment.amountPaise);
-  const page = (children: ReactNode) => (
-    <StepPage title="Confirm your interview" {...place} testID="reg-pay">
+  const page = (children: ReactNode, step = 'terms') => (
+    <StepPage title="Confirm your interview" {...place} page={step} testID="reg-pay">
       {children}
     </StepPage>
   );
@@ -1445,9 +1455,9 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
     });
   };
 
-  return page(
+  // Before the tick this is what the person reads first; after it the QR takes its place and this stands under it.
+  const agreed = (
     <>
-      <PayingTo title="Interview fee" sub="Paid once · GST included" amount={fee} pill="Not paid yet" tone="amber" />
       <Note tone="ok">
         <Col gap={4}>
           <Txt v="note" color={NOTE_FG.ok}>{t('pay.guaranteeLine', { days: tr.guaranteeDays, amount: rupees(tr.amountPaise) })}</Txt>
@@ -1459,6 +1469,13 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
       <Tick on={accepted} onPress={accept}>
         <Txt v="tiny" w={500} testID="reg-pay-agree">{t('pay.agree')}</Txt>
       </Tick>
+    </>
+  );
+
+  return page(
+    <>
+      <PayingTo title="Interview fee" sub="Paid once · GST included" amount={fee} pill="Not paid yet" tone="amber" />
+      {accepted && pay ? null : agreed}
       <StepError text={error} testID="reg-pay-error" />
       {accepted && pay ? (
         <>
@@ -1504,11 +1521,13 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
             </Card>
           ) : null}
           <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
+          {agreed}
         </>
       ) : (
         <Txt v="note">{busy || summary.isLoading ? 'Loading…' : t('pay.tickFirst')}</Txt>
       )}
     </>,
+    accepted && pay ? 'qr' : 'terms',
   );
 }
 
@@ -1589,6 +1608,7 @@ const styles = StyleSheet.create({
   idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
   idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, maxWidth: '100%' },
   idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%' },
+  idShop: { width: 84, height: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', paddingTop: 16 },
   idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
   idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
