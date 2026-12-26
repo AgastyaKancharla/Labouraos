@@ -3071,3 +3071,6 @@ OK log in j2-home
   * j2-joined / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j2-joined / Me "Me Me": went to j8-who
   * j8-who / Me "Me Me": NOTHING CHANGED
+  * j8-me-body-content / j8-pay-change "Change the salary Change the salary": went to j2f-edit-body-content
+  * j8-me-body-content / j8-detail-name "Full name, Ravi Kumar, Change Full name Ravi Kumar Change": went to j2f-edit-body-content
+  * j8-me-body-content / j8-detail-dateOfBirth "Date of birth, 12 Mar 1996, Change Date of birth": went to j2f-edit-body-content
