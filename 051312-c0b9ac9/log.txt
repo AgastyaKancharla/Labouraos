@@ -2474,3 +2474,82 @@ Real jobs nearby.
       |When do I pay?
      [q1-help|Help with a payment
       |Help with a payment
+  keyboard top 682, box payout-upi at [105, 456, 615, 502]
+  type payout-upi "ravi.test@okaxis"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+  keyboard top 770, box payout-code at [105, 544, 615, 590]
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 23 seconds (off)
+      |Send again in 23 seconds
+  office code {'phone': ''} -> {'code': '972412'}
+  type payout-code "972412"
+  tap payout-save "Save Save"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+     [q1-paid-a627b3ff-2061-4026-b18d-c9b8f8642d3c|Interview fee, 26 Dec 2026 · UPI · ref. ending 4157 · Tap for the receipt, ₹499
+      |26 Dec 2026 · UPI · ref. ending 4157 · Tap for the receipt
+      |₹499
+      |Where a refund is sent
+      |UPI · r***@okaxis
+      |From Laboura's records
+      |Saved: r***@okaxis. For your safety, new details are used 48 hours after you change them.
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+OK refund place
+
+### receipts
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
