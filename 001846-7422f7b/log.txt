@@ -1502,3 +1502,95 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap b2-match-go "See the next step See the next step"
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+     [match-v5uxXWKEV5QXXXbzXArG9oMD-open|Fix an interview
+      |Fix an interview
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+      |Pick 1 to 3 times that suit you
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
