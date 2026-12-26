@@ -1863,3 +1863,32 @@ Real jobs nearby.
       |Me
   tap j2-match-go "See the next step See the next step"
   tap ^match-.*-id$ "Do my ID check Do my ID check"
+  -- reg-resume
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Welcome back, Ravi
+      |You've already done 1 of 4 steps. You won't be asked again.
+      |1. Your permission
+      |Done
+      |2. A selfie
+      |To do
+      |3. Check your ID
+      |To do
+      |4. Pay ₹499
+      |To do
+     [reg-resume-continue|Continue to the selfie
+      |Continue to the selfie
+  -- reg-selfie
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Confirm your interview
+      |Step 2 of 4 · Selfie
+      |50.0
+      |Take a selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
