@@ -3955,3 +3955,80 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  office meetings {} -> {'meetings': [{'id': '780ed425-8bb8-4858-b0b6-9649922bad3f', 'positionId': 'd613c4d0-a1c8-447b-b337-76feac385d56', 'matchInterestId': 'b2f5c519-a27e-4fee-8c36-c16cabc7b04d', 'vacancyId': '69488ef0-712a-403f-9fd4-cedd2edd803f', 'businessId': '41af3723-ec0e-497f-ade4-4f44889f57fe', 'jobSeekerId': '4d1
+{"meetings": [{"id": "780ed425-8bb8-4858-b0b6-9649922bad3f", "positionId": "d613c4d0-a1c8-447b-b337-76feac385d56", "matchInterestId": "b2f5c519-a27e-4fee-8c36-c16cabc7b04d", "vacancyId": "69488ef0-712a-403f-9fd4-cedd2edd803f", "businessId": "41af3723-ec0e-497f-ade4-4f44889f57fe", "jobSeekerId": "4d17d327-5dad-4039-968d-c7dd7467323d", "status": "selected", "timesOffered": ["2026-12-27T07:00:00.000Z"], "timeChosen": "2026-12-27T07:00:00.000Z", "seekerAskedAt": "2026-12-26T06:08:47.053Z", "seekerPayBy": "2026-12-27T06:08:47.053Z", "seekerAcceptedAt": "2026-12-26T06:09:22.738Z", "interviewId": "f296a672-17e3-46db-8414-15ff7ca0fa2e", "bookedAt": "2026-12-26T06:11:40.568Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-26T06:16:09.412Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-26T06:08:22.933Z", "updatedAt": "2026-12-26T06:16:09.607Z"}], "positions": [{"id": "d613c4d0-a1c8-447b-b337-76feac385d56", "vacancyId": "69488ef0-712a-403f-9fd4-cedd2edd803f", "businessId": "41af3723-ec0e-497f-ade4-4f44889f57fe", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "13f2f727-e5f5-4d13-82a0-f401f8e21b20", "paidAt": "2026-12-26T06:08:47.017Z", "boughtByAccountId": "a28e0fa8-6117-4075-8776-79a863a2e5ff", "closedAt": "2026-12-26T06:16:09.608Z", "createdAt": "2026-12-26T06:08
+OK answers
+
+### log in j2-home
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|Laboura कैसे काम करता है · 30 सेकंड, हिन्दी में
+      |How Laboura works · 30 sec
+      |हिन्दी में
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: हिन्दी · change
+      |Language: हिन्दी · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap the card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · by 10 km away. ₹14,000 to Wants ₹17,000 a month. Day shift ·
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · by 10 km away
+      |₹14,000 to Wants ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Edit ›
+      |You got the job
+      |Cook · Green Leaf Cafe
+      |Joining day
+      |Sat 26 Dec
+      |Pay
+      |₹16,000
+      |If something is wrong at work, talk to Laboura in Help.
+     [j2-joined-map|Directions to work
+      |Directions to work
+     [j2-joined-jobs|See my jobs
+      |See my jobs
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK log in j2-home
+
+### every button from j2-home
