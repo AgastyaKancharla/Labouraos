@@ -141,7 +141,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     // Salary: typed in rupees, starts empty.
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('');
-    expect(screen.getByText('Usual pay for Cook in Bengaluru: ₹16,000 to ₹26,000 a month.')).toBeTruthy();
+    expect(screen.getByText('Usual pay: Cook')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
     await next();
@@ -200,8 +200,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.sheetLink).toHaveBeenCalledWith('p-new', 'registration');
     expect(steps.submitConsent).toHaveBeenCalledTimes(1);
     expect(steps.submitConsent).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, [...NEEDED, 'promotions'], 'mock-hash');
-    expect(screen.getByText(/Your permission is saved\. Your photo and ID check are still to do\. Do them now, or later from your home screen\./)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do my photo and ID check now');
+    expect(screen.getByText(/Two quick steps/)).toBeTruthy();
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do it now');
     expect(screen.queryByText(/VERIFIED|Verified|LB-/)).toBeNull();
     expect(api.me).toHaveBeenCalled();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
@@ -241,8 +241,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
     expect(steps.submitConsent).not.toHaveBeenCalled();
-    expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do my permission, photo and ID check now');
+    expect(screen.getByText(/with your permission first/)).toBeTruthy();
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do it now');
   });
 
   it('with the new interviews: straight to the jobs, and the ID check is not asked for first', async () => {
@@ -252,7 +252,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await tickAll();
     await next();
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
-    expect(screen.getByText(/Your ID check comes only when a business also says yes/)).toBeTruthy();
+    expect(screen.getByText(/See jobs and tap Interested\. It is free\./)).toBeTruthy();
     expect(screen.queryByText(/still to do|finds an interview/)).toBeNull();
     expect(screen.queryByTestId('j1-go-on')).toBeNull();
     await fireEvent.press(screen.getByTestId('j1-jobs'));
@@ -270,7 +270,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
     expect(api.sheetLink).not.toHaveBeenCalled();
-    expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
+    expect(screen.getByText(/with your permission first/)).toBeTruthy();
   });
 
   it('the pictures are the works of the server\'s own list, and "All work" opens the whole list', async () => {
@@ -305,11 +305,11 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     await fireEvent.press(screen.getByText('5 km'));
     await next();
-    await fireEvent.press(screen.getByLabelText('Raise: Lowest salary, per month'));
+    await fireEvent.press(screen.getByLabelText('Raise: Lowest pay you will take'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
-    await fireEvent.press(screen.getByLabelText('Raise: Lowest salary, per month'));
+    await fireEvent.press(screen.getByLabelText('Raise: Lowest pay you will take'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('17000');
-    await fireEvent.press(screen.getByLabelText('Lower: Lowest salary, per month'));
+    await fireEvent.press(screen.getByLabelText('Lower: Lowest pay you will take'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
     expect(screen.getByText('Usual pay: Cook')).toBeTruthy();
     expect(screen.queryByText(/fewer jobs will suit you/)).toBeNull();
@@ -393,7 +393,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
       heardFrom: 'laboura_app',
     });
     // He ticked "Laboura may call me" at sign-in: the team's call is promised.
-    expect(await screen.findByText(/or with Laboura's team on a call/)).toBeTruthy();
+    expect(await screen.findByText(/with your permission first/)).toBeTruthy();
   });
 
   it('under 18 stops on the first step: nothing is sent, not even the age check', async () => {
@@ -432,7 +432,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await draw(api);
     await passAge();
     await next(); // no work picked
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Pick the work you do.');
+    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please pick the work you do.');
     expect(screen.getByText('2 of 10')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j1-trade-Cook'));
     await next();
@@ -443,13 +443,13 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByTestId('j1-area-JP Nagar'));
     await next();
     await next(); // no distance picked
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Pick how far you can go.');
+    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please pick how far you can travel.');
     await fireEvent.press(screen.getByText('3 km'));
     await next();
     // The salary he hopes for cannot be below the lowest one.
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '20000');
     await next();
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Type the salary you hope for.');
+    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please add the pay you hope for.');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '15000');
     await next();
     expect(screen.getByTestId('j1-note')).toHaveTextContent('The salary you hope for cannot be less than your lowest salary.');

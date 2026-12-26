@@ -113,7 +113,7 @@ export const LOCK_WORDS: Record<DetailsLockReason, string> = {
 };
 
 const PROBLEM: Partial<Record<MessageKey, string>> = {
-  'form.required': 'Please fill this in.',
+  'form.required': 'This one is still empty.',
   'form.pincodeInvalid': 'Type the 6-digit PIN code.',
   'details.emailInvalid': 'Please type a correct email address.',
   'details.under18': 'Laboura can register only people aged 18 and above. Please check the date of birth.',

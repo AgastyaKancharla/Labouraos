@@ -41,7 +41,15 @@ import { rewardOf } from './partnerParts';
  * shown. The answers are kept as the old form's draft (`ReferralDraft`), so the request is built by `toReferralForm`.
  */
 
-const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and your yes', 'You are registered'] as const;
+const TITLES = ['How you earn', 'About you', 'Your area', 'Our simple rules', 'You are registered'] as const;
+
+/** One line under each page name: why it is here. */
+const WHYS: readonly string[] = [
+  'You help someone find work. We thank you with money.',
+  'So we know who to pay.',
+  'So we know where you can help people.',
+  'Simple rules that keep it fair for everyone.',
+];
 
 type Role = NonNullable<ReferralForm['individualKind']>;
 
@@ -150,11 +158,11 @@ export default function LiveR1Register() {
       <Screen testID="r1-register" header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}>
         <Col gap={4} style={{ alignItems: 'center' }}>
           <Txt v="big" center>
-            {code ? 'Your partner code is ready' : 'Your details are with Laboura.'}
+            {code ? 'Your partner code is ready' : 'We have your details. Thank you.'}
           </Txt>
           {code ? (
             <Txt v="note" center>
-              Share it now. People can register with it straight away.
+              Share it now. People can join with it straight away.
             </Txt>
           ) : null}
         </Col>
@@ -201,7 +209,7 @@ export default function LiveR1Register() {
     );
   }
 
-  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} progress={progress} right={help} />;
+  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} sub={kicker ? WHYS[step] : undefined} progress={progress} right={help} />;
 
   if (!ready || options.isLoading) {
     return (
@@ -426,7 +434,7 @@ export default function LiveR1Register() {
           {draft.pin ? (
             <Row wrap gap={8}>
               <Txt v="tiny" muted testID="r1-located">
-                {"Your phone's location is added."}
+                {"Got it. We have your place."}
               </Txt>
               <Txt v="link" size={14} onPress={() => set('pin', null)} testID="r1-unlocate">
                 Remove

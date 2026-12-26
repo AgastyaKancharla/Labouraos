@@ -88,7 +88,7 @@ export const FILM_WORDS: Record<
   en: {
     name: 'English',
     heading: 'How Laboura works',
-    never: 'Never pay anyone outside the app.',
+    never: 'Not sure about a payment? Call Laboura first.',
     close: 'Close',
     again: 'Play again',
     back: 'Back',
@@ -99,7 +99,7 @@ export const FILM_WORDS: Record<
   hi: {
     name: 'हिन्दी',
     heading: 'Laboura कैसे काम करता है',
-    never: 'ऐप के बाहर किसी को पैसे न दें।',
+    never: 'पेमेंट पर शक है? पहले Laboura को कॉल करें।',
     close: 'बंद करें',
     again: 'फिर से देखें',
     back: 'पीछे',
@@ -110,7 +110,7 @@ export const FILM_WORDS: Record<
   kn: {
     name: 'ಕನ್ನಡ',
     heading: 'Laboura ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
-    never: 'ಆ್ಯಪ್ ಹೊರಗೆ ಯಾರಿಗೂ ಹಣ ಕೊಡಬೇಡಿ.',
+    never: 'ಪಾವತಿ ಬಗ್ಗೆ ಅನುಮಾನವೇ? ಮೊದಲು Laboura ಗೆ ಕಾಲ್ ಮಾಡಿ.',
     close: 'ಮುಚ್ಚಿ',
     again: 'ಮತ್ತೆ ನೋಡಿ',
     back: 'ಹಿಂದೆ',

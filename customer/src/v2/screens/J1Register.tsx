@@ -48,7 +48,7 @@ const FITS = [14, 14, 12, 12, 9, 7, 5, 3] as const;
 
 const SHIFTS = ['Day', 'Night', 'Any shift'] as const;
 const JOB_TYPES: readonly (readonly [name: string, sub: string])[] = [
-  ['Full time', 'Work every day, go home after work'],
+  ['Full time', 'A full day of work, then home'],
   ['Part time', 'A few hours a day, or some days a week'],
   ['Stay at the workplace', 'Hospital, home or hotel gives you a room. You live there.'],
 ];

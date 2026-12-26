@@ -404,7 +404,7 @@ export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
     <>
       <Card style={styles.empty} testID={testID}>
         <RowIcon d={seeker ? ic.briefcase : ic.users} size={64} />
-        <Txt v="h2" center>{seeker ? 'No jobs to look through yet' : 'No people to look through yet'}</Txt>
+        <Txt v="h2" center>{seeker ? 'Jobs that suit you will show here' : 'People who suit you will show here'}</Txt>
         <Txt v="small" muted center>
           {seeker ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.' : 'People who suit your vacancies will show here. Your interviews are under Hiring.'}
         </Txt>

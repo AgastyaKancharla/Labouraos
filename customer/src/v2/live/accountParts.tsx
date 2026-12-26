@@ -328,7 +328,7 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
     return (
       <Note tone="ok">
         <Txt v="note" color={NOTE_FG.ok} testID={`${testID}-done`}>
-          We have your request. A Laboura agent will call you back.
+          We have your request. Someone from our team will call you.
         </Txt>
       </Note>
     );

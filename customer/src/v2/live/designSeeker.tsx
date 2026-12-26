@@ -335,22 +335,24 @@ export function shortTime(iso: string, now: number): string {
 
 export function Latest({ items, onAll }: { items: InboxMessage[]; onAll: () => void }) {
   const now = useNow();
-  // An empty box says nothing: the part shows once there is news.
-  if (items.length === 0) return null;
   return (
     <>
       <Sec title="Latest" link={t2('All')} onLink={onAll} />
-      <Card gap={0} onPress={onAll} testID="j2-latest">
-        {items.map((m, i) => (
-          <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
-            <Between align="flex-start">
-              <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
-              <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
-            </Between>
-            <Txt v="tiny" muted>{alertText(m.body)}</Txt>
-          </Step>
-        ))}
-      </Card>
+      {items.length === 0 ? (
+        <EmptyCard d={ic.bell} title="You are up to date" body="We tell you here as soon as something happens." testID="j2-latest-empty" />
+      ) : (
+        <Card gap={0} onPress={onAll} testID="j2-latest">
+          {items.map((m, i) => (
+            <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
+              <Between align="flex-start">
+                <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
+                <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
+              </Between>
+              <Txt v="tiny" muted>{alertText(m.body)}</Txt>
+            </Step>
+          ))}
+        </Card>
+      )}
     </>
   );
 }

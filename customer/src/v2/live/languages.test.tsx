@@ -67,7 +67,7 @@ describe('the connected screens in Hindi and Kannada', () => {
     expect(await screen.findByText('नमस्ते, Meena')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['होम', 'नौकरियां', 'इंटरव्यू', 'मैं']);
     expect(screen.getByTestId('j2-interview')).toHaveTextContent(/सोम 28 दिसंबर, 11:00 AM.*Test Tiffins.*12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent(/आपकी सहमति, फोटो और ID जांच.*इसे अभी कर लें, ताकि कोई इंटरव्यू इसके लिए न रुके/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/आपकी सहमति, फोटो और ID जांच.*इसे अभी पूरा करें और अपने पहले इंटरव्यू के लिए तैयार रहें/);
     expect(screen.getByLabelText('मदद')).toBeTruthy();
     expect(englishLeft()).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe('the connected screens in Hindi and Kannada', () => {
     expect(await screen.findByText('ನಮಸ್ಕಾರ, Meena')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['ಹೋಮ್', 'ಕೆಲಸಗಳು', 'ಇಂಟರ್ವ್ಯೂ', 'ನಾನು']);
     expect(screen.getByTestId('j2-interview')).toHaveTextContent(/ಸೋಮ 28 ಡಿಸೆಂಬರ್, 11:00 AM.*Test Tiffins.*12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent(/ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆ.*ಈಗಲೇ ಮಾಡಿ, ಆಗ ಯಾವ ಇಂಟರ್ವ್ಯೂ ಇದಕ್ಕಾಗಿ ಕಾಯಬೇಕಿಲ್ಲ/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆ.*ಈಗಲೇ ಮುಗಿಸಿ, ನಿಮ್ಮ ಮೊದಲ ಇಂಟರ್ವ್ಯೂಗೆ ಸಿದ್ಧರಾಗಿರಿ/);
     expect(englishLeft()).toEqual([]);
   });
 
@@ -97,8 +97,8 @@ describe('the connected screens in Hindi and Kannada', () => {
     );
 
   it.each([
-    ['hi', 'आपकी उम्र क्या है?', 'महीना: चुनें', 'मार्च', '1 / 10', 'कृपया जन्म की पूरी तारीख लिखें: दिन, महीना और साल।'],
-    ['kn', 'ನಿಮ್ಮ ವಯಸ್ಸು ಎಷ್ಟು?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ದಯವಿಟ್ಟು ಹುಟ್ಟಿದ ದಿನಾಂಕ ಪೂರ್ತಿ ಹಾಕಿ: ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷ.'],
+    ['hi', 'आपका जन्म कब हुआ?', 'महीना: चुनें', 'मार्च', '1 / 10', 'कृपया जन्म की पूरी तारीख लिखें: दिन, महीना और साल।'],
+    ['kn', 'ನೀವು ಯಾವಾಗ ಹುಟ್ಟಿದಿರಿ?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ದಯವಿಟ್ಟು ಹುಟ್ಟಿದ ದಿನಾಂಕ ಪೂರ್ತಿ ಹಾಕಿ: ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷ.'],
   ] as const)('sign-up step 1 (%s): the question, the months, the step and what is missing', async (language, question, month, march, step, problem) => {
     await signUp(language);
     expect(await screen.findByText(question)).toBeTruthy();

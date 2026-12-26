@@ -46,7 +46,7 @@ describe('v2 start screens', () => {
     await fireEvent.press(screen.getByTestId('s1-lang-English'));
     expect(screen.getByText('Continue in English')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('s1-continue'));
-    expect(screen.getByText('For businesses that need staff, and for people who want work.')).toBeTruthy();
+    expect(screen.getByText('Laboura brings workers and businesses together, and stays with you till the interview.')).toBeTruthy();
     expect(screen.getByText('In English')).toBeTruthy();
     expect(screen.queryByText('Choose your language')).toBeNull();
   });
@@ -56,7 +56,7 @@ describe('v2 start screens', () => {
     await render(<S1Welcome />);
     expect(screen.getByText('Free to join and look around')).toBeTruthy();
     expect(screen.getByText('Checked before an interview')).toBeTruthy();
-    expect(screen.getByText('Never pay anyone outside the app')).toBeTruthy();
+    expect(screen.getByText('Your number stays private')).toBeTruthy();
   });
 
   it('welcome: Get started opens the sign-up', async () => {
@@ -112,7 +112,7 @@ describe('v2 start screens', () => {
 
   it('login: starts by asking what the person is looking for', async () => {
     await render(<S2Login />);
-    expect(screen.getByText('What are you looking for?')).toBeTruthy();
+    expect(screen.getByText('How can we help you?')).toBeTruthy();
     expect(screen.getByText('Step 1 of 3')).toBeTruthy();
     expect(screen.getByText('I need staff')).toBeTruthy();
     expect(screen.getByText('I want to refer people')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('v2 start screens', () => {
   it('login: picking "I want a job" moves to the number step', async () => {
     await render(<S2Login />);
     await fireEvent.press(screen.getByTestId('s2-role-job'));
-    expect(screen.getByText('Use your WhatsApp mobile number')).toBeTruthy();
+    expect(screen.getByText('Which number do you use for WhatsApp?')).toBeTruthy();
     expect(screen.getByText('Step 2 of 3')).toBeTruthy();
     expect(screen.queryByText('I need staff')).toBeNull();
   });
@@ -131,7 +131,7 @@ describe('v2 start screens', () => {
     await render(<S2Login />);
     expect(screen.getByText('Your mobile number')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('s2-next'));
-    expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+    expect(screen.getByText('Choose your 4-digit PIN')).toBeTruthy();
   });
 
   it('login: typing 4 keypad digits fills the PIN, a fifth is ignored, Delete removes one', async () => {
@@ -217,13 +217,13 @@ describe('v2 start screens', () => {
       await fireEvent.press(screen.getByTestId('s2-next'));
       expect(screen.getByText('Type the code')).toBeTruthy();
       expect(screen.getByText('Step 3 of 4')).toBeTruthy();
-      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      expect(screen.queryByText('Choose your 4-digit PIN')).toBeNull();
       await fireEvent.changeText(screen.getByTestId('s2-code'), '12345');
       await fireEvent.press(screen.getByTestId('s2-code-next'));
-      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      expect(screen.queryByText('Choose your 4-digit PIN')).toBeNull();
       await fireEvent.changeText(screen.getByTestId('s2-code'), '123456');
       await fireEvent.press(screen.getByTestId('s2-code-next'));
-      expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+      expect(screen.getByText('Choose your 4-digit PIN')).toBeTruthy();
       expect(screen.getByText('Step 4 of 4')).toBeTruthy();
       // The number is proven, so the person the team registered sees those details.
       await typePin();

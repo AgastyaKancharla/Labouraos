@@ -182,7 +182,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
 
   it('with no offer waiting it says so in plain words', async () => {
     await draw(apiWith({ journey: async () => answered() }));
-    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, we show it here first\./);
     // Everything of this person is done, so nothing is left to do meanwhile.
     expect(screen.queryByTestId('j5-empty-checks')).toBeNull();
   });
@@ -197,10 +197,10 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
 
   it('an old server and a new person: the page is calm, names no fee, and offers the photo and ID check', async () => {
     await draw(apiWith({ journey: async () => journey({ guarantee: null, entries: [] }), home: async () => jsHome() }));
-    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, we show it here first\./);
     expect(screen.queryByText(/\bfee\b|how to pay|₹|sign-up|still to do/i)).toBeNull();
     const checks = screen.getByTestId('j5-empty-checks');
-    expect(checks).toHaveTextContent(/Your permission, photo and ID check.*Do it now, and no interview has to wait for it/);
+    expect(checks).toHaveTextContent(/Your permission, photo and ID check.*Finish it now and be ready for your first interview/);
     await fireEvent.press(checks);
     expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
   });
@@ -264,7 +264,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
 
     it('with nothing yet it says what leads to an interview, and no fee', async () => {
       await show([]);
-      expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*Say Interested in jobs you like/);
+      expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*Like a job\? Tap Interested/);
       expect(screen.queryByText(/\bfee\b|₹/)).toBeNull();
     });
   });

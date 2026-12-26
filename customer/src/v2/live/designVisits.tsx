@@ -239,7 +239,7 @@ export function EmptyVisits({ waiting, title, body, testID, children }: { waitin
           </Tile>
           <Col grow gap={2}>
             <Txt v="small" w={700}>{waiting.checks}</Txt>
-            <Txt v="small" muted>Do it now, and no interview has to wait for it</Txt>
+            <Txt v="small" muted>Finish it now and be ready for your first interview</Txt>
           </Col>
           <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
         </Card>

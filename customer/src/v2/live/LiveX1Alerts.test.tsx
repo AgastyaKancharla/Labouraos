@@ -137,7 +137,7 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
   it('an empty inbox says so', async () => {
     const api = fakePushApi();
     await draw(api);
-    expect(await screen.findByTestId('x1-empty')).toHaveTextContent('No alerts yet');
+    expect(await screen.findByTestId('x1-empty')).toHaveTextContent('You are up to date');
     expect(screen.queryByTestId('x1-read-all')).toBeNull();
     expect(screen.queryByTestId('x1-unread')).toBeNull();
     expect(api.markRead).not.toHaveBeenCalled();

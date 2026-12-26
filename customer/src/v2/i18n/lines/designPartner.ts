@@ -37,7 +37,7 @@ export const DESIGN_PARTNER_LINES: readonly Line[] = [
   ['Nothing is paid today for referring a business.', 'बिज़नेस को रेफर करने पर अभी कुछ नहीं मिलता।', 'ಬಿಸಿನೆಸ್ ರೆಫರ್ ಮಾಡಿದರೆ ಈಗ ಏನೂ ಸಿಗುವುದಿಲ್ಲ.'],
   ['Fake sign-ups are never paid.', 'नकली रजिस्ट्रेशन पर कभी पैसा नहीं मिलता।', 'ನಕಲಿ ನೋಂದಣಿಗೆ ಎಂದೂ ಹಣ ಸಿಗುವುದಿಲ್ಲ.'],
   ['Your partner code is ready', 'आपका पार्टनर कोड तैयार है', 'ನಿಮ್ಮ ಪಾರ್ಟ್ನರ್ ಕೋಡ್ ಸಿದ್ಧವಾಗಿದೆ'],
-  ['Share it now. People can register with it straight away.', 'इसे अभी शेयर करें। लोग इससे तुरंत रजिस्टर कर सकते हैं।', 'ಈಗಲೇ ಹಂಚಿಕೊಳ್ಳಿ. ಜನ ಇದರಿಂದ ತಕ್ಷಣ ನೋಂದಣಿ ಮಾಡಬಹುದು.'],
+  ['Share it now. People can join with it straight away.', 'इसे अभी शेयर करें। लोग तुरंत इससे जुड़ सकते हैं।', 'ಈಗಲೇ ಹಂಚಿಕೊಳ್ಳಿ. ಜನರು ತಕ್ಷಣ ಇದರಿಂದ ಸೇರಬಹುದು.'],
   ['After your checks, when Laboura approves it', 'आपकी जांच के बाद, जब Laboura मंज़ूर करे', 'ನಿಮ್ಮ ಪರಿಶೀಲನೆಯ ನಂತರ, Laboura ಅನುಮೋದಿಸಿದಾಗ'],
   ['You must be 18 or older.', 'आपकी उम्र 18 साल या ज़्यादा होनी चाहिए।', 'ನಿಮಗೆ 18 ವರ್ಷ ಅಥವಾ ಹೆಚ್ಚು ಆಗಿರಬೇಕು.'],
 
@@ -70,7 +70,7 @@ export const DESIGN_PARTNER_LINES: readonly Line[] = [
   ['Share your code or QR', 'अपना कोड या QR शेयर करें', 'ನಿಮ್ಮ ಕೋಡ್ ಅಥವಾ QR ಹಂಚಿಕೊಳ್ಳಿ'],
 
   // Sign-in
-  ['Tap one. You can add another later from Me or Account.', 'एक दबाएं। बाद में "मैं" या "अकाउंट" से दूसरा भी जोड़ सकते हैं।', 'ಒಂದನ್ನು ಒತ್ತಿ. ನಂತರ "ನಾನು" ಅಥವಾ "ಖಾತೆ"ಯಿಂದ ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಬಹುದು.'],
+  ['Choose one. You can add another any time.', 'एक चुनें। दूसरा कभी भी जोड़ सकते हैं।', 'ಒಂದನ್ನು ಆರಿಸಿ. ಇನ್ನೊಂದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಸೇರಿಸಬಹುದು.'],
 
   // Alerts
   ['Nothing here.', 'यहां कुछ नहीं है।', 'ಇಲ್ಲಿ ಏನೂ ಇಲ್ಲ.'],
@@ -85,7 +85,7 @@ export const DESIGN_PARTNER_LINES: readonly Line[] = [
   ['Do others see my phone number?', 'क्या दूसरों को मेरा फोन नंबर दिखता है?', 'ನನ್ನ ಫೋನ್ ನಂಬರ್ ಬೇರೆಯವರಿಗೆ ಕಾಣುತ್ತದೆಯೇ?'],
   ['No. This app does not show your number to a business, a job seeker or a partner.', 'नहीं। यह ऐप आपका नंबर किसी बिज़नेस, नौकरी ढूंढने वाले या पार्टनर को नहीं दिखाता।', 'ಇಲ್ಲ. ಈ ಆ್ಯಪ್ ನಿಮ್ಮ ನಂಬರ್ ಅನ್ನು ಯಾವ ಬಿಸಿನೆಸ್, ಕೆಲಸ ಹುಡುಕುವವರು ಅಥವಾ ಪಾರ್ಟ್ನರ್‌ಗೂ ತೋರಿಸುವುದಿಲ್ಲ.'],
   ['Someone asks me for money. What do I do?', 'कोई मुझसे पैसे मांगता है। मैं क्या करूं?', 'ಯಾರೋ ನನ್ನಿಂದ ಹಣ ಕೇಳುತ್ತಿದ್ದಾರೆ. ಏನು ಮಾಡಲಿ?'],
-  ['Do not pay. Anyone who asks for money outside the app is not from Laboura. Tell us at once.', 'पैसे न दें। जो ऐप के बाहर पैसे मांगे, वह Laboura से नहीं है। हमें तुरंत बताएं।', 'ಹಣ ಕೊಡಬೇಡಿ. ಆ್ಯಪ್ ಹೊರಗೆ ಹಣ ಕೇಳುವವರು Laboura ದವರಲ್ಲ. ತಕ್ಷಣ ನಮಗೆ ತಿಳಿಸಿ.'],
+  ['Do not pay until you check with us. Call Laboura, and we will tell you if it is really from us.', 'हमसे पूछे बिना पैसे न दें। Laboura को कॉल करें, हम बताएंगे कि वह सच में हमारी तरफ से है या नहीं।', 'ನಮ್ಮನ್ನು ಕೇಳದೆ ಹಣ ಕೊಡಬೇಡಿ. Laboura ಗೆ ಕಾಲ್ ಮಾಡಿ, ಅದು ನಿಜವಾಗಿ ನಮ್ಮಿಂದಲೇ ಬಂದಿದೆಯೇ ಎಂದು ತಿಳಿಸುತ್ತೇವೆ.'],
   ['I forgot my PIN', 'मैं अपना PIN भूल गया/गई', 'ನನ್ನ PIN ಮರೆತಿದೆ'],
   ['On the log-in page, type your number and tap Forgot PIN.', 'लॉग इन पेज पर अपना नंबर लिखें और "PIN भूल गए?" दबाएं।', 'ಲಾಗ್ ಇನ್ ಪುಟದಲ್ಲಿ ನಿಮ್ಮ ನಂಬರ್ ಬರೆದು "PIN ಮರೆತಿರಾ?" ಒತ್ತಿ.'],
   ['How do I delete my account?', 'मैं अपना अकाउंट कैसे डिलीट करूं?', 'ನನ್ನ ಖಾತೆಯನ್ನು ಅಳಿಸುವುದು ಹೇಗೆ?'],

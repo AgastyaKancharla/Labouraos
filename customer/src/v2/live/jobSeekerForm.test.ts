@@ -108,25 +108,25 @@ describe('the connected job seeker form rules', () => {
 
   it('says what is missing step by step, with the old form\'s rules', () => {
     expect(firstProblem(filled(), TODAY)).toBeNull();
-    expect(firstProblem(emptyJobSeeker('en'), TODAY)).toEqual({ step: STEP.age, text: 'Tell us your date of birth first.' });
-    expect(stepProblem(STEP.work, filled({ trades: tradeRows([]) }), TODAY)).toBe('Pick the work you do.');
+    expect(firstProblem(emptyJobSeeker('en'), TODAY)).toEqual({ step: STEP.age, text: 'Please add your date of birth.' });
+    expect(stepProblem(STEP.work, filled({ trades: tradeRows([]) }), TODAY)).toBe('Please pick the work you do.');
     expect(stepProblem(STEP.work, filled({ trades: [{ trade: OTHER_TRADE, otherName: ' ', years: 0 }] }), TODAY)).toBe('Type the name of your work.');
     expect(stepProblem(STEP.years, filled({ trades: [{ trade: 'Cook', otherName: '', years: null }] }), TODAY)).toBe('Set the years for each work, or tap "I am new".');
     expect(stepProblem(STEP.years, filled({ trades: [{ trade: 'Cook', otherName: '', years: 0 }] }), TODAY)).toBeNull();
     expect(stepProblem(STEP.home, filled({ area: '' }), TODAY)).toBe('Pick your area from the list.');
     expect(stepProblem(STEP.home, filled({ pincode: '5600' }), TODAY)).toBe('Type the 6-digit PIN code of your area.');
-    expect(stepProblem(STEP.travel, filled({ travelKm: null }), TODAY)).toBe('Pick how far you can go.');
+    expect(stepProblem(STEP.travel, filled({ travelKm: null }), TODAY)).toBe('Please pick how far you can travel.');
     // A distance or shift this form does not offer (saved by the old form) is asked again.
-    expect(stepProblem(STEP.travel, filled({ travelKm: 30 }), TODAY)).toBe('Pick how far you can go.');
-    expect(stepProblem(STEP.when, filled({ shift: 'rotational' }), TODAY)).toBe('Pick when you can work.');
-    expect(stepProblem(STEP.salary, filled({ salaryMinPaise: null }), TODAY)).toBe('Type the lowest salary you will take.');
+    expect(stepProblem(STEP.travel, filled({ travelKm: 30 }), TODAY)).toBe('Please pick how far you can travel.');
+    expect(stepProblem(STEP.when, filled({ shift: 'rotational' }), TODAY)).toBe('Please pick when you can work.');
+    expect(stepProblem(STEP.salary, filled({ salaryMinPaise: null }), TODAY)).toBe('Please add the lowest pay you will take.');
     expect(stepProblem(STEP.salary, filled({ salaryMaxPaise: 1_000_000 }), TODAY)).toBe('The salary you hope for cannot be less than your lowest salary.');
-    expect(stepProblem(STEP.when, filled({ availableFrom: '2026-12-01' }), TODAY)).toBe('Pick when you can start.');
-    expect(stepProblem(STEP.when, filled({ jobType: '' }), TODAY)).toBe('Pick the kind of job.');
-    expect(stepProblem(STEP.you, filled({ fullName: 'M' }), TODAY)).toBe('Type your full name.');
-    expect(stepProblem(STEP.you, filled({ gender: '' }), TODAY)).toBe('Pick your gender.');
-    expect(stepProblem(STEP.languages, filled({ languagesSpoken: [] }), TODAY)).toBe('Pick at least one language.');
-    expect(firstProblem(filled({ gender: '' }), TODAY)).toEqual({ step: STEP.you, text: 'Pick your gender.' });
+    expect(stepProblem(STEP.when, filled({ availableFrom: '2026-12-01' }), TODAY)).toBe('Please pick when you can start.');
+    expect(stepProblem(STEP.when, filled({ jobType: '' }), TODAY)).toBe('Please pick the kind of job.');
+    expect(stepProblem(STEP.you, filled({ fullName: 'M' }), TODAY)).toBe('Please add your full name.');
+    expect(stepProblem(STEP.you, filled({ gender: '' }), TODAY)).toBe('Please pick your gender.');
+    expect(stepProblem(STEP.languages, filled({ languagesSpoken: [] }), TODAY)).toBe('Please pick at least one language.');
+    expect(firstProblem(filled({ gender: '' }), TODAY)).toEqual({ step: STEP.you, text: 'Please pick your gender.' });
   });
 
   it('a refused sign-up is said in our own words, never the server\'s', () => {

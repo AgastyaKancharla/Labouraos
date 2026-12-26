@@ -225,7 +225,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
 
   it('an empty journey says in plain words what will show there', async () => {
     await draw(apiWith({ journey: async () => none() }));
-    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, we show it here first\./);
     expect(screen.queryByTestId('j7-waiting')).toBeNull();
     expect(screen.queryByTestId('j7-empty-checks')).toBeNull();
     expect(screen.queryByTestId('j7-answer')).toBeNull();
@@ -233,7 +233,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
 
   it('an old server and a new person: the page is calm, names no fee, and offers the photo and ID check', async () => {
     await draw(apiWith({ journey: async () => none({ guarantee: null }), home: async () => jsHome() }));
-    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, we show it here first\./);
     expect(screen.queryByText(/\bfee\b|refund|how to pay|₹|sign-up|still to do/i)).toBeNull();
     expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/3 warnings pause your profile\. You have 3 left\./);
     await fireEvent.press(screen.getByTestId('j7-empty-checks'));

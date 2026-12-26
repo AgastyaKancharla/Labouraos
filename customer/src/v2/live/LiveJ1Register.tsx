@@ -65,7 +65,7 @@ import { useMeetingsOn } from './payParts';
  * form, and the permission stays to do on the home screen; the screen then says so.
  */
 
-const TITLES = ['When were you born?', 'What work do you do?', 'How long have you done it?', 'Which area do you live in?', 'How far can you travel?', 'What pay do you want?', 'When can you work?', 'What is your name?', 'Which languages do you speak?', 'You are in control', 'Welcome'] as const;
+const TITLES = ['When were you born?', 'What work do you do?', 'How long have you done it?', 'Which area do you live in?', 'How far can you travel?', 'What pay do you want?', 'When can you work?', 'What is your name?', 'Which languages do you speak?', 'Your permission', 'Welcome'] as const;
 
 /** One line under each question: why Laboura asks it (owner, 26 Dec 2026: the pages must give trust, not only ask). */
 const WHYS: readonly (string | undefined)[] = [
@@ -92,9 +92,9 @@ const SHIFTS: readonly (readonly [label: string, value: Shift])[] = [
   ['Any shift', 'any'],
 ];
 const JOB_TYPES: readonly (readonly [label: string, sub: string, value: JobSeekerForm['jobType']])[] = [
-  ['Full time', 'Work every day, go home after work', 'full_time'],
+  ['Full time', 'A full day of work, then home', 'full_time'],
   ['Part time', 'A few hours a day, or some days a week', 'part_time'],
-  ['Stay at the workplace', 'The workplace gives you a room. You live there.', 'live_in'],
+  ['Stay at the workplace', 'The workplace gives you a room to live in', 'live_in'],
 ];
 const GENDERS: readonly (readonly [label: string, value: JobSeekerForm['gender']])[] = [
   ['Male', 'male'],
@@ -405,7 +405,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const needsLists = step >= STEP.work && step < LAST_STEP;
   const listsLoading = needsLists && options.isLoading;
   const listsFailed = needsLists && !options.isLoading && !options.data;
-  const kicker = step < LAST_STEP ? t2('{n} of {total}', { n: step + 1, total: 10 }) : undefined;
+  const kicker = step < LAST_STEP ? t2('{n} of {total}', { n: step + 1, total: 10 }) : 'You are in';
   const progress = Math.round((Math.min(step + 1, 10) / 10) * 100);
   const shown = note && note.step === step ? note : null;
   const supportPhone = support.phone;
@@ -444,7 +444,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           back={step < LAST_STEP}
           onBack={() => (step > STEP.age ? move(step - 1) : nav.back())}
           kicker={kicker}
-          title={step === LAST_STEP ? undefined : (TITLES[step] ?? TITLES[0])}
+          title={TITLES[step] ?? TITLES[0]}
           sub={WHYS[step]}
           progress={progress}
           right={
@@ -751,6 +751,15 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.permission && options.data ? (
         <>
+          <Card variant="dash" gap={6} style={{ padding: 12 }}>
+            <Input
+              label="Partner code (only if someone sent you)"
+              value={draft.referralCode ?? ''}
+              onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
+              placeholder="RF-…"
+              testID="j1-partner-code"
+            />
+          </Card>
           {doc ? <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" /> : null}
           <Txt v="lbl">
             Your permission <Txt v="lbl" muted w={400}>{permissions.every((p) => p.required) ? '· all are needed' : '· needed, unless it says "if you want"'}</Txt>
@@ -770,15 +779,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
             </Card>
           ) : null}
-          <Card variant="dash" gap={6} style={{ padding: 12 }}>
-            <Input
-              label="Partner code (only if someone sent you)"
-              value={draft.referralCode ?? ''}
-              onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
-              placeholder="RF-…"
-              testID="j1-partner-code"
-            />
-          </Card>
           <Txt v="tiny" muted>
             <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
           </Txt>
@@ -794,9 +794,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           {meetings ? (
             <Note tone="info">{done.permission ? 'See jobs and tap Interested. It is free.' : 'Give your permission to see jobs. It is free.'}</Note>
           ) : (
-            <Txt v="h2" center testID="j1-done-next">
-              {done.permission ? 'Next: add your photo and show your ID' : 'Next: your permission, photo and ID'}
-            </Txt>
+            <Card variant="focus" gap={6} testID="j1-done-next">
+              <Txt v="h2">Add your photo and show your ID</Txt>
+              <Txt v="small" muted>{done.permission ? 'Two quick steps. Businesses trust a checked profile.' : 'Three quick steps, with your permission first. Businesses trust a checked profile.'}</Txt>
+            </Card>
           )}
         </>
       ) : null}

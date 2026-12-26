@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Stack, usePathname, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOptionalI18n } from '@/i18n';
 import { fonts } from '@/theme';
@@ -9,7 +8,6 @@ import { t2 } from '@/v2/i18n';
 import { V2_ALL } from '@/v2/nav';
 import { isSampleBuild } from '@/v2/sampleBuild';
 import { V2Provider } from '@/v2/store';
-import { useTopTone } from '@/v2/topTone';
 import { C } from '@/v2/ui';
 
 /**
@@ -23,16 +21,12 @@ export default function V2Layout() {
   const router = useRouter();
   const sample = isSampleBuild();
   const testBuild = isV2TestBuild();
-  // The first page has no page top of its own: it is dark blue to the edge.
-  const start = usePathname().endsWith('/S1Welcome');
-  const light = useTopTone() === 'light' && !start && !sample && !testBuild;
   // The line below follows the language the person picks (the sample build has no language).
   useOptionalI18n();
   return (
     <V2Provider>
       <View style={styles.flex}>
-        <StatusBar style={light || sample ? 'dark' : 'light'} />
-        <View style={[sample ? styles.strip : styles.plain, start && !sample ? { backgroundColor: C.blueDark } : null, light ? { backgroundColor: C.white } : null, { paddingTop: insets.top }]} testID="v2-top">
+        <View style={[sample ? styles.strip : styles.plain, { paddingTop: insets.top }]} testID="v2-top">
           {sample ? (
             <Pressable onPress={() => router.push(V2_ALL)} accessibilityRole="button" accessibilityLabel="Sample data. Nothing is sent or paid. See all screens" hitSlop={6} testID="v2-strip">
               <Text style={styles.stripText}>

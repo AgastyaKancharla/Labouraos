@@ -66,7 +66,7 @@ describe('the film "How Laboura works": playing it', () => {
       await fireEvent.press(screen.getByTestId('film-next'));
       expect(screen.getByText(scene.title.en)).toBeTruthy();
     }
-    expect(screen.getByText('Never pay anyone outside the app.')).toBeTruthy();
+    expect(screen.getByText('Not sure about a payment? Call Laboura first.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('film-next'));
     expect(screen.getByText('Play again')).toBeTruthy();
     expect(screen.queryByTestId('film-next')).toBeNull();

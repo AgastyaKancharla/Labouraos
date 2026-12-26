@@ -80,7 +80,7 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
     await waitFor(() => expect(screen.getByTestId('app-language')).toHaveTextContent('kn'));
     await waitFor(async () => expect(await storage.getItem(LANGUAGE_STORAGE_KEY)).toBe('kn'));
     // From here every screen is in Kannada.
-    expect(screen.getByText('ಸಿಬ್ಬಂದಿ ಬೇಕಾದ ಬಿಸಿನೆಸ್‌ಗಳಿಗೆ, ಮತ್ತು ಕೆಲಸ ಬೇಕಾದ ಜನರಿಗೆ.')).toBeTruthy();
+    expect(screen.getByText('Laboura ಕೆಲಸಗಾರರನ್ನು ಮತ್ತು ಬಿಸಿನೆಸ್‌ಗಳನ್ನು ಸೇರಿಸುತ್ತದೆ, ಇಂಟರ್ವ್ಯೂವರೆಗೆ ನಿಮ್ಮ ಜೊತೆ ಇರುತ್ತದೆ.')).toBeTruthy();
     expect(screen.getByText('ಭಾಷೆ: ಕನ್ನಡ · ಬದಲಿಸಿ')).toBeTruthy();
     expect(screen.getByText('ಕನ್ನಡ ಭಾಷೆಯಲ್ಲಿ')).toBeTruthy();
     expect(screen.getByText('ಶುರು ಮಾಡಿ')).toBeTruthy();

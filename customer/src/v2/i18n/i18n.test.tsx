@@ -80,7 +80,7 @@ function visibleIn(path: string): Found {
     if (ts.isNewExpression(node) && node.expression.getText() === 'Error') return;
     if (ts.isJsxAttribute(node) && CODE_ATTRIBUTES.has(node.name.getText())) return;
     if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && CODE_FIELDS.has(node.name.text)) {
-      // `kind: 'What are you looking for?'` is a title filed under the step called "kind", not a code.
+      // `kind: 'How can we help you?'` is a title filed under the step called "kind", not a code.
       if (node.name.text !== 'kind' || !ts.isStringLiteral(node.initializer) || !/^[A-Z].* /.test(node.initializer.text)) return;
     }
     if (ts.isJsxText(node)) {
@@ -115,7 +115,7 @@ describe('the remade screens in Hindi and Kannada: every sentence has a line', (
     const words = FOUND.flatMap((f) => f.words.map((w) => w.text));
     expect(FILES.length).toBeGreaterThan(35);
     expect(new Set(words).size).toBeGreaterThan(1000);
-    for (const seen of ['How old are you?', 'Continue', 'Hello, {name}', 'Please wait…']) expect(words).toContain(seen);
+    for (const seen of ['When were you born?', 'Continue', 'Hello, {name}', 'Please wait…']) expect(words).toContain(seen);
   });
 
   it('every sentence written on a connected screen or in the building blocks is in src/v2/i18n/lines', () => {

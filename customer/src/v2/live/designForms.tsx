@@ -630,9 +630,9 @@ function anyStepDone(data: RegistrationOpen): boolean {
 
 const STEP_TITLE: Record<StepKey, string> = { consent: 'Your permission', selfie: 'Take a selfie', id: 'Show your ID', payment: 'Confirm your interview' };
 const STEP_WHY: Record<Exclude<StepKey, 'payment'>, string> = {
-  consent: 'Laboura needs it before it may use your details.',
+  consent: 'Your details stay yours. We use them only after you say yes.',
   selfie: 'The business can recognise you at the interview. It goes on your Laboura ID.',
-  id: 'It proves you are a real person and 18 or older.',
+  id: 'It shows you are a real person, 18 or older. Businesses trust a checked profile.',
 };
 const STEP_ICON: Record<StepKey, string> = { consent: ic.doc, selfie: ic.user, id: ID_CARD_ICON, payment: ic.rupee };
 const STEP_GO: Record<StepKey, string> = { consent: 'Give my permission', selfie: 'Start with my selfie', id: 'Check my ID now', payment: 'Go to the payment' };
@@ -665,7 +665,7 @@ function StepList({ status, step, order, title, onContinue, onLater }: { status:
     >
       <Card variant="focus" gap={10}>
         <Pill tone="orange">{pays ? 'Before your interview' : 'For your Laboura ID'}</Pill>
-        <Txt v="h2">{t2(pays ? '{name}, do these to confirm your interview.' : '{name}, take a selfie and check your ID.', { name: status.firstName })}</Txt>
+        <Txt v="h2">{t2(pays ? '{name}, you are close. Finish these to confirm your interview.' : '{name}, let us get your profile ready.', { name: status.firstName })}</Txt>
         <Txt v="small" muted>Each step is saved as soon as you finish it, so you can stop and come back.</Txt>
       </Card>
       <List>
