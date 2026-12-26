@@ -82,6 +82,17 @@ export const RULES: Rule[] = [
     ],
     show: (p) => !Number.isFinite(n(p, 'firstHireFeePaise')) ? 'Not set yet' : `${formatINR(n(p, 'firstHireFeePaise'))} for the first person, no replacement (or the placement fee with the guarantee) · refunded after ${n(p, 'firstHireRefundDays')} days with no one selected, unless ${n(p, 'firstHireRefundTurnDowns')} were turned down`,
   },
+  {
+    name: 'Interviews in the Laboura app',
+    fields: [
+      { key: 'appSinglePlanPeople', label: 'People for one fixed fee', kind: 'int' },
+      { key: 'appFullPlanPeople', label: 'People for one percent fee', kind: 'int' },
+      { key: 'appFreeRebookings', label: 'Free rebookings after a no-show', kind: 'int' },
+      { key: 'appSeekerInterviews', label: 'Interviews for one job seeker fee', kind: 'int' },
+      { key: 'appSeekerPayHours', label: 'Hours the job seeker has to pay', kind: 'int' },
+    ],
+    show: (p) => !Number.isFinite(n(p, 'appSinglePlanPeople')) ? 'Not set yet' : `Per position: ${n(p, 'appSinglePlanPeople')} on the fixed fee, up to ${n(p, 'appFullPlanPeople')} on the percent fee · ${n(p, 'appFreeRebookings')} free rebooking after a no-show · job seeker: up to ${n(p, 'appSeekerInterviews')} interviews, ${n(p, 'appSeekerPayHours')} hours to pay · used only while "Paid interviews in the Laboura app" is on`,
+  },
   { name: 'Job seeker guarantee', fields: [{ key: 'jobSeekerGuaranteeDays', label: 'Days', kind: 'int' }], show: (p) => `${n(p, 'jobSeekerGuaranteeDays')} days` },
   { name: 'Hits before deactivation', fields: [{ key: 'maxHits', label: 'Hits', kind: 'int' }], show: (p) => String(n(p, 'maxHits')) },
   { name: 'Registration link valid', fields: [{ key: 'registrationLinkValidHours', label: 'Registration link (hours)', kind: 'int' }, { key: 'paymentOnlyLinkMinutes', label: 'Payment-only link (minutes)', kind: 'int' }], show: (p) => `${n(p, 'registrationLinkValidHours')} hours · payment-only link ${n(p, 'paymentOnlyLinkMinutes') || 15} minutes` },

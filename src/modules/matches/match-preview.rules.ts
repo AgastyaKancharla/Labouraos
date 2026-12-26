@@ -1,6 +1,6 @@
 import { TradeResolver, tradeTier } from '../trade/related-trades';
 import { distanceLabel, nearestTravelOrigin, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
-import { vacancyShiftCategory } from '../business/business-shift';
+import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
 
 /**
@@ -243,7 +243,7 @@ export function assessFit(
   const category = vacancyShiftCategory(v);
   const preference = s.shiftPreference?.toLowerCase();
   if (!preference) missing.push('shift');
-  else if (preference !== 'any' && category && preference !== category) {
+  else if (category && !shiftFits(preference, category)) {
     if (category === 'rotational' && preference === 'day') ask.push('Rotational shift, is that OK?');
     else return { reason: 'shift' };
   } else if (category) why.push(`${category[0].toUpperCase()}${category.slice(1)} shift`);

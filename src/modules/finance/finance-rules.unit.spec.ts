@@ -157,6 +157,23 @@ describe('Finance rules (Phase 22 Part A)', () => {
       expect(short?.shortByPaise).toBe(75000);
       expect(matchHints({ creditPaise: 810000, creditAt, payerName: null, remark: null, payment: { ...payment, expectedPaise: 885000 } })).toBeNull();
     });
+
+    it('the UTR the payer typed is compared with the credit\'s own UTR, and the payment code with its note', () => {
+      const creditAt = new Date('2026-11-09T04:28:00Z');
+      const payment = { expectedPaise: 49900, type: 'activation', reference: 'PAY-0001-9f3a1b2c', code: 'PAY-0001', createdAt: new Date('2026-11-07T04:11:00Z'), payerHint: '431212008877', names: ['Ravi Kumar'] };
+      const base = { creditPaise: 49900, creditAt, payerName: null, payment };
+      const plain = matchHints({ ...base, remark: null, creditUtr: '431212008878' })!;
+      expect(plain.reasons).toEqual(['Same amount']);
+      const typed = matchHints({ ...base, remark: null, creditUtr: '431212008877' })!;
+      expect(typed.reasons).toContain('The payer typed this UTR');
+      expect(typed.score).toBeGreaterThan(plain.score);
+      expect(matchHints({ ...base, remark: 'UPI/CR/pay-0001/LABOURA', creditUtr: null })!.reasons).toContain('Payment code in the bank note');
+      // Another payment's longer code is not this one, and the full reference is said once.
+      expect(matchHints({ ...base, remark: 'UPI/CR/PAY-00012', creditUtr: null })!.reasons).toEqual(['Same amount']);
+      expect(matchHints({ ...base, remark: 'PAY-0001-9f3a1b2c', creditUtr: null })!.reasons).toEqual(['Same amount', 'Reference in the bank note']);
+      // A typed UTR never makes a different amount a match.
+      expect(matchHints({ ...base, creditPaise: 40000, remark: null, creditUtr: '431212008877' })).toBeNull();
+    });
   });
 
   describe('bank', () => {

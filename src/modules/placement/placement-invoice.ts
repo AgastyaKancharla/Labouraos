@@ -17,6 +17,8 @@ export interface InvoiceablePlacement {
   firstHireCreditPaise?: number | null;
   firstHireUpgradedAt?: Date | null;
   gstPercentAtCreation?: number | null;
+  /** Laboura app: covered by a position whose payment has its own invoice. */
+  appPositionId?: string | null;
 }
 
 /** What a placement's invoice says when it is issued, or null when the placement has none. */
@@ -24,7 +26,7 @@ export function placementInvoiceAmounts(
   placement: InvoiceablePlacement,
   firstHireFeePaise: number | null | undefined,
 ): { feePaise: number; gstPaise: number } | null {
-  if (placement.firstHirePlan === 'starter' || placement.firstHireUpgradedAt) return null;
+  if (placement.firstHirePlan === 'starter' || placement.firstHireUpgradedAt || placement.appPositionId) return null;
   const credit = placement.firstHireCreditPaise ?? 0;
   if (placement.firstHirePlan && credit > 0) {
     return firstHireBalanceInvoice({

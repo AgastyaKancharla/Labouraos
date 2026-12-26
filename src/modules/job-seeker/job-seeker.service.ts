@@ -19,6 +19,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -248,7 +249,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -389,10 +390,11 @@ export class JobSeekerService {
       const created = await tx.jobSeeker.create({
         data: {
           code,
-          name: form.name,
+          name: isStoreReviewPhone(phone) ? storeReviewName(form.name) : form.name,
+          storeReview: isStoreReviewPhone(phone),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
@@ -714,7 +716,7 @@ export class JobSeekerService {
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
     // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, { ...(options.paymentKind ? { payment: options.paymentKind } : {}), app: options.method === 'in_app' }) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {

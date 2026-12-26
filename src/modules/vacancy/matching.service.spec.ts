@@ -141,11 +141,11 @@ describe('MatchingService', () => {
     it('asks the database for active people only, whatever the policy lists', async () => {
       candidates = [baseCandidate('candidate-1')];
       await run(candidates, {}, ['only']);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates, {}, []);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
     });
 
     it('without the policy a consented person is never matched (customer app and old specs unchanged)', async () => {
@@ -359,6 +359,20 @@ describe('MatchingService', () => {
     // An older vacancy keeps its own word.
     const old = await run(seekers, { shift: 'Night' });
     expect(old.matches.map((m) => m.jobSeekerId)).toEqual(['night']);
+  });
+
+  it('25 Dec: a vacancy open to any shift is shown to day, night and rotational people', async () => {
+    const seekers = ['day', 'night', 'rotational', 'any'].map((pref) => baseCandidate(pref, { shiftPreference: pref }));
+    consentRows = seekers.flatMap(({ id }) => [
+      { subjectId: id, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
+      { subjectId: id, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
+    ]);
+    policy = { ...policy, matchPageSize: 10 }; // four people: the default page of 3 would hide one
+    const open = await run(seekers, { shift: 'any' });
+    expect(open.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'day', 'night', 'rotational']);
+    // A rotational vacancy includes nights: only people who chose rotational or any.
+    const rotational = await run(seekers, { shift: 'rotational' });
+    expect(rotational.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'rotational']);
   });
 
   it('excludes a business that rejected the seeker through a placement, replacement or interview result', async () => {

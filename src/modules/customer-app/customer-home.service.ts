@@ -13,6 +13,7 @@ import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/
 import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { ensureShareSlug, shareLinkUrl } from '../referral/referral-share-link';
+import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RegistrationJourneyService } from '../job-seeker/registration-journey.service';
 import { firstName } from '../customer-account/customer-account.service';
@@ -20,6 +21,7 @@ import { loadStandingWithdrawals, REFUND_ENDING_CONSENT_PURPOSES } from '../cons
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, type CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { candidateAge, interviewResultOpensAt } from '../vacancy/interview-result-window';
 import { financialYear } from '../finance/finance-rules';
+import { businessDetailsShown } from '../vacancy/app-interview';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A recorded interview result stays on the business Home card for 3 days. */
@@ -50,6 +52,7 @@ export class CustomerHomeService {
     private readonly journey: RegistrationJourneyService,
     @Optional() private readonly legal?: LegalDocumentService,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly candidatePhotos?: CandidatePhotoStorage,
+    @Optional() private readonly wages?: VacancyConfirmationService,
   ) {}
 
   async home(accountId: string, profileId: string) {
@@ -134,7 +137,7 @@ export class CustomerHomeService {
 
     // The business is named only once the interview is booked and its details
     // were sent (no-bypass rule); an offer waiting for a reply shows the time only.
-    const booked = Boolean(interview?.businessDetailsSentAt);
+    const booked = interview ? businessDetailsShown(interview) : false;
     const timeChangeAsked = interview
       ? await this.prisma.followUpTask.count({ where: { kind: TIME_CHANGE_TASK_KIND, relatedType: 'interview', relatedId: interview.id, subjectType: 'job_seeker', status: 'pending' } })
       : 0;
@@ -154,9 +157,9 @@ export class CustomerHomeService {
           replyBy: interview.status === 'offered' && !interview.needsNewTimeAt ? interview.replyDueAt : null,
           area: booked ? (interview.vacancy.locality ?? null) : null,
           businessName: booked ? interview.business.name : null,
-          address: booked ? interview.business.address : null,
-          latitude: booked ? interview.business.latitude : null,
-          longitude: booked ? interview.business.longitude : null,
+          address: booked ? (interview.vacancy.branch?.address ?? interview.business.address) : null,
+          latitude: booked ? (interview.vacancy.branch?.latitude ?? interview.business.latitude) : null,
+          longitude: booked ? (interview.vacancy.branch?.longitude ?? interview.business.longitude) : null,
         }
       : null;
 
@@ -225,7 +228,7 @@ export class CustomerHomeService {
     const [business, branch, agreement, visit, doneVisit, vacancies, drafts, workersPlaced, interviewRows] = await Promise.all([
       this.prisma.business.findUniqueOrThrow({
         where: { id: businessId },
-        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true },
+        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true },
       }),
       branchId ? this.prisma.businessBranch.findUnique({ where: { id: branchId }, select: { name: true } }) : null,
       this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { signedAt: true } }),
@@ -359,6 +362,8 @@ export class CustomerHomeService {
       suspension: suspended
         ? { until: business.suspendedUntil, permanent: !business.suspendedUntil, reason: business.suspensionReason }
         : null,
+      /** Paused by Laboura (business screen, "Pause"): no candidates are shown until staff resume it. The reason stays with staff. */
+      paused: Boolean(business.pausedAt),
       branch: branch ? { name: branch.name } : null,
       verificationStatus: business.verificationStatus ?? 'lead',
       tracker: {
@@ -374,10 +379,26 @@ export class CustomerHomeService {
         : visitDone ? { state: 'done', requestedFor: null, agentFirstName: null } : null,
       vacancies: vacancyRows,
       interviews,
-      drafts: drafts.map((d) => ({
-        id: d.id,
-        trade: typeof (d.form as Record<string, unknown> | null)?.tradeSkill === 'string' ? (d.form as Record<string, string>).tradeSkill : null,
-        updatedAt: d.updatedAt,
+      drafts: await Promise.all(drafts.map(async (d) => {
+        const form = (d.form ?? {}) as Record<string, unknown>;
+        const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+        const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+        const trade = text(form.tradeSkill);
+        const from = count(form.salaryMinPaise);
+        const wage = this.wages && trade && from ? await this.wages.checkLegalMinimum(trade, from, text(form.salaryPeriod), { businessId }) : null;
+        return {
+          id: d.id,
+          trade: text(form.tradeSkill),
+          // What the owner typed, so the draft card can say it back before he confirms it.
+          headcount: count(form.headcount),
+          salaryMinPaise: count(form.salaryMinPaise),
+          salaryMaxPaise: count(form.salaryMaxPaise),
+          salaryPeriod: text(form.salaryPeriod),
+          updatedAt: d.updatedAt,
+          // Said beside the PIN box, not after a refusal: the owner has to tick that he knows the legal minimum.
+          belowLegalMinimum: wage?.below === true,
+          legalMinimumPaise: wage?.legalMinimumPaise ?? null,
+        };
       })),
       counts: {
         interviewsUpcoming: vacancyRows.reduce((sum, v) => sum + v.interviewsUpcoming, 0),
@@ -478,10 +499,10 @@ export class CustomerHomeService {
    */
   private async jobSeekerHomeInterview(jobSeekerId: string, now: Date) {
     const select = {
-      id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
+      id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, suitabilitySnapshot: true, resultRecordedAt: true, needsNewTimeAt: true,
       interviewType: true,
       business: { select: { name: true, address: true, latitude: true, longitude: true } },
-      vacancy: { select: { locality: true, interviewType: true } },
+      vacancy: { select: { locality: true, interviewType: true, branch: { select: { address: true, latitude: true, longitude: true } } } },
     } as const;
     const upcoming = await this.prisma.interview.findFirst({
       where: { jobSeekerId, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },

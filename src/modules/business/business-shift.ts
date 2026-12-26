@@ -114,3 +114,17 @@ export function vacancyShiftCategory(vacancy: { shift: string | null; shiftStart
   }
   return vacancy.shift ? vacancy.shift.toLowerCase() : null;
 }
+
+/**
+ * True when the shift is no reason to keep this person from this vacancy. A person who takes any shift
+ * fits every vacancy, and a vacancy open to any shift (also what a WhatsApp confirmation without a shift
+ * saves) fits everyone who told us a preference. Otherwise the two must be the same: a rotational
+ * vacancy still needs a person who chose rotational or any, because it includes nights.
+ */
+export function shiftFits(preference: string | null, category: string | null): boolean {
+  const wanted = preference?.trim().toLowerCase();
+  if (!wanted) return false;
+  if (wanted === 'any') return true;
+  const offered = category?.trim().toLowerCase();
+  return offered === 'any' || offered === wanted;
+}

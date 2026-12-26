@@ -473,6 +473,7 @@ export class PersonTimelineService {
 
   private paymentLabel(p: { type: string; amount: number; expectedAmountPaise: number | null }): string {
     if (p.type === 'first_hire_fee') return 'First hire payment';
+    if (p.type === 'position_fee') return 'Position fee (Laboura app)';
     if (p.amount === FIRST_PAYMENT_PAISE || p.expectedAmountPaise === FIRST_PAYMENT_PAISE) return '₹99 payment';
     return p.type === 'reactivation' ? 'Activation again (₹499)' : '₹499 payment';
   }

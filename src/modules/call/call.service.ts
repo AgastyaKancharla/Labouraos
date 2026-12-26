@@ -26,7 +26,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
-import { encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
+import { decryptDialledNumber, encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
+import { chatFollowsCall } from '../whatsapp-inbox/chat-follows-call';
+import { LiveEventsService } from '../../common/live/live-events.service';
 import { CallStatusEvent, toCallStatusEvent } from './call-status.event';
 import { canAdvanceCallStatus, FINAL_CALL_STATUSES } from './call-status';
 import { callStatusSignatureMatches } from './call-signature';
@@ -105,6 +107,8 @@ export class CallService {
     @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
     // 21 Dec 2026: the history of every outcome (ContactOutcome); optional only for specs built by hand.
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
+    // 25 Dec 2026: the chat of a person an agent talked to follows that agent; optional only for specs built by hand.
+    @Optional() private readonly live?: LiveEventsService,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -394,6 +398,7 @@ export class CallService {
       // 23 Dec 2026: incoming answered calls are recorded like outgoing ones: same copy, same storage, same retention.
       // (Before, only the outgoing path copied the file, so 0 of 29 incoming calls had a recording.)
       await this.copyIfCompleted(created.id, event);
+      if (created.answered) await this.chatFollowsTheCall({ staffId, phones: [report.otherPhone], subject: { type: caller?.type, id: caller?.id } });
       return { id: created.id, code: created.code, unchanged: false };
     } catch (err) {
       if ((err as { code?: string })?.code !== 'P2002') throw err;
@@ -510,7 +515,39 @@ export class CallService {
     await this.recordContactAttemptIfFinal(updated);
     await this.reflectOnAttendance(existing, updated);
     await this.followThrough.onStatusChanged(existing, updated);
+    if (updated.answered && !existing.answered && updated.direction !== 'inbound') await this.chatFollowsOutboundCall(updated);
     return { id: existing.id, code: existing.code, unchanged: false };
+  }
+
+  /**
+   * Owner, 25 Dec 2026: the agent who talks to a person keeps that person's WhatsApp chat (first speaker keeps). Never breaks
+   * saving the call: a failure is only logged.
+   */
+  private async chatFollowsTheCall(input: { staffId: string | null | undefined; phones: (string | null | undefined)[]; subject?: { type: string | null | undefined; id: string | null | undefined } }): Promise<void> {
+    try {
+      await chatFollowsCall(this.prisma, input, this.clock.now(), this.live);
+    } catch (error) {
+      this.logger.warn(`Chat did not follow the call: ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
+  }
+
+  /** An answered call the agent placed: the number is the record's (main or the extra number dialled), or the pad number sealed on the call. */
+  private async chatFollowsOutboundCall(call: CallRecord): Promise<void> {
+    try {
+      if (!call.staffId) return;
+      const phones: (string | null)[] = [];
+      if (call.extraNumberId) {
+        phones.push((await this.prisma.extraContactNumber.findUnique({ where: { id: call.extraNumberId }, select: { phone: true } }))?.phone ?? null);
+      } else if (call.subjectType && call.subjectId) {
+        phones.push((await this.loadSubject(call.subjectType, call.subjectId))?.phone ?? null);
+      }
+      if (call.dialledPhoneEncrypted) {
+        try { phones.push(decryptDialledNumber(call.dialledPhoneEncrypted)); } catch { /* not readable: the record's number is enough */ }
+      }
+      await this.chatFollowsTheCall({ staffId: call.staffId, phones, subject: call.extraNumberId ? undefined : { type: call.subjectType, id: call.subjectId } });
+    } catch (error) {
+      this.logger.warn(`Chat did not follow the call: ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
   }
 
   /**

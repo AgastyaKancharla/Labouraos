@@ -1,6 +1,7 @@
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { Injectable, Optional } from '@nestjs/common';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { APP_INTERVIEWS_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
 import type { BusinessPlanKey, JobSeekerPaymentKind } from './content/two-part-terms.en';
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -70,6 +71,10 @@ export function legalNumbersFrom(policy: PricingPolicy): LegalNumbers {
     noBypassPenaltyPercent: policy.noBypassPenaltyPercent,
     referralPayoutPaise: policy.referralPayoutPaise,
     payoutDetailsCoolingHours: policy.payoutDetailsCoolingHours,
+    appSeekerInterviews: policy.appSeekerInterviews,
+    appSeekerPayHours: policy.appSeekerPayHours,
+    appFullPlanPeople: policy.appFullPlanPeople,
+    appFreeRebookings: policy.appFreeRebookings,
   };
 }
 
@@ -150,6 +155,11 @@ export class LegalDocumentService {
     }
   }
 
+  /** Switch app_interviews. A switch that cannot be read counts as off: the text stays as before. */
+  async appInterviewsOn(): Promise<boolean> {
+    return this.switches ? this.switches.isOn(APP_INTERVIEWS_SWITCH).catch(() => false) : false;
+  }
+
   async company(): Promise<LegalCompanyDetails> {
     return legalCompanyFrom(await this.pricing.current());
   }
@@ -186,9 +196,12 @@ export class LegalDocumentService {
     numbers: Partial<LegalNumbers> = {},
     policyRead?: Parameters<typeof legalNumbersFrom>[0] & Parameters<typeof legalCompanyFrom>[0],
     /** Switch terms_two_part: the link's payment kind (job seeker) or plan (business), which puts the box in the text. Ignored while the switch is off. */
-    boxFor: { payment?: JobSeekerPaymentKind; plan?: BusinessPlanKey } = {},
+    boxFor: { payment?: JobSeekerPaymentKind; plan?: BusinessPlanKey; /** Shown or accepted inside the Laboura app: the paid-interviews wording while `app_interviews` is on. */ app?: boolean } = {},
   ): Promise<RenderedLegalDocument> {
     const policy = policyRead ?? (await this.pricing.current());
+    if (boxFor.app && (await this.appInterviewsOn())) {
+      return renderLegalDocument(key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy), { twoPart: false, app: true });
+    }
     const twoPart = await this.twoPartOn();
     return renderLegalDocument(
       key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy),
@@ -197,8 +210,8 @@ export class LegalDocumentService {
   }
 
   /** The document plus, for job seekers and partners, the itemised ticks (consent-notices.ts). */
-  async publicDocument(key: LegalDocumentKey, language: LegalLanguage) {
-    const rendered = await this.render(key, language);
+  async publicDocument(key: LegalDocumentKey, language: LegalLanguage, app = false) {
+    const rendered = await this.render(key, language, {}, undefined, { app });
     return {
       key: rendered.key,
       version: rendered.version,
