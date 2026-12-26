@@ -419,3 +419,4 @@ Real jobs nearby.
   * b2-home-body-content / b2-setup "Set up and vacancies, Your photos and agreement are still to": went to b8-setup-body-content
   * b8-setup-body-content / b8-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5 "Cook, VC-00007 · 0 of 1 filled · Start Sat 26 Dec 2026, 1, p": went to q6-details
   * q6-vacancy-body-content / Start, Sat 26 Dec 2026, Change "Start, Sat 26 Dec 2026, Change Sat 26 Dec 2026 Change": changed the page
+  * b2-home-body-content / b2-help "Talk to Laboura, 08048318000 · ID BZ-00004 Talk to Laboura 0": went to x2-help-live-body-content
