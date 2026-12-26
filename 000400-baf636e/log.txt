@@ -1646,3 +1646,35 @@ Real jobs nearby.
       |If you hire anyone we introduced within 12 months without paying: 22.5% of their first month’s salary + GST
       |You are the employer
       |You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces can
+  tap agree-legal-toggle "Read the full terms Read the full terms"
+  -- agree-legal-full
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |• Laboura introduces verified job seekers to you. You are the employer, not Laboura.
+• Signing, posting jobs, 
+     [agree-legal-toggle|Hide the full terms
+      |Hide the full terms
+      |Company · Laboura Private Limited ("Laboura", "we", "us") · 
+CIN · to be added after registration · 
+Registere
+  tap agree-legal-toggle "Hide the full terms Hide the full terms"
+  tap agree-sign "Sign the agreement Sign the agreement"
+  -- agree-signed
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Agreement signed, Meena Rao
+      |Signed
+      |26 Dec 2026, 5:46 AM IST
+     [agree-copy|Download the signed copy
+      |Download the signed copy
+      |Your agreement is signed
+      |Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.
+     [j9-hiring|Go to Hiring
+      |Go to Hiring
+     [j9-home|Back to home
+      |Back to home
+  tap agree-copy "Download the signed copy Download the signed copy"
