@@ -1400,3 +1400,90 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  -- b2-home-body
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap b2-match-go "See the next step See the next step"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+     [match-OA9wB1k5eBC5yiW3g4OPkNZ2-open|Fix an interview
+      |Fix an interview
+      |1
+      |0
+      |0
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Sign the business agreement first. Then you can fix interviews.
+     [match-OA9wB1k5eBC5yiW3g4OPkNZ2-sign|Read and sign the agreement
+      |Read and sign the agreement
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-sign$ "Read and sign the agreement Read and sign the agre"
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Laboura agreement · Green Leaf Cafe
+      |Free
+      |Posting jobs, looking at people and tapping Interested. You pay for a position only after you and a person bot
+      |One interview: ₹499 + 18% GST
+      |For one person and one interview, with no replacement. The next person is a new payment.
+      |With replacement: 15% of one month's salary + 18% GST
+      |Paid in full before the first interview. If the first person does not fit, you meet the next one for the same 
+      |Free replacement (with 15%)
