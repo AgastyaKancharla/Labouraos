@@ -3846,3 +3846,112 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap the card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · by 10 km away. ₹14,000 to Wants ₹17,000 a month. Day shift ·
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · by 10 km away
+      |₹14,000 to Wants ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Edit ›
+      |You got the job
+      |Cook · Green Leaf Cafe
+      |Joining day
+      |Sat 26 Dec
+      |Pay
+      |₹16,000
+      |If something is wrong at work, talk to Laboura in Help.
+     [j2-joined-map|Directions to work
+      |Directions to work
+     [j2-joined-jobs|See my jobs
+      |See my jobs
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|new · 0
+      |new · 0
+     [|Accepted · 1
+      |Accepted · 1
+     [|Past · 0
+      |Past · 0
+      |Selected
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Home "Home Home"
+  tap j2-my-jobs "मेरी नौकरियां, आपके ऑफर, interviews and Results My"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your interviews and results
+      |0
+      |Interviews now
+      |0
+      |Waiting for result
+      |1
+      |Jobs got
+     [|Active · 1
+      |Active · 1
+     [|Joined · 0
+      |Joined · 0
+     [|Closed · 0
+      |Closed · 0
+     [j7-entry-interview:f296a672-17e3-46db-8414-15ff7ca0fa2e|Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹15,000 – ₹18,000 a month · Walk-in, Offer, You said
+      |Selected
+      |Sat 26 Dec
+      |Cook · Green Leaf Cafe
+      |Jayanagar · ₹15,000 – ₹18,000 a month · Walk-in
+      |Offer
+      |You said yes
+      |Interviews
+      |Result
+      |Pay ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 / 3
+      |No warnings. All clear.
+      |3 warnings pause your profile, with no refund. You have 3 left.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
