@@ -2447,3 +2447,73 @@ Real jobs nearby.
      [q1-help|Help with a payment
       |Help with a payment
   tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+  keyboard top 770, box payout-code at [105, 544, 615, 590]
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 22 seconds (off)
+      |Send again in 22 seconds
+  office code {'phone': ''} -> {'code': '392508'}
+  type payout-code "392508"
+  tap payout-save "Save Save"
+  ?? ENGLISH ON THE SCREEN [] "UPI · r***@okaxis"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+     [q1-paid-720b5c77-6ab3-4878-8d8b-c5b781cab6b1|Interview fee, 26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 6377 · ರಸೀದಿಗೆ ಒತ್ತಿ, ₹499
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 6377 · ರಸೀದಿಗೆ ಒತ್ತಿ
+      |Where a refund is sent
+      |UPI · r***@okaxis
+      |From Laboura's records
+      |Saved: r***@okaxis. For your safety, new details are used 48 hours after you change them.
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+OK refund place
+
+### receipts
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In Kannada
+      |How Laboura works · 30 sec
+      |In Kannada
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
