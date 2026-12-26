@@ -10,6 +10,7 @@ import { TelephonyModule } from '../telephony/telephony.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { ContactOutcomeModule } from '../contact-outcome/contact-outcome.module';
+import { PaymentModule } from '../payment/payment.module';
 import { CallTabController } from './call-tab.controller';
 import { CallTabService } from './call-tab.service';
 import { LeadCallService } from './lead-call.service';
@@ -35,7 +36,7 @@ import { WHATSAPP_MEDIA_STORAGE, whatsappMediaStorageFactory } from './whatsapp-
  * "Send on WhatsApp" for links.
  */
 @Module({
-  imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule, ContactOutcomeModule],
+  imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule, ContactOutcomeModule, PaymentModule],
   controllers: [WhatsAppWebhookController, WhatsAppInboxController, InboxBoardController, CallTabController, WhatsAppQuickRepliesController, WhatsAppLabelsController, WhatsAppMediaController],
   providers: [WhatsAppInboxClock, InboxBoardService, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService, WhatsAppQuickRepliesService, WhatsAppMediaSendService, { provide: WHATSAPP_MEDIA_STORAGE, useFactory: whatsappMediaStorageFactory }],
   exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService],

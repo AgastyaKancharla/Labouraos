@@ -12,7 +12,6 @@ import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { completeJobSeekerRegistration } from '../../test-support/job-seeker-registration';
 import { jobSeekerTermsHash } from '../../test-support/terms-hash';
 import { ConsentLinkService } from '../consent/consent-link.service';
-import { FinanceBooksService } from '../finance/finance-books.service';
 import { PaymentService } from '../payment/payment.service';
 import * as bcrypt from 'bcrypt';
 
@@ -144,7 +143,7 @@ describe('Laboura app: paying by UPI, matched by Finance (API and database)', ()
     expect(paid.body.payment).toMatchObject({ amountPaise: 49900, status: 'pending' });
   });
 
-  it('on: the same open request is used again, he gives the UTR, Finance matches it by hand, and the 30 days wait for the ID', async () => {
+  it('on: the same open request is used again, he gives the UTR, the bank line with that UTR and amount links by itself, and the 30 days wait for the ID', async () => {
     await setSwitch('on');
     expect((await config()).appPayments).toBe(true);
     const token = await seekerLink('customer:acc-pay');
@@ -158,12 +157,12 @@ describe('Laboura app: paying by UPI, matched by Finance (API and database)', ()
     await request(server()).post(`/payments/request/${status.payPageToken}/utr-hint`).send({ utr }).expect(200);
     expect((await request(server()).get(`/registration/${token}/status`).query({ requestId }).expect(200)).body.payment.state).toBe('confirming');
 
-    // Finance types the bank line: nothing is paid until a person matches it.
-    const credit = await app.get(PaymentService).recordManualBankCredit({ bankUtr: utr, amountPaise: 49900, receivedAt: new Date().toISOString() }, staff.finance);
+    // Typing the number never pays (still waiting for the bank). Finance types the bank line: the same UTR and the same amount link it
+    // by itself (owner, 28 Dec 2026), so no one presses Match. The bank line is the proof, not the number he typed.
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: rows[0].id } })).status).toBe('pending');
-    const found = await app.get(FinanceBooksService).matches(credit.id);
-    expect(found.candidates.find((c) => c.paymentId === rows[0].id)?.reasons).toEqual(expect.arrayContaining(['Same amount', 'The payer typed this UTR']));
-    await app.get(PaymentService).confirmPaymentWithBankCredit(rows[0].id, credit.id, staff.finance);
+    const credit = await app.get(PaymentService).recordManualBankCredit({ bankUtr: utr, amountPaise: 49900, receivedAt: new Date().toISOString() }, staff.finance);
+    expect(credit.match).toMatchObject({ status: 'succeeded', paymentId: rows[0].id });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: rows[0].id } })).toMatchObject({ status: 'succeeded', confirmedBy: 'utr_hint', bankUtr: utr });
 
     const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } });
     expect(seeker.status).toBe('paid_waiting_id');
