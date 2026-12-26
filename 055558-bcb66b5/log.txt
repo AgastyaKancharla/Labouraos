@@ -2551,3 +2551,32 @@ Real jobs nearby.
      [|Me
       |Me
   tap Me "Me Me"
+  tap j8-payments "My payments, What you paid, and your receipts My p"
+  tap ^q1-paid- "Interview fee, 26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆ"
+  ?? ENGLISH ON THE SCREEN [] "Ravi Kumar
+JS-00011 · +91 ••••••0011"
+  ?? ENGLISH ON THE SCREEN [] "hello@laboura.com"
+  -- receipt
+     [|Back
+      |Laboura
+      |Receipt
+      |Received from
+      |Ravi Kumar
+JS-00011 · +91 ••••••0011
+      |For
+      |Interview fee, for up to 3 interviews
+      |Paid by
+      |UPI
+      |Reference
+      |••••••••6377
+      |GST
+      |Included in the fee
+      |hello@laboura.com
+      |Computer-generated receipt; no signature needed.
+     [receipt-download|Download PDF
+      |Download PDF
+     [receipt-share|Share
+      |Share
+     [receipt-official|Open the receipt from Laboura’s server ›
+      |Open the receipt from Laboura’s server ›
+  tap receipt-official "Open the receipt from Laboura’s server › Open the "
