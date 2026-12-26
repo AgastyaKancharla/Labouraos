@@ -2482,3 +2482,53 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Ravi Kumar
+     [b2-match-fixed-go|See the details
+      |See the details
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  tap ^My payments "My payments, What you paid, and your receipts My p"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+      |Interview fee for a position
+      |₹588.82
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 1019
+     [q1-receipt-ae67ff28-23a1-4ffb-b17c-2e3fe7d2ca72|Receipt
+      |Receipt
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-help|Help with a payment
+      |Help with a payment
+  BUSINESS receipt ['Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account', 'Welcome to Chrome Add account to device Use without an account', 'Welcome to Chrome', 'Add account to device', 'Use without an account', 'By continuing, you agree to the Terms of Service. To help improve the app, Chrome sends us', 'By continuing, you agree to the Terms of Service. To help improve the app, Chrome sends us', '12:43 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:43 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:43 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:43 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:43 Android System notification:', '12:43 Android System notification:', '12:43 Android System notification:', '12:43', 'Android System notification:', 'Android System notification:', 'Android System notification:', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.']
+  no invoice
+OK receipts
+
+### answers
+  office later {'phone': '9000000021'} -> {'moved': 1}
