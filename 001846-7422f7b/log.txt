@@ -3041,3 +3041,15 @@ OK log in b2-home
   * b2-home-body-content / b2-help "Laboura ಜೊತೆ ಮಾತಾಡಿ, ಸಹಾಯ, ಫೋನ್ and Email Talk to Laboura He": went to x2-help-live-body-content
   * b3-people-live-body-content / People "People People": NOTHING CHANGED
   * b3-people-live-body-content / Hiring "Hiring Hiring": went to b5-hiring
+  * b5-hiring / Hiring "Hiring Hiring": NOTHING CHANGED
+  * b5-hiring / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / b7-account-details "Edit my details, Your business, Address and Bills Edit my de": went to j2f-edit-body-content
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * j2f-edit-body-content / 1-5 "1-5 1-5": changed the page
+  * j2f-edit-body-content / 6-20 "6-20 6-20": changed the page
+  * j2f-edit-body-content / 21-50 "21-50 21-50": changed the page
+  * j2f-edit-body-content / 51-200 "51-200 51-200": changed the page
+  * j2f-edit-body-content / 200+ "200+ 200+": changed the page
+  * j2f-edit-body-content / Opening time: Not given "Opening time: Not given Not given": changed the page
+  * j2f-edit-body-content / 5:00 AM "5:00 AM 5:00 AM": changed the page
+  * j2f-edit-body-content / Opening time: 5:00 AM "Opening time: 5:00 AM 5:00 AM": changed the page
