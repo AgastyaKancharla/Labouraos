@@ -3152,3 +3152,13 @@ OK log in j2-home
   * q3-live-body-content / The place is closed or nobody is there "The place is closed or nobody is there The place is closed o": changed the page
   * q3-live-body-content / The business cancelled "The business cancelled The business cancelled": changed the page
   * q3-live-body-content / They asked me for money "They asked me for money They asked me for money": changed the page
+  * q3-live-body-content / I feel unsafe here "I feel unsafe here I feel unsafe here": changed the page
+  * q3-live-body-content / The work is different from the job "The work is different from the job The work is different fro": changed the page
+  * q3-live-body-content / Something else "Something else Something else": changed the page
+  * q3-live-body-content / q3-send "Tell Laboura Tell Laboura": changed the page
+  * q3-live-body-content / q3-call-laboura "Call Laboura Call Laboura": opened com.google.android.dialer
+  * j7-my-jobs-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / j3-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * j5-requests-body-content / New · 0 "New · 0 New · 0": changed the page
+  * j5-requests-body-content / Accepted · 1 "Accepted · 1 Accepted · 1": changed the page
