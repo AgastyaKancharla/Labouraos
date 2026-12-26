@@ -46,6 +46,24 @@ describe('Receipt (7 Dec 2026)', () => {
     expect(html).toContain('₹499.00');
   });
 
+  it('paid interviews on: an interview fee with GST inside it, and nothing of the old promise', async () => {
+    const paid = [{ ...view.paid[0]!, method: 'upi_direct' }];
+    await renderWithApp(<Receipt />, {
+      api: fakeApi({ payments: async () => ({ ...view, paid }), config: async () => ({ ...(await fakeApi({}).config()), appInterviews: true }) }),
+      account: account({ profiles: [jsProfile] }),
+      activeProfileId: jsProfile.id,
+    });
+    await waitFor(() => expect(screen.getByTestId('receipt-for')).toHaveTextContent(/Interview fee, for up to 3 interviews/));
+    expect(screen.getByTestId('receipt-method')).toHaveTextContent(/UPI$/);
+    expect(screen.getByTestId('receipt-gst')).toHaveTextContent(/Included in the fee/);
+    expect(screen.queryByText(/30-day|Registration fee|registration fee/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('receipt-download'));
+    await waitFor(() => expect(Print.printToFileAsync).toHaveBeenCalled());
+    const html = (Print.printToFileAsync as jest.Mock).mock.calls.pop()?.[0].html as string;
+    expect(html).toContain('Interview fee, for up to 3 interviews');
+    expect(html).not.toMatch(/30-day|egistration fee|UPI_DIRECT/);
+  });
+
   it('says so when the payment is not in the list', async () => {
     await renderWithApp(<Receipt />, { api: fakeApi({ payments: async () => ({ ...view, paid: [] }) }), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
     expect(await screen.findByTestId('receipt-not-found')).toBeTruthy();

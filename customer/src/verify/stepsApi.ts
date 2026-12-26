@@ -7,6 +7,7 @@ import type {
   InterviewResultDetails,
   InterviewResultInput,
   OwnerPhotoState,
+  PageGate,
   PhotoPlace,
   ShopPhotoKind,
   LegalDocument,
@@ -40,7 +41,8 @@ export interface StepsApi {
   registrationStatus(token: string, requestId?: string | null): Promise<RegistrationStatus>;
   sendLinkOtp(token: string): Promise<OtpSent>;
   verifyRegistrationOtp(token: string, requestId: string, code: string): Promise<RegistrationOpen>;
-  legalDocument(key: 'job_seeker_terms' | 'business_agreement' | 'referral_terms'): Promise<LegalDocument>;
+  /** `lang`: the app's language. The server answers in English for a language it has no text in. */
+  legalDocument(key: 'job_seeker_terms' | 'business_agreement' | 'referral_terms', lang?: string): Promise<LegalDocument>;
   submitConsent(token: string, requestId: string, purposes: string[], textHash?: string): Promise<{ success: boolean }>;
   registrationSelfie(token: string, requestId: string, photo: PhotoFile): Promise<unknown>;
   registrationAadhaarQr(token: string, requestId: string, qrText: string): Promise<AadhaarQrResult>;
@@ -67,6 +69,8 @@ export interface StepsApi {
   agreementDetails(token: string): Promise<AgreementDetails>;
   agreementSigned(token: string): Promise<{ signedAt: string; signedName: string; businessName: string }>;
   signAgreement(token: string, otpRequestId: string, otpCode: string, signedName: string): Promise<{ signedAt: string }>;
+  /** The same signature when the link opened without a code (the page gate is open). */
+  signAgreementWithoutCode(token: string, signedName: string): Promise<{ signedAt: string }>;
   /** Rev 211: the owner's live selfie, then the shop photo with the phone's place — before signing. */
   agreementOwnerPhoto(token: string, kind: 'selfie' | 'shop', photo: PhotoFile, place?: PhotoPlace, shopKind?: ShopPhotoKind): Promise<{ ownerPhotos: OwnerPhotoState }>;
 
@@ -79,6 +83,14 @@ export interface StepsApi {
   payoutDetails(token: string): Promise<PayoutLinkDetails>;
   sendPayoutOtp(token: string): Promise<OtpSent>;
   submitPayout(token: string, otpRequestId: string, otpCode: string, details: PartnerPayout): Promise<{ maskedValue: string; status: string }>;
+}
+
+/** Sent where a step still names a code request: with the page gate open there is none, and the server ignores it. */
+export const PAGE_PASS_REQUEST_ID = 'page-pass';
+
+/** True when the server opened this link's steps without a code. */
+export function openWithoutCode(data: { pageGate?: PageGate } | null | undefined): boolean {
+  return data?.pageGate?.state === 'open';
 }
 
 const enc = encodeURIComponent;
@@ -103,57 +115,78 @@ function photoForm(fields: Record<string, string>, photo: PhotoFile): FormData {
 /** The link endpoints at the API's root (no /customer-api prefix, no customer token). */
 export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsApi {
   const api: ApiClient = createApiClient({ baseUrl, getToken: () => null, onUnauthorized: () => undefined, fetchImpl });
-  const upload = <T>(path: string, form: FormData) => api.request<T>(path, { method: 'POST', form, auth: false, timeoutMs: UPLOAD_TIMEOUT_MS });
+  // The page pass of each link, for as long as the app runs: a link opens on a few phones only, so the
+  // pass the server issued on the first call goes back with every later call for the same link.
+  const passes = new Map<string, string>();
+  const passHeaders = (token: string): Record<string, string> => {
+    const pass = passes.get(token);
+    return pass ? { 'x-page-pass': pass } : {};
+  };
+  // The language of each text the server showed: consent is recorded in the language the person really read.
+  const shownIn = new Map<string, string>();
+  const pub = (token: string) => ({ auth: false as const, headers: passHeaders(token) });
+  const noted = async <T extends { pageGate?: PageGate }>(token: string, answer: Promise<T>): Promise<T> => {
+    const data = await answer;
+    if (data?.pageGate?.pass) passes.set(token, data.pageGate.pass);
+    return data;
+  };
+  const upload = <T>(token: string, path: string, form: FormData) => api.request<T>(path, { method: 'POST', form, auth: false, headers: passHeaders(token), timeoutMs: UPLOAD_TIMEOUT_MS });
   return {
-    registrationStatus: (token, requestId) => api.get(`/registration/${enc(token)}/status`, { ...PUBLIC, query: { requestId: requestId ?? undefined } }),
-    sendLinkOtp: (token) => api.post('/consent/send-otp', { token }, PUBLIC),
-    verifyRegistrationOtp: (token, requestId, code) => api.post(`/registration/${enc(token)}/verify-otp`, { requestId, code }, PUBLIC),
-    legalDocument: (key) => api.get(`/legal/documents/${key}`, { ...PUBLIC, query: { lang: 'en' } }),
+    registrationStatus: (token, requestId) => noted(token, api.get<RegistrationStatus>(`/registration/${enc(token)}/status`, { ...pub(token), query: { requestId: requestId ?? undefined } })),
+    sendLinkOtp: (token) => api.post('/consent/send-otp', { token }, pub(token)),
+    verifyRegistrationOtp: (token, requestId, code) => api.post(`/registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
+    legalDocument: async (key, lang = 'en') => {
+      const doc = await api.get<LegalDocument>(`/legal/documents/${key}`, { ...PUBLIC, query: { lang, in: 'app' } });
+      shownIn.set(doc.hash, doc.language ?? 'en');
+      return doc;
+    },
     submitConsent: (token, requestId, purposes, textHash) =>
-      api.post('/consent/submit', { token, otpRequestId: requestId, purposes, language: 'en', ...(textHash ? { textHash } : {}) }, PUBLIC),
-    registrationSelfie: (token, requestId, photo) => upload(`/registration/${enc(token)}/selfie`, photoForm({ requestId }, photo)),
-    registrationAadhaarQr: (token, requestId, qrText) => api.post(`/registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, PUBLIC),
-    registrationCaptureNonce: (token, requestId) => api.post(`/registration/${enc(token)}/other-id/capture-nonce`, { requestId }, PUBLIC),
+      api.post('/consent/submit', { token, otpRequestId: requestId, purposes, language: shownIn.get(textHash ?? '') ?? 'en', ...(textHash ? { textHash } : {}) }, pub(token)),
+    registrationSelfie: (token, requestId, photo) => upload(token, `/registration/${enc(token)}/selfie`, photoForm({ requestId }, photo)),
+    registrationAadhaarQr: (token, requestId, qrText) => api.post(`/registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, pub(token)),
+    registrationCaptureNonce: (token, requestId) => api.post(`/registration/${enc(token)}/other-id/capture-nonce`, { requestId }, pub(token)),
     registrationOtherId: (token, requestId, idType, idNumber, photo, captureNonce) =>
-      upload(`/registration/${enc(token)}/other-id`, photoForm({ requestId, idType, idNumber, captureNonce }, photo)),
-    registrationTerms: (token, requestId) => api.get(`/registration/${enc(token)}/terms`, { ...PUBLIC, query: { requestId } }),
-    acceptRegistrationTerms: (token, requestId) => api.post(`/registration/${enc(token)}/terms-and-payment`, { requestId, acceptTerms: true, language: 'en' }, PUBLIC),
-    sendPaymentOnlyLink: (token, requestId, phone) => api.post(`/registration/${enc(token)}/payment-only-link`, { requestId, phone }, PUBLIC),
+      upload(token, `/registration/${enc(token)}/other-id`, photoForm({ requestId, idType, idNumber, captureNonce }, photo)),
+    registrationTerms: (token, requestId) => api.get(`/registration/${enc(token)}/terms`, { ...pub(token), query: { requestId } }),
+    acceptRegistrationTerms: (token, requestId) => api.post(`/registration/${enc(token)}/terms-and-payment`, { requestId, acceptTerms: true, language: 'en' }, pub(token)),
+    sendPaymentOnlyLink: (token, requestId, phone) => api.post(`/registration/${enc(token)}/payment-only-link`, { requestId, phone }, pub(token)),
     paymentSummary: (payPageToken) => api.get(`/payments/request/${enc(payPageToken)}/summary`, PUBLIC),
     utrHint: (payPageToken, utr) => api.post(`/payments/request/${enc(payPageToken)}/utr-hint`, { utr }, PUBLIC),
 
-    partnerStatus: (token, requestId) => api.get(`/referral-registration/${enc(token)}/status`, { ...PUBLIC, query: { requestId: requestId ?? undefined } }),
-    verifyPartnerOtp: (token, requestId, code) => api.post(`/referral-registration/${enc(token)}/verify-otp`, { requestId, code }, PUBLIC),
-    partnerTerms: (token, requestId) => api.get(`/referral-registration/${enc(token)}/terms`, { ...PUBLIC, query: { requestId } }),
+    partnerStatus: (token, requestId) => noted(token, api.get<PartnerStatus>(`/referral-registration/${enc(token)}/status`, { ...pub(token), query: { requestId: requestId ?? undefined } })),
+    verifyPartnerOtp: (token, requestId, code) => api.post(`/referral-registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
+    partnerTerms: (token, requestId) => api.get(`/referral-registration/${enc(token)}/terms`, { ...pub(token), query: { requestId } }),
     // Referral Partner Terms v1.0: the terms, call recording and the separate ID-check consent (S2).
     acceptPartnerTerms: (token, requestId) =>
-      api.post('/consent/submit', { token, otpRequestId: requestId, purposes: ['agreement_terms', 'call_recording', 'aadhaar_verification'], language: 'en' }, PUBLIC),
-    partnerSelfie: (token, requestId, photo) => upload(`/referral-registration/${enc(token)}/selfie`, photoForm({ requestId }, photo)),
-    partnerAadhaarQr: (token, requestId, qrText) => api.post(`/referral-registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, PUBLIC),
-    partnerCaptureNonce: (token, requestId) => api.post(`/referral-registration/${enc(token)}/other-id/capture-nonce`, { requestId }, PUBLIC),
+      api.post('/consent/submit', { token, otpRequestId: requestId, purposes: ['agreement_terms', 'call_recording', 'aadhaar_verification'], language: 'en' }, pub(token)),
+    partnerSelfie: (token, requestId, photo) => upload(token, `/referral-registration/${enc(token)}/selfie`, photoForm({ requestId }, photo)),
+    partnerAadhaarQr: (token, requestId, qrText) => api.post(`/referral-registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, pub(token)),
+    partnerCaptureNonce: (token, requestId) => api.post(`/referral-registration/${enc(token)}/other-id/capture-nonce`, { requestId }, pub(token)),
     partnerOtherId: (token, requestId, idType, idNumber, photo, captureNonce) =>
-      upload(`/referral-registration/${enc(token)}/other-id`, photoForm({ requestId, idType, idNumber, captureNonce }, photo)),
-    partnerPayout: (token, requestId, details) => api.post(`/referral-registration/${enc(token)}/upi`, { otpRequestId: requestId, ...details }, PUBLIC),
+      upload(token, `/referral-registration/${enc(token)}/other-id`, photoForm({ requestId, idType, idNumber, captureNonce }, photo)),
+    partnerPayout: (token, requestId, details) => api.post(`/referral-registration/${enc(token)}/upi`, { otpRequestId: requestId, ...details }, pub(token)),
 
-    agreementDetails: (token) => api.get(`/consent/${enc(token)}`, PUBLIC),
-    agreementSigned: (token) => api.get(`/consent/${enc(token)}/signed`, PUBLIC),
+    agreementDetails: (token) => noted(token, api.get<AgreementDetails>(`/consent/${enc(token)}`, pub(token))),
+    agreementSigned: (token) => api.get(`/consent/${enc(token)}/signed`, pub(token)),
     // v1.1 "Signing by OTP": terms, authority and call recording — three ticks.
     signAgreement: (token, otpRequestId, otpCode, signedName) =>
-      api.post('/consent/submit', { token, otpRequestId, otpCode, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, PUBLIC),
+      api.post('/consent/submit', { token, otpRequestId, otpCode, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
+    signAgreementWithoutCode: (token, signedName) =>
+      api.post('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
     agreementOwnerPhoto: (token, kind, photo, place = {}, shopKind) => {
       const fields: Record<string, string> = { kind };
       if (shopKind) fields.shopVariant = SHOP_VARIANT[shopKind];
       for (const [k, v] of Object.entries(place)) if (v !== undefined) fields[k] = String(v);
-      return upload(`/consent/${enc(token)}/owner-photo`, photoForm(fields, photo));
+      return upload(token, `/consent/${enc(token)}/owner-photo`, photoForm(fields, photo));
     },
 
-    interviewResultDetails: (token) => api.get(`/interviews/result/${enc(token)}`, PUBLIC),
-    sendInterviewResultOtp: (token) => api.post(`/interviews/result/${enc(token)}/otp`, {}, PUBLIC),
-    submitInterviewResult: (token, otpRequestId, otpCode, input) => api.post(`/interviews/result/${enc(token)}`, { otpRequestId, otpCode, ...input }, PUBLIC),
+    interviewResultDetails: (token) => api.get(`/interviews/result/${enc(token)}`, pub(token)),
+    sendInterviewResultOtp: (token) => api.post(`/interviews/result/${enc(token)}/otp`, {}, pub(token)),
+    submitInterviewResult: (token, otpRequestId, otpCode, input) => api.post(`/interviews/result/${enc(token)}`, { otpRequestId, otpCode, ...input }, pub(token)),
 
-    payoutDetails: (token) => api.get(`/payout-accounts/link/${enc(token)}`, PUBLIC),
-    sendPayoutOtp: (token) => api.post('/payout-accounts/send-otp', { token }, PUBLIC),
-    submitPayout: (token, otpRequestId, otpCode, details) => api.post('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, PUBLIC),
+    payoutDetails: (token) => api.get(`/payout-accounts/link/${enc(token)}`, pub(token)),
+    sendPayoutOtp: (token) => api.post('/payout-accounts/send-otp', { token }, pub(token)),
+    submitPayout: (token, otpRequestId, otpCode, details) => api.post('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, pub(token)),
   };
 }
 

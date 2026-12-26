@@ -18,10 +18,20 @@ export interface ReconsentView {
   needsReconsent: boolean;
 }
 
+/**
+ * The page gate (NO_CODE_PROOF / NUMBER_CHECK on the server): with it on, the person's own link opens its
+ * steps without a code. `pass` comes once, when it was just issued, and goes back in `x-page-pass`.
+ */
+export interface PageGate {
+  state: 'open' | 'send_hi' | 'too_many_browsers' | 'not_used';
+  pass?: string;
+}
+
 export interface LinkLocked {
   otpRequired: true;
   maskedPhone: string;
   registrationComplete: boolean;
+  pageGate?: PageGate;
 }
 
 export interface RegistrationOpen {
@@ -52,6 +62,7 @@ export interface RegistrationOpen {
   };
   receiptToken: string | null;
   payPageToken?: string | null;
+  pageGate?: PageGate;
 }
 
 export type RegistrationStatus = LinkLocked | RegistrationOpen;
@@ -111,6 +122,8 @@ export interface LegalTick {
 export interface LegalDocument {
   key: string;
   version: string;
+  /** The language the server answered in: English when it has no text in the language asked for. */
+  language?: string;
   title: string;
   summary: string[];
   summaryHtml: string;
@@ -137,6 +150,18 @@ export interface PaymentSummary {
   upiReference: string;
   confirmedAt: string | null;
   pay: PaymentPage | null;
+  /** A hiring fee: what it is worked out from, in the server's own numbers (paise). */
+  placement?: {
+    candidateFirstName: string | null;
+    agreedSalaryPaise: number | null;
+    feePercent: number | null;
+    placementFeePaise: number | null;
+    gstPercent: number | null;
+    gstPaise: number | null;
+    /** The first hire fee already paid, taken off this one. */
+    firstHireCreditPaise?: number | null;
+    paymentDueAt: string | null;
+  } | null;
 }
 
 // ---- Referral partner ----
@@ -156,6 +181,7 @@ export interface PartnerOpen {
   idCheck: { waitingForTeamLead: boolean; lastResult: IdLastResult };
   stopped: 'under_18' | null;
   payout: { method: 'upi' | 'bank'; maskedValue: string; status: string; nameMatches: boolean | null } | null;
+  pageGate?: PageGate;
 }
 
 export type PartnerStatus = LinkLocked | PartnerOpen;
@@ -196,6 +222,7 @@ export interface AgreementDetails {
   firstHire?: { feePaise: number; refundDays: number } | null;
   /** 25 Nov (rev 211–212): the owner's live photos taken so far; signing waits for both. */
   ownerPhotos?: OwnerPhotoState | null;
+  pageGate?: PageGate;
 }
 
 export type ShopPhotoKind = 'shop_board' | 'fssai_with_owner' | 'workspace';

@@ -1,0 +1,487 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { isApiError } from '@/api/errors';
+import type { errorText } from '@/api/errorText';
+import { interestQueryKeys, nextPage, type Interest, type JobsWaiting, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
+import { queryKeys } from '@/api/queryClient';
+import { useI18n } from '@/i18n';
+import { fonts } from '@/theme';
+import { asTyped, t2, t2Join } from '../i18n';
+import { formatShiftTime } from '../i18n/format';
+import { useNav, type V2Params, type V2Route } from '../nav';
+import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { BUSINESS_KIND_WORDS } from './businessKinds';
+import { payLine } from './bizParts';
+import { plainError } from './jobSeekerForm';
+
+/**
+ * What the connected Jobs, Job, People and Person screens share: is the feature on, the lists from
+ * Laboura's server, "Interested" and taking it back, and plain words for all of it.
+ *
+ * Both sides only say Interested here, for free. What follows (times, the fees, the fixed interview) is in matchParts.tsx:
+ * these screens never book, never show a phone number and never take a payment. The business is not named to a job
+ * seeker before the interview is fixed, and a person shows with the first name only.
+ */
+
+type T = Parameters<typeof errorText>[0];
+export type Side = 'job_seeker' | 'business';
+
+// ------------------------------------------------------------------ is it switched on
+
+/** GET /config `jobsAndPeople`. When the config itself cannot be read, the list is asked and answers for itself. */
+export function useJobsAndPeople(): 'loading' | 'on' | 'off' {
+  const api = useCustomerApi();
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  if (config.data) return config.data.jobsAndPeople === true ? 'on' : 'off';
+  return config.isError ? 'on' : 'loading';
+}
+
+const NOT_FOUND_CODES: readonly string[] = ['PROFILE_NOT_FOUND', 'VACANCY_NOT_FOUND'];
+
+/** 404 FEATURE_OFF, or a plain 404 from a server that does not have these calls yet. */
+export function isFeatureOff(err: unknown): boolean {
+  if (!isApiError(err)) return false;
+  if (err.code === 'FEATURE_OFF' || err.code === 'NOT_IMPLEMENTED') return true;
+  return err.status === 404 && !(err.code !== null && NOT_FOUND_CODES.includes(err.code));
+}
+
+// ------------------------------------------------------------------ the lists
+
+function firstOfEach<R>(rows: R[], key: (row: R) => string): R[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const k = key(row);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** The jobs that suit the person, page by page. A job that moved to another page meanwhile shows once. */
+export function useSuitableJobs(profileId: string, on: boolean) {
+  const api = useCustomerApi();
+  const list = useInfiniteQuery({
+    queryKey: interestQueryKeys.jobs(profileId),
+    queryFn: ({ pageParam }) => api.suitableJobs(profileId, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last: SuitableJobsPage) => nextPage(last, last.jobs.length),
+    enabled: on && profileId !== '',
+  });
+  const first = list.data?.pages[0] ?? null;
+  const jobs = firstOfEach(list.data?.pages.flatMap((page) => page.jobs) ?? [], (job) => job.id);
+  return { list, first, jobs };
+}
+
+/** The people who suit one vacancy, page by page. */
+export function useSuitablePeople(profileId: string, vacancyId: string, on: boolean) {
+  const api = useCustomerApi();
+  const list = useInfiniteQuery({
+    queryKey: interestQueryKeys.people(profileId, vacancyId),
+    queryFn: ({ pageParam }) => api.suitablePeople(profileId, vacancyId, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last: SuitablePeoplePage) => nextPage(last, last.people.length),
+    enabled: on && profileId !== '' && vacancyId !== '',
+  });
+  const first = list.data?.pages[0] ?? null;
+  const people = firstOfEach(list.data?.pages.flatMap((page) => page.people) ?? [], (person) => person.ref);
+  return { list, first, people };
+}
+
+interface MorePages {
+  data?: { pages: readonly unknown[] };
+  hasNextPage: boolean;
+  isFetching: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  error: unknown;
+  fetchNextPage: () => Promise<unknown>;
+}
+
+/** Opens the following pages while the wanted row is not found yet. True while it is still looking. */
+export function useKeepLooking(list: MorePages, wanted: boolean): boolean {
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = list;
+  const looking = wanted && hasNextPage && !isFetchNextPageError;
+  // Counted too: a page that comes back at once never shows as "fetching" here, and the next one must still be asked for.
+  const loaded = list.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (looking && !isFetching) void fetchNextPage();
+  }, [looking, isFetching, loaded, fetchNextPage]);
+  return looking || (wanted && isFetching);
+}
+
+export function ShowMore({ list, label, testID }: { list: MorePages; label: string; testID: string }) {
+  const { t } = useI18n();
+  if (!list.hasNextPage) return null;
+  return (
+    <>
+      {list.isFetchNextPageError ? <Note tone="bad">{listProblem(t, list.error)}</Note> : null}
+      <Btn label={list.isFetchingNextPage ? 'Loading…' : label} variant="line" disabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} testID={testID} />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Interested, and taking it back
+
+/** One answer at a time: a second tap while the first is on its way sends nothing. */
+function useSendOnce() {
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const send = async (call: () => Promise<Interest>, saved: (interest: Interest) => void, refused: () => void) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      saved(await call());
+    } catch (err) {
+      setError(err);
+      refused();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+  return { busy, error, send };
+}
+
+/** "Interested" on a job. `kept` is the job as last answered, so the outcome stays on screen when the list no longer has it. */
+export function useJobInterest(profileId: string) {
+  const api = useCustomerApi();
+  const client = useQueryClient();
+  const { busy, error, send } = useSendOnce();
+  const [kept, setKept] = useState<SuitableJob | null>(null);
+  const queryKey = interestQueryKeys.jobs(profileId);
+  const refresh = () => void client.invalidateQueries({ queryKey });
+  const act = (job: SuitableJob, call: () => Promise<Interest>) =>
+    send(
+      call,
+      (interest) => {
+        setKept({ ...job, interest });
+        client.setQueryData<InfiniteData<SuitableJobsPage, number>>(queryKey, (old) =>
+          old ? { ...old, pages: old.pages.map((page) => ({ ...page, jobs: page.jobs.map((row) => (row.id === job.id ? { ...row, interest } : row)) })) } : old,
+        );
+        refresh();
+      },
+      () => {
+        setKept(null);
+        refresh();
+      },
+    );
+  return {
+    busy,
+    error,
+    kept,
+    say: (job: SuitableJob) => void act(job, () => api.sayInterestedInJob(profileId, job.id)),
+    takeBack: (job: SuitableJob) => void act(job, () => api.takeBackInterestInJob(profileId, job.id)),
+  };
+}
+
+/** "Interested" in a person for one vacancy. */
+export function usePersonInterest(profileId: string, vacancyId: string) {
+  const api = useCustomerApi();
+  const client = useQueryClient();
+  const { busy, error, send } = useSendOnce();
+  const [kept, setKept] = useState<SuitablePerson | null>(null);
+  const queryKey = interestQueryKeys.people(profileId, vacancyId);
+  const refresh = () => void client.invalidateQueries({ queryKey });
+  const act = (person: SuitablePerson, call: () => Promise<Interest>) =>
+    send(
+      call,
+      (interest) => {
+        setKept({ ...person, interest });
+        client.setQueryData<InfiniteData<SuitablePeoplePage, number>>(queryKey, (old) =>
+          old ? { ...old, pages: old.pages.map((page) => ({ ...page, people: page.people.map((row) => (row.ref === person.ref ? { ...row, interest } : row)) })) } : old,
+        );
+        refresh();
+      },
+      () => {
+        setKept(null);
+        refresh();
+      },
+    );
+  return {
+    busy,
+    error,
+    kept,
+    say: (person: SuitablePerson) => void act(person, () => api.sayInterestedInPerson(profileId, vacancyId, person.ref)),
+    takeBack: (person: SuitablePerson) => void act(person, () => api.takeBackInterestInPerson(profileId, vacancyId, person.ref)),
+  };
+}
+
+// ------------------------------------------------------------------ refusals in plain words
+
+/** Why a list did not load. The server's own wording is never shown. */
+export function listProblem(t: T, err: unknown): string {
+  if (isApiError(err) && !err.isNetworkError) {
+    if (err.code === 'PROFILE_NOT_FOUND') return 'We could not find your profile. Talk to Laboura in Help.';
+    if (err.code === 'VACANCY_NOT_FOUND') return 'We could not find this vacancy in your business.';
+    if (err.code === 'NOT_ALLOWED') return 'Your account cannot open this. Talk to Laboura in Help.';
+  }
+  return plainError(t, err);
+}
+
+/** Why "Interested" (or taking it back) was not saved. */
+export function interestProblem(t: T, err: unknown, side: Side): string {
+  if (!isApiError(err) || err.isNetworkError) return plainError(t, err);
+  const seeker = side === 'job_seeker';
+  const gone = seeker ? 'This job does not suit your details any more, or it is taken. Your answer was not saved.' : 'This person does not suit this vacancy any more, or has another job. Your answer was not saved.';
+  switch (err.code) {
+    case 'SIGN_UP_NOT_FINISHED':
+      return seeker ? 'Finish your sign-up first. Your answer was not saved.' : 'This person cannot take an interview yet. Your answer was not saved.';
+    case 'NO_LONGER_SUITABLE':
+      return gone;
+    case 'ALREADY_BOTH':
+      return "You both said yes already, so it cannot be taken back here. If you changed your mind, say no under Interviews or Hiring.";
+    case 'PROFILE_NOT_FOUND':
+      return 'We could not find your profile. Talk to Laboura in Help.';
+    case 'VACANCY_NOT_FOUND':
+      return seeker ? gone : 'We could not find this vacancy in your business. Your answer was not saved.';
+    case 'NOT_ALLOWED':
+      return 'Your account cannot do this. Talk to Laboura in Help.';
+    case null:
+      break;
+    default:
+      if (err.status === 404 && err.code !== 'FEATURE_OFF') return gone;
+  }
+  if (isFeatureOff(err)) return 'Your answer was not saved. Talk to Laboura in Help and tell them what you want.';
+  if (err.status === 409) return 'This cannot be done right now. Talk to Laboura in Help.';
+  return plainError(t, err);
+}
+
+// ------------------------------------------------------------------ plain words for what the server sent
+
+/** "pf_esi" → "Pf esi": a value this app has no words for, made readable. */
+function tidy(value: string): string {
+  const text = value.replace(/_/g, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The kind of business; null when the server sends none, or only "other". */
+export function businessKindWords(kind: string | null): string | null {
+  return kind === null || kind === 'other' ? null : t2(BUSINESS_KIND_WORDS[kind] ?? tidy(kind));
+}
+
+const SHIFT_WORDS: Record<string, string> = { day: 'Day shift', night: 'Night shift', rotational: 'Changing shifts', any: 'Any shift' };
+
+export function shiftName(shift: string | null): string | null {
+  return shift === null ? null : t2(SHIFT_WORDS[shift] ?? tidy(shift));
+}
+
+/** "09:00-18:00" → "9:00 AM to 6:00 PM"; any other wording stays as it was sent. */
+export function hoursWords(hours: string | null): string | null {
+  if (hours === null) return null;
+  const match = /^(\d{2}:\d{2})\s*(?:-|–|to)\s*(\d{2}:\d{2})$/i.exec(hours);
+  return match?.[1] && match[2] ? t2('{from} to {to}', { from: formatShiftTime(match[1]), to: formatShiftTime(match[2]) }) : hours;
+}
+
+const EXTRA_WORDS: Record<string, string> = { food: 'Food', accommodation: 'Place to stay', transport: 'Transport', uniform: 'Uniform', overtime: 'Overtime', incentives: 'Incentives', pf_esi: 'PF and ESI' };
+
+export function extraWords(extra: string): string {
+  return t2(EXTRA_WORDS[extra] ?? tidy(extra));
+}
+
+export function distanceWords(km: number | null): string | null {
+  if (km !== null && km < 1) return t2('Less than 1 km away');
+  return km === null ? null : t2('{n} km away', { n: Math.round(km * 10) / 10 });
+}
+
+export function yearsWords(years: number | null): string | null {
+  if (years === null) return null;
+  return t2(years === 0 ? 'New to this work' : years === 1 ? '1 year of work' : '{n} years of work', { n: years });
+}
+
+export function jobTitle(job: SuitableJob): string {
+  return t2Join([job.trade, job.roleTitle !== job.trade ? job.roleTitle : null], ' · ') || t2('Job');
+}
+
+export function jobPay(job: SuitableJob): string | null {
+  return payLine({ salaryMinPaise: job.salaryMinPaise, salaryMaxPaise: job.salaryMaxPaise, salaryPeriod: 'monthly' });
+}
+
+/** "Asha, 27", or the first name alone. */
+export function personTitle(person: SuitablePerson): string {
+  const name = person.firstName ? asTyped(person.firstName) : t2('A person');
+  return person.age === null ? name : `${name}, ${person.age}`;
+}
+
+const PILL: Record<Exclude<Interest, 'none'>, { words: string; tone: Tone }> = {
+  you: { words: 'You are interested', tone: 'blue' },
+  other_side: { words: 'They are interested', tone: 'orange' },
+  both: { words: 'Both said yes', tone: 'green' },
+};
+
+/** `full`: in a narrow card, so the words go on a second line and are never cut. */
+export function InterestPill({ interest, full = false }: { interest: Interest; full?: boolean }) {
+  if (interest === 'none') return null;
+  if (full) {
+    const { words, tone } = PILL[interest];
+    return (
+      <Tile tone={tone} style={styles.fullPill}>
+        <Text style={{ fontFamily: fonts.body700, fontSize: 13, color: tileFg(tone) }}>{t2(words)}</Text>
+      </Tile>
+    );
+  }
+  return <Pill tone={PILL[interest].tone}>{PILL[interest].words}</Pill>;
+}
+
+const STATE_WORDS: Record<Side, Record<Exclude<Interest, 'none'>, { title: string; body: string }>> = {
+  job_seeker: {
+    you: { title: 'You said you are interested', body: 'We told the business. If they also say yes, the next step shows under Interviews.' },
+    other_side: { title: 'This business is interested in you', body: 'Tap Interested if you like this job. It is free.' },
+    both: { title: 'Both said yes', body: 'The next step shows under Interviews.' },
+  },
+  business: {
+    you: { title: 'You said you are interested', body: 'We told this person. If they also say yes, the next step shows under Hiring.' },
+    other_side: { title: 'This person is interested in your vacancy', body: 'Tap Interested if you want to meet this person. It is free.' },
+    both: { title: 'Both said yes', body: 'Pick the interview time under Hiring.' },
+  },
+};
+
+/** Where the interest stands, as the server says it. */
+export function InterestCard({ interest, side, testID }: { interest: Interest; side: Side; testID: string }) {
+  if (interest === 'none') return null;
+  const state = STATE_WORDS[side][interest];
+  const good = interest !== 'other_side';
+  return (
+    <Card variant="focus" tone={interest === 'both' ? 'good' : interest === 'other_side' ? 'due' : undefined} testID={testID}>
+      <View style={[styles.stateIcon, { backgroundColor: good ? C.green100 : C.orange100 }]}>
+        <Icon d={good ? ic.check : ic.star} size={30} color={good ? C.green : C.orangeText} sw={2.6} />
+      </View>
+      <Txt v="title" center>{state.title}</Txt>
+      <Txt v="small" muted center>
+        {state.body}
+      </Txt>
+    </Card>
+  );
+}
+
+interface InterestButtonsProps {
+  interest: Interest;
+  /** False = "Interested" is not possible for this person now, so its button is not drawn. */
+  canSay: boolean;
+  busy: boolean;
+  onSay: () => void;
+  onTakeBack: () => void;
+  testID: string;
+}
+
+/** "I'm interested" or "Take back my interest". After both said yes there is nothing left to press. */
+export function InterestButtons({ interest, canSay, busy, onSay, onTakeBack, testID }: InterestButtonsProps) {
+  if (interest === 'both') return null;
+  if (interest === 'you') return <Btn label={busy ? 'Sending…' : 'Take back my interest'} variant="line" disabled={busy} onPress={onTakeBack} testID={`${testID}-take-back`} />;
+  return canSay ? <Btn size="lg" label={busy ? 'Sending…' : "I'm interested"} disabled={busy} onPress={onSay} testID={`${testID}-interested`} /> : null;
+}
+
+export function ProblemLine({ text, testID }: { text: string; testID: string }) {
+  return (
+    <Note tone="bad">
+      <Txt v="note" color={NOTE_FG.bad} testID={testID}>
+        {text}
+      </Txt>
+    </Note>
+  );
+}
+
+// ------------------------------------------------------------------ nothing to list: why, and what to do
+
+/** The blue square with an icon, small at the start of a row and large on an empty page. */
+function RowIcon({ d, size = 38, tone = 'blue' }: { d: string; size?: number; tone?: Tone }) {
+  return (
+    <Tile tone={tone} size={size}>
+      <Icon d={d} size={Math.round(size * 0.5)} color={tileFg(tone)} sw={2} />
+    </Tile>
+  );
+}
+
+/** No list to look through (the feature is off): an honest empty state, with who does the looking and where the answers show. */
+export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
+  const nav = useNav();
+  const seeker = side === 'job_seeker';
+  return (
+    <>
+      <Card style={styles.empty} testID={testID}>
+        <RowIcon d={seeker ? ic.briefcase : ic.users} size={64} />
+        <Txt v="h2" center>{seeker ? 'No jobs to look through yet' : 'No people to look through yet'}</Txt>
+        <Txt v="small" muted center>
+          {seeker ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.' : 'People who suit your vacancies will show here. Your interviews are under Hiring.'}
+        </Txt>
+      </Card>
+      <List>
+        {seeker ? (
+          <Li left={<RowIcon d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} />
+        ) : (
+          <Li left={<RowIcon d={ic.briefcase} />} title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />
+        )}
+        <Li left={<RowIcon d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
+      </List>
+    </>
+  );
+}
+
+interface WaitingWords {
+  title: string;
+  body: string;
+  button: string;
+  to: V2Route;
+  /** The icon beside the words; a lock when nothing better fits. */
+  icon?: string;
+}
+
+const TALK = { button: 'Talk to Laboura', to: 'X2Help' } as const;
+
+const JOBS_WAITING_WORDS: Record<JobsWaiting, WaitingWords> = {
+  consent: { title: 'Your permission is needed first', body: 'Laboura needs your permission before it can match you with jobs. Give it here: it takes a minute.', button: 'Give my permission', to: 'J9Verify', icon: ic.shield },
+  details: { title: 'Some of your details are missing', body: 'Laboura needs your work, your area and how far you can travel. Add them under Edit my details.', button: 'Edit my details', to: 'J2fSalaryNudge', icon: ic.user },
+  placed: { title: 'You have a job', body: 'Other jobs do not show here while you have a job from Laboura.', button: 'See my jobs', to: 'J7MyJobs', icon: ic.briefcase },
+  offer_open: { title: 'Your interview comes first', body: 'Other jobs do not show here while an offer is waiting for your answer or an interview is booked.', button: 'See interview offers', to: 'J5Requests', icon: ic.cal },
+  paused: { title: 'Jobs are not showing for you right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
+  other: { title: 'Jobs are not showing for you right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
+};
+
+const PEOPLE_WAITING_WORDS: Record<PeopleWaiting, WaitingWords> = {
+  not_confirmed: { title: 'This vacancy is not confirmed yet', body: 'People show here once the vacancy is confirmed. See the vacancy to know what is left.', button: 'See this vacancy', to: 'Q6Vacancy' },
+  not_approved: { title: 'People are not showing for this vacancy right now', body: 'See what is left under Set up and vacancies, or talk to Laboura in Help.', button: 'Set up and vacancies', to: 'B8Setup' },
+  // An older server still asks for a fee before it shows people. The owner's rule is that looking is free, so no page asks for it.
+  fee_due: { title: 'People are not showing for this vacancy right now', body: 'Talk to Laboura in Help to know what is left for this vacancy.', ...TALK },
+  paused: { title: 'People are not showing for your business right now', body: 'Your business is on hold. Talk to Laboura to know why and what to do next.', ...TALK },
+  full: { title: 'This vacancy is full', body: 'It has the people it needs for now, so no more people show here.', button: 'Go to Hiring', to: 'B5Hiring' },
+  closed: { title: 'This vacancy is closed', body: 'People show only for an open vacancy.', button: 'Go to Hiring', to: 'B5Hiring' },
+  other: { title: 'People are not showing for this vacancy right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
+};
+
+function WaitingCard({ words, params, testID }: { words: WaitingWords; params?: V2Params; testID: string }) {
+  const nav = useNav();
+  return (
+    <Card variant="focus" tone="due" gap={12} testID={testID}>
+      <Row gap={12} align="flex-start">
+        <RowIcon d={words.icon ?? ic.lock} size={44} tone="orange" />
+        <Col grow gap={4}>
+          <Txt v="h2">{words.title}</Txt>
+          <Txt v="small" muted>
+            {words.body}
+          </Txt>
+        </Col>
+      </Row>
+      <Btn label={words.button} onPress={() => nav.go(words.to, params)} testID={`${testID}-next`} />
+    </Card>
+  );
+}
+
+export function JobsWaitingCard({ waiting, testID }: { waiting: JobsWaiting; testID: string }) {
+  return <WaitingCard words={JOBS_WAITING_WORDS[waiting]} testID={testID} />;
+}
+
+export function PeopleWaitingCard({ waiting, vacancyId, testID }: { waiting: PeopleWaiting; vacancyId: string; testID: string }) {
+  return (
+    <WaitingCard words={PEOPLE_WAITING_WORDS[waiting]} params={waiting === 'not_confirmed' ? { vacancyId } : undefined} testID={testID} />
+  );
+}
+
+const styles = StyleSheet.create({
+  empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
+  fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
+  stateIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+});

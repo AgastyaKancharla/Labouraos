@@ -94,10 +94,24 @@ export interface AppConfig {
   otpTestMode: boolean;
   /** "pin": number + 4-digit PIN, no codes (owner, 10 Dec 2026); "otp": codes. Missing = "otp". */
   signInMode?: 'otp' | 'pin';
+  /** PIN sign-in: a WhatsApp code comes once before the PIN is made, and "Forgot PIN" works by a code (contract 3.1c). */
+  pinNeedsCode?: boolean;
   /** Referral partners' "Send a lead" form is switched on (contract 7.3b). */
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
   workerLeftReports?: boolean;
+  /**
+   * 25 Dec 2026: looking through jobs and people, and "Interested", are switched on (src/api/interest.ts).
+   * False or missing (an older server) = off: the app says it is coming soon.
+   */
+  jobsAndPeople?: boolean;
+  /** Paid interviews are switched on (contract §26): free matching, the business pays first, then the job seeker. */
+  appInterviews?: boolean;
+  /**
+   * 25 Dec 2026: paying by UPI in the app is switched on (the server's switch `app_upi_payment`). False or missing
+   * (an older server) = off: the app makes no payment request and shows no UPI link or QR code.
+   */
+  appPayments?: boolean;
   /**
    * Codes may be asked for by SMS (`channel: 'sms'`). False while SMS is off on the
    * server (production: WhatsApp only); the server then refuses with SMS_NOT_AVAILABLE.
@@ -154,6 +168,15 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 
 /** POST /auth/pin/start: what the sign-in screen shows next for this number. */
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
+
+export interface PinStart {
+  state: PinStartState;
+  lockedUntil: string | null;
+  /** The number is proven with a WhatsApp code first (contract 3.1c). */
+  codeNeeded?: boolean;
+  /** "Forgot PIN" works by a code. */
+  resetByCode?: boolean;
+}
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
 export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
@@ -246,6 +269,8 @@ export interface JobSeekerForm {
   /** English names, as the agent form stores them: "Kannada", "Hindi"… */
   languagesSpoken: string[];
   heardFrom: HeardFrom;
+  /** The partner's code, when a partner sent the person ("RF-…"). The server checks it. */
+  referralCode?: string;
 }
 
 export type BusinessContactRole = 'owner' | 'manager' | 'hr' | 'supervisor';
@@ -311,6 +336,8 @@ export interface RegisterResult {
   profile: ProfileSummary;
   /** True when the number already had a record: the app continues it, no second record. */
   existing: boolean;
+  /** A business with paid interviews on: how many of the jobs it typed are open now, and how many wait for its PIN. */
+  jobs?: { opened: number; waiting: number };
 }
 
 // ---------------------------------------------------------------- secure browser sheet
@@ -635,6 +662,8 @@ export interface DeletionInfo {
   guaranteeRunning: boolean;
   kept: KeptItem[];
   openRequest: boolean;
+  /** The open request can still be taken back (the team has not started on it). */
+  canTakeBack?: boolean;
 }
 
 export interface DeletionResult {
@@ -818,7 +847,7 @@ export interface OfferReply {
   confirmHit?: boolean;
 }
 
-export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
+export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'position_fee' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
 
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {

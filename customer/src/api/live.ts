@@ -3,6 +3,9 @@ import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
+import { liveInterestApi } from './interest';
+import { liveMeetingsApi } from './meetings';
+import { liveShopCheckApi } from './shopCheck';
 import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
   PinStartState,
@@ -337,8 +340,12 @@ export function toBusinessHome(w: any): BusinessHome {
     code: null,
     trade: d.trade ?? '',
     openings: d.headcount ?? null,
+    salaryMinPaise: d.salaryMinPaise ?? null,
+    salaryMaxPaise: d.salaryMaxPaise ?? null,
+    salaryPeriod: d.salaryPeriod ?? null,
     status: 'draft',
     belowLegalMinimum: !!d.belowLegalMinimum,
+    legalMinimumPaise: typeof d.legalMinimumPaise === 'number' ? d.legalMinimumPaise : null,
   }));
   const vacancies: VacancySummary[] = (w.vacancies ?? []).map((v: any, i: number) => {
     const mapped = VACANCY_STATUS[v.status] ?? 'open';
@@ -364,7 +371,8 @@ export function toBusinessHome(w: any): BusinessHome {
       visit: t.visitDone ? 'done' : t.visitBooked ? 'booked' : visit.state === 'requested' ? 'requested' : 'not_booked',
       visitAt: visit.requestedFor ?? null,
       visitAgentFirstName: visit.agentFirstName ?? null,
-      approval: t.approved ? 'approved' : w.verificationStatus === 'paused' ? 'paused' : 'waiting',
+      // Paused by Laboura's team comes first: a paused business can also be an approved one.
+      approval: w.paused === true || w.verificationStatus === 'paused' ? 'paused' : t.approved ? 'approved' : 'waiting',
     },
     vacancies: [...drafts, ...vacancies],
     interviews: (w.interviews ?? []).map(
@@ -599,8 +607,9 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
   /** A registration answer, or the profile that already exists (409 PROFILE_EXISTS). */
   async function register(path: string, body: object, kind: ProfileKind, displayName: string) {
     try {
-      const r = await api.post<{ profileId: string; code?: string | null }>(path, body);
-      return { profile: { id: r.profileId, kind, code: r.code ?? null, displayName }, existing: false };
+      const r = await api.post<{ profileId: string; code?: string | null; vacancies?: { opened?: unknown; waiting?: unknown } }>(path, body);
+      const jobs = Array.isArray(r.vacancies?.opened) && typeof r.vacancies.waiting === 'number' ? { jobs: { opened: r.vacancies.opened.length, waiting: r.vacancies.waiting } } : {};
+      return { profile: { id: r.profileId, kind, code: r.code ?? null, displayName }, existing: false, ...jobs };
     } catch (err) {
       if (isApiError(err) && err.code === 'PROFILE_EXISTS' && err.field<string>('profileId')) {
         return { profile: { id: err.field<string>('profileId') as string, kind, code: null, displayName }, existing: true };
@@ -611,7 +620,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -619,8 +628,12 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         appleSignIn: c.appleSignIn === true,
         otpTestMode: !!c.otpTestMode,
         signInMode: c.signInMode === 'pin' ? 'pin' : 'otp',
+        pinNeedsCode: c.signInMode === 'pin' && c.pinNeedsCode === true,
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
+        jobsAndPeople: c.jobsAndPeople === true,
+        appInterviews: c.appInterviews === true,
+        appPayments: c.appPayments === true,
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
         company: toCompany(c.company),
@@ -630,11 +643,15 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     sendSignInOtp: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/otp/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
     pinStart: async (phone) => {
-      const r = await api.post<{ state: PinStartState; lockedUntil?: string | null }>('/auth/pin/start', { phone }, { auth: false });
-      return { state: r.state, lockedUntil: r.lockedUntil ?? null };
+      const r = await api.post<{ state: PinStartState; lockedUntil?: string | null; codeNeeded?: boolean; resetByCode?: boolean }>('/auth/pin/start', { phone }, { auth: false });
+      return { state: r.state, lockedUntil: r.lockedUntil ?? null, ...(r.codeNeeded === true ? { codeNeeded: true } : {}), ...(r.resetByCode === true ? { resetByCode: true } : {}) };
     },
-    pinSet: async ({ phone, pin, pinAgain, contactConsent }) => {
-      const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, device: await device(), language: await language() }, { auth: false });
+    sendPinCode: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/pin/code/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
+    checkPinCode: async ({ phone, requestId, code }) => {
+      await api.post('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+    },
+    pinSet: async ({ phone, pin, pinAgain, contactConsent, otpRequestId }) => {
+      const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, ...(otpRequestId ? { otpRequestId } : {}), device: await device(), language: await language() }, { auth: false });
       return toAuth(await withContactConsent(session, contactConsent));
     },
     pinSignIn: async ({ phone, pin }) => toAuth(await api.post<WireSession>('/auth/pin/verify', { phone, pin, device: await device() }, { auth: false })),
@@ -694,8 +711,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     startSignup: async (kind) => {
       try {
-        await api.post('/me/signups', { kind: toWireKind(kind), source: 'organic' });
-        return { existingProfileId: null };
+        const r = await api.post<{ withTeam?: boolean } | null>('/me/signups', { kind: toWireKind(kind), source: 'organic' });
+        return { existingProfileId: null, ...(r?.withTeam === true ? { withTeam: true } : {}) };
       } catch (err) {
         if (isApiError(err) && err.code === 'PROFILE_EXISTS') return { existingProfileId: err.field<string>('profileId') ?? null };
         throw err;
@@ -748,6 +765,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           jobType: f.jobType,
           spokenLanguages: f.languagesSpoken,
           heardFrom: f.heardFrom,
+          ...(f.referralCode ? { referralCode: f.referralCode } : {}),
           otp,
         },
         'job_seeker',
@@ -921,6 +939,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         guaranteeRunning: !!r.guaranteeRunning,
         kept: (r.keptByLaw ?? []).filter((k): k is KeptItem => (KEPT as string[]).includes(k)),
         openRequest: !!r.openRequest,
+        canTakeBack: (r.openRequest as { status?: string } | null | undefined)?.status === 'requested',
       };
     },
     requestDeletion: async ({ otp, acceptGuaranteeLoss }) => {
@@ -928,8 +947,15 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
     },
+    cancelDeletion: async () => {
+      await api.post('/me/deletion/cancel', {});
+    },
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
     ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),
+    // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
+    ...liveInterestApi({ api, profilePath }),
+    ...liveMeetingsApi({ api, profilePath }),
+    ...liveShopCheckApi({ api, profilePath }),
   };
 }

@@ -11,8 +11,10 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, ErrorState, Icon, LoadingState, Screen, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatStampIst } from '@/lib/format';
-import { colors, fonts, radius, shadow } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { openSecureSheet } from '@/sheet/openSheet';
+import { t2 } from '@/v2/i18n';
+import { useMeetingsOn } from '@/v2/live/payParts';
 import { useSupport } from '../shared/useSupport';
 import { companyLines, useCompany } from '../shared/useCompany';
 import { receiptHtml, rupeesExact, rupeesInWords, type ReceiptRow } from './receipt';
@@ -34,6 +36,18 @@ const FOR_EN: Record<string, string> = {
   replacement_upgrade: 'Replacement salary difference',
 };
 
+/**
+ * The app with paid interviews: what each payment was for, in English (the PDF) and through t2 on the screen. The job
+ * seeker's ₹499 is the interview fee with GST inside it (owner, 25 Dec 2026), not the old registration fee and its promise.
+ */
+const FOR_MEETINGS: Record<string, string> = {
+  job_seeker_fee: 'Interview fee, for up to 3 interviews',
+  position_fee: 'Interview fee for a position',
+};
+const GST_INSIDE = 'Included in the fee';
+/** How it was paid, never the server's own word for it. */
+const METHOD: Record<string, string> = { upi: 'UPI', upi_direct: 'UPI', gateway_card: 'Card', cash: 'Cash', bank_transfer: 'Bank transfer' };
+
 /** "4 Dec 2026, 12:05 AM" (IST, the stamp without "IST"). */
 const when = (iso: string) => formatStampIst(iso).replace(/ IST$/, '');
 
@@ -54,6 +68,7 @@ export default function Receipt() {
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: !!profileId && activeProfile?.kind === 'job_seeker' });
   const support = useSupport();
   const company = useCompany();
+  const meetings = useMeetingsOn();
   const [pdfError, setPdfError] = useState(false);
   const [busy, setBusy] = useState(false);
   const p: Paid | undefined = payments.data?.paid.find((x) => x.id === params.paymentId);
@@ -89,18 +104,20 @@ export default function Receipt() {
   const name = (typeof details.data?.values.name === 'string' && details.data.values.name) || activeProfile?.displayName || account?.name || '';
   const from = [name, [activeProfile?.code, account?.phoneLast4 ? `+91 ••••••${account.phoneLast4}` : null].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
   const isJs = p.kind === 'job_seeker_fee';
+  const forNow = meetings ? FOR_MEETINGS[p.kind] : undefined;
+  const method = p.method ? (METHOD[p.method.toLowerCase()] ?? 'Other') : null;
   const rows: { key: string; label: string; value: string; en: string }[] = [
     ...(p.code ? [{ key: 'no', label: t('receipt.laboura'), value: p.code, en: 'Laboura ref.' }] : []),
     { key: 'date', label: t('receipt.date'), value: when(p.paidAt), en: 'Date' },
     ...(from ? [{ key: 'from', label: t('receipt.from'), value: from, en: 'Received from' }] : []),
-    { key: 'for', label: t('receipt.for'), value: FOR[p.kind] ? t(FOR[p.kind]) : String(p.kind), en: FOR_EN[p.kind] ?? String(p.kind) },
-    ...(p.method ? [{ key: 'method', label: t('receipt.paidBy'), value: p.method.toUpperCase(), en: 'Paid by' }] : []),
+    { key: 'for', label: t('receipt.for'), value: forNow ? t2(forNow) : FOR[p.kind] ? t(FOR[p.kind]) : t2('Payment to Laboura'), en: forNow ?? FOR_EN[p.kind] ?? 'Payment to Laboura' },
+    ...(method ? [{ key: 'method', label: t('receipt.paidBy'), value: t2(method), en: 'Paid by' }] : []),
     ...(p.referenceLast4 ? [{ key: 'ref', label: t('receipt.reference'), value: `••••••••${p.referenceLast4}`, en: 'Reference' }] : []),
-    ...(isJs ? [{ key: 'gst', label: t('receipt.gst'), value: t('receipt.gstNone'), en: 'GST' }] : []),
+    ...(isJs ? [{ key: 'gst', label: t('receipt.gst'), value: meetings ? t2(GST_INSIDE) : t('receipt.gstNone'), en: 'GST' }] : []),
   ];
-  const pdfRows: ReceiptRow[] = rows.map((r) => ({ label: r.en, value: r.key === 'for' ? r.en : r.key === 'gst' ? 'Not charged' : r.value.replace('\n', ', ') }));
+  const pdfRows: ReceiptRow[] = rows.map((r) => ({ label: r.en, value: r.key === 'for' ? (forNow ?? FOR_EN[p.kind] ?? 'Payment to Laboura') : r.key === 'method' ? (method ?? '') : r.key === 'gst' ? (meetings ? GST_INSIDE : 'Not charged') : r.value.replace('\n', ', ') }));
   const pdf = () =>
-    receiptHtml({ brand: company.legalName, brandLines: companyLines(company, { cin: 'CIN', gstin: 'GSTIN' }), title: 'Receipt', received: 'Payment received', amount: rupeesExact(p.amountPaise), words: rupeesInWords(p.amountPaise), rows: pdfRows, notes: [...(support.email ? [support.email] : []), ...(isJs ? ['GST is not charged on the registration fee.'] : []), 'Computer-generated receipt; no signature needed.'] });
+    receiptHtml({ brand: company.legalName, brandLines: companyLines(company, { cin: 'CIN', gstin: 'GSTIN' }), title: 'Receipt', received: 'Payment received', amount: rupeesExact(p.amountPaise), words: rupeesInWords(p.amountPaise), rows: pdfRows, notes: [...(support.email ? [support.email] : []), ...(isJs && !meetings ? ['GST is not charged on the registration fee.'] : []), 'Computer-generated receipt; no signature needed.'] });
   const text = [`Laboura · ${t('receipt.received')}`, rupeesExact(p.amountPaise), ...rows.map((r) => `${r.label}: ${r.value.replace('\n', ', ')}`)].join('\n');
 
   const download = async () => {
@@ -151,7 +168,7 @@ export default function Receipt() {
             ))}
           </View>
           {support.email ? <Text variant="tiny">{support.email}</Text> : null}
-          {isJs ? <Text variant="tiny">{t('receipt.gstNote')}</Text> : null}
+          {isJs && !meetings ? <Text variant="tiny">{t('receipt.gstNote')}</Text> : null}
           <Text variant="tiny">{t('receipt.computer')}</Text>
         </View>
         {pdfError ? <Banner tone="error" message={t('receipt.pdfFailed')} testID="receipt-pdf-error" /> : null}
@@ -169,12 +186,12 @@ export default function Receipt() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  paper: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 6, ...shadow.card },
+  paper: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: '#DCE4F3', padding: 16, gap: 6 },
   brand: { fontFamily: fonts.display800, fontSize: 22, color: colors.navy },
   brandLine: { color: colors.soft },
   receivedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   received: { fontFamily: fonts.body700, color: colors.green },
-  amount: { fontFamily: fonts.display800, fontSize: 34, color: colors.navy },
+  amount: { fontFamily: fonts.display800, fontSize: 34, lineHeight: 46, color: colors.navy },
   rows: { marginTop: 12, marginBottom: 8 },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.border },

@@ -54,14 +54,21 @@ const CAMERA_REASON = 'Laboura uses the camera for your live selfie and to scan 
 const LOCATION_REASON = 'Laboura uses your location only when you tap "Locate me" to place your shop or home on the map.';
 
 module.exports = () => ({
-  name: 'Laboura',
+  // The sample build (eas.json `sample-apk`) carries its own name, so it is never taken for the real app.
+  // So does the connected test app (eas.json `v2-apk`). The real app (`production`, `production-apk`) is "Laboura".
+  name: process.env.EXPO_PUBLIC_SAMPLE_BUILD === '1' ? 'Laboura Sample' : process.env.EXPO_PUBLIC_V2_TEST === '1' ? 'Laboura Test' : 'Laboura',
   slug: 'laboura',
   owner: EAS_OWNER,
   scheme: 'laboura',
   // The version people see in the stores. Raise it with every store release that changes native parts.
-  version: '1.0.0',
+  version: '1.1.0',
   runtimeVersion: { policy: 'fingerprint' },
-  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0 },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,
+    // EAS sets a build's update channel itself. Only an app file made from an older build needs it said here
+    // (.eas/workflows/make-real-app-apk.yml), or it would keep listening to that build's channel.
+    ...(process.env.UPDATE_CHANNEL_HEADER ? { requestHeaders: { 'expo-channel-name': process.env.UPDATE_CHANNEL_HEADER } } : {}),
+  },
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
@@ -86,7 +93,7 @@ module.exports = () => ({
     },
     // Camera: the native selfie, Aadhaar QR scan and ID card photo (21 Nov). Location only for "Use my location".
     permissions: ['CAMERA', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
-    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION'],
+    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW'],
   },
   web: {
     output: 'single',

@@ -54,8 +54,8 @@ interface Props {
   /** The one-time capture token could not be had: show why (the photo is not sent without it). */
   onNonceFailed: (error: unknown) => void;
   onContinue: () => void;
-  /** The e-Aadhaar PDF: opens this step on the Laboura page in the browser sheet. */
-  onOpenPdf: () => void;
+  /** The e-Aadhaar PDF: opens this step on the Laboura page in the browser sheet. Not given: the choice is not shown. */
+  onOpenPdf?: () => void;
   pdfBusy?: boolean;
   pending: boolean;
 }
@@ -178,8 +178,12 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
       {qrProblem ? <Banner tone="warn" message={t(qrProblem)} testID="id-qr-problem" /> : null}
       {!qrProblem && !pending && otherIdFailed ? <Banner tone="warn" message={t(otherIdFailed)} testID="id-other-failed" /> : null}
       <Button label={t('id.scanQr')} variant={mode === 'other' ? 'secondary' : 'primary'} disabled={busy} onPress={() => setMode('scan')} testID="id-scan" />
-      <Button label={t('id.openPdf')} variant="secondary" disabled={busy} loading={pdfBusy} onPress={onOpenPdf} testID="id-pdf" />
-      <Text variant="muted">{t('id.pdfNote')}</Text>
+      {onOpenPdf ? (
+        <>
+          <Button label={t('id.openPdf')} variant="secondary" disabled={busy} loading={pdfBusy} onPress={onOpenPdf} testID="id-pdf" />
+          <Text variant="muted">{t('id.pdfNote')}</Text>
+        </>
+      ) : null}
       <Button
         label={t('id.otherId')}
         variant={mode === 'other' ? 'primary' : 'secondary'}

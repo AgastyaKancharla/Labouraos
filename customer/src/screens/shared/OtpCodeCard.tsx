@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { isApiError } from '@/api/errors';
 import { errorText } from '@/api/errorText';
 import { PIN_PROOF, type OtpProof, type OtpSent } from '@/api/types';
 import { Banner, Button, CodeInput, Text, type ButtonVariant } from '@/components';
@@ -165,7 +166,10 @@ function CodeCard({ send, submit, sendLabel, submitLabel, submitVariant = 'prima
     try {
       await submit({ requestId: sent.requestId, code: value });
     } catch (err) {
-      setError(describeError ? describeError(err) : errorText(t, err));
+      // A wrong code leaves the box empty, ready for the right one.
+      const said = describeError ? describeError(err) : errorText(t, err);
+      if ((isApiError(err) && err.code === 'OTP_INVALID') || said === t('verr.code')) setCode('');
+      setError(said);
     } finally {
       setBusy(null);
     }

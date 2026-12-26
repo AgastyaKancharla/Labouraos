@@ -12,7 +12,7 @@ import type {
   Language,
   OtpProof,
   OtpSent,
-  PinStartState,
+  PinStart,
   PhoneVerified,
   ProfileHome,
   ProfileKind,
@@ -25,6 +25,9 @@ import type {
   VacancySummary,
   LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
+import type { InterestApi } from './interest';
+import type { MeetingsApi } from './meetings';
+import type { ShopCheckApi } from './shopCheck';
 import type { BusinessPartnerApi } from './v3b';
 
 /**
@@ -34,7 +37,7 @@ import type { BusinessPartnerApi } from './v3b';
  * EXPO_PUBLIC_API_MODE. Token refresh and the installation header happen in
  * the HTTP client, never in screens.
  */
-export interface CustomerApi extends BusinessPartnerApi {
+export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsApi, ShopCheckApi {
   /** GET /config: is Google on, its client ids, OTP test mode. */
   config(): Promise<AppConfig>;
 
@@ -44,9 +47,13 @@ export interface CustomerApi extends BusinessPartnerApi {
   verifySignInOtp(input: { phone: string; requestId: string; code: string; contactConsent: boolean }): Promise<AuthResult>;
   signInWithGoogle(idToken: string): Promise<AuthResult>;
   /** PIN sign-in (config signInMode "pin"): what to show for this number. */
-  pinStart(phone: string): Promise<{ state: PinStartState; lockedUntil: string | null }>;
+  pinStart(phone: string): Promise<PinStart>;
+  /** The WhatsApp code before a PIN is made (contract 3.1c); `resendOf` = the previous requestId. */
+  sendPinCode(phone: string, resendOf?: string): Promise<OtpSent>;
+  /** Right code: nobody is signed in yet, this phone may now make the PIN with that requestId (5 minutes). */
+  checkPinCode(input: { phone: string; requestId: string; code: string }): Promise<void>;
   /** A new number (or after Laboura's check) sets its 4-digit PIN and is signed in. */
-  pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean }): Promise<AuthResult>;
+  pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean; otpRequestId?: string }): Promise<AuthResult>;
   /** Number + PIN. */
   pinSignIn(input: { phone: string; pin: string }): Promise<AuthResult>;
   /** Field names as the server reads them (contract 3.2): idToken, nonce (raw), name. */
@@ -81,7 +88,8 @@ export interface CustomerApi extends BusinessPartnerApi {
 
   // Registration
   /** The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind. */
-  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null }>;
+  /** `withTeam`: Laboura's team already registered this number for this kind (only a newer server says so). */
+  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }>;
   formOptions(): Promise<FormOptions>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;
@@ -150,4 +158,6 @@ export interface CustomerApi extends BusinessPartnerApi {
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;
   deletionInfo(): Promise<DeletionInfo>;
   requestDeletion(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeletionResult>;
+  /** "Keep my account": takes the request back, while Laboura's team has not started on it (409 after that). */
+  cancelDeletion(): Promise<void>;
 }

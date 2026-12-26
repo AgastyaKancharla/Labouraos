@@ -20,13 +20,19 @@ const unexpected = (name: string) =>
 /** A CustomerApi where every call is a jest.fn; unmocked calls fail loudly. */
 export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<CustomerApi> {
   const names: (keyof CustomerApi)[] = [
-    'config', 'sendSignInOtp', 'verifySignInOtp', 'pinStart', 'pinSet', 'pinSignIn', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
+    'config', 'sendSignInOtp', 'verifySignInOtp', 'pinStart', 'sendPinCode', 'checkPinCode', 'pinSet', 'pinSignIn', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
     'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
-    'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion',
+    'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion', 'cancelDeletion', 'signedCopies', 'legalDocument', 'acceptTerms',
     // v3 business and partner screens (src/api/v3b.ts)
     'hiring', 'vacancyView', 'editVacancy', 'confirmVacancyEdit', 'closeVacancy', 'staff', 'team', 'removeTeamMember', 'referrals', 'earnings',
     // Redesign (7 Dec 2026): the business's signed agreement and its numbers
     'agreement',
+    // Jobs for me, people for my vacancy, Interested (src/api/interest.ts)
+    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'sayInterestedInPerson', 'takeBackInterestInPerson',
+    // Paid interviews (src/api/meetings.ts)
+    'matches', 'meetingPlans', 'startMeeting', 'offerMeetingTimes', 'cancelMeeting', 'acceptMeeting', 'declineMeeting', 'answerMeeting',
+    // The shop check (src/api/shopCheck.ts)
+    'shopCheck', 'shopPlaces', 'sendShopCheck', 'askShopCall',
   ];
   const api = Object.fromEntries(names.map((n) => [n, unexpected(n)])) as unknown as jest.Mocked<CustomerApi>;
   // Harmless defaults most screens touch.
@@ -35,7 +41,7 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
   api.signOut = jest.fn(async () => undefined);
   api.setLastProfile = jest.fn(async (_profileId: string) => undefined);
   api.ageCheck = jest.fn(async (_dateOfBirth: string) => ({ adult: true }));
-  api.startSignup = jest.fn(async (_kind: ProfileKind) => ({ existingProfileId: null as string | null }));
+  api.startSignup = jest.fn(async (_kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }> => ({ existingProfileId: null }));
   api.sendStepUp = jest.fn(async (_purpose: StepUpPurpose, _resendOf?: string): Promise<OtpSent> => ({ requestId: 'step-1', resendAvailableAt: new Date(Date.now() + 30_000).toISOString(), resendsLeft: 3 }));
   for (const [key, value] of Object.entries(overrides)) {
     (api as unknown as Record<string, unknown>)[key] = jest.isMockFunction(value) ? value : jest.fn(value as (...args: unknown[]) => unknown);

@@ -52,6 +52,8 @@ export interface JobSeekerDraft {
   jobType: '' | JobSeekerForm['jobType'];
   languagesSpoken: string[];
   heardFrom: HeardFrom;
+  /** A partner's code, when one sent the person (the remade sign-up asks for it; optional). */
+  referralCode?: string;
 }
 
 export const emptyJobSeeker = (language: Language): JobSeekerDraft => ({
@@ -136,6 +138,7 @@ export function toJobSeekerForm(d: JobSeekerDraft, areas: Area[] = [], todayKey:
     jobType: d.jobType as JobSeekerForm['jobType'],
     languagesSpoken: d.languagesSpoken,
     heardFrom: d.heardFrom,
+    ...(d.referralCode?.trim() ? { referralCode: d.referralCode.trim().toUpperCase() } : {}),
   };
 }
 
