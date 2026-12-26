@@ -8,6 +8,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
 import type { ProfileDetails } from '@/api/types';
 import { useI18n, type MessageKey } from '@/i18n';
+import { isUpiUri } from '@/sheet/links';
 import { rupees } from '@/lib/money';
 import { LinkCode } from '@/screens/Verify/LinkCode';
 import { useCompany } from '@/screens/shared/useCompany';
@@ -1428,6 +1429,7 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
     if (!pay) return;
     setNoUpiApp(false);
     try {
+      if (!isUpiUri(pay.upiUri)) throw new Error("not a UPI link");
       await Linking.openURL(pay.upiUri);
       onPaid();
     } catch {
