@@ -2300,3 +2300,75 @@ Real jobs nearby.
       |See my fee
      [q1-help|Help with a payment
   tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  ?? ENGLISH ON THE SCREEN [] "UPI ID"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+  keyboard top 682, box payout-upi at [105, 456, 615, 502]
+  type payout-upi "ravi.test@okaxis"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 29 seconds (off)
+      |Send again in 29 seconds
+     [q1-fee|See my fee
+      |See my fee
+     [q1-help|Help with a payment
+  keyboard top 770, box payout-code at [105, 544, 615, 590]
+  type payout-code "000000"
+  tap payout-save "Save Save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |It must be in your own name. We check it against your name before any money is sent.
+      payout-code-where|We sent a 6-digit code on WhatsApp to your registered number. Type it to save.
+      |6-digit code
+     [payout-code|6 digits
+      |That code is wrong or has run out. Check the message, or ask for a new code.
+     [payout-save|Save (off)
+      |Save
+     [payout-again|Send again in 23 seconds (off)
+      |Send again in 23 seconds
+  office code {'phone': ''} -> {'code': '332912'}
+  type payout-code "332912"
+  tap payout-save "Save Save"
