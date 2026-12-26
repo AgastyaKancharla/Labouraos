@@ -212,6 +212,9 @@ interface LabouraCardProps {
   photoHint: string;
 }
 
+/** A shop front, in place of a face, on a business's card. */
+const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
+
 /**
  * The design's blue ID card. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top and bottom lines on one row,
  * so on a small phone, or in Hindi and Kannada, "Not verified yet" is cut off; here both lines wrap.
@@ -236,7 +239,13 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
           </View>
           <Row gap={12} align="flex-start">
             <View>
-              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+              {kind === 'BUSINESS ID' ? (
+                <View style={[styles.idShop, verified ? { borderColor: C.gold } : null]}>
+                  <Icon d={SHOP} size={42} color="#7FA6DC" sw={1.8} />
+                </View>
+              ) : (
+                <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+              )}
               {verified ? null : (
                 <View style={styles.idHint}>
                   <Text style={styles.idHintText}>{t2(photoHint)}</Text>
@@ -1587,6 +1596,7 @@ const styles = StyleSheet.create({
   idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
   idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, maxWidth: '100%' },
   idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%' },
+  idShop: { width: 84, height: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', paddingTop: 16 },
   idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
   idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
