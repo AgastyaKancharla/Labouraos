@@ -3067,3 +3067,12 @@ OK log in b2-home
   * j2f-edit-body-content / Opening time: 8:00 AM "Opening time: 8:00 AM 8:00 AM": changed the page
   * j2f-edit-body-content / 8:30 AM "8:30 AM 8:30 AM": changed the page
   * j2f-edit-body-content / Opening time: 8:30 AM "Opening time: 8:30 AM 8:30 AM": changed the page
+  * j2f-edit-body-content / 9:00 AM "9:00 AM 9:00 AM": changed the page
+  * j2f-edit-body-content / Opening time: 9:00 AM "Opening time: 9:00 AM 9:00 AM": changed the page
+  * j2f-edit-body-content / 9:30 AM "9:30 AM 9:30 AM": changed the page
+  * j2f-edit-body-content / Opening time: 9:30 AM "Opening time: 9:30 AM 9:30 AM": changed the page
+  * j2f-edit-body-content / 10:00 AM "10:00 AM 10:00 AM": changed the page
+  * j2f-edit-body-content / Opening time: 10:00 AM "Opening time: 10:00 AM 10:00 AM": changed the page
+  * j2f-edit-body-content / 10:30 AM "10:30 AM 10:30 AM": changed the page
+  * j2f-edit-body-content / Opening time: 10:30 AM "Opening time: 10:30 AM 10:30 AM": changed the page
+  * b7-account-body-content / b7-account-alerts "Alerts, 3 new Alerts 3 new": went to x1-alerts-live-body-content
