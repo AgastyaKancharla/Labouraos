@@ -315,7 +315,8 @@ describe('TeleCMI call reports reaching our calls', () => {
   it('an ignored report (a live event) logs only the reason and the field names, never a value', async () => {
     const { service } = build();
     const warn = jest.spyOn((service as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
-    const event = { type: 'event', direction: 'inbound', cmiuuid: 'cmi-x', from: 9200000000, app_id: 1111113, time: T, status: 'waiting', 'bad key!': 1 };
+    // 26 Dec 2026: `waiting` now shows the caller's number (see the ring tests below); a hangup event is still ignored.
+    const event = { type: 'event', direction: 'inbound', cmiuuid: 'cmi-x', from: 9200000000, app_id: 1111113, time: T, status: 'hangup', 'bad key!': 1 };
     expect(await service.applyTeleCmiReport(KEY, event)).toEqual({ ignored: 'not a call report' });
     expect(warn).toHaveBeenCalledWith('TeleCMI report ignored: not a call report (fields: type,direction,cmiuuid,from,app_id,time,status)');
     expect(JSON.stringify(warn.mock.calls)).not.toContain('9200000000');
@@ -325,5 +326,55 @@ describe('TeleCMI call reports reaching our calls', () => {
     const { service, prisma } = build();
     await expect(service.applyTeleCmiReport('wrong', inbound)).rejects.toThrow('Invalid TeleCMI webhook key');
     expect(prisma.callRecord.findUnique).not.toHaveBeenCalled();
+  });
+  describe('live ringing events show the caller on the call bar (26 Dec 2026)', () => {
+    const waiting = { type: 'event', direction: 'inbound', status: 'waiting', cmiuuid: 'cmi-r1', conversation_uuid: 'conv-1', from: 9200000000, to: 8000000000, app_id: 1111113, time: T };
+    const agentLeg = { type: 'event', direction: 'outbound', status: 'ringing', cmiuuid: 'cmi-r2', conversation_uuid: 'conv-1', user: '103_1111113', team: 't1', app_id: 1111113, time: T };
+
+    function withLive() {
+      const made = build();
+      const announceRinging = jest.fn().mockResolvedValue(2);
+      Object.assign(made.router, { announceRinging });
+      return { ...made, announceRinging };
+    }
+
+    it('a waiting event tells every signed-in call agent (no agent named), saves nothing and does not touch the call lists', async () => {
+      const { service, prisma, telephony, announceRinging } = withLive();
+      expect(await service.applyTeleCmiReport(KEY, waiting)).toEqual({ announced: 2 });
+      expect(announceRinging).toHaveBeenCalledWith('9200000000', null);
+      expect(telephony.handleInboundCall).not.toHaveBeenCalled();
+      expect(prisma.callRecord.create).not.toHaveBeenCalled();
+      expect(prisma.callRecord.update).not.toHaveBeenCalled();
+    });
+
+    it('the event TeleCMI sends for the agent it rings reaches that agent, with the number remembered from the waiting event', async () => {
+      const { service, announceRinging } = withLive();
+      await service.applyTeleCmiReport(KEY, waiting);
+      announceRinging.mockClear();
+      await service.applyTeleCmiReport(KEY, agentLeg);
+      expect(announceRinging).toHaveBeenCalledWith('9200000000', 'staff-1');
+    });
+
+    it('an agent event for a call whose caller we never saw shows nothing; a repeated delivery shows nothing twice', async () => {
+      const { service, announceRinging } = withLive();
+      expect(await service.applyTeleCmiReport(KEY, { ...agentLeg, conversation_uuid: 'conv-unknown' })).toEqual({ ignored: 'ring of a call we have no caller for' });
+      expect(announceRinging).not.toHaveBeenCalled();
+      await service.applyTeleCmiReport(KEY, waiting);
+      expect(await service.applyTeleCmiReport(KEY, waiting)).toEqual({ ignored: 'ring already shown' });
+      expect(announceRinging).toHaveBeenCalledTimes(1);
+    });
+
+    it('never throws: a failing lookup is answered as ignored and logs no number', async () => {
+      const { service, announceRinging } = withLive();
+      const warn = jest.spyOn((service as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+      announceRinging.mockRejectedValue(new Error('database is down'));
+      expect(await service.applyTeleCmiReport(KEY, waiting)).toEqual({ ignored: 'ring not shown' });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('9200000000');
+    });
+
+    it('a ring for another app is refused like any other report', async () => {
+      const { service } = withLive();
+      await expect(service.applyTeleCmiReport(KEY, { ...waiting, app_id: 5 })).rejects.toThrow('Report for another TeleCMI app');
+    });
   });
 });
