@@ -1,7 +1,7 @@
 skipped
-Test Suites: 2 failed, 118 passed, 120 total
-Tests:       2 failed, 1454 passed, 1456 total
+Test Suites: 120 passed, 120 total
+Tests:       1456 passed, 1456 total
 Snapshots:   0 total
-Time:        41.779 s
+Time:        27.942 s, estimated 42 s
 Ran all test suites.
-exit 0 for 3680a52
+exit 0 for 2245a9e
