@@ -2273,3 +2273,27 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap -plan-single$ "एक इंटरव्यू, ₹588.82, ₹499 + ₹89.82 GST, एक व्यक्त"
+  tap -start$ "Go to pay ₹588.82 Go to pay ₹588.82"
+  -- p1-qr
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+      p1-payee|The money goes to Made Up Payee
+     [p1-upi|Pay with a UPI app
+      |Pay with a UPI app
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
