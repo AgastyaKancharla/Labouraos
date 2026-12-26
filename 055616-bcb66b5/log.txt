@@ -3111,3 +3111,6 @@ OK log in j2-home
   * com.android.systemui / Evening · 4 PM to 9 PM "Evening · 4 PM to 9 PM": changed the page
   * com.android.systemui / x2-request-callback "Request call back Request call back": went to x2-help-live-body-content
   * j2-home-body-content / Home "Home Home": went to j2-id-card
+  * j2-latest / j2-joined-map "Directions to work Directions to work": opened com.google.android.permissioncontroller
+  * j2-latest / j2-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j2-latest / j2-help "Talk to Laboura, 08048318000 · ID JS-00011 Talk to Laboura 0": went to x2-help-live-body-content
