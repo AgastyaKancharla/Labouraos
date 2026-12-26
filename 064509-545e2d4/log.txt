@@ -469,3 +469,14 @@ OK partner sign-up
   * com.laboura.app / x2-request-callback "Request call back Request call back": went to x2-help-live-body-content
   * r2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
   * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
+  * r2-home-body-content / Suma Devi. PARTNER ID "Suma Devi. PARTNER ID Laboura Laboura PARTNER ID Not verifie": went to r6-me-body-content
+  * r6-me-body-content / r6-detail-name "Name, Suma Devi, Change Name Suma Devi Change": went to j2f-edit-body-content
+  * j2f-edit-body-content / Shop owner "Shop owner Shop owner": changed the page
+  * j2f-edit-body-content / Shop staff "Shop staff Shop staff": changed the page
+  * j2f-edit-body-content / Auto or cab driver "Auto or cab driver Auto or cab driver": changed the page
+  * j2f-edit-body-content / Security guard "Security guard Security guard": changed the page
+  * j2f-edit-body-content / Working person "Working person Working person": changed the page
+  * j2f-edit-body-content / Other "Other Other": changed the page
+  * j2f-edit-body-content / Jayanagar "Jayanagar Jayanagar": NOTHING CHANGED
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * r6-me-body-content / r6-detail-role "You are a, Other, Change You are a Other Change": went to j2f-edit-body-content
