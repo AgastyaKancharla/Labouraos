@@ -20,6 +20,10 @@ EXTRA = {'Bengaluru': [
     ('JP Nagar 8th Phase', 2, 12.8800, 77.5785),
 ]}
 
+# Cities made of numbered sectors. The Noida file also holds Ghaziabad, which lies north of about 28.63.
+SECTOR_CITIES = {'Gurugram': lambda la, lo: 'Gurugram', 'Faridabad': lambda la, lo: 'Faridabad', 'Chandigarh': lambda la, lo: 'Chandigarh',
+                 'Noida-Ghaziabad': lambda la, lo: 'Ghaziabad' if la > 28.63 else 'Noida'}
+
 def km(a, b, c, d):
     p = math.radians
     x = math.sin(p(c - a) / 2) ** 2 + math.cos(p(a)) * math.cos(p(c)) * math.sin(p(d - b) / 2) ** 2
@@ -49,7 +53,10 @@ for city in sorted(out):
     suburbs = [r for r in rows if r[1] == 1 and not PART.match(r[0])]
     kept = []
     for name, rank, la, lo in sorted(rows, key=lambda r: (r[1], r[0])):
-        if PART.match(name):
+        if city in SECTOR_CITIES and re.match(r'sector\b', name, re.I):
+            # Here a sector is a place of its own; the city's name says which one ("Gurugram Sector 45").
+            name = f'{SECTOR_CITIES[city](la, lo)} {name}'
+        elif PART.match(name):
             near = min(suburbs, key=lambda s: km(la, lo, s[2], s[3]), default=None)
             if near is None or km(la, lo, near[2], near[3]) > 2.5:
                 continue
