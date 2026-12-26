@@ -4789,3 +4789,44 @@ Real jobs nearby.
      [b8-add|Add a vacancy
       |Add a vacancy
   tap b8-see-people "See people See people"
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancy
+      |Cook · VC-00009
+      b3-count|3 people suit this vacancy
+     [b3-person-E6B1SsIIcU_DsF_g1r5Z-XOu|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away, Day shift, Suits this vacancy, S
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away
+      |Day shift
+      |Suits this vacancy
+      |See this person
+     [b3-person-FOa7ApGrYmolEpiFDn4XmnwB|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away, Day shift, Suits this vacancy, S
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away
+      |Day shift
+      |Suits this vacancy
+      |See this person
+     [b3-person-CQcLE5wfSghlsb0fv4a_7yNB|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away, Day shift, Suits this vacancy, S
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business opens the job
+
+### business says Interested
+stopped: newer steps
+exit 143
