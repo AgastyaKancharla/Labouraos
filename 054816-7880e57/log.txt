@@ -827,3 +827,5 @@ Real jobs nearby.
       |Not open yet
       b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
   tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+stopped: newer steps
+exit 143
