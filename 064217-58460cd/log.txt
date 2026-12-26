@@ -815,3 +815,5 @@ Real jobs nearby.
 OK the job seeker pays
 
 ### directions and calls
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
