@@ -1,14 +1,14 @@
-PASS src/modules/customer-app/customer-interview-type.spec.ts
-PASS src/modules/job-seeker/job-seeker-refund-guards.spec.ts
 
-Test Suites: 177 passed, 177 total
-Tests:       1816 passed, 1816 total
+
+
+Test Suites: 1 failed, 211 passed, 212 total
+Tests:       1 failed, 2262 passed, 2263 total
 Snapshots:   0 total
-Time:        229.632 s, estimated 239 s
-Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business/i.
+Time:        286.804 s
+Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business|src\/modules\/payment/i.
 Test Suites: 120 passed, 120 total
 Tests:       1370 passed, 1370 total
 Snapshots:   0 total
-Time:        47.255 s
+Time:        47.792 s
 Ran all test suites.
-exit 0 for c1502fa
+exit 0 for 8f60fd3
