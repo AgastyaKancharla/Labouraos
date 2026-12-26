@@ -1979,3 +1979,35 @@ Real jobs nearby.
      [|Me
       |Me
   tap j2-match-go "See the next step See the next step"
+  tap ^match-.*-id$ "Do my ID check Do my ID check"
+  -- reg-resume
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |3 short steps
+      |Confirm your interview
+      |Before your interview
+      |Ravi, do these to confirm your interview.
+      |Each step is saved as soon as you finish it, so you can stop and come back.
+      |1. Take a selfie
+      |To do
+      |The business can recognise you at the interview. It goes on your Laboura ID.
+     [reg-resume-continue|Start with my selfie
+      |Start with my selfie
+     [j9-do-later|Do it later
+      |Do it later
+  -- reg-selfie
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 1 of 3
+      |Live selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+      |Why a selfie? The business can recognise you at the interview. It goes on your Laboura ID.
+      |Good light
+      |No cap
+      |No sunglasses
+      |Only you
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
