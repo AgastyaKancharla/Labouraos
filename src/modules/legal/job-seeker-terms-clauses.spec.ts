@@ -74,6 +74,7 @@ const MEANING: Record<string, string> = {
   '9.5->14.4': 'Permanent ban',
   '14.4->9.5': 'Refund before your ID is verified',
   '13.4->11.2': 'Your phone number is never shown to businesses',
+  'B->12': 'ID check and selfie',
   'C->12': 'ID check and selfie',
   'C->13': 'What businesses see about you',
   'C->11.2': 'Your phone number is never shown to businesses',
@@ -142,8 +143,8 @@ describe('Job seeker terms 1.4: clause numbers and cross-references', () => {
     expect(partC).toMatch(/^### 7\. How long we keep it$/m);
   });
 
-  it('the version row of the header says 1.4, and the header comment is not a second source', () => {
-    expect(body).toContain('| **Version** | 1.4 |');
+  it('the version row of the header says 1.5, and the header comment is not a second source', () => {
+    expect(body).toContain('| **Version** | 1.5 |');
     expect(body).not.toContain('| **Version** | 1.3 |');
   });
 });

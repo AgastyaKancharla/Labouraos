@@ -38,7 +38,8 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   // 1.3 (owner, 1 Dec 2026): no joining reward for job seekers (clause 10).
   // 1.4 (owner, 15 Dec 2026): the joining reward clause is removed
   // (old clause 10 is gone; old clauses 11-19 are now 10-18).
-  job_seeker_terms: '1.4',
+  // 1.5 (owner, 26 Dec 2026): sentences corrected to match the software, short permission words. Nobody on 1.4 is asked again.
+  job_seeker_terms: '1.5',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
   // 1.4 (owner, 2 Dec 2026): the no-bypass charge is one percent of the first month's salary in total
@@ -47,6 +48,12 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   business_agreement: '1.4',
   referral_terms: '1.0',
 };
+
+/** Older versions that count as accepting the current one: nothing in the deal changed, only wrong or long sentences. */
+const STILL_ACCEPTED: Partial<Record<LegalDocumentKey, readonly string[]>> = { job_seeker_terms: ['1.4'] };
+export function acceptsCurrent(key: LegalDocumentKey, version: string | null | undefined): boolean {
+  return !!version && (version === LEGAL_DOCUMENT_VERSIONS[key] || (STILL_ACCEPTED[key] ?? []).includes(version));
+}
 
 /** Who accepts which document. */
 export const LEGAL_DOCUMENT_FOR_SUBJECT: Record<'job_seeker' | 'business' | 'referral', LegalDocumentKey> = {

@@ -24,7 +24,7 @@ import { ConsentService } from './consent.service';
 import { MessagingService } from '../message/messaging.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
-import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from './consent.constants';
+import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, STILL_GOOD_NOTICE_VERSIONS } from './consent.constants';
 import { PricingService } from '../pricing/pricing.service';
 import {
   AgreementLanguage,
@@ -1360,7 +1360,7 @@ export class ConsentLinkService {
       // item he has given under THIS notice version — also those given earlier and not asked again on this
       // page (17 Nov). An item given only under an older notice is not listed: the page asks it again.
       const given = await this.prisma.consent.findMany({
-        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: DEFAULT_NOTICE_VERSION, granted: true, grantedAt: { not: null }, withdrawnAt: null },
+        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: { in: [...STILL_GOOD_NOTICE_VERSIONS] }, granted: true, grantedAt: { not: null }, withdrawnAt: null },
         select: { purpose: true },
       });
       const allGiven = JOB_SEEKER_CONSENT_PURPOSES.filter((p) => purposes.includes(p) || given.some((g) => g.purpose === p));
@@ -1836,7 +1836,7 @@ export class ConsentLinkService {
     const status = await this.legal.status(subjectType, subjectId);
     if (!status.needsReconsent) {
       // Already on the current version (a second tap): nothing to record.
-      if (status.acceptedVersion === status.currentVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
+      if (status.acceptedVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
       throw new BadRequestException('Give your consent on the first step of your registration link first');
     }
     const key = subjectType === 'job_seeker' ? 'job_seeker_terms' : 'referral_terms';

@@ -467,6 +467,12 @@ registering" (C7); turning it off stops sign-up help calls.
 `PUT /me/last-profile` `{ "profileId": "uuid" }` → `204`. Remembers the profile
 Home opens next time (proposal 3.3).
 
+`GET /me/places?q=&lat=&lng=` 🔒 → `{ "places": [{ "name": "JP Nagar 8th Phase", "city": "Bengaluru", "latitude", "longitude" }] }`: up to 25
+named areas across India for a typed word, nearest first when a point is sent. `GET /me/places/around?lat=&lng=` 🔒 →
+`{ "areas": [{ "name", "km" }] }`: the areas within 20 km, so the distance page can say what each distance covers.
+Area names and points © OpenStreetMap contributors, Open Database License 1.0 (https://www.openstreetmap.org/copyright);
+the app says so on its privacy page.
+
 `GET /me/form-options` 🔒 (A) — what the registration and vacancy forms show:
 
 ```json
@@ -905,6 +911,8 @@ or `closed`. The agent's Register button fills "referred by" with the partner.
 | --- | --- | --- |
 | `GET /me/profiles/:profileId/legal?lang=kn` | 🔒 | A |
 | `POST /me/profiles/:profileId/legal/accept` | 🔒 + step-up `accept_terms` | A |
+| `GET /me/profiles/:profileId/permissions` | 🔒 | A |
+| `POST /me/profiles/:profileId/permissions/:purpose` `{ "given": false }` | 🔒 + step-up `permissions` | A |
 
 Every home answer (§7.1–7.3) carries
 `"legal": { "documentKey": "job_seeker_terms", "currentVersion": "1.1", "acceptedVersion": "1.1" | null, "needsReconsent": false }`.
@@ -917,6 +925,10 @@ business.
 `GET …/legal` → `{ "status": { …as above, "noticeVersion", "currentNoticeVersion" }, "document": { "key", "version", "language", "title", "summary": ["…"], "summaryHtml", "bodyHtml", "hash", "noticeVersion", "consents": [{ "purpose", "required", "title", "description", "withdrawal" }] } }`.
 Show the "In short" (`summary`) first and the full text behind "Read the full
 terms"; the ticks are itemised and never pre-ticked.
+
+`GET …/permissions` (job seekers) → `{ "permissions": [{ "purpose": "job_matching", "title", "description", "withdrawal", "required": true, "given": true, "givenAt" }] }`.
+`POST …/permissions/:purpose` takes one back or gives it again and answers the same list. Taking back `job_matching` or
+`call_recording` pauses the profile; giving every needed one again starts it again. The same answer twice asks for no PIN.
 
 `POST …/legal/accept` `{ "purposes": ["job_matching", …], "language": "kn", "textHash": "(document.hash)" }`
 after a step-up for `accept_terms` → `{ "success": true, "version": "1.1" }`.

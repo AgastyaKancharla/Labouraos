@@ -8,7 +8,7 @@ import { ensurePayPageToken } from '../payment/pay-page-token';
 import { calculateAge } from './job-seeker.validator';
 import { buildJourneyStatus, JourneyStatus, maskPublicPhone, publicLanguage, PublicLanguage } from './registration-journey';
 import { LegalDocumentService, LegalStatus } from '../legal/legal-document.service';
-import { DEFAULT_NOTICE_VERSION } from '../consent/consent.constants';
+import { STILL_GOOD_NOTICE_VERSIONS } from '../consent/consent.constants';
 
 /** Statuses in which a recorded ₹499 is no longer held for him (refunded, or banned: requests closed). */
 const PAYMENT_NOT_HELD_STATUSES = ['refunded', 'banned'];
@@ -153,7 +153,7 @@ export class RegistrationJourneyService {
         isUnder18ByDateOfBirth: seeker.dateOfBirth ? calculateAge(seeker.dateOfBirth, now) < policy.adultMinimumAge : false,
       },
       grantedPurposes: consents.map((row) => row.purpose),
-      grantedUnderCurrentNotice: consents.filter((row) => row.noticeVersion === DEFAULT_NOTICE_VERSION).map((row) => row.purpose),
+      grantedUnderCurrentNotice: consents.filter((row) => STILL_GOOD_NOTICE_VERSIONS.includes(row.noticeVersion)).map((row) => row.purpose),
       latestVerification,
       latestPayment: shownPayment,
       activationFeePaise: amountOverridePaise ?? policy.activationFeePaise,

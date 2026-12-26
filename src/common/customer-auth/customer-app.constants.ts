@@ -64,6 +64,8 @@ export const CUSTOMER_STEP_UP_PURPOSES = [
   'register',
   /** Changing the account's mobile (owner, 6 Dec 2026): a code to the CURRENT number, then one to the new number. */
   'change_phone',
+  /** Taking a permission back or giving it again (Me → Privacy → My permissions, 26 Dec 2026). */
+  'permissions',
 ] as const;
 export type CustomerStepUpPurpose = (typeof CUSTOMER_STEP_UP_PURPOSES)[number];
 

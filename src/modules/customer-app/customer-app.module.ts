@@ -13,6 +13,7 @@ import { CustomerAppController } from './customer-app.controller';
 import { CustomerHomeService } from './customer-home.service';
 import { CustomerRegistrationService } from './customer-registration.service';
 import { CustomerRequestsService } from './customer-requests.service';
+import { CustomerPermissionsService } from './customer-permissions.service';
 import { CustomerOptionsService } from './customer-options.service';
 import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
@@ -56,7 +57,7 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
 @Module({
   imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule],
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
+  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerPermissionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
     CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],
 })
 export class CustomerAppModule {}

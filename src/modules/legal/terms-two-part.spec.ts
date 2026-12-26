@@ -19,11 +19,12 @@ const company = legalCompanyFrom(POLICY as never);
 const js = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalDocument('job_seeker_terms', 'en', numbers, company, variant);
 const biz = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalDocument('business_agreement', 'en', numbers, company, variant);
 
-/** sha256 of the texts exactly as they read BEFORE the terms_two_part change (captured from integration/all-2026-12-23, same POLICY). */
+/** sha256 of the texts exactly as they read BEFORE the terms_two_part change (captured from integration/all-2026-12-23, same POLICY).
+ * Taken again on 26 Dec 2026 after the corrections of job seeker terms 1.5 and the server place (Mumbai) in all three. */
 const BASELINE_HASHES = {
-  job_seeker_terms: '46572f9a9caa0ecef67fd430f68ff372f0e1b7012b817da809e506f2b0c66d8b',
-  business_agreement: '7949c5c53859d51dbc02eab6bffddd03c04ca0cc9401b0536c2f55e78da918db',
-  referral_terms: '89c099e2c2b9a50d0f5bd5f1a7bff2bebb94ec0633eb66ff3355801efbc8f854',
+  job_seeker_terms: '60715e1a60b8ecec577ca4be6f8d01503bb378f8ca5561129ca2f8468b17fe21',
+  business_agreement: 'a81200e7446335d1c69ddb64bdfe0ec78261522912371bff378596456b0471bc',
+  referral_terms: '0b8c00b94c716f805a5324b999aed228ccd7c8118fffd2fa830b98a794e1fd29',
 };
 
 describe('terms_two_part is off: the texts are byte for byte what they were', () => {
@@ -45,9 +46,9 @@ describe('terms_two_part is off: the texts are byte for byte what they were', ()
   });
 
   it('the version is not raised: nobody who accepted the old terms is asked again', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.4');
+    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.5');
     expect(LEGAL_DOCUMENT_VERSIONS.business_agreement).toBe('1.4');
-    expect(js({ twoPart: true }).version).toBe('1.4');
+    expect(js({ twoPart: true }).version).toBe('1.5');
     expect(biz({ twoPart: true, plan: 'starter' }).version).toBe('1.4');
   });
 });
@@ -160,7 +161,7 @@ describe('the service reads the switch', () => {
     const on = new LegalDocumentService(prisma as never, pricing as never, switches(true) as never);
     const doc = await on.publicDocument('job_seeker_terms', 'en');
     expect(doc.hash).toBe(js({ twoPart: true }).hash);
-    expect(doc.version).toBe('1.4');
+    expect(doc.version).toBe('1.5');
   });
 
   it('the switch is listed: off by default, the CEO changes it', () => {

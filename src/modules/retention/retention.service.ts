@@ -117,6 +117,8 @@ export const RETENTION_DRY_RUN_JOB_NAME = 'retention-cleanup-dry-run';
 
 /** A mobile number typed in the Laboura app with no account made afterwards (AppInstall). */
 const TYPED_NUMBER_RETENTION_DAYS = 30;
+/** An app sign-up whose permission was never given is made anonymous after this many days. */
+const NO_PERMISSION_DAYS = 30;
 
 @Injectable()
 export class RetentionService {
@@ -502,6 +504,22 @@ export class RetentionService {
     summary.otpSessionsDeleted = sessions.count;
   }
 
+  /**
+   * App sign-ups whose details reached the server but whose permission never did (26 Dec 2026): nothing allows keeping them.
+   * Only a profile the person made alone in the app, still a lead, never paid, with no permission row at all.
+   */
+  private async neverGavePermission(now: Date): Promise<Set<string>> {
+    const before = new Date(now.getTime() - NO_PERMISSION_DAYS * 24 * 60 * 60 * 1000);
+    const seekers = await this.prisma.jobSeeker.findMany({
+      where: { anonymisedAt: null, status: 'lead', createdAt: { lt: before }, customerProfiles: { some: { linkedVia: 'self_registered' } }, payments: { none: {} } },
+      select: { id: true },
+    });
+    const ids = seekers.map((s) => s.id);
+    const agreed = await this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: { in: ids } }, select: { subjectId: true }, distinct: ['subjectId'] });
+    const withRow = new Set(agreed.map((c) => c.subjectId));
+    return new Set(ids.filter((id) => !withRow.has(id)));
+  }
+
   private async cleanupProfiles(
     now: Date,
     dryRun: boolean,
@@ -522,8 +540,10 @@ export class RetentionService {
       },
     });
 
+    const neverAgreed = await this.neverGavePermission(now);
     for (const js of candidates) {
-      const isInactive = await this.isJobSeekerInactive(js.id, js.createdAt, js.updatedAt, cutoff);
+      const noPermission = neverAgreed.has(js.id);
+      const isInactive = noPermission || (await this.isJobSeekerInactive(js.id, js.createdAt, js.updatedAt, cutoff));
       if (!isInactive) continue;
 
       if (dryRun) {
@@ -539,7 +559,7 @@ export class RetentionService {
           await this.anonymisationService.anonymise(
             'job_seeker',
             js.id,
-            'Retention policy: inactive for > 23 months',
+            noPermission ? `App sign-up with no permission given in ${NO_PERMISSION_DAYS} days` : 'Retention policy: inactive for > 23 months',
           );
           summary.profilesAnonymised.jobSeekers++;
           summary.profilesAnonymised.total++;
