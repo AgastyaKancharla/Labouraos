@@ -3587,3 +3587,159 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |बदलाव करें ›
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [b2-match-go|Give your answer
+      |Give your answer
+      |What is happening now
+      |1 person suits your Cook vacancy
+      |R
+     [b2-people|See people
+      |See people
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Did you select this person?
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-selected|Selected, You agreed on the pay and the first day.
+      |Selected
+      |You agreed on the pay and the first day.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-not-selected|Not selected, Tell us why, in one tap.
+      |Not selected
+      |Tell us why, in one tap.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-no-show|व्यक्ति नहीं आया, अगर व्यक्ति कहता है कि वह आया था, तो पहले हमारी टीम जांच करती है।
+      |The person did not come
+      |If the person says they came, our team checks first.
+      |1
+      |Vacancies open now
+      |1
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-selected$ "Selected, You agreed on the pay and the first day."
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Did you select this person?
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-selected|Selected, You agreed on the pay and the first day.
+      |Selected
+      |You agreed on the pay and the first day.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-not-selected|Not selected, Tell us why, in one tap.
+      |Not selected
+      |Tell us why, in one tap.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-no-show|व्यक्ति नहीं आया, अगर व्यक्ति कहता है कि वह आया था, तो पहले हमारी टीम जांच करती है।
+      |The person did not come
+      |If the person says they came, our team checks first.
+      |Monthly pay you agreed
+      |₹
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-salary|Monthly pay you agreed
+      |When does the person start?
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  keyboard top 1633, box match--salary at [184, 1338, 944, 1398]
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-selected|Selected, You agreed on the pay and the first day.
+      |You agreed on the pay and the first day.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-not-selected|Not selected, Tell us why, in one tap.
+      |Not selected
+      |Tell us why, in one tap.
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-no-show|व्यक्ति नहीं आया, अगर व्यक्ति कहता है कि वह आया था, तो पहले हमारी टीम जांच करती है।
+      |The person did not come
+      |If the person says they came, our team checks first.
+      |Monthly pay you agreed
+      |₹
+     [match-OOr6Uvvgz-LAS64he-wgRnBq-salary|16000
+      |When does the person start?
+     [|Sat 26 Dec 2026
+      |Sat
+      |26
+     [|Sun 27 Dec 2026
+      |Sun
+      |27
+     [|Mon 28 Dec 2026
+      |Mon
+      |28
+     [|Tue 29 Dec 2026
+      |Tue
+      |29
+     [|Wed 30 Dec 2026
+      |Wed
+      |30
+     [|Thu 31 Dec 2026
+      |Thu
+      |31
+     [|Fri 1 Jan 2027
+      |Fri
+      |1
+     [|Sat 2 Jan 2027
+      |Sat
+      |2
+     [|Sun 3 Jan 2027
+      |Sun
+      |3
+     [|Mon 4 Jan 2027
+      |Mon
+      |4
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
