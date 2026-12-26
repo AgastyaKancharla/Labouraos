@@ -1906,3 +1906,6 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^\d+:\d\d (AM|PM)$ "10:30 AM 10:30 AM"
+  tap -plan-single$ "One interview, ₹588.82, ₹499 + ₹89.82 GST, One per"
+  tap -start$ "Go to pay ₹588.82 Go to pay ₹588.82"
+  tap p1-upi "Pay with a UPI app Pay with a UPI app"
