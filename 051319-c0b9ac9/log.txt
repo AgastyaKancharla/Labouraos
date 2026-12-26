@@ -81,3 +81,80 @@ Real jobs nearby.
      [|Read the privacy policy
      [s2-next|Continue
       |Continue
+  keyboard top 1633, box s2-phone at [186, 894, 987, 954]
+  type s2-phone "9000000061"
+  tap s2-next "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 3
+      |Create a PIN
+      |Create a 4-digit PIN
+      |You will use it to open the app. Keep it secret.
+      |For +91 90000 00061
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-pin-continue|Continue (off)
+      |Continue
+      s2-change|Use another number
+  tap s2-pin-continue "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 3
+      |Create a PIN
+      |Type the PIN again
+      |Type the same 4 digits once more.
+      |For +91 90000 00061
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [|Laboura may call or WhatsApp me to help me finish registering.
+      |Laboura may call or WhatsApp me to help me finish registering.
+      s2-privacy|Read the privacy policy
+     [s2-pin-save|Save PIN
+      |Save PIN
+      s2-change|Use another number
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
