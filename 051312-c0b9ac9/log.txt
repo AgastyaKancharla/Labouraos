@@ -3075,3 +3075,15 @@ OK log in j2-home
   * x2-help-live-body-content / x2-email "Email Email": opened com.google.android.gm
   * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.laboura.app
   * com.laboura.app / Close "Close": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-faq-0 "Can I change my details?, + Can I change my details? +": changed the page
+  * x2-help-live-body-content / x2-faq-1 "Do others see my phone number?, + Do others see my phone num": changed the page
+  * x2-help-live-body-content / x2-faq-2 "Someone asks me for money. What do I do?, + Someone asks me ": changed the page
+  * x2-help-live-body-content / x2-faq-3 "I forgot my PIN, + I forgot my PIN +": changed the page
+  * x2-help-live-body-content / x2-report-0 "Someone asked me for money Someone asked me for money": went to com.laboura.app
+  * com.laboura.app / Registration "Registration Registration": changed the page
+  * com.laboura.app / Interview "Interview Interview": changed the page
+  * com.laboura.app / Payment "Payment Payment": changed the page
+  * com.laboura.app / Refund "Refund Refund": changed the page
+  * com.laboura.app / Change my details "Change my details Change my details": changed the page
+  * com.laboura.app / Something else "Something else Something else": changed the page
+  * com.laboura.app / As soon as possible "As soon as possible As soon as possible": NOTHING CHANGED
