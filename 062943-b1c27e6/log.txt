@@ -41,3 +41,48 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  keyboard top 1633, box s2-phone at [186, 839, 987, 899]
+  type s2-phone "9000000061"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Add photo
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Latest
+      |All
+      |No alerts yet
+      |News about your jobs and interviews will show here.
+      |Jobs for you
+      |No jobs to look through yet
+      |Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
+     [j2-jobs-details|Edit my details
+      |Edit my details
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  * j2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
+  * x2-help-live-body-content / x2-email "Email Email": NOTHING CHANGED
+  * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.android.systemui
