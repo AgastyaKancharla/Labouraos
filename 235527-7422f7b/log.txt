@@ -663,3 +663,81 @@ Real jobs nearby.
   type b1-name "Meena Rao"
   tap Owner "Owner Owner"
   tap b1-next "Continue Continue"
+  keyboard top 1517, box b1-biz-name at [93, 739, 987, 799]
+  type b1-biz-name "Green Leaf Cafe"
+  keyboard top 1517, box b1-kind-search at [93, 994, 987, 1054]
+  type b1-kind-search "Restaurant"
+  tap Restaurant "Restaurant Restaurant"
+  tap 1-5 people "1-5 people 1-5 people"
+  tap b1-next "Continue Continue"
+  ?? ENGLISH ON THE SCREEN [] "Banashankari · 560070"
+  ?? ENGLISH ON THE SCREEN [] "Banaswadi · 560043"
+  ?? ENGLISH ON THE SCREEN [] "Basavanagudi · 560004"
+  ?? ENGLISH ON THE SCREEN [] "Bellandur · 560103"
+  ?? ENGLISH ON THE SCREEN [] "Bommanahalli · 560068"
+  ?? ENGLISH ON THE SCREEN [] "BTM Layout 2nd Stage · 560076"
+  ?? ENGLISH ON THE SCREEN [] "Domlur · 560071"
+  ?? ENGLISH ON THE SCREEN [] "Electronic City · 560100"
+  ?? ENGLISH ON THE SCREEN [] "Frazer Town · 560005"
+  ?? ENGLISH ON THE SCREEN [] "Gandhinagar (Majestic) · 560009"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |the area
+     [b1-area-search|Type your area or PIN code
+     [|Banashankari · 560070
+      |Banashankari · 560070
+     [|Banaswadi · 560043
+      |Banaswadi · 560043
+     [|Basavanagudi · 560004
+      |Basavanagudi · 560004
+     [|Bellandur · 560103
+      |Bellandur · 560103
+     [|Bommanahalli · 560068
+      |Bommanahalli · 560068
+     [|BTM Layout 2nd Stage · 560076
+      |BTM Layout 2nd Stage · 560076
+     [|Domlur · 560071
+      |Domlur · 560071
+     [|Electronic City · 560100
+      |Electronic City · 560100
+     [|Frazer Town · 560005
+      |Frazer Town · 560005
+     [|Gandhinagar (Majestic) · 560009
+     [b1-next|Continue
+      |Continue
+  keyboard top 1517, box b1-area-search at [93, 918, 987, 978]
+  type b1-area-search "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [] "Jayanagar · 560041"
+  ?? ENGLISH ON THE SCREEN [] "Vijayanagar · 560040"
+  ?? ENGLISH ON THE SCREEN [] "PIN code"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 / 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |the area
+     [b1-area-search|Jayanagar
+     [|Jayanagar · 560041
+      |Jayanagar · 560041
+     [|Vijayanagar · 560040
+      |Vijayanagar · 560040
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |the street
+     [b1-street|the street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+     [b1-next|Continue
+      |Continue
+  tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
