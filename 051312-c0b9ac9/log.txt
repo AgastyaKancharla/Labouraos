@@ -2975,3 +2975,60 @@ Real jobs nearby.
      [|Me
       |Me
   tap Home "Home Home"
+  tap j2-my-jobs "My jobs, Your offers, interviews and results My jo"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your interviews and results
+      |0
+      |Interviews now
+      |0
+      |Waiting for result
+      |0
+      |Jobs got
+     [|Active · 1
+      |Active · 1
+     [|Joined · 0
+      |Joined · 0
+     [|Closed · 0
+      |Closed · 0
+     [j7-entry-interview:e1877eab-ed72-4d98-966e-1849602f1a37|Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹15,000 – ₹18,000 a month · Walk-in, Offer, You said
+      |Selected
+      |Sat 26 Dec
+      |Cook · Green Leaf Cafe
+      |Jayanagar · ₹15,000 – ₹18,000 a month · Walk-in
+      |Offer
+      |You said yes
+      |Interview
+      |Result
+      |Salary ₹16,000
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  office meetings {} -> {'meetings': [{'id': '12cdfacd-d27f-4658-8cd9-bad689208e96', 'positionId': 'bb67d091-ecd9-4df6-9228-21b91b0ed181', 'matchInterestId': 'b684c72f-e8f1-4442-8d7c-7c310615ad07', 'vacancyId': '56f2b913-f64c-4cf5-b4c7-6b6458e5b01e', 'businessId': '00919bcf-b743-49bf-ab7a-cb9d70a276d8', 'jobSeekerId': '362
+{"meetings": [{"id": "12cdfacd-d27f-4658-8cd9-bad689208e96", "positionId": "bb67d091-ecd9-4df6-9228-21b91b0ed181", "matchInterestId": "b684c72f-e8f1-4442-8d7c-7c310615ad07", "vacancyId": "56f2b913-f64c-4cf5-b4c7-6b6458e5b01e", "businessId": "00919bcf-b743-49bf-ab7a-cb9d70a276d8", "jobSeekerId": "3623f904-2b64-4fb9-a5ff-744fe4ded7b1", "status": "selected", "timesOffered": ["2026-12-27T06:00:00.000Z"], "timeChosen": "2026-12-27T06:00:00.000Z", "seekerAskedAt": "2026-12-26T05:29:01.208Z", "seekerPayBy": "2026-12-27T05:29:01.208Z", "seekerAcceptedAt": "2026-12-26T05:30:01.902Z", "interviewId": "e1877eab-ed72-4d98-966e-1849602f1a37", "bookedAt": "2026-12-26T05:33:26.204Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-26T05:39:09.595Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-26T05:28:36.686Z", "updatedAt": "2026-12-26T05:39:09.774Z"}], "positions": [{"id": "bb67d091-ecd9-4df6-9228-21b91b0ed181", "vacancyId": "56f2b913-f64c-4cf5-b4c7-6b6458e5b01e", "businessId": "00919bcf-b743-49bf-ab7a-cb9d70a276d8", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "02316e27-88ce-41d0-a578-b63be80aed7f", "paidAt": "2026-12-26T05:29:01.178Z", "boughtByAccountId": "46e70f1a-4225-4900-8bff-dc52a5028e21", "closedAt": "2026-12-26T05:39:09.780Z", "createdAt": "2026-12-26T05:28
+OK answers
+
+### log in j2-home
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
