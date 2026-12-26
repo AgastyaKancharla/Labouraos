@@ -56,7 +56,7 @@ export function CeoToday({ verticals, pipeline, today, filledWhen }: { verticals
             testId="cc-jobs-open"
           />
         )}
-        {v && <MiniTile to={to('C-CallCenter')} icon="callCenter" tone="t-cyan" label="Calls today" value={v.callCenter.callsToday} detail={[`${v.callCenter.connectPercent}% connected`, `${v.callCenter.missedToReturn} missed to call back`]} testId="cc-calls-today" />}
+        {v && <MiniTile to={to('C-CallCenter')} icon="callCenter" tone="t-cyan" label="Calls we made" value={v.callCenter.callsMade} detail={[`${v.callCenter.madePickedUp} picked up · ${v.callCenter.connectPercent}%`, `${v.callCenter.missedWaiting} missed calls waiting`]} testId="cc-calls-today" />}
         {v && (
           <MiniTile
             to={to('C-FieldOps')}

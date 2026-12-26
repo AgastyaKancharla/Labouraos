@@ -53,6 +53,8 @@ interface Summary {
   receivedInclGstPaise: number;
   matched: number;
   unmatchedCredits: number;
+  /** Rupees of the unmatched credits (27 Dec 2026); older APIs leave it out. */
+  unmatchedPaise?: number;
   amountMismatches: number;
   duplicatesToRefund: number;
 }
@@ -127,7 +129,8 @@ export default function PaymentsIn() {
       <StatGrid>
         <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} />
         <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} />
-        <StatTile label="Unmatched bank credits" value={s?.unmatchedCredits ?? '—'} tone="orange" loading={loading} />
+        {/* 27 Dec 2026: count and rupees, all days (the same figure Home and Finance's Money today show). */}
+        <StatTile label="Bank money not linked yet" value={s ? formatINR(s.unmatchedPaise ?? 0) : '—'} tone="orange" loading={loading} detail={s ? `${s.unmatchedCredits} bank credit${s.unmatchedCredits === 1 ? '' : 's'} not linked to a person or business` : undefined} />
         <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} />
         <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} />
       </StatGrid>

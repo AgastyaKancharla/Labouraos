@@ -25,6 +25,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       changePercent: 18,
       refundExposure: { owedNowPaise: 849900, owedNowCount: 2, atRiskPaise: 249500, totalPaise: 1099400 },
       payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, failedCount: 1 },
+      bankNotLinked: { count: 29, paise: 527100 },
     },
     'GET /matches/overview': {
       openVacancies: 10, sameWork: { none: 6, oneOrTwo: 3, threeOrMore: 1 }, withRelated: { none: 2, oneOrTwo: 3, threeOrMore: 5 },
@@ -34,7 +35,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
     },
     'GET /ceo/command-center/pipeline': {
       jobSeekers: { registered: 412, stuckBeforePaying: 92, paid: 320, paidPercent: 78, offered: 96, accepted: 52, declined: 44, acceptedPercent: 54, joined: 40, joinedPercent: 77, closeToRefund: near(23, 1147700) },
-      businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
+      businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, openNow: { vacancies: 20, people: 53 }, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
       windowDays: 15,
     },
     'GET /ceo/command-center/verticals': {
@@ -45,14 +46,14 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       placements: { working: 37, replacing: 4, paused: 1, cleared: 18 },
       payments: { receivedInclGstPaise: 53700000, failed: 2, processing: 3, settled: 360 },
       refunds: { waiting: 4, waitingPaise: 1987800, businessCount: 2, businessPaise: 1888000, jobSeekerCount: 2, jobSeekerPaise: 99800, oldestDays: 2 },
-      callCenter: { callsToday: 63, connectPercent: 38, missedToReturn: 5 },
+      callCenter: { callsMade: 63, madePickedUp: 24, connectPercent: 38, incomingPickedUp: 9, missedPeople: 7, missedRings: 11, missedWaiting: 5, missedWaitingRings: 8 },
       fieldOps: { visitsToday: 14, vacanciesThisWeek: 9, geofenceToday: 1, agentsInField: 3 },
       team: { accounts: 11, twoFactorOnAllManagement: true, invitesPending: 2, signedInNow: 7 },
     },
     'GET /ceo/command-center/insights': {
       revenueByWeek: [
-        { week: '2026-10-01', netPaise: 9200000 },
-        { week: '2026-11-05', netPaise: 12600000 },
+        { week: '2026-10-01', end: '2026-10-07', netPaise: 9200000 },
+        { week: '2026-11-05', end: '2026-11-11', netPaise: 12600000 },
       ],
       joinedByWeek: [
         { week: '2026-10-01', count: 6 },
@@ -339,8 +340,8 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     renderCC();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
     const box = await screen.findByTestId('ceo-home-eight');
-    await within(box).findByTestId('h8-calls');
-    await waitFor(() => expect(within(box).getByTestId('h8-calls')).toHaveTextContent('63'));
+    await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
     // The staff number is left out (shown as a dash) when its request failed or came in the wrong shape.
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('—');
     // 7 + refunds, payouts failed and close to a refund.
@@ -352,8 +353,8 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     mockApi(todayRoutes({ 'GET /hr/today': { rows: 'nope' } }));
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
-    await within(box).findByTestId('h8-calls');
-    await waitFor(() => expect(within(box).getByTestId('h8-calls')).toHaveTextContent('63'));
+    await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
     // The staff number is left out (shown as a dash) when its request failed or came in the wrong shape.
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('—');
     const panel = await openBell('Notifications, 11 waiting');
@@ -479,17 +480,124 @@ describe('CEO Home: the eight numbers (owner, 23 Dec 2026; the switch was remove
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
     expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
-    // Leads and Could not close open a detail box (buttons); the other six open their pages.
-    expect(box.querySelectorAll('a.stage')).toHaveLength(6);
+    // Leads and Could not close open a detail box (buttons); the other nine open their pages.
+    expect(box.querySelectorAll('a.stage')).toHaveLength(9);
     expect(box.querySelectorAll('button.stage')).toHaveLength(2);
     expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
-    expect(await within(box).findByTestId('h8-calls')).toHaveTextContent('63');
+    expect(await within(box).findByTestId('h8-calls-made')).toHaveTextContent('63');
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
-    expect(within(box).getByTestId('h8-calls')).toHaveAttribute('href', '/ceo/call-center');
+    expect(within(box).getByTestId('h8-calls-made')).toHaveAttribute('href', '/ceo/call-center');
     expect(within(box).getByTestId('h8-staff')).toHaveAttribute('href', '/ceo/attendance/live');
     expect(screen.queryByTestId('ceo-scoreboard')).toBeNull();
     expect(screen.queryByTestId('ceo-today')).toBeNull();
     // Nothing else on Home was removed.
     expect(await screen.findByTestId('cc-net')).toBeInTheDocument();
+  });
+});
+
+// Owner, 27 Dec 2026 (build 1, "wrong numbers"): every number on Home is one fact, in people, with its period named.
+describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
+  const board = { date: '2026-11-11', leads: 12, newLeads: 9, closed: 3, closedDefinition: 'job_seeker_paid_499', couldNotClose: 9, couldNotCloseReasons: [], couldNotCloseNoReason: 0, businessesOnboarded: 2, businessesStaffed: 1, revenueTodayPaise: 149700 };
+  const withStaff = (v: Record<string, unknown> = {}) => {
+    const base = ccRoutes()['GET /ceo/command-center/verticals'] as Record<string, unknown>;
+    return { ...base, staffStarted: { started: 3, expected: 5 }, ...v };
+  };
+
+  it('calls we made and calls to us are two tiles; the missed-call tile is people, all days; staff reads "3 of 5"', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
+    renderCC();
+    const box = await homeLoaded();
+    const made = await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(made).toHaveTextContent('63'));
+    expect(made).toHaveTextContent('24 picked up');
+    expect(made).toHaveTextContent('38% of the calls we made');
+    const toUs = within(box).getByTestId('h8-calls-to-us');
+    expect(toUs).toHaveTextContent('Calls to us');
+    expect(toUs).toHaveTextContent('9');
+    expect(toUs).toHaveTextContent('missed: 7 people, 11 rings');
+    const waiting = within(box).getByTestId('h8-missed-waiting');
+    expect(waiting).toHaveTextContent('Missed calls waiting');
+    expect(waiting).toHaveTextContent('5');
+    expect(waiting).toHaveTextContent('people not called back yet · all days');
+    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5');
+    // Home opens on the month, so the label is the period one; it says "Staff today" only when Today is chosen (next test).
+    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff who started their day');
+  });
+
+  it('Calls and Staff follow the chosen period: the request carries the dates, and the label says "Staff today" only on Today', async () => {
+    const api = mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
+    renderCC();
+    await homeLoaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(api.calls('GET /ceo/command-center/verticals').length).toBeGreaterThan(1));
+    const last = api.calls('GET /ceo/command-center/verticals').at(-1)!.query;
+    expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
+    expect(last.get('toDate')).toBeTruthy();
+    const box = await screen.findByTestId('ceo-home-eight');
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff today'));
+    expect(within(box).queryByText(/always show today/i)).toBeNull();
+  });
+
+  it('"Bank money not linked yet" shows the rupees and the count, and opens the Money page', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    const box = await homeLoaded();
+    const tile = await within(box).findByTestId('h8-bank-not-linked');
+    expect(tile).toHaveTextContent('Bank money not linked yet');
+    expect(tile).toHaveTextContent('₹5,271');
+    expect(tile).toHaveTextContent('29 bank credits');
+    expect(tile).toHaveAttribute('href', '/ceo/payments');
+  });
+
+  it('leaves the bank tile out when the server sends no figure (nothing is invented)', async () => {
+    const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
+    const { bankNotLinked: _gone, ...without } = money;
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/money': without }));
+    renderCC();
+    const box = await homeLoaded();
+    expect(within(box).queryByTestId('h8-bank-not-linked')).toBeNull();
+  });
+
+  it('Job openings: "26 vacancies · 60 people needed" with "open now" beside it', async () => {
+    const pipe = ccRoutes()['GET /ceo/command-center/pipeline'] as { businesses: Record<string, unknown> };
+    mockApi(
+      todayRoutes({
+        'GET /ceo/scoreboard': board,
+        'GET /ceo/command-center/pipeline': { ...pipe, businesses: { ...pipe.businesses, vacanciesAdded: 26, openingsAdded: 60, openNow: { vacancies: 20, people: 53 } } },
+      }),
+    );
+    renderCC();
+    expect(await screen.findByTestId('cc-openings-added')).toHaveTextContent('26 vacancies · 60 people needed');
+    expect(screen.getByTestId('cc-openings-open')).toHaveTextContent('open now 20 vacancies · 53 people needed');
+  });
+
+  it('Revenue by week bars are named with the real dates they cover, not a start day alone', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    await screen.findByTestId('cc-net');
+    expect(await screen.findByText('1–7 Oct')).toBeInTheDocument();
+    expect(screen.getByText('5–11 Nov')).toBeInTheDocument();
+  });
+
+  it('"Lines in use" is not on Home', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    await homeLoaded();
+    expect(screen.queryByText(/Lines in use/i)).toBeNull();
+  });
+
+  it('hides "waiting on ID check" and "at 2 of 3 hits" while their switches are off, and shows each when its switch is on', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: false, idCheck: false } }));
+    const first = renderCC();
+    await screen.findByRole('link', { name: /Job Seekers.*128.*active in pool/s });
+    expect(screen.getByText(/near 30-day refund deadline/)).toBeInTheDocument();
+    expect(screen.queryByText(/waiting on ID check/)).toBeNull();
+    expect(screen.queryByText(/at 2 of 3 hits/)).toBeNull();
+    first.unmount();
+
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: true, idCheck: true } }));
+    renderCC();
+    expect(await screen.findByText('14 waiting on ID check')).toBeInTheDocument();
+    expect(await screen.findByText('3 at 2 of 3 hits')).toBeInTheDocument();
   });
 });

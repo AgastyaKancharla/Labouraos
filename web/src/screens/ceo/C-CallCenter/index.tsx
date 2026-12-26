@@ -21,11 +21,15 @@ import { MissedCallsBoard } from '../../../callcenter/MissedCallsBoard';
 
 /** Call center — design C-CallCenter.dc.html. Calls are counted by the calling system, never typed. */
 interface AgentRow {
-  staff: { id: string; code: string; name: string; team: string | null };
+  /** `ended` is true for an agent whose login was switched off but who did work in the period. */
+  staff: { id: string; code: string; name: string; team: string | null; ended?: boolean };
   now: { status: string; since: string | null; overBreak: boolean; idleSeconds: number } | null;
-  calls: number;
-  answered: number;
+  /** Calls we made, and how many of them the person picked up. */
+  made: number;
+  madePickedUp: number;
   connectPercent: number;
+  /** Calls to us that this agent picked up. */
+  incomingPickedUp: number;
   talkSeconds: number;
   registered: number;
   interviews: number;
@@ -35,7 +39,20 @@ interface AgentRow {
   audits?: number;
 }
 interface CallCenter {
-  summary: { calls: number; connectPercent: number; missedToReturn: number; missedNotReturned?: number; missedNotReturnedToday?: number; missedReturned?: number; linesInUse: number; lineCapacity: number; averageTalkSeconds: number | null; agentsIdleNow: number };
+  summary: {
+    made: number;
+    madePickedUp: number;
+    connectPercent: number;
+    incomingPickedUp: number;
+    missedPeople: number;
+    missedRings: number;
+    missedNotReturned?: number;
+    missedNotReturnedRings?: number;
+    missedNotReturnedToday?: number;
+    missedReturned?: number;
+    averageTalkSeconds: number | null;
+    agentsIdleNow: number;
+  };
   rows: AgentRow[];
   missed: { id: string; at: string; phone: string; callerName: string | null; jobSeeker: { id: string; code: string; name: string } | null; status: string; assignedTo: { id: string; name: string } | null; assignedAt?: string | null; firstAttemptAt?: string | null; completedAt?: string | null }[];
   recordings: { id: string; code: string; at: string; purpose: string | null; direction: string | null; durationSec: number | null; agent: { id: string; name: string } | null; audits?: { score: number; criticalFail: boolean; byMe: boolean }[] }[];
@@ -64,17 +81,17 @@ export default function CallCenterScreen() {
   const cc = useQuery({ queryKey: ['ceo', 'call-center', range], queryFn: () => api.get<CallCenter>('/ceo/call-center', { query: range }), refetchInterval: 15_000 });
   const d = cc.data;
   const s = d?.summary;
-  const today = period.preset === 'today';
 
 
 
   const columns: Column<AgentRow>[] = [
     { key: 'av', header: '', cell: (r) => <span className="avatar av-royal" style={{ width: 28, height: 28, fontSize: 10.5 }}>{initials(r.staff.name)}</span> },
-    { key: 'agent', header: 'Agent', cell: (r) => r.staff.name, filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
+    { key: 'agent', header: 'Agent', cell: (r) => (r.staff.ended ? `${r.staff.name} (login switched off)` : r.staff.name), filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
     { key: 'now', header: 'Now', cell: (r) => (r.now ? <StatusPill tone={r.now.overBreak ? 'danger' : liveLabel(r.now.status).tone}>{rightNow({ ...r.now, staff: { ...r.staff, role: 'call_agent' }, loginAt: null, lateMinutes: 0, productionSeconds: 0, breakSeconds: 0, breakOverSeconds: 0, idle: r.now.status === 'idle' }, now)}</StatusPill> : '—'), filter: 'select', filterValue: (r) => liveLabel(r.now?.status).label, csv: (r) => r.now?.status },
-    { key: 'calls', header: 'Calls', cell: (r) => r.calls, sortValue: (r) => r.calls, csv: (r) => r.calls, align: 'right' },
-    { key: 'answered', header: 'Answered', cell: (r) => r.answered, sortValue: (r) => r.answered, csv: (r) => r.answered, align: 'right' },
-    { key: 'connect', header: 'Connect', cell: (r) => `${r.connectPercent}%`, sortValue: (r) => r.connectPercent, csv: (r) => r.connectPercent, align: 'right' },
+    { key: 'made', header: 'Calls we made', cell: (r) => r.made, sortValue: (r) => r.made, csv: (r) => r.made, align: 'right' },
+    { key: 'madePickedUp', header: 'Picked up', cell: (r) => r.madePickedUp, sortValue: (r) => r.madePickedUp, csv: (r) => r.madePickedUp, align: 'right' },
+    { key: 'connect', header: 'Picked up %', cell: (r) => `${r.connectPercent}%`, sortValue: (r) => r.connectPercent, csv: (r) => r.connectPercent, align: 'right' },
+    { key: 'incoming', header: 'Calls to us picked up', cell: (r) => r.incomingPickedUp, sortValue: (r) => r.incomingPickedUp, csv: (r) => r.incomingPickedUp, align: 'right' },
     { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => hm(r.talkSeconds), hideOnPhone: true },
     { key: 'reg', header: 'Registered', cell: (r) => r.registered, sortValue: (r) => r.registered, csv: (r) => r.registered, align: 'right' },
     { key: 'int', header: 'Interviews', cell: (r) => r.interviews, sortValue: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
@@ -93,12 +110,14 @@ export default function CallCenterScreen() {
   return (
     <div className="lb-page">
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Call center" subtitle="How calls are going, who is on calls, missed calls and recordings to score." period={period} onPeriodChange={setPeriod} />
+      {/* 27 Dec 2026 (owner): calls we made and calls to us are never added together; the connect rate is for the calls we made only. */}
       <StatGrid>
-        <StatTile label={today ? 'Calls today' : 'Calls'} value={s?.calls ?? '—'} tone="navy" loading={cc.isPending} />
-        <StatTile label="Connect rate" value={s ? `${s.connectPercent}%` : '—'} tone="cyan" loading={cc.isPending} />
-        <StatTile label="Not called back, all days" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} />
-        <StatTile label="Not called back, today" value={s?.missedNotReturnedToday ?? '—'} tone="gold" loading={cc.isPending} />
-        <StatTile label="Lines in use" value={s ? `${s.linesInUse} / ${s.lineCapacity}` : '—'} tone="navy" loading={cc.isPending} />
+        <StatTile label="Calls we made" value={s?.made ?? '—'} tone="navy" loading={cc.isPending} detail="A call agent rang a person" />
+        <StatTile label="Calls we made: picked up" value={s?.madePickedUp ?? '—'} tone="good" loading={cc.isPending} detail={s ? `${s.connectPercent}% of the calls we made` : undefined} />
+        <StatTile label="Calls to us: picked up" value={s?.incomingPickedUp ?? '—'} tone="cyan" loading={cc.isPending} detail="A person rang us and an agent answered" />
+        <StatTile label="Calls to us: missed, people" value={s?.missedPeople ?? '—'} tone="orange" loading={cc.isPending} detail={s ? `${s.missedRings} rings in these days` : undefined} />
+        <StatTile label="Missed calls waiting, all days" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} detail={s?.missedNotReturnedRings !== undefined ? `people not called back yet · ${s.missedNotReturnedRings} rings` : 'people not called back yet'} />
+        <StatTile label="Missed calls waiting, rang today" value={s?.missedNotReturnedToday ?? '—'} tone="gold" loading={cc.isPending} detail="people, only those who rang today" />
         <StatTile label="Average talk time" value={s ? ms(s.averageTalkSeconds) : '—'} tone="good" loading={cc.isPending} />
         <StatTile label="Agent idle now" value={s?.agentsIdleNow ?? '—'} tone="red" loading={cc.isPending} to={to('C-Att-Live')} />
       </StatGrid>

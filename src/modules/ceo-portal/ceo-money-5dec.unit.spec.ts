@@ -45,7 +45,10 @@ describe('CEO money, 5 Dec 2026 live check', () => {
   });
 
   it('NB-16: a refund raised or approved but not paid yet is owed now on the Command Center', async () => {
-    const prisma = { payment: { findMany: jest.fn().mockResolvedValue([{ amount: 49900, status: 'approved' }, { amount: 100000, status: 'pending' }]) } };
+    const prisma = {
+      payment: { findMany: jest.fn().mockResolvedValue([{ amount: 49900, status: 'approved' }, { amount: 100000, status: 'pending' }]) },
+      bankCredit: { count: jest.fn().mockResolvedValue(0), aggregate: jest.fn().mockResolvedValue({ _sum: { amountPaise: null } }) },
+    };
     const money = { totals: jest.fn().mockResolvedValue({ netPaise: 0 }), payouts: jest.fn().mockResolvedValue({}) };
     const refunds = { getRefundsDue: jest.fn().mockResolvedValue([{ amount: 49900 }]) };
     const atRisk = { getMoneyAtRisk: jest.fn().mockResolvedValue({ totalAtRiskPaise: 0 }) };

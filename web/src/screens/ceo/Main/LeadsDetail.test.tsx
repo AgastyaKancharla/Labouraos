@@ -43,7 +43,7 @@ const board = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const q = <T,>(data: T) => ({ data, isPending: false, isError: false });
-const verticals = q({ callCenter: { callsToday: 4, connectPercent: 50, missedToReturn: 1 } } as never);
+const verticals = q({ callCenter: { callsMade: 4, madePickedUp: 2, connectPercent: 50, incomingPickedUp: 1, missedPeople: 3, missedRings: 5, missedWaiting: 1, missedWaitingRings: 2 } } as never);
 const today = { hr: q({ attendance: { signedIn: 3, onLeave: 0, notIn: 1 } } as never) };
 
 function renderEight(period = periodFor('month', NOW), over: Record<string, unknown> = {}) {
@@ -60,7 +60,7 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     expect(await within(leads).findByText('12')).toBeInTheDocument();
     expect(leads).toHaveTextContent('5 touched · 7 not touched');
     expect(screen.getByTestId('h8-not-closed')).toHaveTextContent('Did not pay · 6 not touched');
-    expect(screen.getByText('This month in eight numbers · 1–23 Dec')).toBeInTheDocument();
+    expect(screen.getByText('This month at a glance · 1–23 Dec')).toBeInTheDocument();
     const call = api.calls('GET /ceo/scoreboard')[0];
     expect(call.query.get('from')).toBe('2026-12-01');
     expect(call.query.get('to')).toBe('2026-12-23');
@@ -68,17 +68,17 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
 
   it('today keeps its old title', async () => {
     renderEight(periodFor('today', NOW));
-    expect(await screen.findByText('Today in eight numbers')).toBeInTheDocument();
+    expect(await screen.findByText('Today at a glance')).toBeInTheDocument();
   });
 
   it('week title names the days', async () => {
     renderEight(periodFor('week', NOW));
-    expect(await screen.findByText('This week in eight numbers · 17–23 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('This week at a glance · 17–23 Dec')).toBeInTheDocument();
   });
 
   it('a custom range is named by its days', async () => {
     renderEight(customPeriod('2026-12-05', '2026-12-09'));
-    expect(await screen.findByText('Eight numbers · 5–9 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('At a glance · 5–9 Dec')).toBeInTheDocument();
   });
 
   it('tapping Leads opens the box: bar, needs us now, age, how they came, job seeker or business, trade; each split adds up', async () => {
@@ -102,9 +102,9 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     expect(count('ld-trade', 'data-trade')).toEqual([2, 1, 9]);
     expect(within(box).getByTestId('ld-trade')).toHaveTextContent('Cook');
     expect(within(box).getByTestId('ld-open-list')).toHaveAttribute('href', '/ceo/leads-today');
-    // The other six cards are still links; Calls and Staff say they show today.
-    expect(document.querySelectorAll('a.stage')).toHaveLength(6);
-    expect(screen.getByText('Calls and Staff always show today.')).toBeInTheDocument();
+    // The other cards are still links; Calls and Staff now follow the days chosen, so the old "always show today" note is gone.
+    expect(document.querySelectorAll('a.stage')).toHaveLength(8);
+    expect(screen.queryByText('Calls and Staff always show today.')).toBeNull();
     // Tapping again, or Close, shuts it.
     await userEvent.click(within(box).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
