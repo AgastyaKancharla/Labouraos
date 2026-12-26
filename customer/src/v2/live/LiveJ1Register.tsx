@@ -865,7 +865,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                   {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
                 </Card>
               ) : null}
-              <Txt v="small" muted>You can take a permission back later. Call us, and it stops from then.</Txt>
+              <Txt v="small" muted>You can take a permission back later: Me, then Privacy, then My permissions.</Txt>
               <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
               <Txt v="lbl">{"Laboura's rules"}</Txt>
               <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" />

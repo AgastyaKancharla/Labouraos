@@ -1,5 +1,6 @@
 import { deviceInfo, installationId } from '@/auth/installation';
 import { usableAreas } from '@/lib/areaFromLocation';
+import type { MyPermission } from './types';
 import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
@@ -856,6 +857,19 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     signedCopies: async (profileId) => {
       const r = await api.get<{ documents?: { kind: string; title: string; signedAt: string | null; copyUrl?: string | null }[] }>(`${profilePath(profileId)}/documents`);
       return (r.documents ?? []).map((d) => ({ kind: d.kind, title: d.title, signedAt: d.signedAt, copyUrl: d.copyUrl ?? null }));
+    },
+
+    myPermissions: async (profileId) => {
+      try {
+        return (await api.get<{ permissions: MyPermission[] }>(`${profilePath(profileId)}/permissions`)).permissions;
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return null;
+        throw err;
+      }
+    },
+    setPermission: async (profileId, purpose, given, otp) => {
+      await verifyStepUp('permissions', otp.requestId, otp.code);
+      return (await api.post<{ permissions: MyPermission[] }>(`${profilePath(profileId)}/permissions/${enc(purpose)}`, { given })).permissions;
     },
 
     home: async (profileId) => toHome(await api.get<unknown>(`${profilePath(profileId)}/home`)),

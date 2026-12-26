@@ -12,6 +12,7 @@ import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, Card, Col, Header, Li, List, Note, Screen, Sec, Txt, ic } from '../ui';
 import { CompanyCard } from './accountParts';
+import { MyPermissions } from './MyPermissions';
 
 /**
  * Privacy, in the connected build: opens without signing in, and again from Me or Account. It says only what this
@@ -80,6 +81,7 @@ export default function LiveX4Privacy() {
       </Card>
 
       {profile ? <SignedDocuments profileId={profile.id} /> : null}
+      {profile?.kind === 'job_seeker' ? <MyPermissions profileId={profile.id} /> : null}
 
       <Card variant="soft">
         <Txt v="h2">In short</Txt>
@@ -108,6 +110,7 @@ export default function LiveX4Privacy() {
       </Card>
 
       <CompanyCard testID="x4-company" title="Who we are" />
+      <Txt v="tiny" muted>Area names: © OpenStreetMap contributors (openstreetmap.org/copyright).</Txt>
       {signedIn ? (
         <Btn label="Talk to Laboura" variant="line" onPress={() => nav.go('X2Help')} testID="x4-help" />
       ) : phone ? (

@@ -24,7 +24,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
+  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, MyPermission, SignedCopy, TimeChangeRequestResult,
 } from './types';
 import type { InterestApi } from './interest';
 import type { MeetingsApi } from './meetings';
@@ -108,6 +108,10 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   payoutLink(profileId: string): Promise<SheetLink>;
   /** 3 Dec 2026 (item 12): my signed terms or agreement, each with a printable copy link. */
   signedCopies(profileId: string): Promise<SignedCopy[]>;
+  /** The job seeker's six permissions; null from a server that does not have the page yet. */
+  myPermissions(profileId: string): Promise<MyPermission[] | null>;
+  /** Take one back or give it again; the PIN is the proof. Answers the list as it is afterwards. */
+  setPermission(profileId: string, purpose: string, given: boolean, otp: OtpProof): Promise<MyPermission[]>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
   /** 4 Dec 2026: "Ask to change the time" on my own upcoming interview — a request to my agent (text optional, 300 characters). */

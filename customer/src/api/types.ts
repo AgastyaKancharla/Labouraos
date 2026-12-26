@@ -179,7 +179,7 @@ export interface PinStart {
 }
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'permissions';
 
 /** A profile that a number, just proven by a code, opens once its PIN is made (contract 3.1c). */
 export interface FoundProfile {
@@ -578,6 +578,18 @@ export interface PayoutLine {
 }
 
 /** Item 12 (3 Dec 2026): a document the person signed, with a signed link (7 days) to a printable copy. */
+/** One of a job seeker's six permissions, as it stands now (GET /me/profiles/:id/permissions). */
+export interface MyPermission {
+  purpose: string;
+  title: string;
+  description: string;
+  /** What taking it back means. */
+  withdrawal: string;
+  required: boolean;
+  given: boolean;
+  givenAt: string | null;
+}
+
 export interface SignedCopy {
   kind: 'job_seeker_terms' | 'referral_terms' | 'business_agreement' | string;
   title: string;
