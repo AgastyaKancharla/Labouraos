@@ -187,6 +187,18 @@ export class JobSeekerController {
     );
   }
 
+  /** Owner, 26 Dec 2026: the manual "Add hit" button. A reason and a note are required; no three-attempt proof. */
+  @Post(':id/manual-hit')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  @RequirePermission('job_seeker', 'write')
+  async recordManualHit(
+    @Param('id') id: string,
+    @Body() body: { reason?: string; note?: string },
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.jobSeekerService.recordManualHit(id, String(body?.reason ?? ''), body?.note, req.user.sub, req.user.role);
+  }
+
   @Get(':id/hits')
   @RequireRoles('call_agent', 'manager', 'ceo', 'field_agent', 'team_lead', 'finance')
   @RequirePermission('job_seeker', 'read')
