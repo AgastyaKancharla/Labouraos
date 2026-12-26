@@ -394,3 +394,4 @@ Real jobs nearby.
   ticked 2. Profile sharing: I consent to Laboura sharing my work experience an
   ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
   ticked 4. ID check (Aadhaar or another ID): I consent to Laboura checking my 
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
