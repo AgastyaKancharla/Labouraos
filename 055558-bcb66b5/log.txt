@@ -973,3 +973,45 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^b3-person- "Ravi, 30, Cook · 3 years of work, Kannada, Speaks "
+  -- b4-who
+     [|Back
+      |For your vacancy
+      |Laboura
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work · Less than 1 km away
+      b4-no-number|The full name shows when an interview is fixed. Phone numbers are not shown.
+     [b4-interested|I'm interested
+      |I'm interested
+      |Interested is free. You can take it back until they also say yes.
+  tap b4-interested "I'm interested I'm interested"
+  -- b4-who
+     [|Back
+      |For your vacancy
+      |Laboura
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work · Less than 1 km away
+      |You are interested
+      b4-no-number|The full name shows when an interview is fixed. Phone numbers are not shown.
+     [b4-take-back|Take back my interest
+      |Take back my interest
+OK business interested
+
+### seeker interested
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In Kannada
+      |How Laboura works · 30 sec
+      |In Kannada
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
