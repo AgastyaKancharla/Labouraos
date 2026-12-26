@@ -648,3 +648,112 @@ Real jobs nearby.
       |Gandhinagar (Majestic) · 560009
      [b1-next|Continue
       |Continue
+  keyboard top 1517, box b1-area-search at [93, 885, 987, 945]
+  type b1-area-search "Jayanagar"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area
+     [b1-area-search|Jayanagar
+     [|Jayanagar · 560041
+      |Jayanagar · 560041
+     [|Vijayanagar · 560040
+      |Vijayanagar · 560040
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+     [b1-next|Continue
+      |Continue
+  tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  keyboard top 1517, box b1-street at [117, 1027, 963, 1083]
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-locate|Use my location
+      |Use my location
+      |Area:
+     [|Jayanagar
+      |Jayanagar
+      b1-area-change|Change
+      |PIN code
+     [b1-area-pincode|560041
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [|Housekeeping
+      |Housekeeping
+     [|Cook
+      |Cook
+     [|Kitchen helper
+      |Kitchen helper
+     [|Waiter
+      |Waiter
+     [|Driver
+      |Driver
+     [|Delivery rider
+      |Delivery rider
+     [|Security guard
+      |Security guard
+     [|Electrician
+      |Electrician
+     [|Plumber
+      |Plumber
+     [|Carpenter
+      |Carpenter
+     [|Painter
+      |Painter
+     [|AC technician
+      |AC technician
+     [|Helper / loader
+      |Helper / loader
+     [|Warehouse packer
+      |Warehouse packer
+     [|Retail staff
+      |Retail staff
+     [|Caretaker / nanny
+      |Caretaker / nanny
+     [|Barista
+      |Barista
+     [|Bakery / pastry chef
+      |Bakery / pastry chef
+     [|Head chef
+      |Head chef
+     [|Restaurant captain
+      |Restaurant captain
+     [|Housekeeping supervisor
+      |Housekeeping supervisor
+     [|Office boy / peon
+      |Office boy / peon
+     [b1-next|Continue
+      |Continue
+  keyboard top 1517, box b1-trade-search at [93, 859, 987, 919]
