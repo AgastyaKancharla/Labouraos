@@ -2431,3 +2431,42 @@ Real jobs nearby.
      [|Me
       |Me
   tap Me "Me Me"
+  tap j8-payments "My payments, What you paid, and your receipts My p"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |Paid
+     [q1-paid-d4e34388-e651-4aa9-aa44-972f5f8da45a|Interview fee, 26 Dec 2026 · UPI · ref. ending 3449 · Tap for the receipt, ₹499
+      |Interview fee
+      |26 Dec 2026 · UPI · ref. ending 3449 · Tap for the receipt
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-fee|When do I pay?
+      |When do I pay?
+  tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  -- payout-form
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
