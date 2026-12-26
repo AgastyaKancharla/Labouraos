@@ -386,3 +386,11 @@ Real jobs nearby.
   * q6-vacancy-body-content / Now "Now Now": NOTHING CHANGED
   * q6-vacancy-body-content / In 1 week "In 1 week In 1 week": changed the page
   * q6-vacancy-body-content / In 1 month "In 1 month In 1 month": changed the page
+  * q6-vacancy-body-content / New is fine "New is fine New is fine": changed the page
+  * q6-vacancy-body-content / 1 year "1 year 1 year": changed the page
+  * q6-vacancy-body-content / 2 years "2 years 2 years": changed the page
+  * q6-vacancy-body-content / 3 years "3 years 3 years": changed the page
+  * q6-vacancy-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b5-hiring-body-content / People "People People": went to b3-people-live-body-content
+  * b3-people-live-body-content / b3-soon-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+  * b3-people-live-body-content / Home "Home Home": went to b2-home-body-content
