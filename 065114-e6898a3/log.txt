@@ -758,3 +758,131 @@ Real jobs nearby.
       |Not sure yet · skip
      [b1-next|Continue
       |Continue
+  keyboard top 1517, box b1-trade-search at [167, 880, 988, 940]
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+      |You need:
+      |Cook · 1
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|Pay from (₹ a month)
+     [b1-staff-max-0|Pay up to (₹ a month)
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [b1-next|Continue
+      |Continue
+  keyboard top 1633, box b1-staff-min-0 at [138, 1053, 488, 1113]
+  type b1-staff-min-0 "15000"
+  keyboard top 1633, box b1-staff-max-0 at [594, 1053, 944, 1113]
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
+  -- b1-staff-0
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|15000
+     [b1-staff-max-0|18000
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+      |When should they start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |Experience needed
+     [|New is fine
+      |New is fine
+     [|1 year
+      |1 year
+     [|2 years
+      |2 years
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 of 5
+      |Before we send
+      |Please tick · the first 2 are needed
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. Th
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  ticked Use my business details (name, kind, place, my name and mobile number)
+  ticked Show my kind of business and area to job seekers. They see the name an
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  tap b1-send "Send my details Send my details"
+  -- b1-register-body-content
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |Your Business ID is ready
+      |Your details are with Laboura. You can use the app now.
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |Add shop photo
+      |Needs: Cook
+      |Owner: Meena Rao
+      |ID BZ-00004
+      |12 Test Street
+      |One step is left: open your vacancy with your PIN. Then you see the people who suit it. Looking and tapping In
+     [b1-open-vacancy|Open my vacancy now
+      |Open my vacancy now
+     [b1-home|Go to Home
+      |Go to Home
+  tap b1-home "Go to Home Go to Home"
