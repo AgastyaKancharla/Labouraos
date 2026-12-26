@@ -3260,3 +3260,14 @@ OK log in b2-home
   * x1-alerts-live-body-content / x1-item-5138d724-8b05-4366-954d-84bfa6ca2969 "Joining date confirmed. The joining is confirmed for Sat 26 ": went to b6-staff-body-content
   * b6-staff-body-content / Home "Home Home": went to b2-home-body
   * b2-home-body / b2-card "Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIE": went to j2f-edit-body-content
+  * b2-home-body / b2-people "See people See people": went to b3-people-live-body-content
+  * b3-people-live-body-content / b3-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / Housekeeping "Housekeeping Housekeeping": changed the page
+  * b8-setup-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * b8-setup-body-content / More people "More people": changed the page
+  * b8-setup-body-content / Each month "Each month Each month": NOTHING CHANGED
+  * b8-setup-body-content / Each day "Each day Each day": changed the page
+  * b8-setup-body-content / b8-save "Save this vacancy Save this vacancy": changed the page
+  * b3-people-live-body-content / b3-hiring "Go to Hiring Go to Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / Home "Home Home": went to b2-home-body
+  * b2-home-body / Home "Home Home": NOTHING CHANGED
