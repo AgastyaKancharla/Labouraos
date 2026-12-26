@@ -2325,3 +2325,79 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |Your interview is fixed
+      |Sun 27 Dec, 11:30 AM · Ravi Kumar
+     [b2-match-fixed-go|See the details
+      |See the details
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Interview fixed
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Sun 27 Dec
+      |Sun
+      |27
+      |Dec
+      |11:30 AM
+      |Starts in 24 hours
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK both see
+
+### refund place
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
