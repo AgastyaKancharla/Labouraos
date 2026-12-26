@@ -23,12 +23,12 @@ on:
         required: true
         default: main
       setup:
-        description: "test = pretend setup (codes on screen). live = real people. Live also needs the sentence below."
+        description: "Leave it as live: this server serves real people. (test only works on a server that has never been live.)"
         type: choice
         options:
-          - test
           - live
-        default: test
+          - test
+        default: live
       live_confirmation:
         description: "Only for setup = live: type GO LIVE (capital letters) to confirm. Otherwise leave empty."
         required: false
@@ -46,8 +46,33 @@ permissions:
   contents: read
 
 jobs:
+  # Before anyone is asked to approve: a run that cannot work stops here, within seconds (26 Dec 2026: a run
+  # started as "test" was approved, built for five minutes and was then refused by the live server's lock).
+  check:
+    name: Check what was typed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IN_SETUP: ${{ inputs.setup }}
+      IN_LIVE_CONFIRMATION: ${{ inputs.live_confirmation }}
+      IN_ROLLBACK_TO: ${{ inputs.rollback_to }}
+      SERVER_IS_LIVE: ${{ vars.LIGHTSAIL_IS_LIVE || 'yes' }}
+    steps:
+      - name: Stop a run that cannot work
+        run: |
+          if [ -z "$IN_ROLLBACK_TO" ] && [ "$IN_SETUP" = test ] && [ "$SERVER_IS_LIVE" = yes ]; then
+            echo "::error::This server is live, so setup = test cannot run on it. Nothing was changed. Press Run workflow again with setup = live and GO LIVE."
+            exit 1
+          fi
+          if [ -z "$IN_ROLLBACK_TO" ] && [ "$IN_SETUP" = live ] && [ "$IN_LIVE_CONFIRMATION" != "GO LIVE" ]; then
+            echo "::error::setup = live needs the words GO LIVE in the box 'live_confirmation'. Nothing was changed."
+            exit 1
+          fi
+          echo "Fine to go on. The next step waits for the owner's Approve."
+
   deploy:
     name: Deploy to Lightsail
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment: productionnew

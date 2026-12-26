@@ -252,7 +252,7 @@ Then:
 | `LIGHTSAIL_SECRETS_ENV may not set ...` / `already fixes` | A line in the secret repeats something fixed in the settings file. Delete that line. |
 | `the database changes failed. The running build was not touched.` | Usually a wrong password or a paused Supabase project. Check Supabase shows the project as active, then re-copy the addresses. |
 | `the first live deploy needs an empty database` | Tonight's test records are still there. Do section 8. |
-| `This server has run the LIVE setup ... The test setup may never run here again.` | This is the lock working. Use the Render test server for tests. |
+| `This server has run the LIVE setup ... The test setup may never run here again.` | This is the lock working: nothing was changed. Run the workflow again with **setup** = **live** and `GO LIVE`. Use the Render test server for tests. |
 | `the new build did not become healthy` | The previous build was started again. Send Claude the `[web]` / `[worker]` lines printed below it (they say what the software refused). |
 | Warning `... did not answer over HTTPS yet` | The app is probably fine. DNS (step 3) or port 443 (step 2) is not ready yet. |
 
