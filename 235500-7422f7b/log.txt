@@ -3273,3 +3273,90 @@ Real jobs nearby.
      [|Bellandur · 560103
      [b1-next|Continue
       |Continue
+  type b1-area-search "Jayanagar"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-area-search|Jayanagar
+     [|Jayanagar · 560041
+      |Jayanagar · 560041
+     [|Vijayanagar · 560040
+      |Vijayanagar · 560040
+      |PIN code
+     [b1-area-pincode|PIN code
+      |Door or shop number (optional)
+     [b1-door|Door or shop number (optional)
+     [b1-next|Continue
+      |Continue
+  tap ^Jayanagar "Jayanagar · 560041 Jayanagar · 560041"
+  type b1-street "12 Test Street"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |3 of 5
+      |Where is it?
+     [b1-door|Door or shop number (optional)
+      |Street
+     [b1-street|12 Test Street
+      |Landmark (optional)
+     [b1-landmark|Landmark (optional)
+      |We save the address so the people you choose can reach you. Job seekers see only the area until an interview i
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [|Housekeeping
+      |Housekeeping
+     [|Cook
+      |Cook
+     [|Kitchen helper
+      |Kitchen helper
+     [|Waiter
+      |Waiter
+     [|Driver
+      |Driver
+     [|Delivery rider
+      |Delivery rider
+     [|Security guard
+      |Security guard
+     [|Electrician
+      |Electrician
+     [|Plumber
+      |Plumber
+     [|Carpenter
+      |Carpenter
+     [b1-next|Continue
+      |Continue
+  type b1-trade-search "Cook"
+  tap Cook "Cook Cook"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+      |Pick the work, then fill its details. You open the vacancy right after signing up.
+      |Which staff do you need?
+     [b1-trade-search|Type the work: cook, driver…
+     [b1-more-work|Add another work
+      |Add another work
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+     [|More: Cook
+     [b1-next|Continue
+      |Continue
