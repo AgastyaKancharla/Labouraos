@@ -518,3 +518,11 @@ OK partner sign-up
   * r6-me-body-content / r6-me-payouts "Payouts, Money Laboura sent you Payouts Money Laboura sent y": went to r4-payouts-body-content
   * r6-me-body-content / r6-me-alerts "Alerts Alerts": went to x1-alerts-live-body-content
   * r6-me-body-content / r6-me-help "Help and talk to Laboura, Mon–Sat, 9 AM–7 PM Help and talk t": went to x2-help-live-body-content
+  * r6-me-body-content / r6-me-language "Language, English Language English": went to com.laboura.app
+  * com.laboura.app / English "English English": went to r6-me-body-content
+  * r6-me-body-content / r6-me-privacy "Privacy and my data Privacy and my data": went to x4-privacy-live-body-content
+  * x4-privacy-live-body-content / x4-privacy-open "Privacy policy, On Laboura's website. It opens in your brows": opened com.android.chrome
+  * x4-privacy-live-body-content / x4-signed-referral_terms "Referral partner terms, You agreed on Sat 26 Dec Referral pa": changed the page
+  * x4-privacy-live-body-content / x4-alerts "Choose your alerts, Offers and news are optional Choose your": went to x1-alerts-live-body-content
+  * x4-privacy-live-body-content / x4-details "Correct my details, Change what is wrong or old Correct my d": went to j2f-edit-body-content
+  * x4-privacy-live-body-content / x4-copy "Ask for a copy of my data, Ask our team from Help Ask for a ": went to x2-help-live-body-content
