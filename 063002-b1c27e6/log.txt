@@ -1468,3 +1468,16 @@ Real jobs nearby.
      [|Account
       |Account
   * b2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-report-1 "Fake job or fake person Fake job or fake person": went to com.laboura.app
+  * com.laboura.app / Close "Close": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-report-2 "Payment or refund problem Payment or refund problem": went to com.laboura.app
+  * com.laboura.app / Registration "Registration Registration": changed the page
+  * com.laboura.app / My business "My business My business": changed the page
+  * com.laboura.app / Interview "Interview Interview": changed the page
+  * com.laboura.app / Payment "Payment Payment": changed the page
+  * com.laboura.app / Change my details "Change my details Change my details": changed the page
+  * com.laboura.app / Something else "Something else Something else": changed the page
+  * com.laboura.app / As soon as possible "As soon as possible As soon as possible": NOTHING CHANGED
+  * com.laboura.app / At a time I choose "At a time I choose At a time I choose": changed the page
+  * com.laboura.app / Morning · 9 AM to 12 PM "Morning · 9 AM to 12 PM Morning · 9 AM to 12 PM": changed the page
+  * com.laboura.app / Afternoon · 12 PM to 4 PM "Afternoon · 12 PM to 4 PM Afternoon · 12 PM to 4 PM": changed the page
