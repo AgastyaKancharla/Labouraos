@@ -7,3 +7,20 @@ Database seeded successfully.
 OFFICE READY
 {"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
 {"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+app from run 51905829474
+-rw-r--r-- 1 runner runner 47891020 Dec 26 05:57 app-1d11c56a36fc05afb92f9311604ea61d4e9be5d4.apk
+-rw-r--r-- 1 runner runner 47886924 Dec 26 05:14 app-285f87fc13fe12f869fcbb5bf5ea1c6c425be63d.apk
+-rw-r--r-- 1 runner runner 47891020 Dec 26 05:49 app-6f7be60fac43865b90ad7b1dd8a4914defbfb482.apk
+Performing Streamed Install
+adb: failed to install app-1d11c56a36fc05afb92f9311604ea61d4e9be5d4.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
+
+Success
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### seeker signs up
