@@ -1221,3 +1221,89 @@ Real jobs nearby.
      [|Account
       |Account
   tap b2-match-go "See the next step See the next step"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+     [match-OA9wB1k5eBC5yiW3g4OPkNZ2-open|Fix an interview
+      |Fix an interview
+      |1
+      |0
+      |0
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Before your first payment, we make sure that your shop is real.
+      |Why this photo? It shows Laboura that your shop is real.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  keyboard top 682, box shop-search at [105, 456, 615, 502]
+  type shop-search "Green Leaf"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Type the name of your shop
+     [shop-search|Green Leaf
+     [shop-place-0|Green Leaf Cafe, Jayanagar, Bengaluru
+      |Green Leaf Cafe
+      |Jayanagar, Bengaluru
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |2
+      |Take a photo of the front of your shop
+      |Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see tha
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+     [shop-photo-allow|Allow camera
+      |Allow camera
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
