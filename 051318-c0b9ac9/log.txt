@@ -679,3 +679,14 @@ Real jobs nearby.
   * com.laboura.app / Registration "Registration Registration": changed the page
   * com.laboura.app / Interview "Interview Interview": changed the page
   * com.laboura.app / Payment "Payment Payment": changed the page
+  * com.laboura.app / Refund "Refund Refund": changed the page
+  * com.laboura.app / Change my details "Change my details Change my details": changed the page
+  * com.laboura.app / Something else "Something else Something else": changed the page
+  * com.laboura.app / As soon as possible "As soon as possible As soon as possible": NOTHING CHANGED
+  * com.laboura.app / At a time I choose "At a time I choose At a time I choose": changed the page
+  * com.laboura.app / Morning · 9 AM to 12 PM "Morning · 9 AM to 12 PM Morning · 9 AM to 12 PM": changed the page
+  * com.laboura.app / Afternoon · 12 PM to 4 PM "Afternoon · 12 PM to 4 PM Afternoon · 12 PM to 4 PM": changed the page
+  * com.laboura.app / Evening · 4 PM to 9 PM "Evening · 4 PM to 9 PM Evening · 4 PM to 9 PM": changed the page
+  * com.laboura.app / x2-request-callback "Request call back Request call back": went to x2-help-live-body-content
+  * j2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / Job updates "Job updates": changed the page
