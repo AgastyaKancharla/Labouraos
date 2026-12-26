@@ -3020,3 +3020,13 @@ OK log in b2-home
   * b8-setup / b8-save "Save this vacancy Save this vacancy": NOTHING CHANGED
   * b3-people-live-body-content / b3-hiring "Go to Hiring Go to Hiring": went to b5-hiring
   * b5-hiring / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / b8-shift-save "Save this shift Save this shift": changed the page
+  * b8-setup-body-content / Now "Now Now": changed the page
+  * b8-setup-body-content / In 1 week "In 1 week In 1 week": changed the page
+  * b8-setup-body-content / In 1 month "In 1 month In 1 month": changed the page
+  * b8-setup-body-content / New is fine "New is fine New is fine": changed the page
+  * b8-setup-body-content / 1 year "1 year 1 year": changed the page
+  * b8-setup-body-content / 2 years "2 years 2 years": changed the page
+  * b8-setup-body-content / 3 years "3 years 3 years": changed the page
+  * b8-setup-body-content / 5 years or more "5 years or more 5 years or more": changed the page
+  * b5-hiring / Home "Home Home": went to b2-home-body-content
