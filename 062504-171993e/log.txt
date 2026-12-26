@@ -730,3 +730,7 @@ Real jobs nearby.
 OK every button, job seeker
 
 ### business signs up
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+stopped: newer steps
+exit 143
