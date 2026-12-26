@@ -1247,3 +1247,131 @@ Real jobs nearby.
   type s2-phone "9000000051"
   tap s2-next "Continue Continue"
   tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Add the shop photo
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |What is happening now
+      |1 person suits your Cook vacancy
+      |R
+     [b2-people|See people
+      |See people
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-pw-DqMOjuJok2m2eJvtG3OHa|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away, Day shift, Suits this vacancy, S
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away
+      |Day shift
+      |Suits this vacancy
+      |See this person
+      |Looking and tapping Interested is free. You see the first name now, and the full name when an interview is fix
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-pw-DqMOjuJok2m2eJvtG3OHa|Ravi, 30, Cook · 3 years of work, Speaks Kannada, Hindi, Less than 1 km away, Day shift, Suits this vacancy, S
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Speaks Kannada, Hindi
+      |Less than 1 km away
+      |Day shift
+      |Suits this vacancy
+      |See this person
+      |Looking and tapping Interested is free. You see the first name now, and the full name when an interview is fix
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^b3-person- "Ravi, 30, Cook · 3 years of work, Speaks Kannada, "
+  -- b4-candidate-live-body-content
+     [|Back
+      |For your vacancy
+      |Laboura
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work · Less than 1 km away
+      b4-no-number|The full name shows when an interview is fixed. Phone numbers are not shown.
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Distance
+      |Kannada, Hindi
+      |Less than 1 km away
+      |Shift
+      |Day shift
+      |Why this person fits
+     [b4-interested|I'm interested
+      |I'm interested
+      |Interested is free. You can take it back until they also say yes.
+  tap b4-interested "I'm interested I'm interested"
+  -- b4-candidate-live-body-content
+     [|Back
+      |For your vacancy
+      |Laboura
+      |R
+      |Ravi, 30
+      |Cook · 3 years of work · Less than 1 km away
+      |You are interested
+      b4-no-number|The full name shows when an interview is fixed. Phone numbers are not shown.
+      |You said you are interested
+      |We told this person. If they also say yes, the next step shows under Hiring.
+      |Work
+      |Cook
+      |Experience
+      |3 years of work
+      |Speaks
+      |Distance
+     [b4-take-back|Take back my interest
+      |Take back my interest
+OK business says Interested
+
+### business takes it back and says it again
