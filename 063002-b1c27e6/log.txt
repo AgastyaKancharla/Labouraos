@@ -1549,3 +1549,7 @@ Real jobs nearby.
   * b7-account-body-content / Home "Home Home": went to b2-home-body-content
   * b2-home-body-content / b2-vac-cf81e1e3-50aa-4a66-9870-6ab01eea07e4 "Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0": went to q6-details
   * q6-details / Start, Sat 26 Dec 2026, Change "Start, Sat 26 Dec 2026, Change Start Sat 26 Dec 2026 Change": went to q6-vacancy-body-content
+  * b2-home-body-content / b2-add "Add another vacancy, Tell us who you need Add another vacanc": went to b8-setup-body-content
+  * b2-home-body-content / b2-setup "Set up and vacancies, Your photos and agreement are still to": went to b8-setup-body-content
+  * b8-setup-body-content / b8-vac-cf81e1e3-50aa-4a66-9870-6ab01eea07e4 "Cook, VC-00007 · 0 of 1 filled · Start Sat 26 Dec 2026, 1, p": went to q6-details
+  * q6-details / Experience, 1 year, Change "Experience, 1 year, Change Experience 1 year Change": went to q6-vacancy-body-content
