@@ -1921,3 +1921,4 @@ Real jobs nearby.
       |Laboura needs the camera for this step. Photos from the gallery are not accepted.
      [reg-selfie-camera-allow|Allow camera
       |Allow camera
+  tap reg-selfie-camera-take "Take selfie Take selfie"
