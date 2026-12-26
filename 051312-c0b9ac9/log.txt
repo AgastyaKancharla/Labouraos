@@ -2103,3 +2103,40 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Confirm your interview
+      |Pay once · ₹499, GST included
+      |For Ravi · JS-00011
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |What the fee pays for
+      |1
+      |Your interview is fixed
+      |You see the business, the time, the address and the way there.
+      |2
+      |Up to 3 interviews
+      |You pay once. The next ones are in the same fee.
+      |3
+      |Help from our team
+      |You can call Laboura about your interview from the app.
+  tap p1-go "Confirm your interview Confirm your interview"
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+     [|I have read and agree to these terms
+      reg-pay-agree|I have read and agree to these terms
