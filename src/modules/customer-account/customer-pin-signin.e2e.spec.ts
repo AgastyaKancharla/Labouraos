@@ -172,7 +172,7 @@ describe('Customer PIN sign-in', () => {
     spokenLanguages: ['Kannada'], dateOfBirth: '1995-05-17', bestTimeToCall: '09-21',
   };
 
-  it('21 Dec: a number our team registered is not connected; "I want a job" says we will call and asks a call-back about that record', async () => {
+  it('21 Dec: a number our team registered is not connected; the form ends with "we will call" and asks a call-back about that record', async () => {
     const phone = newPhone();
     const seeker = await prisma.jobSeeker.create({
       data: { code: `JS-PC${String(stamp).slice(-6)}`, name: 'Office Made', phone: `+91${phone}`, phoneVerified: true, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' },
@@ -184,23 +184,28 @@ describe('Customer PIN sign-in', () => {
     // Never connected without a proof of the number (the record could be someone else's).
     expect(set.body.linked).toEqual([]);
 
-    const start = await auth(http().post(`${API}/me/signups`), token).send({ kind: 'job_seeker', source: 'organic' }).expect(409);
-    expect(start.body).toEqual(expect.objectContaining({
+    // The sign-up starts and says the team has this number (main, 25 Dec 2026); nothing of the record is shown.
+    const start = await auth(http().post(`${API}/me/signups`), token).send({ kind: 'job_seeker', source: 'organic' }).expect(201);
+    expect(start.body.withTeam).toBe(true);
+    expect(JSON.stringify(start.body)).not.toMatch(new RegExp(`${seeker.code}|Office Made`));
+    const accountId = set.body.account.id as string;
+
+    // The form gets the call-back answer at its end: one request about that record, nothing created or connected.
+    const form = await auth(http().post(`${API}/me/register/job-seeker`), token).send(seekerForm).expect(409);
+    expect(form.body).toEqual(expect.objectContaining({
       code: 'ALREADY_REGISTERED_CALL_BACK',
       callBackRequested: true,
       message: "This number is already registered with Laboura. We'll call you to connect it to the app.",
     }));
     // No record code, name or "open it" in the answer.
-    expect(JSON.stringify(start.body)).not.toMatch(new RegExp(`${seeker.code}|Office Made|open it`));
-    const accountId = set.body.account.id as string;
+    expect(JSON.stringify(form.body)).not.toMatch(new RegExp(`${seeker.code}|Office Made|open it`));
     const requests = await prisma.customerCallbackRequest.findMany({ where: { accountId } });
     expect(requests).toEqual([expect.objectContaining({ topic: 'app_connect', status: 'open', profileId: null, subjectType: 'job_seeker', subjectId: seeker.id })]);
     expect(requests[0]!.note).not.toContain(seeker.code);
-    expect(await prisma.signupTracker.count({ where: { accountId } })).toBe(0);
-
-    // The form (an older app) gets the same answer; still one request, nothing created or connected.
-    const form = await auth(http().post(`${API}/me/register/job-seeker`), token).send(seekerForm).expect(409);
-    expect(form.body.code).toBe('ALREADY_REGISTERED_CALL_BACK');
+    // No "finish your sign-up" reminders for a sign-up that cannot be finished in the app.
+    expect(await prisma.signupTracker.findMany({ where: { accountId }, select: { outcome: true, nextActionAt: true } })).toEqual([{ outcome: 'gave_up', nextActionAt: null }]);
+    // A second try asks nothing more.
+    await auth(http().post(`${API}/me/register/job-seeker`), token).send(seekerForm).expect(409);
     expect(await prisma.customerCallbackRequest.count({ where: { accountId } })).toBe(1);
     expect(await prisma.jobSeeker.count({ where: { phone: `+91${phone}` } })).toBe(1);
     expect(await prisma.customerProfile.count({ where: { accountId } })).toBe(0);

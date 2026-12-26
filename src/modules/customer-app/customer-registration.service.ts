@@ -198,8 +198,8 @@ export class CustomerRegistrationService {
     if (existing) throw this.profileExists(existing.id);
     // A number proven by a code: a record the team made since then joins now, instead of "this number is with our team".
     if (pinSignInOn() && customerPhoneProven(account)) await this.linkExisting(accountId, account, kind as CustomerProfileKind);
-    // A record the office made that this account cannot open gets the call-back answer (21 Dec 2026).
-    await this.refuseOfficeRecord(accountId, account.phone, kind as CustomerProfileKind);
+    // A record the office made that this account cannot open: the sign-up starts with `withTeam: true` (main, 25 Dec 2026)
+    // and the form gets the call-back answer at its end (21 Dec 2026).
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
     const { tracker, created } = await this.ensureTracker(accountId, kind as CustomerProfileKind, {
       source: typeof body.source === 'string' && (SIGNUP_SOURCES as readonly string[]).includes(body.source) ? body.source : null,
