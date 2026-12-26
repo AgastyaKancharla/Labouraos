@@ -107,3 +107,32 @@
 .mt-pay__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
 .mt-pay__list li { overflow-wrap: anywhere; }
 .mt-pay__this { font-weight: 600; }
+
+/* Distance, big on each person row (owner, 26 Dec 2026). */
+.mt-distance { display: block; font-size: 16px; font-weight: 700; color: #1b2a4a; }
+.mt-distance--area { color: #8a5a00; }
+.mt-distance--unknown { color: #a42020; }
+
+/* Vacancy work card (owner, 26 Dec 2026). */
+.wc-head { display: grid; gap: 6px; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line, #d6dbe6); border-radius: 12px; background: #fff; }
+.wc-head__title { font-size: 17px; }
+.wc-head__line { font-size: 14px; }
+.wc-head__facts { font-size: 14px; color: #394150; }
+.wc-head__pay { font-size: 13px; font-weight: 600; color: #394150; }
+.wc-head__act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wc-card { display: grid; gap: 10px; }
+.wc-lines { display: grid; gap: 3px; }
+.wc-pay { font-size: 13px; color: #394150; }
+.wc-facts { font-size: 13px; color: #4b5565; }
+.wc-act { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.wc-result { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line, #d6dbe6); border-radius: 10px; background: #fff; max-width: 420px; }
+.wc-result__form { display: grid; gap: 8px; width: 100%; }
+.wc-result__form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wc-result__radio { display: flex; gap: 6px; align-items: center; }
+.wc-result__form input[type='text'], .wc-result__form input[type='number'], .wc-result__form input[type='date'], .wc-result__form input[type='datetime-local'] { padding: 8px 10px; border: 1px solid var(--line, #d6dbe6); border-radius: 8px; }
+.wc-removed { display: grid; gap: 6px; }
+.wc-removed__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wc-removed__row { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 8px; border-radius: 10px; background: #f7f8fb; }
+@media (max-width: 640px) {
+  .wc-act { justify-content: flex-start; }
+}

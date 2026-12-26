@@ -340,6 +340,13 @@ export class AnonymisationService {
       }
     }
 
+    // Results typed on the vacancy work card (owner, 26 Dec 2026): a job seeker's go with him (they hold a short note).
+    // (Older test doubles of the client have no such delegate.)
+    if (subjectType === 'job_seeker' && (this.prisma as Partial<PrismaService>).vacancyMatchMark) {
+      const marks = await this.prisma.vacancyMatchMark.deleteMany({ where: { jobSeekerId: id } });
+      if (marks?.count) changedFields.push('vacancyMatchMarks');
+    }
+
     // 26 Dec 2026: no readable number or name stays in a chat thread or a call row either.
     for (const touched of await wipeContactTraces(this.prisma, subjectType, id, traceNumbers)) changedFields.push(`copies:${touched}`);
 

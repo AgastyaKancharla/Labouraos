@@ -18,7 +18,7 @@ import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, findTrade, tradePickerOptions, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
 import { GoogleBusinessSearch, type GooglePick } from '../_registration/GoogleBusinessSearch';
-import { hasPayTip, PayTip } from '../_registration/PayTip';
+import { hasPayTip, PayTip, SalaryTip } from '../_registration/PayTip';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, nearestArea } from '../_registration/nearestArea';
 import {
   AlreadyRegistered,
@@ -414,6 +414,16 @@ export default function RegisterJobSeeker() {
         <fieldset className="sec">
           <SectionHead n={4} title={t('reg.js.salaryTiming')} />
           <div className="fg">
+            <MoneyField
+              label={t('reg.js.minSalary')}
+              required
+              value={form.minSalaryPaise}
+              onChange={(v) => setForm((f) => ({ ...f, minSalaryPaise: v, keepHighSalary: false }))}
+              error={err('minSalary')}
+            />
+            <MoneyField label={t('reg.js.maxSalary')} required value={form.maxSalaryPaise} onChange={(v) => set('maxSalaryPaise', v)} error={err('maxSalary') ?? err('salaryOrder')} />
+            {/* Owner, 26 Dec 2026: the minimum / maximum tip, directly under the two fields and above the trade's pay tip. */}
+            <SalaryTip trade={primaryTrade} period={form.period} />
             {hasPayTip(primaryTrade) ? (
               <PayTip trade={primaryTrade} years={primaryYears} amountPaise={form.minSalaryPaise} period={form.period} mode="job_seeker" />
             ) : primaryTrade && (
@@ -426,14 +436,6 @@ export default function RegisterJobSeeker() {
                 })}
               </span>
             )}
-            <MoneyField
-              label={t('reg.js.minSalary')}
-              required
-              value={form.minSalaryPaise}
-              onChange={(v) => setForm((f) => ({ ...f, minSalaryPaise: v, keepHighSalary: false }))}
-              error={err('minSalary')}
-            />
-            <MoneyField label={t('reg.js.maxSalary')} required value={form.maxSalaryPaise} onChange={(v) => set('maxSalaryPaise', v)} error={err('maxSalary') ?? err('salaryOrder')} />
             <SelectField
               label={t('reg.js.per')}
               required

@@ -24,6 +24,7 @@ import { StuckBox } from '../StuckBox';
 import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
 import { Timeline } from './Timeline';
+import { ManualHitButton } from '../../../hits/ManualHitButton';
 
 const VIA: Record<string, string> = { call: 'call', chat: 'WhatsApp chat', missed: 'missed call' };
 
@@ -187,6 +188,7 @@ export function PersonPageView({ target }: { target: PersonTarget }) {
             actions={<ButtonRow header={header} />}
             testId="person-top"
           />
+          {isSeeker && header.id && <ManualHitButton jobSeekerId={header.id} code={header.code} />}
           <Timeline
             events={events}
             filter={filter}

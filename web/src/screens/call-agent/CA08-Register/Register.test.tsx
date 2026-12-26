@@ -247,6 +247,25 @@ describe('Register a job seeker (CA08)', () => {
     await waitFor(() => expect(api.calls('POST /job-seekers')).toHaveLength(1));
   });
 
+  it('26 Dec 2026: the minimum / maximum tip sits directly under the two salary fields and above the trade pay tip', async () => {
+    const withTip = { ...painter, fresherMinPaise: 1500000, fresherMaxPaise: 2000000, experiencedMinPaise: 2200000, experiencedMaxPaise: 3200000, experiencedFromYears: 2, payTip: null };
+    mockApi(routes({ 'GET /trades': [housekeeping, withTip] }));
+    signInAs('call_agent');
+    seedDraft({ ...filled, trades: [{ trade: 'Painter', other: '', years: '5' }] });
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    const salaryTip = await screen.findByTestId('salary-tip');
+    const tradeTip = await screen.findByTestId('pay-tip');
+    const after = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const min = screen.getByLabelText(/Expected salary — minimum/);
+    const max = screen.getByLabelText(/Expected salary — maximum/);
+    const per = screen.getByLabelText(/^Per/);
+    expect(after(min, max)).toBe(true);
+    expect(after(max, salaryTip)).toBe(true);
+    expect(after(salaryTip, tradeTip)).toBe(true);
+    expect(after(tradeTip, per)).toBe(true);
+    expect(within(salaryTip).getByTestId('salary-tip-example')).toHaveTextContent('Example for Painter: someone who says ₹22,000 and ₹22,000');
+  });
+
   it('marks missing required fields instead of sending', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes());
