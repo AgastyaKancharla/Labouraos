@@ -44,6 +44,7 @@ describe('Person page', () => {
     expect(within(row).getByTestId('person-call')).toBeInTheDocument();
     expect(within(row).getByTestId('person-whatsapp')).toHaveAttribute('href', expect.stringContaining('c=w1'));
     expect(within(row).getByTestId('person-ask-call-team')).toBeInTheDocument();
+    expect(await screen.findByTestId('manual-hit')).toBeInTheDocument(); // 26 Dec 2026: "Add hit" on a job seeker's page
     const list = await screen.findByTestId('timeline');
     expect(within(list).getAllByTestId(/^event-/).map((e) => e.getAttribute('data-testid'))).toEqual(['event-call_request', 'event-link', 'event-payment', 'event-message', 'event-call', 'event-missed']);
     expect(within(list).getByText('Consent link sent by Asha Rao')).toBeInTheDocument();
@@ -140,6 +141,7 @@ describe('Business page', () => {
     expect(await screen.findByTestId('person-send-business-link')).toBeInTheDocument();
     expect(screen.getByTestId('person-copy-business-link')).toBeInTheDocument();
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/call-agent/people/b1'));
+    expect(screen.queryByTestId('manual-hit')).toBeNull(); // no hit button on a business
   });
 });
 

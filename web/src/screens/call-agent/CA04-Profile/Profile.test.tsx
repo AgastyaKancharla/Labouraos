@@ -91,6 +91,7 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByText(/3 min · you/)).toBeInTheDocument();
     expect(screen.getByText('₹499 confirmed by the bank')).toBeInTheDocument();
     expect(screen.getByText(/Editing is locked/)).toBeInTheDocument();
+    expect(screen.getByTestId('manual-hit-button')).toBeInTheDocument(); // 26 Dec 2026: the manual Add hit button
     await userEvent.click(screen.getByRole('button', { name: '☎ Call Ramesh' }));
     await waitFor(() => expect(api.calls('POST /calls')).toHaveLength(1));
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });

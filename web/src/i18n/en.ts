@@ -48,6 +48,7 @@ import { statementEn } from './statement';
 import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
+import { manualHitEn } from './manualHit';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
 import { simpleLinksEn } from './simpleLinks';
 import { agentScriptsEn } from './agentScripts';
@@ -849,6 +850,7 @@ export const en = {
   ...registrationEn,
   ...interviewChangeEn,
   ...hitRemovalEn,
+  ...manualHitEn,
   ...noCodeProofOfficeEn,
   ...simpleLinksEn,
   ...agentScriptsEn,
