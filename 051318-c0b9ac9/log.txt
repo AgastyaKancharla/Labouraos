@@ -529,3 +529,74 @@ OK job seeker signs up
       |Me
   words on js-jobs: fine
   tap Interviews "Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 0
+      |New · 0
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |No interview yet
+      |When a business wants to meet you, it shows here.
+     [j5-empty-checks|Your photo and ID check, Do it now, and no interview has to wait for it
+      |Your photo and ID check
+      |Do it now, and no interview has to wait for it
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  words on js-interviews: fine
+  tap Me "Me Me"
+  -- j8-me-body-content
+      |Laboura
+      |Me
+      j8-name|Ravi Kumar
+      |+91 ••••••0061 · ID JS-00011
+      |Your profile steps
+      j8-steps|2 of 4
+      j8-do-checks|Do my photo and ID check now
+      |My details
+      |Salary you want
+      |₹14,000 – ₹17,000
+      |Each month
+     [j8-pay-change|Change the salary
+      |Change the salary
+     [j8-detail-name|Full name, Ravi Kumar, Change
+      |Full name
+      |Ravi Kumar
+      |Change
+     [j8-detail-dateOfBirth|Date of birth, 12 Mar 1996, Change
+      |Date of birth
+      |12 Mar 1996
+      |Change
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  words on js-me: fine
+  words on js-me: fine
+  words on js-me: fine
+  words on js-me: fine
+  words on js-me: fine
+OK job seeker pages
+
+### every button, job seeker
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
