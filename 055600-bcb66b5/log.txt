@@ -1239,3 +1239,47 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancies
+      |You have no open vacancy
+      |People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.
+     [b3-add|Add a vacancy
+      |Add a vacancy
+     [b3-hiring|Go to Hiring
+      |Go to Hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+FAILED business says Interested: not on the screen: re.compile('^b3-person-'), screen b3-people-live-body-content
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancies
+      |You have no open vacancy
+      |People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.
+     [b3-add|Add a vacancy
+      |Add a vacancy
+     [b3-hiring|Go to Hiring
+      |Go to Hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+
+######## part g
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### job seeker signs up
