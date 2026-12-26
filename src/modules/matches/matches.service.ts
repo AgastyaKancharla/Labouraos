@@ -13,6 +13,9 @@ import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
 import { loadTradeResolver, relatedSources, relatedTargets, TradeResolver } from '../trade/related-trades';
 import { distanceWording, DistanceWording, loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
 import { seekersWithAreaCentrePin } from './pin-source';
+import { loadHiddenSeekerIds, loadLiveMarks, loadRemovedPeople, loadTries, pairKey } from '../vacancy-marks/vacancy-marks.read';
+import { mayUndo, TriesSummary } from '../vacancy-marks/vacancy-marks.rules';
+import { istDayStartUtc } from '../telephony/call-agent-load';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
@@ -53,6 +56,13 @@ type Vacancy = PreviewVacancy & {
   roleTitle: string | null;
   headcount: number;
   createdAt: Date;
+  /** People who already take a place on it (a placement that is not cancelled, dropped out, replaced or rejected). */
+  taken: number;
+  weeklyOff: string | null;
+  workingHours: string | null;
+  experienceRequiredYears: number | null;
+  interviewType: string | null;
+  confirmedAt: Date | null;
   business: PreviewVacancy['business'] & { id: string; code: string; name: string; accountAgentId: string | null; leadCreatedByStaffId: string | null };
 };
 
@@ -87,13 +97,13 @@ export class MatchesService {
   }
 
   async vacancies(actor: JwtPayload, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, q);
+    const { seekers, vacancies, policy, now, resolver, skip } = await this.load(actor, q);
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
     const trade = q.trade?.trim();
     const rows = vacancies
       .filter((v) => !trade || resolver.key(v.tradeSkill) === resolver.key(trade))
       .map((v) => {
-        const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver);
+        const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver, skip);
         const vr = vacancyReadiness(v, now);
         return {
           ...this.vacancyCard(v, vr),
@@ -102,7 +112,7 @@ export class MatchesService {
           readyCount: fits.filter((f) => matchGroup(f.readiness, f.fit) === 'ready').length,
           bookableCount: fits.filter((f) => this.canBook(f.seeker, bookable(f.readiness, vr, f.fit))).length,
           /** Nobody at all: why, as counts. */
-          nobody: fits.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
+          nobody: fits.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver, skip),
         };
       });
     const filtered = rows
@@ -110,7 +120,7 @@ export class MatchesService {
       .sort((a, b) => b.bookableCount - a.bookableCount || b.fitCount - b.relatedCount - (a.fitCount - a.relatedCount)
         || b.fitCount - a.fitCount || b.createdAt.getTime() - a.createdAt.getTime());
     const page = this.paged(filtered, q);
-    return { ...page, rows: await this.withBusinessPayment(actor, page.rows, vacancies) };
+    return { ...page, rows: await this.withBusinessContact(actor, await this.withBusinessPayment(actor, page.rows, vacancies)) };
   }
 
   /**
@@ -121,23 +131,24 @@ export class MatchesService {
   async fitCounts(actor: JwtPayload, vacancyIds: string[]): Promise<Map<string, number>> {
     const out = new Map<string, number>();
     if (!vacancyIds.length || !(MATCHES_ROLES as readonly string[]).includes(actor.role)) return out;
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, {});
+    const { seekers, vacancies, policy, now, resolver, skip } = await this.load(actor, {});
     const wanted = new Set(vacancyIds);
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
     for (const v of vacancies) {
-      if (wanted.has(v.id)) out.set(v.id, this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver).filter((f) => clean(f.fit)).length);
+      if (wanted.has(v.id)) out.set(v.id, this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver, skip).filter((f) => clean(f.fit)).length);
     }
     return out;
   }
 
   async seekers(actor: JwtPayload, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, q);
+    const { seekers, vacancies, policy, now, resolver, skip } = await this.load(actor, q);
     const byVacancyTrade = this.bucketVacancies(vacancies, resolver);
     const trade = q.trade?.trim();
     const rows = seekers
+      .filter((s) => !skip.hidden.has(s.id))
       .filter((s) => !trade || s.trades.some((t) => resolver.key(t.trade) === resolver.key(trade)))
       .map((s) => {
-        const fits = this.fitsForSeeker(s, byVacancyTrade, policy, now, resolver);
+        const fits = this.fitsForSeeker(s, byVacancyTrade, policy, now, resolver, skip);
         const sr = seekerReadiness(s);
         return {
           ...this.seekerCard(s, sr, now),
@@ -163,38 +174,85 @@ export class MatchesService {
     return answer;
   }
 
-  /** The people who fit one vacancy (inside the viewer's scope), in their groups. */
+  /**
+   * The people who fit one vacancy (inside the viewer's scope), in their groups: the data of the vacancy work card (owner,
+   * 26 Dec 2026). Each person carries the distance in words, his tries, and his live results; people taken off this vacancy
+   * come back under `removed` (with Undo for those who may), and a person hard to reach (3 tries on 3 days) sorts last.
+   */
   async seekersForVacancy(actor: JwtPayload, vacancyId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds, skip } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const v = vacancies.find((x) => x.id === vacancyId || x.code === vacancyId);
     if (!v) throw new NotFoundException('Vacancy not found');
     const vr = vacancyReadiness(v, now);
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
-    const people = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver)
-      .map(({ seeker, fit, readiness }) => ({
-        ...this.seekerCard(seeker, readiness, now),
-        fit,
-        distance: this.distanceOf(fit, seeker.id, areaPinIds),
-        group: matchGroup(readiness, fit),
-        paid: PAID_READINESS.includes(readiness),
-        bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
-      }))
+    const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver, skip);
+    const ids = fits.map((f) => f.seeker.id);
+    const [tries, liveMarks] = await Promise.all([loadTries(this.prisma, [v.id], ids), loadLiveMarks(this.prisma, [v.id], ids)]);
+    const people = fits
+      .map(({ seeker, fit, readiness }) => this.workPerson(actor, v, seeker, fit, readiness, vr, now, areaPinIds, tries, liveMarks))
       .sort(byGroup);
-    return this.withContact(actor, {
+    const answer = await this.withContact(actor, {
       vacancy: this.vacancyCard(v, vr),
       total: people.length,
       people,
-      nobody: people.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver),
+      removed: await this.removedPeople(actor, v, seekers, policy, now, resolver, areaPinIds),
+      nobody: people.length ? [] : this.whyNobody(v, bySeekerTrade, policy, now, resolver, skip),
+    });
+    const [withPay] = await this.withBusinessPayment(actor, [{ id: v.id, business: { id: v.business.id }, vacancy: answer.vacancy }], vacancies);
+    const [withTalk] = await this.withBusinessContact(actor, [{ business: { id: v.business.id } }]);
+    return { ...answer, vacancy: { ...answer.vacancy, businessPayment: withPay.businessPayment, lastContact: withTalk.lastContact } };
+  }
+
+  /** One person on a vacancy's list, with what the work card shows. */
+  private workPerson(
+    actor: JwtPayload, v: Vacancy, seeker: Seeker, fit: Fit, readiness: SeekerReadiness, vr: VacancyReadiness, now: Date,
+    areaPinIds: ReadonlySet<string>, tries: Map<string, TriesSummary>, liveMarks: Awaited<ReturnType<typeof loadLiveMarks>>,
+  ) {
+    const t = tries.get(pairKey(v.id, seeker.id)) ?? null;
+    return {
+      ...this.seekerCard(seeker, readiness, now),
+      fit,
+      distance: this.distanceOf(fit, seeker.id, areaPinIds),
+      group: (t?.hardToReach ? 'hard_to_reach' : matchGroup(readiness, fit)) as MatchGroup,
+      paid: PAID_READINESS.includes(readiness),
+      bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
+      tries: t ? { count: t.tries, days: t.days, lastAt: t.lastAt?.toISOString() ?? null, hardToReach: t.hardToReach } : null,
+      marks: liveMarks
+        .filter((m) => m.vacancyId === v.id && m.jobSeekerId === seeker.id)
+        .map((m) => ({ id: m.id, kind: m.kind, untilDate: m.untilDate, callBackAt: m.callBackAt, at: m.createdAt, canUndo: mayUndo({ id: actor.sub, role: actor.role }, m, now) })),
+    };
+  }
+
+  /** "Show removed (n)": the people taken off this vacancy, or "not looking now" from it, with who and why, and whether this viewer may undo. */
+  private async removedPeople(actor: JwtPayload, v: Vacancy, seekers: Seeker[], policy: Policy, now: Date, resolver: TradeResolver, areaPinIds: ReadonlySet<string>) {
+    const marks = await this.prisma.vacancyMatchMark.findMany({
+      where: { vacancyId: v.id, liftedAt: null, OR: [{ kind: 'not_for_job' }, { kind: 'not_looking', untilDate: { gte: istDayStartUtc(now) } }] },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, jobSeekerId: true, kind: true, reason: true, note: true, untilDate: true, staffId: true, createdAt: true },
+    });
+    if (marks.length === 0) return [];
+    const byId = new Map(seekers.map((s) => [s.id, s]));
+    const staff = await this.prisma.staff.findMany({ where: { id: { in: [...new Set(marks.map((m) => m.staffId))] } }, select: { id: true, name: true } });
+    const names = new Map(staff.map((x) => [x.id, firstName(x.name)]));
+    return marks.flatMap((m) => {
+      const seeker = byId.get(m.jobSeekerId);
+      if (!seeker) return [];
+      const fit = previewFit(seeker, v, policy, now, resolver);
+      return [{
+        ...this.seekerCard(seeker, seekerReadiness(seeker), now),
+        distance: fit ? this.distanceOf(fit, seeker.id, areaPinIds) : distanceWording({ km: null }),
+        mark: { id: m.id, kind: m.kind, reason: m.reason, note: m.note, untilDate: m.untilDate, at: m.createdAt, by: names.get(m.staffId) ?? null, canUndo: mayUndo({ id: actor.sub, role: actor.role }, m, now) },
+      }];
     });
   }
 
   /** The vacancies that fit one job seeker (inside the viewer's scope). Staff see the business name (owner, 19 Dec 2026). */
   async vacanciesForSeeker(actor: JwtPayload, seekerId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds, skip } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const s = seekers.find((x) => x.id === seekerId || x.code === seekerId);
     if (!s) throw new NotFoundException('Job seeker not found');
     const sr = seekerReadiness(s);
-    const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies, resolver), policy, now, resolver);
+    const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies, resolver), policy, now, resolver, skip);
     const jobs = fits
       .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, distance: this.distanceOf(fit, s.id, areaPinIds), group: matchGroup(sr, fit), bookable: this.canBook(s, bookable(sr, readiness, fit)) }))
       .sort((a, b) => Number(b.bookable) - Number(a.bookable) || Number(!clean(a.fit)) - Number(!clean(b.fit))
@@ -208,7 +266,7 @@ export class MatchesService {
    */
   async overview(actor: JwtPayload) {
     if (actor.role !== 'ceo') throw new ForbiddenException('The matching overview is for the CEO');
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, {});
+    const { seekers, vacancies, policy, now, resolver, skip } = await this.load(actor, {});
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
     const buckets = () => ({ none: 0, oneOrTwo: 0, threeOrMore: 0 });
     const sameWork = buckets();
@@ -231,7 +289,7 @@ export class MatchesService {
         waiting.oldestDays = Math.max(waiting.oldestDays, Math.floor((now.getTime() - v.createdAt.getTime()) / 86_400_000));
       }
       if (v.status !== 'open') continue;
-      const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver).filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness));
+      const fits = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver, skip).filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness));
       const same = fits.filter((f) => clean(f.fit));
       count(sameWork, same.length);
       count(withRelated, fits.length);
@@ -281,28 +339,23 @@ export class MatchesService {
   async today(actor: JwtPayload, q: MatchesQuery) {
     const perJob = q.perJob === undefined ? PER_JOB_DEFAULT : Number(q.perJob);
     if (!Number.isInteger(perJob) || perJob < 1 || perJob > PER_JOB_MAX) throw new BadRequestException(`perJob must be 1 to ${PER_JOB_MAX}`);
-    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, showPast: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds, skip } = await this.load(actor, { ...q, showPast: undefined });
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
     const trade = q.trade?.trim();
+    // Owner, 26 Dec 2026: tries and live results for every job (sparse reads), so hard-to-reach people sink before the list is cut.
+    const [triesAll, marksAll] = await Promise.all([loadTries(this.prisma, vacancies.map((x) => x.id)), loadLiveMarks(this.prisma, vacancies.map((x) => x.id))]);
     const jobs: Array<ReturnType<MatchesService['vacancyCard']> & { people: TodayPerson[]; total: number; bookableCount: number; notPaidCount: number; moreCount: number }> = [];
     const noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null; why: string[] }> = [];
     for (const v of vacancies) {
       const vr = vacancyReadiness(v, now);
       if (vr !== 'ready' || (trade && resolver.key(v.tradeSkill) !== resolver.key(trade))) continue;
-      const people: TodayPerson[] = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver)
+      const people: TodayPerson[] = this.fitsForVacancy(v, bySeekerTrade, policy, now, resolver, skip)
         .filter((f) => TODAY_SEEKER_READINESS.includes(f.readiness))
-        .map(({ seeker, fit, readiness }) => ({
-          ...this.seekerCard(seeker, readiness, now),
-          fit,
-          distance: this.distanceOf(fit, seeker.id, areaPinIds),
-          group: matchGroup(readiness, fit),
-          paid: PAID_READINESS.includes(readiness),
-          bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
-        }))
+        .map(({ seeker, fit, readiness }) => this.workPerson(actor, v, seeker, fit, readiness, vr, now, areaPinIds, triesAll, marksAll))
         .sort(byGroup);
       const card = this.vacancyCard(v, vr);
       if (people.length === 0) {
-        noneFit.push({ id: card.id, code: card.code, trade: card.trade, roleTitle: card.roleTitle, business: card.business, area: card.area, why: this.whyNobody(v, bySeekerTrade, policy, now, resolver) });
+        noneFit.push({ id: card.id, code: card.code, trade: card.trade, roleTitle: card.roleTitle, business: card.business, area: card.area, why: this.whyNobody(v, bySeekerTrade, policy, now, resolver, skip) });
         continue;
       }
       jobs.push({
@@ -327,7 +380,7 @@ export class MatchesService {
     };
     const pagedJobs = this.paged(jobs, q);
     await this.withContact(actor, { people: pagedJobs.rows.flatMap((j) => j.people) });
-    const rows = await this.withBusinessPayment(actor, pagedJobs.rows, vacancies);
+    const rows = await this.withBusinessContact(actor, await this.withBusinessPayment(actor, pagedJobs.rows, vacancies));
     return {
       updatedAt: now,
       perJob,
@@ -347,6 +400,13 @@ export class MatchesService {
     const wanted = [...new Set(rows.map((r) => r.business.id))].flatMap((id) => byBusiness.get(id) ?? []);
     const pay = await loadBusinessPayments(this.prisma, actor.role, wanted, rows.map((r) => r.id));
     return rows.map((r) => ({ ...r, businessPayment: pay.get(r.business.id) ?? null }));
+  }
+
+  /** The business's last call and last chat line on the vacancy work card's header (owner, 26 Dec 2026): words and times only. */
+  private async withBusinessContact<R extends { business: { id: string } }>(actor: JwtPayload, rows: R[]) {
+    const ids = [...new Set(rows.map((r) => r.business.id))];
+    const map = await loadLastContact(this.prisma, ids.map((id) => ({ type: 'business' as const, id })), { chatPeople: await chatPeopleFor(this.prisma, actor) });
+    return rows.map((r) => ({ ...r, lastContact: map.get(contactKey('business', r.business.id)) ?? null }));
   }
 
   // ----- loading -----
@@ -415,6 +475,7 @@ export class MatchesService {
           salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, latitude: true, longitude: true, locality: true,
           ageMin: true, ageMax: true, genderRequirement: true, languagesRequired: true, licencesRequired: true,
           shift: true, shiftStartTime: true, shiftEndTime: true, extras: true,
+          weeklyOff: true, workingHours: true, experienceRequiredYears: true, interviewType: true, confirmedAt: true,
           business: {
             select: {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
@@ -425,11 +486,11 @@ export class MatchesService {
         },
       }),
     ]);
-    // Never shown: people who asked not to be called.
+    // Never shown: people who asked not to be called, and numbers marked wrong (owner, 26 Dec 2026: a wrong number leaves every list).
     const blocked = new Set(
       seekerRows.length
         ? (await this.prisma.contactBlock.findMany({
-            where: { subjectType: 'job_seeker', kind: 'do_not_call', liftedAt: null, subjectId: { in: seekerRows.map((s) => s.id) } },
+            where: { subjectType: 'job_seeker', kind: { in: ['do_not_call', 'wrong_number'] }, liftedAt: null, subjectId: { in: seekerRows.map((s) => s.id) } },
             select: { subjectId: true },
           })).map((b) => b.subjectId)
         : [],
@@ -467,8 +528,12 @@ export class MatchesService {
         })
       : [];
     const takenBy = new Map(taken.map((t) => [t.vacancyId, t._count._all]));
-    const vacancies: Vacancy[] = vacancyRows.filter((v) => (takenBy.get(v.id) ?? 0) < Math.max(1, v.headcount));
-    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now, resolver, areaPinIds };
+    const vacancies: Vacancy[] = vacancyRows
+      .filter((v) => (takenBy.get(v.id) ?? 0) < Math.max(1, v.headcount))
+      .map((v) => ({ ...v, taken: takenBy.get(v.id) ?? 0 }));
+    // Owner, 26 Dec 2026: people taken off one vacancy ("not for this job") and people "not looking now" (every list, until a date).
+    const skip: Skip = { removed: await loadRemovedPeople(this.prisma, {}), hidden: await loadHiddenSeekerIds(this.prisma, now) };
+    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now, resolver, areaPinIds, skip };
   }
 
   /** The distance in the agent's words: "6.2 km straight line", "about 6 km (his area to the shop)", or "Distance not known, ask his area". */
@@ -491,24 +556,25 @@ export class MatchesService {
   }
 
   /** Everyone whose work is the same as or related to the vacancy's, once each. */
-  private candidates(v: Vacancy, bucket: Map<string, Seeker[]>, resolver: TradeResolver): Set<Seeker> {
+  private candidates(v: Vacancy, bucket: Map<string, Seeker[]>, resolver: TradeResolver, skip: Skip): Set<Seeker> {
     const keys = [resolver.key(v.tradeSkill), ...relatedSources(resolver.resolve(v.tradeSkill))];
-    return new Set(keys.flatMap((key) => bucket.get(key) ?? []));
+    return new Set(keys.flatMap((key) => bucket.get(key) ?? []).filter((seeker) => !skipped(skip, v.id, seeker.id)));
   }
 
-  private fitsForVacancy(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver) {
+  private fitsForVacancy(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver, skip: Skip) {
     const out: Array<{ seeker: Seeker; fit: Fit; readiness: SeekerReadiness }> = [];
-    for (const seeker of this.candidates(v, bucket, resolver)) {
+    for (const seeker of this.candidates(v, bucket, resolver, skip)) {
       const fit = previewFit(seeker, v, policy, now, resolver);
       if (fit) out.push({ seeker, fit, readiness: seekerReadiness(seeker) });
     }
     return out;
   }
 
-  private fitsForSeeker(s: Seeker, bucket: Map<string, Vacancy[]>, policy: Policy, now: Date, resolver: TradeResolver) {
+  private fitsForSeeker(s: Seeker, bucket: Map<string, Vacancy[]>, policy: Policy, now: Date, resolver: TradeResolver, skip: Skip) {
     const keys = s.trades.flatMap((t) => [resolver.key(t.trade), ...relatedTargets(resolver.resolve(t.trade))]);
     const out: Array<{ vacancy: Vacancy; fit: Fit; readiness: VacancyReadiness }> = [];
     for (const vacancy of new Set([...new Set(keys)].flatMap((key) => bucket.get(key) ?? []))) {
+      if (skipped(skip, vacancy.id, s.id)) continue;
       const fit = previewFit(s, vacancy, policy, now, resolver);
       if (fit) out.push({ vacancy, fit, readiness: vacancyReadiness(vacancy, now) });
     }
@@ -516,9 +582,9 @@ export class MatchesService {
   }
 
   /** "Nobody yet": why, as counts over the people with the same or related work. */
-  private whyNobody(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver): string[] {
+  private whyNobody(v: Vacancy, bucket: Map<string, Seeker[]>, policy: Policy, now: Date, resolver: TradeResolver, skip: Skip): string[] {
     const counts = new Map<string, number>();
-    for (const seeker of this.candidates(v, bucket, resolver)) {
+    for (const seeker of this.candidates(v, bucket, resolver, skip)) {
       const result = assessFit(seeker, v, policy, now, resolver);
       if (!result) continue;
       const label = 'reason' in result ? NO_FIT_LABEL[result.reason as NoFitReason] : SEEKER_LABEL[seekerReadiness(seeker)].label;
@@ -550,6 +616,22 @@ export class MatchesService {
       /** Ready only because the shop paid: the field visit is not done (the booking box shows a warning). */
       notFieldChecked: readiness === 'ready' && vacancyNotFieldChecked(v, this.clock.now()),
       createdAt: v.createdAt,
+      // The vacancy work card's header (owner, 26 Dec 2026): plain facts of the vacancy, no phone and no fee.
+      status: v.status,
+      wanted: Math.max(1, v.headcount),
+      filled: v.taken,
+      left: Math.max(0, Math.max(1, v.headcount) - v.taken),
+      weeklyOff: v.weeklyOff,
+      workingHours: v.workingHours,
+      extras: v.extras ?? [],
+      genderRequirement: v.genderRequirement,
+      ageMin: v.ageMin,
+      ageMax: v.ageMax,
+      experienceRequiredYears: v.experienceRequiredYears,
+      interviewType: v.interviewType,
+      ownerConfirmed: v.confirmedAt !== null,
+      fieldChecked: v.business.fieldVerifiedAt !== null && v.business.fieldVerifiedAt !== undefined,
+      daysOpen: Math.max(0, Math.floor((this.clock.now().getTime() - v.createdAt.getTime()) / 86_400_000)),
     };
   }
 
@@ -568,6 +650,10 @@ export class MatchesService {
       minSalaryPaise: s.minSalary,
       maxSalaryPaise: s.maxSalary,
       salaryPeriod: s.salaryPeriod,
+      /** The work card's row (owner, 26 Dec 2026): languages he speaks, the shift he wants, interviews he already has. */
+      languages: s.languages.filter((l) => l.speaks).map((l) => l.language),
+      shiftPreference: s.shiftPreference,
+      liveInterviews: s.liveOffers,
       /** The ₹499 is in (bank-confirmed): active or paid-waiting-for-ID, as in guarantee-start.ts. */
       paid: s.status === 'active' || s.status === 'paid_waiting_id',
       /** Switch pay_before_interview: the Unpaid chip and the reason on the disabled Book button (null while the switch is off). */
@@ -590,7 +676,17 @@ export class MatchesService {
 }
 
 type Policy = { salaryDaysPerMonth: number; adultMinimumAge: number };
-type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; distance: DistanceWording; group: MatchGroup; paid: boolean; bookable: boolean };
+
+/**
+ * Who a list leaves out (owner, 26 Dec 2026): a person taken off ONE vacancy ("not for this job", `removed`) and a person
+ * who is "not looking now" until a date (`hidden`, every vacancy list). Both come from VacancyMatchMark.
+ */
+export interface Skip {
+  removed: ReadonlyMap<string, ReadonlySet<string>>;
+  hidden: ReadonlySet<string>;
+}
+const skipped = (skip: Skip, vacancyId: string, seekerId: string) => skip.hidden.has(seekerId) || skip.removed.get(vacancyId)?.has(seekerId) === true;
+type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; distance: DistanceWording; group: MatchGroup; paid: boolean; bookable: boolean; tries: { count: number; days: number; lastAt: string | null; hardToReach: boolean } | null };
 
 /** Same work with nothing to ask first. */
 function clean(fit: Fit): boolean {
