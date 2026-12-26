@@ -4032,3 +4032,8 @@ Real jobs nearby.
 OK log in j2-home
 
 ### every button from j2-home
+  * j2-home-body-content / j2-joined-map "Directions to work Directions to work": opened com.google.android.apps.maps
+  * j2-home-body-content / j2-joined-jobs "See my jobs See my jobs": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
+  * j7-my-jobs-body-content / j7-entry-interview:f296a672-17e3-46db-8414-15ff7ca0fa2e "Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹1": went to j6-interview-body-content
+  * j6-interview-body-content / j6-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
