@@ -650,6 +650,8 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
 
     startSignup: (kind) => wait(() => ({ existingProfileId: kind === 'business' ? null : (existing(kind)?.id ?? null) })),
     formOptions: () => wait(options),
+    places: (query) => wait(options.areas.filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).map((a) => ({ name: a.name, city: 'Bengaluru', latitude: a.latitude, longitude: a.longitude }))),
+    placesAround: () => wait([{ name: 'BTM Layout', km: 1.2 }, { name: 'Jayanagar', km: 2.6 }, { name: 'JP Nagar 1st Phase', km: 3.4 }, { name: 'Koramangala', km: 4.1 }, { name: 'HSR Layout', km: 6.2 }]),
     ageCheck: (dateOfBirth) =>
       wait(() => {
         const [y, m, d] = dateOfBirth.split('-').map(Number);

@@ -9,6 +9,7 @@ import { DESIGN_VISITS_LINES } from './designVisits';
 import { INTERVIEW_LINES } from './interviews';
 import { JOB_SEEKER_LINES } from './jobSeeker';
 import { LEGAL_LINES } from './legal';
+import { OWNER_TEST_LINES } from './ownerTest';
 import { PARTNER_LINES } from './partner';
 import { PAY_LINES } from './pay';
 import { REVIEW_LINES } from './review';
@@ -34,6 +35,7 @@ export const LINES: readonly Line[] = [
   ...DESIGN_BUSINESS_LINES,
   ...DESIGN_PARTNER_LINES,
   ...DESIGN_FORMS_LINES,
+  ...OWNER_TEST_LINES,
 ];
 
 export { REVIEW_LINES };

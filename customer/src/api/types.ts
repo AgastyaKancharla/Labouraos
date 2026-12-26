@@ -181,6 +181,16 @@ export interface PinStart {
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
 export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
 
+/** A profile that a number, just proven by a code, opens once its PIN is made (contract 3.1c). */
+export interface FoundProfile {
+  kind: ProfileKind;
+  name: string;
+  /** A trade in words, or a kind of business as the server's key. */
+  work: string | null;
+  area: string | null;
+  photoUrl: string | null;
+}
+
 export interface OtpSent {
   requestId: string;
   /** ISO time when "Resend" unlocks (30 s). */
@@ -222,6 +232,14 @@ export interface Trade {
 /** The legal minimum for a trade in a business's minimum wage zone (Zone 1 when not known). */
 export function legalMinimumOf(trade: Trade, zone?: MinimumWageZone | null): number {
   return (zone ? trade.legalMinimumPaiseByZone?.[String(zone) as '1' | '2' | '3'] : undefined) ?? trade.legalMinimumPaise;
+}
+
+/** A named area anywhere in the cities the server knows: a suburb, or one phase, stage or block of it. */
+export interface Place {
+  name: string;
+  city: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface FormOptions {

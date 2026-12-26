@@ -31,7 +31,7 @@ const QA: readonly { q: string; a: string }[] = [
   { q: 'Do others see my phone number?', a: 'No. This app does not show your number to a business, a job seeker or a partner.' },
   { q: 'Someone asks me for money. What do I do?', a: 'Do not pay until you check with us. Call Laboura, and we will tell you if it is really from us.' },
   { q: 'I forgot my PIN', a: 'On the log-in page, type your number and tap Forgot PIN.' },
-  { q: 'How do I delete my account?', a: 'Open Me or Account and tap Delete my account. Our team does it by hand after you ask.' },
+  { q: 'How do I delete my account?', a: 'Open Me or Account and tap Delete my account. Our team finishes it within 30 days.' },
 ];
 
 /** What can be reported. The words (in English) go with the call-back request, so the agent knows before calling. */

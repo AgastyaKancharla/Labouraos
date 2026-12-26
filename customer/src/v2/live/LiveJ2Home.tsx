@@ -15,7 +15,7 @@ import { payLine } from './bizParts';
 import {
   EmptyCard, Happening, HomeJobCard, IconTile, JobFoundHero, Latest, NextInterview, Pairs, RefundPart, SeekerIdCard, nextMeeting, payRange, seekerFacts, useLatest, useSeekerDetails,
 } from './designSeeker';
-import { JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
@@ -139,6 +139,7 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
     return (
       <>
         <Sec title="Jobs for you" />
+        {off ? null : <AlmostCards almost={first?.almost ?? []} testID="j2-almost" />}
         <EmptyCard
           d={ic.briefcase}
           title={off ? 'Jobs that suit you will show here' : 'No job suits you right now'}

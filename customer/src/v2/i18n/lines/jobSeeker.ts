@@ -56,7 +56,7 @@ export const JOB_SEEKER_LINES: readonly Line[] = [
   ['Choose', 'चुनें', 'ಆರಿಸಿ'],
   ['Year', 'साल', 'ವರ್ಷ'],
   ['The same date as on your ID card.', 'वही तारीख जो आपके ID कार्ड पर है।', 'ನಿಮ್ಮ ID ಕಾರ್ಡ್‌ನಲ್ಲಿ ಇರುವ ದಿನಾಂಕವೇ.'],
-  ['Your work:', 'आपका काम:', 'ನಿಮ್ಮ ಕೆಲಸ:'],
+  ['You chose', 'आपने चुना', 'ನೀವು ಆರಿಸಿದ್ದು'],
   ['Remove {work}', '{work} हटाएं', '{work} ತೆಗೆಯಿರಿ'],
   ['You can pick up to {n}.', 'आप {n} तक चुन सकते हैं।', 'ನೀವು {n} ವರೆಗೆ ಆರಿಸಬಹುದು.'],
   ['Search work', 'काम खोजें', 'ಕೆಲಸ ಹುಡುಕಿ'],

@@ -11,6 +11,7 @@ import type {
   JobSeekerForm,
   Language,
   OtpProof,
+  FoundProfile, Pin, Place,
   OtpSent,
   PinStart,
   PhoneVerified,
@@ -51,7 +52,8 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   /** The WhatsApp code before a PIN is made (contract 3.1c); `resendOf` = the previous requestId. */
   sendPinCode(phone: string, resendOf?: string): Promise<OtpSent>;
   /** Right code: nobody is signed in yet, this phone may now make the PIN with that requestId (5 minutes). */
-  checkPinCode(input: { phone: string; requestId: string; code: string }): Promise<void>;
+  /** `found`: the profiles this number opens, [] for none; null when the server did not say. */
+  checkPinCode(input: { phone: string; requestId: string; code: string }): Promise<{ found: FoundProfile[] | null }>;
   /** A new number (or after Laboura's check) sets its 4-digit PIN and is signed in. */
   pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean; otpRequestId?: string }): Promise<AuthResult>;
   /** Number + PIN. */
@@ -91,6 +93,10 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   /** `withTeam`: Laboura's team already registered this number for this kind (only a newer server says so). */
   startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }>;
   formOptions(): Promise<FormOptions>;
+  /** Areas by name; the point only puts the near ones first. [] from a server without the list. */
+  places(query: string, near: Pin | null): Promise<Place[]>;
+  /** The known areas around a point, nearest first (up to 20 km). [] from a server without the list. */
+  placesAround(point: Pin): Promise<{ name: string; km: number }[]>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;
   registerJobSeeker(form: JobSeekerForm, otp: OtpProof): Promise<RegisterResult>;

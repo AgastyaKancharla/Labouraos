@@ -48,7 +48,7 @@ async function makePin(first: string, again: string) {
   await typePin(again);
 }
 
-const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
+const CONSENT = 'Laboura may call or WhatsApp me to help me finish signing up. (If you want)';
 
 describe('the connected sign-in screen (LiveS2Login)', () => {
   beforeEach(() => {
@@ -163,19 +163,18 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     }
   });
 
-  it('making a PIN without the "Laboura may call or WhatsApp me" tick sends nothing', async () => {
-    const api = fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'create_pin' as const, lockedUntil: null }) });
+  it('the "Laboura may call or WhatsApp me" tick is free: without it the PIN is made, and the server is told no', async () => {
+    const api = fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'create_pin' as const, lockedUntil: null }), pinSet: async () => ({ accessToken: 'tok', account: pinAccount() }) });
     await draw(api);
     await fireEvent.press(await screen.findByTestId('s2-role-job'));
     await giveNumber();
     await screen.findByText('Choose your 4-digit PIN');
     await makePin('4821', '4821');
-    await fireEvent.press(screen.getByTestId('s2-pin-save'));
-    expect(screen.getByText('Please tick this to continue')).toBeTruthy();
-    expect(api.pinSet).not.toHaveBeenCalled();
     // The privacy page is one tap away.
     await fireEvent.press(screen.getByTestId('s2-privacy'));
     expect(router.push).toHaveBeenCalledWith('/v2/X4Privacy');
+    await fireEvent.press(screen.getByTestId('s2-pin-save'));
+    await waitFor(() => expect(api.pinSet).toHaveBeenCalledWith(expect.objectContaining({ contactConsent: false })));
   });
 
   it('a PIN the server finds too easy is refused in plain words, and another can be chosen', async () => {
@@ -663,7 +662,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
         config: codeConfig,
         pinStart: needCode,
         sendPinCode: async () => sentCode(),
-        checkPinCode: async () => undefined,
+        checkPinCode: async () => ({ found: null }),
         pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true }) }),
       });
       await draw(api);
@@ -687,6 +686,79 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await fireEvent.press(screen.getByTestId('s2-pin-save'));
       await waitFor(() => expect(api.pinSet).toHaveBeenCalledWith({ phone: '9876543210', pin: '4821', pinAgain: '4821', contactConsent: true, otpRequestId: 'req-1' }));
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J1Register'));
+    });
+
+    const toCode = async (api: ReturnType<typeof fakeApi>) => {
+      await draw(api);
+      await giveNumber();
+      await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
+    };
+    const asha = { kind: 'job_seeker' as const, name: 'Asha Rao', work: 'Cook', area: 'BTM Layout', photoUrl: null };
+
+    it('log in, registered by the team: their own profile shows after the code, a tap leads to the PIN and opens it', async () => {
+      searchParams.current = { mode: 'Returning user' };
+      const profile = { id: 'p-1', kind: 'job_seeker' as const, displayName: 'Asha Rao' };
+      const api = fakeApi({
+        config: codeConfig, pinStart: needCode, sendPinCode: async () => sentCode(), checkPinCode: async () => ({ found: [asha] }),
+        pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true, profiles: [profile] as never }) }),
+      });
+      await toCode(api);
+      // The sixth digit is enough: no button.
+      expect(await screen.findByText('We found your account')).toBeTruthy();
+      expect(screen.getByText('Asha Rao')).toBeTruthy();
+      expect(screen.getByText('Cook · BTM Layout')).toBeTruthy();
+      // The number is only partly shown on the card.
+      expect(screen.getByText('+91 98••• ••210')).toBeTruthy();
+      expect(api.checkPinCode).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('s2-found-0'));
+      await makePin('4821', '4821');
+      await fireEvent.press(screen.getByText(CONSENT));
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J2Home'));
+      expect(api.startSignup).not.toHaveBeenCalled();
+    });
+
+    it('log in with a number that has no account: says so, and one tap goes on with the same number', async () => {
+      searchParams.current = { mode: 'Returning user' };
+      const api = fakeApi({
+        config: codeConfig, pinStart: needCode, sendPinCode: async () => sentCode(), checkPinCode: async () => ({ found: [] }),
+        pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true }) }),
+      });
+      await toCode(api);
+      expect(await screen.findByText('No account with this number')).toBeTruthy();
+      expect(screen.getByText('+91 98765 43210')).toBeTruthy();
+      expect(screen.getByText('Do you want to create one?')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('s2-role-biz'));
+      await makePin('4821', '4821');
+      await fireEvent.press(screen.getByText(CONSENT));
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/B1Register'));
+      expect(api.sendPinCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('no account: another number can be typed', async () => {
+      searchParams.current = { mode: 'Returning user' };
+      const api = fakeApi({ config: codeConfig, pinStart: needCode, sendPinCode: async () => sentCode(), checkPinCode: async () => ({ found: [] }) });
+      await toCode(api);
+      await fireEvent.press(await screen.findByTestId('s2-none-change'));
+      expect(screen.getByTestId('s2-phone')).toBeTruthy();
+    });
+
+    it('a sign-up on a number with another kind of profile: open that one, or go on to the new one with no second question', async () => {
+      const profile = { id: 'p-1', kind: 'job_seeker' as const, displayName: 'Asha Rao' };
+      const api = fakeApi({
+        config: codeConfig, pinStart: needCode, sendPinCode: async () => sentCode(), checkPinCode: async () => ({ found: [asha] }),
+        pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true, profiles: [profile] as never }) }),
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-biz'));
+      await giveNumber();
+      await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
+      await fireEvent.press(await screen.findByTestId('s2-found-new'));
+      await makePin('4821', '4821');
+      await fireEvent.press(screen.getByText(CONSENT));
+      await fireEvent.press(screen.getByTestId('s2-pin-save'));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/B1Register'));
     });
 
     it('a number that has a PIN asks for the PIN only: no code', async () => {
@@ -762,7 +834,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
         config: codeConfig,
         pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null, resetByCode: true }),
         sendPinCode: async () => sentCode('req-9'),
-        checkPinCode: async () => undefined,
+        checkPinCode: async () => ({ found: null }),
         pinSet: async () => ({ accessToken: 'tok', account: pinAccount({ phoneVerified: true, profiles: [jsProfile], lastProfileId: jsProfile.id }) }),
       });
       searchParams.current = { mode: 'Returning user' };
@@ -822,7 +894,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
         config: codeConfig,
         pinStart: needCode,
         sendPinCode: async () => sentCode(),
-        checkPinCode: async () => undefined,
+        checkPinCode: async () => ({ found: null }),
         pinSet: async () => {
           throw refused(400, 'OTP_EXPIRED');
         },

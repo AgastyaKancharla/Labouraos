@@ -21,6 +21,7 @@ import type { BusinessInterview,
   JobSeekerHome,
   KeptItem,
   Language,
+  FoundProfile, Place,
   OtpSent,
   ProfileHome,
   ProfileKind,
@@ -650,7 +651,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     },
     sendPinCode: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/pin/code/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
     checkPinCode: async ({ phone, requestId, code }) => {
-      await api.post('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+      const answer = await api.post<{ found?: (Omit<FoundProfile, 'kind'> & { kind: WireKind })[] }>('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+      return { found: Array.isArray(answer?.found) ? answer.found.map((item) => ({ ...item, kind: toKind(item.kind) })) : null };
     },
     pinSet: async ({ phone, pin, pinAgain, contactConsent, otpRequestId }) => {
       const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, ...(otpRequestId ? { otpRequestId } : {}), device: await device(), language: await language() }, { auth: false });
@@ -722,6 +724,23 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     },
     // The server names a trade's usual pay marketSalaryMin/MaxPaise and sends no id; the screens read
     // salaryMin/MaxPaise and id (17 Nov: "Usual pay ₹NaN" on Add a vacancy).
+    places: async (query, near) => {
+      const at = near ? `&lat=${near.latitude}&lng=${near.longitude}` : '';
+      try {
+        return (await api.get<{ places?: Place[] }>(`/me/places?q=${encodeURIComponent(query)}${at}`)).places ?? [];
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return [];
+        throw err;
+      }
+    },
+    placesAround: async (point) => {
+      try {
+        return (await api.get<{ areas?: { name: string; km: number }[] }>(`/me/places/around?lat=${point.latitude}&lng=${point.longitude}`)).areas ?? [];
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return [];
+        throw err;
+      }
+    },
     formOptions: async () => {
       const raw = await api.get<Omit<FormOptions, 'trades'> & { trades?: (Partial<Trade> & { name: string; marketSalaryMinPaise?: number; marketSalaryMaxPaise?: number })[] }>('/me/form-options');
       return {

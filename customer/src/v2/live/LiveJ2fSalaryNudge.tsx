@@ -31,6 +31,8 @@ import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { SalaryCard } from './designForms';
+import { COMMON_LANGUAGES } from '../data/languages';
+import { LanguagePicker } from './LanguagePicker';
 import { MONTHS, STARTS, TRAVEL_KM, dobKey, dobParts, dobUsable, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
@@ -126,13 +128,13 @@ const options = (pairs: readonly (readonly [value: string, label: string])[]): K
 
 const GENDERS = options([['male', 'Male'], ['female', 'Female'], ['other', 'Other']]);
 const PERIODS = options([['monthly', 'Each month'], ['daily', 'Each day']]);
-const SHIFTS = options([['day', 'Day'], ['night', 'Night'], ['rotational', 'Changes'], ['any', 'Any shift']]);
+const SHIFTS = options([['day', 'Day'], ['night', 'Night'], ['rotational', 'Rotational'], ['any', 'Any shift']]);
 const JOB_TYPES = options([['full_time', 'Full time'], ['part_time', 'Part time'], ['live_in', 'Stay at the workplace']]);
 const BANDS = options([['1-5', '1-5'], ['6-20', '6-20'], ['21-50', '21-50'], ['51-200', '51-200'], ['200+', '200+']]);
 const DAYS = options([['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']]);
 const ROLES = options([['shop_owner', 'Shop owner'], ['shop_staff', 'Shop staff'], ['auto_driver', 'Auto or cab driver'], ['security_guard', 'Security guard'], ['existing_worker', 'Working person'], ['other', 'Other']]);
 /** The English names the server keeps (the sign-up's list). */
-const LANGUAGES = options(['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Urdu', 'Malayalam', 'Marathi', 'Bengali', 'Odia'].map((name) => [name, name] as const));
+const LANGUAGES = options([...COMMON_LANGUAGES].map((name) => [name, name] as const));
 const TRAVEL = options([...new Set([2, ...TRAVEL_KM, 30])].sort((a, b) => a - b).map((km) => [String(km), `${km} km`] as const));
 /** The picture beside the title of each part. */
 const SECTION_ICON: Partial<Record<MessageKey, string>> = {
@@ -626,6 +628,14 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
       case 'chips': {
         const picked = listOf(value);
         const flip = (next: string) => set(f.key, picked.includes(next) ? picked.filter((v) => v !== next) : [...picked, next]);
+        if (f.choices === 'spoken') {
+          return (
+            <Col gap={8}>
+              <Txt v="lbl">{label}</Txt>
+              <LanguagePicker values={picked} onChange={(next) => set(f.key, next)} />
+            </Col>
+          );
+        }
         return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), listOf(base[f.key]))} values={picked} onPick={flip} />;
       }
       case 'select': {

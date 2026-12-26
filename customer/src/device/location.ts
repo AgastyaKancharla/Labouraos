@@ -63,6 +63,17 @@ export async function readPin(): Promise<PinResult> {
   }
 }
 
+/** The PIN code at a place on the map, only when the person already allowed the location (nothing is asked here); else null. */
+export async function postalCodeAt(latitude: number, longitude: number): Promise<string | null> {
+  try {
+    if (!(await Location.getForegroundPermissionsAsync()).granted) return null;
+    const code = (await inTime(addressAt(latitude, longitude), POSTAL_CODE_MS))?.postalCode ?? null;
+    return code && /^\d{6}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 /** About where a typed area is (the phone's own lookup), to about a kilometre; null when the phone does not know it. */
 export async function placeOfArea(area: string, pincode: string): Promise<Pin | null> {
   try {

@@ -94,7 +94,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
 
   it('the salary card has the server\'s usual pay for his work, and says when he asks for more; no number of jobs', async () => {
     const api = await draw(fakeApi(saves(jsDetails())));
-    expect(await screen.findByText('Usual pay: Cook')).toBeTruthy();
+    expect(await screen.findByText('What businesses pay')).toBeTruthy();
     expect(screen.queryByTestId('j2f-asks-more')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Lower: Lowest salary you will take'));
     expect(screen.getByTestId('j2f-minSalary').props.value).toBe('17000');

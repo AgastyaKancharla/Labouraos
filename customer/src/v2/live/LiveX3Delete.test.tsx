@@ -42,10 +42,10 @@ describe('the connected "Delete my account" (LiveX3Delete)', () => {
     const api = fakeApi({ config: pinConfig, deletionInfo: async () => info() });
     await draw(api);
     expect(await screen.findByTestId('x3-kept')).toHaveTextContent(/Kept, because the law asks.*Payments, invoices/);
-    expect(screen.getByTestId('x3-how-long')).toHaveTextContent(/Our team deletes each account by hand/);
+    expect(screen.getByTestId('x3-how-long')).toHaveTextContent(/Our team deletes it within 30 days/);
     expect(screen.queryByTestId('x3-guarantee')).toBeNull();
     // Nothing of the sample page: its days, its plan, its pause button, its reasons or its money.
-    for (const sample of [/30 days/, /8 years/, /24 days left/, /Pause my profile/, /Why are you leaving/, /WhatsApp/, /₹/, /Placement service/]) expect(screen.queryByText(sample)).toBeNull();
+    for (const sample of [/8 years/, /24 days left/, /Pause my profile/, /Why are you leaving/, /WhatsApp/, /₹/, /Placement service/]) expect(screen.queryByText(sample)).toBeNull();
     expect(api.requestDeletion).not.toHaveBeenCalled();
   });
 

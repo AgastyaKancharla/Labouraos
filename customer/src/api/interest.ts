@@ -50,6 +50,15 @@ export interface SuitableJobsPage {
   /** False = a preview: the sign-up is not finished, so "Interested" is not possible yet. */
   canSayInterested: boolean;
   jobs: SuitableJob[];
+  /** With no job: the open jobs in the person's own work that one answer keeps away. */
+  almost?: AlmostJobs[];
+}
+
+export interface AlmostJobs {
+  reason: 'pay' | 'distance' | 'shift';
+  jobs: number;
+  payUpToPaise: number | null;
+  nearestKm: number | null;
 }
 
 /** A person who suits a vacancy: the first name only, and no way to reach them. */
@@ -158,11 +167,18 @@ function toPerson(raw: unknown): SuitablePerson[] {
   ];
 }
 
+function toAlmost(raw: unknown): AlmostJobs[] {
+  const a = rec(raw);
+  const jobs = num(a.jobs);
+  if ((a.reason !== 'pay' && a.reason !== 'distance' && a.reason !== 'shift') || !jobs) return [];
+  return [{ reason: a.reason, jobs, payUpToPaise: num(a.payUpToPaise), nearestKm: num(a.nearestKm) }];
+}
+
 export function toSuitableJobs(raw: unknown, page: number): SuitableJobsPage {
   const w = rec(raw);
   const waiting = toWaiting(JOBS_WAITING, w.waiting);
   const jobs = waiting === null ? list(w.jobs).flatMap(toJob) : [];
-  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs };
+  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost) };
 }
 
 export function toSuitablePeople(raw: unknown, page: number): SuitablePeoplePage {

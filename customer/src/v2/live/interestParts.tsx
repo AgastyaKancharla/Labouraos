@@ -4,9 +4,10 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import type { errorText } from '@/api/errorText';
-import { interestQueryKeys, nextPage, type Interest, type JobsWaiting, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
+import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsWaiting, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
+import { rupees } from '@/lib/money';
 import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
@@ -467,6 +468,41 @@ function WaitingCard({ words, params, testID }: { words: WaitingWords; params?: 
       </Row>
       <Btn label={words.button} onPress={() => nav.go(words.to, params)} testID={`${testID}-next`} />
     </Card>
+  );
+}
+
+const ALMOST_BUTTONS: Record<AlmostJobs['reason'], { label: string; first: string }> = {
+  pay: { label: 'Change my pay', first: 'minSalary' },
+  distance: { label: 'Change how far I travel', first: 'travelDistanceKm' },
+  shift: { label: 'Change my shift', first: 'shiftPreference' },
+};
+
+function almostWords(almost: AlmostJobs): string {
+  const one = almost.jobs === 1;
+  const n = almost.jobs;
+  if (almost.reason === 'pay') {
+    const pay = rupees(almost.payUpToPaise ?? 0);
+    return one ? t2('1 job near you in your work pays up to {pay} a month. You asked for more.', { pay }) : t2('{n} jobs near you in your work pay up to {pay} a month. You asked for more.', { n, pay });
+  }
+  if (almost.reason === 'distance') {
+    const km = almost.nearestKm ?? 0;
+    return one ? t2('1 job in your work is {km} km away. That is further than you said you can travel.', { km }) : t2('{n} jobs in your work are further than you said you can travel. The nearest is {km} km away.', { n, km });
+  }
+  return one ? t2('1 job near you in your work has another shift.') : t2('{n} jobs near you in your work have another shift.', { n });
+}
+
+/** Under an empty job list: the open jobs one answer of the person keeps away, and the button to change that answer. */
+export function AlmostCards({ almost, testID }: { almost: readonly AlmostJobs[]; testID: string }) {
+  const nav = useNav();
+  return (
+    <>
+      {almost.map((row) => (
+        <Card key={row.reason} variant="focus" tone="due" gap={10} testID={`${testID}-${row.reason}`}>
+          <Txt v="small" w={600}>{almostWords(row)}</Txt>
+          <Btn label={ALMOST_BUTTONS[row.reason].label} size="sm" onPress={() => nav.go('J2fSalaryNudge', { first: ALMOST_BUTTONS[row.reason].first })} testID={`${testID}-${row.reason}-change`} />
+        </Card>
+      ))}
+    </>
   );
 }
 

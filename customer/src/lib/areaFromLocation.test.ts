@@ -8,7 +8,15 @@ const areas = [
 
 describe('Locate me fills area and pin code', () => {
   it('uses the phone pin code to pick the area', () => {
-    expect(areaFromLocation(areas, { latitude: 12.93, longitude: 77.62 }, '560078')).toMatchObject({ area: 'JP Nagar', pincode: '560078' });
+    expect(areaFromLocation(areas, { latitude: 12.918, longitude: 77.592 }, '560078')).toMatchObject({ area: 'JP Nagar', pincode: '560078' });
+  });
+  it("a pin code shared by several areas does not move the person kilometres away: the phone's own name for the place wins", () => {
+    // Owner's phone, 26 Dec 2026: at JP Nagar 8th Phase it said BTM Layout 2nd Stage, the only area listed for 560076.
+    const btm = [{ name: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 }];
+    const home = { latitude: 12.8805, longitude: 77.5785 };
+    expect(areaFromLocation(btm, home, '560076', 'JP Nagar 8th Phase')).toEqual({ area: 'JP Nagar 8th Phase', pincode: '560076', pin: { latitude: 12.88, longitude: 77.58 } });
+    // The phone knows only the city: no area is made up, the person picks.
+    expect(areaFromLocation(btm, home, '560076', 'Bengaluru')).toEqual({ area: null, pincode: '560076', pin: null });
   });
   it('without a pin code, takes the nearest listed area and its pin code', () => {
     expect(areaFromLocation(areas, { latitude: 12.907, longitude: 77.586 }, null)).toEqual({ area: 'JP Nagar', pincode: '560078', pin: { latitude: 12.9063, longitude: 77.5857 } });

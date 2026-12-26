@@ -118,7 +118,7 @@ describe('the connected job seeker form rules', () => {
     expect(stepProblem(STEP.travel, filled({ travelKm: null }), TODAY)).toBe('Please pick how far you can travel.');
     // A distance or shift this form does not offer (saved by the old form) is asked again.
     expect(stepProblem(STEP.travel, filled({ travelKm: 30 }), TODAY)).toBe('Please pick how far you can travel.');
-    expect(stepProblem(STEP.when, filled({ shift: 'rotational' }), TODAY)).toBe('Please pick when you can work.');
+    expect(stepProblem(STEP.when, filled({ shift: 'rotational' }), TODAY)).toBeNull();
     expect(stepProblem(STEP.salary, filled({ salaryMinPaise: null }), TODAY)).toBe('Please add the lowest pay you will take.');
     expect(stepProblem(STEP.salary, filled({ salaryMaxPaise: 1_000_000 }), TODAY)).toBe('The salary you hope for cannot be less than your lowest salary.');
     expect(stepProblem(STEP.when, filled({ availableFrom: '2026-12-01' }), TODAY)).toBe('Please pick when you can start.');

@@ -22,7 +22,7 @@ export const EMPHASIS: readonly Row[] = [
   ['We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.', 'only this first time', 'सिर्फ इस पहली बार', 'ಈ ಮೊದಲ ಬಾರಿ ಮಾತ್ರ'],
   ['Two quick steps. Businesses trust a checked profile.', 'Businesses trust a checked profile', 'जांची हुई प्रोफाइल पर भरोसा', 'ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್'],
   ['Three quick steps, with your permission first. Businesses trust a checked profile.', 'Businesses trust a checked profile', 'जांची हुई प्रोफाइल पर भरोसा', 'ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್'],
-  ['Use the same date as on your ID card.', 'same date as on your ID card', 'वही तारीख', 'ದಿನಾಂಕವನ್ನೇ'],
+  ['Use the same date of birth as on your government ID.', 'same date of birth as on your government ID', 'वही जन्म तारीख', 'ಹುಟ್ಟಿದ ದಿನಾಂಕವನ್ನೇ'],
   // Photo and ID
   ['Your details stay yours. We use them only after you say yes.', 'only after you say yes', 'आपके हां कहने के बाद ही', 'ಹೌದು ಎಂದ ಮೇಲೆ ಮಾತ್ರ'],
   ['It shows you are a real person, 18 or older. Businesses trust a checked profile.', 'Businesses trust a checked profile', 'जांची हुई प्रोफाइल पर भरोसा', 'ಪರಿಶೀಲಿಸಿದ ಪ್ರೊಫೈಲ್'],
@@ -70,7 +70,7 @@ export const MORE_STRONG: Readonly<Record<string, readonly string[]>> = {
   "So we can find work near you. We never ask for your house address.": ["మీ ఇంటి అడ్రస్ ఎప్పుడూ అడగం", "உங்கள் வீட்டு முகவரியை ஒருபோதும் கேட்க மாட்டோம்", "നിങ്ങളുടെ വീട്ടുവിലാസം ഒരിക്കലും ചോദിക്കില്ല"],
   "Ask for what you need. We look for jobs that pay it.": ["అంత జీతం ఇచ్చే ఉద్యోగాలు", "அந்தச் சம்பளம் தரும் வேலைகளை", "അത്രയും ശമ്പളം തരുന്ന ജോലികൾ"],
   "We use your details only with your yes. You can ask us to delete them any time.": ["మీరు సరే అంటేనే", "உங்கள் சம்மதத்துடன் மட்டுமே", "നിങ്ങൾ സമ്മതിച്ചാൽ മാത്രം"],
-  "Use the same date as on your ID card.": ["మీ ID కార్డ్ మీద ఉన్న తేదీనే", "உங்கள் ID கார்டில் உள்ள அதே தேதியை", "നിങ്ങളുടെ ID കാർഡിലെ അതേ തീയതി"],
+  "Use the same date of birth as on your government ID.": ["పుట్టిన తేదీనే", "அதே பிறந்த தேதியை", "അതേ ജനനത്തീയതി"],
   "Two quick steps. Businesses trust a checked profile.": ["చెక్ చేసిన ప్రొఫైల్‌ను బిజినెస్‌లు నమ్ముతాయి", "சரிபார்த்த புரொஃபைலை பிசினஸ்கள் நம்புகின்றன", "പരിശോധിച്ച പ്രൊഫൈൽ ബിസിനസുകൾ വിശ്വസിക്കുന്നു"],
   "Three quick steps, with your permission first. Businesses trust a checked profile.": ["చెక్ చేసిన ప్రొఫైల్‌ను బిజినెస్‌లు నమ్ముతాయి", "சரிபார்த்த புரொஃபைலை பிசினஸ்கள் நம்புகின்றன", "പരിശോധിച്ച പ്രൊഫൈൽ ബിസിനസുകൾ വിശ്വസിക്കുന്നു"],
   "So our team knows who to talk to. Workers never see your number.": ["మీ నంబర్ ఎప్పుడూ కనిపించదు", "உங்கள் நம்பரைப் பார்க்கவே முடியாது", "നിങ്ങളുടെ നമ്പർ ഒരിക്കലും കാണില്ല"],

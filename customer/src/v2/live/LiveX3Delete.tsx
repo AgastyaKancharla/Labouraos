@@ -225,7 +225,7 @@ export default function LiveX3Delete() {
                     testID="x3-rewards"
                   />
                 ) : null}
-                <Li left={<Tile small tone="orange">!</Tile>} title="It is not done at once" sub="Our team deletes each account by hand after you ask." last testID="x3-how-long" />
+                <Li left={<Tile small tone="orange">!</Tile>} title="It is not done at once" sub="Our team deletes it within 30 days." last testID="x3-how-long" />
               </List>
               {guaranteeRunning ? (
                 <Note tone="bad">

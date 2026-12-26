@@ -65,7 +65,7 @@ const BANDS: readonly EmployeeBand[] = ['1-5', '6-20', '21-50', '51-200', '200+'
 const SHIFTS: readonly { value: Shift; label: string }[] = [
   { value: 'day', label: 'Day' },
   { value: 'night', label: 'Night' },
-  { value: 'rotational', label: 'Changes' },
+  { value: 'rotational', label: 'Rotational' },
   { value: 'any', label: 'Any shift' },
 ];
 

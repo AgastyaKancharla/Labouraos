@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
   Image,
@@ -392,6 +392,8 @@ interface ScreenProps {
   page?: string | number;
   /** A page that must be seen whole, like the PIN keys: on a short phone its top is one small line. */
   whole?: boolean;
+  /** A short page with one question and nothing to type: it stands in the middle (owner, 26 Dec 2026). A longer one scrolls as always. */
+  middle?: boolean;
   /** Page colour; the design's light blue unless given. */
   bg?: string;
   testID?: string;
@@ -405,7 +407,7 @@ export const SHORT_PHONE = 720;
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', whole = false, middle = false, bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
   const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
@@ -423,7 +425,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
         top={moves ? header : undefined}
         page={`${title}|${page}`}
         style={{ flex: 1 }}
-        contentStyle={[styles.body, { paddingBottom: pad }]}
+        contentStyle={[styles.body, { paddingBottom: pad }, middle && keyboard === 'closed' ? { flexGrow: 1, justifyContent: 'center' } : null]}
         testID={testID ? `${testID}-body` : undefined}
       >
         {children}
@@ -843,17 +845,20 @@ interface InputProps {
   secure?: boolean;
   maxLength?: number;
   onFocus?: () => void;
+  /** The field itself, for a page that moves on to it by itself. */
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   testID?: string;
 }
 
 /** `.inp` with its `.lbl`. */
-export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, testID }: InputProps) {
+export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, inputRef, testID }: InputProps) {
   return (
     <Col gap={6}>
       {label ? <Txt v="lbl">{label}</Txt> : null}
       <View style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null]}>
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
+          ref={inputRef}
           testID={testID}
           accessibilityLabel={label || placeholder ? t2(label ?? placeholder ?? '') : undefined}
           value={value}

@@ -8,7 +8,7 @@ import { useNav } from '../nav';
 import { Between, Btn, C, Card, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Tabs, Tag, Tile, Txt, ic, tileFg } from '../ui';
 import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
-import { TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AlmostCards, TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -151,6 +151,7 @@ export default function LiveJ3Jobs() {
             </Card>
           ) : null}
 
+          {jobs.length === 0 ? <AlmostCards almost={first.almost ?? []} testID="j3-almost" /> : null}
           {jobs.length === 0 ? (
             <Card style={styles.empty} testID="j3-empty">
               <Tile tone="blue" size={64}>

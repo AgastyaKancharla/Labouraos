@@ -84,10 +84,15 @@ export function pictured(pictures: Readonly<Record<string, string>>, offered: re
 export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
-      <Icon d={d} size={26} color={on ? C.blue : C.navy} />
-      <Txt v="tiny" w={600} center color={on ? C.blue : C.navy}>
+      <Icon d={d} size={26} color={on ? C.white : C.navy} />
+      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.white : C.navy}>
         {label}
       </Txt>
+      {on ? (
+        <View style={styles.pickTick}>
+          <Icon d={ic.check} size={14} color={C.blue} sw={3.6} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -184,7 +189,7 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
           </View>
           <Between gap={6} align="flex-start">
             <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>
-            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>{t2('Usual pay: {work}', { work: t2(usual.work) })}</Txt>
+            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>What businesses pay</Txt>
             <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
           </Between>
         </Col>
@@ -284,7 +289,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
 }
 
 
-const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Changes', any: 'Any shift' };
+const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Rotational', any: 'Any shift' };
 const JOB_WORDS: Readonly<Record<string, string>> = { full_time: 'Full time', part_time: 'Part time', live_in: 'Stay at the workplace' };
 
 /** What the ID card can say about a job seeker: what they typed, or what the server has. A missing answer is left out. */
@@ -1401,7 +1406,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
             </Tile>
           }
         >
-          <Txt v="small">We keep only the last 4 digits of your Aadhaar number, never a picture of the card.</Txt>
+          <Txt v="small">Aadhaar is your choice. We keep your name, date of birth, gender, area, PIN code and only the last 4 digits. The photo inside the QR is deleted after our check, in 30 days at most. We never keep the full number or a picture of the card.</Txt>
         </Li>
       </List>
       <Txt v="link" center onPress={() => setMode('other')} style={styles.linkRow} testID="id-other">
@@ -1624,7 +1629,8 @@ const CAMERA = '#0B1E4A';
 const styles = StyleSheet.create({
   gap: { gap: 14 },
   pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pickOn: { borderColor: C.blue, backgroundColor: C.blue100 },
+  pickOn: { borderColor: C.blue, backgroundColor: C.blue },
+  pickTick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },

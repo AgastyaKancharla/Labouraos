@@ -54,15 +54,16 @@ export function dobUsable(key: string, todayKey: string): boolean {
 
 // ------------------------------------------------------------------ when he can start
 
-export const STARTS = ['Now', 'In 1 week', 'In 1 month'] as const;
+/** Six fixed steps, each saved as a real date, so the office can count who is ready when (owner, 26 Dec 2026). */
+export const STARTS = ['Now', 'In 3 days', 'In 1 week', 'In 15 days', 'In 1 month', 'In 2 months'] as const;
 export type StartChoice = (typeof STARTS)[number];
-const START_DAYS: Record<StartChoice, number> = { Now: 0, 'In 1 week': 7, 'In 1 month': 30 };
+const START_DAYS: Record<StartChoice, number> = { Now: 0, 'In 3 days': 3, 'In 1 week': 7, 'In 15 days': 15, 'In 1 month': 30, 'In 2 months': 60 };
 
 export function isStartChoice(value: string): value is StartChoice {
   return STARTS.some((choice) => choice === value);
 }
 
-/** The date sent as `availableFrom` (India time): today, in 7 days or in 30 days. */
+/** The date sent as `availableFrom` (India time): today, or so many days from it. */
 export function startDate(choice: StartChoice, todayKey: string): string {
   return addDays(todayKey, START_DAYS[choice]);
 }
@@ -77,8 +78,8 @@ export function startChoiceOf(availableFrom: string, todayKey: string): StartCho
 /** How far from home, in km (the remade design's choices; the server takes any whole number above 0). */
 export const TRAVEL_KM: readonly number[] = [3, 5, 8, 10, 15, 20];
 
-/** The shifts this form offers (the server also knows "rotational", which the remade design does not ask). */
-export const SHIFT_CHOICES: readonly Shift[] = ['day', 'night', 'any'];
+/** The shifts this form offers. Rotational (it changes week by week) is not "any": a person may take a fixed night but not a changing one. */
+export const SHIFT_CHOICES: readonly Shift[] = ['day', 'night', 'rotational', 'any'];
 
 // ------------------------------------------------------------------ money typed in rupees
 

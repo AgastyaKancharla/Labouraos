@@ -57,8 +57,10 @@ const next = () => fireEvent.press(screen.getByTestId('j1-next'));
 
 async function typeDob(day: string, month: string, year: string) {
   await fireEvent.changeText(await screen.findByTestId('j1-dob-day'), day);
-  await fireEvent.press(screen.getByLabelText('Month: Choose'));
-  await fireEvent.press(screen.getByText(month));
+  // Two digits, and the months open by themselves.
+  // "1" may still become 12: the months open with a tap.
+  if (day.length === 1 && Number(day) < 4) await fireEvent.press(screen.getByLabelText('Month: Choose'));
+  await fireEvent.press(await screen.findByText(month));
   await fireEvent.changeText(screen.getByTestId('j1-dob-year'), year);
 }
 
@@ -114,7 +116,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByLabelText('Month: Choose')).toBeTruthy();
     expect(screen.getByText('1 of 10')).toBeTruthy();
     await passAge();
-    expect(screen.queryByText('Your work:')).toBeNull();
+    expect(screen.queryByTestId('j1-chosen')).toBeNull();
     for (const sample of [/Ravi/, /LB-20481/, /JP Nagar 8th Phase/, /83284/]) expect(screen.queryByText(sample)).toBeNull();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
   });
@@ -141,7 +143,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     // Salary: typed in rupees, starts empty.
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('');
-    expect(screen.getByText('Usual pay: Cook')).toBeTruthy();
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/What businesses in Bengaluru pay: Cook/);
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
     await next();
@@ -192,7 +194,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     // PIN sign-in: no code goes with a sign-up.
     expect(api.registerJobSeeker.mock.calls[0]?.[1]).toEqual({ requestId: PIN_PROOF, code: '' });
     // "You are in": the name he typed and the code the server gave.
-    expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('You are in, Meena Kumari');
+    expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('Your profile is ready, Meena Kumari');
     // The ID card has only what he typed and the server's code; nobody is called verified.
     expect(screen.getByTestId('j1-done-card')).toHaveTextContent(/Not verified yet.*Meena Kumari.*Cook · 5 years.*BTM Layout · up to 10 km from home.*Wants ₹16,000.*Day · Full time.*ID JS-2001.*Kannada, Hindi/);
     expect(screen.queryByText(/\bfee\b|₹499|to pay\b/i)).toBeNull();
@@ -200,8 +202,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.sheetLink).toHaveBeenCalledWith('p-new', 'registration');
     expect(steps.submitConsent).toHaveBeenCalledTimes(1);
     expect(steps.submitConsent).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, [...NEEDED, 'promotions'], 'mock-hash');
-    expect(screen.getByText(/Two quick steps/)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do it now');
+    expect(screen.getByTestId('j1-done-next')).toHaveTextContent(/2 steps left.*Take a selfie.*Show your government ID/);
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Finish my profile');
     expect(screen.queryByText(/VERIFIED|Verified|LB-/)).toBeNull();
     expect(api.me).toHaveBeenCalled();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
@@ -241,36 +243,37 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
     expect(steps.submitConsent).not.toHaveBeenCalled();
-    expect(screen.getByText(/with your permission first/)).toBeTruthy();
-    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Do it now');
+    expect(screen.getByTestId('j1-done-next')).toHaveTextContent(/3 steps left.*Your permission/);
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Finish my profile');
   });
 
-  it('with the new interviews: straight to the jobs, and the ID check is not asked for first', async () => {
+  it('with the new interviews: the two steps left come first, and the jobs are one tap away', async () => {
     const api = fakeApi({ registerJobSeeker: registered, sheetLink, config: async () => ({ ...(await withSupport()), appInterviews: true }) });
     await draw(api, account(), spied());
     await fillToPermission();
     await tickAll();
     await next();
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
-    expect(screen.getByText(/See jobs and tap Interested\. It is free\./)).toBeTruthy();
-    expect(screen.queryByText(/still to do|finds an interview/)).toBeNull();
-    expect(screen.queryByTestId('j1-go-on')).toBeNull();
+    expect(screen.getByTestId('j1-done-next')).toHaveTextContent(/2 steps left/);
+    expect(screen.getByTestId('j1-go-on')).toHaveTextContent('Finish my profile');
     await fireEvent.press(screen.getByTestId('j1-jobs'));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J3Jobs');
   });
 
-  it('the terms do not load: the three plain ticks, and nothing is called saved', async () => {
+  it('the terms do not load: no ticks and nothing is sent; "Try again" brings the page', async () => {
     const api = fakeApi({ registerJobSeeker: registered, sheetLink });
     const steps = spied();
+    const real = steps.legalDocument.getMockImplementation()!;
     steps.legalDocument.mockRejectedValue(networkError());
     await draw(api, account(), steps);
     await fillToPermission();
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3));
-    await tickAll();
+    expect(await screen.findByTestId('j1-terms-failed')).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     await next();
-    expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
-    expect(api.sheetLink).not.toHaveBeenCalled();
-    expect(screen.getByText(/with your permission first/)).toBeTruthy();
+    expect(api.registerJobSeeker).not.toHaveBeenCalled();
+    steps.legalDocument.mockImplementation(real);
+    await fireEvent.press(screen.getByTestId('j1-terms-retry'));
+    expect(await screen.findByText('Job matching: Use my details to find me jobs.')).toBeTruthy();
   });
 
   it('the pictures are the works of the server\'s own list, and "All work" opens the whole list', async () => {
@@ -305,16 +308,18 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     await fireEvent.press(screen.getByText('5 km'));
     await next();
-    await fireEvent.press(screen.getByLabelText('Raise: Lowest pay you will take'));
+    await fireEvent.press(screen.getByLabelText('Raise: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
-    await fireEvent.press(screen.getByLabelText('Raise: Lowest pay you will take'));
+    await fireEvent.press(screen.getByLabelText('Raise: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('17000');
-    await fireEvent.press(screen.getByLabelText('Lower: Lowest pay you will take'));
+    await fireEvent.press(screen.getByLabelText('Lower: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
-    expect(screen.getByText('Usual pay: Cook')).toBeTruthy();
-    expect(screen.queryByText(/fewer jobs will suit you/)).toBeNull();
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/What businesses in Bengaluru pay: Cook/);
+    expect(screen.queryByTestId('j1-usual')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '40000');
-    expect(screen.getByTestId('j1-usual')).toHaveTextContent(/fewer jobs will suit you/);
+    expect(screen.getByTestId('j1-usual')).toHaveTextContent(/^You may not get a job at this pay\. Most businesses pay up to/);
+    await fireEvent.press(screen.getByTestId('j1-use-usual'));
+    expect(screen.queryByTestId('j1-usual')).toBeNull();
     // How many jobs that is, the server does not say: no number is made up.
     expect(screen.queryByText(/\d+ jobs/)).toBeNull();
   });
@@ -331,7 +336,48 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
   });
 
-  it('own work, pay by the day, "Use my location" and the other choices are sent as the server names them', async () => {
+  it('an area with phases asks which part; the distance says which areas it covers', async () => {
+    const phase = (n: string, latitude: number) => ({ name: `BTM Layout ${n}`, city: 'Bengaluru', latitude, longitude: 77.6 });
+    const api = fakeApi({
+      places: async (q: string) => (q === 'BTM Layout' ? [phase('1st Stage', 12.91), phase('2nd Stage', 12.93)] : []),
+      placesAround: async () => [{ name: 'Jayanagar', km: 2 }, { name: 'Koramangala', km: 4 }, { name: 'Hebbal', km: 14 }],
+    });
+    await draw(api);
+    await passAge();
+    await fireEvent.press(screen.getByTestId('j1-trade-Cook'));
+    expect(screen.getByTestId('j1-chosen')).toHaveTextContent(/You chose.*1 of 3.*Cook/);
+    await next();
+    await fireEvent.press(screen.getByText('I am new, or less than 1 year'));
+    await next();
+    await fireEvent.press(screen.getByTestId('j1-area-BTM Layout'));
+    await fireEvent.press(await screen.findByText('2nd Stage'));
+    expect(screen.getByTestId('j1-area')).toHaveTextContent('BTM Layout 2nd Stage');
+    expect(screen.getByTestId('j1-pincode').props.value).toBe('560076');
+    await next();
+    await fireEvent.press(screen.getByText('3 km'));
+    expect(await screen.findByTestId('j1-covers')).toHaveTextContent('Covers 1 areaJayanagar');
+    await fireEvent.press(screen.getByText('5 km'));
+    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more than 3 km');
+  });
+
+  it('every language: more than the common ten, found by another name, or typed', async () => {
+    const api = fakeApi();
+    const { LanguagePicker } = jest.requireActual<typeof import('./LanguagePicker')>('./LanguagePicker');
+    const { ALL_LANGUAGES } = jest.requireActual<typeof import('../data/languages')>('../data/languages');
+    expect(ALL_LANGUAGES.length).toBeGreaterThan(190);
+    expect(new Set(ALL_LANGUAGES.map((l) => l.name)).size).toBe(ALL_LANGUAGES.length);
+    const change = jest.fn();
+    await renderWithApp(<LanguagePicker values={['Kannada']} onChange={change} />, { api, account: account() });
+    await fireEvent.press(screen.getByTestId('lang-more'));
+    await fireEvent.changeText(screen.getByTestId('lang-search'), 'lambadi');
+    await fireEvent.press(screen.getByTestId('lang-Banjara'));
+    expect(change).toHaveBeenLastCalledWith(['Kannada', 'Banjara']);
+    await fireEvent.changeText(screen.getByTestId('lang-search'), 'zzz tongue');
+    await fireEvent.press(screen.getByTestId('lang-own'));
+    expect(change).toHaveBeenLastCalledWith(['Kannada', 'Zzz tongue']);
+  });
+
+  it('own work, "Use my location" and the other choices are sent as the server names them', async () => {
     const api = fakeApi({ registerJobSeeker: registered });
     await draw(api, account({ contactMe: true }));
     await passAge();
@@ -350,9 +396,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     await fireEvent.press(screen.getByText('5 km'));
     await next();
-    await fireEvent.press(screen.getByText('Each day'));
-    await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '600');
-    await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '800');
+    await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
+    await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '18000');
     await next();
     await fireEvent.press(screen.getByText('Any shift'));
     await fireEvent.press(screen.getByText('Now'));
@@ -376,7 +421,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
       area: 'BTM Layout',
       pincode: '560076',
       // The area's centre, with no GPS accuracy: not the phone's own position.
-      pin: { latitude: 12.9166, longitude: 77.6101 },
+      pin: { latitude: 12.92, longitude: 77.61 },
       travelKm: 5,
       trades: [
         { trade: 'other', otherName: 'Tailor', years: 0 },
@@ -384,16 +429,16 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
       ],
       availableFrom: today,
       lookingSince: today,
-      salaryMinPaise: 60_000,
-      salaryMaxPaise: 80_000,
-      salaryPeriod: 'daily',
+      salaryMinPaise: 1_600_000,
+      salaryMaxPaise: 1_800_000,
+      salaryPeriod: 'monthly',
       shift: 'any',
       jobType: 'live_in',
       languagesSpoken: ['Tamil'],
       heardFrom: 'laboura_app',
     });
     // He ticked "Laboura may call me" at sign-in: the team's call is promised.
-    expect(await screen.findByText(/with your permission first/)).toBeTruthy();
+    expect(await screen.findByTestId("j1-done-next")).toHaveTextContent(/3 steps left/);
   });
 
   it('under 18 stops on the first step: nothing is sent, not even the age check', async () => {
@@ -488,12 +533,13 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fillToPermission();
     await waitFor(() => expect(screen.queryByTestId('j1-terms-loading')).toBeNull());
     await next();
-    // Five are needed; "Offers" is his choice.
-    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(5);
+    // Five permissions and the terms are needed; "Offers" is his choice.
+    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(6);
     // The reason stands beside the button too: the boxes can be far up the page.
     expect(screen.getByTestId('j1-tick-missing')).toHaveTextContent('Tick the box marked in red to go on.');
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes).toHaveLength(6);
+    expect(boxes).toHaveLength(7);
+    await fireEvent.press(boxes[6]!);
     for (const box of boxes.slice(0, 4)) await fireEvent.press(box);
     await next();
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(1);
@@ -553,7 +599,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(await screen.findByTestId('j1-note')).toHaveTextContent('Could not reach Laboura. Check your internet and try again.');
     expect(screen.getByText('Your permission')).toBeTruthy();
     await next();
-    expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('You are in, Meena Kumari');
+    expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('Your profile is ready, Meena Kumari');
     expect(api.registerJobSeeker).toHaveBeenCalledTimes(2);
   });
 
