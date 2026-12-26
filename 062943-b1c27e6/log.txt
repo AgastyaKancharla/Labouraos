@@ -374,3 +374,15 @@ Real jobs nearby.
   * b8-setup-body-content / b8-call "Ask Laboura to call me Ask Laboura to call me": changed the page
   * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
   * q6-details / Pay, Change, ₹15,000 to ₹18,000 a month "Pay, Change, ₹15,000 to ₹18,000 a month Pay Change ₹15,000 t": went to q6-vacancy-body-content
+  * q6-vacancy-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * q6-vacancy-body-content / More people "More people": changed the page
+  * q6-vacancy-body-content / Each month "Each month Each month": changed the page
+  * q6-vacancy-body-content / Each day "Each day Each day": changed the page
+  * q6-vacancy-body-content / q6-save "Save changes Save changes": changed the page
+  * q6-vacancy-body-content / q6-edit-cancel "Do not change Do not change": went to q6-details
+  * q6-details / Shift, Any shift, Change "Shift, Any shift, Change Shift Any shift Change": went to q6-vacancy-body-content
+  * q6-vacancy-body-content / I know the legal minimum wage "I know the legal minimum wage I know the legal minimum wage": changed the page
+  * q6-vacancy-body-content / q6-shift-save "Save this shift Save this shift": changed the page
+  * q6-vacancy-body-content / Now "Now Now": NOTHING CHANGED
+  * q6-vacancy-body-content / In 1 week "In 1 week In 1 week": changed the page
+  * q6-vacancy-body-content / In 1 month "In 1 month In 1 month": changed the page
