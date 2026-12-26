@@ -3093,3 +3093,10 @@ OK log in j2-home
   * x1-alerts-live-body-content / x1-item-eb7527d5-41ff-4e0e-8ac1-cfeccaf0c8e3 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
   * x1-settings / x1-item-eb7527d5-41ff-4e0e-8ac1-cfeccaf0c8e3 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
   * j2-home-body-content / j2-latest "Joining date confirmed, 11:50 AM, The joining is confirmed f": went to x1-alerts-live-body-content
+  * j2-home-body-content / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j2-home-body-content / j2-help "Talk to Laboura, 08048318000 · ID JS-00011 Talk to Laboura 0": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-report-1 "Fake job or fake person Fake job or fake person": went to com.android.systemui
+  * com.android.systemui / Close "Close": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-report-2 "Payment or refund problem Payment or refund problem": went to com.android.systemui
+  * com.android.systemui / Registration "Registration Registration": changed the page
+  * com.android.systemui / Interview "Interview Interview": changed the page
