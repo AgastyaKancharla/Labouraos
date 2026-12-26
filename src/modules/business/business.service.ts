@@ -1375,6 +1375,10 @@ export class BusinessService {
       }
     }
 
+    // One check for every way of deleting a profile (money, refunds, guarantee, placement, interview, vacancy, claim, bypass flag):
+    // 409 ERASE_BLOCKED with every reason in plain words.
+    await this.anonymisationService.assertCanErase('business', id);
+
     const res = await this.anonymisationService.anonymise(
       'business',
       id,

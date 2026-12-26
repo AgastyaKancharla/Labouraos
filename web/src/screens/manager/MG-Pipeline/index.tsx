@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { teamShort } from '../_kit/kit';
 import { RunButton } from '../_kit/RunButton';
 import { MatchmakerOversight, type MatchmakerView } from '../../shared/MatchmakerOversight';
+import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 
 /** GET /manager/pipeline. */
 export interface PipelineResponse {
@@ -122,6 +123,8 @@ export default function Pipeline() {
                           run={() => api.post<{ created: boolean }>('/manager/pipeline/remind', { kind: r.kind === 'job_seeker' ? 'job_seeker' : 'placement', id: r.id })}
                           success={(res) => (res.created ? `${r.agent?.name ?? 'The agent'} will call first` : 'Already on the agent’s list')}
                         />
+                        {/* 26 Dec 2026: only a job seeker's row (a replacement row is about a placement, not a business to delete). */}
+                        {r.kind === 'job_seeker' && <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.code} />}
                       </td>
                     </tr>
                   ))}

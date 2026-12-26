@@ -5,12 +5,9 @@ import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DataRequestActor, DataRequestService, istDateKey, LONG_NUMBER } from '../data-request/data-request.service';
-import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
+import { checkEraseBlockers, disputeAndMoneyBlockers } from '../../common/anonymisation/erase-blockers';
 import { CustomerRequestsService } from './customer-requests.service';
 
-/** A person selected or working through Laboura: nothing says yet what is kept, so nothing is erased. */
-const LIVE_PLACEMENT_STATUSES = ['awaiting_payment', 'confirmed', 'active'];
-const LIVE_INTERVIEW_STATUSES = ['offered', 'confirmed'];
 const OPEN_STATUSES = ['requested', 'in_progress'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -260,27 +257,19 @@ export class CustomerDeletionDeskService {
       if (others) return [`${code}: other people use this business in the app too. There is no rule for this yet.`];
     }
     const out: string[] = [];
-    if (record.kind === 'job_seeker') {
-      if (!flags) out.push(`${code}: could not check if a refund is owed. Try again.`);
-      else if (flags.refundOwed) out.push(`${code}: a refund is still owed. It is paid first, then the account is deleted.`);
-      else if (flags.guaranteeRunning && !row.refundLossAcknowledged) out.push(`${code}: the refund guarantee is running and the person has not confirmed that deleting ends it.`);
+    // One check for every way of erasing (erase-blockers.ts): money, refunds, the guarantee, a live placement,
+    // an open interview, an open vacancy, an open claim and a bypass flag. A referral partner has only the
+    // flag and the money checks. The two money facts come from the app account (deletionInfo), as before.
+    if (record.kind === 'referral') {
+      for (const b of await disputeAndMoneyBlockers(this.prisma, 'referral', recordId)) out.push(`${code}: ${b.text}`);
+      return out;
     }
-    if (record.kind !== 'referral') {
-      const subject = record.kind === 'job_seeker' ? { jobSeekerId: recordId } : { businessId: recordId };
-      const [placements, interviews] = await Promise.all([
-        this.prisma.placement.count({ where: { ...subject, status: { in: LIVE_PLACEMENT_STATUSES } } }),
-        this.prisma.interview.count({ where: { ...subject, status: { in: LIVE_INTERVIEW_STATUSES } } }),
-      ]);
-      if (placements) out.push(`${code}: has a live placement. There is no rule yet on what to keep, so this waits until the placement ends.`);
-      if (interviews) out.push(`${code}: has an open interview. Cancel it or record its result first.`);
-    }
-    if (record.kind === 'business') {
-      const vacancies = await this.prisma.vacancy.count({ where: { businessId: recordId, status: { in: LIVE_VACANCY_STATUSES } } });
-      if (vacancies) out.push(`${code}: has an open vacancy. Close it first.`);
-    }
-    // The anonymise service's own refusals: an open claim, a bypass flag, unpaid money.
-    const check = await this.anonymisation.canAnonymise(record.kind, recordId);
-    if (!check.allowed) out.push(`${code}: ${check.reason ?? 'cannot be erased now'}.`);
+    const check = await checkEraseBlockers(this.prisma, null, record.kind, recordId, {
+      flags: record.kind === 'job_seeker' ? flags : { guaranteeRunning: false, refundOwed: false },
+      guaranteeAcknowledged: row.refundLossAcknowledged,
+      now: this.clock.now(),
+    });
+    for (const b of check.reasons) out.push(`${code}: ${b.text}`);
     return out;
   }
 
