@@ -222,12 +222,13 @@ export default function LiveX2Help() {
                     <Icon d={ic.mail} size={20} color={tileFg('blue')} sw={2} />
                   </Tile>
                 }
-                title="Email Laboura"
-                sub={email}
                 right={<Btn label="Email" variant="line" size="sm" onPress={() => openUrl(emailUrl(email, code ? `Help · ${code}` : 'Help'))} testID="x2-email" />}
                 last
                 testID="x2-mail"
-              />
+              >
+                <Txt v="small" w={700}>Email Laboura</Txt>
+                <Txt v="tiny" muted fit>{email}</Txt>
+              </Li>
             ) : null}
           </List>
         ) : null}

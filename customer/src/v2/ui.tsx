@@ -211,6 +211,8 @@ interface TxtProps {
   size?: number;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** One line, made smaller when it does not fit: an email address must not break in two. */
+  fit?: boolean;
   onPress?: () => void;
   testID?: string;
   children?: ReactNode;
@@ -221,11 +223,13 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
-export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, onPress, testID, children }: TxtProps) {
+export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   return (
     <Text
       testID={testID}
-      numberOfLines={numberOfLines}
+      numberOfLines={fit ? 1 : numberOfLines}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.75 : undefined}
       onPress={onPress}
       accessibilityRole={onPress ? 'link' : undefined}
       style={[
