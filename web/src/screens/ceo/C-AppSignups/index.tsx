@@ -103,10 +103,10 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
   ];
 
   return (
-    <>
+    <div className="app-numbers">
       <div className="app-range" role="group" aria-label="Period">
         {RANGES.map((r) => (
-          <button key={r} type="button" className={`tag ${days === r ? 'tb' : 'tn'}`} aria-pressed={days === r} onClick={() => setDays(r)}>
+          <button key={r} type="button" className="app-range__day" aria-pressed={days === r} onClick={() => setDays(r)}>
             {r === 1 ? 'Today' : `Last ${r} days`}
           </button>
         ))}
@@ -121,6 +121,7 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
       </StatGrid>
 
       <Card title="Day by day">
+        <div className="app-days">
         <DayBars
           label="Phones that opened the app first time, and people who joined, each day"
           days={d?.byDay.map((x) => x.day) ?? []}
@@ -130,6 +131,7 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
           ]}
           empty="Nobody opened the app in this period."
         />
+        </div>
         <p className="sub">A download counts here once the app is opened. Downloads that were never opened show only in the Play Store and App Store.</p>
       </Card>
 
@@ -154,7 +156,7 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
         </ul>
       </Card>
 
-      <Card title={place ? placeLabel(place) : 'Everyone who came to the app'} flush>
+      <Card title={place ? placeLabel(place) : 'Everyone who came to the app'}>
         <DataTable
           key={place ?? 'all'}
           columns={columns}
@@ -178,7 +180,7 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
           <StatTile label="Paid by businesses" value={d ? rupees(d.activity.businessPaidPaise) : '—'} detail={d ? `${d.activity.businessPayments} payments` : undefined} tone="gold" loading={loading} />
         </StatGrid>
       </Card>
-    </>
+    </div>
   );
 }
 
@@ -200,8 +202,8 @@ function Outside() {
     { key: 'since', header: 'With us since', cell: (r) => formatDateIST(r.since), sortValue: (r) => r.since, csv: (r) => formatDateIST(r.since) },
   ];
   return (
-    <Card title="We have them, but they are not in the app yet" flush>
-      <p className="sub" style={{ padding: '10px 18px 0' }}>When one of them signs in with the same mobile number, the app opens the profile our team already made.</p>
+    <Card title="We have them, but they are not in the app yet">
+      <p className="sub">When one of them signs in with the same mobile number, the app opens the profile our team already made.</p>
       <DataTable columns={columns} rows={q.data?.rows} rowKey={(r) => r.key} caption="Not in the app yet" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} emptyTitle="Everyone is in the app." download="not-in-the-app-yet" />
     </Card>
   );

@@ -1,6 +1,11 @@
-.app-range { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.app-numbers { display: grid; gap: 18px; margin-top: 16px; }
+.app-numbers > * { min-width: 0; margin: 0; }
+.app-range { display: flex; gap: 8px; flex-wrap: wrap; }
+.app-range__day { border: 1px solid rgba(0, 84, 194, 0.18); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-weight: 600; min-height: 40px; padding: 6px 16px; cursor: pointer; }
+.app-range__day[aria-pressed='true'] { background: var(--royal); border-color: var(--royal); color: #fff; }
+.app-days { max-width: 640px; }
 .app-places { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.app-places li > * { display: grid; grid-template-columns: minmax(180px, 260px) 1fr 48px; gap: 14px; align-items: center; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; }
+.app-places li > * { display: grid; grid-template-columns: minmax(180px, 260px) 1fr 48px; gap: 14px; align-items: center; width: 100%; padding: 6px 10px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; }
 .app-places button { cursor: pointer; }
 .app-places button:hover, .app-places button[aria-pressed='true'] { background: rgba(0, 84, 194, 0.08); }
 .app-places__name { font-weight: 600; }
