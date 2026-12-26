@@ -2743,3 +2743,77 @@ Real jobs nearby.
      [|Me
       |Me
   tap j2-match-go "See the next step See the next step"
+  -- match-69488ef0-712a-403f-9fd4-cedd2edd803f
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|new · 1
+      |new · 1
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |Finish in 23 hours
+      |Almost there
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      match-69488ef0-712a-403f-9fd4-cedd2edd803f-chosen|You picked Sun 27 Dec, 12:30 PM.
+      |ID check done
+      |Confirm your interview
+      |You pay ₹499 once, GST included. It covers up to 3 interviews.
+     [match-69488ef0-712a-403f-9fd4-cedd2edd803f-pay|Confirm your interview
+      |Confirm your interview
+     [match-69488ef0-712a-403f-9fd4-cedd2edd803f-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|मेरी नौकरियां, आपके ऑफर, interviews and Results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Confirm your interview
+      |Pay once · ₹499, GST included
+      |Ravi · For JS-00011
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |What the fee pays for
+      |1
+      |Your interview is fixed
+      |You see the business, the time, the address and the way there.
+      |2
+      |Up to 3 interviews
+      |You pay once. The next ones are in the same fee.
+      |3
+      |Help from our team
+      |You can call Laboura about your interview from the app.
+      p1-promise|Our promise. If you go to your interviews and no business selects you in 30 days, your ₹499 comes back.
+      |Good to know before you pay
+      |ID check
+      |Done
+  tap p1-go "Confirm your interview Confirm your interview"
+  -- reg-pay
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 3 of 3
+      |Confirm your interview
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |You pay once, for up to 3 interviews. If you go to them and no business selects you in 30 days, your ₹499 come
+      |If you miss an interview without telling us, this refund ends. Laboura does not promise a job. The pay is offe
+      reg-pay-legal|Version 1.4
+     [|I have read and agree to these terms
+      reg-pay-agree|I have read and agree to these terms
+      |Tick the box above to see how to pay.
