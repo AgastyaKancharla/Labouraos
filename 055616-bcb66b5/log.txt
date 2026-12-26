@@ -3833,3 +3833,50 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^Set up and vacancies "Set up and vacancies, Your vacancies, your shop an"
+  tap b8-shop "1, Show us your shop, One photo at your shop 1 Sho"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Why this photo? It shows Laboura that your shop is real.
+      |1
+      |Find your shop on Google Maps
+      |Type the name of your shop
+     [shop-search|Type the name of your shop
+     [shop-by-link|Paste a Google Maps link instead
+      |Paste a Google Maps link instead
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  tap shop-no-place "My shop is not on Google Maps My shop is not on Go"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+      |Laboura will call you about your shop
+      |We call Monday to Saturday, 9:00 AM to 7:00 PM.
+      |You can keep looking at people and tapping Interested. You pay for your first interview after this call.
+OK not on Google Maps
+
+### it deletes its account
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
