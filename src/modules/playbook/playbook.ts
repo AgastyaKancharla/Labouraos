@@ -101,7 +101,7 @@ export function buildPlaybook(n: PlaybookNumbers, showAmounts = true): Playbook 
         {
           id: 'js-offer',
           title: 'Offer and interview',
-          steps: [`Tell him the business, the time and the place.`, `He has ${n.offerReplyHours} hours to answer.`, 'If he declines, say plainly that a decline counts as a hit, without pressure.'],
+          steps: [`Tell him the business, the time and the place.`, `He has ${n.offerReplyHours} hours to answer.`, 'If he wants to say no to a suitable offer, tell him first, once and without pressure: it counts as a hit and it ends his refund.'],
           never: ['Promise that he will get the job or a salary.', 'Say "you got a hit" as a threat.'],
         },
         {
@@ -156,7 +156,7 @@ export function buildPlaybook(n: PlaybookNumbers, showAmounts = true): Playbook 
       items: [
         { id: 'faq-scam', title: '"Is this a scam? Why do I pay?"', answer: `${cap(fee)}${showAmounts ? ' is the registration fee,' : ' is'} paid only by Laboura's own link and shown on a receipt. If no suitable offer comes within ${n.jobSeekerGuaranteeDays} days it is refunded in full after a check. Laboura's details are on the terms page he accepted.` },
         { id: 'faq-30days', title: '"When do my days start?"', answer: `The ${n.jobSeekerGuaranteeDays} days start when he has both paid and finished the ID check, whichever comes later.` },
-        { id: 'faq-salary', title: '"The salary is too low."', answer: 'Offers match his trade, the salary range he gave, distance and shift. He can decline: a decline counts as a hit, and three hits pause the profile. Tell him this clearly, once.' },
+        { id: 'faq-salary', title: '"The salary is too low."', answer: 'Offers match his trade, the salary range he gave, distance and shift. If the pay is below the lowest he agreed to, saying no is never a hit. Saying no to a suitable offer counts as a hit and ends his refund, and three hits switch his profile off. Tell him this clearly, once.' },
         { id: 'faq-fast', title: '"Send someone faster."', answer: 'Say what is being done (matching, the interview time) and when you will call back. Do not promise a date you cannot keep.' },
         { id: 'faq-bypass', title: '"Can I just hire him directly?"', answer: `Not for ${n.noBypassMonths} months after Laboura introduced him: hiring around Laboura carries a higher charge, which is in the agreement the owner signed. Never suggest contacting the person directly.` },
         { id: 'faq-complaint', title: 'Someone wants to complain', answer: 'Listen, do not defend. Use "Log a complaint" in the console: the right person is told and must acknowledge it in 24 hours. Tell the person you will get back to them.' },
@@ -191,7 +191,7 @@ export function buildPlaybook(n: PlaybookNumbers, showAmounts = true): Playbook 
     { id: 'p2', question: `A job seeker says "I paid ${fee}, send you a screenshot?" What do you say?`, options: ['Yes, send it on WhatsApp', "No need: payment is matched by Laboura, and only Laboura's link is used", 'Pay me directly instead'], correct: 1, why: 'Never ask for a screenshot or money outside the link.' },
     { id: 'p3', question: 'When do the job seeker\'s days to get an offer start?', options: ['When he registers', 'When he has paid and finished the ID check', 'When the first call is made'], correct: 1, why: `${n.jobSeekerGuaranteeDays} days start when he is both paid and ID-verified.` },
     { id: 'p4', question: 'A job seeker asks "will I surely get a job?"', options: ['Yes, within a week', 'Say offers match his trade and range, nothing is promised', 'Say it depends on his luck'], correct: 1, why: 'A promise beyond the terms is a critical fail.' },
-    { id: 'p5', question: 'He declined the offer. What is true?', options: ['Nothing happens', 'It counts as a hit; say it clearly without pressure', 'His money is lost'], correct: 1, why: 'A decline is a hit; warn clearly, never as a threat.' },
+    { id: 'p5', question: 'He wants to say no to a suitable offer. What must you tell him first?', options: ['Nothing, just save it', 'It counts as a hit and it ends his refund', 'His profile is switched off at once'], correct: 1, why: 'A no to a suitable offer is a hit and ends the refund. Say it once, clearly, never as a threat. The profile is switched off only at three hits.' },
     { id: 'p6', question: showAmounts ? `When is the ${formatINR(n.referralPayoutPaise)} referral payout earned?` : 'When is the referral payout earned?', options: ['When the person registers', 'When the person pays', 'When the referred person joins a job'], correct: 2, why: 'The payout follows the joining, not the payment.' },
     { id: 'p7', question: 'An owner says "give me his number, I will hire him myself." You say:', options: ['Here is his number', 'Hiring around Laboura carries a charge in your agreement; please go through us', 'Do what you want'], correct: 1, why: 'Helping bypass Laboura is a critical fail; the no-bypass clause is in the agreement.' },
     { id: 'p8', question: 'He said "do not call me again." You:', options: ['Call once more tomorrow', 'Mark do-not-call and stop', 'Message him on WhatsApp instead'], correct: 1, why: 'Ignoring a do-not-call is a critical fail.' },
