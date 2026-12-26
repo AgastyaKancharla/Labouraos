@@ -105,9 +105,10 @@ export class CustomerOptionsService {
         select: { name: true, pincode: true, latitude: true, longitude: true },
       }),
       this.prisma.trade.findMany({
-        where: { active: true },
+        // A trade with no group is one staff typed on a call ("Could Engineer"): customers never see it (owner, 26 Dec 2026).
+        where: { active: true, category: { not: null } },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: { name: true, salaryMinPaise: true, salaryMaxPaise: true, minimumWageLevel: true },
+        select: { name: true, category: true, alsoCalled: true, salaryMinPaise: true, salaryMaxPaise: true, minimumWageLevel: true },
       }),
     ]);
     const legalMinimumWagePaise: Record<string, number> = {
@@ -121,6 +122,9 @@ export class CustomerOptionsService {
       areas,
       trades: trades.map((t) => ({
         name: t.name,
+        /** The group it is listed under and the other words people use for it, so typing "mali" finds Gardener. */
+        category: t.category,
+        alsoCalled: t.alsoCalled,
         marketSalaryMinPaise: t.salaryMinPaise,
         marketSalaryMaxPaise: t.salaryMaxPaise,
         minimumWageLevel: t.minimumWageLevel,
