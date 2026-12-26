@@ -16,7 +16,7 @@ import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { useNumberChoice } from '../../shared/NumberPicker';
 import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
-import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
+import { cleanFit, FitLine, Grouped, NobodyYet, type Distance, type Fit, type MatchGroup } from './fitBits';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -41,6 +41,8 @@ export interface TodayPerson {
   salaryPeriod: string | null;
   readiness: Readiness;
   fit: Fit;
+  /** Owner, 26 Dec 2026: the distance in words; older servers leave it out. */
+  distance?: Distance;
   group?: MatchGroup;
   paid: boolean;
   /** Switch pay_before_interview: null while it is off. */
@@ -209,7 +211,7 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
           <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>{' '}
           {!p.bookable && p.readiness.key !== 'ready' && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
-        <FitLine fit={p.fit} />
+        <FitLine fit={p.fit} distance={p.distance} />
         <ContactLines c={p.lastContact} />
       </span>
       <span className="mt-person__act">

@@ -107,3 +107,8 @@
 .mt-pay__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
 .mt-pay__list li { overflow-wrap: anywhere; }
 .mt-pay__this { font-weight: 600; }
+
+/* Distance, big on each person row (owner, 26 Dec 2026). */
+.mt-distance { display: block; font-size: 16px; font-weight: 700; color: #1b2a4a; }
+.mt-distance--area { color: #8a5a00; }
+.mt-distance--unknown { color: #a42020; }

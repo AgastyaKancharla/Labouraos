@@ -15,6 +15,13 @@ export interface Fit {
   salaryGap?: boolean;
 }
 
+/** How far he lives from the shop, already worded by the server (owner, 26 Dec 2026): never a number the server did not work out. */
+export interface Distance {
+  kind: 'exact' | 'area' | 'unknown';
+  km: number | null;
+  text: string;
+}
+
 export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short';
 const GROUPS: Array<[MatchGroup, string]> = [
   ['ready', 'Ready'],
@@ -48,14 +55,28 @@ export function Grouped<T extends { id: string; group?: MatchGroup }>({ people, 
   );
 }
 
+/** The distance, big on each person row: "6.2 km straight line" / "about 6 km (his area to the shop)" / "Distance not known, ask his area". */
+export function DistanceBig({ distance }: { distance: Distance }) {
+  return (
+    <span className={`mt-distance mt-distance--${distance.kind}`} data-testid="distance" data-kind={distance.kind}>
+      <span aria-hidden="true">📍</span> {distance.text}
+    </span>
+  );
+}
+
+/** The engine's own km fact ("3.2 km", "3.2 km from X (preferred)"): the big distance line replaces it. */
+const KM_FACT = /^\d+(\.\d+)? km\b/;
+
 /** Chips, the facts that fit, and each question on its own line. */
-export function FitLine({ fit }: { fit: Fit }) {
+export function FitLine({ fit, distance }: { fit: Fit; distance?: Distance }) {
   const gap = fit.ask?.find((a) => a.startsWith('Salary gap'));
   const questions = (fit.ask ?? []).filter((a) => a !== gap);
   // The first "why" is the same / related line, shown as the chip.
-  const facts = fit.tier ? fit.why.slice(1) : fit.why;
+  const withTier = fit.tier ? fit.why.slice(1) : fit.why;
+  const facts = distance ? withTier.filter((w) => !KM_FACT.test(w)) : withTier;
   return (
     <span className="mt-fit">
+      {distance && <DistanceBig distance={distance} />}
       <span className="mt-chips">
         {fit.tier && <span className={`mt-pill ${fit.tier === 'same' ? 'mt-good' : 'mt-info'}`}>{fit.tier === 'same' ? 'Same work' : 'Related work, ask first'}</span>}
         {gap && <span className="mt-pill mt-warn">{gap}</span>}

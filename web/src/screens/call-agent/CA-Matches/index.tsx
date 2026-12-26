@@ -16,7 +16,7 @@ import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
 import { NeedsAction, useNeedsActionCount } from './NeedsAction';
 import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
-import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
+import { cleanFit, FitLine, Grouped, NobodyYet, type Distance, type Fit, type MatchGroup } from './fitBits';
 
 /**
  * Matches (owner, 19 Dec 2026): "the job profiles we have and the vacancies businesses have, in one place, so everyone
@@ -269,7 +269,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
   const [booking, setBooking] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['matches', 'vacancy', vacancyId, showPast],
-    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; bookable: boolean; group?: MatchGroup }>; nobody?: string[] }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
+    queryFn: () => api.get<{ vacancy: VacancyCard; total: number; people: Array<SeekerCard & { fit: Fit; distance?: Distance; bookable: boolean; group?: MatchGroup }>; nobody?: string[] }>(`/matches/vacancies/${encodeURIComponent(vacancyId)}/job-seekers${showPast ? '?showPast=true' : ''}`),
   });
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <p className="sub mt-pad">Loading…</p>;
@@ -286,7 +286,7 @@ function PeopleFor({ vacancyId, showPast, portalKey }: { vacancyId: string; show
             {p.age !== null ? ` ${p.age} yrs old · ` : ' '}{p.trade ?? '—'}{p.yearsExperience !== null ? ` (${p.yearsExperience} yrs)` : ''} · wants {money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}
             <PersonChips p={p} fit={p.fit} />
             {(p.readiness.key !== 'ready' || cleanFit(p.fit)) && <Pill r={p.readiness} />}
-            <FitLine fit={p.fit} />
+            <FitLine fit={p.fit} distance={p.distance} />
             <ContactLines c={p.lastContact} />
           </div>
           <div className="mt-act">
@@ -312,7 +312,7 @@ function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string 
   const [booking, setBooking] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['matches', 'seeker', seekerId],
-    queryFn: () => api.get<{ jobSeeker: SeekerCard; total: number; jobs: Array<VacancyCard & { fit: Fit; bookable: boolean }> }>(`/matches/job-seekers/${encodeURIComponent(seekerId)}/vacancies`),
+    queryFn: () => api.get<{ jobSeeker: SeekerCard; total: number; jobs: Array<VacancyCard & { fit: Fit; distance?: Distance; bookable: boolean }> }>(`/matches/job-seekers/${encodeURIComponent(seekerId)}/vacancies`),
   });
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <p className="sub mt-pad">Loading…</p>;
@@ -326,7 +326,7 @@ function JobsFor({ seekerId, portalKey }: { seekerId: string; portalKey: string 
         <div key={j.id} className="mt-pair" data-testid="match-job">
           <div className="mt-pair__main">
             <Link to={links.vacancy(j.code, j.business.code)}><b>{j.roleTitle || j.trade}</b></Link> · {j.business.name} · 📍 {[j.area, j.pincode].filter(Boolean).join(' ') || 'Area not set'} · {money(j.salaryMinPaise, j.salaryMaxPaise, j.salaryPeriod)} {(j.readiness.key !== 'ready' || cleanFit(j.fit)) && <Pill r={j.readiness} />}
-            <FitLine fit={j.fit} />
+            <FitLine fit={j.fit} distance={j.distance} />
           </div>
           <div className="mt-act">
             <DisabledBook gate={s.payGate} />

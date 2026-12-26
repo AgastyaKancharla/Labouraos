@@ -11,7 +11,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
 import { loadTradeResolver, relatedSources, relatedTargets, TradeResolver } from '../trade/related-trades';
-import { loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
+import { distanceWording, DistanceWording, loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
+import { seekersWithAreaCentrePin } from './pin-source';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
@@ -164,7 +165,7 @@ export class MatchesService {
 
   /** The people who fit one vacancy (inside the viewer's scope), in their groups. */
   async seekersForVacancy(actor: JwtPayload, vacancyId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const v = vacancies.find((x) => x.id === vacancyId || x.code === vacancyId);
     if (!v) throw new NotFoundException('Vacancy not found');
     const vr = vacancyReadiness(v, now);
@@ -173,6 +174,7 @@ export class MatchesService {
       .map(({ seeker, fit, readiness }) => ({
         ...this.seekerCard(seeker, readiness, now),
         fit,
+        distance: this.distanceOf(fit, seeker.id, areaPinIds),
         group: matchGroup(readiness, fit),
         paid: PAID_READINESS.includes(readiness),
         bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
@@ -188,13 +190,13 @@ export class MatchesService {
 
   /** The vacancies that fit one job seeker (inside the viewer's scope). Staff see the business name (owner, 19 Dec 2026). */
   async vacanciesForSeeker(actor: JwtPayload, seekerId: string, q: MatchesQuery) {
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, trade: undefined, area: undefined, mine: undefined });
     const s = seekers.find((x) => x.id === seekerId || x.code === seekerId);
     if (!s) throw new NotFoundException('Job seeker not found');
     const sr = seekerReadiness(s);
     const fits = this.fitsForSeeker(s, this.bucketVacancies(vacancies, resolver), policy, now, resolver);
     const jobs = fits
-      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, group: matchGroup(sr, fit), bookable: this.canBook(s, bookable(sr, readiness, fit)) }))
+      .map(({ vacancy, fit, readiness }) => ({ ...this.vacancyCard(vacancy, readiness), fit, distance: this.distanceOf(fit, s.id, areaPinIds), group: matchGroup(sr, fit), bookable: this.canBook(s, bookable(sr, readiness, fit)) }))
       .sort((a, b) => Number(b.bookable) - Number(a.bookable) || Number(!clean(a.fit)) - Number(!clean(b.fit))
         || Number(a.fit.rankLast) - Number(b.fit.rankLast) || (a.fit.distanceKm ?? 999) - (b.fit.distanceKm ?? 999));
     return { jobSeeker: this.seekerCard(s, sr, now), total: jobs.length, jobs };
@@ -279,7 +281,7 @@ export class MatchesService {
   async today(actor: JwtPayload, q: MatchesQuery) {
     const perJob = q.perJob === undefined ? PER_JOB_DEFAULT : Number(q.perJob);
     if (!Number.isInteger(perJob) || perJob < 1 || perJob > PER_JOB_MAX) throw new BadRequestException(`perJob must be 1 to ${PER_JOB_MAX}`);
-    const { seekers, vacancies, policy, now, resolver } = await this.load(actor, { ...q, showPast: undefined });
+    const { seekers, vacancies, policy, now, resolver, areaPinIds } = await this.load(actor, { ...q, showPast: undefined });
     const bySeekerTrade = this.bucketSeekers(seekers, resolver);
     const trade = q.trade?.trim();
     const jobs: Array<ReturnType<MatchesService['vacancyCard']> & { people: TodayPerson[]; total: number; bookableCount: number; notPaidCount: number; moreCount: number }> = [];
@@ -292,6 +294,7 @@ export class MatchesService {
         .map(({ seeker, fit, readiness }) => ({
           ...this.seekerCard(seeker, readiness, now),
           fit,
+          distance: this.distanceOf(fit, seeker.id, areaPinIds),
           group: matchGroup(readiness, fit),
           paid: PAID_READINESS.includes(readiness),
           bookable: this.canBook(seeker, bookable(readiness, vr, fit)),
@@ -432,6 +435,15 @@ export class MatchesService {
         : [],
     );
     const areaCentres = await loadPreferredAreaCentres(this.prisma, seekerRows);
+    // Owner, 26 Dec 2026: which pins are only the centre of his area (pin-source.ts), so the distance is worded honestly.
+    const areaRows = await this.prisma.area.findMany({
+      where: { active: true, mergedIntoId: null, latitude: { not: null }, longitude: { not: null } },
+      select: { nameKey: true, pincode: true, latitude: true, longitude: true },
+    });
+    const areaPinIds = seekersWithAreaCentrePin(
+      seekerRows,
+      areaRows.flatMap((a) => (a.latitude !== null && a.longitude !== null ? [{ nameKey: a.nameKey, pincode: a.pincode, latitude: a.latitude, longitude: a.longitude }] : [])),
+    );
     const seekers: Seeker[] = seekerRows
       .filter((s) => !blocked.has(s.id))
       .map(({ interviews, placements, identityVerifications, preferredLocalities, ...s }) => ({
@@ -456,7 +468,12 @@ export class MatchesService {
       : [];
     const takenBy = new Map(taken.map((t) => [t.vacancyId, t._count._all]));
     const vacancies: Vacancy[] = vacancyRows.filter((v) => (takenBy.get(v.id) ?? 0) < Math.max(1, v.headcount));
-    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now, resolver };
+    return { seekers, vacancies, policy: { salaryDaysPerMonth: policy.salaryDaysPerMonth, adultMinimumAge: policy.adultMinimumAge }, now, resolver, areaPinIds };
+  }
+
+  /** The distance in the agent's words: "6.2 km straight line", "about 6 km (his area to the shop)", or "Distance not known, ask his area". */
+  private distanceOf(fit: Fit, seekerId: string, areaPinIds: ReadonlySet<string>): DistanceWording {
+    return distanceWording({ km: fit.distanceKm, fromPreferredArea: fit.distanceFromArea ?? null, homePinIsAreaCentre: areaPinIds.has(seekerId) });
   }
 
   // ----- matching inside the same and related trades -----
@@ -573,7 +590,7 @@ export class MatchesService {
 }
 
 type Policy = { salaryDaysPerMonth: number; adultMinimumAge: number };
-type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; group: MatchGroup; paid: boolean; bookable: boolean };
+type TodayPerson = ReturnType<MatchesService['seekerCard']> & { fit: Fit; distance: DistanceWording; group: MatchGroup; paid: boolean; bookable: boolean };
 
 /** Same work with nothing to ask first. */
 function clean(fit: Fit): boolean {
