@@ -37,6 +37,8 @@ import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { takesChats } from '../staff/work-queue';
+import { chatFollowsCall } from './chat-follows-call';
+import { decryptDialledNumber } from './dialled-number';
 import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, callAgentHolders, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
@@ -703,6 +705,37 @@ export class WhatsAppInboxService {
   }
 
   // ------------------------------------------------------------------ sweep
+
+  /**
+   * Owner, 25 Dec 2026: the agent who talks to a person keeps that person's chat. The call save already does this at the moment
+   * a call is answered; this is the safety net for every other way a call can be saved (the browser phone reports "answered"
+   * first, the report arrives twice, a record made by hand) so no spoken-to chat stays with the holding account. It looks at the
+   * answered calls of the last 40 minutes, oldest first (the first speaker keeps), and is safe to run again and again: a chat
+   * already held by the agent, or by a call agent who spoke first, is left alone.
+   */
+  async sweepChatsFollowingCalls(now: Date = this.clock.now()): Promise<{ looked: number; moved: number }> {
+    const since = new Date(now.getTime() - 40 * 60_000);
+    const calls = await this.prisma.callRecord.findMany({
+      where: { answered: true, staffId: { not: null }, updatedAt: { gte: since } },
+      orderBy: { startedAt: 'asc' },
+      take: 300,
+      select: { staffId: true, subjectType: true, subjectId: true, extraNumberId: true, dialledPhoneEncrypted: true },
+    });
+    let moved = 0;
+    for (const call of calls) {
+      const phones: (string | null)[] = [];
+      if (call.dialledPhoneEncrypted) {
+        try { phones.push(decryptDialledNumber(call.dialledPhoneEncrypted)); } catch { /* not readable: the record is enough */ }
+      }
+      if (call.extraNumberId) {
+        phones.push((await this.prisma.extraContactNumber.findUnique({ where: { id: call.extraNumberId }, select: { phone: true } }))?.phone ?? null);
+      }
+      const subject = call.extraNumberId ? undefined : { type: call.subjectType, id: call.subjectId };
+      const result = await chatFollowsCall(this.prisma, { staffId: call.staffId, phones, subject }, now, this.live);
+      if (result) moved += 1;
+    }
+    return { looked: calls.length, moved };
+  }
 
   /**
    * Every couple of minutes: link new leads that have since been registered,
