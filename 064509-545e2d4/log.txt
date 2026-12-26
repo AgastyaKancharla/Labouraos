@@ -321,3 +321,129 @@ Real jobs nearby.
      [r1-cta|Continue
       |Continue
   tap r1-cta "Continue Continue"
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |4 of 4
+      |Rules and your yes
+      |!
+      |Never take money from anyone for Laboura.
+      |1
+      |You earn when a person you referred joins a job.
+      |2
+      |Your own code never pays you for yourself.
+      |3
+      |Nothing is paid today for referring a business.
+      |4
+      |You see only first names, never their number.
+      |5
+      |Fake sign-ups are never paid.
+      |Please tick · the first 2 are needed
+     [|Use my details (name, what I do, area and mobile number) to make me a referral partner.
+      |Use my details (name, what I do, area and mobile number) to make me a referral partner.
+     [|I have read the rules above.
+      |I have read the rules above.
+     [r1-cta|Become a partner
+      |Become a partner
+  ticked Use my details (name, what I do, area and mobile number) to make me a 
+  ticked I have read the rules above. I have read the rules above.
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  -- r1-register-body-content
+     [|Back
+      r1-help|Need help?
+      |Laboura
+      |4 of 4
+      |Rules and your yes
+      |2
+      |Your own code never pays you for yourself.
+      |3
+      |Nothing is paid today for referring a business.
+      |4
+      |You see only first names, never their number.
+      |5
+      |Fake sign-ups are never paid.
+      |Please tick · the first 2 are needed
+     [|Use my details (name, what I do, area and mobile number) to make me a referral partner.
+      |Use my details (name, what I do, area and mobile number) to make me a referral partner.
+     [|I have read the rules above.
+      |I have read the rules above.
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on t
+     [|Read the privacy notice
+     [r1-cta|Become a partner
+      |Become a partner
+  tap r1-cta "Become a partner Become a partner"
+  -- r1-register-body-content
+      r1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |Your partner code is ready
+      |Share it now. People can register with it straight away.
+      |Laboura
+      |Laboura
+      |PARTNER ID
+      |Not verified yet
+      |Suma Devi
+      |Auto or cab driver
+      |Jayanagar
+      |Add photo
+      |RF-00002
+      |₹200 per joining
+      |0 referred
+      |0 of 4 checks
+      |₹0 paid
+      r1-done-qr|QR code of your link
+      r1-done-code|Your code RF-00002
+      |Let them scan this with their phone camera
+     [r1-share|Share on WhatsApp
+      |Share on WhatsApp
+      |Still to do: the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later fro
+      |Laboura's team will call you to help you finish these steps.
+  tap r1-home "Go to Home Go to Home"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Suma · tap your card to change details
+     [|Suma Devi. PARTNER ID
+      |Laboura
+      |Laboura
+      |PARTNER ID
+      |Not verified yet
+      |Suma Devi
+      |Auto or cab driver
+      |Jayanagar · 560041
+      |Add photo
+      |RF-00002
+      |₹200 per joining
+      |0 referred
+      |0 of 4 checks
+      |Edit ›
+     [|Before you can be paid: 0 of 4 checks done ›
+      r2-ready|Before you can be paid: 0 of 4 checks done ›
+      |Earned so far
+      |₹0
+      |Waiting for you
+      |₹0
+     [r2-refer|Refer someone now
+      |Refer someone now
+      |Your people
+      r2-payouts|See payouts
+      |0
+      |referred
+      |0
+      |still looking
+      |0
+      |joined a job
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+OK partner sign-up
+
+### partner: every button from home
