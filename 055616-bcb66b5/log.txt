@@ -3880,3 +3880,65 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000053"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|A home. Restaurant. Jayanagar. ID BZ-00005. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |A home
+      |Restaurant
+      |Jayanagar
+      |No open vacancy
+      |ID BZ-00005
+      |12 Test Street
+      |Edit ›
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  -- b7-account-body-content
+      |Laboura
+      |Account
+      b7-account-name|A home
+      |Restaurant · Jayanagar
+      b7-account-code|ID BZ-00005
+      b7-account-mobile|Mobile +91 ••••••0053
+      |Vacancies
+      |+ Add
+     [|Active · 1
+      |Active · 1
+     [|Filled · 0
+      |Filled · 0
+     [|Closed · 0
+      |Closed · 0
+     [b7-vac-001bb683-b5d9-4155-a61a-6f3e2fe13095|Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month
+      |Cook · 1 person
+      |Not open yet
+      |₹15,000 to ₹18,000 a month
+     [b7-hiring|See all in Hiring, Your vacancies, the people shown and interviews
+      |See all in Hiring
+      |Your vacancies, the people shown and interviews
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
