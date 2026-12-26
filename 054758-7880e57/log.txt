@@ -233,3 +233,161 @@ Real jobs nearby.
   type j1-dob-year "1996"
   tap j1-next "Continue Continue"
   keyboard top 1517, box j1-work-search at [167, 760, 988, 820]
+  type j1-work-search "Cook"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 / 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef, also called: sous chef kitchen supervisor master cook
+      |Head chef
+      |also called: sous chef kitchen supervisor master cook
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-pictures|Show the pictures
+      |Show the pictures
+     [j1-next|Continue
+      |Continue
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
+  tap j1-next "Continue Continue"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banashankari] "Banashankari, 560070"
+  ?? ENGLISH ON THE SCREEN [] "Banashankari"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banaswadi] "Banaswadi, 560043"
+  ?? ENGLISH ON THE SCREEN [] "Banaswadi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Basavanagudi] "Basavanagudi, 560004"
+  ?? ENGLISH ON THE SCREEN [] "Basavanagudi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Bellandur] "Bellandur, 560103"
+  ?? ENGLISH ON THE SCREEN [] "Bellandur"
+  ?? ENGLISH ON THE SCREEN [j1-area-Bommanahalli] "Bommanahalli, 560068"
+  ?? ENGLISH ON THE SCREEN [] "Bommanahalli"
+  ?? ENGLISH ON THE SCREEN [j1-area-BTM Layout 2nd Stage] "BTM Layout 2nd Stage, 560076"
+  ?? ENGLISH ON THE SCREEN [] "BTM Layout 2nd Stage"
+  ?? ENGLISH ON THE SCREEN [j1-area-Domlur] "Domlur, 560071"
+  ?? ENGLISH ON THE SCREEN [] "Domlur"
+  ?? ENGLISH ON THE SCREEN [j1-area-Electronic City] "Electronic City, 560100"
+  ?? ENGLISH ON THE SCREEN [] "Electronic City"
+  ?? ENGLISH ON THE SCREEN [j1-area-Frazer Town] "Frazer Town, 560005"
+  ?? ENGLISH ON THE SCREEN [] "Frazer Town"
+  ?? ENGLISH ON THE SCREEN [j1-area-Gandhinagar (Majestic)] "Gandhinagar (Majestic), 560009"
+  ?? ENGLISH ON THE SCREEN [] "Gandhinagar (Majestic)"
+  ?? ENGLISH ON THE SCREEN [j1-area-Hebbal] "Hebbal, 560024"
+  ?? ENGLISH ON THE SCREEN [] "Hebbal"
+  ?? ENGLISH ON THE SCREEN [j1-area-Hennur] "Hennur, 560043"
+  ?? ENGLISH ON THE SCREEN [] "Hennur"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 / 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Type your area or PIN code
+     [j1-area-Banashankari|Banashankari, 560070
+      |Banashankari
+      |560070
+     [j1-area-Banaswadi|Banaswadi, 560043
+      |Banaswadi
+      |560043
+     [j1-area-Basavanagudi|Basavanagudi, 560004
+      |Basavanagudi
+      |560004
+     [j1-area-Bellandur|Bellandur, 560103
+      |Bellandur
+      |560103
+     [j1-area-Bommanahalli|Bommanahalli, 560068
+      |Bommanahalli
+      |560068
+     [j1-area-BTM Layout 2nd Stage|BTM Layout 2nd Stage, 560076
+      |BTM Layout 2nd Stage
+      |560076
+     [j1-area-Domlur|Domlur, 560071
+      |Domlur
+      |560071
+     [j1-area-Electronic City|Electronic City, 560100
+      |Electronic City
+      |560100
+     [j1-area-Frazer Town|Frazer Town, 560005
+      |Frazer Town
+      |560005
+     [j1-area-Gandhinagar (Majestic)|Gandhinagar (Majestic), 560009
+      |Gandhinagar (Majestic)
+      |560009
+     [j1-area-Hebbal|Hebbal, 560024
+      |Hebbal
+      |560024
+     [j1-area-Hennur|Hennur, 560043
+      |Hennur
+      |560043
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  keyboard top 1517, box j1-area-search at [167, 836, 988, 896]
+  type j1-area-search "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [j1-area-Jayanagar] "Jayanagar, 560041"
+  ?? ENGLISH ON THE SCREEN [] "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [j1-area-Vijayanagar] "Vijayanagar, 560040"
+  ?? ENGLISH ON THE SCREEN [] "Vijayanagar"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 / 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Jayanagar
+     [j1-area-Jayanagar|Jayanagar, 560041
+      |Jayanagar
+      |560041
+     [j1-area-Vijayanagar|Vijayanagar, 560040
+      |Vijayanagar
+      |560040
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  tap Jayanagar "Jayanagar"
+  tap j1-next "Continue Continue"
+  tap ^10 km "10 km 10 km"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |6 / 10
+      |Salary you want
+      |How do you want to be paid?
+     [|Each month
+      |Each month
+     [|Each day
+      |Each day
+      |What is the lowest salary you will take each month?
+      |Lowest salary, per month
+     [|Fewer: Lowest salary, per month
+      |₹
+     [j1-salary-min|Lowest salary, per month
+     [|More: Lowest salary, per month
+      |₹18,000
+      |Usual pay: Cook
+      |₹30,000
+      j1-usual|Usual pay for Cook in Bengaluru: ₹18,000 to ₹30,000 a month.
+      |And what salary do you hope for?
+      |Salary you hope for, per month
+     [|Fewer: Salary you hope for, per month
+      |₹
+     [j1-salary-max|Salary you hope for, per month
+     [|More: Salary you hope for, per month
+      |A business may still offer you more.
+     [j1-next|Continue
+      |Continue
+  keyboard top 1633, box j1-salary-min at [352, 1087, 770, 1140]
+  type j1-salary-min "14000"
+  keyboard top 1633, box j1-salary-max at [352, 1190, 770, 1243]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
