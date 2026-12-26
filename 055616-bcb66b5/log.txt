@@ -3712,3 +3712,91 @@ Real jobs nearby.
       |5 years or more
      [b1-next|Continue
       |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 of 5
+      |Before we send
+      |Please tick · the first 2 are needed
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. Th
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  ticked Use my business details (name, kind, place, my name and mobile number)
+  ticked Show my kind of business and area to job seekers. They see the name an
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  tap b1-send "Send my details Send my details"
+  -- b1-register-body-content
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |Your Business ID is ready
+      |Your details are with Laboura. You can use the app now.
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |A home
+      |Restaurant
+      |Jayanagar
+     [b1-open-vacancy|Open my vacancy now
+      |Open my vacancy now
+     [b1-home|Go to Home
+      |Go to Home
+  tap b1-home "Go to Home Go to Home"
+  -- b2-home-body
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|A home. Restaurant. Jayanagar. ID BZ-00005. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Add the shop photo
+      |A home
+      |Restaurant
+      |Jayanagar
+      |No open vacancy
+      |ID BZ-00005
+      |12 Test Street
+      |Edit ›
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK a home with no Google Maps place signs up
+
+### not on Google Maps
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
