@@ -3704,3 +3704,38 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap Home "Home Home"
+  tap j2-my-jobs "मेरी नौकरियां, आपके ऑफर, interviews and Results My"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your offers, interviews and results
+      |0
+      |Profile sent
+      |1
+      |Offer
+      |1
+      |Interviews
+      |Everything so far
+      |Selected
+      |Sat 26 Dec
+      |Selected at Green Leaf Cafe
+      |Pay ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 / 3
+      |No warnings.
+      |3 warnings pause your profile, with no refund. You have 3 left.
+      j7-warning-help|Think a warning is wrong? Ask us to check
+     [j7-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j7-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+  office meetings {} -> {'meetings': [{'id': '90b6361e-02b8-497f-8117-e8f9a4090e4b', 'positionId': 'c073680e-495f-49f2-b8da-39fba78cad54', 'matchInterestId': 'a80983da-0f76-4673-a573-ba10e12b699a', 'vacancyId': '6fa9a450-3399-4277-b74b-b11ad6f21747', 'businessId': '25fb70f0-0a07-4a18-86e2-208b025853d7', 'jobSeekerId': 'a6c
+{"meetings": [{"id": "90b6361e-02b8-497f-8117-e8f9a4090e4b", "positionId": "c073680e-495f-49f2-b8da-39fba78cad54", "matchInterestId": "a80983da-0f76-4673-a573-ba10e12b699a", "vacancyId": "6fa9a450-3399-4277-b74b-b11ad6f21747", "businessId": "25fb70f0-0a07-4a18-86e2-208b025853d7", "jobSeekerId": "a6c0c6b1-76f8-48c8-b261-bf814949dce2", "status": "selected", "timesOffered": ["2026-12-27T05:00:00.000Z"], "timeChosen": "2026-12-27T05:00:00.000Z", "seekerAskedAt": "2026-12-26T00:09:33.778Z", "seekerPayBy": "2026-12-27T00:09:33.778Z", "seekerAcceptedAt": "2026-12-26T00:10:06.971Z", "interviewId": "6b549a62-cb80-4a75-b80c-26984b4ff8fe", "bookedAt": "2026-12-26T00:12:24.662Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-26T00:16:33.190Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-26T00:09:06.236Z", "updatedAt": "2026-12-26T00:16:33.504Z"}], "positions": [{"id": "c073680e-495f-49f2-b8da-39fba78cad54", "vacancyId": "6fa9a450-3399-4277-b74b-b11ad6f21747", "businessId": "25fb70f0-0a07-4a18-86e2-208b025853d7", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "dc286b1e-7267-473b-857a-e981e62d6d7d", "paidAt": "2026-12-26T00:09:33.723Z", "boughtByAccountId": "86d856cf-eb62-42ed-90d3-22746e4b49f3", "closedAt": "2026-12-26T00:16:33.508Z", "createdAt": "2026-12-26T00:09
+OK answers
+
+### log in j2-home
