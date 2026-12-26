@@ -17,7 +17,7 @@ import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices
 import { asTyped, t2, t2Join } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MapBox, Note, NOTE_FG, Pill, Row, Screen, Seg, Stepper, Tick, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MapBox, Note, NOTE_FG, Pill, Row, Screen, Seg, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
 import {
   AreaPicker,
   ErrorBody,
@@ -516,6 +516,7 @@ export default function LiveB1Register() {
         </Note>
       ) : null}
       {step === 4 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
+      <TickMissing show={step === 4 && ticksTried && !ticksReady} testID="b1-tick-missing" />
       {button}
     </>
   );

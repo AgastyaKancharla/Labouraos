@@ -21,7 +21,7 @@ import { t2, t2Join } from '../i18n';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
 import { AskForCall, RegisteredBefore } from './accountParts';
 import { ALL_PICTURE, AreaRing, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
 import {
@@ -441,6 +441,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       footer={
         <>
           {noteCard}
+          <TickMissing show={step === STEP.permission && tried && !ready && !terms.isLoading} testID="j1-tick-missing" />
           {footer}
         </>
       }

@@ -28,7 +28,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
-import { FitScroll } from './fit';
+import { FitScroll, useShowWhen } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { useNav, type V2Params, type V2Route } from './nav';
 
@@ -888,14 +888,25 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
 
 /** `.tick` in a row: a box to tick with its sentence (a permission). `warn` shows "Please tick this to continue". */
 export function Tick({ on, onPress, warn, warnText = 'Please tick this to continue', children }: { on: boolean; onPress: () => void; warn?: boolean; warnText?: string; children?: ReactNode }) {
+  const spot = useShowWhen(warn === true);
   return (
     <Col gap={4}>
-      <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
+      <Pressable ref={spot} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
         <View style={[styles.tick, on ? { backgroundColor: C.green, borderColor: C.green } : null]}>{on ? <Icon d={ic.check} size={16} color={C.white} sw={3.2} /> : null}</View>
         <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt v="tiny" w={500}>{children}</Txt> : children}</View>
       </Pressable>
       {warn ? <Txt v="tiny" color={C.redText} w={600}>{warnText}</Txt> : null}
     </Col>
+  );
+}
+
+/** Beside the send button while a needed tick is missing: a grey button alone looked dead (phone run, 26 Dec 2026). */
+export function TickMissing({ show, testID }: { show: boolean; testID?: string }) {
+  if (!show) return null;
+  return (
+    <Note tone="bad">
+      <Txt v="note" color={C.redText} testID={testID}>Tick the box marked in red to go on.</Txt>
+    </Note>
   );
 }
 

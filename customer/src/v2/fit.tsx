@@ -23,6 +23,19 @@ type Scroller = ComponentRef<typeof ScrollView>;
 /** An object, so that a test can see when a page goes up. */
 export const scroll = { up: (scroller: Scroller | null) => scroller?.scrollTo({ y: 0, animated: false }) };
 
+type Spot = ComponentRef<typeof View>;
+const Reveal = createContext<(spot: Spot) => void>(() => {});
+
+/** Brings a box that still needs an answer into sight the moment it is marked; of several, the first one on the page. */
+export function useShowWhen(marked: boolean) {
+  const spot = useRef<Spot>(null);
+  const reveal = useContext(Reveal);
+  useEffect(() => {
+    if (marked && spot.current) reveal(spot.current);
+  }, [marked, reveal]);
+  return spot;
+}
+
 const ToTop = createContext<() => void>(() => {});
 
 /**
@@ -67,6 +80,18 @@ export function FitScroll({ page = '', style, contentStyle, grow, top, testID, c
     shown.current = page;
   }, [page, toTop]);
   const at = useRef(0);
+  const marked = useRef<Spot | null>(null);
+  const reveal = useCallback((spot: Spot) => {
+    // The boxes report in the order they stand on the page: the first one wins.
+    if (marked.current) return;
+    marked.current = spot;
+    setTimeout(() => {
+      marked.current = null;
+      scroller.current?.measureInWindow((_x, top) =>
+        spot.measureInWindow((_sx, y) => scroller.current?.scrollTo({ y: Math.max(0, at.current + y - top - 24), animated: true })),
+      );
+    }, 60);
+  }, []);
   useEffect(() => {
     let waits: ReturnType<typeof setTimeout>[] = [];
     const show = Keyboard.addListener('keyboardDidShow', () => {
@@ -134,7 +159,9 @@ export function FitScroll({ page = '', style, contentStyle, grow, top, testID, c
             shrunk ? { transform: [{ scale }], transformOrigin: ['50%', '0%', 0] } : null,
           ]}
         >
-          <ToTop.Provider value={toTop}>{children}</ToTop.Provider>
+          <ToTop.Provider value={toTop}>
+            <Reveal.Provider value={reveal}>{children}</Reveal.Provider>
+          </ToTop.Provider>
         </View>
       </View>
     </ScrollView>

@@ -751,6 +751,8 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
       footer={
         <>
           <StepError text={error} testID="reg-consent-error" />
+          {/* Beside the button: a grey button must say what it waits for. */}
+          {!allRequired ? <Txt v="tiny" muted center>{t('verify.needAll')}</Txt> : null}
           <Btn label={busy ? 'Please wait…' : t('verify.agreeContinue')} disabled={!allRequired || busy} onPress={agree} testID="reg-consent-agree" />
         </>
       }
@@ -785,7 +787,6 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
           {english ? d.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
         </Card>
       ) : null}
-      {!allRequired ? <Txt v="tiny" muted>{t('verify.needAll')}</Txt> : null}
     </StepPage>
   );
 }
