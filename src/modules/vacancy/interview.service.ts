@@ -49,7 +49,7 @@ import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-tas
 import { joiningDateText } from '../placement/joining-text';
 import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
 import { PayGateService } from '../pay-gates/pay-gate.service';
-import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
+import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_APP, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
 import { SELECTED_BELOW_MINIMUM_CODE, SELECTED_SALARY_BELOW_OFFER_FLAG, SelectedSalaryCheck, selectedSalaryCheck } from './selected-salary-check';
 import { tradeNameKey } from '../trade/trade.service';
 import { formatClock12IST, formatDateTime12IST } from '../../common/time/clock12';
@@ -1207,7 +1207,12 @@ export class InterviewService {
     // M10 (rev 178): a suspended business selects no one (it interviews no one while suspended).
     if (input.result === 'selected' && isBusinessSuspended(interview.business, now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
     // 21 Dec 2026: the selected salary against the legal minimum (tick needed) and the vacancy's own offer (flagged).
-    const salaryCheck = input.result === 'selected' ? await this.assertSelectedSalaryAllowed(interview, input) : null;
+    // The paid-interview screen in the app (26 Dec 2026) has no tick: there it is never refused, and a salary below the
+    // legal minimum is flagged for the business's agent and Team Lead like one below the offer.
+    const fromApp = meta.source === RESULT_SOURCE_OWNER_APP;
+    const salaryCheck = input.result === 'selected'
+      ? await this.assertSelectedSalaryAllowed(interview, fromApp ? { ...input, ownerToldMinimumWage: true } : input)
+      : null;
     const status = input.result === 'candidate_no_show' ? 'no_show' : 'completed';
     await this.prisma.$transaction(async (tx) => {
       const awaiting: Prisma.InterviewWhereInput = { id: interview.id, status: 'confirmed', resultRecordedAt: null };
@@ -1327,7 +1332,7 @@ export class InterviewService {
     const placement = input.result === 'selected'
       ? await this.placements.createAwaitingPaymentFromInterview(interview.id, now)
       : null;
-    if (salaryCheck?.belowOffer) await this.flagSalaryBelowOffer(interview, salaryCheck, meta.source, (placement as { id?: string } | null)?.id ?? null);
+    if (salaryCheck?.belowOffer || (fromApp && salaryCheck?.belowLegalMinimum)) await this.flagSalaryBelowOffer(interview, salaryCheck, meta.source, (placement as { id?: string } | null)?.id ?? null);
     // A replacement awaiting its salary-upgrade payment (D3) gets "joining confirmed" from the payment, not here.
     if (interview.vacancy.replacementForPlacementId && placement && joiningDate && placement.status !== 'awaiting_payment') {
       // Owner decision 5 Dec 2026: a future date with the weekday and the shift's start (joining-text.ts).

@@ -1027,6 +1027,9 @@ export class PaymentService {
     confirmedBy: 'bank_feed' | 'finance_manual',
     enteredByStaffId?: string,
   ): Promise<BankFeedWebhookResult | null> {
+    // 26 Dec 2026: a line Finance types by hand is matched by Finance itself (main's rule for app UPI: nothing is
+    // paid until a person matches it; the typed UTR shows to them as a reason). Only the bank's own feed matches here.
+    if (confirmedBy !== 'bank_feed') return null;
     const utr = normaliseUtr(event.bankUtr);
     if (!/^\d{12}$/.test(utr)) return null;
     // Exactly one pending request of any kind carries that reference (two: Finance decides).

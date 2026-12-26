@@ -748,6 +748,16 @@ describe('InterviewService booking', () => {
       await expect(service.assertSelectedSalaryAllowed(iv as never, { result: 'selected', selectedSalaryPaise: 800000, ownerToldMinimumWage: true })).resolves.toMatchObject({ belowLegalMinimum: true, belowOffer: true });
       await expect(service.assertSelectedSalaryAllowed(iv as never, { result: 'not_selected' })).resolves.toBeNull();
     });
+
+    it('26 Dec: the owner\'s Selected from the app (no tick box there) is never refused below the legal minimum; it is recorded and flagged', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      const result = await service.applyOwnerResult('interview-id', { result: 'selected', selectedSalaryPaise: 800000, selectedJoiningDate: '2026-11-20' },
+        { otpRequestId: null, recordedByStaffId: null, reason: 'Owner tapped Selected in the app', source: 'owner_app' } as never, confirmedInterview() as never);
+      expect(result).toMatchObject({ result: 'selected' });
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'selected_salary_below_offer', details: expect.objectContaining({ selectedSalaryPaise: 800000, belowLegalMinimum: true, resultSource: 'owner_app' }),
+      }));
+    });
   });
 
   describe('25 Dec 2026: the job seeker hears selected / not selected in the app', () => {

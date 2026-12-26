@@ -13,6 +13,8 @@ import { withIssuedLinkToken } from '../../test-support/issued-link-token';
 import { jobSeekerTermsHash } from '../../test-support/terms-hash';
 import { PaymentService } from '../payment/payment.service';
 import { ConsentLinkService } from '../consent/consent-link.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { APP_UPI_PAYMENT_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
 
 /**
  * 21 Dec 2026 (job seeker scenario test, problem 1): after 3 hits the app's "Pay ₹499 to start again"
@@ -50,6 +52,12 @@ describe('Pay ₹499 again on his own link after 3 hits (21 Dec 2026)', () => {
       data: { code: `CA-PAG-${stamp}`, name: 'Pay Again Agent', email: `ca_payagain_${stamp}@laboura.local`, passwordHash, role: 'call_agent' },
     });
     staffIds.push(agent.id);
+    // 26 Dec 2026 (main): his own app link pays only while paying in the app is switched on (off by default).
+    const ceo = await prisma.staff.create({
+      data: { code: `CEO-PAG-${stamp}`, name: 'Pay Again CEO', email: `ceo_payagain_${stamp}@laboura.local`, passwordHash, role: 'ceo' },
+    });
+    staffIds.push(ceo.id);
+    await app.get(RuntimeSwitchService).set({ id: ceo.id, role: 'ceo' }, APP_UPI_PAYMENT_SWITCH, 'on', 'testing pay again on his own link');
     callAgentToken = (await enrolledLogin(server(), { email: agent.email, password }).expect(200)).body.accessToken;
   });
 
@@ -70,6 +78,7 @@ describe('Pay ₹499 again on his own link after 3 hits (21 Dec 2026)', () => {
         const codes = (await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds } }, select: { code: true } })).map((s) => s.code);
         await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: staffIds } }, { entityCode: { in: codes } }] } });
         await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
+        await prisma.runtimeSwitch.deleteMany({ where: { key: APP_UPI_PAYMENT_SWITCH } }).catch(() => undefined);
         await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
       }
     } finally {
