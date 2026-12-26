@@ -405,3 +405,137 @@ Real jobs nearby.
       |Go to my home
      [j1-go-on|Do my photo and ID check now
       |Do my photo and ID check now
+  tap j1-home "Go to my home Go to my home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Add photo
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Latest
+      |All
+      |No alerts yet
+      |News about your jobs and interviews will show here.
+      |Jobs for you
+      |No jobs to look through yet
+      |Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
+     [j2-jobs-details|Edit my details
+      |Edit my details
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK job seeker signs up
+
+### job seeker pages
+  tap Home "Home Home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Add photo
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Latest
+      |All
+      |No alerts yet
+      |News about your jobs and interviews will show here.
+      |Jobs for you
+      |No jobs to look through yet
+      |Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
+     [j2-jobs-details|Edit my details
+      |Edit my details
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  words on js-home: fine
+  words on js-home: fine
+  tap Jobs "Jobs Jobs"
+  -- j3-jobs-live-body-content
+      |Laboura
+      |Jobs
+      |No jobs to look through yet
+      |Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.
+     [j3-soon-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j3-soon-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  words on js-jobs: fine
+  tap Interviews "Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 0
+      |New · 0
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |No interview yet
+      |When a business wants to meet you, it shows here.
+     [j5-empty-checks|Your photo and ID check, Do it now, and no interview has to wait for it
+      |Your photo and ID check
+      |Do it now, and no interview has to wait for it
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  words on js-interviews: fine
+  tap Me "Me Me"
