@@ -3162,3 +3162,11 @@ OK log in j2-home
   * j7-my-jobs-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body-content / New · 0 "New · 0 New · 0": changed the page
   * j5-requests-body-content / Accepted · 1 "Accepted · 1 Accepted · 1": changed the page
+  * j5-requests-body-content / Past · 0 "Past · 0 Past · 0": changed the page
+  * j5-requests-body-content / j5-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Me "Me Me": went to j8-who
+  * j8-who / Home "Home Home": went to j2-id-card
+  * j2-id-card / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * j3-jobs-live-body / Home "Home Home": went to j2-id-card
+  * j2-id-card / j2-joined-map "Directions to work Directions to work": opened com.google.android.apps.maps
