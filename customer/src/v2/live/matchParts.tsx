@@ -519,7 +519,7 @@ export function matchWords(side: Side, m: Match, now: number): Words {
     case 'waiting_business':
       return w('Both said yes', 'green', 'The business picks the interview times next. You pay nothing now.');
     case 'waiting_payment':
-      return w('Not paid yet', 'amber', 'The person hears about the interview after your payment is found in the bank.');
+      return w('Waiting for payment', 'amber', 'The person hears about the interview after your payment is found in the bank.');
     case 'needs_times':
       return w('Pick new times', 'orange', 'The times you picked have passed. You do not pay again.');
     case 'waiting_seeker':

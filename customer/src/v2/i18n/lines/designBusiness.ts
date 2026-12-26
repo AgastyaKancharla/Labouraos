@@ -112,5 +112,7 @@ export const DESIGN_BUSINESS_LINES: readonly Line[] = [
   ['You', 'आप', 'ನೀವು'],
   // A vacancy that is not filled or closed; it may still wait to be opened, so never "Open" on the tab.
   ['Active', 'चालू', 'ಚಾಲ್ತಿ'],
+  // True before and after the business says it has paid: our team still has to find the money.
+  ['Waiting for payment', 'पेमेंट का इंतज़ार', 'ಪೇಮೆಂಟ್‌ಗೆ ಕಾಯುತ್ತಿದೆ'],
   ['App settings', 'ऐप की सेटिंग', 'ಆ್ಯಪ್ ಸೆಟ್ಟಿಂಗ್ಸ್'],
 ];
