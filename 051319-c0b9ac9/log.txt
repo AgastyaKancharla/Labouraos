@@ -1346,3 +1346,107 @@ OK business signs up
       |Account
   words on bz-people: fine
   tap Hiring "Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |0
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Open · 1
+      |Open · 1
+     [|Interviews · 0
+      |Interviews · 0
+     [|Done · 0
+      |Done · 0
+     [b5-vac-938843e0-bce4-4093-82d0-3d6d201f3e49|Cook, Not open yet, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 0 of 1 filled, No one shown
+      |Cook
+      |Not open yet
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+      |0 of 1 filled
+      |No one shown yet
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  words on bz-hiring: fine
+  tap Account "Account Account"
+  -- b7-account-body-content
+      |Laboura
+      |Account
+      b7-account-name|Green Leaf Cafe
+      |Restaurant · Jayanagar
+      b7-account-code|ID BZ-00004
+      b7-account-mobile|Mobile +91 ••••••0071
+      |Vacancies
+      |+ Add
+     [|Open · 1
+      |Open · 1
+     [|Filled · 0
+      |Filled · 0
+     [|Closed · 0
+      |Closed · 0
+     [b7-vac-938843e0-bce4-4093-82d0-3d6d201f3e49|Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0 of 1 filled · No one shown yet
+      |Cook · 1 person
+      |Not open yet
+      |₹15,000 to ₹18,000 a month
+      |0 of 1 filled · No one shown yet
+     [b7-hiring|See all in Hiring, Your vacancies, the people shown and interviews
+      |See all in Hiring
+      |Your vacancies, the people shown and interviews
+      |Payments and invoices
+     [b7-account-payments|My payments, What you paid, and your receipts
+      |My payments
+      |What you paid, and your receipts
+      |Business details
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  words on bz-account: fine
+  words on bz-account: fine
+  words on bz-account: fine
+OK business pages
+
+### every button, business
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
