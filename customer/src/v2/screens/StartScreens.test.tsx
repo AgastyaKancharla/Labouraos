@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { mayShowCallRecord, signInRules } from '../signIn';
+import { FILM_SCENES } from '../data/howItWorks';
 import Q2Problems from './Q2Problems';
 import S1Welcome from './S1Welcome';
 import S2Login, { tenDigits } from './S2Login';
@@ -91,7 +92,7 @@ describe('v2 start screens', () => {
     expect(screen.queryByTestId('film')).toBeNull();
   });
 
-  it('welcome: the film plays in the language picked, and in English for a language it does not have yet', async () => {
+  it('welcome: the film plays in the language picked', async () => {
     await render(<S1Welcome />);
     await fireEvent.press(screen.getByTestId('s1-lang-Kannada'));
     await fireEvent.press(screen.getByTestId('s1-continue'));
@@ -103,9 +104,9 @@ describe('v2 start screens', () => {
     await fireEvent.press(screen.getByTestId('s1-change-lang'));
     await fireEvent.press(screen.getByTestId('s1-lang-Tamil'));
     await fireEvent.press(screen.getByTestId('s1-continue'));
-    expect(screen.getByText('In English')).toBeTruthy();
+    expect(screen.getByText('In தமிழ்')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('s1-video'));
-    expect(screen.getByText('What Laboura does')).toBeTruthy();
+    expect(screen.getByText(FILM_SCENES[0]!.title.ta)).toBeTruthy();
   });
 
   // ------------------------------------------------------------ S2Login

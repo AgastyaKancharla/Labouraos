@@ -1,10 +1,15 @@
 import { Children, type ReactNode } from 'react';
 import { LANGUAGES, type Language } from '@/i18n/translate';
 import { LINES } from './lines';
+import { ML } from './more/ml';
+import { TA } from './more/ta';
+import { TE } from './more/te';
+import type { Words } from './more/words';
 
 /**
- * The remade screens in Hindi and Kannada (owner, 25 Dec 2026). The English sentence is the key: a screen is written
- * in English, and `t2` finds the same sentence in `lines/` (English, Hindi, Kannada side by side).
+ * The remade screens in six languages (owner, 26 Dec 2026). The English sentence is the key: a screen is written in
+ * English, and `t2` finds the same sentence in `lines/` (English, Hindi, Kannada side by side) or in `more/` (Telugu, Tamil,
+ * Malayalam, one file each).
  *
  * - The building blocks (`ui.tsx`) translate the plain words they are given, so `<Txt>Try again</Txt>` and
  *   `<Btn label="Try again" />` need nothing more.
@@ -13,13 +18,16 @@ import { LINES } from './lines';
  * - What a person typed, a name or a message from the server goes through `asTyped`, so it is never translated.
  *
  * The language is the app's own choice (I18nProvider, saved on the phone); it tells this module each time it is drawn.
- * Tamil, Telugu and Malayalam are not offered until their lines are written (`SPOKEN_LANGUAGES`); they would show English, and so does any sentence without a line.
+ * A sentence without a line shows in English.
  * `i18n.test.tsx` fails when a sentence on a connected screen has no line.
  */
 export type V2Vars = Record<string, string | number>;
 
 const COLUMN = { hi: 1, kn: 2 } as const;
 type Translated = keyof typeof COLUMN;
+
+/** The languages with a file of their own. */
+const MORE: Partial<Record<Language, Words>> = { te: TE, ta: TA, ml: ML };
 
 const BOOK: ReadonlyMap<string, readonly [string, string, string]> = new Map(LINES.map((line) => [line[0], line] as const));
 
@@ -36,18 +44,20 @@ export function v2Language(): Language {
 
 /** Whether the remade screens have this language's own words. */
 export function v2Speaks(language: Language): boolean {
-  return language === 'en' || language in COLUMN;
+  return language === 'en' || language in COLUMN || language in MORE;
 }
 
 /** The languages a person can pick: only those whose screens are written. */
 export const SPOKEN_LANGUAGES = LANGUAGES.filter((l) => v2Speaks(l.code));
 
-/** Hindi or Kannada is showing now: their letters are taller than English ones and need more room between lines. */
+/** An Indian language is showing now: their letters are taller than English ones and need more room between lines. */
 export function tallScript(): boolean {
-  return current in COLUMN;
+  return current !== 'en' && v2Speaks(current);
 }
 
 function find(language: Language, text: string): string | null {
+  const own = MORE[language];
+  if (own) return (Object.prototype.hasOwnProperty.call(own, text) && own[text]) || null;
   if (!(language in COLUMN)) return null;
   return BOOK.get(text)?.[COLUMN[language as Translated]] || null;
 }

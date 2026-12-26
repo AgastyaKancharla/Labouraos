@@ -6,6 +6,9 @@ import { BUSINESS_KIND_WORDS } from '../live/businessKinds';
 import { Input, Txt } from '../ui';
 import { formatDayIst } from './format';
 import { asTyped, setV2Language, t2, t2In, t2Join, v2Speaks } from './index';
+import { ML } from './more/ml';
+import { TA } from './more/ta';
+import { TE } from './more/te';
 import { LINES, REVIEW_LINES } from './lines';
 import { rich } from './rich';
 
@@ -177,6 +180,20 @@ describe('the lines themselves', () => {
     }
   });
 
+  it('Telugu, Tamil and Malayalam: every sentence, the same {slots}, marks, numbers and names, in their own letters', () => {
+    const own = [['te', TE, /[\u0C00-\u0C7F]/, /[\u0900-\u0963\u0966-\u0BFF\u0C80-\u0D7F]/], ['ta', TA, /[\u0B80-\u0BFF]/, /[\u0900-\u0963\u0966-\u0B7F\u0C00-\u0D7F]/], ['ml', ML, /[\u0D00-\u0D7F]/, /[\u0900-\u0963\u0966-\u0CFF]/]] as const;
+    for (const [code, words, letters, others] of own) {
+      const wrong = LINES.map(([en]) => en).filter((en) => {
+        const line = words[en] ?? '';
+        if (line.trim() === '' || marks(en) !== marks(line) || numbers(en) !== numbers(line) || others.test(line)) return true;
+        if (['₹', 'Laboura', 'WhatsApp', 'UPI', 'GST'].some((name) => en.includes(name) && !line.includes(name))) return true;
+        return en !== 'GST, {percent}%' && !SAME_EVERYWHERE.has(en) && line.replace(/\{\w+\}/g, '').trim() !== '' && !letters.test(line);
+      });
+      expect([code, wrong]).toEqual([code, []]);
+      expect([code, Object.keys(words).filter((en) => !KEYS.has(en))]).toEqual([code, []]);
+    }
+  });
+
   it('the review sheet for a native speaker (store/TRANSLATION-REVIEW.md) has exactly the lines of review.ts', () => {
     const cell = (text: string) => text.replace(/\n/g, ' / ').replace(/\|/g, '\\|');
     const rows = readFileSync(join(V2, '../../store/TRANSLATION-REVIEW.md'), 'utf8').split('\n').filter((row) => /^\| \d+ \|/.test(row));
@@ -199,11 +216,15 @@ describe('t2 and the building blocks', () => {
     expect(t2('Hello, {name}', { name: 'Meena' })).toBe('ನಮಸ್ಕಾರ, Meena');
     expect(t2('10 km')).toBe('10 ಕಿ.ಮೀ');
     expect(t2Join(['permission', null, 'photo'])).toBe('ಸಮ್ಮತಿ, ಫೋಟೋ');
-    // Telugu, Tamil and Malayalam have no lines yet: English, as before.
-    setV2Language('te');
-    expect(t2('Hello, {name}', { name: 'Meena' })).toBe('Hello, Meena');
+    for (const own of ['te', 'ta', 'ml'] as const) {
+      setV2Language(own);
+      expect(t2('Hello, {name}', { name: 'Meena' })).toMatch(/Meena/);
+      expect(t2('Hello, {name}', { name: 'Meena' })).not.toBe('Hello, Meena');
+      expect(t2('A sentence nobody wrote a line for {n}', { n: 2 })).toBe('A sentence nobody wrote a line for 2');
+      expect(t2('constructor')).toBe('constructor');
+    }
     expect(t2In('hi', 'Continue')).toBe('आगे बढ़ें');
-    expect(['en', 'hi', 'kn', 'te', 'ta', 'ml'].filter((l) => v2Speaks(l as 'en'))).toEqual(['en', 'hi', 'kn']);
+    expect(['en', 'hi', 'kn', 'te', 'ta', 'ml'].filter((l) => v2Speaks(l as 'en'))).toEqual(['en', 'hi', 'kn', 'te', 'ta', 'ml']);
   });
 
   it('a value put into a slot is never translated or read as a slot', () => {

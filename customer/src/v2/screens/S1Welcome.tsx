@@ -46,7 +46,7 @@ function SampleS1Welcome() {
   const [lang, setLang] = useState('हिन्दी');
   const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' ? 'welcome' : 'lang');
   const [film, setFilm] = useState(false);
-  /** The film plays in English, Hindi or Kannada; any other language picked gets the English one for now. */
+  /** The film plays in the app's six languages; any other language picked gets the English one for now. */
   const filmIn = filmLang(lang);
 
   return (

@@ -57,9 +57,9 @@ describe('the connected welcome screen (LiveS1Welcome)', () => {
   it('starts on the language picker and offers only the languages the app really has', async () => {
     await draw();
     expect(screen.getByText('Choose your language')).toBeTruthy();
-    for (const spoken of ['English', 'Hindi', 'Kannada']) expect(screen.getByTestId(`s1-lang-${spoken}`)).toBeTruthy();
+    for (const spoken of ['English', 'Hindi', 'Kannada', 'Telugu', 'Tamil', 'Malayalam']) expect(screen.getByTestId(`s1-lang-${spoken}`)).toBeTruthy();
     // A language whose screens are not written is not offered: the app would be half in English.
-    for (const missing of ['Telugu', 'Tamil', 'Malayalam', 'Bengali', 'Odia', 'Marathi', 'Gujarati', 'Punjabi', 'Assamese', 'Urdu']) expect(screen.queryByTestId(`s1-lang-${missing}`)).toBeNull();
+    for (const missing of ['Bengali', 'Odia', 'Marathi', 'Gujarati', 'Punjabi', 'Assamese', 'Urdu']) expect(screen.queryByTestId(`s1-lang-${missing}`)).toBeNull();
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     // No sound exists, so nothing says "tap the speaker".
     expect(screen.queryByText(/speaker/i)).toBeNull();

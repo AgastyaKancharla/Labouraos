@@ -48,7 +48,7 @@ function englishLeft(): string[] {
   return words.filter((text) => /[A-Za-z]{2,}/.test(text.replace(KEPT, '')));
 }
 
-describe('the connected screens in Hindi and Kannada', () => {
+describe('the connected screens in the other languages', () => {
   beforeEach(() => {
     searchParams.current = {};
     jest.clearAllMocks();
@@ -81,9 +81,25 @@ describe('the connected screens in Hindi and Kannada', () => {
     expect(englishLeft()).toEqual([]);
   });
 
-  it('a language without lines yet (Telugu) shows the home in English', async () => {
-    await home('te');
-    expect(await screen.findByText('Hello, Meena')).toBeTruthy();
+  it.each([
+    ['te', 'నమస్తే, Meena'],
+    ['ta', 'வணக்கம், Meena'],
+    ['ml', 'നമസ്കാരം, Meena'],
+  ] as const)('the job seeker’s home (%s): no English is left', async (language, hello) => {
+    await home(language);
+    expect(await screen.findByText(hello)).toBeTruthy();
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it.each([
+    ['te', 'మీరు ఎప్పుడు పుట్టారు?'],
+    ['ta', 'நீங்கள் எப்போது பிறந்தீர்கள்?'],
+    ['ml', 'നിങ്ങൾ എന്നാണ് ജനിച്ചത്?'],
+  ] as const)('sign-up step 1 (%s): no English is left, with what is missing on the page too', async (language, question) => {
+    await signUp(language);
+    expect(await screen.findByText(question)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j1-next'));
+    expect(englishLeft()).toEqual([]);
   });
 
   const signUp = (language: Language) =>

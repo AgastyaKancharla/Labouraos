@@ -43,7 +43,10 @@ describe('the film "How Laboura works": its words', () => {
     expect(filmLang('English')).toBe('en');
     expect(filmLang('हिन्दी')).toBe('hi');
     expect(filmLang('ಕನ್ನಡ')).toBe('kn');
-    expect(filmLang('தமிழ்')).toBe('en');
+    expect(filmLang('తెలుగు')).toBe('te');
+    expect(filmLang('தமிழ்')).toBe('ta');
+    expect(filmLang('മലയാളം')).toBe('ml');
+    expect(filmLang('ਪੰਜਾਬੀ')).toBe('en');
   });
 });
 

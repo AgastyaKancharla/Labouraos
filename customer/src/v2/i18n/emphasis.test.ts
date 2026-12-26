@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EMPHASIS, strongParts } from './emphasis';
+import { EMPHASIS, MORE_STRONG, strongParts } from './emphasis';
+import { ML } from './more/ml';
+import { TA } from './more/ta';
+import { TE } from './more/te';
 
 /** Every row of the language lines, read as they are written. */
 const LINES = new Map<string, [string, string]>();
@@ -18,6 +21,8 @@ describe('the strong words of a sentence', () => {
       return [sentence.includes(en) ? '' : `en: ${sentence}`, line?.[0].includes(hi) ? '' : `hi: ${sentence}`, line?.[1].includes(kn) ? '' : `kn: ${sentence}`];
     }).filter(Boolean);
     expect(wrong).toEqual([]);
+    const missing = EMPHASIS.filter(([sentence]) => [TE, TA, ML].some((words, i) => !MORE_STRONG[sentence]?.[i] || !words[sentence]?.includes(MORE_STRONG[sentence][i]!))).map(([sentence]) => sentence);
+    expect(missing).toEqual([]);
   });
 
   it('are cut out of the sentence, and nothing is lost', () => {

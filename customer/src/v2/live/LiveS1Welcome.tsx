@@ -37,8 +37,8 @@ const PALE = '#C4D8F7';
 /**
  * The connected first screen: choose a language, then the welcome page.
  *
- * What is real here: the languages the remade screens speak (English, Hindi and Kannada: `SPOKEN_LANGUAGES`; Telugu,
- * Tamil and Malayalam come back once their lines are written, never as a half English app), and the choice goes to
+ * What is real here: the languages the remade screens speak (`SPOKEN_LANGUAGES`: six,
+ * each with every sentence written, never a half English app), and the choice goes to
  * the app's language setter, which saves it on the phone. The help number comes from the server (`GET /config`), and is left out when it has none.
  */
 export default function LiveS1Welcome() {
@@ -58,7 +58,7 @@ export default function LiveS1Welcome() {
   // Until a card is tapped, the language the phone already has (English the first time).
   const current = picked ?? (v2Speaks(language) ? language : 'en');
   const name = LANGUAGES.find((l) => l.code === current)?.name ?? 'English';
-  /** The film plays in English, Hindi or Kannada; any other language gets the English one for now. */
+  /** The film plays in the language of the app. */
   const filmIn = filmLang(name);
   const phone = support.phone;
   const out = signedOutReason === 'expired' || signedOutReason === 'deleted' ? SIGNED_OUT_WORDS[signedOutReason] : null;
