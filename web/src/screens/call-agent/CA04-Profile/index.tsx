@@ -4,6 +4,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { ProfileGrid, ProfileSection, ProfileTop, BusinessTracker, SeekerTracker, useFeePlanText, type ProfileFact } from '../../../components/profile';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { businessTypeLabel } from '../_registration/businessTypes';
 import '../_registration/registration.css';
@@ -161,6 +162,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
                 {t('ca.profile.bookLiked', { trade: String(profile.onList.detail.likedTrade ?? ''), business: String(profile.onList.detail.likedBusiness ?? '') })}
               </Link>
             )}
+            {profile.type !== 'referral' && <DeleteProfileButton kind={profile.type} id={profile.id} code={profile.code} />}
             {blocked && <p className="sub" role="status" style={{ flexBasis: '100%', margin: 0 }}>{blocked}</p>}
             <p className="sub" style={{ flexBasis: '100%', margin: 0 }}>{t('ca.profile.callingNote')}</p>
           </>

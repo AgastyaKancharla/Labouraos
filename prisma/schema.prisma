@@ -3665,6 +3665,35 @@ model DataRequest {
   @@index([subjectType, subjectId])
 }
 
+/// 26 Dec 2026 (owner): "Ask to delete". A call agent, field agent or Team Lead cannot delete a job seeker or a
+/// business directly; they ask, with a reason, and the CEO approves (the same erase runs after the one blocker
+/// check) or declines. Shown beside the app's delete-my-account requests on C-Privacy. Holds codes, never a name or a number.
+model ProfileDeletionRequest {
+  id                 String    @id @default(uuid())
+  /// job_seeker or business
+  subjectType        String
+  subjectId          String
+  /// JS- / BZ- code: the only thing audit rows and screens say about the person
+  subjectCode        String
+  /// does_not_want_job, wrong_or_duplicate, asked_us_to_delete, other
+  reason             String
+  /// A few words from the person asking (no phone or ID numbers); never copied into the audit log.
+  note               String?
+  /// open, approved, declined
+  status             String    @default("open")
+  requestedByStaffId String
+  requestedByRole    String
+  decidedByStaffId   String?
+  decidedAt          DateTime?
+  /// Why it was declined (required), or a word on an approval.
+  decisionNote       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([subjectType, subjectId])
+}
+
 /// T-Req-Sneha "Her follow-ups that day go to…": a follow-up task moved to a
 /// teammate when a leave is approved, and moved back after the leave.
 model FollowUpHandover {

@@ -74,4 +74,25 @@ describe('C-JobSeeker profile layout (CEO, Manager, Team Lead)', () => {
     expect(screen.queryByRole('button', { name: 'Approve refund early' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Ban/ })).toBeNull();
   });
+
+  it('every role that sees the page can delete (CEO, Manager) or ask (Team Lead) from it; the typed code is the profile code', async () => {
+    signInAs('ceo');
+    mockApi({ 'GET /ceo/job-seekers/js1': ceoDetail, ...common });
+    const ceoView = renderScreen(<JobSeekerDetail />, { portal: 'ceo', path: '/ceo/job-seekers/js1', route: '/ceo/job-seekers/:id' });
+    expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ask to delete' })).toBeNull();
+    ceoView.unmount();
+
+    signInAs('manager');
+    mockApi({ 'GET /manager/job-seekers/js1': detail, ...common });
+    const mgrView = renderScreen(<JobSeekerDetail />, { portal: 'manager', path: '/manager/job-seekers/js1', route: '/manager/job-seekers/:id' });
+    expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeInTheDocument();
+    mgrView.unmount();
+
+    signInAs('team_lead');
+    mockApi({ 'GET /team-lead/job-seekers/js1': { ...detail, assignment: { section: 'team', assignedTo: null, canAssign: true } }, ...common });
+    renderScreen(<JobSeekerDetail />, { portal: 'team-lead', path: '/team-lead/job-seekers/js1', route: '/team-lead/job-seekers/:id' });
+    expect(await screen.findByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete profile' })).toBeNull();
+  });
 });

@@ -57,6 +57,7 @@ import { CeoPortalModule } from './modules/ceo-portal/ceo-portal.module';
 import { ListGraphsModule } from './modules/list-graphs/list-graphs.module';
 import { CeoScoreboardModule } from './modules/ceo-scoreboard/ceo-scoreboard.module';
 import { DataRequestModule } from './modules/data-request/data-request.module';
+import { ProfileDeletionModule } from './modules/profile-deletion/profile-deletion.module';
 import { AreaModule } from './modules/area/area.module';
 import { LiveModule } from './common/live/live.module';
 import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-call-agent.module';
@@ -105,6 +106,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CeoPortalModule,
     CeoScoreboardModule,
     DataRequestModule,
+    ProfileDeletionModule,
     FinanceModule,
     HrLettersModule,
     HrInsuranceModule,

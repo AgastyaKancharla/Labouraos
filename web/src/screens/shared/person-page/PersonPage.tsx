@@ -21,6 +21,7 @@ import { useCallActions } from '../../call-agent/_lib/useCallActions';
 import { signInHelpState } from '../App-SignInHelp/help';
 import { useBusinessJourney, businessJourneyKey } from '../BusinessJourneyCard';
 import { StuckBox } from '../StuckBox';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
 import { Timeline } from './Timeline';
 
@@ -113,6 +114,7 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
           App sign-in help
         </Link>
       )}
+      {record && <DeleteProfileButton kind={record.kind} id={record.id} code={header.code ?? ''} />}
     </div>
   );
 }
