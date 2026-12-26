@@ -1939,3 +1939,24 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^match-.*-sign$ "Read and sign the agreement Read and sign the agre"
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Laboura agreement · Green Leaf Cafe
+      |Free
+      |Posting jobs, looking at people and tapping Interested. You pay for a position only after you and a person bot
+      |One interview: ₹499 + 18% GST
+      |For one person and one interview, with no replacement. The next person is a new payment.
+      |With replacement: 15% of one month's salary + 18% GST
+      |Paid in full before the first interview. If the first person does not fit, you meet the next one for the same 
+      |Free replacement (with 15%)
+      |If they leave within 60 days: up to 2 free replacements, all within the same 60 days
+      |If we can’t replace in 15 days
+      |100% of the fee back
+      |No-bypass
+      |If you hire anyone we introduced within 12 months without paying: 22.5% of their first month’s salary + GST
+      |You are the employer
+      |You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces can
