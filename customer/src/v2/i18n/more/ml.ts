@@ -443,6 +443,7 @@ export const ML: Words = {
   "Enter Laboura": "Laboura-യിൽ കയറൂ",
   "Checking…": "പരിശോധിക്കുന്നു…",
   "Call Laboura {phone}": "Laboura-യെ വിളിക്കൂ {phone}",
+  "Date": "തീയതി",
   "Month": "മാസം",
   "Choose": "തിരഞ്ഞെടുക്കൂ",
   "Year": "വർഷം",

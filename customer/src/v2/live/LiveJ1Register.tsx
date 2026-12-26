@@ -476,7 +476,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
         <>
           <Row gap={8} align="flex-start">
             <Col style={{ flex: 10 }}>
-              <Input label="Day" value={dob.day} onChangeText={(text) => setDob((old) => ({ ...old, day: text.replace(/\D/g, '').slice(0, 2) }))} placeholder="DD" keyboardType="number-pad" maxLength={2} testID="j1-dob-day" />
+              <Input label="Date" value={dob.day} onChangeText={(text) => setDob((old) => ({ ...old, day: text.replace(/\D/g, '').slice(0, 2) }))} placeholder="DD" keyboardType="number-pad" maxLength={2} testID="j1-dob-day" />
             </Col>
             <Col style={{ flex: 18 }}>
               <Select label="Month" options={[]} value={dob.month || 'Choose'} onChange={() => undefined} open={false} onToggle={() => setMonthOpen((open) => !open)} />

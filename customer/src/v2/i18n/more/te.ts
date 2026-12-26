@@ -443,6 +443,7 @@ export const TE: Words = {
   "Enter Laboura": "Laboura లోకి వెళ్ళండి",
   "Checking…": "చెక్ చేస్తున్నాం…",
   "Call Laboura {phone}": "Laboura కి కాల్ చేయండి {phone}",
+  "Date": "తేదీ",
   "Month": "నెల",
   "Choose": "ఎంచుకోండి",
   "Year": "సంవత్సరం",

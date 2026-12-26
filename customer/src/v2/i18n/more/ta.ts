@@ -443,6 +443,7 @@ export const TA: Words = {
   "Enter Laboura": "Laboura-வில் நுழையுங்கள்",
   "Checking…": "சரிபார்க்கிறது…",
   "Call Laboura {phone}": "Laboura-வுக்கு கால் {phone}",
+  "Date": "தேதி",
   "Month": "மாதம்",
   "Choose": "தேர்ந்தெடு",
   "Year": "ஆண்டு",

@@ -51,6 +51,7 @@ export const JOB_SEEKER_LINES: readonly Line[] = [
   ['Enter Laboura', 'Laboura में आएं', 'Laboura ಗೆ ಬನ್ನಿ'],
   ['Checking…', 'जांच रहे हैं…', 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…'],
   ['Call Laboura {phone}', 'Laboura को कॉल करें {phone}', 'Laboura ಗೆ ಕರೆ ಮಾಡಿ {phone}'],
+  ['Date', 'तारीख', 'ದಿನಾಂಕ'],
   ['Month', 'महीना', 'ತಿಂಗಳು'],
   ['Choose', 'चुनें', 'ಆರಿಸಿ'],
   ['Year', 'साल', 'ವರ್ಷ'],
