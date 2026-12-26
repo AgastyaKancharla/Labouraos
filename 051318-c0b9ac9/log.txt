@@ -25,3 +25,8 @@ INFO         | Increasing screen off timeout, logcat buffer size to 2M.
 [  913.487779] kvm: kvm [3760]: vcpu0, guest rIP: 0xffffffff8d603a51 Unhandled WRMSR(0xc2) = 0xffff
 Mem:           15982        6514        2183          77        7705        9467
  05:14:33 up 17 min,  0 users,  load average: 4.81, 2.04, 0.82
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+phone up again: device
+app from run 51900993929
+-rw-r--r-- 1 runner runner 47886924 Dec 26 05:15 app-285f87fc13fe12f869fcbb5bf5ea1c6c425be63d.apk
