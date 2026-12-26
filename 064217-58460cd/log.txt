@@ -132,3 +132,41 @@ Real jobs nearby.
   tap Voter ID "Voter ID Voter ID"
   tap Voter ID "Voter ID Voter ID"
   keyboard top 1517, box id-number at [93, 862, 987, 922]
+  type id-number "ABC1234567"
+  -- reg-id
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 2 of 3
+      |Use another ID
+      |Next you take a photo of the front of your Voter ID
+      |Next you take a photo of the front of your Voter ID
+      |Voter ID number (like ABC1234567)
+     [id-number|ABC1234567
+      |1
+      |Only a photo of the card. No selfie with the card: your selfie is already taken.
+      |2
+      |Our team compares the card with your selfie, and tells you in Alerts.
+      |3
+      |We keep only the kind of ID and its last 4 digits. The photo is deleted after the check, in 30 days at most.
+     [id-next|Next: photo of the card
+      |Next: photo of the card
+     [id-scan|Scan my Aadhaar
+      |Scan my Aadhaar
+  tap id-next "Next: photo of the card Next: photo of the card"
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 2 of 3
+      |Use another ID
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+      |Voter ID · ABC1234567
+      |The whole card inside the frame, good light, no shine, the number readable. Our team compares it with your sel
+     [id-card-camera-allow|Allow camera
+      |Allow camera
+     [id-change-number|Change the ID or number
+      |Change the ID or number
+  tap id-card-camera-take "Take photo of the card Take photo of the card"
+  tap id-card-camera-use "Use this photo Use this photo"
