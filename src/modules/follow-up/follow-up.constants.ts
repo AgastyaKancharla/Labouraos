@@ -20,6 +20,11 @@ export const FOLLOW_UP_KINDS = [
   // cancelled for being unpaid). Both close themselves; see matchmaker-chase.service.ts.
   'interview_result_chase',
   'fee_chase',
+  // Laboura app (switch app_jobs_and_people): the job seeker and the business both said Interested. Staff call both and book
+  // the interview as usual (vacancy/mutual-interest-task.ts). One task per job seeker and vacancy.
+  'mutual_interest',
+  // Laboura app: the shop check did not pass by itself (vacancy/shop-check-task.ts). One call to the owner decides.
+  'app_shop_check',
 ] as const;
 
 export type FollowUpKind = (typeof FOLLOW_UP_KINDS)[number];
@@ -42,6 +47,12 @@ export const TIME_CHANGE_ANSWERS = ['no_change_needed'] as const;
 /** Follow-up task kind opened when the fee is paid after the joining date (joining-date-task.ts), and its one answer. */
 export const JOINING_DATE_TASK_KIND = 'joining_date_agree';
 export const JOINING_DATE_ANSWERS = ['new_date_agreed'] as const;
+
+/** A shop check call: the shop is real, or it is not (its jobs are then hidden in the app). */
+export const SHOP_CHECK_ANSWERS = ['shop_ok', 'shop_not_ok'] as const;
+
+/** A "Both said Interested" task: the interview is booked (on the usual booking screen), or the two are not going ahead. */
+export const MUTUAL_INTEREST_ANSWERS = ['interview_booked', 'not_going_ahead'] as const;
 
 /**
  * N4 repeat-business reminders (confirmed 11 Nov): tasks for the business's account

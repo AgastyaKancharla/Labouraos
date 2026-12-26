@@ -18,7 +18,7 @@ export interface SentenceChange {
   paragraph?: boolean;
 }
 
-function applyChanges(source: LegalDocumentSource, changes: readonly SentenceChange[]): LegalDocumentSource {
+export function applyChanges(source: LegalDocumentSource, changes: readonly SentenceChange[]): LegalDocumentSource {
   const summary = [...source.summary];
   let body = source.body;
   for (const change of changes) {

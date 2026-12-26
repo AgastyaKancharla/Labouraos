@@ -55,6 +55,8 @@ function sources(dir: string, out: string[] = []): string[] {
  * or add it with a one-line reason in the PR.
  */
 const REVIEWED_WITHOUT_HELPER = new Set<string>([
+  // Only the ids of the store reviewers' own two records (storeReview), to close what they leave behind; nobody is listed.
+  'modules/app-meeting/app-meeting.service.ts',
   'common/banned/banned-callers.ts',
   'common/banned/banned-ids.ts',
   'common/customer-auth/customer-phone-follow.ts',

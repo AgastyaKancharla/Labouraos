@@ -164,6 +164,7 @@ export class AnonymisationService {
             mapsLatitude: null,
             mapsLongitude: null,
             mapsPlaceName: null,
+            mapsPlaceKey: null,
             anonymisedAt: now,
           },
         });
@@ -310,6 +311,21 @@ export class AnonymisationService {
     if ((this.prisma as Partial<PrismaService>).appChatConversation) {
       const chats = await this.prisma.appChatConversation.deleteMany({ where: { profileKind: subjectType, profileId: id } });
       if (chats?.count) changedFields.push('appChats');
+    }
+    // Laboura app "Interested": every pair of this person or business goes (the rows hold no name or number, but they link the two).
+    // (Older test doubles of the client have no such delegate.)
+    if (subjectType !== 'referral' && (this.prisma as Partial<PrismaService>).matchInterest) {
+      const interests = subjectType === 'job_seeker'
+        ? await this.prisma.matchInterest.deleteMany({ where: { jobSeekerId: id } })
+        : await this.prisma.matchInterest.deleteMany({ where: { businessId: id } });
+      if (interests?.count) changedFields.push('appInterests');
+      // Paid interviews: the meetings go too. A position stays, because its payment is a money record; it names nobody.
+      if ((this.prisma as Partial<PrismaService>).appMeeting) {
+        const meetings = subjectType === 'job_seeker'
+          ? await this.prisma.appMeeting.deleteMany({ where: { jobSeekerId: id } })
+          : await this.prisma.appMeeting.deleteMany({ where: { businessId: id } });
+        if (meetings?.count) changedFields.push('appMeetings');
+      }
     }
 
     // Wipe payout accounts

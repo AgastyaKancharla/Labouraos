@@ -8,7 +8,7 @@ import { AppChatService } from './app-chat.service';
 type Body_ = Record<string, unknown>;
 
 /**
- * The in-app chat (owner, 21 Dec 2026; docs/customer-app-api.md §24): a button bot first, then a person.
+ * The in-app chat (owner, 21 Dec 2026; docs/customer-app-api.md §28): a button bot first, then a person.
  * Every route needs a customer token; the profile id only picks among the caller's own profiles.
  */
 @Controller(CUSTOMER_API_PREFIX)

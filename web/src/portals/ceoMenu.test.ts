@@ -60,6 +60,10 @@ describe('CEO menu now', () => {
     for (const wanted of ['Summary', 'Missed calls', 'All calls', 'Follow-up calls', 'Dial', 'Flood board']) expect(labels).toContain(wanted);
   });
 
+  it('App sign-in help is a tab of Job Seekers, next to App sign-ups (25 Dec 2026)', () => {
+    expect(CEO_HUBS.find((h) => h.item === 'JobSeekers')!.tabs.map((t) => t.label)).toEqual(['Job seekers', 'App sign-ups', 'App sign-in help']);
+  });
+
   it('each menu item is the first tab of its own hub, and every hub is one menu item', () => {
     expect(CEO_HUBS.map((h) => h.item)).toEqual(groups.flatMap((g) => g.screens));
     for (const hub of CEO_HUBS) expect(hub.tabs[0]!.screen).toBe(hub.item);

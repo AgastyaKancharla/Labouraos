@@ -110,10 +110,15 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `OTP_PAUSED` | 503 | System-wide code limit reached (abuse protection): show "Try again later or call Laboura" |
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
-| `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
+| `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), too many links in an hour (10 per profile), or the list of people opened too often (60 an hour per account, §24) |
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `CHAT_BUTTON_STALE` | 409 | In-app chat (§24): the tapped button is not on the latest bot message of an open bot chat (tapped twice, an old message, or the chat is with a person or closed). Reload the chat (`GET /me/chat`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
+| `FEATURE_OFF` | 404 | "Jobs for me" / "People for my vacancy" (§24) is switched off on this server: hide it (`GET /config` says `jobsAndPeople: false`) |
+| `SIGN_UP_NOT_FINISHED` | 409 | Interested (§24) needs a finished sign-up (paid and ID checked): show the next sign-up step |
+| `NO_LONGER_SUITABLE` | 409 | The person and the vacancy no longer pass the matching rules (§24): load the list again |
+| `PAYMENTS_OFF` | 409 | Paying in the app (§25) is switched off on this server: no request was made and nothing was charged (`GET /config` says `appPayments: false`) |
+| `ALREADY_BOTH` | 409 | Both already said Interested (§24): it cannot be taken back in the app, Laboura calls both |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
 address (the server's general limit for routes outside the staff login).
@@ -142,6 +147,8 @@ Response:
   "sessionDays": 90,
   "referralLeads": false,
   "workerLeftReports": false,
+  "jobsAndPeople": false,
+  "appPayments": false,
   "smsCodes": true,
   "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com", "whatsapp": "919876543210" },
   "company": {
@@ -162,6 +169,12 @@ the server: the app hides "Continue with Google"; `appleSignIn` likewise for
 anywhere else). The staff OTP test mode never turns it on. `referralLeads`:
 the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEADS=on`);
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
+`jobsAndPeople`: "Jobs for me", "People for my vacancy" and "Interested" (§24, the CEO's switch `app_jobs_and_people`); false or
+absent means the feature is off.
+`appPayments`: paying by UPI in the app (§25, the CEO's switch `app_upi_payment`); false or absent means the app makes no payment
+request and shows no UPI link or QR code.
+`pinNeedsCode` (25 Dec 2026): with `signInMode: "pin"`, a WhatsApp code comes once before the PIN is set, and "Forgot PIN" works by a
+code (§3.1c, the CEO's switch `app_signup_code`); false or absent means no code is ever sent.
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
@@ -244,15 +257,37 @@ While WhatsApp codes wait for Meta's approval the server runs in PIN mode: `GET 
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST /auth/pin/start` (public) | `{ phone }` | `{ state }`: `create_pin` (new number, or a staff reset window is open), `enter_pin`, `locked` (+ `lockedUntil`), `needs_help` (the number has profiles but no PIN: call Laboura) |
-| `POST /auth/pin/set` (public) | `{ phone, pin, pinAgain?, device, language? }` | the session answer (§3.3). `400` weak PIN (`0000`, `1234`… field `pin`) or mismatch (field `pinAgain`); `409 PIN_ALREADY_SET`; `403 PIN_NEEDS_HELP` |
+| `POST /auth/pin/set` (public) | `{ phone, pin, pinAgain?, device, language? }` | the session answer (§3.3). `400` weak PIN (`0000`, `1234`… field `pin`) or mismatch (field `pinAgain`); `409 PIN_ALREADY_SET`; `403 PIN_NEEDS_HELP`; `429 OTP_LIMIT` (`retryAfterSeconds`) after 10 new accounts an hour from one installation or 60 from one address (25 Dec 2026: nothing proves the number, so nobody may take many) |
 | `POST /auth/pin/verify` (public) | `{ phone, pin, device }` | the session answer. `400 PIN_INVALID` (+ `attemptsLeft`; an unknown number gets the same answer); `429 PIN_LOCKED` (+ `lockedUntil`) |
 | `POST /auth/step-up/pin` | `{ purpose, pin }` | `{ purpose, validUntil }`: the same step-up as §3.6, for deleting the account, confirming a vacancy, accepting updated terms and the rest |
 
 Rules:
-- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** to a PIN sign-in.
+- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** by a PIN sign-in alone (see "Connect to the app" below).
 - 5 wrong PINs lock the account: 15 minutes, then 1 hour, then 24 hours. Wrong PINs also count on the phone, address and installation limits used for codes.
-- **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. Audited with the reason.
+- **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. `404 PROFILE_NOT_FOUND` when no app account has the number; `409 NOT_ALLOWED` for a blocked account (no window opens). Audited with the reason.
+- **Connect to the app (owner's call, 25 Dec 2026):** a person the office registered on a call sees a fresh, empty account until a Team Lead, Manager or the CEO checks on a call that the number is theirs and calls `POST /customer-accounts/connect-records` `{ phone, reason }` (staff route) → `{ accountId, allowedUntil, linked: [{ kind, code }] }`. It links the office's records with that number to the number's account (making the account when the person has not opened the app yet; `linkedVia: "staff_confirmed"`), **clears the account's PIN and signs every phone out** (whoever set that PIN was never checked), and opens the same 30-minute window in which `create_pin` is offered. After the window the number answers `needs_help` until staff open it again. `404` when the office has no unlinked record with the number (nothing changes); `409 NOT_ALLOWED` for a blocked or deleting account. Audited with the reason. Known and open until codes are back: on a number with no office record and no account, whoever sets the first PIN owns the account.
+- **Staff screen for both routes: "App sign-in help"** (web, `screens/shared/App-SignInHelp`, `/app-sign-in-help` in each portal): Team Lead (a card on Records), Manager (menu, under App sign-ups) and CEO (a tab of Job Seekers), and a button on a person's or business's own page for those three roles that fills the number in. The staff member picks "Join a call record to the app" or "They forgot their PIN", ticks that they called the number and it is the person, writes how they checked, and confirms on the last 4 digits. The screen then says until when (India time) the person can set a new PIN and what to tell them. The whole number is not shown again once the request is sent, and no PIN is ever shown.
 - Changing the mobile in the app answers `409 SIGN_IN_BY_PIN` (an agent changes it after a call).
+
+### 3.1c A code once, then the PIN (switch `app_signup_code`, off by default; owner, 25 Dec 2026)
+
+With `CUSTOMER_SIGNIN_MODE=pin` and the switch on, a WhatsApp code proves the number once. The person then makes the PIN, and every
+later sign-in is number + PIN with no code. `RUNTIME_SWITCH_APP_SIGNUP_CODE=off` on the server forces it off. Off: §3.1b exactly as it stands.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /auth/pin/start` | `{ phone }` | as in §3.1b, plus `codeNeeded: true` with `create_pin` (send a code first) and `resetByCode: true` with `enter_pin` and `locked` ("Forgot PIN" by code) |
+| `POST /auth/pin/code/send` (public) | `{ phone, requestId?, channel?, humanCheckToken? }` | `{ requestId, resendAvailableAt, resendsLeft }`. `requestId` asks again for the same request (after 30 seconds, 3 times). `409 SIGN_IN_BY_PIN` (switch off), `409 CODE_NOT_DELIVERED` (WhatsApp did not take it), `403 PIN_NEEDS_HELP` (blocked), `403 HUMAN_CHECK_REQUIRED`, `429 OTP_LIMIT`, `503 OTP_PAUSED` |
+| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true }`. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
+| `POST /auth/pin/set` | §3.1b + `otpRequestId` | the session answer, with `linked`. `403 PIN_CODE_NEEDED` with no checked code; `400 OTP_EXPIRED` when the code was used, is older than 5 minutes, or belongs to another number or installation |
+
+Rules:
+- **Who types a code:** a new number; an account with no PIN; an account whose number was never proven, also when it has a PIN (its old PIN answers `403 PIN_CODE_NEEDED` and a new one is set); and "Forgot PIN".
+- A PIN set with a code gives `phoneVerified: true`, clears a lock, signs every other phone out, and links the records the office made with that number (`phone_match`), so nobody has to call. A record made on a call later joins at `POST /me/signups` (`409 PROFILE_EXISTS` with `profileId`). Records registered in the app then have `phoneVerified=true`.
+- **No WhatsApp on the number:** staff check the person on a call and open the 30 minutes (`/customer-accounts/pin-reset`; with the switch on it also makes the account of a number the app has never seen). No code is asked for in that window or later: the number is kept as checked by staff (`CustomerIdentity.provider = staff_call`, never listed in `signInMethods`).
+- **New phone, same number:** number + PIN, no code. **New number:** staff change it, as in §3.1b.
+- Codes for anything else in the app (step-up, add or change a number) stay off in PIN mode.
+- The limits are the ones of every customer code (§3.1). From the 4th code in an hour a human check is asked for; while the live site has none, that means waiting, or calling Laboura.
 
 ### 3.2 Google
 
@@ -472,7 +507,11 @@ a sign-up of one kind and creates its tracker row at stage A (proposal 4.1).
 { "kind": "job_seeker", "source": "store", "sourceDetail": "play_store", "referralCode": "RF-00012", "contactMe": true }
 ```
 
-→ `201 { "signupId": "uuid", "kind": "job_seeker", "stage": "A" }`. If an open
+→ `201 { "signupId": "uuid", "kind": "job_seeker", "stage": "A", "withTeam": false }`.
+`withTeam` (25 Dec 2026, PIN sign-in only): `true` when the team already registered this
+number for this kind, so the form would be refused at its end. The app then shows "talk to
+Laboura" instead of the form. Never whose record it is, its code or any detail: a PIN does
+not prove the number. If an open
 sign-up of that kind exists it is returned (`200`). If I already have that kind
 of profile: `409 PROFILE_EXISTS` with `profileId`. Needs a verified mobile
 (`403 PHONE_NOT_VERIFIED`). `source`: `store`, `referral_link`, `ad`, `organic`,
@@ -503,6 +542,11 @@ account's own verified mobile) and sends the result in the form body:
 `"otp": { "requestId": "otp_…", "code": "123456" }`. A wrong code answers
 `400 OTP_INVALID`; an expired or already used one `400 OTP_EXPIRED`. The code is
 used up by the registration (one code, one record), the same as on the agent's form.
+
+**Jobs typed in a business sign-up** (`staffNeededRows`). With paid interviews on (`appInterviews`), they open right
+after the sign-up and the answer says so: `"vacancies": { "opened": ["VC-00007"], "waiting": 1 }`. One that waits (pay
+under the legal minimum needs the owner's tick) is a vacancy draft on Home, opened with the PIN as in 8. With it off,
+they stay drafts for Laboura's team, as before.
 
 ### 5.1 Age first
 
@@ -758,7 +802,8 @@ The answer depends on the profile kind (`kind`).
   "vacancies": [
     { "code": "VC-00078", "trade": "Baker", "headcount": 1, "status": "open", "belowLegalMinimum": false, "interviewsUpcoming": 0, "placements": 0 }
   ],
-  "drafts": [ { "id": "uuid", "trade": "Helper", "updatedAt": "…" } ],
+  "paused": false,  // paused by Laboura (25 Dec 2026): no candidates until staff resume it; the reason is never sent
+  "drafts": [ { "id": "uuid", "trade": "Helper", "headcount": 2, "salaryMinPaise": 1500000, "salaryMaxPaise": 1800000, "salaryPeriod": "monthly", "updatedAt": "…" } ],
   "counts": { "interviewsUpcoming": 0, "placements": 0, "workersPlaced": 0 },
   "nextAction": "sign_agreement"
 }
@@ -1135,8 +1180,8 @@ notifySafely(...)   // same, never throws (for calls from other services)
   sending; a message whose profile or consent is gone is cancelled (not pushed,
   not listed).
 - `CustomerNotificationHooks` turns existing events into notifications (payment
-  confirmed, fee paid, refund/payout approved and paid, offer, visit
-  booked, business approved, vacancy confirmed).
+  confirmed, fee paid, refund/payout approved and paid, offer, interview
+  result, visit booked, business approved, vacancy confirmed).
 
 Events (`kind`, placeholders, category; all `service` unless said):
 
@@ -1148,10 +1193,20 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `fee_paid` | business | | receipt; owners only |
 | `replacement_cancelled` | business | | the salary difference was not paid in time, so the replacement was cancelled (rev 178); owners only |
 | `job_match` | job seeker | | `job_updates` |
+| `interest_from_business` | job seeker | | `job_updates`; §24 |
+| `interest_from_job_seeker` | business | | §24 |
+| `interest_both` | job seeker, business | | §24 |
+| `meeting_match` | job seeker, business | | §26 |
+| `meeting_waiting` | job seeker | `hours` | §26 |
+| `meeting_fixed` | job seeker, business | | §26 |
+| `meeting_not_taken` | business | | §26 |
+| `meeting_needs_times` | business | | §26 |
 | `interview_booked` | job seeker | `hours` | urgent |
 | `interview_cancelled` | job seeker, business | | urgent; the business was suspended, so its upcoming interview is off |
 | `selection_cancelled` | job seeker | | the replacement he was selected for was cancelled (also by SMS) |
 | `interview_reminder_tomorrow`, `interview_reminder_soon` | job seeker, business | | |
+| `interview_selected` | job seeker | | sent once when the result "selected" is saved, whoever recorded it; says the team will call, promises nothing |
+| `interview_not_selected` | job seeker | | sent once when "not selected" is saved, only while he is `active` (still in matching); never the reason. A no-show sends neither |
 | `offer_check` | job seeker | | "Did they offer you?" |
 | `joining_confirmed`, `joining_moved`, `joining_day_check` | job seeker, business | | |
 | `hit_recorded` | job seeker | | |
@@ -1241,6 +1296,33 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
   number can sign up again as a new person.
 - A second request while one is open: `409 DELETION_PENDING`.
 
+### 11.1 The staff side (25 Dec 2026)
+
+`customer-deletion-desk.service.ts` / `.controller.ts`, staff routes (never `/customer-api`), **CEO only**, like the
+register of data requests. Screen: Consent & privacy (C-Privacy), card "Delete my account requests from the app".
+Nothing is deleted by itself: a person presses every step.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /data-requests/app-deletions` | The open requests, oldest first: who asked (name, mobile), each record's code and name, what they asked, age in days, the refund flags when they asked and now, the DR- codes, and what stands in the way |
+| `POST /data-requests/app-deletions/:id/start` | `requested` → `in_progress` (the person can no longer cancel). Logs an erasure request (DR-) for each of the person's records through `DataRequestService`, or takes the one already open; the first is `dataRequestId`. An account with no record has no DR- (the register names a person by code) |
+| `POST /data-requests/app-deletions/:id/erase` | Anonymises every record with `AnonymisationService`, the same erase as `POST /job-seekers/:id/erase` and `/businesses/:id/erase`; a referral partner's record too. All checks run first, so it erases all of them or none |
+| `POST /data-requests/app-deletions/:id/close` | `{ "outcome": "done" \| "refused", "outcomeNote": "…" }` (note required, no phone or ID numbers); closes the DR- rows with the same outcome |
+
+- **Done** is refused (`409`, with the reason) until every record is erased (here or from its own erase route) and no
+  refund is owed. It then sets the account to `deleted` with its mobile, email, name and PIN removed, removes its
+  sign-in identities, ends every session (`deleted`), removes push tokens, ends the profile links, and sets `accountId`
+  to null on "a worker left" reports and partners' leads. Payments, invoices, refunds and payouts stay.
+- **Refused** gives the account back (`active`), as after a cancel. It is not possible once a record is erased. The app
+  is not told by itself: somebody calls the person.
+- **Erase** is refused (`409`) while: a refund is owed; the guarantee runs and the person did not accept losing it; the
+  anonymise service refuses (open claim, bypass flag, unpaid money); an interview or vacancy is open. It is also refused
+  where **no rule exists yet** (the owner decides): a live placement, a business that other people use in the app, and a
+  person who only works for a business in the app.
+- Audit: `customer.deletion_started`, `customer.deletion_records_erased`, `customer.deletion_done`,
+  `customer.deletion_refused` (codes and statuses only, never the note), beside `data_request.*` and
+  `dpdp.erasure_requested`.
+
 ---
 
 ## 12. Tables (for the back office and notifications)
@@ -1255,13 +1337,14 @@ every one with row level security on.
 | `CustomerProfile` | Which job seeker / business (+ branch) / partner an account acts for, as what | A |
 | `CustomerSession` | 90-day sessions per phone; refresh token hash; step-up time | A |
 | `CustomerDevice` | Installation, platform, app version, Expo push token | A (create on sign-in), C (push token) |
-| `CustomerOtpAttempt` | OTP sends and wrong codes, hashed, for abuse limits | A |
+| `CustomerOtpAttempt` | OTP sends and wrong codes, hashed, for abuse limits; also refused referral codes and openings of the list of people (§24), by account | A |
+| `MatchInterest` | "Interested" (§24): one row per job seeker and vacancy, with an opaque `ref`; no name or number. Migration `20270119000100_match_interest` | the app (§24); staff's answer to the follow-up task sets `booked` or `closed` |
 | `SignupTracker` | One app sign-up: stage A to done, source, contact consent, assignee, outcome | A creates it (stage A) and sets the record and stage B on registration; **D owns everything after** (later stages read from the records, assignment, timing, tasks, closing). D's job picks up trackers whose `nextActionAt` is null |
 | `VisitAssignment` (existing) | Business sign-up visit request | A creates the `business_signup` row at registration; D suggests and assigns |
 | `SignupTrackerEvent` | History of a sign-up | A (stage A/B), D (all else) |
 | `CustomerInboxMessage` | Inbox and push copies | C |
 | `CustomerNotificationSetting` | The three switches, quiet hours, cap | C |
-| `CustomerDeletionRequest` | Delete-my-account requests | A creates; D handles |
+| `CustomerDeletionRequest` | Delete-my-account requests | A creates; the CEO handles them on C-Privacy (§11.1) |
 | `CustomerCallbackRequest` | Call me back | A creates; D turns into call tasks |
 | `CustomerVacancyDraft` | Vacancies a business writes before confirming by OTP | A |
 | `CustomerWorkerLeftReport` | "A worker left" reports from businesses (§8.2), migration `20261204100000_customer_worker_left_reports` | A creates; the office session links the claim (`status`, `claimId`) |
@@ -1826,7 +1909,197 @@ joining day (from 10 AM IST, placements confirmed or active). Each once (dedupe 
 placement and kind); quiet hours, switches and the daily cap apply. Push data carries `interviewId` /
 `placementId`.
 
-## 24. In-app chat: a button bot first, then a person (owner, 21 Dec 2026)
+---
+
+## 24. "Jobs for me", "People for my vacancy" and "Interested" (switch `app_jobs_and_people`, off by default)
+
+A job seeker sees the jobs that suit them, a business sees the people who suit its vacancy, and each can tap Interested.
+When both did, staff get one follow-up task, call both and book the interview exactly as today
+(`customer-interest.service.ts`, `MatchingService.appJobsForSeeker` / `appPeopleForVacancy` / `appPairCheck`).
+
+**Switch.** The CEO turns it on under Switches (`app_jobs_and_people`, default `off`; `RUNTIME_SWITCH_APP_JOBS_AND_PEOPLE=off` on
+the server forces it off). `GET /config` carries `jobsAndPeople`. While it is off every route below answers `404 FEATURE_OFF` and
+nothing is read or written.
+
+**What it never does.** The app books nothing, shares no phone number or business name, and charges nothing. A job seeker's
+Interested (said, taken back or never said) is **never a hit, never affects a refund or the 30 days, and never blocks or changes what
+staff can offer**: staff matching and booking do not read it.
+
+| Method and path | Auth | Who |
+| --- | --- | --- |
+| `GET /me/profiles/:profileId/suitable-jobs?page=1` | 🔒 | job seeker |
+| `POST` / `DELETE /me/profiles/:profileId/suitable-jobs/:jobId/interest` | 🔒 | job seeker |
+| `GET /me/profiles/:profileId/vacancies/:vacancyId/suitable-people?page=1` | 🔒 | business (a branch profile: its branch) |
+| `POST` / `DELETE /me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/interest` | 🔒 | business (a branch profile: its branch) |
+
+### Jobs for a job seeker
+```
+{ page, pageSize, total, waiting, canSayInterested,
+  jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }] }
+```
+The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
+are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
+
+| waiting | why |
+| --- | --- |
+| `consent` | job matching or profile sharing consent is not given (or the first consent step is not finished) |
+| `details` | no listed work, no area or location, or no travel distance on file |
+| `placed` | already in a job |
+| `offer_open` | an interview offer is waiting or booked, or a selection is under way |
+| `paused` | paused, deactivated, closed, refunded, banned, details under review, under 18, or the account is being deleted |
+
+`canSayInterested` is true only when the job seeker is `active` (paid and ID checked). Someone who gave consent but is not finished
+(`consented`, `pending_activation`, `paid_waiting_id`) sees the same jobs as a preview, with `canSayInterested: false`.
+Never sent: the business's name, address, pin, phone, contact person, licence or id, the vacancy code, slots or times. Free text
+(`roleTitle`, `shift`, `workingHours`, `weeklyOff`) that names the business or carries a phone number comes as `null`.
+
+### People for a vacancy
+```
+{ page, pageSize, total, waiting,
+  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, interest }] }
+```
+Exactly the people staff matching returns as matches for this vacancy, in the same order, and only while the business may see
+candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
+business is not verified, or the vacancy waits for the Team Lead), `fee_due` (the ₹499 comes first), `paused` (paused or suspended),
+`full`, `closed`. `ref` is random and belongs to this person on this vacancy only (`MatchInterest.ref`, the row is made when the
+person is first listed). Never sent: surname, phone, address or home area, date of birth, photo, score, hits, priority, days left,
+refund state, salary wish, ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
+then `429 LIMIT_REACHED`.
+
+### Interested
+`interest`: `none`, `you`, `other_side`, `both`.
+- `POST` → `200 { interest: 'you' | 'both' }`. Saying it again changes nothing. The pair is checked again with the staff matching
+  rules first: `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
+  pair staff closed).
+- `DELETE` → `200 { interest: 'none' | 'other_side' }`, only while not `both`; then `409 ALREADY_BOTH`.
+- `404 PROFILE_NOT_FOUND`, `404 VACANCY_NOT_FOUND`, `409 DELETION_PENDING` as on the other routes.
+
+**Messages** (in-app inbox; push as for every other message, nothing new is switched on), once per pair and side: the first yes
+sends `interest_from_business` or `interest_from_job_seeker` to the other side; both yes sends `interest_both` to both. Never a
+name, a business name or a number. `data.vacancyId` is the job (`id` above).
+
+**Staff.** Both yes makes ONE follow-up task per job seeker and vacancy, ever: kind `mutual_interest` ("Both said Interested: call
+both and fix the interview"), due now, on the job seeker's agent (assigned, else who registered them), else the business's account
+agent. It closes after an answered call with `interview_booked` (the pair becomes `booked`, the app still says `both`) or
+`not_going_ahead` (the pair becomes `closed`: the two are no longer shown to each other for this vacancy; staff can still match them).
+Audited with codes only: `customer.interest_said`, `customer.interest_withdrawn`, `customer.interest_both`.
+Anonymising the person or the business deletes the pair.
+
+
+**Who gets it (25 Dec 2026).** The job seeker's agent, else the business's. Two people who both signed up in the app have
+neither: the task is then made for nobody and the sign-up desk's sweep (every few minutes) gives it to the agent the job
+seeker's sign-up is with, else the business's, when on shift, else to whoever is on shift
+(`SignupTrackerService.takeUnassignedInterests`). While a number was never checked by a code (PIN sign-up), the task's note
+also tells the agent to ask first whether the person signed up in the app themselves.
+
+---
+
+## 25. Paying by UPI in the app (switch `app_upi_payment`, off by default)
+
+The money goes by UPI straight into the company account and **Finance matches it by hand** (FN-MoneyIn, FN-Match), exactly as for the
+links staff send. Nothing here changes an amount, GST, a refund rule or the 30 days, and nothing counts as paid before the match.
+
+**Switch.** The CEO turns it on under Switches (`app_upi_payment`; `RUNTIME_SWITCH_APP_UPI_PAYMENT=off` on the server forces it off).
+`GET /config` carries `appPayments`: true only when the switch is on **and** the company UPI ID and payee name are set on the server.
+Code: `src/common/customer-auth/app-payment.ts`.
+
+**While it is off** these answer `409 PAYMENTS_OFF`, before anything is saved (no terms tick, no request):
+
+- `POST /me/profiles/:profileId/first-hire/pay` and `/first-hire/add-guarantee`;
+- on a link **the app opened** (`POST /me/profiles/:profileId/links`): `POST /registration/:token/terms-and-payment`,
+  `POST /registration/:token/payment-only-link`, `POST /consent/:token/journey/payment` (and `/journey/first-hire-plan`).
+
+`GET …/first-hire` then leaves out `upiUri` and `qrSvg`; the request's code, amount and status stay. Links staff or the software send,
+their web pages and the staff buttons are **not** affected. `due[].payPageToken` (§23) stays too, so a person who already paid can still
+give the UTR: the app must not show the pay page's UPI link or QR code while `appPayments` is false.
+
+**One request, however it was made.** An open request for the same person, kind and amount is used again, whether staff or the app made it.
+
+**States** (`GET /payments/request/:payPageToken/summary`): `pending` (asked, no word from the payer), `confirming` (he gave a UTR:
+`POST …/utr-hint { utr }`, 12 digits; it can be given again to correct it), `received` (Finance matched it), `closed` (the request was
+closed: never pay on it). The server has no state of its own for "wrong amount" or "not found": the request stays `confirming`. Finance sees a
+different amount for a typed UTR on FN-Match ("Paid a different amount", `typedThisUtr`), returns the money there, and the person is called.
+
+---
+
+## 26. Paid interviews (switch `app_interviews`, off by default)
+
+The owner's flow of 26 December 2026. Rules: `src/modules/app-meeting/app-meeting.rules.ts`. It works only while `app_jobs_and_people`
+(§24) is on too, and asking for money also needs `app_upi_payment` (§25). `GET /config` carries `appInterviews`. While it is off every
+route here answers `404 FEATURE_OFF` and §24 works as written there.
+
+**What changes in §24 while it is on.** The lists and Interested are free on both sides, before any fee or ID check. When both said
+Interested nobody gets a staff task; both get `meeting_match` and the pair shows in `GET …/matches`.
+
+**The steps**
+
+1. The business owner picks one to three times (at least `seekerHours` ahead, inside the in-person hours) and a plan, and pays for the **position**.
+   - `single`: the fixed fee + GST. One person, one interview, no replacement promise.
+   - `full`: the percent of the vacancy's highest monthly pay + GST, in full before the first interview. Up to three people, one after
+     the other, with the replacement promise.
+2. The job seeker picks a time, pays the registration fee **once** (it covers up to three interviews) and passes the ID check. Without his
+   part in 24 hours the meeting is `not_taken` and the business picks someone else on the same payment. If only our check of his money or
+   ID is left, he keeps the place.
+3. Then a normal confirmed interview exists, and both see the name, the time and the place. **Phone numbers are never in an answer**: a call
+   goes through the company line.
+4. After the interview both tap Selected or Not selected (the business may also tap Did not come). Selected closes the position. No answer from
+   the business, or answers that differ (`check`), keep the next person locked. After Not selected the job seeker has 24 hours to say
+   something else. A no-show gives one free rebooking for the position.
+
+**Nobody waits for us to come in.** While this is on, a new business and an unusual vacancy hold back nothing in §24. Before the
+business pays, `check` in `…/plans` must be `done`; `POST …/meeting` else answers `409 CHECK_FIRST` with the same `check`:
+`photo` or `call` (the shop check, §27), `vacancy` (an unusual vacancy the Team Lead still looks at). `failed` and `blocked` answer
+`409 NOT_ALLOWED`. The switch `app_business_check` (on by default) turns `photo`, `call` and `vacancy` off.
+
+**His hours stop while our team looks at another ID.** `payBy` is then null and `needs.idWithTeam` is true (job seeker only). Once the ID
+passes, the time that was left when he sent it is his again. The business is never told that a person is checked or not.
+
+People per payment, free rebookings, interviews per job seeker fee and the hours to pay are Pricing settings (`app*`), frozen on a position
+when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only the ID check.
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /me/profiles/:id/matches` | both | `matches[]`: `vacancyId`, `job`, `person { ref, name }` (business), `business { name, address, area, contactPerson, latitude, longitude }` (job seeker, once fixed), `meeting` or null |
+| `GET …/vacancies/:vacancyId/matches/:ref/plans` | owner | `covered { plan, peopleLeft }` or null, `plans[]` with `feePaise`, `gstPaise`, `totalPaise`, `people`, `freeRebookings`, `replacement`, and `agreementSigned`, `paymentsOn`, `seekerHours`, `times` |
+| `POST …/vacancies/:vacancyId/matches/:ref/meeting` `{ plan, times: [{ date, time }] }` | owner | `{ meetingId, state, payment { id, amountPaise, payPageToken } or null }`. `plan` is not needed on a covered position. Sent again: the same meeting and payment |
+| `POST …/meetings/:meetingId/times` `{ times }` | owner | while `waiting_payment` or `needs_times` |
+| `DELETE …/meetings/:meetingId` | owner | before it is fixed; refused once he typed a UPI reference |
+| `POST …/meetings/:meetingId/accept` `{ time }` | job seeker | `{ booked }`: true when it is fixed at once |
+| `POST …/meetings/:meetingId/decline` | job seeker | |
+| `POST …/meetings/:meetingId/answer` `{ answer, reason?, salaryPaise?, joiningDate? }` | both | business `selected` (with the monthly pay and joining date), `not_selected`, `no_show`; job seeker `selected`, `not_selected` |
+
+`meeting.state`: `waiting_business`, `waiting_payment`, `needs_times`, `waiting_seeker`, `accepted`, `booked`, `answer_due`, `waiting_other_answer`,
+`check`, `selected`, `not_selected`, `no_show`, `not_taken`, `declined`, `cancelled`.
+
+Errors: `CHECK_FIRST`, `MEETING_NOT_FOUND`, `MEETING_CHANGED`, `POSITION_LOCKED`, `AGREEMENT_NEEDED`, `PERSON_NOT_AVAILABLE`, `FIRST_HIRE_NOT_USED`,
+`NO_LONGER_SUITABLE`, `PAYMENTS_OFF`.
+
+## 27. Shop check of a business (switches `app_interviews` and `app_business_check`)
+
+At its first job the owner takes a live photo at the shop, with the phone's location, and picks the shop on Google Maps. The app
+passes it by itself when the photo was taken within 200 m of that place, no other business has the same shop and the business is not
+blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not pass becomes one call (follow-up kind
+`app_shop_check`, answers `shop_ok` and `shop_not_ok`). The business waits only before its first payment.
+
+- **Same shop:** the same Google Maps place, or the same FSSAI, trade or shop licence. Two places in one building are two shops. Where
+  the places cannot be compared, the same name within 30 m is the same shop.
+- **Not asked:** a business staff already visited or called.
+- **Tries:** a photo that was too far or had no location can be taken again; after three tries, or for the same shop, staff call.
+- **Agreement:** signed in the app before the first payment, on the owner's own code. The selfie and shop photo of the agreement page
+  are not asked again once this check was done.
+- **Failed on the call:** its jobs and matches are not shown, the owner and the matched job seekers are told, and nobody has paid.
+
+| Route | What |
+|---|---|
+| `GET me/profiles/:id/shop-check` | `state` (`done`, `photo`, `call`, `failed`, `blocked`), `asked` (a job is posted and the step is due), `canDo` (the owner), `reason` (`too_far`, `no_location`, `no_place`, `same_shop`), `placeName`, `placeSearch`, `home`, `calls` (`days`, `from`, `to`) |
+| `POST …/shop-check/places` | `{ text, sessionToken }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`); `enabled: false` without a Google key |
+| `POST …/shop-check` | multipart: `photo`, `captureSource=live_camera`, `latitude`, `longitude`, `accuracyMeters` or `locationStatus`, and `placeId` + `sessionToken` + `placeName`, or `mapsLink` (the short link Share gives) |
+| `POST …/shop-check/call` | no Google Maps place, a home, or "call me": staff call |
+
+---
+
+## 28. In-app chat: a button bot first, then a person (owner, 21 Dec 2026)
 
 Plan and contract: `docs/plans/app-chat-2026-12-21.md` (button ids, message keys, params, hand-off rules).
 Server: `src/modules/app-chat/`. Every route needs a customer token; `profileId` is one of the caller's own

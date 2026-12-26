@@ -68,6 +68,32 @@ export const CUSTOMER_ERROR_CODES = {
   PIN_NEEDS_HELP: 'PIN_NEEDS_HELP',
   /** In-app chat (owner, 21 Dec 2026): the tapped button is not on the latest bot message of an open bot chat (409). */
   CHAT_BUTTON_STALE: 'CHAT_BUTTON_STALE',
+  /** Switch app_signup_code: the number is not proven yet, a code (POST auth/pin/code/send) comes before the PIN (403). */
+  PIN_CODE_NEEDED: 'PIN_CODE_NEEDED',
+  /** "Jobs for me" / "People for my vacancy" (switch app_jobs_and_people) is off (404; `GET /config` says jobsAndPeople: false). */
+  FEATURE_OFF: 'FEATURE_OFF',
+  /** Interested needs a finished sign-up: paid and ID checked (409). */
+  SIGN_UP_NOT_FINISHED: 'SIGN_UP_NOT_FINISHED',
+  /** The job seeker and the vacancy no longer pass the matching rules (409): load the list again. */
+  NO_LONGER_SUITABLE: 'NO_LONGER_SUITABLE',
+  /** Both already said Interested, so it cannot be taken back in the app (409): Laboura calls both. */
+  ALREADY_BOTH: 'ALREADY_BOTH',
+  /** Paying in the app is off (switch app_upi_payment; `GET /config` says appPayments: false): no request is made (409). */
+  PAYMENTS_OFF: 'PAYMENTS_OFF',
+  /** Paid interviews (switch app_interviews): not one of this profile's interviews (404). */
+  MEETING_NOT_FOUND: 'MEETING_NOT_FOUND',
+  /** The interview moved on meanwhile, so this step is no longer open (409): load the list again. */
+  MEETING_CHANGED: 'MEETING_CHANGED',
+  /** The last interview of this position still waits for an answer, so the next person stays locked (409). */
+  POSITION_LOCKED: 'POSITION_LOCKED',
+  /** The owner signs the agreement before paying for a position (409). */
+  AGREEMENT_NEEDED: 'AGREEMENT_NEEDED',
+  /** This person cannot take an interview now (409). */
+  PERSON_NOT_AVAILABLE: 'PERSON_NOT_AVAILABLE',
+  /** The shop check (or the look at an unusual vacancy) is not done: nothing is paid before that (switch app_business_check). */
+  CHECK_FIRST: 'CHECK_FIRST',
+  /** An earlier first-hire fee is paid and not used yet: Laboura uses it first, so nobody pays twice (409). */
+  FIRST_HIRE_NOT_USED: 'FIRST_HIRE_NOT_USED',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

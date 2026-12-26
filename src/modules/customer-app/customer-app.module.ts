@@ -30,6 +30,10 @@ import { CustomerAgreementService } from './customer-agreement.service';
 import { CustomerDetailChangeController } from './customer-detail-change.controller';
 import { CustomerDetailChangeService } from './customer-detail-change.service';
 import { CustomerHiringService } from './customer-hiring.service';
+import { CustomerDeletionDeskController } from './customer-deletion-desk.controller';
+import { CustomerDeletionDeskService } from './customer-deletion-desk.service';
+import { DataRequestModule } from '../data-request/data-request.module';
+import { AnonymisationModule } from '../../common/anonymisation/anonymisation.module';
 import { NotificationModule } from '../notification/notification.module';
 // Customer app v3 (6 Dec 2026): job seeker journey, payments, partner referrals and earnings.
 import { CustomerJourneyController } from './customer-journey.controller';
@@ -37,6 +41,11 @@ import { CustomerJourneyService } from './customer-journey.service';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerPartnerController } from './customer-partner.controller';
 import { CustomerPartnerService } from './customer-partner.service';
+// "Jobs for me", "People for my vacancy" and "Interested" (switch app_jobs_and_people, off by default).
+import { CustomerInterestController } from './customer-interest.controller';
+import { CustomerInterestService } from './customer-interest.service';
+import { AppMeetingModule } from '../app-meeting/app-meeting.module';
+import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 
 /**
  * Customer app: self-registration, link issuing, Home status, vacancy drafts,
@@ -45,10 +54,10 @@ import { CustomerPartnerService } from './customer-partner.service';
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule],
-  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],
   // In-app chat (owner, 21 Dec 2026): the bot reads Home and My jobs and acts through Edit my details, Call me back and the first hire.
   exports: [CustomerHomeService, CustomerJourneyService, CustomerProfileDetailsService, CustomerRequestsService, CustomerFirstHireService],
 })
