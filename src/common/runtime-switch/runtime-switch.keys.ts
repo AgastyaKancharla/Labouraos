@@ -37,6 +37,14 @@ export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
 
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
+    key: 'automatic_hits',
+    label: 'Automatic hits and the 3-hit switch-off',
+    description: 'Off (paused, owner 26 Dec 2026): the software records no hit by itself (no pickup, no-show, offer declined, no reply to an offer) and a hit never switches a profile off at 3. A hit a staff member records by hand is still kept, but never switches a profile off either. Declined offers and no-shows are still saved on the interview. On: the rule works as in the terms (3 hits switch the profile off). Turn it on only when the owner says so.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'outcome_gate',
     label: 'Outcome screen after a call',
     description: 'After an answered call the agent must choose how it went before the next call. Off removes the full-screen step.',

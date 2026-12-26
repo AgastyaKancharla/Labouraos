@@ -1,3 +1,5 @@
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { automaticHitsOn } from '../../common/runtime-switch/automatic-hits';
 import { renderTemplate } from '../message/whatsapp-templates';
 import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
@@ -221,7 +223,14 @@ export class InterviewService {
     private readonly legal?: LegalDocumentService,
     // 22 Dec 2026: the pay gates (switch pay_before_interview). Absent in older specs: then nothing is gated.
     @Optional() private readonly payGates?: PayGateService,
+    // 26 Dec 2026: the switch `automatic_hits` (paused when absent or off): the hits this service records by itself.
+    @Optional() private readonly runtimeSwitches?: RuntimeSwitchService,
   ) {}
+
+  /** Owner, 26 Dec 2026: the automatic hit rule is paused unless the CEO turned `automatic_hits` on. */
+  private automaticHitsOn(): Promise<boolean> {
+    return automaticHitsOn(this.runtimeSwitches);
+  }
 
   /** Review H3: no booking or accepted offer while he must accept the updated terms (RECONSENT_REQUIRED). */
   private async assertTermsCurrent(jobSeekerId: string, forStaff = false) {
@@ -736,6 +745,8 @@ export class InterviewService {
       },
     });
     if (!interview) throw new NotFoundException('Interview not found');
+    // Paused (owner, 26 Dec 2026): saying no is recorded on the offer but is no hit, so the app asks for no hit confirmation.
+    if (!(await this.automaticHitsOn())) return false;
     return !(await this.offerIsBelowGuaranteeFloor(interview));
   }
 
@@ -913,7 +924,7 @@ export class InterviewService {
         return true;
       });
       if (!updated) continue;
-      if (nextStatus === 'no_reply') {
+      if (nextStatus === 'no_reply' && (await this.automaticHitsOn())) {
         await this.jobSeekerService.recordHit(
           interview.jobSeekerId, 'offer_no_reply', 'Candidate did not reply by the offer deadline', 'system', undefined,
           { interviewId: interview.id, callRecordId: call?.id },
@@ -1255,7 +1266,7 @@ export class InterviewService {
     if (input.result === 'not_selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }
-    if (input.result === 'candidate_no_show') {
+    if (input.result === 'candidate_no_show' && (await this.automaticHitsOn())) {
       await this.jobSeekerService.recordHit(interview.jobSeekerId, 'interview_no_show', undefined, 'system', undefined, { interviewId: interview.id });
     }
     const placement = input.result === 'selected'
@@ -1731,7 +1742,7 @@ export class InterviewService {
     const belowGuaranteeFloor = changed && !accepted
       ? await this.offerIsBelowGuaranteeFloor(interview)
       : false;
-    if (changed && !accepted && !belowGuaranteeFloor) {
+    if (changed && !accepted && !belowGuaranteeFloor && (await this.automaticHitsOn())) {
       await this.jobSeekerService.recordHit(interview.jobSeekerId, 'offer_declined', reason ?? undefined, 'system', undefined, {
         interviewId: interview.id, callRecordId: callRecordId ?? undefined,
       });
@@ -1838,7 +1849,8 @@ export class InterviewService {
     });
     if (!changed) throw new BadRequestException('This interview is no longer offered or booked');
     const belowGuaranteeFloor = await this.offerIsBelowGuaranteeFloor(interview);
-    if (!belowGuaranteeFloor) {
+    const hitRecorded = !belowGuaranteeFloor && (await this.automaticHitsOn());
+    if (hitRecorded) {
       await this.jobSeekerService.recordHit(interview.jobSeekerId, 'offer_declined', note ?? undefined, 'system', undefined, { interviewId: interview.id });
     }
     await this.auditService.log({
@@ -1848,11 +1860,11 @@ export class InterviewService {
       entityCode: interview.code,
       city: interview.business.city,
       before: { status: interview.status },
-      after: { status: 'declined', hit: !belowGuaranteeFloor },
+      after: { status: 'declined', hit: hitRecorded },
       changedFields: ['status'],
       reason: note ? `The job seeker does not want it: ${note}` : 'The job seeker does not want it',
     });
-    return { interview, hit: !belowGuaranteeFloor };
+    return { interview, hit: hitRecorded };
   }
 
   private async offerIsBelowGuaranteeFloor(interview: {

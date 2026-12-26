@@ -194,6 +194,8 @@ describe('Profile (CA04 / CA04b)', () => {
       }),
       'GET /call-work/people/JS-00198/jobs': jobs,
       'GET /call-work/home': homeData(),
+      // 26 Dec 2026: the automatic hit rule is paused unless this says true; this test is about the rule being on.
+      'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: true },
       'GET /interviews/i3/change-options': {
         interviewId: 'i3', code: 'INT-00003', canChange: true, blockedReason: null, rescheduleCount: 0, agentLimit: 2, needsSenior: false,
         types: ['walk_in', 'at_shop', 'laboura_office'], askedBy: ['business_owner', 'job_seeker', 'laboura'],
@@ -231,6 +233,36 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(await screen.findByText('Recorded as his no to the offer.')).toBeInTheDocument();
   });
 
+
+  it('26 Dec 2026: while automatic hits are paused, "He doesn\'t want it" says it is not a hit', async () => {
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({
+        introductions: [
+          { interviewId: 'i3', businessId: 'b3', businessName: 'Metro Mart', trade: 'Night guard', slotStartsAt: '2026-11-12T05:00:00Z', offerSentAt: '2026-11-08T05:00:00Z', status: 'confirmed', result: null, feePaid: false, canChange: true },
+          { interviewId: 'i2', businessId: 'b3', businessName: 'Metro Mart', trade: 'Night guard', slotStartsAt: '2026-11-11T05:00:00Z', offerSentAt: '2026-11-07T05:00:00Z', status: 'rescheduled', result: null, feePaid: false, canChange: false, rescheduledTo: '2026-11-12T05:00:00Z' },
+        ],
+      }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+      // 26 Dec 2026: the automatic hit rule is paused unless this says true; this test is about the rule being on.
+      'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: false },
+      'GET /interviews/i3/change-options': {
+        interviewId: 'i3', code: 'INT-00003', canChange: true, blockedReason: null, rescheduleCount: 0, agentLimit: 2, needsSenior: false,
+        types: ['walk_in', 'at_shop', 'laboura_office'], askedBy: ['business_owner', 'job_seeker', 'laboura'],
+        cancelReasons: ['business_filled_elsewhere', 'business_closed_or_unavailable', 'vacancy_changed', 'booked_by_mistake', 'job_seeker_does_not_want'],
+        walkInStart: '10:30', walkInEnd: '18:00', currentType: 'at_shop', slotStartsAt: '2026-11-12T05:00:00Z', needsNewTime: false,
+      },
+      'POST /interviews/i3/reschedule': { interview: { id: 'i4', code: 'INT-00004', slotStartsAt: '2026-11-13T05:30:00Z' }, messageSent: true, callOwner: true, hit: false },
+      'POST /interviews/i3/cancel': { status: 'declined', hit: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    expect(await screen.findByTestId('live-interviews')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('iv-cancel-i3'));
+    await userEvent.click(await screen.findByTestId('iv-reason-job_seeker_does_not_want'));
+    await waitFor(() => expect(screen.getByTestId('iv-decline-warning')).toHaveTextContent(/Hits are paused for now, so it is not a hit/));
+    expect(screen.getByTestId('iv-cancel-save')).toHaveTextContent('Record his no');
+  });
   it('4 Dec 2026: an agent at the 2-change limit is told a Team Lead must change it', async () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile({

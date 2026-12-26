@@ -74,9 +74,11 @@ describe('Runtime switches', () => {
   it('lists every switch with its default for the CEO and a Manager; others are refused', async () => {
     const ceo = await get('/runtime-switches', 'CEO').expect(200);
     const keys = ceo.body.switches.map((s: { key: string }) => s.key);
-    expect(keys).toEqual(['outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to', 'two_part_fee', 'terms_two_part', 'reach_rule', 'night_reply', 'pay_before_interview', 'app_jobs_and_people', 'app_upi_payment', 'app_signup_code', 'app_interviews', 'app_business_check', 'app_job_seekers_free']);
+    expect(keys).toEqual(['automatic_hits', 'outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to', 'two_part_fee', 'terms_two_part', 'reach_rule', 'night_reply', 'pay_before_interview', 'app_jobs_and_people', 'app_upi_payment', 'app_signup_code', 'app_interviews', 'app_business_check', 'app_job_seekers_free']);
     const gate = ceo.body.switches.find((s: { key: string }) => s.key === 'outcome_gate');
     expect(gate).toMatchObject({ value: 'on', default: 'on', changedAt: null, changedBy: null });
+    // Owner, 26 Dec 2026: the automatic hit rule is paused (off) until the CEO turns it on; only the CEO may change it.
+    expect(ceo.body.switches.find((s: { key: string }) => s.key === 'automatic_hits')).toMatchObject({ value: 'off', default: 'off', changeableBy: ['ceo'] });
     await get('/runtime-switches', 'MGR').expect(200);
     for (const who of ['TL', 'AG', 'HR', 'FIN']) await get('/runtime-switches', who).expect(403);
   });
@@ -109,7 +111,8 @@ describe('Runtime switches', () => {
     await put('/runtime-switches/inbox_screen', 'CEO', { value: codes.AG, reason: 'One agent first' }).expect(200);
     pastCache();
     const agent = await get('/runtime-switches/mine', 'AG').expect(200);
-    expect(agent.body).toEqual({ outcomeGate: true, inboxScreen: true, floodMode: true });
+    // automaticHits: the automatic hit rule is paused by default (owner, 26 Dec 2026).
+    expect(agent.body).toEqual({ outcomeGate: true, inboxScreen: true, floodMode: true, automaticHits: false });
     const tl = await get('/runtime-switches/mine', 'TL').expect(200);
     expect(tl.body.inboxScreen).toBe(false);
     for (const who of ['CEO', 'MGR', 'HR', 'FIN']) await get('/runtime-switches/mine', who).expect(200);

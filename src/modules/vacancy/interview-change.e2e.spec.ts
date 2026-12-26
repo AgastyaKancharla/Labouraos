@@ -8,6 +8,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { CeoBusinessesService } from '../ceo-portal/ceo-businesses.service';
 import { InterviewService } from './interview.service';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 jest.setTimeout(180000);
 
@@ -71,10 +72,14 @@ describe('Interview change time and cancel (API and database)', () => {
   }
   const move = (over: Record<string, unknown> = {}) => ({ date: istDay(2), time: '11:00', type: 'at_shop', askedBy: 'job_seeker', reason: 'He has an exam that morning', ...over });
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
 
@@ -109,6 +114,7 @@ describe('Interview change time and cancel (API and database)', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     const interviews = await prisma.interview.findMany({ where: { businessId: { in: businesses } }, select: { id: true } });
     const interviewIds = interviews.map((i) => i.id);
     await prisma.followUpTask.deleteMany({ where: { relatedType: 'interview', relatedId: { in: interviewIds } } });
@@ -204,6 +210,23 @@ describe('Interview change time and cancel (API and database)', () => {
     expect(answer.body).toEqual(expect.objectContaining({ status: 'declined', hit: true }));
     expect((await prisma.interview.findUniqueOrThrow({ where: { id: declined.id } })).status).toBe('declined');
     expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: seekerId, interviewId: declined.id, reason: 'offer_declined' } })).toBe(1);
+  });
+
+  it('automatic hits paused (26 Dec 2026): "doesn\'t want it" still records his no on the interview, but no hit and no hit count', async () => {
+    restoreAutomaticHits();
+    try {
+      const before = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId }, select: { hitCount: true, status: true } });
+      const declined = await interviewAt('PAUSED', 'offered', 3 * DAY);
+      const answer = await post('caA', `/interviews/${declined.id}/cancel`, { reason: 'job_seeker_does_not_want', note: 'Too far' });
+      expect(answer.status).toBe(201);
+      expect(answer.body).toEqual(expect.objectContaining({ status: 'declined', hit: false }));
+      expect((await prisma.interview.findUniqueOrThrow({ where: { id: declined.id } })).status).toBe('declined');
+      expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: seekerId, interviewId: declined.id } })).toBe(0);
+      const after = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId }, select: { hitCount: true, status: true } });
+      expect(after).toEqual(before);
+    } finally {
+      restoreAutomaticHits = turnAutomaticHitsOn();
+    }
   });
 
   it('a Yes after the slot ended is his reply: no confirmation, no hit later, a task for his agent, and a new time can be given', async () => {

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { RuntimeSwitchService } from './runtime-switch.service';
 import { RUNTIME_SWITCHES } from './runtime-switch.keys';
+import { automaticHitsOn } from './automatic-hits';
 
 class FakeClock {
   at = new Date('2026-12-21T10:00:00Z');
@@ -45,6 +46,16 @@ describe('RuntimeSwitchService', () => {
       expect(await service.isOn(key)).toBe(false);
     }
     expect(await service.value('not_a_switch')).toBe('off');
+  });
+
+  it('automatic_hits is paused by default (no row), on only when the CEO turns it on (owner, 26 Dec 2026)', async () => {
+    expect(await build().service.isOn('automatic_hits')).toBe(false);
+    expect(await build({ automatic_hits: 'on' }).service.isOn('automatic_hits')).toBe(true);
+    expect((await build().service.mine('CA-00001')).automaticHits).toBe(false);
+    // The helper everything reads: no switch service at all also means paused.
+    expect(await automaticHitsOn(undefined)).toBe(false);
+    expect(await automaticHitsOn(build().service)).toBe(false);
+    expect(await automaticHitsOn(build({ automatic_hits: 'on' }).service)).toBe(true);
   });
 
   it('a stored value beats the default; the environment kill beats the stored value', async () => {

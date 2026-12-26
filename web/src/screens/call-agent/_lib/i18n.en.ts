@@ -323,6 +323,8 @@ export const callAgentEn = {
   'ca.call.reason': 'Reason they turned it down (required)',
   'ca.call.explain':
     'What each answer does: Turned down the offer → reason required, counts as a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
+  'ca.call.explainPaused':
+    'What each answer does: Turned down the offer → reason required; hits are paused for now, so it is saved but is not a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
   'ca.call.saveNext': 'Save & call next →',
   'ca.call.save': 'Save',
   'ca.call.book': 'Book an interview now',
@@ -381,6 +383,9 @@ export const callAgentEn = {
   'ca.book.hiddenNote': 'The business name and address are not sent yet. They go to them automatically only after they say yes. The owner gets only their first name, photo and time.',
   'ca.book.guarantee':
     'This counts as “the offer” for their 30-day guarantee. Saying no, not replying in 48 hours after a recorded call, or not turning up would each be a hit and end their refund.',
+
+  'ca.book.guaranteePaused':
+    'This counts as “the offer” for their 30-day guarantee. Hits are paused for now: saying no, not replying in 48 hours after a recorded call, or not turning up is saved but is not a hit.',
 
   'ca.sent.none': 'No offer sent yet.',
   'ca.sent.banner': 'Offer sent to {name} by SMS and WhatsApp · reply due {time}',

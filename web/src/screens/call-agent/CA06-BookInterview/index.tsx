@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, hhmmTo12h, hoursTextTo12h, istMinutesOfDay } from '../../../lib/format/date';
@@ -55,6 +56,7 @@ function BookJob({ profile, vacancyId }: { profile: SeekerProfile; vacancyId: st
 
 function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   const t = useT();
+  const { automaticHits } = useRuntimeSwitches();
   const navigate = useNavigate();
   const to = useScreenPath();
   const qc = useQueryClient();
@@ -176,7 +178,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
           })}
         </div>
         <p className="sub">{t('ca.book.hiddenNote')}</p>
-        <div className="warn">{t('ca.book.guarantee')}</div>
+        <div className="warn">{t(automaticHits ? 'ca.book.guarantee' : 'ca.book.guaranteePaused')}</div>
       </div>
     </div>
   );
