@@ -123,7 +123,7 @@ export default function LiveX5Chat() {
                 <Txt v="title">Ask our assistant first?</Txt>
                 <Txt v="small" muted>{rich('It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.')}</Txt>
                 <Txt v="small" muted>
-                  {rich('To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. It never gets your number, address or ID.', { company: data.assistant.company })}
+                  {rich('To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.', { company: data.assistant.company })}
                 </Txt>
                 <Btn label="Yes, ask the assistant" onPress={() => setWay('assistant')} testID="x5-agree" />
                 <Btn label="Talk to a person" variant="line" onPress={() => setWay('person')} testID="x5-person-first" />

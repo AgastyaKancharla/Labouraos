@@ -27,7 +27,7 @@ describe('chat with Laboura', () => {
     const answered = page({ assistant: { on: true, agreed: true, company: 'Anthropic' }, chat: { id: 'c', status: 'assistant', messages: [line('1', 'customer', 'When do I pay?'), line('2', 'assistant', 'After both of you are interested.')] } });
     const api = fakeApi({ chat: async () => page(), sendChat: async () => answered, reportAnswer: async () => page({ ...answered, chat: { ...answered.chat!, messages: [line('2', 'assistant', 'After both of you are interested.', { reported: true })] } }) });
     await show(api);
-    expect(await screen.findByTestId('x5-ask-first')).toHaveTextContent(/computer.*Anthropic.*It never gets your number, address or ID/);
+    expect(await screen.findByTestId('x5-ask-first')).toHaveTextContent(/computer.*Anthropic.*We never send it your number, address or ID/);
     expect(screen.queryByTestId('x5-input')).toBeNull();
     await fireEvent.press(screen.getByTestId('x5-agree'));
     await type('When do I pay?');

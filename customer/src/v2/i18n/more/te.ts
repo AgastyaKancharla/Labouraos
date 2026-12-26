@@ -2677,7 +2677,7 @@ export const TE: Words = {
   "Writing an answer…": "సమాధానం రాస్తోంది…",
   "Ask our assistant first?": "ముందు మా అసిస్టెంట్‌ను అడుగుతారా?",
   "It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.": "ఇది <b>కంప్యూటర్</b>, మనిషి కాదు. ఇది పగలు, రాత్రి మీ భాషలో వెంటనే సమాధానం ఇస్తుంది.",
-  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. It never gets your number, address or ID.": "సమాధానం రాయడానికి దీనికి మీ <b>ప్రశ్న</b>, మీ మొదటి పేరు, మీ నమోదు ఎంతవరకు అయిందో అందుతుంది. ఈ కంప్యూటర్ భారతదేశం వెలుపల ఉన్న {company} కంపెనీది. మీ నంబర్, చిరునామా లేదా ID దీనికి ఎప్పుడూ అందవు.",
+  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.": "సమాధానం రాయడానికి దీనికి మీ <b>ప్రశ్న</b>, మీ మొదటి పేరు, మీ నమోదు ఎంతవరకు అయిందో అందుతుంది. ఈ కంప్యూటర్ భారతదేశం వెలుపల ఉన్న {company} కంపెనీది. మీ నంబర్, చిరునామా లేదా ID ని మేము దీనికి ఎప్పుడూ పంపము.",
   "Yes, ask the assistant": "అవును, అసిస్టెంట్‌ను అడుగుతాను",
   "Talk to a person": "ఒక వ్యక్తితో మాట్లాడండి",
   "This chat is closed. Write to start a new one.": "ఈ చాట్ ముగిసింది. కొత్తది ప్రారంభించడానికి రాయండి.",

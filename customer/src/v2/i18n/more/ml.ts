@@ -2677,7 +2677,7 @@ export const ML: Words = {
   "Writing an answer…": "മറുപടി എഴുതുന്നു…",
   "Ask our assistant first?": "ആദ്യം ഞങ്ങളുടെ അസിസ്റ്റന്റിനോട് ചോദിക്കണോ?",
   "It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.": "ഇത് ഒരു <b>കമ്പ്യൂട്ടർ</b> ആണ്, മനുഷ്യനല്ല. രാവും പകലും നിങ്ങളുടെ ഭാഷയിൽ ഉടൻ മറുപടി തരും.",
-  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. It never gets your number, address or ID.": "മറുപടി എഴുതാൻ ഇതിന് നിങ്ങളുടെ <b>ചോദ്യം</b>, ആദ്യ പേര്, രജിസ്ട്രേഷൻ എവിടെ വരെയായി എന്നിവ കിട്ടും. ഈ കമ്പ്യൂട്ടർ ഇന്ത്യയ്ക്ക് പുറത്തുള്ള {company} എന്ന കമ്പനിയുടേതാണ്. നിങ്ങളുടെ നമ്പറോ വിലാസമോ ID-യോ ഇതിന് ഒരിക്കലും കിട്ടില്ല.",
+  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.": "മറുപടി എഴുതാൻ ഇതിന് നിങ്ങളുടെ <b>ചോദ്യം</b>, ആദ്യ പേര്, രജിസ്ട്രേഷൻ എവിടെ വരെയായി എന്നിവ കിട്ടും. ഈ കമ്പ്യൂട്ടർ ഇന്ത്യയ്ക്ക് പുറത്തുള്ള {company} എന്ന കമ്പനിയുടേതാണ്. നിങ്ങളുടെ നമ്പറോ വിലാസമോ ID-യോ ഞങ്ങൾ ഇതിന് ഒരിക്കലും അയയ്ക്കില്ല.",
   "Yes, ask the assistant": "അതെ, അസിസ്റ്റന്റിനോട് ചോദിക്കാം",
   "Talk to a person": "ഒരാളോട് സംസാരിക്കൂ",
   "This chat is closed. Write to start a new one.": "ഈ ചാറ്റ് അവസാനിച്ചു. പുതിയത് തുടങ്ങാൻ എഴുതൂ.",

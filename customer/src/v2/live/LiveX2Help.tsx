@@ -243,8 +243,8 @@ export default function LiveX2Help() {
         <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>
         {code ? (
           <Panel style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Txt v="tiny" muted>Keep your Laboura ID ready</Txt>
-            <Txt v="h2" style={{ letterSpacing: 1 }} testID="x2-code">{code}</Txt>
+            <Txt v="tiny" muted style={styles.shrink}>Keep your Laboura ID ready</Txt>
+            <Txt v="h2" numberOfLines={1} style={{ letterSpacing: 1, flexShrink: 0 }} testID="x2-code">{code}</Txt>
           </Panel>
         ) : null}
         {phone || email ? (

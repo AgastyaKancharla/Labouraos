@@ -2677,7 +2677,7 @@ export const TA: Words = {
   "Writing an answer…": "பதில் எழுதுகிறது…",
   "Ask our assistant first?": "முதலில் எங்கள் உதவியாளரிடம் கேட்கிறீர்களா?",
   "It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.": "இது ஒரு <b>கம்ப்யூட்டர்</b>, மனிதர் அல்ல. இரவும் பகலும் உங்கள் மொழியில் உடனே பதில் தரும்.",
-  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. It never gets your number, address or ID.": "பதில் எழுத உங்கள் <b>கேள்வி</b>, உங்கள் முதல் பெயர், பதிவு எவ்வளவு முடிந்துள்ளது என்பது இதற்குக் கிடைக்கும். இந்தக் கம்ப்யூட்டர் இந்தியாவுக்கு வெளியே உள்ள {company} நிறுவனத்துடையது. உங்கள் நம்பர், முகவரி, ID இதற்கு ஒருபோதும் கிடைக்காது.",
+  "To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.": "பதில் எழுத உங்கள் <b>கேள்வி</b>, உங்கள் முதல் பெயர், பதிவு எவ்வளவு முடிந்துள்ளது என்பது இதற்குக் கிடைக்கும். இந்தக் கம்ப்யூட்டர் இந்தியாவுக்கு வெளியே உள்ள {company} நிறுவனத்துடையது. உங்கள் நம்பர், முகவரி, ID ஆகியவற்றை நாங்கள் இதற்கு ஒருபோதும் அனுப்ப மாட்டோம்.",
   "Yes, ask the assistant": "ஆம், உதவியாளரிடம் கேட்கிறேன்",
   "Talk to a person": "ஒருவருடன் பேசுங்கள்",
   "This chat is closed. Write to start a new one.": "இந்தச் சாட் முடிந்தது. புதியதைத் தொடங்க எழுதுங்கள்.",

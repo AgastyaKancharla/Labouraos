@@ -630,6 +630,12 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {rich('You stay in <b>{area}</b>', { area: draft.area })}
             </Txt>
           </Row>
+          <Grid cols={3} gap={8}>
+            {DISTANCES.map((label) => (
+              <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />
+            ))}
+          </Grid>
+          {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
           {covered ? (
             <Card variant="soft" gap={6} testID="j1-covers">
               <Txt v="h2">{covered.names.length === 1 ? t2('Covers 1 area') : t2('Covers {n} areas', { n: covered.names.length })}</Txt>
@@ -637,12 +643,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
             </Card>
           ) : null}
-          {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
-          <Grid cols={3} gap={8}>
-            {DISTANCES.map((label) => (
-              <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />
-            ))}
-          </Grid>
         </>
       ) : null}
 
