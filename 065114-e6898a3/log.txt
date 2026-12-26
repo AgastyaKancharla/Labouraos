@@ -4883,3 +4883,39 @@ Real jobs nearby.
      [|Account
       |Account
   tap ^\d+:\d\d (AM|PM)$ "1:30 PM 1:30 PM"
+  tap -start$ "Send these times Send these times"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Not taken
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person did not take the interview in time. You do not pay again for this position.
+     [match-ZVLCrXCMBp-G0AEg5wsvii1Y-open|Fix an interview
+      |Fix an interview
+      |Ravi
+      |Waiting for the person
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Their time ends in 24 hours. Without an answer you pick someone else and do not pay again.
+     [match-Kge0yUgDbgsYOfcWl8Ax_bYT-cancel|Pick someone else
+      |Pick someone else
+      |1
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK one free new time
+fees {"count":1}
+OFFICE READY
+exit 0
