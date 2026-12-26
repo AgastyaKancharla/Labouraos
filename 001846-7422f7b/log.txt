@@ -3080,3 +3080,6 @@ OK log in b2-home
   * x1-alerts-live-body-content / x1-item-73b93b02-552c-458a-bce5-a3ccdf1255f8 "Both of you are interested. Open Laboura to see the next ste": went to b2-home-body-content
   * x1-alerts-live-body-content / x1-item-b2af4ecb-fcf3-4a35-b71f-90f75247322b "ವೇಕೆನ್ಸಿ ಖಚಿತವಾಗಿದೆ. ವೇಕೆನ್ಸಿ VC-00007 ಖಚಿತವಾಗಿದೆ. ನಾವು ಜನರನ": went to b5-hiring
   * b5-hiring / b5-vac-0d6a5338-7c7b-484b-aefe-c2cbe7ee11fb "Cook, Filled, VC-00007 · 1 of 1 filled · ₹15,000 to ₹18,000 ": went to q6-details
+  * x1-settings / x1-item-73b93b02-552c-458a-bce5-a3ccdf1255f8 "Both of you are interested. Open Laboura to see the next ste": went to b2-home-body-content
+  * x1-settings / x1-item-b2af4ecb-fcf3-4a35-b71f-90f75247322b "ವೇಕೆನ್ಸಿ ಖಚಿತವಾಗಿದೆ. ವೇಕೆನ್ಸಿ VC-00007 ಖಚಿತವಾಗಿದೆ. ನಾವು ಜನರನ": went to b5-hiring
+  * b7-account-body-content / Home "Home Home": went to b2-home-body-content
