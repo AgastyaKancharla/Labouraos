@@ -2254,3 +2254,67 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  keyboard top 1633, box pay-utr-input at [183, 1337, 899, 1397]
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- pay-checking
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+      |Our team is checking your payment
+      |We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can
+      |Do not pay again.
+      pay-checking-help|If this still shows tomorrow, or you paid a different amount, ask us to call you.
+     [pay-check|Check again
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000091'} -> {'done': [{'id': '4f3dbaad-6a9a-4a2f-92ac-4dcf6f764100', 'amount': 318600}]}
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for the person
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Their time ends in 24 hours. Without an answer you pick someone else and do not pay again.
+     [match-V_qCTkQOLlWuAc2HdHBZdRjJ-cancel|Pick someone else
+      |Pick someone else
+      |1
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Active · 1
+      |Active · 1
+     [|Interviews · 0
+      |Interviews · 0
+     [|Done · 0
+      |Done · 0
+     [b5-vac-7d88fc89-bb4b-468b-98fc-a326d036cd4e|Cook, Open, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 0 of 1 filled, No interview yet
+      |Cook
+      |Open
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK the business pays 15%
+
+### the job seeker accepts
