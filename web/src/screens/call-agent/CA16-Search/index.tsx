@@ -11,6 +11,7 @@ import { screenPath } from '../../../portals';
 import { AppSignupBadge, useAppLabels, type AppLabel } from '../../shared/AppSignupBadge';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ReportWorkerLeft } from '../../../claims/WorkerLeft';
+import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 
 /** Who may report that a placed worker left from here (field agents do it in Laboura Field). */
 const REPORTS_WORKER_LEFT = ['call_agent', 'team_lead', 'manager', 'ceo'];
@@ -144,6 +145,15 @@ function ResultRow({ row, to, appLabel }: { row: SearchRow; to: string | null; a
       {body}
     </div>
   );
+  // 26 Dec 2026: a job seeker or a business can be deleted (CEO, Manager) or asked about (agents); nobody else sees the menu.
+  if ((row.type === 'job_seeker' || row.type === 'business') && row.code) {
+    return (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        {row_}
+        <DeleteProfileMenu kind={row.type} id={row.id} code={row.code} name={row.name} />
+      </div>
+    );
+  }
   if (row.type !== 'placement' || row.status !== 'active' || !REPORTS_WORKER_LEFT.includes(role)) return row_;
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

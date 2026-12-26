@@ -4,6 +4,7 @@ import { hiringText, StatusLine } from '../../../components/RecordCards';
 import type { StatusTone as CardTone } from '../../../components/Badge';
 import { lastContactLines } from '../../../lib/lastContact';
 import { useT } from '../../../i18n/I18nProvider';
+import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 import { useScreenPath } from '../../../portals/PortalContext';
 import type { MyBusiness, MyPartner, MySeeker } from './api';
 import { Avatar, maskedLast4, RowEnd, toneOf, type StatusTone } from './parts';
@@ -74,7 +75,12 @@ export function SeekerCard({ js }: { js: MySeeker }) {
       tone={toneOf(js.row, ['stuck_payment', 'id_stopped', 'closed'])}
       lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t), ...lastContactLines(js.lastContact)]}
       foot={[js.code, js.phone ?? maskedLast4(js.phoneLast4)].filter(Boolean).join(' · ')}
-      trailing={<RowEnd row={js.row} button={<SeekerButton js={js} />} />}
+      trailing={
+        <>
+          <RowEnd row={js.row} button={<SeekerButton js={js} />} />
+          <DeleteProfileMenu kind="job_seeker" id={js.id} code={js.code} name={js.name} />
+        </>
+      }
       testId={`seeker-row-${js.code}`}
     />
   );
@@ -98,7 +104,12 @@ export function BusinessCard({ b }: { b: MyBusiness }) {
         ...lastContactLines(b.lastContact),
       ]}
       foot={b.code}
-      trailing={<RowEnd row={b.row} button={<BusinessButton b={b} />} />}
+      trailing={
+        <>
+          <RowEnd row={b.row} button={<BusinessButton b={b} />} />
+          <DeleteProfileMenu kind="business" id={b.id} code={b.code} name={b.name} />
+        </>
+      }
       testId={`business-row-${b.code}`}
     />
   );

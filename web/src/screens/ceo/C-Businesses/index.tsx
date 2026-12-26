@@ -12,6 +12,7 @@ import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
@@ -150,6 +151,7 @@ export default function BusinessesList() {
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
+    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.name} /> },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Business', { id: r.id })} /> },
   ];
 
@@ -175,7 +177,12 @@ export default function BusinessesList() {
         ...contactSpans(r.lastContact),
       ],
       foot: [`Agent: ${r.accountAgent ?? 'not assigned'}`, r.lastVisitAt ? `Last visit ${dateOrDash(r.lastVisitAt)}` : null, `${r.placements} ${r.placements === 1 ? 'placement' : 'placements'}`, ceo ? `${formatINR(r.feesPaidPaise)} paid` : null].filter(Boolean).join(' · '),
-      action: assignAction(r),
+      action: (
+        <>
+          {assignAction(r)}
+          <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.name} />
+        </>
+      ),
       panelTitle: `${r.name} · ${r.code}`,
       panel: (
         <PanelFacts
