@@ -16,6 +16,8 @@ import { Kv, Timeline, humanize } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
 
 import { BestMatchesCard } from './BestMatches';
+import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
+import { usePortal } from '../../../portals/PortalContext';
 
 /** CEO vacancy page — design C-Vacancy.dc.html. */
 interface Detail {
@@ -69,6 +71,7 @@ function plural(n: number, word: string): string {
 export default function VacancyDetail() {
   const { id = '' } = useParams();
   const { api: base, to } = useRecordsPortal();
+  const portal = usePortal();
   const query = useQuery({ queryKey: [base, 'vacancy', id], queryFn: () => api.get<Detail>(`${base}/vacancies/${id}`) });
   const d = query.data;
   const back = { to: to('C-Vacancies'), label: 'Vacancies' };
@@ -176,6 +179,11 @@ export default function VacancyDetail() {
           </div>
         </Card>
       </div>
+      {d.status === 'open' && (
+        <Card title="Work card: who fits and what we have heard">
+          <VacancyWorkCard vacancyId={d.id} portalKey={portal.key} hideClose />
+        </Card>
+      )}
       <BestMatchesCard vacancyId={d.id} shownIds={d.candidates.map((c) => c.id)} />
       {(d.placements.length > 0 || d.history.length > 0) && (
         <div className="two-col">

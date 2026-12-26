@@ -18,9 +18,9 @@ import { RECEIVED_PAYMENT_STATUSES } from '../growth/growth.constants';
  * the oldest open vacancy of a business whose Rs 499 is not credited yet. A business with a Rs 499 and no open vacancy is
  * "Business paid" with no vacancy marked.
  *
- * Money: the CEO sees the business total; the CEO, Team Leads and agents see the amount of each vacancy (one figure next
- * to the vacancy, like the "Pay Rs 99 left" chip). A Manager sees no money at all (money-visibility.ts): words and counts
- * only. Team Leads and agents never get the business total. HR and Finance have no Matches tab.
+ * Money (owner, 26 Dec 2026, replaces 23 Dec): ONLY the CEO gets a rupee amount, the business total and each vacancy's own
+ * amount. A call agent, field agent, Team Lead and Manager get words and counts only ("Paid for 1 of 4 people · 3 not paid
+ * yet", "Paid" / "Not paid yet"): the amount is not even put in the answer for them. HR and Finance have no Matches tab.
  */
 export const BUSINESS_FEE_PAYMENT_TYPES = ['first_hire_fee', 'placement_fee', 'replacement_upgrade', 'guarantee_upgrade', 'position_fee'] as const;
 /** A placement in these states is not taking a place on the vacancy (same list the Matches loader uses for "full"). */
@@ -34,8 +34,16 @@ export interface BusinessPaymentVacancy {
   trade: string;
   /** People still needed: openings less the people already taken. */
   needs: number;
+  /** Openings asked for. */
+  openings: number;
+  /** People chosen so far (a placement that still takes a place). */
+  chosen: number;
+  /** Of those, how many have their fee received (owner, 26 Dec 2026: counts, never money). */
+  paidPeople: number;
   paid: boolean;
-  /** Fee received for this vacancy's hires (paise). Absent for a Manager. */
+  /** The payment in words, the same for every role: "Paid for 1 of 4 people · 3 not paid yet". */
+  words: string;
+  /** Fee received for this vacancy's hires (paise). CEO only: never sent to anyone else. */
   amountPaise?: number;
 }
 
@@ -62,10 +70,27 @@ export interface BusinessPaymentInput {
   firstHirePlan: string | null;
 }
 
-/** Who may see which figure. */
+/** Who may see which figure: the CEO only (owner, 26 Dec 2026). Everyone else gets words and counts. */
 export function paymentVisibility(role: string): { perVacancy: boolean; total: boolean } {
-  return { perVacancy: ['ceo', 'team_lead', 'call_agent', 'field_agent'].includes(role), total: role === 'ceo' };
+  return { perVacancy: role === 'ceo', total: role === 'ceo' };
 }
+
+/**
+ * One vacancy's payment in words. Only what the records show: people whose fee is received, and the first-hire fee that
+ * is not credited to a person yet. No rule about a fee per opening is invented here.
+ */
+export function paymentWords(v: { openings: number; chosen: number; paidPeople: number; paid: boolean }, paysAtSelection: boolean): string {
+  const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+  if (v.paidPeople > 0) {
+    const left = Math.max(0, v.openings - v.paidPeople);
+    return left === 0 ? `Paid for all ${people(v.openings)}` : `Paid for ${v.paidPeople} of ${people(v.openings)} · ${left} not paid yet`;
+  }
+  if (v.paid) return v.chosen > 0 ? 'Payment recorded for this vacancy' : 'Business fee paid · nobody chosen yet';
+  return paysAtSelection ? 'Not paid yet · pays when a person is selected' : 'Not paid yet';
+}
+
+/** Said when the server has no payment records to read for the business (the card then never guesses). */
+export const PAYMENT_NOT_RECORDED = 'Payment not recorded';
 
 /**
  * One batch for a page of jobs: three reads for all the businesses together (payments, placements, vacancies), however
@@ -112,7 +137,12 @@ export async function loadBusinessPayments(
     // The Rs 499 is credited to the first person's placement once the fee is paid: from then on it is that vacancy's.
     for (const p of placed) if (p.paidAt && p.firstHireCreditPaise > 0 && p.status !== 'cancelled') add(p.vacancyId, p.firstHireCreditPaise);
     const taken = new Map<string, number>();
-    for (const p of placed) if (!NOT_TAKING_A_PLACE.includes(p.status)) taken.set(p.vacancyId, (taken.get(p.vacancyId) ?? 0) + 1);
+    const paidTaken = new Map<string, number>();
+    for (const p of placed) {
+      if (NOT_TAKING_A_PLACE.includes(p.status)) continue;
+      taken.set(p.vacancyId, (taken.get(p.vacancyId) ?? 0) + 1);
+      if (p.paidAt) paidTaken.set(p.vacancyId, (paidTaken.get(p.vacancyId) ?? 0) + 1);
+    }
     const needsOf = (v: { id: string; headcount: number }) => Math.max(0, Math.max(1, v.headcount) - (taken.get(v.id) ?? 0));
     // The Rs 499 not credited to any placement yet goes to the oldest open vacancy (rows are ordered oldest first).
     const received = own.filter((p) => p.type === 'first_hire_fee').reduce((sum, p) => sum + p.amount, 0);
@@ -120,6 +150,8 @@ export async function loadBusinessPayments(
     const uncredited = Math.max(0, received - credited);
     const oldestOpen = vacancyRows.find((v) => v.businessId === b.id && v.status === 'open' && needsOf(v) > 0);
     if (uncredited > 0 && oldestOpen) add(oldestOpen.id, uncredited);
+    const paidCount = own.length;
+    const paid = Boolean(b.firstHirePaidAt) || paidCount > 0 || amountByVacancy.size > 0;
     const listed: BusinessPaymentVacancy[] = [];
     for (const v of vacancyRows) {
       if (v.businessId !== b.id) continue;
@@ -127,17 +159,17 @@ export async function loadBusinessPayments(
       // A job on the page is always listed; another vacancy only while it still needs someone.
       if (needs === 0 && !ownVacancyIds.includes(v.id)) continue;
       const amount = amountByVacancy.get(v.id) ?? 0;
+      const row = { openings: Math.max(1, v.headcount), chosen: taken.get(v.id) ?? 0, paidPeople: Math.min(paidTaken.get(v.id) ?? 0, Math.max(1, v.headcount)), paid: amount > 0 };
       listed.push({
         id: v.id,
         code: v.code,
         trade: v.tradeSkill,
         needs,
-        paid: amount > 0,
+        ...row,
+        words: paymentWords(row, !paid && b.firstHirePlan === 'full_at_selection'),
         ...(see.perVacancy && amount > 0 ? { amountPaise: amount } : {}),
       });
     }
-    const paidCount = own.length;
-    const paid = Boolean(b.firstHirePaidAt) || paidCount > 0 || amountByVacancy.size > 0;
     out.set(b.id, {
       paid,
       paidCount,

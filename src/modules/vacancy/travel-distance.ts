@@ -95,3 +95,40 @@ export function preferredCentresOf(
   }
   return out;
 }
+
+/**
+ * How a distance is worded for an agent (owner, 26 Dec 2026, vacancy work card). The number is always the straight line the
+ * matching engine already worked out (`distanceKm`); only the words around it change with how good the two pins are:
+ * - both pins real: "6.2 km straight line";
+ * - his pin is an area centre (or the centre of one of his preferred areas): "about 6 km (his area to the shop)";
+ * - no pin: "Distance not known, ask his area". A number is never made up.
+ */
+export type DistanceKind = 'exact' | 'area' | 'unknown';
+export interface DistanceWording {
+  kind: DistanceKind;
+  /** The straight-line km to 0.1, or null when not known. */
+  km: number | null;
+  /** What the screen prints, big, on each person row. */
+  text: string;
+}
+
+export const DISTANCE_UNKNOWN_TEXT = 'Distance not known, ask his area';
+
+export function distanceWording(input: {
+  /** Straight-line km (0.1) from the engine; null when either pin is missing. */
+  km: number | null;
+  /** The nearest origin is one of his preferred work areas (an area centre by nature): its name. */
+  fromPreferredArea?: string | null;
+  /** His home pin is the centre of his area or PIN code, not a place he lives at. */
+  homePinIsAreaCentre?: boolean;
+}): DistanceWording {
+  const { km } = input;
+  if (km === null || !Number.isFinite(km) || km < 0) return { kind: 'unknown', km: null, text: DISTANCE_UNKNOWN_TEXT };
+  const preferred = input.fromPreferredArea?.trim();
+  if (preferred || input.homePinIsAreaCentre) {
+    const rounded = Math.round(km);
+    const about = km < 0.5 ? 'under 1 km' : `about ${rounded} km`;
+    return { kind: 'area', km, text: `${about} (${preferred ? `his preferred area ${preferred} to the shop` : 'his area to the shop'})` };
+  }
+  return { kind: 'exact', km, text: `${km.toFixed(1)} km straight line` };
+}
