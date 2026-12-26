@@ -3134,3 +3134,13 @@ OK log in j2-home
   * j2f-edit-body-content / Changes "Changes Changes": changed the page
   * j2f-ask / Change: When you can start "Change: When you can start Change: When you can start": changed the page
   * j2f-ask / Change: Salary for "Change: Salary for Change: Salary for": changed the page
+  * j2f-ask / Change: Lowest salary you will take "Change: Lowest salary you will take Change: Lowest salary yo": changed the page
+  * j2f-ask / Change: Salary you hope for "Change: Salary you hope for Change: Salary you hope for": changed the page
+  * j2f-ask / j2f-ask-send "Ask Laboura to call me Ask Laboura to call me": went to j2f-edit-body-content
+  * j2-id-card / j2-latest "Joining date confirmed, 11:09 AM, The joining is confirmed f": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-89872c11-044d-4e60-93f2-f742da73c31e "Joining date confirmed. The joining is confirmed for Sat 26 ": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
+  * j7-my-jobs-body-content / Joined · 0 "Joined · 0 Joined · 0": changed the page
+  * j7-my-jobs-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
+  * j7-my-jobs-body-content / Home "Home Home": went to j2-id-card
+  * j2-id-card / Home "Home Home": NOTHING CHANGED
