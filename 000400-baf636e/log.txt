@@ -507,3 +507,101 @@ Real jobs nearby.
       |Type this code only here. Do not tell it to anyone.
       s2-change|Use another number
   office code {'phone': '9000000052'} -> {'code': '643864'}
+  type s2-code "643864"
+  tap s2-code-check "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+      |Create a 4-digit PIN
+      |You will use it to open the app. Keep it secret.
+      |For +91 90000 00052
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-pin-continue|Continue (off)
+      |Continue
+      s2-change|Use another number
+  tap s2-pin-continue "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+      |Type the PIN again
+      |Type the same 4 digits once more.
+      |For +91 90000 00052
+      |•
+      |•
+      |•
+      |•
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [|Laboura may call or WhatsApp me to help me finish registering.
+      |Laboura may call or WhatsApp me to help me finish registering.
+      s2-privacy|Read the privacy policy
+     [s2-pin-save|Save PIN
+      |Save PIN
+      s2-change|Use another number
+  tap may call or WhatsApp me "Laboura may call or WhatsApp me to help me finish "
+  tap s2-pin-save "Save PIN Save PIN"
+  -- b1-register-body
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |1 of 5
+      |About you
+      b1-before|Did Laboura register you on a call before? Tap here
+      |Your name
+     [b1-name|Your name
+      |You are the
+     [|Owner
+      |Owner
+     [|Manager
+      |Manager
+     [|HR
+      |HR
+     [|Supervisor
+      |Supervisor
+      |The mobile number you logged in with is the contact number for this business.
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
