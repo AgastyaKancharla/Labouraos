@@ -512,3 +512,9 @@ OK partner sign-up
   * r6-me-body-content / r6-check-terms "Partner terms, Done Partner terms Done": went to r5-ready-body-content
   * r6-me-body-content / r6-check-selfie "2, Your photo, A photo of you, taken live, To do 2 Your phot": went to r5-ready-body-content
   * r6-me-body-content / r6-check-idCheck "3, ID check, So Laboura pays the right person, To do 3 ID ch": went to r5-ready-body-content
+  * r6-me-body-content / r6-check-upi "4, Payout details, The UPI ID or bank account Laboura pays t": went to r5-ready-body-content
+  * r6-me-body-content / r6-refer "Refer someone, Share your code or QR Refer someone Share you": went to r3-refer-body-content
+  * r3-refer-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / r6-me-payouts "Payouts, Money Laboura sent you Payouts Money Laboura sent y": went to r4-payouts-body-content
+  * r6-me-body-content / r6-me-alerts "Alerts Alerts": went to x1-alerts-live-body-content
+  * r6-me-body-content / r6-me-help "Help and talk to Laboura, Mon–Sat, 9 AM–7 PM Help and talk t": went to x2-help-live-body-content
