@@ -996,3 +996,58 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |See all 1
+     [j3-job-3cedc363-09e9-458d-9d3d-509d30c63579|Cook, They are interested, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift
+      |Cook
+      |They are interested
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |See all 1
+     [j3-job-3cedc363-09e9-458d-9d3d-509d30c63579|Cook, They are interested, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift
+      |Cook
+      |They are interested
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+      |See this job
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Jobs "Jobs Jobs"
