@@ -1,0 +1,27 @@
+server now 6834893: 0
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 31920 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+3760 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-he
+[  843.550407] br-bb49e435682b: port 2(vetheee428f) entered blocking state
+[  843.550416] br-bb49e435682b: port 2(vetheee428f) entered disabled state
+[  843.550423] vetheee428f: entered allmulticast mode
+[  843.550688] vetheee428f: entered promiscuous mode
+[  843.565201] eth0: renamed from vethaa8adf0
+[  843.565617] br-bb49e435682b: port 2(vetheee428f) entered blocking state
+[  843.565622] br-bb49e435682b: port 2(vetheee428f) entered forwarding state
+[  913.487779] kvm: kvm [3760]: vcpu0, guest rIP: 0xffffffff8d603a51 Unhandled WRMSR(0xc2) = 0xffff
+Mem:           15982        6514        2183          77        7705        9467
+ 05:14:33 up 17 min,  0 users,  load average: 4.81, 2.04, 0.82
