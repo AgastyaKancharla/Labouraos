@@ -41,4 +41,6 @@ export const queryKeys = {
   payments: (profileId: string) => ['payments', profileId] as const,
   /** App v3: my call-back requests (Help → My requests). */
   callbackRequests: ['callback-requests'] as const,
+  /** In-app chat (21 Dec 2026): GET /me/chat for one of my profiles (the team's hours, the last messages). */
+  chat: (profileId: string) => ['chat', profileId] as const,
 };

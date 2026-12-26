@@ -32,7 +32,14 @@ const ALLOWED: Record<string, string> = {
   '/referrals': routes.referrals,
   '/earnings': routes.earnings,
   '/me': routes.me,
+  // In-app chat (21 Dec 2026): "Laboura replied to your chat".
+  '/chat': routes.chat,
 };
+
+/** In-app chat (21 Dec 2026): a reply from our team opens the chat, whatever the server's generic deepLink says. */
+function isChatKind(kind: string | null): boolean {
+  return !!kind && /^(app_)?chat(_|$)/.test(kind.toLowerCase());
+}
 
 /** What a message is about (also the inbox filters). */
 export type MessageTopic = 'jobs' | 'payments' | 'referrals' | 'vacancy' | 'staff' | 'updates';
@@ -105,6 +112,7 @@ export function targetFor(data: Record<string, unknown> | null | undefined, role
   const deepLink = typeof data?.deepLink === 'string' ? data.deepLink : null;
   const kind = typeof data?.kind === 'string' ? data.kind : null;
   const profileId = typeof data?.profileId === 'string' && data.profileId ? data.profileId : null;
+  if (isChatKind(kind)) return { route: routes.chat, profileId };
   // A specific screen beats the server's generic /home.
   const specific = kind ? routeFor(topicOf(kind), role, data) : null;
   const linked = deepLink && ALLOWED[deepLink];

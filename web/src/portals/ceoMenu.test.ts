@@ -5,7 +5,7 @@ import { CEO_HUBS, ceoSidebarNew, hubForPath } from './ceoMenu';
 import { portalByKey, screenPath } from './index';
 import { ceoSidebar } from './sidebars';
 
-/** CEO console regroup (owner, 23 Dec 2026): 17 items in 7 groups (the switch ceo_new_menu was removed); nothing removed. */
+/** CEO console regroup (owner, 23 Dec 2026): 17 items, 18 with App chats (21 Dec 2026) in 7 groups (the switch ceo_new_menu was removed); nothing removed. */
 const ceo = portalByKey('ceo');
 
 // The CEO's menu as it was before the regroup (screen ids, in order). Kept so the old menu definition cannot drift.
@@ -33,19 +33,19 @@ describe('CEO menu now', () => {
     expect(groups.map((g) => g.label)).toEqual(['Today', 'People and jobs', 'Calls and chats', 'Team', 'Quality', 'Money', 'Setup']);
   });
 
-  it('has exactly 17 items, each once, with the agreed names', () => {
+  it('has exactly 18 items, each once, with the agreed names', () => {
     expect(groups.map((g) => g.names)).toEqual([
       ['Home', 'Reports'],
       ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Interviews and placements'],
-      ['Calls', 'WhatsApp'],
+      ['Calls', 'WhatsApp', 'App chats'],
       ['Team today', 'Field', 'Staff and access'],
       ['Quality'],
       ['Money'],
       ['Prices and rules', 'System'],
     ]);
     const all = groups.flatMap((g) => g.screens);
-    expect(all).toHaveLength(17);
-    expect(new Set(all).size).toBe(17);
+    expect(all).toHaveLength(18);
+    expect(new Set(all).size).toBe(18);
     const known = ceo.screens.map((s) => s.id);
     for (const id of all) expect(known).toContain(id);
   });

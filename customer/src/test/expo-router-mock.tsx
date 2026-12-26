@@ -16,4 +16,9 @@ Stack.Screen = function StackScreen() {
   return null;
 };
 export const usePathname = jest.fn(() => '/');
+/** The screen counts as in front from mount to unmount (the chat polls only while it is). */
+export function useFocusEffect(effect: () => void | (() => void)) {
+  const { useEffect } = require('react');
+  useEffect(effect, [effect]);
+}
 export const useSegments = jest.fn(() => []);

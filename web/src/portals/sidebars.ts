@@ -148,6 +148,7 @@ export const managerSidebar: SidebarConfig = {
         { screen: 'MG-CallCenter', label: 'nav.callCenter', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA21-AppChat', label: 'screen.CA21-AppChat', icon: 'chat', badge: { tone: 'tomato', source: 'app-chat-unread' } },
         { screen: 'MG-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
       ],
     },
@@ -191,6 +192,7 @@ export const teamLeadSidebar: SidebarConfig = {
       label: 'navSection.talk',
       items: [
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA21-AppChat', label: 'screen.CA21-AppChat', icon: 'chat', badge: { tone: 'tomato', source: 'app-chat-unread' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
       ],
     },
@@ -251,6 +253,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA21-AppChat', label: 'screen.CA21-AppChat', icon: 'chat', badge: { tone: 'tomato', source: 'app-chat-unread' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
         // 9 Dec 2026: the reviews of his own calls; the badge counts new reviews and unread messages.
         { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },

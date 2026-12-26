@@ -3,7 +3,7 @@ import type { MessageKey } from './en';
 /** 7 Dec 2026 (app redesign): "Talk to Laboura" and the Contact sheet. Machine-written: a native speaker checks them. */
 export const dec7sharedHi: Partial<Record<MessageKey, string>> = {
   'talk.title': 'Laboura से बात करें',
-  'talk.sub': 'हमारी अपनी टीम जवाब देती है — कोई बॉट नहीं',
+  'talk.sub': 'हमारी अपनी टीम आपकी मदद के लिए है',
   'talk.call': 'कॉल करें',
   'talk.email': 'ईमेल करें',
   'talk.emailSub': 'ईमेल पर जवाब',

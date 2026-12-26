@@ -5658,6 +5658,71 @@ model ScorecardTarget {
   @@unique([role, period, metric])
 }
 
+/// In-app live chat (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md): a customer chats with Laboura inside the
+/// app. A button bot answers first; "Talk to a person" hands the chat to the office console (call agents, 10 AM to 6 PM IST).
+/// One open (not closed) conversation per account and profile. Personal data: deleted with the person's anonymisation and
+/// when the app account is deleted (src/modules/app-chat/app-chat-retention.ts).
+model AppChatConversation {
+  id                String           @id @default(uuid())
+  /// The signed-in app account (customer realm). No foreign key: app accounts are never deleted, only marked deleted.
+  customerAccountId String
+  /// job_seeker | business | referral
+  profileKind       String
+  /// The record the chat is about (JobSeeker, Business or Referral id), worked out from the caller's own profile.
+  profileId         String
+  /// JS-…, BZ-…, RF-… shown to agents.
+  profileCode       String?
+  /// The app language when the chat started (en, kn, hi, te, ta, ml).
+  language          String           @default("en")
+  /// bot | waiting | with_agent | closed
+  status            String           @default("bot")
+  /// Why it went to a person: talk_to_person, refund, fraud, locked_detail, other.
+  handoffTopic      String?
+  handoffAt         DateTime?
+  /// The first customer message not yet answered by a person; null once answered.
+  waitingSince      DateTime?
+  assignedStaffId   String?
+  assignedAt        DateTime?
+  lastCustomerAt    DateTime?
+  lastAgentAt       DateTime?
+  closedAt          DateTime?
+  closedByStaffId   String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  messages          AppChatMessage[]
+
+  @@index([customerAccountId, profileId, status])
+  @@index([status, waitingSince])
+  @@index([assignedStaffId, status])
+}
+
+/// One message of an app chat. Customer and agent text is in `body`; bot and system messages are a key the app translates
+/// (`textKey` + `params`) and the English for the console (`englishText`). Never in the audit log.
+model AppChatMessage {
+  id             String              @id @default(uuid())
+  conversationId String
+  conversation   AppChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// customer | bot | agent | system
+  sender         String
+  /// The agent, for sender = agent.
+  staffId        String?
+  /// Free text (customer or agent), at most 1000 characters.
+  body           String?
+  /// Bot or system message: a key the app translates (appchat.bot.*, appchat.sys.*), with params.
+  textKey        String?
+  /// Values for the key ({ day, time, amount, step, value }).
+  params         Json?
+  /// The bot or system message in English, for the console (agents read English).
+  englishText    String?
+  /// Bot buttons offered with this message: [{ id, labelKey, kind: 'action'|'route'|'confirm'|'cancel', route? }].
+  buttons        Json?
+  /// For sender = customer: the button tapped (body then null).
+  tappedButtonId String?
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
 /// Extra numbers (owner, 21 Dec 2026: "businesses give other people's numbers too"): up to 3 more numbers for a business
 /// (manager, partner, staff, other) or a job seeker (family, friend, other), each with a name. The record's main phone and
 /// WhatsApp number are unchanged. A call or chat from one of these numbers is recognised as that record. Rows are deleted

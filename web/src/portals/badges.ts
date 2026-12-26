@@ -14,6 +14,17 @@ function qualityBoardUrl(role: string | undefined): string {
   return role === 'manager' ? '/manager/quality' : '/team-lead/quality';
 }
 
+/** The App chats badge number from GET /app-chat/unread, whichever field the server names it (21 Dec 2026). */
+export function appChatUnreadFrom(input: unknown): number {
+  if (typeof input === 'number') return input;
+  if (typeof input !== 'object' || input === null) return 0;
+  const raw = input as Record<string, unknown>;
+  for (const key of ['conversations', 'count', 'unread', 'waiting', 'total']) {
+    const v = raw[key];
+    if (typeof v === 'number') return v;
+  }
+  return 0;
+}
 /** What the Team Lead's Approvals badge adds up (each is also the count on its tab). */
 export const TL_APPROVAL_SOURCES: readonly BadgeSource[] = ['requests-open', 'registrations-to-check', 'visit-proof-to-check', 'login-codes', 'review-flags'];
 
@@ -74,6 +85,9 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
     }
     return (await api.get<{ waiting: number }>('/whatsapp/overview')).waiting;
   },
+  // App chats (owner, 21 Dec 2026): chats from the Laboura app waiting for a person, in the viewer's scope
+  // (GET /app-chat/unread). The field name is read leniently: a bare number, or conversations / count / unread / waiting / total.
+  'app-chat-unread': async () => appChatUnreadFrom(await api.get<unknown>('/app-chat/unread')),
   // Team Lead redesign (21 Dec 2026): everything waiting for the Team Lead on the Approvals page, added up
   // (requests, ID checks, visit proof, login codes and resets, flags). A part that fails counts as 0.
   'tl-approvals': async () => {

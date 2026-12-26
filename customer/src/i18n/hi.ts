@@ -17,6 +17,7 @@ import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
 import { contactusHi } from './contactus.hi';
+import { appchatHi } from './appchat.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
@@ -38,6 +39,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec7jsHi,
   ...bpHi,
   ...contactusHi,
+  ...appchatHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके बिज़नेस की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',

@@ -42,6 +42,7 @@ import { ceoRegroupEn } from './ceoRegroup';
 import { appSignInEn } from './appSignIn';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
+import { appChatEn } from '../screens/call-agent/CA21-AppChat/i18n';
 import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
@@ -892,6 +893,7 @@ export const en = {
   ...workerLeftEn,
   ...consoleListsEn,
   ...matchmakerEn,
+  ...appChatEn,
   ...vacancyBoardEn,
   ...myQualityEn,
   ...statementEn,

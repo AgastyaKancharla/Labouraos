@@ -841,3 +841,60 @@ export interface CallbackRequestItem {
   createdAt: string;
   doneAt: string | null;
 }
+
+// ------------------------------------------------------------ in-app chat (owner, 21 Dec 2026; docs/plans/app-chat-2026-12-21.md)
+
+/** bot: the button bot answers · waiting: handed to a person, not answered yet · with_agent: an agent answered · closed: ended. */
+export type ChatStatus = 'bot' | 'waiting' | 'with_agent' | 'closed';
+export type ChatSender = 'customer' | 'bot' | 'agent' | 'system';
+export type ChatButtonKind = 'action' | 'route' | 'confirm' | 'cancel';
+
+/** A bot button: `action`/`confirm`/`cancel` are sent back with POST /me/chat/tap; `route` opens an app screen itself. */
+export interface ChatButton {
+  id: string;
+  labelKey: string;
+  kind: ChatButtonKind;
+  /** Only for kind `route`: an app address like "/edit-details" or "/verify/registration?profileId=…". */
+  route?: string;
+}
+
+/** One chat message. The app shows `body` as typed; `textKey` + `params` through its own words (appchat.*). */
+export interface ChatMessage {
+  id: string;
+  sender: ChatSender;
+  body: string | null;
+  textKey: string | null;
+  params: Record<string, string | number> | null;
+  buttons: ChatButton[] | null;
+  createdAt: string;
+  /** A tapped bot button (the person's own message), when the server sends it. */
+  tappedButtonId: string | null;
+}
+
+export interface ChatConversation {
+  id: string;
+  status: ChatStatus;
+  /** The agent who took the chat (first name only), once one has. */
+  agentFirstName: string | null;
+  language: string;
+}
+
+/** When our chat team is online (IST, "10:00" to "18:00"). */
+export interface ChatHours {
+  from: string;
+  to: string;
+  openNow: boolean;
+}
+
+/** GET /me/chat: the open conversation (or none), its last messages (oldest first) and the team's hours. */
+export interface ChatView {
+  conversation: ChatConversation | null;
+  messages: ChatMessage[];
+  hours: ChatHours | null;
+}
+
+/** start / tap / message / updates / close: the conversation (when sent) and the new messages, oldest first. */
+export interface ChatStep {
+  conversation: ChatConversation | null;
+  messages: ChatMessage[];
+}

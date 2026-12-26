@@ -26,7 +26,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
+  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails, ChatButton, ChatButtonKind, ChatConversation, ChatHours, ChatMessage, ChatSender, ChatStatus, ChatStep, ChatView } from './types';
 import { PIN_PROOF } from './types';
 
 /**
@@ -548,6 +548,91 @@ export function toCallbackRequests(w: unknown): CallbackRequestItem[] {
 }
 
 
+// ------------------------------------------------------------ in-app chat (owner, 21 Dec 2026)
+
+const CHAT_STATUSES: ChatStatus[] = ['bot', 'waiting', 'with_agent', 'closed'];
+const CHAT_SENDERS: ChatSender[] = ['customer', 'bot', 'agent', 'system'];
+const CHAT_BUTTON_KINDS: ChatButtonKind[] = ['action', 'route', 'confirm', 'cancel'];
+const chatText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
+
+/** The chat's conversation, read loosely: none (or no id) is null; an unknown status reads as the bot's. */
+export function toChatConversation(w: unknown): ChatConversation | null {
+  if (!w || typeof w !== 'object') return null;
+  const c = w as Record<string, unknown>;
+  if (typeof c.id !== 'string' || !c.id) return null;
+  return {
+    id: c.id,
+    status: (CHAT_STATUSES as unknown[]).includes(c.status) ? (c.status as ChatStatus) : 'bot',
+    agentFirstName: chatText(c.agentFirstName)?.trim() ?? null,
+    language: chatText(c.language) ?? 'en',
+  };
+}
+
+/** A bot button; one without an id is dropped. A `route` keeps only an app address ("/…", never "//…" or a web link). */
+function toChatButton(w: unknown): ChatButton | null {
+  if (!w || typeof w !== 'object') return null;
+  const b = w as Record<string, unknown>;
+  if (typeof b.id !== 'string' || !b.id) return null;
+  const kind = (CHAT_BUTTON_KINDS as unknown[]).includes(b.kind) ? (b.kind as ChatButtonKind) : 'action';
+  const route = typeof b.route === 'string' && /^\/(?![/\\])[^\s\\]*$/.test(b.route) ? b.route : undefined;
+  if (kind === 'route' && !route) return null;
+  return { id: b.id, labelKey: chatText(b.labelKey) ?? `appchat.btn.${b.id}`, kind, ...(kind === 'route' ? { route } : {}) };
+}
+
+/** One message; one without an id or with an unknown sender is dropped (null). Params keep only text and numbers. */
+export function toChatMessage(w: unknown): ChatMessage | null {
+  if (!w || typeof w !== 'object') return null;
+  const m = w as Record<string, unknown>;
+  if (typeof m.id !== 'string' || !m.id || !(CHAT_SENDERS as unknown[]).includes(m.sender)) return null;
+  let params: Record<string, string | number> | null = null;
+  if (m.params && typeof m.params === 'object' && !Array.isArray(m.params)) {
+    params = {};
+    for (const [key, value] of Object.entries(m.params as Record<string, unknown>)) {
+      if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) params[key] = value;
+    }
+  }
+  const buttons = Array.isArray(m.buttons) ? m.buttons.map(toChatButton).filter((b): b is ChatButton => b !== null) : [];
+  return {
+    id: m.id,
+    sender: m.sender as ChatSender,
+    body: typeof m.body === 'string' && m.body.length > 0 ? m.body : null,
+    textKey: chatText(m.textKey),
+    params,
+    buttons: buttons.length ? buttons : null,
+    createdAt: typeof m.createdAt === 'string' ? m.createdAt : new Date(0).toISOString(),
+    tappedButtonId: chatText(m.tappedButtonId),
+  };
+}
+
+export function toChatMessages(w: unknown): ChatMessage[] {
+  return Array.isArray(w) ? w.map(toChatMessage).filter((m): m is ChatMessage => m !== null) : [];
+}
+
+/** `hours` ("10:00" to "18:00", IST); missing or odd values are null (the app then shows no hours line). */
+export function toChatHours(w: unknown): ChatHours | null {
+  if (!w || typeof w !== 'object') return null;
+  const h = w as Record<string, unknown>;
+  const hhmm = (v: unknown) => (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v.trim()) ? v.trim() : null);
+  const from = hhmm(h.from);
+  const to = hhmm(h.to);
+  if (!from || !to) return null;
+  return { from, to, openNow: h.openNow === true };
+}
+
+/** GET /me/chat. */
+export function toChatView(w: unknown): ChatView {
+  const v = (w && typeof w === 'object' ? w : {}) as Record<string, unknown>;
+  return { conversation: toChatConversation(v.conversation), messages: toChatMessages(v.messages), hours: toChatHours(v.hours) };
+}
+
+/** start / tap / message / updates / close: `{ conversation, messages }`, or a bare list of messages. */
+export function toChatStep(w: unknown): ChatStep {
+  if (Array.isArray(w)) return { conversation: null, messages: toChatMessages(w) };
+  const v = (w && typeof w === 'object' ? w : {}) as Record<string, unknown>;
+  return { conversation: toChatConversation(v.conversation), messages: toChatMessages(v.messages) };
+}
+
+
 // ------------------------------------------------------------ refresh
 
 /** POST /auth/refresh with the saved refresh token; true when new tokens are stored. */
@@ -933,6 +1018,14 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
     },
+
+    // In-app chat (owner, 21 Dec 2026): the profile id only picks among my own profiles.
+    chat: async (profileId) => toChatView(await api.get<unknown>('/me/chat', { query: { profileId } })),
+    chatStart: async (profileId, language) => toChatStep(await api.post<unknown>('/me/chat/start', { profileId, language })),
+    chatTap: async (profileId, buttonId) => toChatStep(await api.post<unknown>('/me/chat/tap', { profileId, buttonId })),
+    chatMessage: async (profileId, text) => toChatStep(await api.post<unknown>('/me/chat/message', { profileId, text: text.trim().slice(0, 1000) })),
+    chatUpdates: async (profileId, after) => toChatStep(await api.get<unknown>('/me/chat/updates', { query: { profileId, after } })),
+    chatClose: async (profileId) => toChatStep(await api.post<unknown>('/me/chat/close', { profileId })),
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
     ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),

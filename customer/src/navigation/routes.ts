@@ -37,6 +37,8 @@ export const routes = {
   interviewResult: (profileId: string, interviewId: string) =>
     `/interview-result?profileId=${encodeURIComponent(profileId)}&interviewId=${encodeURIComponent(interviewId)}`,
   help: '/help',
+  /** In-app chat (21 Dec 2026): a button bot first, then our team (from Contact us). */
+  chat: '/chat',
   privacy: '/privacy',
   deleteAccount: '/delete-account',
   settings: '/settings',

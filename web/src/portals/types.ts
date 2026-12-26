@@ -24,6 +24,7 @@ export type BadgeSource =
   | 'payouts-due'
   | 'expenses-to-approve'
   | 'whatsapp-waiting'
+  | 'app-chat-unread'
   | 'my-quality-new'
   // Team Lead redesign (owner, 21 Dec 2026): everything waiting for the Team Lead's decision, added up.
   | 'tl-approvals';

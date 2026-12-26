@@ -23,6 +23,7 @@ import type {
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 import { mockBusinessPartnerApi } from './v3b';
+import { mockChatApi } from './mockChat';
 
 /**
  * Pretend data (EXPO_PUBLIC_API_MODE=mock): every screen works with no
@@ -965,6 +966,31 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.account = null;
         return { status: 'requested' as const };
       }),
+
+    // In-app chat (owner, 21 Dec 2026): a pretend button bot, and an agent who answers a few seconds after "Talk to a person".
+    ...mockChatApi({
+      wait,
+      fail,
+      home: (profileId) => state.homes[profileId],
+      kind: (profileId) => state.account?.profiles.find((p) => p.id === profileId)?.kind ?? state.homes[profileId]?.kind ?? null,
+      firstName: (profileId) => {
+        const home = state.homes[profileId];
+        const name = home?.kind === 'job_seeker' ? home.firstName : home?.kind === 'referral_partner' ? home.name : state.account?.profiles.find((p) => p.id === profileId)?.displayName;
+        return (name ?? '').split(' ')[0] || 'there';
+      },
+      rename: (profileId, name) => {
+        const profile = state.account?.profiles.find((p) => p.id === profileId);
+        if (profile) profile.displayName = name;
+        const home = state.homes[profileId];
+        if (home?.kind === 'job_seeker') home.firstName = name.split(' ')[0] ?? name;
+        if (home?.kind === 'referral_partner') home.name = name;
+        save();
+      },
+      addCallback: (item) => {
+        state.callbacks ??= [];
+        state.callbacks.unshift(item);
+      },
+    }),
 
     // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
     ...mockBusinessPartnerApi({

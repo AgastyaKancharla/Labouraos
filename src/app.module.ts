@@ -94,6 +94,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CustomerAuthModule } from './common/customer-auth/customer-auth.module';
 import { CustomerAccountModule } from './modules/customer-account/customer-account.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
+import { AppChatModule } from './modules/app-chat/app-chat.module';
 import { CustomerNotificationModule } from './modules/customer-notification/customer-notification.module';
 import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.module';
 import { APP_GUARD } from '@nestjs/core';
@@ -200,6 +201,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CustomerAccountModule,
     CustomerAppModule,
     CustomerNotificationModule,
+    // In-app chat (owner, 21 Dec 2026): the customer's chat and the console's "App chats".
+    AppChatModule,
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,

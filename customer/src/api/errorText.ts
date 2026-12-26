@@ -30,6 +30,8 @@ const CODE_KEYS: Record<string, MessageKey> = {
   PIN_ALREADY_SET: 'pin.alreadySet',
   PIN_NEEDS_HELP: 'pin.needsHelp',
   SIGN_IN_BY_PIN: 'pin.signInByPin',
+  // In-app chat (21 Dec 2026): a button from an older bot message.
+  CHAT_BUTTON_STALE: 'appchat.ui.stale',
 };
 
 /** "2:05 PM" (12-hour, India time) for a PIN lock's end; the server sends an ISO time. */

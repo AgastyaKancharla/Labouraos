@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useAuth } from '@/auth/AuthProvider';
 import { Icon, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
@@ -14,11 +15,13 @@ import { callUrl, openUrl, useSupport } from './useSupport';
  * card with Call us (the dialler) and Email us (the Contact sheet: pick a topic, then the mail app),
  * "Tell us your ID: <code>" and "More help ›" to Help. Phone and email come from GET /config
  * `support`: a tile whose contact is not set is hidden; with neither, only the ID and More help show.
+ * In-app chat (21 Dec 2026): "Chat with us" above the tiles opens the chat (only with a profile to chat about).
  *   <TalkToLaboura code={home.code ?? ''} />
  */
 export function TalkToLaboura({ code }: { code: string }) {
   const { t } = useI18n();
   const support = useSupport();
+  const { activeProfile } = useAuth();
   const [sheet, setSheet] = useState(false);
   return (
     <View style={styles.wrap} testID="talk-to-laboura">
@@ -35,6 +38,23 @@ export function TalkToLaboura({ code }: { code: string }) {
             <Text style={styles.sub}>{t('talk.sub')}</Text>
           </View>
         </View>
+        {activeProfile ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('talk.chat')}, ${t('talk.chatSub')}`}
+            onPress={() => router.push(routes.chat)}
+            style={({ pressed }) => [styles.chatTile, pressed && styles.pressed]}
+            testID="talk-chat"
+          >
+            <View style={styles.tileIcon}>
+              <Icon name="chat" size={20} color={colors.blue} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.tileTitle}>{t('talk.chat')}</Text>
+              <Text style={styles.tileSub}>{t('talk.chatSub')}</Text>
+            </View>
+          </Pressable>
+        ) : null}
         {support.phone || support.email ? (
           <View style={styles.tiles}>
             {support.phone ? (
@@ -99,6 +119,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10, marginTop: 16 },
   tile: { flex: 1, minHeight: 44, gap: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   pressed: { opacity: 0.8 },
+  chatTile: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, minHeight: 52, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   tileIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontFamily: fonts.body700, fontSize: 16, color: colors.white },
   tileSub: { fontFamily: fonts.body400, fontSize: 12, color: '#CFE0FF', marginTop: 2 },

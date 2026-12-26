@@ -58,5 +58,7 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
     CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],
+  // In-app chat (owner, 21 Dec 2026): the bot reads Home and My jobs and acts through Edit my details, Call me back and the first hire.
+  exports: [CustomerHomeService, CustomerJourneyService, CustomerProfileDetailsService, CustomerRequestsService, CustomerFirstHireService],
 })
 export class CustomerAppModule {}

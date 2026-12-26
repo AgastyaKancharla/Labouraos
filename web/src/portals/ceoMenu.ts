@@ -74,6 +74,7 @@ export const CEO_HUBS: readonly Hub[] = [
     ],
   },
   { item: 'CA18-WhatsApp', tabs: [{ screen: 'CA18-WhatsApp', label: 'WhatsApp' }] },
+  { item: 'CA21-AppChat', tabs: [{ screen: 'CA21-AppChat', label: 'App chats' }] },
   {
     // "Who is doing what": the Attendance live board, first under Team today.
     item: 'C-Att-Live',
@@ -161,6 +162,7 @@ export const ceoSidebarNew: SidebarConfig = {
       items: [
         { screen: 'C-CallCenter', label: 'nav.ceoCalls', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA18-WhatsApp', label: 'nav.ceoWhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'CA21-AppChat', label: 'screen.CA21-AppChat', icon: 'chat', badge: { tone: 'tomato', source: 'app-chat-unread' } },
       ],
     },
     {

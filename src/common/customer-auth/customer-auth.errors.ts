@@ -66,6 +66,8 @@ export const CUSTOMER_ERROR_CODES = {
   PIN_ALREADY_SET: 'PIN_ALREADY_SET',
   /** This number has profiles but no PIN: Laboura checks the person on a call first (403). */
   PIN_NEEDS_HELP: 'PIN_NEEDS_HELP',
+  /** In-app chat (owner, 21 Dec 2026): the tapped button is not on the latest bot message of an open bot chat (409). */
+  CHAT_BUTTON_STALE: 'CHAT_BUTTON_STALE',
   /** Switch app_signup_code: the number is not proven yet, a code (POST auth/pin/code/send) comes before the PIN (403). */
   PIN_CODE_NEEDED: 'PIN_CODE_NEEDED',
   /** "Jobs for me" / "People for my vacancy" (switch app_jobs_and_people) is off (404; `GET /config` says jobsAndPeople: false). */
