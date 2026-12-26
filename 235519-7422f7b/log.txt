@@ -355,3 +355,47 @@ Real jobs nearby.
       |Enter Laboura
   ticked 1. Job matching: I consent to Laboura matching my profile with potenti
   ticked 2. ಪ್ರೊಫೈಲ್ ತೋರಿಸುವುದು: Laboura ನನ್ನ ಕೆಲಸದ ಅನುಭವ and ಪರಿಶೀಲಿಸಿದ ವಿವರಗಳ
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID ಪರಿಶೀಲನೆ (ಆಧಾರ್ ಅಥವಾ ಬೇರೆ ID): ನಾನು ಯಾರು and ನನಗೆ 18 ಅಥವಾ ಹೆಚ್ಚು
+  ticked 5. Job updates: I consent to receiving job alerts, interview schedules
+  tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-register-body-content
+      |Laboura
+      |You are in
+      |Welcome
+      j1-done-name|Ravi Kumar, You are in
+      |Your details are with Laboura now.
+      |Your Laboura ID
+      j1-done-code|JS-00011
+      |Next: see the jobs that suit you and tap Interested. It is free. Your ID check comes only when a business also
+     [j1-jobs|See jobs
+      |See jobs
+     [j1-home|Go to my home
+      |Go to my home
+  tap j1-home "Go to my home Go to my home"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |No job suits you right now
+      |New jobs that suit your work, pay and area will show here.
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your Offer, Interviews and ಫಲಿತಾಂಶಗಳು
+      |My jobs
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker signs up
+
+### business signs up
