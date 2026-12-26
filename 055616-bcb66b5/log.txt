@@ -3942,3 +3942,89 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^Delete my account "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Business
+      |Delete my account
+      |This asks Laboura to delete your account
+      |You can do this any time. Please read what happens first.
+      |✕
+      |Deleted
+      |Your profile. All calls and messages from Laboura stop.
+      |i
+      |Kept, because the law asks
+      |Payments, invoices, refunds, payouts
+     [x3-continue|Continue to delete
+      |Continue to delete
+     [x3-keep|Keep my account
+      |Keep my account
+  tap x3-continue "Continue to delete Continue to delete"
+  -- x3-delete-live-body
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Business
+      |Delete my account
+      |Enter your PIN to confirm
+     [x3-pin|4-digit PIN
+      |After this you are signed out of the app on this phone.
+     [x3-delete|Delete my account (off)
+      |Delete my account
+     [x3-go-back|Go back
+      |Go back
+  keyboard top 770, box x3-pin at [71, 303, 649, 349]
+  type x3-pin "1357"
+  tap x3-delete "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+     [|Back
+      x3-help|Need help?
+      |Laboura
+      |Business
+      |Delete my account
+      |Enter your PIN to confirm
+     [x3-pin|4-digit PIN
+      x3-problem|Wrong PIN. 4 tries left.
+      |After this you are signed out of the app on this phone.
+     [x3-delete|Delete my account (off)
+      |Delete my account
+     [x3-go-back|Go back
+      |Go back
+  type x3-pin "4826"
+  tap x3-delete "Delete my account Delete my account"
+  -- x3-delete-live-body-content
+      |Laboura
+      |Business
+      |Delete my account
+      x3-done|Request received
+      |Your account will be deleted. Our team does this by hand, so it is not done at once.
+      x3-done-kept|What we must keep: Payments, invoices, refunds, payouts.
+      |Close signs you out of the app on this phone.
+     [x3-close|Close
+      |Close
+  tap x3-close "Close Close"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      s1-signed-out|We have your request to delete your account. Our team does this by hand.
+      |Choose your language
+      |You can change it later.
+     [s1-lang-English|English
+      |English
+      |English
+     [s1-lang-Hindi|Hindi
+      |हिन्दी
+      |Hindi
+     [s1-lang-Kannada|Kannada
+      |ಕನ್ನಡ
+      |Kannada
+      s1-lang-note|Your choice is saved on this phone.
+     [s1-continue|Continue
+      |Continue
+OK it deletes its account
+
+### log in on another phone
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
