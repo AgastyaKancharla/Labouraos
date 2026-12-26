@@ -2178,3 +2178,79 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^\d+:\d\d (AM|PM)$ "1:30 PM 1:30 PM"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Pick 1 to 3 times that suit you
+     [|Sun 27 Dec 2026
+      |Sun
+      |27
+     [|Mon 28 Dec 2026
+      |Mon
+      |28
+     [|Tue 29 Dec 2026
+      |Tue
+      |29
+     [|Wed 30 Dec 2026
+      |Wed
+      |30
+     [|Thu 31 Dec 2026
+      |Thu
+      |31
+     [|Fri 1 Jan 2027
+      |Fri
+      |1
+     [|Sat 2 Jan 2027
+      |Sat
+      |2
+      |Time
+     [|1:30 PM
+      |1:30 PM
+     [|2:30 PM
+      |2:30 PM
+     [|3:30 PM
+      |3:30 PM
+     [|4:30 PM
+      |4:30 PM
+      match-V_qCTkQOLlWuAc2HdHBZdRjJ-picked|Your times: Sun 27 Dec 2026, 1:30 PM
+      |Choose how you want to pay for this position
+     [match-V_qCTkQOLlWuAc2HdHBZdRjJ-plan-single|One interview, ₹588.82, ₹499 + ₹89.82 GST, One person, one interview, The next person is a new payment, No rep
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap -plan-full$ "With replacement, ₹3,186, ₹2,700 + ₹486 GST, Up to"
+  tap -start$ "Go to pay ₹3,186"
+  -- p1-qr
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹3,186
+      |UPI QR code for ₹3,186
+      p1-payee|The money goes to Made Up Payee
+     [p1-upi|Pay with a UPI app
+      |Pay with a UPI app
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
