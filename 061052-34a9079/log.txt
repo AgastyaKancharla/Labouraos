@@ -1887,3 +1887,41 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap shop-photo-take "Take photo Take photo"
+  tap shop-photo-use "Use this photo Use this photo"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Next: pick times for the interview and pay for this position.
+      |Sign the business agreement first. Then you can fix interviews.
+     [match-e35Tc8YaDwAvCU-uZ4vupEHM-sign|Read and sign the agreement
+      |Read and sign the agreement
+      |1
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Active · 1
+      |Active · 1
+     [|Interviews · 0
+      |Interviews · 0
+     [|Done · 0
+      |Done · 0
+     [b5-vac-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc|Cook, Open, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 0 of 1 filled, No interview yet
+      |Cook
+      |Open
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
