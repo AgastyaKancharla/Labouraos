@@ -1594,3 +1594,40 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap ^\d+:\d\d (AM|PM)$ "10:30 AM 10:30 AM"
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+     [|Thu 31 Dec 2026
+      |Thu 31 Dec 2026
+     [|Fri 1 Jan 2027
+      |Fri 1 Jan 2027
+     [|Sat 2 Jan 2027
+      |Sat 2 Jan 2027
+     [|10:30 AM
+      |10:30 AM
+     [|11:30 AM
+      |11:30 AM
+     [|12:30 PM
+      |12:30 PM
+     [|1:30 PM
+      |1:30 PM
+     [|2:30 PM
+      |2:30 PM
+     [|3:30 PM
+      |3:30 PM
+     [|4:30 PM
+      |4:30 PM
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap -plan-single$ "ಒಂದು ಇಂಟರ್ವ್ಯೂ, ₹588.82, ₹499 + ₹89.82 GST, ಒಬ್ಬ ವ"
