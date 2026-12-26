@@ -923,3 +923,7 @@ Real jobs nearby.
   keyboard top 1633, box b1-staff-max-0 at [594, 1053, 944, 1113]
   type b1-staff-max-0 "18000"
   tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
+stopped: newer steps
+exit 143
