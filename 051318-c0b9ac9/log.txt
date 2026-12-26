@@ -750,3 +750,8 @@ Real jobs nearby.
   * j8-me-body-content / j8-pay-change "Change the salary Change the salary": went to j2f-edit-body-content
   * j8-me-body-content / j8-detail-name "Full name, Ravi Kumar, Change Full name Ravi Kumar Change": went to j2f-edit-body-content
   * j8-me-body-content / j8-detail-dateOfBirth "Date of birth, 12 Mar 1996, Change Date of birth 12 Mar 1996": went to j2f-edit-body-content
+  * j8-me-body-content / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / j2-left "Your photo and ID check, Do it now, and no interview has to ": went to reg-resume
+  * j2-home-body-content / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+  * j5-requests-body-content / Home "Home Home": went to j2-home-body-content
