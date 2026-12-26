@@ -22,7 +22,7 @@ import { RECEIVED_PAYMENT_STATUSES } from '../growth/growth.constants';
  * to the vacancy, like the "Pay Rs 99 left" chip). A Manager sees no money at all (money-visibility.ts): words and counts
  * only. Team Leads and agents never get the business total. HR and Finance have no Matches tab.
  */
-export const BUSINESS_FEE_PAYMENT_TYPES = ['first_hire_fee', 'placement_fee', 'replacement_upgrade', 'guarantee_upgrade'] as const;
+export const BUSINESS_FEE_PAYMENT_TYPES = ['first_hire_fee', 'placement_fee', 'replacement_upgrade', 'guarantee_upgrade', 'position_fee'] as const;
 /** A placement in these states is not taking a place on the vacancy (same list the Matches loader uses for "full"). */
 const NOT_TAKING_A_PLACE = ['cancelled', 'dropped_out', 'replaced', 'rejected'];
 /** At most this many vacancies are listed for one business; `vacancyCount` still says how many there are. */

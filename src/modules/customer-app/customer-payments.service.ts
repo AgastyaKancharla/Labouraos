@@ -17,11 +17,11 @@ const REFUND_DROPPED = ['rejected', 'cancelled', 'reversed', 'failed'];
 /** Money in from a job seeker (his ₹499). */
 const JOB_SEEKER_FEE_TYPES = ['activation', 'reactivation', 'activation_balance'];
 /** Money in from a business. */
-const BUSINESS_FEE_TYPES = ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade'];
+const BUSINESS_FEE_TYPES = ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade', 'position_fee'];
 /** Fees billed on a placement (its invoice copy). */
 const INVOICED_ON_PLACEMENT = ['placement_fee', 'replacement_upgrade'];
 
-export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade';
+export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'position_fee';
 
 function kindOf(type: string): PaymentKind {
   if (JOB_SEEKER_FEE_TYPES.includes(type)) return 'job_seeker_fee';

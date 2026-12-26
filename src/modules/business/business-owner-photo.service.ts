@@ -42,7 +42,7 @@ export interface OwnerPhotoInput {
   photo: Buffer;
   captureSource: string | undefined;
   location?: OwnerPhotoLocation;
-  takenVia: 'agreement_link' | 'field_app';
+  takenVia: 'agreement_link' | 'field_app' | 'laboura_app';
   takenByStaffId?: string | null;
   /** Who the audit row names: the staff member, or the link's sender. */
   auditActorId: string;
@@ -177,7 +177,7 @@ export class BusinessOwnerPhotoService {
       entityCode: business.code,
       after: { kind, takenVia: input.takenVia, locationStatus: row.locationStatus, photoId: row.id },
       changedFields: ['ownerPhoto'],
-      reason: input.takenVia === 'agreement_link' ? 'Owner took a live photo on the agreement link before signing' : 'Field agent took the owner photo in Laboura Field before the owner signed',
+      reason: input.takenVia === 'laboura_app' ? 'Owner took a live photo at the shop in the Laboura app' : input.takenVia === 'agreement_link' ? 'Owner took a live photo on the agreement link before signing' : 'Field agent took the owner photo in Laboura Field before the owner signed',
       city: business.city,
     });
     return { id: row.id, kind, takenAt, locationStatus: row.locationStatus };

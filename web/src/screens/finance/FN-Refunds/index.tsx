@@ -142,6 +142,19 @@ export default function Refunds() {
         subtitle="Refunds the rules say are owed, and who may approve each one."
         showSearch={false}
         actions={
+          <>
+          <FormAction
+            label="Refund an interview fee (app)"
+            title="Give back an interview fee a business paid in the app"
+            description="Only when the CEO agreed to it. A business that got no interview can pick someone else on the same payment, so this is not automatic. The position closes, and the refund waits in this list to be approved and paid."
+            confirmLabel="Record the refund"
+            fields={[
+              { name: 'paymentCode', kind: 'text', label: 'Payment code', required: true, placeholder: 'PAY-00001' },
+              { name: 'reason', kind: 'text', label: 'Why', required: true },
+            ]}
+            run={(v) => api.post('/refunds/position-fee', { paymentCode: String(v.paymentCode).trim().toUpperCase(), reason: String(v.reason).trim() })}
+            success={() => 'Refund recorded. Approve and pay it from the list'}
+          />
           <FormAction
             label="Refund requested (ID not verified)"
             title="Refund requested by the job seeker (ID not verified)"
@@ -154,6 +167,7 @@ export default function Refunds() {
             run={(v) => api.post(`/job-seekers/${encodeURIComponent(String(v.code).trim().toUpperCase())}/refund`, { idNotVerified: true, ...(String(v.reason ?? '').trim() ? { reason: String(v.reason).trim() } : {}) })}
             success={() => 'Refund approved — pay it to whoever paid and record the UTR'}
           />
+          </>
         }
       />
       <StatGrid>

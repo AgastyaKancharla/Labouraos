@@ -30,7 +30,7 @@ export type PublicPaymentState = 'pending' | 'confirming' | 'received' | 'closed
 
 export interface CreateUpiRequestInput {
   type: string;
-  subjectType: 'job_seeker' | 'placement' | 'bypass_charge' | 'business';
+  subjectType: 'job_seeker' | 'placement' | 'bypass_charge' | 'business' | 'app_position';
   subjectId: string;
   amountPaise: number;
   city?: string;
@@ -434,7 +434,7 @@ export class UpiCollectionService {
       : []).filter((method) => cardPayments || method.kind !== 'card');
     return {
       type: payment.type,
-      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === BALANCE_PAYMENT_TYPE ? 'Job seeker registration balance' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
+      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === BALANCE_PAYMENT_TYPE ? 'Job seeker registration balance' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : payment.type === 'position_fee' ? 'Interview fee for one position' : 'Placement fee',
       amountPaise: payment.expectedAmountPaise,
       amount: amountInRupees(payment.expectedAmountPaise),
       payeeName,
@@ -470,7 +470,7 @@ export class UpiCollectionService {
         },
       },
     });
-    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', BALANCE_PAYMENT_TYPE, 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
+    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', BALANCE_PAYMENT_TYPE, 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'].includes(payment.type)) {
       throw new NotFoundException('Payment request not found');
     }
     // INF-1: a paid page closes PAY_PAGE_DAYS_AFTER_PAYMENT days after the bank confirmed it.
@@ -491,7 +491,7 @@ export class UpiCollectionService {
     const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] ?? null;
     // 1 Dec 2026: the business's ₹499 first hire and a ₹499 first hire taking the guarantee use the
     // business fee page with their own heading (no fee breakdown: the amount is the whole of it).
-    const forWhat = payment.type === 'first_hire_fee' ? 'first_hire' as const : payment.type === 'guarantee_upgrade' ? 'guarantee_upgrade' as const : null;
+    const forWhat = payment.type === 'first_hire_fee' ? 'first_hire' as const : payment.type === 'guarantee_upgrade' ? 'guarantee_upgrade' as const : payment.type === 'position_fee' ? 'position' as const : null;
     const placement = forWhat ? null : payment.placement;
     const forBusiness = forWhat && payment.businessId
       ? await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { name: true, contactLanguage: true } })

@@ -22,9 +22,12 @@ import { CreateBusinessDto } from '../business/dto/create-business.dto';
 import { CreateReferralDto } from '../referral/dto/create-referral.dto';
 import { CustomerAccountService } from '../customer-account/customer-account.service';
 import { CustomerLinkingService } from '../customer-account/customer-linking.service';
-import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { customerPhoneProven, customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { CustomerSignInService, RequestContext } from '../customer-account/customer-sign-in.service';
 import { hashOf } from '../customer-account/customer-otp-limiter.service';
+import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { CustomerRequestsService } from './customer-requests.service';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 
 type Body = Record<string, unknown>;
@@ -156,6 +159,8 @@ export class CustomerRegistrationService {
     private readonly linking: CustomerLinkingService,
     private readonly signIn: CustomerSignInService,
     private readonly audit: AuditService,
+    private readonly requests: CustomerRequestsService,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   private async verifiedAccount(accountId: string) {
@@ -191,9 +196,9 @@ export class CustomerRegistrationService {
     const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, kind as CustomerProfileKind);
     if (existing) throw this.profileExists(existing.id);
-    // The same checks as the form, before the person fills it: a record of mine is opened, and one
-    // the office made that this account cannot open gets the call-back answer (21 Dec 2026).
-    await this.linkExisting(accountId, account.phone, kind as CustomerProfileKind);
+    // A number proven by a code: a record the team made since then joins now, instead of "this number is with our team".
+    if (pinSignInOn() && customerPhoneProven(account)) await this.linkExisting(accountId, account, kind as CustomerProfileKind);
+    // A record the office made that this account cannot open gets the call-back answer (21 Dec 2026).
     await this.refuseOfficeRecord(accountId, account.phone, kind as CustomerProfileKind);
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
     const { tracker, created } = await this.ensureTracker(accountId, kind as CustomerProfileKind, {
@@ -203,7 +208,8 @@ export class CustomerRegistrationService {
       // No language: the app is English only (rev 193), so sign-up help goes by fair share, not a language.
       language: null,
     });
-    return { created, body: { signupId: tracker.id, kind, stage: tracker.stage } };
+    const withTeam = pinSignInOn() && (await this.linking.teamHasRecord(kind as CustomerProfileKind, account.phone));
+    return { created, body: { signupId: tracker.id, kind, stage: tracker.stage, withTeam } };
   }
 
   private async ensureTracker(
@@ -267,7 +273,8 @@ export class CustomerRegistrationService {
   /** An agent already made this record with my mobile: link it and say so. */
   /**
    * The registration code (purpose `register`), or in PIN sign-in nothing: the
-   * record is made with phoneVerified=false (owner, 10 Dec 2026).
+   * record is made with phoneVerified=false (owner, 10 Dec 2026), unless a code
+   * proved the account's number before its PIN was set (25 Dec 2026).
    */
   private async registrationPhoneCheck(accountId: string, otp: unknown, ctx: RequestContext): Promise<{ requestId: string | null; check: 'otp' | 'pin' }> {
     if (pinSignInOn()) return { requestId: null, check: 'pin' };
@@ -275,9 +282,9 @@ export class CustomerRegistrationService {
     return { requestId: checked.requestId, check: 'otp' };
   }
 
-  private async linkExisting(accountId: string, phone: string, kind: CustomerProfileKind): Promise<never | void> {
-    // PIN sign-in proves nothing about the number: records the office made are never joined (owner, 10 Dec 2026).
-    if (!pinSignInOn()) await this.linking.linkByVerifiedPhone(accountId, phone);
+  private async linkExisting(accountId: string, account: { phone: string; phoneVerifiedAt: Date | null }, kind: CustomerProfileKind): Promise<never | void> {
+    // A PIN alone proves nothing about the number: records the office made are never joined (owner, 10 Dec 2026).
+    if (!pinSignInOn() || customerPhoneProven(account)) await this.linking.linkByVerifiedPhone(accountId, account.phone);
     const linked = await this.existingProfile(accountId, kind);
     if (linked) throw this.profileExists(linked.id);
   }
@@ -396,7 +403,7 @@ export class CustomerRegistrationService {
     const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, 'job_seeker');
     if (existing) throw this.profileExists(existing.id);
-    await this.linkExisting(accountId, account.phone, 'job_seeker');
+    await this.linkExisting(accountId, account, 'job_seeker');
     await this.refuseOfficeRecord(accountId, account.phone, 'job_seeker');
     const referral = await this.resolveReferral(body.referralCode, account.phone, accountId, ctx);
     const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
@@ -410,7 +417,7 @@ export class CustomerRegistrationService {
     } as unknown as CreateJobSeekerDto;
     let created: { id: string; code: string; status: string };
     try {
-      created = await this.jobSeekers.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
+      created = await this.jobSeekers.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check, phoneProven: customerPhoneProven(account) });
     } catch (error) {
       if (isPhoneDuplicate(error, 'job_seeker')) throw await this.askConnectCallBack(accountId, account.phone, 'job_seeker');
       throw asCustomerError(error);
@@ -426,7 +433,7 @@ export class CustomerRegistrationService {
     const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, 'business');
     if (existing) throw this.profileExists(existing.id);
-    await this.linkExisting(accountId, account.phone, 'business');
+    await this.linkExisting(accountId, account, 'business');
     await this.refuseOfficeRecord(accountId, account.phone, 'business');
     if (body.businessType === 'household') {
       // Households are hidden in the app until the guide decides (C24).
@@ -450,9 +457,11 @@ export class CustomerRegistrationService {
       heardFrom: referralCode ? 'referral_partner' : HEARD_FROM_LABOURA_APP,
       contactLanguage: PRODUCT_LANGUAGE,
     } as unknown as CreateBusinessDto;
+    // Owner, 26 Dec 2026: a business that signs up is in at once and its jobs are open; nobody at Laboura completes them first.
+    const jobsOpenedByApp = await appInterviewsOn(this.switches);
     let created: { id: string; code: string; verificationStatus?: string | null };
     try {
-      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
+      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check, phoneProven: customerPhoneProven(account), jobsOpenedByApp });
     } catch (error) {
       if (isDocumentDuplicate(error)) {
         // AC-6: a generic answer; the back office sees why on the sign-up and calls.
@@ -490,7 +499,9 @@ export class CustomerRegistrationService {
       });
       await this.prisma.signupTrackerEvent.create({ data: { trackerId, kind: 'visit_request', note: 'business sign-up visit requested' } });
     }
-    return { profileId, kind: 'business', code: created.code, verificationStatus: created.verificationStatus ?? 'lead', next: 'agreement' };
+    const answer = { profileId, kind: 'business', code: created.code, verificationStatus: created.verificationStatus ?? 'lead', next: 'agreement' };
+    if (!jobsOpenedByApp) return answer;
+    return { ...answer, vacancies: await this.requests.openSignupVacancies(accountId, profileId, dto.staffNeededRows ?? []) };
   }
 
   // ─── Referral partner ─────────────────────────────────────────────────
@@ -499,7 +510,7 @@ export class CustomerRegistrationService {
     const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, 'referral');
     if (existing) throw this.profileExists(existing.id);
-    await this.linkExisting(accountId, account.phone, 'referral');
+    await this.linkExisting(accountId, account, 'referral');
     await this.refuseOfficeRecord(accountId, account.phone, 'referral');
     const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const dto = {
@@ -510,7 +521,7 @@ export class CustomerRegistrationService {
     } as unknown as CreateReferralDto;
     let created: { id: string; code: string };
     try {
-      created = await this.referrals.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
+      created = await this.referrals.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check, phoneProven: customerPhoneProven(account) });
     } catch (error) {
       if (isPhoneDuplicate(error, 'referral')) throw await this.askConnectCallBack(accountId, account.phone, 'referral');
       throw asCustomerError(error);

@@ -15,6 +15,7 @@ import { codedError } from '../../common/http/coded-error';
 import { issueJourneyProof } from '../business-journey/journey-proof';
 import { createHash } from 'crypto';
 import { PublicLinkPurpose } from '@prisma/client';
+import { isAppIssuedLink } from '../../common/customer-auth/app-payment';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { blocksFor } from '../call/contact-block';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
@@ -342,7 +343,10 @@ export class ConsentLinkService {
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
-  private async ownerPhotosRequired(record: { onboardingOnly?: boolean }): Promise<boolean> {
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string }): Promise<boolean> {
+    // 26 Dec 2026: the shop check in the Laboura app (its own live photo, or staff's call) comes before the agreement there.
+    const business = await this.prisma.business.findUnique({ where: { id: record.businessId }, select: { appCheckStatus: true } });
+    if (business?.appCheckStatus) return false;
     return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
   }
 
@@ -762,14 +766,16 @@ export class ConsentLinkService {
     };
     const agreementLanguage: AgreementLanguage = language;
     // Switch terms_two_part (on): the "Your plan" section is built from the plan the agent set; off: no plan, the text is as before.
-    const planKey: BusinessPlanKey | undefined = (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
+    // Signed inside the app with paid interviews on: the app's own wording, which has both plans in it.
+    const app = isAppIssuedLink({ issuedTo: options.issuedTo }) && (await this.legal.appInterviewsOn());
+    const planKey: BusinessPlanKey | undefined = !app && (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
     // The FULL v1.1 agreement (S1), with the numbers frozen as of today.
     const rendered = await this.legal.render('business_agreement', agreementLanguage, {
       placementFeePercent: numbers.feePercent,
       gstPercent: numbers.gstPercent,
       noBypassMonths: numbers.noBypassMonths,
       noBypassPenaltyPercent: numbers.noBypassPenaltyPercent,
-    }, policy, planKey ? { plan: planKey } : {});
+    }, policy, app ? { app } : planKey ? { plan: planKey } : {});
     const termsHtml = rendered.html;
     const termsHash = rendered.hash;
     const now = this.clock.now();
@@ -1319,7 +1325,7 @@ export class ConsentLinkService {
     const language = productLanguage(dto.language);
     const purposes = Array.isArray(dto.purposes) ? dto.purposes : [];
     const legalLanguage: AgreementLanguage = language;
-    const rendered = await this.legal.render('job_seeker_terms', legalLanguage);
+    const rendered = await this.legal.render('job_seeker_terms', legalLanguage, {}, undefined, { app: isAppIssuedLink({ issuedTo: record.issuedTo }) });
     // The exact text he read: the page sends the hash of the terms it showed (required).
     if (!dto.textHash) throw new BadRequestException('textHash is required: send the hash of the terms text the page showed');
     if (dto.textHash !== rendered.hash) throw new BadRequestException(TERMS_TEXT_CHANGED_MESSAGE);

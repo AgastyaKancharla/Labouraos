@@ -11,6 +11,7 @@ import { InterviewService } from '../vacancy/interview.service';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
 import { CustomerInterviewType, customerInterviewType } from './customer-interview-type';
+import { businessDetailsShown } from '../vacancy/app-interview';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A job seeker is paused after this many hits (guide, Hits); the Home card uses the same number. */
@@ -129,6 +130,7 @@ export class CustomerJourneyService {
           replyDueAt: true,
           candidateRespondedAt: true,
           businessDetailsSentAt: true,
+          suitabilitySnapshot: true,
           needsNewTimeAt: true,
           resultRecordedAt: true,
           result: true,
@@ -141,7 +143,7 @@ export class CustomerJourneyService {
           updatedAt: true,
           interviewType: true,
           rescheduledTo: { select: { slotStartsAt: true } },
-          vacancy: { select: { tradeSkill: true, roleTitle: true, locality: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, interviewType: true } },
+          vacancy: { select: { tradeSkill: true, roleTitle: true, locality: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, interviewType: true, branch: { select: { address: true, latitude: true, longitude: true } } } },
           business: { select: { name: true, address: true, locality: true, latitude: true, longitude: true } },
         },
       }),
@@ -190,7 +192,7 @@ export class CustomerJourneyService {
       });
     }
     for (const iv of interviews) {
-      const booked = Boolean(iv.businessDetailsSentAt);
+      const booked = businessDetailsShown(iv);
       const base = {
         id: `interview:${iv.id}`,
         interviewId: iv.id,
@@ -203,9 +205,10 @@ export class CustomerJourneyService {
         interviewType: customerInterviewType(iv.interviewType, iv.vacancy.interviewType),
         // No-bypass: the business only once the interview was booked and its details sent.
         businessName: booked ? iv.business.name : null,
-        address: booked ? iv.business.address : null,
-        latitude: booked ? iv.business.latitude : null,
-        longitude: booked ? iv.business.longitude : null,
+        // The branch he has to go to, when the vacancy is at a branch.
+        address: booked ? (iv.vacancy.branch?.address ?? iv.business.address) : null,
+        latitude: booked ? (iv.vacancy.branch?.latitude ?? iv.business.latitude) : null,
+        longitude: booked ? (iv.vacancy.branch?.longitude ?? iv.business.longitude) : null,
       };
       const hit = liveHitByInterview.get(iv.id) ?? false;
       const askable = customerMayAskTimeChange(iv, now) && !iv.needsNewTimeAt;

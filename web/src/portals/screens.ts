@@ -28,6 +28,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Businesses', path: 'businesses', title: 'screen.C-Businesses' },
   // Customer app (proposal 4.4): every app sign-up, funnels by stage, kind and area.
   { id: 'C-AppSignups', path: 'app-signups', title: 'screen.C-AppSignups' },
+  // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
+  { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
   { id: 'C-Biz-Pending', path: 'businesses/waiting', title: 'screen.C-Biz-Pending' },
   // 25 Nov (rev 211–212): the Team Lead's check queue, also open to the CEO.
   { id: 'T-Checks', path: 'businesses/checks', title: 'screen.T-Checks' },
@@ -172,6 +174,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
   // Customer app (proposal 4.4): app sign-ups as counts (no names, no money).
   { id: 'MG-AppSignups', path: 'app-signups', title: 'screen.MG-AppSignups' },
+  // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
+  { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
   { id: 'MG-CallCenter', path: 'call-center', title: 'screen.MG-CallCenter' },
   // 5 Dec (Manager plan M6): the Team Lead's missed-call list, for the Manager's tree, with "Give to".
   { id: 'T-MissedCalls', path: 'call-center/missed-calls', title: 'screen.T-MissedCalls' },
@@ -253,6 +257,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Work', path: 'work', title: 'screen.T-Work', redirectTo: { screen: 'T-Team', tab: 'work' } },
   // Customer app (proposal 4.4): the team's app sign-ups, move one to another agent.
   { id: 'T-AppSignups', path: 'app-signups', title: 'screen.T-AppSignups' },
+  // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
+  { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
   // 21 Nov fixes: the team's missed calls (and nobody's), with how long each has waited, give to an agent.
   { id: 'T-MissedCalls', path: 'missed-calls', title: 'screen.T-MissedCalls' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.

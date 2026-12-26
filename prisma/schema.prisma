@@ -160,6 +160,8 @@ model JobSeeker {
   assignedStaffId            String?
   assignedStaff              Staff?                  @relation("JobSeekerAssignedTo", fields: [assignedStaffId], references: [id], onDelete: SetNull)
   assignedAt                 DateTime?
+  /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real shop, and gives staff no work.
+  storeReview                Boolean   @default(false)
   paymentReceivedAt          DateTime? // when the ₹499 activation fee was received
   /// Master Guide rev 211 (25 Nov): when his 30 days start — the later of the ₹499 confirmation
   /// and the ID check passing (Aadhaar QR verified, or another ID approved by a Team Lead, Manager
@@ -193,6 +195,7 @@ model JobSeeker {
   callbackTasks              CallbackTask[]
   /// Customer app accounts that may act for this job seeker (at most one: one phone, one job seeker).
   customerProfiles           CustomerProfile[]
+  matchInterests             MatchInterest[]
   anonymisedAt               DateTime?
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
@@ -618,6 +621,18 @@ model Business {
   mapsLatitude               Float?
   mapsLongitude              Float?
   mapsPlaceName              String?
+  /// Laboura app shop check (docs/customer-app-api.md §27): which Google Maps place the pin is ("place:<id>" picked on Google,
+  /// "ftid:<id>" from a shared link). Two shops in one building have two places; the same place twice is the same shop.
+  mapsPlaceKey               String?
+  /// Laboura app shop check: null (not done), passed, call (staff call the owner) or failed (staff said no on the call).
+  /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real person, and gives staff no work.
+  storeReview                Boolean   @default(false)
+  appCheckStatus             String?
+  /// Why it did not pass by itself: too_far, no_location, no_place or same_shop.
+  appCheckReason             String?
+  appCheckedAt               DateTime?
+  /// The staff member who decided on the call; null when the app passed it.
+  appCheckedByStaffId        String?
   /// B3: the automatic verification check (who: "automatic"): passed or failed, when, and
   /// every condition with its result (BusinessAutoCheckReason[] as JSON). Re-run when a
   /// missing proof or photo is added; a failed check waits in pending_tl_check.
@@ -659,6 +674,7 @@ model Business {
   @@index([verificationStatus])
   @@index([contactWhatsAppPhone])
   @@index([additionalContactPhone])
+  @@index([mapsPlaceKey])
 }
 
 /// 25 Nov (rev 211, B1): the owner's live photos before he signs the agreement — a selfie and
@@ -680,7 +696,7 @@ model BusinessOwnerPhoto {
   accuracyMeters Float?
   /// recorded, refused or unavailable (only the shop photo asks for a location)
   locationStatus String?
-  /// agreement_link or field_app
+  /// agreement_link, field_app or laboura_app
   takenVia       String
   takenByStaffId String?
   takenAt        DateTime
@@ -850,6 +866,7 @@ model Vacancy {
   candidateIntroductions        CandidateIntroduction[]
   candidateIntroductionLinks    CandidateIntroductionLink[]
   ownerFavourites               OwnerFavourite[]
+  matchInterests                MatchInterest[]
   /// Phase 20 Task 8: who confirmed the vacancy, when and how (code_on_call, code_on_visit, sms_link)
   confirmedAt                   DateTime?
   confirmationMethod            String?
@@ -1047,6 +1064,8 @@ model Placement {
   /// "guarantee" while the worker is still in the job (firstHireUpgradedAt).
   firstHirePlan                String?
   firstHireCreditPaise         Int                    @default(0)
+  /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
+  appPositionId String?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -2016,6 +2035,13 @@ model PricingPolicy {
   firstHireFeePaise                       Int       @default(49900)
   firstHireRefundDays                     Int       @default(15)
   firstHireRefundTurnDowns                Int       @default(2)
+  /// Laboura app interviews (owner, 26 Dec 2026): people one payment covers for a position on the fixed-fee plan and on
+  /// the percent plan, free rebookings after a no-show, interviews one job seeker fee covers, and his hours to pay.
+  appSinglePlanPeople                     Int       @default(1)
+  appFullPlanPeople                       Int       @default(3)
+  appFreeRebookings                       Int       @default(1)
+  appSeekerInterviews                     Int       @default(3)
+  appSeekerPayHours                       Int       @default(24)
   maxFreeReplacements                     Int
   maxReplacementRejections                Int
   claimReportDays                         Int
@@ -3935,7 +3961,7 @@ model CustomerDevice {
 /// rows older than 24 hours are removed.
 model CustomerOtpAttempt {
   id         String   @id @default(uuid())
-  /// send, verify_failed
+  /// send, verify_failed, referral_code_refused, suitable_people_view (one per list of people opened; accountId only)
   kind       String
   phoneHash  String?
   ipHash     String?
@@ -4077,7 +4103,7 @@ model CustomerDeletionRequest {
   id                     String          @id @default(uuid())
   accountId              String
   account                CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  /// requested, in_progress, done, cancelled
+  /// requested, in_progress (the CEO started on it), done, refused, cancelled (by the person)
   status                 String          @default("requested")
   reason                 String?
   /// A job seeker guarantee was running when they asked: deleting ends the refund.
@@ -4131,6 +4157,107 @@ model CustomerPendingDetailChange {
 
   @@index([subjectType, subjectId, status])
   @@index([status, requestedAt])
+}
+
+/// "Interested" in the Laboura app (switch app_jobs_and_people, off by default): one row per job seeker and
+/// vacancy, made when the business is first shown him or when he first taps Interested. It holds no name, phone or
+/// other personal detail. Both said yes = one follow-up task (kind mutual_interest); staff call both and book. It never
+/// books, counts a hit, touches a refund or changes staff matching. Deleted when the person or business is anonymised.
+model MatchInterest {
+  id                String    @id @default(uuid())
+  vacancyId         String
+  vacancy           Vacancy   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  jobSeekerId       String
+  jobSeeker         JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  businessId        String
+  /// Random and opaque: the only thing the business app sees for this person (never his id or JS code).
+  ref               String    @unique
+  seekerSaidAt      DateTime?
+  businessSaidAt    DateTime?
+  /// The app accounts (CustomerAccount.id) that said it.
+  seekerAccountId   String?
+  businessAccountId String?
+  /// open, both_yes (the follow-up task is open), booked (staff booked the interview), closed (staff: not going ahead)
+  status            String    @default("open")
+  /// FollowUpTask.id: at most one per row, ever.
+  followUpTaskId    String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([vacancyId, jobSeekerId])
+  @@index([jobSeekerId])
+  @@index([businessId])
+  @@index([followUpTaskId])
+}
+
+/// Laboura app (switch app_interviews, owner 26 Dec 2026): one position a business pays for before the interview.
+/// ids only, no names and no numbers. The numbers of people and free rebookings are frozen from Settings when it is bought.
+model AppPosition {
+  id                String       @id @default(uuid())
+  vacancyId         String
+  businessId        String
+  /// single (one fixed fee, one person, no replacement) or full (percent of the pay, with the replacement promise)
+  plan              String
+  /// waiting_payment, open, filled (someone was selected), used (no people left on it), cancelled
+  status            String       @default("waiting_payment")
+  peopleAllowed     Int
+  peopleUsed        Int          @default(0)
+  rebookingsAllowed Int
+  rebookingsUsed    Int          @default(0)
+  feePaise          Int
+  gstPaise          Int
+  feePercent        Int?
+  gstPercent        Int
+  /// The monthly pay the percent was worked out on (full plan only).
+  salaryBasisPaise  Int?
+  paymentId         String?      @unique
+  paidAt            DateTime?
+  /// CustomerAccount.id of the owner who bought it.
+  boughtByAccountId String
+  closedAt          DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  meetings          AppMeeting[]
+
+  @@index([vacancyId, status])
+  @@index([businessId, status])
+}
+
+/// Laboura app: one person on a paid position, from "the business picked them" to what both sides answered afterwards.
+model AppMeeting {
+  id                 String      @id @default(uuid())
+  positionId         String
+  position           AppPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  /// MatchInterest.id (the pair that both said Interested).
+  matchInterestId    String
+  vacancyId          String
+  businessId         String
+  jobSeekerId        String
+  /// waiting_payment, needs_times, waiting_seeker, booked, check (answers differ: staff look), selected, not_selected,
+  /// no_show, not_taken (the hours to pay ran out), declined, cancelled
+  status             String      @default("waiting_payment")
+  timesOffered       DateTime[]
+  timeChosen         DateTime?
+  seekerAskedAt      DateTime?
+  seekerPayBy        DateTime?
+  seekerAcceptedAt   DateTime?
+  /// Interview.id of the normal interview it became.
+  interviewId        String?     @unique
+  bookedAt           DateTime?
+  /// selected, not_selected or no_show; both sides' answers are kept (owner: looked at after the first month).
+  businessAnswer     String?
+  businessAnsweredAt DateTime?
+  /// selected or not_selected
+  seekerAnswer       String?
+  seekerAnsweredAt   DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([positionId, status])
+  @@index([matchInterestId])
+  @@index([jobSeekerId, status])
+  @@index([businessId, status])
+  @@index([status, seekerPayBy])
 }
 
 /// "Call me back" from the app. The back office turns it into a call task.

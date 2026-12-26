@@ -37,7 +37,8 @@ describe('CustomerRemindersService', () => {
       expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
         where: {
           status: 'confirmed',
-          businessDetailsSentAt: { not: null },
+          // Fixed in the app: he sees the details there at once, so no message has to go out first.
+          OR: [{ businessDetailsSentAt: { not: null } }, { suitabilitySnapshot: { path: ['source'], equals: 'laboura_app' } }],
           needsNewTimeAt: null,
           slotStartsAt: { gte: new Date('2026-12-06T18:30:00.000Z'), lt: new Date('2026-12-07T18:30:00.000Z') },
         },

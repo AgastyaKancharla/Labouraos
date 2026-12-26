@@ -2,7 +2,7 @@
  * A small in-memory stand-in for PrismaService, enough for the app chat's unit tests to run without a
  * database. It understands the filters the app chat uses: equality (null included), in, not, gt/gte/lt/lte,
  * OR, AND, `select` (top level), `orderBy` on one field, `take`, and the one open conversation per account
- * and profile (the partial unique index of migration 20270119000100_app_chat): a second open one is P2002.
+ * and profile (the partial unique index of migration 20270122000100_app_chat): a second open one is P2002.
  */
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';

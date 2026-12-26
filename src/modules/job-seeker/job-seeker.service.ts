@@ -19,6 +19,8 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { detectSelfieImageType } from '../../common/image-type';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -157,6 +159,8 @@ const NEVER_EDITED_JOB_SEEKER_FIELDS = ['policeVerified', 'cvStoragePath'];
 /** Who pays through a payment-only link (design CA08e "Who is it?"). Never personal data beyond the relation. */
 export const PAYMENT_PAYER_RELATIONS = ['brother', 'sister', 'parent', 'spouse', 'friend', 'other'] as const;
 
+const PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
 @Injectable()
 export class JobSeekerService {
   constructor(
@@ -248,7 +252,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -389,10 +393,11 @@ export class JobSeekerService {
       const created = await tx.jobSeeker.create({
         data: {
           code,
-          name: form.name,
+          name: isStoreReviewPhone(phone) ? storeReviewName(form.name) : form.name,
+          storeReview: isStoreReviewPhone(phone),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
@@ -714,7 +719,7 @@ export class JobSeekerService {
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
     // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, { ...(options.paymentKind ? { payment: options.paymentKind } : {}), app: options.method === 'in_app' }) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {
@@ -1814,7 +1819,10 @@ export class JobSeekerService {
   }
 
   async uploadPhoto(jobSeekerId: string, photo: { buffer: Buffer; mimetype: string }, actorId: string) {
-    if (!photo.buffer.length || !photo.mimetype.toLowerCase().startsWith('image/')) {
+    // The type kept with the file is read from its bytes, else one of the photo types: never an SVG or a page a browser would run.
+    const claimed = photo.mimetype.toLowerCase();
+    const contentType = detectSelfieImageType(photo.buffer) ?? (PHOTO_TYPES.includes(claimed) ? claimed : null);
+    if (!photo.buffer.length || !contentType) {
       throw new BadRequestException('A valid image file is required');
     }
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId } });
@@ -1835,7 +1843,7 @@ export class JobSeekerService {
 
     const path = `job-seekers/${seeker.id}/profile-photo`;
     const photoTakenAt = this.consentClock.now();
-    await this.photoStorage.put(path, photo.buffer, photo.mimetype);
+    await this.photoStorage.put(path, photo.buffer, contentType);
     const updated = await this.prisma.jobSeeker.update({
       where: { id: seeker.id },
       data: { photoStoragePath: path, photoTakenAt },

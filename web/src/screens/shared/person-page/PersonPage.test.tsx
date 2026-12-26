@@ -109,6 +109,20 @@ describe('Person page', () => {
     expect(screen.getByTestId('event-payment')).toHaveTextContent('₹499');
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/ceo/job-seekers/js1'));
   });
+
+  it('App sign-in help is a button for the CEO, Manager and Team Lead, with no number in its address; a call agent has none', async () => {
+    const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+    const cases = [['ceo', 'ceo'], ['manager', 'manager'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const;
+    for (const [role, portal] of cases) {
+      mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
+      signInAs(role);
+      const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
+      await screen.findByTestId('person-buttons');
+      if (role === 'call_agent') expect(screen.queryByTestId('person-app-sign-in')).toBeNull();
+      else expect(screen.getByTestId('person-app-sign-in')).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      view.unmount();
+    }
+  });
 });
 
 describe('Business page', () => {

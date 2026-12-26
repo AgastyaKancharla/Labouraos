@@ -86,8 +86,8 @@ describe('CustomerPaymentsService and CustomerPartnerService', () => {
       const where = (prisma.payment.findMany.mock.calls[0] as unknown as [{ where: unknown }])[0].where;
       expect(where).toEqual({
         OR: [
-          { businessId: 'bz-1', type: { in: ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade'] } },
-          { placement: { businessId: 'bz-1' }, type: { in: ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade'] } },
+          { businessId: 'bz-1', type: { in: ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade', 'position_fee'] } },
+          { placement: { businessId: 'bz-1' }, type: { in: ['first_hire_fee', 'placement_fee', 'guarantee_upgrade', 'replacement_upgrade', 'position_fee'] } },
           { businessId: 'bz-1', type: 'refund', jobSeekerId: null },
         ],
       });

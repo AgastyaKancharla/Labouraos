@@ -61,9 +61,25 @@ export const CUSTOMER_EVENTS = {
 
   // --- Job seeker journey ---
   job_match: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested" (switch app_jobs_and_people): a business said Interested. Never the business's name. */
+  interest_from_business: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  /** Paid interviews in the app (switch app_interviews). Never a name: the details are inside the app. */
+  meeting_match: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  meeting_waiting: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
+  meeting_fixed: { category: 'service', priority: 'urgent', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  meeting_not_taken: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app shop check: what staff decided on the call. */
+  shop_check_ok: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  shop_check_not_ok: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** A business he matched with did not pass the shop check: the job is gone and he paid nothing for it. */
+  match_gone: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  meeting_needs_times: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   interview_booked: { category: 'service', priority: 'urgent', audience: ['job_seeker'], deepLink: '/home', vars: ['hours'] },
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_reminder_soon: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  /** 25 Dec 2026: the interview result was recorded (owner's link, field or office agent). Never for "did not come". */
+  interview_selected: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  interview_not_selected: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   offer_check: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
   joining_confirmed: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: ['joiningDay'] },
   joining_moved: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
@@ -80,6 +96,10 @@ export const CUSTOMER_EVENTS = {
   business_approved: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   vacancy_confirmed: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: ['vacancyCode'] },
   candidates_shared: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested": a job seeker who suits the vacancy said Interested. Never a name. */
+  interest_from_job_seeker: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Laboura app "Interested": both sides said it; staff call both and fix the interview. */
+  interest_both: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_result_due: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   selected_pay_fee: { category: 'service', priority: 'urgent', audience: ['business'], deepLink: '/home', vars: ['hours'] },
   claim_decided: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },

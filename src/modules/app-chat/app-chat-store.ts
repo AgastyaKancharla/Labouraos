@@ -24,7 +24,7 @@ export interface ChatLine {
   buttons?: ChatButton[] | null;
 }
 
-/** Message as the customer app sees it (docs/customer-app-api.md §24). */
+/** Message as the customer app sees it (docs/customer-app-api.md §28). */
 export interface CustomerChatMessage {
   id: string;
   sender: 'customer' | 'bot' | 'agent' | 'system';

@@ -2963,6 +2963,16 @@ export class PaymentService {
     return payment;
   }
 
+  /**
+   * True when this ₹499 was asked for because a business's interview waited for the job seeker in the app. An older
+   * registration fee keeps its own words on the receipt, because it was paid under its own promise.
+   */
+  async paidForInterviews(payment: { type: string; jobSeekerId: string | null; createdAt: Date }): Promise<boolean> {
+    if (payment.type !== 'activation' || !payment.jobSeekerId) return false;
+    const asked = await this.prisma.appMeeting.count({ where: { jobSeekerId: payment.jobSeekerId, seekerAskedAt: { not: null, lte: payment.createdAt } } });
+    return asked > 0;
+  }
+
   async simulateMockWebhook(body: Record<string, unknown>) {
     if (!mockPaymentToolsAllowed()) {
       throw new NotFoundException('Cannot simulate webhook: payments are not in mock mode');

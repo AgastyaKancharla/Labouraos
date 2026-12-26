@@ -15,6 +15,7 @@ import { isBusinessSuspended } from './business-candidate-access';
 import { BusinessClock } from './business-clock';
 import { normaliseRegistrationNumber } from './business-proofs';
 import { allowedShopKinds, isHouseholdBusiness, verificationPathOf } from './business-paths';
+import { sameShopCodes } from './business-same-shop';
 
 /**
  * Households hiring help (a maid, cook or driver at home; a villa) keep today's verification
@@ -101,7 +102,11 @@ export class BusinessAutoCheckService {
       mapsLink: business.mapsLink,
       mapsLatitude: business.mapsLatitude,
       mapsLongitude: business.mapsLongitude,
-      duplicates: await this.duplicates(business),
+      // The app already compared the shop itself: a neighbour in the same building, or the owner's second shop, is not the same shop.
+      duplicates: business.appCheckStatus === 'passed'
+        ? business.appCheckedByStaffId ? [] : (await sameShopCodes(this.prisma, business)).map((businessCode) => ({ businessCode, on: ['shop'] }))
+        : await this.duplicates(business),
+      appChecked: business.appCheckStatus === 'passed',
       banned: Boolean(ban),
       suspended: isBusinessSuspended(business, now),
       paused: Boolean(business.pausedAt),
@@ -243,7 +248,9 @@ export class BusinessAutoCheckService {
           fromStatus: status,
           toStatus: 'verified',
           changedByStaffId: null,
-          reason: 'Verified automatically: owner phone and agreement by code, owner photos, 2 or more proofs, location, no duplicate',
+          reason: evaluated.facts.appChecked
+            ? 'Verified automatically: the shop check in the Laboura app passed and the agreement is signed'
+            : 'Verified automatically: owner phone and agreement by code, owner photos, 2 or more proofs, location, no duplicate',
           changedAt: now,
         });
         // No field visit is needed for a business that passes: an open verification request is cancelled.

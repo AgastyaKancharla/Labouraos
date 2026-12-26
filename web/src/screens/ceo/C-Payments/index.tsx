@@ -144,6 +144,7 @@ export default function PaymentsIn() {
             { value: 'activation_balance', label: 'Registration balance (Rs 400)' },
             { value: 'placement_fee', label: 'Placement fee' },
             { value: 'first_hire_fee', label: '₹499 first hire (business)' },
+            { value: 'position_fee', label: 'Position fee (Laboura app)' },
             { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },
             { value: 'bypass_charge', label: 'No-bypass charge' },
           ]}

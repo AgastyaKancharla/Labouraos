@@ -739,6 +739,53 @@ describe('Customer app API', () => {
       const twice = await auth(http().post(`${API}/me/deletion`), session.accessToken).send({ refundLossAcknowledged: true }).expect(409);
       expect(twice.body.code).toBe('DELETION_PENDING');
     });
+
+    it('the CEO starts it, erases the record and closes it: the account is gone and the number can sign up again', async () => {
+      const phone = newPhone();
+      const seeker = await agentJobSeeker(phone, { code: `JS-7${String(stamp).slice(-6)}${seq}` });
+      const session = await signIn(phone);
+      await stepUp(session.accessToken, 'delete_account');
+      const asked = await auth(http().post(`${API}/me/deletion`), session.accessToken).send({}).expect(201);
+      const id = asked.body.id as string;
+      const makeStaff = (role: string) => prisma.staff.create({ data: { code: `DEL-${role.slice(0, 3).toUpperCase()}-${stamp}`, name: `Deletion ${role}`, passwordHash: 'hash', role, status: 'active' } });
+      const ceo = await makeStaff('ceo');
+      const manager = await makeStaff('manager');
+      const as = (s: { id: string; role: string; code: string }) => ({ Authorization: `Bearer ${app.get(JwtService).sign({ sub: s.id, role: s.role, email: null, code: s.code })}` });
+      const desk = '/data-requests/app-deletions';
+      try {
+        await http().get(desk).set(as(manager)).expect(403);
+        await http().post(`${desk}/${id}/start`).set(as(manager)).expect(403);
+        const list = await http().get(desk).set(as(ceo)).expect(200);
+        expect(list.body.rows).toContainEqual(expect.objectContaining({ id, status: 'requested', profiles: [expect.objectContaining({ code: seeker.code, erasedAt: null })] }));
+
+        const started = await http().post(`${desk}/${id}/start`).set(as(ceo)).expect(200);
+        expect(started.body).toMatchObject({ status: 'in_progress', canErase: true, dataRequests: [expect.objectContaining({ status: 'in_progress' })] });
+        // The person can no longer cancel, and it cannot be closed as done before the record is erased.
+        await auth(http().post(`${API}/me/deletion/cancel`), session.accessToken).expect(409);
+        await http().post(`${desk}/${id}/close`).set(as(ceo)).send({ outcome: 'done', outcomeNote: 'Too early' }).expect(409);
+
+        await http().post(`${desk}/${id}/erase`).set(as(ceo)).expect(200);
+        expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seeker.id } })).name).toBe('Anonymised');
+        await http().post(`${desk}/${id}/close`).set(as(ceo)).send({ outcome: 'done', outcomeNote: 'Erased and closed' }).expect(200);
+
+        const account = await prisma.customerAccount.findUniqueOrThrow({ where: { id: session.account.id } });
+        expect(account).toEqual(expect.objectContaining({ status: 'deleted', phone: null, email: null, displayName: null, pinHash: null }));
+        expect(await prisma.customerIdentity.count({ where: { accountId: account.id } })).toBe(0);
+        const closed = await prisma.customerDeletionRequest.findUniqueOrThrow({ where: { id } });
+        expect(closed).toEqual(expect.objectContaining({ status: 'done', handledByStaffId: ceo.id, outcomeNote: 'Erased and closed' }));
+        expect(await prisma.dataRequest.findUniqueOrThrow({ where: { id: closed.dataRequestId! } })).toEqual(expect.objectContaining({ status: 'closed', outcome: 'done', subjectCode: seeker.code }));
+        await auth(http().get(`${API}/me`), session.accessToken).expect(401);
+        const again = await signIn(phone, `dev-again-${phone}`);
+        expect(again.account.id).not.toBe(account.id);
+        expect(again.linked).toEqual([]);
+      } finally {
+        await prisma.dataRequest.deleteMany({ where: { subjectId: seeker.id } });
+        await prisma.auditLog.deleteMany({ where: { actorId: { in: [ceo.id, manager.id] } } });
+        await prisma.customerAccount.deleteMany({ where: { id: session.account.id } });
+        await prisma.jobSeeker.deleteMany({ where: { id: seeker.id } });
+        await prisma.staff.deleteMany({ where: { id: { in: [ceo.id, manager.id] } } });
+      }
+    });
   });
 
   describe('security review follow-ups', () => {

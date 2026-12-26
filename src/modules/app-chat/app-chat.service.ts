@@ -96,7 +96,7 @@ const editDetailsRoute = (profileId: string) => `/edit-details?profileId=${encod
 const verifyRoute = (purpose: 'registration' | 'business_agreement', profileId: string) => `/verify/${purpose}?profileId=${encodeURIComponent(profileId)}`;
 
 /**
- * The customer side of the in-app chat (docs/plans/app-chat-2026-12-21.md, docs/customer-app-api.md §24):
+ * The customer side of the in-app chat (docs/plans/app-chat-2026-12-21.md, docs/customer-app-api.md §28):
  * the button bot, typed text, the hand-off to a person, polling and closing.
  *
  * Own records only: every request starts from `CustomerScopeService.profile` (the profile id only picks among
