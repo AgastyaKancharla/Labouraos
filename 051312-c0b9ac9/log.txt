@@ -2792,3 +2792,76 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  keyboard top 770, box match--salary at [140, 251, 615, 297]
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |₹
+     [match-vbZ-vIZ0nOXm6ImTANK3k1_k-salary|16000
+      |When does the person start?
+     [|Sat 26 Dec 2026
+      |Sat
+      |26
+     [|Sun 27 Dec 2026
+      |Sun
+      |27
+     [|Mon 28 Dec 2026
+      |Mon
+      |28
+     [|Tue 29 Dec 2026
+      |Tue
+      |29
+     [|Wed 30 Dec 2026
+      |Wed
+      |30
+     [|Thu 31 Dec 2026
+      |Thu
+      |31
+     [|Fri 1 Jan 2027
+      |Fri
+      |1
+     [|Sat 2 Jan 2027
+      |Sat
+      |2
+     [|Sun 3 Jan 2027
+      |Sun
+      |3
+     [|Mon 4 Jan 2027
+      |Mon
+      |4
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-send$ "Send my answer Send my answer"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Selected
+      |Cook · ₹15,000 to ₹18,000 a month
+      |This position is filled.
+      |0
+      |0
+      |0
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
