@@ -3326,3 +3326,8 @@ OK log in b2-home
   * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
   * b2-protect / Home "Home Home": went to b2-home-body
   * b2-protect / People "People People": went to b3-people-live-body-content
+  * x1-alerts-live-body-content / x1-item-bf2f2497-280c-43ed-b4a6-17b87e8e76e2 "Vacancy confirmed. Vacancy VC-00007 is confirmed. We will lo": went to b5-hiring-body-content
+  * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
+  * b7-account-body-content / b7-account-language "Language, English Language English": went to com.laboura.app
+  * com.laboura.app / English "English English": went to b7-account-body-content
+  * b7-account-body-content / b7-account-help "Help and talk to Laboura": went to x2-help-live-body-content
