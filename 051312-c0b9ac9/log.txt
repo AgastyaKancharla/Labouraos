@@ -3087,3 +3087,14 @@ OK log in j2-home
   * com.laboura.app / Change my details "Change my details Change my details": changed the page
   * com.laboura.app / Something else "Something else Something else": changed the page
   * com.laboura.app / As soon as possible "As soon as possible As soon as possible": NOTHING CHANGED
+  * com.laboura.app / At a time I choose "At a time I choose At a time I choose": changed the page
+  * com.laboura.app / Morning · 9 AM to 12 PM "Morning · 9 AM to 12 PM Morning · 9 AM to 12 PM": changed the page
+  * com.laboura.app / Afternoon · 12 PM to 4 PM "Afternoon · 12 PM to 4 PM Afternoon · 12 PM to 4 PM": changed the page
+  * com.laboura.app / Evening · 4 PM to 9 PM "Evening · 4 PM to 9 PM Evening · 4 PM to 9 PM": changed the page
+  * com.laboura.app / x2-request-callback "Request call back Request call back": went to x2-help-live-body-content
+  * j2-id-card / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / All "All All": NOTHING CHANGED
+  * x1-alerts-live-body-content / Not read "Not read Not read": changed the page
+  * x1-alerts-live-body-content / Payments "Payments Payments": changed the page
+  * x1-alerts-live-body-content / x1-item-86347c5e-9149-4a57-9fc3-b258f7f9d8b2 "Payment received. Your receipt is in Laboura. Your 30-day gu": went to j2-id-card
+  * j2-id-card / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
