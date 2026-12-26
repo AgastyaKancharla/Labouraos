@@ -394,3 +394,12 @@ Real jobs nearby.
   * b5-hiring-body-content / People "People People": went to b3-people-live-body-content
   * b3-people-live-body-content / b3-soon-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * b3-people-live-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / Hiring "Hiring Hiring": NOTHING CHANGED
+  * b5-hiring-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
+  * b7-account-body-content / Filled · 0 "Filled · 0 Filled · 0": changed the page
+  * b7-account-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
+  * b7-account-body-content / b7-hiring "See all in Hiring, Your vacancies, the people shown and inte": went to b5-hiring-body-content
+  * b7-account-body-content / b7-account-payments "My payments, What you paid, and your receipts My payments Wh": went to q1-payment-live-body-content
+  * q1-payment-live-body-content / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
