@@ -27,6 +27,8 @@ import { StructuredLogger } from '../common/observability/structured-logger.serv
 import { primaryJobSeekerTrade } from '../modules/job-seeker/job-seeker-legacy-read';
 import { cronInIndia, DAILY_JOB_PATTERNS } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
+import { RuntimeSwitchService } from '../common/runtime-switch/runtime-switch.service';
+import { automaticHitsOn } from '../common/runtime-switch/automatic-hits';
 
 /** Every job shares one queue (no-pickup-evaluation was its own queue before; see job-queue.ts). */
 export const NO_PICKUP_EVALUATION_QUEUE = LABOURA_JOBS_QUEUE;
@@ -55,6 +57,9 @@ export class NoPickupEvaluationJob implements OnModuleInit, OnModuleDestroy {
     private readonly auditService?: AuditService,
     @Optional()
     private readonly messaging?: MessagingService,
+    // 26 Dec 2026: the switch `automatic_hits` (paused when absent or off).
+    @Optional()
+    private readonly runtimeSwitches?: RuntimeSwitchService,
   ) {}
 
   /**
@@ -140,7 +145,7 @@ export class NoPickupEvaluationJob implements OnModuleInit, OnModuleDestroy {
    * Scans all active job seekers.
    * If a job seeker has a qualifying AM+PM no-pickup pattern plus WhatsApp/SMS
    * logged for the same day that hasn't already been converted into a hit,
-   * calls recordHit(..., 'no_pickup') automatically.
+   * calls recordHit(..., 'no_pickup') automatically (only while the switch `automatic_hits` is on; paused since 26 Dec 2026).
    *
    * Idempotent: running on the same day's data does not record duplicate hits
    * because qualifying contact attempts are linked to hitId upon recording.
@@ -167,6 +172,9 @@ export class NoPickupEvaluationJob implements OnModuleInit, OnModuleDestroy {
 
     let hitsRecorded = 0;
     const hitJobSeekerIds: string[] = [];
+    // Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`, off unless the CEO turns it on): the
+    // sweep records no hit. The "we tried to call you" notices still go as before (they follow the switch auto_messages).
+    const hitsAreOn = await automaticHitsOn(this.runtimeSwitches);
 
     for (const js of activeJobSeekers) {
       // 21 Nov fixes: a wrong number or "do not call" stops every automatic message and no hit is
@@ -281,6 +289,7 @@ export class NoPickupEvaluationJob implements OnModuleInit, OnModuleDestroy {
         }
       }
 
+      if (!hitsAreOn) continue;
       try {
         const result = await this.jobSeekerService.recordHit(
           js.id,

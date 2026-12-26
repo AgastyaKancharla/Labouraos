@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { AuditService } from '../audit/audit.service';
 import { pinSignInOn } from '../customer-auth/customer-signin-mode';
 import { PrismaService } from '../prisma/prisma.service';
+import { AUTOMATIC_HITS_SWITCH } from './automatic-hits';
 import { RuntimeSwitchClock } from './runtime-switch.clock';
 import {
   APP_INTERVIEWS_SWITCH,
@@ -112,6 +113,8 @@ export class RuntimeSwitchService {
       outcomeGate: await this.isOn('outcome_gate'),
       inboxScreen: await this.inboxScreenFor(staffCode),
       floodMode: await this.isOn('flood_mode'),
+      /** Owner, 26 Dec 2026: false while the automatic hit rule is paused; screens that warn "this is a hit" say so. */
+      automaticHits: await this.isOn(AUTOMATIC_HITS_SWITCH),
     };
   }
 

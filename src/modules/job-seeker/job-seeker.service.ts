@@ -2,6 +2,8 @@ import { renderTemplate } from '../message/whatsapp-templates';
 import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { automaticHitsOn } from '../../common/runtime-switch/automatic-hits';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
@@ -187,6 +189,8 @@ export class JobSeekerService {
     @Optional() private readonly numberProof?: NumberProofService,
     /** Owner, 21 Dec 2026: call-centre links ask only for consent while the switch is off. */
     @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
+    /** Owner, 26 Dec 2026: the switch `automatic_hits` (paused when absent or off). */
+    @Optional() private readonly runtimeSwitches?: RuntimeSwitchService,
   ) {}
 
   private async getPolicy() {
@@ -840,6 +844,11 @@ export class JobSeekerService {
     }
     const reason = normalizeHitReason(rawReason);
 
+    // Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`). The callers that record a hit by
+    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this; here the switch
+    // only stops the third hit from switching a profile off.
+    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
+
     let resolvedRole = actorRole;
     if (!resolvedRole && actorId && actorId !== 'system') {
       const actorStaff = await this.prisma.staff.findUnique({
@@ -988,7 +997,8 @@ export class JobSeekerService {
 
       const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      const isNowDeactivated = newHitCount >= policy.maxHits;
+      // Paused (owner, 26 Dec 2026): a hit is counted but never switches the profile off while `automatic_hits` is off.
+      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({

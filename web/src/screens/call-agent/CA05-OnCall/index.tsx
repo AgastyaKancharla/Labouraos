@@ -14,6 +14,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { callWorkKeys, useProfile, type SeekerProfile } from '../_lib/api';
 import { stopwatch } from '../_lib/format';
 import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
@@ -130,6 +131,7 @@ function OutcomeForm({
   saved: string | null;
 }) {
   const t = useT();
+  const { automaticHits } = useRuntimeSwitches();
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
@@ -203,7 +205,7 @@ function OutcomeForm({
         <label htmlFor="ca-note">{outcome === 'rejected_offer' ? t('ca.call.reason') : t('ca.call.note')}</label>
         <textarea id="ca-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       </div>
-      <p className="sub">{t('ca.call.explain')}</p>
+      <p className="sub">{t(automaticHits ? 'ca.call.explain' : 'ca.call.explainPaused')}</p>
       {error && <p className="vno" role="alert">{error}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {/* Owner, 21 Dec 2026: the main button only saves; dialling the next person is a separate, deliberate tap. */}

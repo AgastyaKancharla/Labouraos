@@ -9,11 +9,13 @@ export interface MyRuntimeSwitches {
   inboxScreen: boolean;
   /** Flood mode (many more leads than usual). */
   floodMode: boolean;
+  /** The automatic hit rule (owner, 26 Dec 2026: paused, so false unless the CEO turns it on). Warnings that say "this is a hit" read it. */
+  automaticHits: boolean;
   /** The CEO's regrouped menu (17 items in 7 groups). Off unless the CEO turned it on. */
 }
 
 /** Until the server answers (or if it cannot be reached) the switches read as today's behaviour: gate on, the rest off. */
-export const DEFAULT_RUNTIME_SWITCHES: MyRuntimeSwitches = { outcomeGate: true, inboxScreen: false, floodMode: false };
+export const DEFAULT_RUNTIME_SWITCHES: MyRuntimeSwitches = { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: false };
 
 export function useRuntimeSwitches(enabled = true): MyRuntimeSwitches {
   const query = useQuery({

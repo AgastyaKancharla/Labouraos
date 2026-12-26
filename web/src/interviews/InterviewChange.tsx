@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { useT } from '../i18n/I18nProvider';
+import { useRuntimeSwitches } from '../screens/shared/useRuntimeSwitches';
 import type { MessageKey } from '../i18n/en';
 import { api } from '../lib/api/client';
 import { ApiError } from '../lib/api/errors';
@@ -178,6 +179,7 @@ export function ChangeTimeDialog({ interviewId, onClose, onDone }: { interviewId
 
 export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: string; onClose: () => void; onDone: (text: string) => void }) {
   const t = useT();
+  const { automaticHits } = useRuntimeSwitches();
   const queryClient = useQueryClient();
   const options = useOptions(interviewId);
   const o = options.data;
@@ -224,7 +226,7 @@ export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: st
             ))}
           </fieldset>
           {declines ? (
-            <p className="warn" role="alert" data-testid="iv-decline-warning">{t('iv.cancel.declineWarning')}</p>
+            <p className="warn" role="alert" data-testid="iv-decline-warning">{t(automaticHits ? 'iv.cancel.declineWarning' : 'iv.cancel.declineWarningPaused')}</p>
           ) : reason ? (
             <p className="sub">
               {t('iv.cancel.noHit')}

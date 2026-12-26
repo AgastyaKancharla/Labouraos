@@ -26,6 +26,7 @@ export const interviewChangeEn = {
   "iv.cancel.reason": "Why",
   "iv.cancel.note": "Note (optional)",
   "iv.cancel.save": "Cancel interview",
+  "iv.cancel.declineWarningPaused": "This is not a cancel: it records his no to the offer. Hits are paused for now, so it is not a hit.",
   "iv.cancel.declineSave": "Record his no",
   "iv.cancel.done": "Interview cancelled. No hit.",
   "iv.callOwner": "Call the owner and tell him.",

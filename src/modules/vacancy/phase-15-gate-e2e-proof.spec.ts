@@ -17,6 +17,7 @@ import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whats
 import { calculateGst, calculatePlacementFee } from '../../common/money/money';
 import { MatchingService } from './matching.service';
 import { InterviewService } from './interview.service';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 @Injectable()
 class Phase15GateClock extends ConsentClock {
@@ -60,6 +61,8 @@ describe('Phase 15 gate end-to-end proof', () => {
   let slotEndsAt: Date;
   let policy: Awaited<ReturnType<PricingService['current']>>;
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     process.env.PUBLIC_APP_URL = 'https://app.laboura.in';
     clock = new Phase15GateClock();
@@ -95,6 +98,8 @@ describe('Phase 15 gate end-to-end proof', () => {
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     otp = app.get(OtpService);
@@ -113,6 +118,7 @@ describe('Phase 15 gate end-to-end proof', () => {
   }, 120000);
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (!prisma) return;
     const subjectIds = [...businessIds, ...vacancyIds, ...seekerIds, ...interviewIds, ...placementIds, ...paymentIds];
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
