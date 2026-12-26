@@ -1,14 +1,14 @@
+PASS src/modules/legal/legal-copy-link.spec.ts
+PASS src/modules/legal/acceptance-list.unit.spec.ts
 
-
-
-Test Suites: 1 failed, 211 passed, 212 total
-Tests:       1 failed, 2262 passed, 2263 total
+Test Suites: 212 passed, 212 total
+Tests:       2263 passed, 2263 total
 Snapshots:   0 total
-Time:        286.804 s
+Time:        279.978 s, estimated 286 s
 Ran all test suites matching /src\/modules\/app-meeting|src\/common\/otp|src\/modules\/vacancy\/matching|src\/modules\/customer-app|src\/common\/banned|src\/modules\/customer-account|src\/jobs|src\/modules\/finance|src\/modules\/interview|src\/modules\/legal|src\/modules\/consent|src\/modules\/job-seeker|src\/modules\/business|src\/modules\/payment/i.
 Test Suites: 120 passed, 120 total
 Tests:       1370 passed, 1370 total
 Snapshots:   0 total
-Time:        47.792 s
+Time:        47.771 s
 Ran all test suites.
-exit 0 for 8f60fd3
+exit 0 for c50f800
