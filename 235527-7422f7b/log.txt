@@ -2179,3 +2179,55 @@ Real jobs nearby.
       |Account
   tap -plan-single$ "एक इंटरव्यू, ₹588.82, ₹499 + ₹89.82 GST, एक व्यक्त"
   tap -start$ "Go to pay ₹588.82 Go to pay ₹588.82"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Not paid yet
+      |Cook
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  keyboard top 1633, box pay-utr-input at [183, 1001, 899, 1061]
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Not paid yet
+      |Cook
+      |The person hears about the interview after your payment is found in the bank.
+      |Our team is checking your payment
+      |We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can
+      |Do not pay again.
+      pay-checking-help|If this still shows tomorrow, or you paid a different amount, ask us to call you.
+     [pay-check|Check again
+      |Check again
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000021'} -> {'done': [{'id': 'dc286b1e-7267-473b-857a-e981e62d6d7d', 'amount': 58882}]}
