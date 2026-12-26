@@ -2972,3 +2972,38 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|ನೇಮಕಾತಿ, ನಿಮ್ಮ ಹುದ್ದೆಗಳು, ತೋರಿಸಿದ ಜನ ಮತ್ತು interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK log in b2-home
+
+### every button from b2-home
+  * b2-home-body-content / Help "Help": went to x2-help-live-body-content
+  * b2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-01cacb30-5e5c-412b-8f7a-3728e2bdcd8c "ಕೆಲಸ ಸೇರುವುದು ಖಚಿತ. Laboura ಆ ದಿನ ಕರೆ ಮಾಡಿ ಕೇಳುತ್ತದೆ.. ಶನಿ 2": went to b6-staff-body
+  * x1-alerts-live-body-content / x1-item-4511d75a-d0b7-4097-90b9-6d7f82235e5c "Your interview is fixed. Open Laboura for the name, the time": went to b2-home-body-content
+  * b2-home-body-content / b2-people "See people, People who suit your open vacancies See people P": went to b3-people-live-body-content
