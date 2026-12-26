@@ -151,7 +151,7 @@ export default function BusinessesList() {
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
-    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.name} /> },
+    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.code} /> },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Business', { id: r.id })} /> },
   ];
 
@@ -180,7 +180,7 @@ export default function BusinessesList() {
       action: (
         <>
           {assignAction(r)}
-          <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.name} />
+          <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.code} />
         </>
       ),
       panelTitle: `${r.name} · ${r.code}`,

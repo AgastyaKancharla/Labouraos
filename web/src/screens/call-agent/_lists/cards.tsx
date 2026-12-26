@@ -78,7 +78,7 @@ export function SeekerCard({ js }: { js: MySeeker }) {
       trailing={
         <>
           <RowEnd row={js.row} button={<SeekerButton js={js} />} />
-          <DeleteProfileMenu kind="job_seeker" id={js.id} code={js.code} name={js.name} />
+          <DeleteProfileMenu kind="job_seeker" id={js.id} code={js.code} name={js.code} />
         </>
       }
       testId={`seeker-row-${js.code}`}
@@ -107,7 +107,7 @@ export function BusinessCard({ b }: { b: MyBusiness }) {
       trailing={
         <>
           <RowEnd row={b.row} button={<BusinessButton b={b} />} />
-          <DeleteProfileMenu kind="business" id={b.id} code={b.code} name={b.name} />
+          <DeleteProfileMenu kind="business" id={b.id} code={b.code} name={b.code} />
         </>
       }
       testId={`business-row-${b.code}`}

@@ -159,7 +159,7 @@ export default function JobSeekersList() {
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
     { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
-    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.name} /> },
+    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.code} /> },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Person', { id: r.id })} /> },
   ];
 
@@ -237,7 +237,7 @@ export default function JobSeekersList() {
       action: (
         <>
           {sections && section === 'unassigned' ? <AssignButton kind="job_seeker" id={r.id} name={r.name} /> : sections && r.ownerLeft ? <AgentLeftCell left={r.ownerLeft} kind="job_seeker" id={r.id} name={r.name} /> : undefined}
-          <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.name} />
+          <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.code} />
         </>
       ),
       panelTitle: `${r.name} · ${r.code}`,

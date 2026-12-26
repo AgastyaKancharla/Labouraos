@@ -150,7 +150,7 @@ function ResultRow({ row, to, appLabel }: { row: SearchRow; to: string | null; a
     return (
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {row_}
-        <DeleteProfileMenu kind={row.type} id={row.id} code={row.code} name={row.name} />
+        <DeleteProfileMenu kind={row.type} id={row.id} code={row.code} name={row.code} />
       </div>
     );
   }

@@ -124,7 +124,7 @@ export default function Pipeline() {
                           success={(res) => (res.created ? `${r.agent?.name ?? 'The agent'} will call first` : 'Already on the agent’s list')}
                         />
                         {/* 26 Dec 2026: only a job seeker's row (a replacement row is about a placement, not a business to delete). */}
-                        {r.kind === 'job_seeker' && <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.name ?? r.code} />}
+                        {r.kind === 'job_seeker' && <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.code} />}
                       </td>
                     </tr>
                   ))}
