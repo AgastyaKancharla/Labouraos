@@ -3013,3 +3013,98 @@ Real jobs nearby.
       |Me
   tap j2-match-go "See the next step See the next step"
   tap ^match-.*-no$ "I cannot take this interview I cannot take this in"
+  -- match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 1
+      |New · 1
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |Reply in 23 hours
+      |An interview is waiting
+      |A business in Jayanagar wants to meet you
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      |Pick the time you can go
+     [match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-time-2026-12-27T07:00:00.000Z|Sun 27 Dec, 12:30 PM
+      |Sun 27 Dec, 12:30 PM
+     [match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-back|Go back
+      |Go back
+     [match-9769cce1-6af3-4b50-9f4f-c1fe3777d7fc-no-sure|Say no
+      |Say no
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-no-sure$ "Say no Say no"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 0
+      |New · 0
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 1
+      |Past · 1
+      |No interview yet
+      |Say Interested in jobs you like. When the business says yes too, the next step shows here.
+     [j5-empty-checks|Your photo and ID check, Do it now, and no interview has to wait for it
+      |Your photo and ID check
+      |Do it now, and no interview has to wait for it
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000051"
+  tap s2-next "Continue Continue"
