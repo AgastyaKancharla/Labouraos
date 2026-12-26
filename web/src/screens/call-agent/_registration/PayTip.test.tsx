@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderScreen } from '../../../test/utils';
 import type { Trade } from './api';
-import { PayTip, payTipWarning } from './PayTip';
+import { PayTip, SalaryTip, payTipWarning, salaryTipExample } from './PayTip';
 
 /** Owner, 20 Dec 2026: "when they select electrician, that tip should come there … experience, fresher, that price". */
 const electrician: Trade = {
@@ -48,5 +48,32 @@ describe('Pay tip beside the expected salary', () => {
   it('a trade with no figures shows nothing (the old hint stays)', () => {
     renderScreen(<PayTip trade={{ ...electrician, fresherMinPaise: null, fresherMaxPaise: null }} />);
     expect(screen.queryByTestId('pay-tip')).not.toBeInTheDocument();
+  });
+});
+
+/** Owner, 26 Dec 2026: the minimum / maximum tip under the two salary fields (text only). */
+describe('Salary tip under the minimum and maximum fields', () => {
+  it('says the owner\'s words, with Minimum and Maximum in bold and the example in a lighter line (driver example without a trade)', () => {
+    renderScreen(<SalaryTip />);
+    const tip = screen.getByTestId('salary-tip');
+    expect(tip).toHaveTextContent('Minimum = the lowest pay you will say yes to. Maximum = the pay you hope for. Keep them apart.');
+    expect(Array.from(tip.querySelectorAll('strong')).map((n) => n.textContent)).toEqual(['Minimum', 'Maximum']);
+    expect(screen.getByTestId('salary-tip-example')).toHaveTextContent(
+      'Example: a driver who says ₹18,000 and ₹18,000 only sees jobs paying ₹18,000 or more. If he says ₹15,000 to ₹20,000 he also sees the ₹15,000, ₹16,000 and ₹17,000 jobs, so he gets calls faster.',
+    );
+  });
+
+  it('uses the trade\'s own figures when its pay tip data is known (his usual experienced pay, 3,000 lower to 2,000 higher)', () => {
+    expect(salaryTipExample(electrician, 'monthly')).toEqual({ trade: 'Electrician', same: 2200000, lo: 1900000, hi: 2400000 });
+    renderScreen(<SalaryTip trade={electrician} />);
+    expect(screen.getByTestId('salary-tip-example')).toHaveTextContent(
+      'Example for Electrician: someone who says ₹22,000 and ₹22,000 only sees jobs paying ₹22,000 or more. If he says ₹19,000 to ₹24,000 he also sees the ₹19,000, ₹20,000 and ₹21,000 jobs, so he gets calls faster.',
+    );
+  });
+
+  it('falls back to the driver example for a trade with no figures, or for daily pay', () => {
+    expect(salaryTipExample({ ...electrician, fresherMinPaise: null }, 'monthly').trade).toBeNull();
+    expect(salaryTipExample(electrician, 'daily').trade).toBeNull();
+    expect(salaryTipExample(undefined, 'monthly')).toEqual({ trade: null, same: 1800000, lo: 1500000, hi: 2000000 });
   });
 });
