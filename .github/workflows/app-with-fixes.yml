@@ -1,0 +1,86 @@
+# The real app ("Laboura") for Android from one exact commit (refs.env), on GitHub's own machine.
+# - Settings as customer/eas.json profile production: the live address, no sample screens, no payment by itself.
+# - Every phone type (32-bit and 64-bit).
+# - google-services.json comes only from the secret GOOGLE_SERVICES_JSON (never in the repository, never printed). Without it
+#   the app builds and works, but phone notifications do not come.
+# - Signed with the Android test key: for trying by hand only. The Play Store file is real-app-store.yml.
+name: App with the security fixes
+
+on:
+  push:
+    branches: [build/app-with-fixes-26dec]
+    paths: [refs.env]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      NODE_ENV: production
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://app.laboura.in
+      EXPO_PUBLIC_API_MODE: live
+      EXPO_PUBLIC_V2: '1'
+      UPDATE_CHANNEL_HEADER: production
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/refs.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.APP_REF }}', path: repo, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Notifications file, if the secret is there
+        env:
+          G: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$G" ]; then
+            printf '%s' "$G" > "$RUNNER_TEMP/google-services.json"
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert any(c['client_info']['android_client_info']['package_name']=='com.laboura.app' for c in d['client'])" "$RUNNER_TEMP/google-services.json"
+            echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"; echo "notifications: yes"
+          else echo "notifications: no, the secret is not saved yet"; fi
+      - name: Install the app's packages
+        working-directory: repo/customer
+        run: npm ci --include=dev --no-audit --no-fund
+      - name: Make the Android project
+        working-directory: repo/customer
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: repo/customer/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: What was built
+        run: |
+          APK=repo/customer/android/app/build/outputs/apk/release/app-release.apk; cp "$APK" Laboura.apk
+          ls -l Laboura.apk; sha256sum Laboura.apk
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/aapt" dump badging Laboura.apk | grep -E "^package|application-label:|uses-permission|native-code|debuggable"
+          unzip -p Laboura.apk assets/index.android.bundle | strings | grep -oE "https?://(app\.laboura\.(in|com)|10\.0\.2\.2)" | sort | uniq -c
+      - uses: actions/upload-artifact@v4
+        with: { name: 'laboura-real-${{ env.APP_REF }}', path: Laboura.apk, retention-days: 5, compression-level: 0 }
+
+  # Into a DRAFT release, which only people who can change this repository see. It publishes nothing and makes no tag.
+  draft:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/refs.env >> "$GITHUB_ENV"
+      - run: grep -q '^HAND_OVER=yes$' b/refs.env && echo GO=1 >> "$GITHUB_ENV" || echo "built only"
+      - if: env.GO == '1'
+        uses: actions/download-artifact@v4
+        with: { name: 'laboura-real-${{ env.APP_REF }}', path: out }
+      - if: env.GO == '1'
+        run: |
+          sha256sum out/Laboura.apk
+          gh release create "real-app-${APP_REF:0:7}" out/Laboura.apk --draft --prerelease --target "$GITHUB_SHA" --title "Laboura app for your phone (26 Dec, ${APP_REF:0:7})" --notes "For trying by hand only. Signed with the Android test key. Remove an older Laboura first."
