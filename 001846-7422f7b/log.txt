@@ -1256,3 +1256,26 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap shop-photo-take "Take photo Take photo"
+  tap shop-photo-use "Use this photo Use this photo"
+  -- b5-hiring
+      |Laboura
+      |BUSINESS
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Both said yes
+      |Cook
+      |Next: pick times for the interview and pay for this position.
+      |Sign the business agreement first. Then you can fix interviews.
+     [b5-add|Add a vacancy
+      |Add a vacancy
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
