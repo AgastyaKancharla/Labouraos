@@ -3074,3 +3074,7 @@ OK log in j2-home
   * j8-me-body-content / j8-pay-change "Change the salary Change the salary": went to j2f-edit-body-content
   * j8-me-body-content / j8-detail-name "Full name, Ravi Kumar, Change Full name Ravi Kumar Change": went to j2f-edit-body-content
   * j8-me-body-content / j8-detail-dateOfBirth "Date of birth, 12 Mar 1996, Change Date of birth": went to j2f-edit-body-content
+  * j8-me-body-content / Home "Home Home": went to j2-id-card
+  * j2-joined / j2-latest "Joining date confirmed, 11:50 AM, The joining is confirmed f": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-b089baf5-fa39-4f0a-9dc7-9558e2cc8b30 "Joining date confirmed. The joining is confirmed for Sat 26 ": went to j7-my-jobs-body-content
+  * x1-alerts-live-body-content / x1-item-c34702f8-5f33-4022-b953-37c68a9ab281 "Good news about your interview. You were selected. The Labou": went to j7-my-jobs-body-content
