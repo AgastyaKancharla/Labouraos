@@ -2600,3 +2600,20 @@ Real jobs nearby.
       |Start with my selfie
      [j9-do-later|Do it later
       |Do it later
+  -- j9-verify-live-body
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 1 of 3
+      |Live selfie
+      |Allow the camera
+      |Laboura needs the camera for this step. Photos from the gallery are not accepted.
+      |Why a selfie? The business can recognise you at the interview. It goes on your Laboura ID.
+      |Good light
+      |No cap
+      |No sunglasses
+      |Only you
+     [reg-selfie-camera-allow|Allow camera
+      |Allow camera
+  tap reg-selfie-camera-take "Take my selfie Take my selfie"
+  tap reg-selfie-camera-use "Use this photo Use this photo"
