@@ -3319,3 +3319,6 @@ OK log in b2-home
   * b7-account-body-content / Account "Account Account": NOTHING CHANGED
   * b7-account-body-content / Contact person, Meena Rao, Change "Contact person, Meena Rao, Change Contact person Meena Rao C": went to j2f-edit-body-content
   * b7-account-body-content / b7-account-details "Edit my details, Your business, address and bills Edit my de": went to j2f-edit-body-content
+  * b7-account-body-content / b7-account-alerts "Alerts, 2 new Alerts 2 new": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-a66c9e35-174e-4fe0-8899-aa377ad387b3 "Both of you are interested. Open Laboura to see the next ste": went to b2-home-body
+  * b2-protect / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
