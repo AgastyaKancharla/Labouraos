@@ -489,3 +489,12 @@ OK partner sign-up
   * rp-terms-legal-full / rp-terms-legal-toggle "Hide the full terms Hide the full terms": went to rp-terms
   * rp-terms / rp-terms-tick-terms "I agree to the Laboura referral partner terms I agree to the": changed the page
   * rp-terms / rp-terms-tick-recording "I agree that my calls with Laboura are recorded I agree that": changed the page
+  * rp-terms / rp-terms-tick-id "I consent to Laboura checking my ID (Aadhaar Secure QR or an": changed the page
+  * rp-terms / rp-terms-agree "I agree — continue I agree — continue": went to j9-verify-live-body
+  * j9-verify-live-body / rp-selfie-camera-allow "Allow camera Allow camera": opened com.google.android.permissioncontroller
+  * j9-verify-live-body / rp-selfie-camera-settings "Open phone settings Open phone settings": opened com.android.settings
+  * r5-ready-body-content / r5-payouts "See payouts See payouts": went to r4-payouts-body-content
+  * r4-payouts-body-content / Home "Home Home": went to r2-home-body-content
+  * r2-home-body-content / r2-refer "Refer someone now Refer someone now": went to r3-refer-body-content
+  * r3-refer-body-content / r3-share-whatsapp "Share on WhatsApp Share on WhatsApp": opened com.android.chrome
+  * r3-refer-body-content / r3-copy "Copy link Copy link": changed the page
