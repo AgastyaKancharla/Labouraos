@@ -3278,3 +3278,13 @@ OK log in b2-home
   * b5-hiring-body-content / People "People People": went to b3-people-live-body-content
   * b3-people-live-body-content / People "People People": NOTHING CHANGED
   * b3-people-live-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * b5-hiring-body-content / Hiring "Hiring Hiring": NOTHING CHANGED
+  * b5-hiring-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / Active · 0 "Active · 0 Active · 0": changed the page
+  * b7-account-body-content / Filled · 1 "Filled · 1 Filled · 1": changed the page
+  * b7-account-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
+  * b7-account-body-content / b7-hiring "See all in Hiring, Your vacancies, the people shown and inte": went to b5-hiring-body-content
+  * b5-hiring-body-content / Active · 0 "Active · 0 Active · 0": NOTHING CHANGED
+  * b5-hiring-body-content / Interviews · 0 "Interviews · 0 Interviews · 0": changed the page
+  * b5-hiring-body-content / Done · 2 "Done · 2 Done · 2": changed the page
+  * b5-hiring-body-content / b5-vac-cd9c398a-a82d-4ed1-b413-348905812901 "Cook, Filled, VC-00007 · ₹15,000 to ₹18,000 a month · Start ": went to q6-details
