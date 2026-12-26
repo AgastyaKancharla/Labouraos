@@ -1164,3 +1164,78 @@ Real jobs nearby.
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000051"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |Not verified yet
+      |Add the shop photo
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |No open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |People for your vacancies
+      |People who suit your open vacancies
+     [b2-people|See people
+      |See people
+      |Interviews
+     [b2-hiring|No interviews yet, When an interview is fixed, its day and time show here.
+      |No interviews yet
+      |When an interview is fixed, its day and time show here.
+      |Your staff
+     [b2-staff|People you hired through Laboura, Once someone joins, they show here.
+      |People you hired through Laboura
+      |Once someone joins, they show here.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancies
+      |You have no open vacancy
+      |People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.
+     [b3-add|Add a vacancy
+      |Add a vacancy
+     [b3-hiring|Go to Hiring
+      |Go to Hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  -- b3-people-live-body-content
+      |Laboura
+      |People for your vacancies
+      |You have no open vacancy
+      |People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.
+     [b3-add|Add a vacancy
+      |Add a vacancy
+     [b3-hiring|Go to Hiring
+      |Go to Hiring
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
