@@ -2839,3 +2839,11 @@ OK log in j2-home
 ### every button from j2-home
   * j2-home-body-content / Help "Help": went to x2-help-live-body-content
   * x2-help-live-body-content / x2-call "Call Call": opened com.google.android.dialer
+  * x2-help-live-body-content / x2-email "Email Email": opened com.google.android.gm
+  * x2-help-live-body-content / x2-callback "Ask us to call you back Ask us to call you back": went to com.laboura.app
+  * com.laboura.app / Close "Close": went to x2-help-live-body-content
+  * j2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-5c177cf9-f065-4a44-9cfc-e7b94f8b7840 "ಕೆಲಸ ಸೇರುವುದು ಖಚಿತ. Laboura ಆ ದಿನ ಕರೆ ಮಾಡಿ ಕೇಳುತ್ತದೆ.. ಶನಿ 2": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / j5-my-jobs "My jobs, Your Offer, Interviews and ಫಲಿತಾಂಶಗಳು My jobs Your ": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
