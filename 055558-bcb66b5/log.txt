@@ -2747,3 +2747,78 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  keyboard top 770, box match--salary at [140, 544, 615, 590]
+  type re.compile('^match-.*-salary$') "16000"
+  tap ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d "Sat 26 Dec 2026 Sat 26"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-no-show|ವ್ಯಕ್ತಿ ಬರಲಿಲ್ಲ, ವ್ಯಕ್ತಿ ತಾನು ಬಂದಿದ್ದೆ ಎಂದರೆ, ಮೊದಲು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತದೆ.
+      |If the person says they came, our team checks first.
+      |Monthly pay you agreed
+      |₹
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-salary|16000
+      |When does the person start?
+     [|Sat 26 Dec 2026
+      |Sat
+      |26
+     [|Sun 27 Dec 2026
+      |Sun
+      |27
+     [|Mon 28 Dec 2026
+      |Mon
+      |28
+     [|Tue 29 Dec 2026
+      |Tue
+      |29
+     [|Wed 30 Dec 2026
+      |Wed
+      |30
+     [|Thu 31 Dec 2026
+      |Thu
+      |31
+     [|Fri 1 Jan 2027
+      |Fri
+      |1
+     [|Sat 2 Jan 2027
+      |Sat
+      |2
+     [|Sun 3 Jan 2027
+      |Sun
+      |3
+     [|Mon 4 Jan 2027
+      |Mon
+      |4
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-send$ "Send my answer Send my answer"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Selected
+      |Cook · ₹15,000 to ₹18,000 a month
+      |This position is filled.
+      |0
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
