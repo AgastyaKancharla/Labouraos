@@ -224,6 +224,18 @@ function withoutLiveOffers(seeker: MatchCandidate): MatchCandidate {
   };
 }
 
+/**
+ * About a kilometre. The app's lists measure from a rough place, never the exact pin: both sides can move their own pin and
+ * watch the distance (or the list) change, which with exact places would lead a stranger to a person's home or to the shop.
+ */
+const ROUGH_PLACE_DEGREES = 0.01;
+const roughly = (degrees: number | null) => (degrees === null ? null : Number((Math.round(degrees / ROUGH_PLACE_DEGREES) * ROUGH_PLACE_DEGREES).toFixed(2)));
+
+/** The same person or vacancy with its pin moved to the middle of its square kilometre. For the Laboura app's lists only. */
+export function withRoughPlace<T extends { latitude: number | null; longitude: number | null }>(row: T): T {
+  return { ...row, latitude: roughly(row.latitude), longitude: roughly(row.longitude) };
+}
+
 /** Not turned down, only not looked at yet. A match with a banned business waits in pending_tl_check and is not in this list. */
 export const NOT_CHECKED_YET_STATUSES: readonly string[] = ['lead', 'pending_visit'];
 
@@ -623,7 +635,7 @@ export class MatchingService {
     const pageSize = policy.matchPageSize;
     const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
     if (!loaded) throw new NotFoundException('Job seeker not found');
-    const seeker = options.freeMatching ? withoutLiveOffers(loaded) : loaded;
+    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
     const waiting = await this.appSeekerWaiting(seeker, policy);
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
@@ -642,7 +654,7 @@ export class MatchingService {
           trade: vacancy.tradeSkill,
           roleTitle: text(vacancy.roleTitle),
           businessKind: vacancy.business.businessType,
-          area: vacancy.locality ?? vacancy.business.locality,
+          area: text(vacancy.locality) ?? text(vacancy.business.locality),
           salaryMinPaise: monthlyAmount(vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
           salaryMaxPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
           shift: text(vacancy.shift),
@@ -673,7 +685,7 @@ export class MatchingService {
       include: { business: true },
     })) as VacancyForMatching | null;
     if (!loaded) throw new NotFoundException('Vacancy not found');
-    const vacancy = options.freeMatching ? forFreeMatching(loaded) : loaded;
+    const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(loaded) : loaded);
     const empty = (waiting: AppPeopleWaiting | null): AppPeoplePage => ({ page: options.page, pageSize, total: 0, waiting, people: [] });
     if (isUnconfirmedVacancyStatus(vacancy.status)) return empty('not_confirmed');
     if (isVacancyWaitingForTeamLead(vacancy.status)) return empty('not_approved');
@@ -691,11 +703,14 @@ export class MatchingService {
     });
     if (!listedTrade) return empty(null);
 
+    // A store reviewer's shop never sees a real person, whichever way the lists work.
+    if (loaded.business.storeReview && !options.freeMatching) return empty(null);
+
     const now = this.clock.now();
-    const pool = options.freeMatching
+    const pool = (options.freeMatching
       // The two store review accounts meet only each other.
       ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
-      : (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active');
+      : (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active')).map(withRoughPlace);
     const { matches } = this.evaluate(
       { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
     );
@@ -732,7 +747,7 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
     if (!loaded) return 'not_suitable';
-    const seeker = options.freeMatching ? withoutLiveOffers(loaded) : loaded;
+    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
     const waiting = await this.appSeekerWaiting(seeker, policy);
     const stillSigningUp = seeker.status === 'lead' || APP_PREVIEW_SEEKER_STATUSES.includes(seeker.status);
     if (stillSigningUp && ((!waiting && !options.freeMatching) || waiting === 'consent' || waiting === 'details')) return 'sign_up_not_finished';
@@ -788,7 +803,7 @@ export class MatchingService {
     for (const row of vacancies) {
       if (full.has(row.id)) continue;
       const asStored = row as unknown as VacancyForMatching;
-      const vacancy = options.freeMatching ? forFreeMatching(asStored) : asStored;
+      const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(asStored) : asStored);
       if (!listedTrades.has(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
@@ -1124,7 +1139,9 @@ function withoutBusinessDetails(value: string | null, businessName: string): str
   if (!text) return null;
   const name = businessName.trim().toLowerCase();
   if (name.length > 2 && text.toLowerCase().includes(name)) return null;
-  return /\d{10,}/.test(text.replace(/[\s-]/g, '')) ? null : text;
+  if (/\d{10,}/.test(text.replace(/[\s-]/g, ''))) return null;
+  // A mobile number written with dots, slashes or brackets. (Hours such as 9.30-6.30 are not one.)
+  return /(?<!\d)(?:\+?91|0)?[6-9]\d{9}(?!\d)/.test(text.replace(/[\s\-.,/()_*|]/g, '')) ? null : text;
 }
 
 export function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {

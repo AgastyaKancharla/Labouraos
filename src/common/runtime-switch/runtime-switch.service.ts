@@ -1,8 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { pinSignInOn } from '../customer-auth/customer-signin-mode';
 import { PrismaService } from '../prisma/prisma.service';
 import { RuntimeSwitchClock } from './runtime-switch.clock';
 import {
+  APP_INTERVIEWS_SWITCH,
+  APP_SIGNUP_CODE_SWITCH,
   RUNTIME_SWITCHES,
   SWITCH_BY_KEY,
   envKillName,
@@ -11,6 +14,8 @@ import {
 } from './runtime-switch.keys';
 
 const CACHE_MS = 15_000;
+/** Switches that may be on only while the Laboura app proves a new number with a code. */
+const NEEDS_PROVEN_NUMBER = [APP_INTERVIEWS_SWITCH];
 
 /** A comma list of staff codes as a list, each once. */
 const codesOf = (value: string) => [...new Set(value.split(',').map((c) => c.trim()).filter(Boolean))];
@@ -121,6 +126,7 @@ export class RuntimeSwitchService {
     const bad = invalidValueReason(def, next);
     if (bad) throw new BadRequestException(bad);
     if (key === 'all_chats_to' && next !== 'off') await this.requireCallAgents(next);
+    await this.requireProvenNumbers(key, next);
     const why = typeof reason === 'string' ? reason.trim() : '';
     if (why.length < 3 || why.length > 200) throw new BadRequestException('Say why in 3 to 200 characters');
 
@@ -160,6 +166,23 @@ export class RuntimeSwitchService {
       }),
     ]);
     return row && staff.length > 0 ? { staffIds: staff.map((s) => s.id), since: row.updatedAt, setBy: row.updatedByStaffId } : null;
+  }
+
+  /**
+   * Paid interviews in the Laboura app only while the app checks a number with a code (26 Dec 2026): with a PIN alone
+   * anyone can sign up on somebody else's number, match and be sent to a real shop. Codes at every sign-in (`otp` mode) are
+   * that check already.
+   */
+  private async requireProvenNumbers(key: string, next: string) {
+    if (!pinSignInOn()) return;
+    if (NEEDS_PROVEN_NUMBER.includes(key) && next === 'on' && !(await this.isOn(APP_SIGNUP_CODE_SWITCH))) {
+      throw new ConflictException('First turn on "WhatsApp code when signing up in the Laboura app". Without it anyone can sign up with somebody else\'s number.');
+    }
+    if (key === APP_SIGNUP_CODE_SWITCH && next === 'off') {
+      for (const other of NEEDS_PROVEN_NUMBER) {
+        if (await this.isOn(other)) throw new ConflictException(`First turn off "${SWITCH_BY_KEY.get(other)!.label}". It needs numbers checked with a code.`);
+      }
+    }
   }
 
   private async requireCallAgents(value: string) {

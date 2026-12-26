@@ -245,4 +245,34 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     for (let i = 0; i < 2; i += 1) await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(200);
     expect((await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
   });
+
+  it('someone signed in on a number nobody checked is asked for the code once the switch is on', async () => {
+    codesOn = false;
+    const phone = newPhone();
+    const first = (await setPin(phone, '4826').expect(200)).body as { refreshToken: string };
+    const renewed = (await json(http().post(`${API}/auth/refresh`)).send({ refreshToken: first.refreshToken }).expect(200)).body as { refreshToken: string };
+    codesOn = true;
+    expect((await json(http().post(`${API}/auth/refresh`)).send({ refreshToken: renewed.refreshToken }).expect(401)).body.code).toBe('CUSTOMER_REFRESH_INVALID');
+    // A number that was checked stays signed in.
+    const other = newPhone();
+    const good = (await setPin(other, '4826', await proven(other)).expect(200)).body as { refreshToken: string };
+    await json(http().post(`${API}/auth/refresh`)).send({ refreshToken: good.refreshToken }).expect(200);
+  });
+
+  it('back to a code at every sign-in: the first code throws out whoever took the number with a PIN', async () => {
+    codesOn = false;
+    const phone = newPhone();
+    const stranger = (await setPin(phone, '4826').expect(200)).body as { accessToken: string; refreshToken: string };
+    process.env.CUSTOMER_SIGNIN_MODE = 'otp';
+    try {
+      const owner = `${installation}-owner`;
+      const { requestId } = (await json(http().post(`${API}/auth/otp/send`), owner).send({ phone }).expect(200)).body as { requestId: string };
+      await json(http().post(`${API}/auth/otp/verify`), owner).send({ phone, requestId, code: otp.getCode(requestId)!, device: { installationId: owner, platform: 'android' } }).expect(200);
+      await auth(http().get(`${API}/me`), stranger.accessToken).expect(401);
+      await json(http().post(`${API}/auth/refresh`)).send({ refreshToken: stranger.refreshToken }).expect(401);
+      expect((await account(phone)).pinHash).toBeNull();
+    } finally {
+      process.env.CUSTOMER_SIGNIN_MODE = 'pin';
+    }
+  });
 });

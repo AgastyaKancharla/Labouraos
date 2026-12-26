@@ -335,29 +335,46 @@ export class CustomerPinService {
     return err(CUSTOMER_ERROR_CODES.PIN_LOCKED, 'Too many wrong PINs. Try again later, or call Laboura.', HttpStatus.TOO_MANY_REQUESTS, { lockedUntil: until });
   }
 
+  /**
+   * A try is counted BEFORE the PIN is compared, in one statement in the database. Counting it afterwards let many guesses
+   * sent at the same moment all read "no wrong tries yet" and all be compared (found 26 Dec 2026).
+   */
   private async checkPin(account: PinAccount, pin: string, caller: OtpCaller, now: Date): Promise<void> {
     if (account.pinLockedUntil && account.pinLockedUntil.getTime() > now.getTime()) throw this.lockedError(account.pinLockedUntil);
-    const ok = await bcrypt.compare(pin, account.pinHash!);
-    if (ok) {
-      if (account.pinFailedAttempts !== 0 || account.pinLockedUntil) {
-        await this.prisma.customerAccount.update({ where: { id: account.id }, data: { pinFailedAttempts: 0, pinLockedUntil: null } });
-      }
+    const [claimed] = await this.prisma.customerAccount.updateManyAndReturn({
+      where: {
+        id: account.id, pinHash: account.pinHash, pinFailedAttempts: { lt: PIN_MAX_WRONG },
+        OR: [{ pinLockedUntil: null }, { pinLockedUntil: { lte: now } }],
+      },
+      data: { pinFailedAttempts: { increment: 1 } },
+      select: { pinFailedAttempts: true },
+    });
+    // The tries are used up by guesses still being compared (or cut off half-way), or a lock or a new PIN came in between.
+    if (!claimed) throw this.lockedError(await this.lockPin(account.id, now));
+    if (await bcrypt.compare(pin, account.pinHash!)) {
+      await this.prisma.customerAccount.updateMany({ where: { id: account.id, pinHash: account.pinHash }, data: { pinFailedAttempts: 0, pinLockedUntil: null } });
       return;
     }
     await this.limiter.recordWrongCode(caller, now, true);
-    const failed = account.pinFailedAttempts + 1;
-    if (failed >= PIN_MAX_WRONG) {
-      const minutes = PIN_LOCK_MINUTES[Math.min(account.pinLockCount, PIN_LOCK_MINUTES.length - 1)];
-      const until = new Date(now.getTime() + minutes * MINUTE_MS);
-      await this.prisma.customerAccount.update({
-        where: { id: account.id },
-        data: { pinFailedAttempts: 0, pinLockedUntil: until, pinLockCount: { increment: 1 } },
-      });
-      await this.audit.log({ actorId: `customer:${account.id}`, action: 'customer.pin_locked', entityType: 'customer_account', entityCode: account.id, after: { minutes } });
-      throw this.lockedError(until);
+    if (claimed.pinFailedAttempts >= PIN_MAX_WRONG) throw this.lockedError(await this.lockPin(account.id, now));
+    throw err(CUSTOMER_ERROR_CODES.PIN_INVALID, 'Wrong PIN', HttpStatus.BAD_REQUEST, { attemptsLeft: PIN_MAX_WRONG - claimed.pinFailedAttempts });
+  }
+
+  /** Locks an account whose tries are used up, once however many guesses arrive together. Returns when the lock ends. */
+  private async lockPin(accountId: string, now: Date): Promise<Date> {
+    const row = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { pinLockCount: true, pinLockedUntil: true } });
+    const minutes = PIN_LOCK_MINUTES[Math.min(row.pinLockCount, PIN_LOCK_MINUTES.length - 1)];
+    const until = new Date(now.getTime() + minutes * MINUTE_MS);
+    const locked = await this.prisma.customerAccount.updateMany({
+      where: { id: accountId, pinFailedAttempts: { gte: PIN_MAX_WRONG }, pinLockCount: row.pinLockCount },
+      data: { pinFailedAttempts: 0, pinLockedUntil: until, pinLockCount: { increment: 1 } },
+    });
+    if (locked.count === 1) {
+      await this.audit.log({ actorId: `customer:${accountId}`, action: 'customer.pin_locked', entityType: 'customer_account', entityCode: accountId, after: { minutes } });
+      return until;
     }
-    await this.prisma.customerAccount.update({ where: { id: account.id }, data: { pinFailedAttempts: failed } });
-    throw err(CUSTOMER_ERROR_CODES.PIN_INVALID, 'Wrong PIN', HttpStatus.BAD_REQUEST, { attemptsLeft: PIN_MAX_WRONG - failed });
+    const after = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { pinLockedUntil: true } });
+    return after.pinLockedUntil && after.pinLockedUntil.getTime() > now.getTime() ? after.pinLockedUntil : new Date(now.getTime() + MINUTE_MS);
   }
 
   /**
