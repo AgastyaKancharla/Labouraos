@@ -3673,3 +3673,42 @@ Real jobs nearby.
      [|More: Cook
      [b1-next|Continue
       |Continue
+  type b1-staff-min-0 "15000"
+  type b1-staff-max-0 "18000"
+  tap Any shift "Any shift Any shift"
+  tap Now "Now"
+  tap 1 year "1 year 1 year"
+  -- b1-staff-0
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 of 5
+      |Who do you need?
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+      |When should they start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |Experience needed
+     [|New is fine
+      |New is fine
+     [|1 year
+      |1 year
+     [|2 years
+      |2 years
+     [|3 years
+      |3 years
+     [|5 years or more
+      |5 years or more
+     [b1-next|Continue
+      |Continue
