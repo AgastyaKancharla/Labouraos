@@ -2426,3 +2426,110 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000061"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Add photo
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |What's happening
+      |in 24 hours
+      |An interview is waiting for you
+      |Cook · Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+     [j2-match-go|See the next step
+      |See the next step
+      |Latest
+      |All
+     [j2-latest|An interview is waiting for you, 12:33 PM, Pick a time in Laboura within 24 hours, or the business can choose 
+      |An interview is waiting for you
+      |12:33 PM
+      |Pick a time in Laboura within 24 hours, or the business can choose someone else.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  -- match-657b0ed8-51e4-41b5-bc95-8bcde9bb4165
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 1
+      |New · 1
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |Reply in 24 hours
+      |An interview is waiting
+      |A business in Jayanagar wants to meet you
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 to ₹18,000 a month
+      |Your time ends in 24 hours. After that the business can choose someone else.
+      |Pick the time you can go
+     [match-657b0ed8-51e4-41b5-bc95-8bcde9bb4165-time-2026-12-27T08:00:00.000Z|Sun 27 Dec, 1:30 PM
+      |Sun 27 Dec, 1:30 PM
+     [match-657b0ed8-51e4-41b5-bc95-8bcde9bb4165-no|I cannot take this interview
+      |I cannot take this interview
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  office late {'phone': '9000000061'} -> {'late': 1}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
