@@ -755,3 +755,8 @@ Real jobs nearby.
   * j2-home-body-content / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
   * j5-requests-body-content / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * j5-requests-body-content / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / j2-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Home "Home Home": went to j2-home-body-content
+  * j2-home-body-content / j2-help "Talk to Laboura, 08048318000 · ID JS-00011 Talk to Laboura 0": went to x2-help-live-body-content
+  * j7-my-jobs-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body-content
+  * j3-jobs-live-body-content / j3-soon-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
