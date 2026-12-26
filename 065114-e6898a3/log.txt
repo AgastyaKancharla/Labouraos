@@ -3332,3 +3332,50 @@ Real jobs nearby.
      [q3-call-laboura|Call Laboura
       |Call Laboura
   tap q3-send "Tell Laboura Tell Laboura"
+  -- q3-live-body-content
+     [|Back
+      |Laboura
+      |Interview day
+      |Sun 27 Dec, 1:30 PM
+     [q3-call-112|Call 112 (police)
+      |Call 112 (police)
+      |In danger right now? Call 112 first. For anything else tell us here, and our team calls you back.
+      |We have your message
+      q3-sent|Our team has your message and will call you back. If it is urgent, call Laboura now.
+     [q3-call-laboura|Call Laboura
+      |Call Laboura
+      |Never pay the other side for an interview or a job. Pay only Laboura, in this app.
+OK a problem on the day
+
+### asking for another time
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000081"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
