@@ -1565,3 +1565,95 @@ Real jobs nearby.
   * b8-setup-body-content / b8-vac-68b90695-36ea-4c98-8629-fa5a12f67f7b "Cook, VC-00007 · 0 of 1 filled · Start Sat 26 Dec 2026, 1, p": went to q6-details
   * q6-details / Experience, 1 year, Change "Experience, 1 year, Change Experience 1 year Change": went to q6-vacancy-body-content
   * b2-home-body-content / b2-help "Talk to Laboura, 08048318000 · ID BZ-00004 Talk to Laboura 0": went to x2-help-live-body-content
+  pressed 76; seen and not pressed: 373
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - j1-register-body Back
+    - j1-register-body j1-dob-day
+    - j1-register-body j1-dob-year
+    - j1-register-body Month: March
+    - j1-register-body j1-work-search
+    - j1-register-body j1-trade-Head chef
+    - j1-register-body j1-trade-Home cook
+    - j1-register-body j1-pictures
+    - j1-register-body Fewer years as Cook
+    - j1-register-body I am new, or less than 1 year
+    - j1-register-body j1-locate
+    - j1-register-body j1-area-search
+    - j1-register-body j1-area-Vijayanagar
+    - j1-register-body 3 km
+    - j1-register-body 5 km
+    - j1-register-body 8 km
+    - j1-register-body 15 km
+    - j1-register-body 20 km
+    - j1-register-body j1-name
+    - j1-register-body Female
+    - j1-register-body Other
+    - j1-register-body English
+    - j1-register-body Tamil
+    - j1-register-body Telugu
+    - j1-register-body Urdu
+    - j1-register-body Malayalam
+    - j1-register-body Marathi
+    - j1-register-body Bengali
+    - j1-register-body Odia
+    - j1-register-body-content Back
+    - j1-register-body-content j1-dob-day
+    - j1-register-body-content Month: Choose
+    - j1-register-body-content j1-dob-year
+    - j1-register-body-content January
+    - j1-register-body-content February
+    - j1-register-body-content April
+    - j1-register-body-content May
+    - j1-register-body-content June
+    - j1-register-body-content July
+    - j1-register-body-content August
+    - j1-register-body-content September
+    - j1-register-body-content October
+    - j1-register-body-content November
+    - j1-register-body-content December
+    - j1-register-body-content j1-work-search
+    - j1-register-body-content j1-trade-Cook
+    - j1-register-body-content j1-trade-Kitchen helper
+    - j1-register-body-content j1-trade-Waiter
+    - j1-register-body-content j1-trade-Housekeeping
+    - j1-register-body-content j1-trade-Driver
+    - j1-register-body-content j1-trade-Security guard
+    - j1-register-body-content j1-trade-Delivery rider
+    - j1-register-body-content j1-trade-House maid
+    - j1-register-body-content j1-all-work
+    - j1-register-body-content Cook
+    - j1-register-body-content j1-locate
+    - j1-register-body-content j1-area-search
+    - j1-register-body-content j1-area-Banashankari
+    - j1-register-body-content j1-area-Banaswadi
+    - j1-register-body-content j1-area-Basavanagudi
+    - j1-register-body-content j1-area-Bellandur
+    - j1-register-body-content j1-area-Bommanahalli
+OK every button, business
+FEE WORDS: 0
+fees {"count":1}
+OFFICE READY
+12-26 05:33:39.151 11753 11753 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 05:33:39.154 11753 11753 I AndroidRuntime: Using default boot image
+12-26 05:33:39.154 11753 11753 I AndroidRuntime: Leaving lock profiling enabled
+12-26 05:33:39.230 11753 11753 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-26 05:33:39.298 11753 11753 I AndroidRuntime: VM exiting with result code 0.
+12-26 05:33:39.306  9954  9985 I ReactNativeJS: Running "main"
+exit 0
