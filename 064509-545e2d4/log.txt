@@ -506,3 +506,9 @@ OK partner sign-up
   * r4-payouts-body-content / Me "Me Me": went to r6-me-body-content
   * r6-me-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
   * r4-payouts-body-content / r4-refer "Refer someone Refer someone": went to r3-refer-body-content
+  * r3-refer-body-content / Payouts "Payouts Payouts": went to r4-payouts-body-content
+  * r2-home-body-content / Me "Me Me": went to r6-me-body-content
+  * r6-me-body-content / Me "Me Me": NOTHING CHANGED
+  * r6-me-body-content / r6-check-terms "Partner terms, Done Partner terms Done": went to r5-ready-body-content
+  * r6-me-body-content / r6-check-selfie "2, Your photo, A photo of you, taken live, To do 2 Your phot": went to r5-ready-body-content
+  * r6-me-body-content / r6-check-idCheck "3, ID check, So Laboura pays the right person, To do 3 ID ch": went to r5-ready-body-content
