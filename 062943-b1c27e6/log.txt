@@ -420,3 +420,101 @@ Real jobs nearby.
   * b8-setup-body-content / b8-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5 "Cook, VC-00007 · 0 of 1 filled · Start Sat 26 Dec 2026, 1, p": went to q6-details
   * q6-vacancy-body-content / Start, Sat 26 Dec 2026, Change "Start, Sat 26 Dec 2026, Change Sat 26 Dec 2026 Change": changed the page
   * b2-home-body-content / b2-help "Talk to Laboura, 08048318000 · ID BZ-00004 Talk to Laboura 0": went to x2-help-live-body-content
+  pressed 87; seen and not pressed: 225
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-biz
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - x2-help-live-body-content Back
+    - x2-help-live-body-content x2-faq-4
+    - com.android.systemui Registration
+    - com.android.systemui Interview
+    - com.android.systemui Payment
+    - com.android.systemui Refund
+    - com.android.systemui Change my details
+    - com.android.systemui Something else
+    - com.android.systemui As soon as possible
+    - com.android.systemui At a time I choose
+    - com.android.systemui x2-request-callback
+    - x1-alerts-live-body-content Back
+    - j2f-edit-body-content Back
+    - j2f-edit-body-content j2f-name
+    - j2f-edit-body-content j2f-dob-day
+    - j2f-edit-body-content j2f-dob-year
+    - j2f-edit-body-content April
+    - j2f-edit-body-content May
+    - j2f-edit-body-content June
+    - j2f-edit-body-content July
+    - j2f-edit-body-content August
+    - j2f-edit-body-content September
+    - j2f-edit-body-content October
+    - j2f-edit-body-content November
+    - j2f-edit-body-content December
+    - j2f-edit-body-content j2f-area-pincode
+    - j2f-edit-body-content j2f-trade-search
+    - j2f-edit-body-content Day
+    - j2f-edit-body-content Night
+    - j2f-edit-body-content Changes
+    - j2f-edit-body-content Any shift
+    - j2f-edit-body-content Full time
+    - j2f-edit-body-content Part time
+    - j2f-edit-body-content Stay at the workplace
+    - j2f-edit-body-content Each month
+    - j2f-edit-body-content Each day
+    - j2f-edit-body-content Lower: Lowest salary you will take
+    - j2f-edit-body-content j2f-minSalary
+    - j2f-edit-body-content Raise: Lowest salary you will take
+    - j2f-edit-body-content Lower: Salary you hope for
+    - j2f-edit-body-content j2f-maxSalary
+    - j2f-edit-body-content Raise: Salary you hope for
+    - j2f-edit-body-content j2f-legalName
+    - j2f-edit-body-content j2f-ownerName
+    - j2f-edit-body-content j2f-contactPersonName
+    - j2f-edit-body-content Restaurant
+    - j2f-edit-body-content Hotel / lodge
+    - j2f-edit-body-content Dhaba
+    - j2f-edit-body-content Bakery
+    - j2f-edit-body-content Sweet shop
+    - j2f-edit-body-content Tea / coffee stall
+    - j2f-edit-body-content Juice / ice-cream shop
+    - j2f-edit-body-content Fast food / street food
+    - j2f-edit-body-content Catering
+    - j2f-edit-body-content Cloud kitchen
+    - j2f-edit-body-content Canteen / mess
+    - j2f-edit-body-content Bar / pub
+    - j2f-edit-body-content Food court
+    - j2f-edit-body-content Supermarket
+    - j2f-edit-body-content Grocery / kirana
+    - j2f-edit-body-content Clothing / textiles
+OK every button, business
+FEE WORDS: 0
+fees {"count":1}
+OFFICE READY
+12-26 06:43:17.435  2014  2014 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 06:43:17.440  2014  2014 I AndroidRuntime: Using default boot image
+12-26 06:43:17.440  2014  2014 I AndroidRuntime: Leaving lock profiling enabled
+12-26 06:43:17.498  2014  2014 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-26 06:43:17.552  2014  2014 I AndroidRuntime: VM exiting with result code 0.
+12-26 06:43:17.587 31762 31794 I ReactNativeJS: Running "main"
+12-26 06:43:26.803  2103  2103 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 06:43:26.807  2103  2103 I AndroidRuntime: Using default boot image
+12-26 06:43:26.807  2103  2103 I AndroidRuntime: Leaving lock profiling enabled
+12-26 06:43:26.874  2103  2103 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-26 06:43:26.956 31762 31794 I ReactNativeJS: Running "main"
+12-26 06:43:26.972  2103  2103 I AndroidRuntime: VM exiting with result code 0.
+exit 0
