@@ -105,6 +105,7 @@ export default function LiveJ3Jobs() {
       header={
         <Header
           title="Jobs"
+          inline
           sub={off ? undefined : 'Jobs that suit your work, pay and area'}
           right={
             shown ? (

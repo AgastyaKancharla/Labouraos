@@ -1136,7 +1136,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
 
   // 4 Dec 2026: his Aadhaar is genuine but its name is written differently ("partly verified", in his words, never the
   // Aadhaar name); another ID stays open for him.
-  const partly = !qrResult && !otherResult && status.idCheck.partlyVerified === true;
+  const partly = (!qrResult || qrResult.result === 'name_mismatch') && !otherResult && status.idCheck.partlyVerified === true;
   const pending = !qrResult && !partly && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
 
   // One capture token each time the card camera opens, and a new one after a failed try (it works once, for 2 minutes).
@@ -1155,7 +1155,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
   const [seenQr, setSeenQr] = useState(qrResult);
   if (qrResult !== seenQr) {
     setSeenQr(qrResult);
-    if (qrResult) setMode(qrResult.offerOtherId ? 'other' : 'choose');
+    if (qrResult) setMode(qrResult.offerOtherId && !partly ? 'other' : 'choose');
   }
   // The card photo was sent: back to the first page, which says that the team has it.
   const [seenPending, setSeenPending] = useState(pending);
@@ -1205,7 +1205,10 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
           void run(async () => {
             setOtherResult(null);
             // The green result stays on screen until he taps Continue.
-            setQrResult(await api.registrationAadhaarQr(token, requestId, text));
+            const read = await api.registrationAadhaarQr(token, requestId, text);
+            // Genuine, but the name differs: the server says whether our team has it now, so the person sees that and not a form.
+            if (read.result === 'name_mismatch') await refresh();
+            setQrResult(read);
           });
         }}
       />
@@ -1255,7 +1258,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
     );
   }
 
-  const qrProblem = qrResult ? QR_PROBLEM[qrResult.result] : null;
+  const qrProblem = qrResult && !partly ? QR_PROBLEM[qrResult.result] : null;
   const last = status.idCheck.lastResult;
   const otherFailed: MessageKey | null = qrResult || pending ? null : last === 'name_mismatch' ? 'id.nameMismatch' : last === 'photo_expired' ? 'id.photoExpired' : last === 'failed' ? 'id.failed' : null;
   const top = (
@@ -1285,6 +1288,29 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
       ) : null}
     </>
   );
+
+  // Our team has it: the person sees that clearly, with the way home (owner, 26 Dec 2026).
+  if (mode === 'choose' && ((pending && !busy) || (partly && status.idCheck.anotherIdRequested !== true))) {
+    return (
+      <StepPage
+        title={title}
+        kicker="Being checked"
+        progress={100}
+        page="waiting"
+        testID="reg-id"
+        footer={
+          <>
+            {failure}
+            <Btn label="Back to home" onPress={onFinished} testID="id-home" />
+            {partly ? <Btn label="Use another ID" variant="line" onPress={() => setMode('other')} testID="id-other" /> : <Btn label="Scan my Aadhaar" variant="line" onPress={() => setMode('scan')} testID="id-scan" />}
+          </>
+        }
+      >
+        <ResultHead tone="info" d={ic.clock} title={partly ? t('idPartly.title') : t('id.pendingTitle')} body={partly ? t('idPartly.body') : t('id.pendingBody')} testID={partly ? 'reg-id-partly' : 'id-pending'} />
+        {partly ? null : <Note tone="info">{t('id.pendingOrQr')}</Note>}
+      </StepPage>
+    );
+  }
 
   if (mode === 'other') {
     const wrong = number.length > 0 && !numberOk && cleanNumber.length >= (chosen.id === 'driving_licence' ? 8 : 10);
@@ -1344,20 +1370,12 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
         <>
           {failure}
           <Btn label={busy ? 'Checking…' : 'Scan my Aadhaar'} disabled={busy} onPress={() => setMode('scan')} testID="id-scan" />
-          {pending ? <Btn label="Back to home" variant="line" onPress={onFinished} testID="id-home" /> : null}
         </>
       }
     >
       {top}
       {busy ? <Txt v="note">{t('qr.checking')}</Txt> : null}
-      {pending ? (
-        <>
-          <ResultHead tone="info" d={ic.clock} title={t('id.pendingTitle')} body={t('id.pendingBody')} testID="id-pending" />
-          <Note tone="info">{t('id.pendingOrQr')}</Note>
-        </>
-      ) : (
-        <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
-      )}
+      <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
       <List>
         <Li
           left={

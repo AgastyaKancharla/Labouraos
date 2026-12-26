@@ -128,6 +128,32 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(steps.registrationSelfie).not.toHaveBeenCalled();
   });
 
+  it('a genuine Aadhaar with a different name: the page says that the team is checking it, with the way home', async () => {
+    const steps = spied();
+    await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+    await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+    const status = steps.registrationStatus.getMockImplementation()!;
+    steps.registrationAadhaarQr.mockImplementation(async () => {
+      steps.registrationStatus.mockImplementation(async (...args) => {
+        const now = await status(...args);
+        return now.otpRequired ? now : { ...now, idCheck: { waitingForTeamLead: true, lastResult: 'name_mismatch' as const, partlyVerified: true } };
+      });
+      return { verificationId: 'v-9', method: 'aadhaar_qr', status: 'failed', result: 'name_mismatch', verifiedByUidai: true, nameMatches: false, isAdult: true, phoneLinked: 'unknown', maskedReference: null, person: null, failureReason: null, offerOtherId: true } as never;
+    });
+    await draw('job_seeker', steps);
+    await fireEvent.press(await screen.findByTestId('reg-resume-continue'));
+    await fireEvent.press(await screen.findByTestId('id-scan'));
+    await screen.findByTestId('qr-scanner');
+    await act(async () => {
+      (globalThis as unknown as { __scanQr: (value: string) => void }).__scanQr('<qr text>');
+    });
+    expect(await screen.findByTestId('reg-id-partly')).toHaveTextContent(/Your Aadhaar is genuine.*Our team is checking your name/);
+    expect(screen.queryByTestId('id-qr-problem')).toBeNull();
+    expect(screen.queryByTestId('id-number')).toBeNull();
+    await fireEvent.press(screen.getByTestId('id-home'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
+  });
+
   it('another ID: the kind, the number and a photo of the card go to the team, and the page says so', async () => {
     const steps = spied();
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);

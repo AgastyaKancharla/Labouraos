@@ -196,8 +196,9 @@ export default function LiveB2Home() {
       tabs={<Tabs kind="biz" active="home" plain />}
       header={
         <Header
-          sub={owner ? 'Tap the card to change your details' : undefined}
-          left={
+          title="Home"
+          inline
+          right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
               <IconBtn d={ic.bell} label="Alerts" dot={unread > 0} onPress={() => nav.go('X1Alerts')} />

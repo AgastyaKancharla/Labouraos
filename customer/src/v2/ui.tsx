@@ -321,6 +321,8 @@ interface HeaderProps {
   backTo?: V2Route;
   backParams?: V2Params;
   onBack?: () => void;
+  /** The page name stays on the logo's line although there are buttons on the right too: for a short name. */
+  inline?: boolean;
   /** Buttons on the top row, left of the logo (`.ib` buttons, a "Need help?" link). */
   right?: ReactNode;
   /** Buttons on the top row, next to the back button. */
@@ -333,7 +335,7 @@ interface HeaderProps {
 }
 
 /** `.hd` + `.sw`: the blue header with the Laboura mark, and the stripe under it. */
-export function Header({ title, sub, kicker, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
+export function Header({ title, sub, kicker, inline = false, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
   const nav = useNav();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
   if (useContext(Tight)) {
@@ -351,7 +353,7 @@ export function Header({ title, sub, kicker, back, backTo, backParams, onBack, r
     );
   }
   // The page name stands on the logo's own line, as in the design: no empty blue above it (owner, 26 Dec 2026).
-  const beside = title !== undefined && !kicker && !left && !right;
+  const beside = title !== undefined && !kicker && !left && (!right || inline);
   const name = title ? (
     <Text accessibilityRole="header" style={[styles.h1, tall(28), beside ? styles.h1Beside : { marginTop: 8 }]}>
       {t2(title)}

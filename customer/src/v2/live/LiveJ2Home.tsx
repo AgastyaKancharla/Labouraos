@@ -9,7 +9,7 @@ import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, C, Header, IconBtn, Li, List, Note, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { Btn, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { DeletionCard, TermsChangedCard } from './accountParts';
 import { payLine } from './bizParts';
 import {
@@ -241,8 +241,9 @@ export default function LiveJ2Home() {
       tabs={<Tabs kind="js" active="home" plain />}
       header={
         <Header
-          title={data ? undefined : 'Home'}
-          left={
+          title={data ? t2('Hello, {name}', { name: data.firstName }) : 'Home'}
+          inline
+          right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
               <IconBtn d={ic.bell} label="Alerts" dot={(latest?.unread ?? 0) > 0} onPress={() => nav.go('X1Alerts')} />
@@ -251,10 +252,6 @@ export default function LiveJ2Home() {
         >
           {data ? (
             <>
-              <Row wrap gap={6} style={{ marginTop: 8 }}>
-                <Txt v="small" w={700} color={C.white}>{t2('Hello, {name}', { name: data.firstName })}</Txt>
-                <Txt v="tiny" color={C.onHeader}>Tap your card to change your details</Txt>
-              </Row>
               <SeekerIdCard
                 name={facts.name ?? (data.firstName || (me.profile?.displayName ?? ''))}
                 code={code}
