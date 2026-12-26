@@ -2622,3 +2622,20 @@ JS-00011 · +91 ••••••0011
      [receipt-official|Open the receipt from Laboura’s server ›
       |Open the receipt from Laboura’s server ›
   tap receipt-official "Open the receipt from Laboura’s server › Open the "
+  SERVER RECEIPT ['6:18 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:18 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:18 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:18 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:18 Android System notification:', '6:18 Android System notification:', '6:18 Android System notification:', '6:18', 'Android System notification:', 'Android System notification:', 'Android System notification:', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to']
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
