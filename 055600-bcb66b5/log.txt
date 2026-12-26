@@ -15,3 +15,14 @@ Performing Streamed Install
 adb: failed to install app-1d11c56a36fc05afb92f9311604ea61d4e9be5d4.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.laboura.app signatures do not match newer version; ignoring!]
 
 Success
+Performing Streamed Install
+Success
+
+######## part u
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### the first page: call, film, privacy, language
