@@ -3441,3 +3441,107 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. 
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Add photo
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00012
+      |Kannada, Hindi
+      |Change ›
+      |Next step
+      |Find a job and tap Interested
+      |2 jobs suit you. Looking and Interested are free.
+     [j2-next-go|See the jobs that suit you
+      |See the jobs that suit you
+      |Latest
+      |All
+      |No alerts yet
+      |News about your jobs and interviews will show here.
+      |See all 2
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Jobs "Jobs Jobs"
+  -- j3-jobs-live-body-content
+      |2 jobs suit you
+      |Laboura
+      |Jobs
+      |Jobs that suit your work, pay and area
+     [j3-salary|Salary you want, ₹14,000 to ₹17,000 a month, Change
+      |Salary you want
+      |₹14,000 to ₹17,000 a month
+      |Change
+      |Sort by
+     [|Nearest
+      |Nearest
+     [|Highest pay
+      |Highest pay
+     [j3-job-ddecaac0-27f5-4188-892a-09a80c8b0d55|Cook, Restaurant · Jayanagar, Less than 1 km away, Salary every month, ₹15,000–18,000, Any shift, See this job
+      |Cook
+      |Restaurant · Jayanagar
+      |Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Any shift
+      |See this job
+     [j3-job-729180c0-620d-45a8-b9f3-461e698938a6|Cook, Restaurant · Jayanagar, Less than 1 km away, Salary every month, ₹15,000–18,000, Any shift, See this job
+      |Cook
+      |Restaurant · Jayanagar
+      |Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Any shift
+      |See this job
+      |You see the name and the place of the business when the interview is fixed.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^j3-job- "Cook, Restaurant · Jayanagar, Less than 1 km away,"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Pays what you want
+      |Distance
+      |0 km
+      |From the place you gave us
+      |Shift
+      |Any shift
+      |Business
+      |Restaurant
+      |Area
+      |Jayanagar
+      |Why it suits you
+      |This is your work: Cook
+      |It can pay the ₹14,000 a month you want
+      |It is within the 10 km you can go
+      j4-name-later|The name of the business is not shown yet. You see it when the interview is fixed.
+     [j4-interested|I'm interested
+      |I'm interested
+  tap j4-interested "I'm interested I'm interested"
