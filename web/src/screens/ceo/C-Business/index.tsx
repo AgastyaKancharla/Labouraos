@@ -27,6 +27,7 @@ import { FirstHireCard } from '../../shared/FirstHireCard';
 import { AGREEMENT_NOT_SIGNED, agreementRows, verificationRows } from '../../shared/RegistrationStatus';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard, SuspendButtons, SuspensionBanner } from '../_kit/legal';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 
 /** CEO business page — design C-Business.dc.html. */
 interface Detail {
@@ -249,6 +250,7 @@ export default function BusinessDetail() {
               run={() => api.post('/calls', { subjectType: 'business', subjectId: d.id, purpose: 'general' })}
               success="Calling through the calling system"
             />
+            <DeleteProfileButton kind="business" id={d.id} code={d.code} />
           </div>
           }
         />

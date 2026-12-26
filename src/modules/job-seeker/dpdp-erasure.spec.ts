@@ -176,7 +176,8 @@ describe('Phase 8 Task 3: Manual DPDP Erasure Endpoints', () => {
         businessId: bz.id,
         tradeSkill: 'Electrician',
         salaryMinPaise: 2200000,
-        status: 'open',
+        // 26 Dec 2026: a profile with an open vacancy or a live placement cannot be deleted (erase-blockers.ts), so this one is filled and completed.
+        status: 'filled',
         city: 'Bengaluru',
       },
     });
@@ -191,7 +192,7 @@ describe('Phase 8 Task 3: Manual DPDP Erasure Endpoints', () => {
         agreedSalary: 2200000,
         placementFee: 1100000,
         gstAmount: 198000,
-        status: 'confirmed',
+        status: 'completed',
         joinedDate: new Date(),
         city: 'Bengaluru',
       },
