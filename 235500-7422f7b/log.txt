@@ -2485,3 +2485,42 @@ Real jobs nearby.
   tap Me "Me Me"
   tap j8-payments "My payments, What you paid, and your receipts My p"
   tap ^q1-paid- "Interview fee, 26 Dec 2026 · UPI · ref. ending 083"
+  -- receipt
+     [header-back|Back
+      |Receipt
+      |Received from
+      |Ravi Kumar
+JS-00011 · +91 ••••••0011
+      |For
+      |Interview fee, for up to 3 interviews
+      |Paid by
+      |UPI
+      |Reference
+      |••••••••0830
+      |GST
+      |Included in the fee
+      |hello@laboura.com
+      |Computer-generated receipt; no signature needed.
+     [receipt-download|Download PDF
+      |Download PDF
+     [receipt-share|Share
+      |Share
+     [receipt-official|Open the receipt from Laboura’s server ›
+      |Open the receipt from Laboura’s server ›
+  tap receipt-official "Open the receipt from Laboura’s server › Open the "
+  SERVER RECEIPT ['12:17 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:17 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:17 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:17 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:17 Android System notification:', '12:17 Android System notification:', '12:17 Android System notification:', '12:17', 'Android System notification:', 'Android System notification:', 'Android System notification:', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to']
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
