@@ -813,3 +813,48 @@ Real jobs nearby.
      [b8-confirm-go|Confirm with my PIN
       |Confirm with my PIN
   tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  keyboard top 770, box b8-confirm-pin at [71, 544, 649, 590]
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |BUSINESS
+      |Set up and vacancies
+      |Business ID BZ-00004
+      |Your Cook vacancy is confirmed
+      b8-confirmed-code|Vacancy VC-00007
+      |It is open. People who suit it show under People.
+     [b8-see-people|See people
+      |See people
+      |Before your first interview
+     [b8-shop|Show us your shop, One photo at your shop
+      |Show us your shop
+     [b8-add|Add a vacancy
+      |Add a vacancy
+  tap b8-see-people "See people See people"
+  ?? ENGLISH ON THE SCREEN [] "Ravi, 30"
+  -- b3-people-live-body-content
+      |Laboura
+      |BUSINESS
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-mMDujBfXaaAOatLpcN78noZb|Ravi, 30, Cook · 3 years of work, Kannada, Speaks Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Kannada, Speaks Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business opens job
+
+### business interested
