@@ -221,6 +221,13 @@ export const registrationEn = {
   "reg.pin.use": "Use this pin",
   "reg.salary.marketHint": "{trade} in Bengaluru usually earns {from}–{to} a month. A minimum above {to} shows a warning.",
   "reg.salary.marketHintSingle": "{trade}: the legal minimum is {from} a month. Usual pay in Bengaluru is below it, so pay at least this.",
+  // Owner, 26 Dec 2026: the salary tip under the minimum and maximum fields (text only; matching compares his minimum with the job's top pay).
+  "reg.salaryTip.minWord": "Minimum",
+  "reg.salaryTip.minRest": " = the lowest pay you will say yes to.",
+  "reg.salaryTip.maxWord": "Maximum",
+  "reg.salaryTip.maxRest": " = the pay you hope for. Keep them apart.",
+  "reg.salaryTip.exampleDriver": "Example: a driver who says {same} and {same} only sees jobs paying {same} or more. If he says {lo} to {hi} he also sees the {l1}, {l2} and {l3} jobs, so he gets calls faster.",
+  "reg.salaryTip.exampleTrade": "Example for {trade}: someone who says {same} and {same} only sees jobs paying {same} or more. If he says {lo} to {hi} he also sees the {l1}, {l2} and {l3} jobs, so he gets calls faster.",
   "reg.salary.aboveTitle": "Above the usual range.",
   "reg.salary.aboveBody": "{trade} in Bengaluru usually earn {from}–{to}. Tell them: “Most {trade} jobs pay up to {to}. If we only look for {asked} and above, there may be very few jobs.”",
   "reg.salary.aboveGuarantee": "If they keep {asked}, you can still save. The guarantee will count any offer of {floor} or more as suitable, and the payment page shows this before they pay.",
