@@ -3064,3 +3064,7 @@ OK log in j2-home
 ### every button from j2-home
   * j2-joined / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
   * j2-joined / j2-joined-map "Directions to work Directions to work": opened com.google.android.permissioncontroller
+  * j2-joined / j2-joined-jobs "See my jobs": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-entry-interview:8004beca-c8d8-4806-b06d-b7a976606ead "Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹1": went to j6-interview-body-content
+  * j2-joined / Home "Home Home": went to j2-id-card
+  * j2-joined / Jobs "Jobs Jobs": went to j3-jobs-live-body
