@@ -3384,3 +3384,46 @@ Real jobs nearby.
      [s1-change-lang|Language: हिन्दी · change
       |Language: हिन्दी · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap the card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · by 10 km away. ₹14,000 to Wants ₹17,000 a month. Day shift ·
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · by 10 km away
+      |₹14,000 to Wants ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Edit ›
+      |Next interview
+      |All
+      |Sun 27 Dec, 12:30 PM
+      |in 24 hours
+      |Cook · Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+     [j2-interview-map|Directions
+      |Directions
+     [j2-interview-call|Call Laboura
+      |Call Laboura
+     [j2-interview-open|See your interview
+      |See your interview
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Me "Me Me"
