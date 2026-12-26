@@ -1720,3 +1720,58 @@ Real jobs nearby.
   keyboard top 770, box pay-utr-input at [139, 544, 581, 590]
   type pay-utr-input "431212008877"
   tap pay-utr-send "I have paid. Send the number I have paid. Send the"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  office money {'phone': '9000000021'} -> {'done': [{'id': '12dfcea1-8580-409f-98b9-0afff5e056b6', 'amount': 58882}]}
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for the person
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Their time ends in 24 hours. Without an answer you pick someone else and do not pay again.
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-cancel|Pick someone else
+      |Pick someone else
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business pays
+
+### seeker accepts
+  tap s1-lang-Kannada "Kannada Kannada Kannada"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In Kannada
+      |How Laboura works · 30 sec
+      |In Kannada
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
