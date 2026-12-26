@@ -192,7 +192,6 @@ export const teamLeadSidebar: SidebarConfig = {
       label: 'navSection.talk',
       items: [
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
-        { screen: 'App-Chats', label: 'nav.appChats', icon: 'chat', badge: { tone: 'tomato', source: 'app-chats-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
       ],
     },
@@ -204,7 +203,7 @@ export const teamLeadSidebar: SidebarConfig = {
           screen: 'T-Records',
           label: 'nav.records',
           icon: 'pipeline',
-          alsoActiveFor: ['JobSeekers', 'C-JobSeeker', 'C-Businesses', 'C-Business', 'C-Referrals', 'C-Partner', 'C-Vacancies', 'C-Vacancy', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements', 'C-Placement', 'T-AppSignups', 'App-SignInHelp', 'T-MissedCalls'],
+          alsoActiveFor: ['JobSeekers', 'C-JobSeeker', 'C-Businesses', 'C-Business', 'C-Referrals', 'C-Partner', 'C-Vacancies', 'C-Vacancy', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements', 'C-Placement', 'T-AppSignups', 'App-Chats', 'App-SignInHelp', 'T-MissedCalls'],
         },
         { screen: 'T-Reports', label: 'nav.dayReport', icon: 'reports' },
       ],
