@@ -38,4 +38,27 @@ describe('Incoming call pop-up (live channel)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(screen.getByTestId('navigated-away')).toBeInTheDocument());
   });
+
+  it('a ring with no callback task (TeleCMI live event) opens no pop-up: only the phone bar says who it is', async () => {
+    const seen: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), 'http://localhost');
+        seen.push(url.pathname);
+        if (url.pathname === '/live/events') {
+          return sseResponse(
+            'event: ready\ndata: {"staffId":"staff-ca"}\n\n' +
+              'event: incoming_call\nid: 1\ndata: {"callbackTaskId":null,"ringing":true,"known":false,"name":null,"code":null,"maskedPhone":"98765 43210"}\n\n',
+          );
+        }
+        return new Response(JSON.stringify({ statusCode: 501 }), { status: 501 });
+      }),
+    );
+    signInAs('call_agent');
+    renderScreen(<div>Some screen</div>, { portal: 'call-agent', path: '/call-agent' });
+    await waitFor(() => expect(seen).toContain('/live/events'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
 });
