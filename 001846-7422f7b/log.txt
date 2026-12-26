@@ -874,3 +874,48 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Show us your shop
+      |One photo at your shop. It takes a minute, and you need it before you fix your first interview.
+     [b2-shop-go|Show my shop
+      |Show my shop
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap People "People People"
+  -- b3-people-live-body-content
+      |Laboura
+      |BUSINESS
+      |People for your vacancy
+      |Cook · VC-00007
+      b3-count|1 person suits this vacancy
+     [b3-person-v5uxXWKEV5QXXXbzXArG9oMD|Ravi, 30, Cook · 3 years of work, Kannada, Speaks Hindi, Less than 1 km away · Day shift, See this person
+      |Ravi, 30
+      |Cook · 3 years of work
+      |Kannada, Speaks Hindi
+      |Less than 1 km away · Day shift
+      |See this person
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
