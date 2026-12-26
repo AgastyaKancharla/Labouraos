@@ -2232,3 +2232,105 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000071"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |A match is waiting for you
+      |You and a person both said yes. See the next step.
+     [b2-match-go|See the next step
+      |See the next step
+      |What is happening now
+      |1 person suits your Cook vacancy
+      |R
+     [b2-people|See people
+      |See people
+      |Looking and tapping Interested is free.
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+     [match-ZVLCrXCMBp-G0AEg5wsvii1Y-open|See how to pay
+      |See how to pay
+     [match-ZVLCrXCMBp-G0AEg5wsvii1Y-cancel|Pick someone else
+      |Pick someone else
+      |1
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Active · 1
+      |Active · 1
+     [|Interviews · 0
+      |Interviews · 0
+     [|Done · 0
+      |Done · 0
+     [b5-vac-657b0ed8-51e4-41b5-bc95-8bcde9bb4165|Cook, Open, VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026, 0 of 1 filled, No interview yet
+      |Cook
+      |Open
+      |VC-00007 · ₹15,000 to ₹18,000 a month · Start Sat 26 Dec 2026
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "See how to pay See how to pay"
+  -- p1-qr
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi
+      |Waiting for payment
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person hears about the interview after your payment is found in the bank.
+      |Scan to pay ₹588.82
+      |UPI QR code for ₹588.82
+      p1-payee|The money goes to Made Up Payee
+     [p1-upi|Pay with a UPI app
+      |Pay with a UPI app
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK the business leaves the payment page
+
+### the business pays
