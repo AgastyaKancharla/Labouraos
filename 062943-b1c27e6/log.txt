@@ -193,3 +193,78 @@ Real jobs nearby.
   * j7-my-jobs-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
   * j5-requests-body / Home "Home Home": went to j2-home-body-content
+  pressed 111; seen and not pressed: 71
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-biz
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body Back
+    - live-s2-login-body s2-phone
+    - live-s2-login-body Read the privacy policy
+    - x2-help-live-body-content Back
+    - x2-help-live-body-content x2-faq-4
+    - x2-help-live-body-content x2-report-2
+    - x2-help-live-body-content x2-report-3
+    - com.android.systemui Registration
+    - com.android.systemui Interview
+    - com.android.systemui Payment
+    - com.android.systemui Refund
+    - com.android.systemui Change my details
+    - com.android.systemui Something else
+    - com.android.systemui As soon as possible
+    - com.android.systemui At a time I choose
+    - com.android.systemui x2-request-callback
+    - x1-alerts-live-body-content Back
+    - j2f-edit-body-content Back
+    - j2f-edit-body-content j2f-name
+    - j2f-edit-body-content j2f-dob-day
+    - j2f-edit-body-content j2f-dob-year
+    - j2f-edit-body-content April
+    - j2f-edit-body-content May
+    - j2f-edit-body-content June
+    - j2f-edit-body-content July
+    - j2f-edit-body-content August
+    - j2f-edit-body-content September
+    - j2f-edit-body-content October
+    - j2f-edit-body-content November
+    - j2f-edit-body-content December
+    - j2f-edit-body-content j2f-area-pincode
+    - j2f-edit-body-content j2f-trade-search
+    - j2f-edit-body-content Day
+    - j2f-edit-body-content Night
+    - j2f-edit-body-content Changes
+    - j2f-edit-body-content Any shift
+    - j2f-edit-body-content Full time
+    - j2f-edit-body-content Part time
+    - j2f-edit-body-content Stay at the workplace
+    - j2f-edit-body-content Each month
+    - j2f-edit-body-content Each day
+    - j2f-edit-body-content Lower: Lowest salary you will take
+    - j2f-edit-body-content j2f-minSalary
+    - j2f-edit-body-content Raise: Lowest salary you will take
+    - j2f-edit-body-content Lower: Salary you hope for
+    - j2f-edit-body-content j2f-maxSalary
+    - j2f-edit-body-content Raise: Salary you hope for
+    - j5-requests-body Jobs
+    - j5-requests-body Interviews
+    - j5-requests-body Me
+    - j7-my-jobs-body-content Back
+    - j7-my-jobs-body-content Me
+    - reg-resume Back
+    - j9-verify-live-body Back
+    - j8-me-body-content Me
+OK every button, job seeker
+
+### every button, business
