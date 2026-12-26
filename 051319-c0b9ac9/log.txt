@@ -1,0 +1,28 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":false,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":false,"appPayments":false,"appInterviews":false,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 29194 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+3597 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-he
+[   36.020263] br-56ee8fa6e85a: port 2(vethb6d2a1b) entered disabled state
+[   36.020273] vethb6d2a1b: entered allmulticast mode
+[   36.020391] vethb6d2a1b: entered promiscuous mode
+[   36.040872] eth0: renamed from vetha977940
+[   36.041451] br-56ee8fa6e85a: port 2(vethb6d2a1b) entered blocking state
+[   36.041457] br-56ee8fa6e85a: port 2(vethb6d2a1b) entered forwarding state
+[   49.062006] hv_balloon: Max. dynamic memory size: 16384 MB
+[  110.368882] kvm: kvm [3597]: vcpu0, guest rIP: 0xffffffffa6203a51 Unhandled WRMSR(0xc0010007) = 0xffff
+Mem:           15983        6296         796          77        9312        9686
+ 05:13:35 up 2 min,  0 users,  load average: 5.45, 1.87, 0.68
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
