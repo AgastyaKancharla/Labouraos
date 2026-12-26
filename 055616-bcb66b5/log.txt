@@ -2689,3 +2689,24 @@ Real jobs nearby.
       |Add it here, so a refund can reach you.
      [payout-open|Add or change payout details
       |Add or change payout details
+  BUSINESS receipt ['6:19 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:19 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:19 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:19 Android System notification: Wifi signal full. Phone signal full. Battery charging, 1', '6:19 Android System notification:', '6:19 Android System notification:', '6:19 Android System notification:', '6:19', 'Android System notification:', 'Android System notification:', 'Android System notification:', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to']
+  no invoice
+OK receipts
+
+### answers
+  office later {'phone': '9000000021'} -> {'moved': 1}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
