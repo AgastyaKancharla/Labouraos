@@ -122,3 +122,8 @@ Real jobs nearby.
       |To register you with Laboura, to check that it is really you, and to let our team call you about jobs or staff
       |Payments
       |If you pay Laboura, you pay by UPI from your own UPI app. This app never asks for your UPI PIN, card number or
+OK the first page: call, film, privacy, language
+
+### job seeker signs up, place found by the phone
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
