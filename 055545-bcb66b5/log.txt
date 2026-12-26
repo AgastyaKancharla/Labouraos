@@ -4037,3 +4037,13 @@ OK log in j2-home
   * j7-my-jobs-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
   * j7-my-jobs-body-content / j7-entry-interview:f296a672-17e3-46db-8414-15ff7ca0fa2e "Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹1": went to j6-interview-body-content
   * j6-interview-body-content / j6-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
+  * j6-interview-body-content / j6-problem "I have a problem or feel unsafe I have a problem or feel uns": went to q3-live-body-content
+  * q3-live-body-content / q3-call-112 "Call 112 (police) Call 112 (police)": opened com.google.android.dialer
+  * q3-live-body-content / The place is closed or nobody is there "The place is closed or nobody is there The place is closed o": changed the page
+  * q3-live-body-content / The business cancelled "The business cancelled The business cancelled": changed the page
+  * q3-live-body-content / They asked me for money "They asked me for money They asked me for money": changed the page
+  * q3-live-body-content / I feel unsafe here "I feel unsafe here I feel unsafe here": changed the page
+  * q3-live-body-content / The work is different from the job "The work is different from the job The work is different fro": changed the page
+  * q3-live-body-content / Something else "Something else Something else": changed the page
+  * q3-live-body-content / q3-send "Tell Laboura Tell Laboura": changed the page
+  * q3-live-body-content / q3-call-laboura "Call Laboura Call Laboura": opened com.google.android.dialer
