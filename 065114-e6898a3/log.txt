@@ -3237,3 +3237,98 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000081"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Next interview
+      |All
+      |Sun 27 Dec, 1:30 PM
+      |in 24 hours
+      |Cook · Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+     [j2-interview-map|Directions
+      |Directions
+     [j2-interview-call|Call Laboura
+      |Call Laboura
+     [j2-interview-open|See your interview
+      |See your interview
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  tap ^match-.*-issue$ "I have a problem I have a problem"
+  -- q3-live-body-content
+     [|Back
+      |Laboura
+      |Interview day
+      |Sun 27 Dec, 1:30 PM
+     [q3-call-112|Call 112 (police)
+      |Call 112 (police)
+      |In danger right now? Call 112 first. For anything else tell us here, and our team calls you back.
+      |What happened?
+     [|The place is closed or nobody is there
+      |The place is closed or nobody is there
+     [|The business cancelled
+      |The business cancelled
+     [|They asked me for money
+      |They asked me for money
+     [|I feel unsafe here
+      |I feel unsafe here
+     [|The work is different from the job
+      |The work is different from the job
+     [|Something else
+      |Something else
+     [q3-send|Tell Laboura (off)
+      |Tell Laboura
+     [q3-call-laboura|Call Laboura
+      |Call Laboura
+  tap ^The place is closed "The place is closed or nobody is there The place i"
+  -- q3-live-body-content
+     [|Back
+      |Laboura
+      |Interview day
+      |Sun 27 Dec, 1:30 PM
+     [q3-call-112|Call 112 (police)
+      |Call 112 (police)
+      |In danger right now? Call 112 first. For anything else tell us here, and our team calls you back.
+      |What happened?
+     [|The place is closed or nobody is there
+      |The place is closed or nobody is there
+     [|The business cancelled
+      |The business cancelled
+     [|They asked me for money
+      |They asked me for money
+     [|I feel unsafe here
+      |I feel unsafe here
+     [|The work is different from the job
+      |The work is different from the job
+     [|Something else
+      |Something else
+     [q3-send|Tell Laboura
+      |Tell Laboura
+     [q3-call-laboura|Call Laboura
+      |Call Laboura
+  tap q3-send "Tell Laboura Tell Laboura"
