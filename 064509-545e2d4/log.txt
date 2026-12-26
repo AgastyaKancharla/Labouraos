@@ -641,3 +641,79 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000041"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- r2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Suma · tap your card to change details
+     [|Suma Devi. PARTNER ID
+      |Laboura
+      |Laboura
+      |PARTNER ID
+      |Not verified yet
+      |Suma Devi
+      |Other
+      |Jayanagar · 560041
+      |Add photo
+      |RF-00002
+      |₹200 per joining
+      |0 referred
+      |1 of 4 checks
+      |Edit ›
+     [|Before you can be paid: 1 of 4 checks done ›
+      r2-ready|Before you can be paid: 1 of 4 checks done ›
+      |Earned so far
+      |₹0
+      |Waiting for you
+      |₹0
+     [r2-refer|Refer someone now
+      |Refer someone now
+      |Your people
+      r2-payouts|See payouts
+      |0
+      |referred
+      |0
+      |still looking
+      |0
+      |joined a job
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap Me "Me Me"
+  -- r6-me-body-content
+      |Laboura
+      |Me
+      r6-me-name|Suma Devi
+      r6-me-code|Referral partner · code RF-00002
+      r6-me-mobile|Mobile +91 ••••••0041
+      |Finish your checks to be paid
+      |My details
+     [r6-detail-name|Name, Suma Devi, Change
+      |Name
+      |Suma Devi
+      |Change
+     [r6-detail-role|You are a, Other, Change
+      |You are a
+      |Other
+      |Change
+     [r6-detail-area|Area, Jayanagar · 560041, Change
+      |Area
+      |Jayanagar · 560041
+      |Change
+     [r6-me-details|Edit my details, Your name, what you do and your area
+      |Edit my details
+      |Your name, what you do and your area
+      |Get paid
+     [|Home
+      |Home
+     [|Payouts
+      |Payouts
+     [|Me
+      |Me
+  tap ^Delete my account "Delete my account"
