@@ -724,3 +724,8 @@ Real jobs nearby.
   * j2f-edit-body-content / Fewer years as Cook "Fewer years as Cook": changed the page
   * j2f-edit-body-content / More years as Cook "More years as Cook": changed the page
   * j2f-edit-body-content / Now "Now Now": NOTHING CHANGED
+  * j2f-edit-body-content / In 1 week "In 1 week In 1 week": changed the page
+  * j2f-edit-body-content / In 1 month "In 1 month In 1 month": changed the page
+  * j2-home-body-content / j2-jobs-details "Edit my details Edit my details": went to j2f-edit-body-content
+  * j2-home-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * j5-requests-body-content / New · 0 "New · 0 New · 0": NOTHING CHANGED
