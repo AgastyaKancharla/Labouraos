@@ -1129,3 +1129,6 @@ Real jobs nearby.
      [shop-no-place|My shop is not on Google Maps
       |My shop is not on Google Maps
       |For a home, a new shop, or if you want us to call you instead.
+  keyboard top 1517, box shop-search at [93, 747, 987, 807]
+  type shop-search "Green Leaf"
+  tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
