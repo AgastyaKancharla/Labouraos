@@ -1075,6 +1075,126 @@ export class JobSeekerService {
   }
 
   /**
+   * MANUAL HIT (owner, 26 Dec 2026): staff press "Add hit" by hand on a job seeker's profile. It is a separate path from
+   * `recordHit`: no three-attempt proof is needed, a reason (no pickup, declined a suitable job, missed the interview) and a
+   * written note (at least 5 characters) are required, and the hit is stored with the note prefix `[manual] ` so the profile can
+   * tag it. It counts like any hit (hitCount + 1) and, while the automatic rule is paused (switch `automatic_hits`), it never
+   * switches the profile off. When the rule is on, the hit that reaches the limit deactivates exactly as in `recordHit`.
+   */
+  async recordManualHit(
+    jobSeekerId: string,
+    rawReason: string,
+    rawNote: string | undefined,
+    actorId: string,
+    actorRole?: string,
+  ) {
+    if (!(MANUAL_HIT_REASONS as readonly string[]).includes(rawReason)) {
+      throw new BadRequestException(`Invalid manual hit reason. Allowed: ${MANUAL_HIT_REASONS.join(', ')}`);
+    }
+    const note = typeof rawNote === 'string' ? rawNote.trim() : '';
+    if (note.length < MANUAL_HIT_NOTE_MIN) {
+      throw new BadRequestException(`A note of at least ${MANUAL_HIT_NOTE_MIN} characters is required for a manual hit`);
+    }
+    if (!actorId || actorId === 'system') {
+      throw new ForbiddenException('A manual hit is pressed by a staff member');
+    }
+    let role = actorRole;
+    if (!role) {
+      const actorStaff = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
+      role = actorStaff?.role;
+    }
+    if (!role || !(MANUAL_HIT_ROLES as readonly string[]).includes(role)) {
+      throw new ForbiddenException('Only call agents, field agents, team leads, managers and the CEO can add a manual hit');
+    }
+
+    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
+
+    return await this.prisma.$transaction(async (tx) => {
+      const jobSeeker = await tx.jobSeeker.findUnique({ where: { id: jobSeekerId } });
+      if (!jobSeeker) {
+        throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+      }
+      if (jobSeeker.status === 'deactivated') {
+        throw new BadRequestException('Job seeker is already deactivated');
+      }
+      if (jobSeeker.status === PAID_WAITING_ID) {
+        throw new BadRequestException('He is paid and waiting for the ID check: no hits until his 30 days start');
+      }
+
+      const hit = await tx.jobSeekerHit.create({
+        data: {
+          jobSeekerId: jobSeeker.id,
+          reason: rawReason,
+          note: `${MANUAL_HIT_NOTE_PREFIX}${note}`,
+          recordedBy: actorId,
+          recordedAt: new Date(),
+        },
+      });
+
+      const policy = await this.getPolicy();
+      const newHitCount = jobSeeker.hitCount + 1;
+      // Paused (owner, 26 Dec 2026): counted, never switches the profile off while `automatic_hits` is off.
+      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
+
+      const updatedJobSeeker = await tx.jobSeeker.update({
+        where: { id: jobSeeker.id },
+        data: { hitCount: newHitCount, status: newStatus },
+        include: { trades: true, identityVerifications: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      });
+
+      if (jobSeeker.status !== newStatus) {
+        await recordStatusChange(tx, {
+          subjectType: 'job_seeker',
+          subjectId: jobSeeker.id,
+          fromStatus: jobSeeker.status,
+          toStatus: newStatus,
+          changedByStaffId: actorId,
+          reason: 'hit_limit_reached',
+        });
+      }
+
+      await this.auditService.log({
+        actorId,
+        action: 'job_seeker.hit',
+        entityType: 'job_seeker',
+        entityCode: jobSeeker.code,
+        before: { hitCount: jobSeeker.hitCount, status: jobSeeker.status },
+        after: {
+          hitCount: updatedJobSeeker.hitCount,
+          status: updatedJobSeeker.status,
+          hitReason: rawReason,
+          hitId: hit.id,
+          recordedBy: actorId,
+          manual: true,
+        },
+        city: jobSeeker.city,
+      });
+
+      if (isNowDeactivated) {
+        await this.auditService.log({
+          actorId,
+          action: 'job_seeker.deactivated',
+          entityType: 'job_seeker',
+          entityCode: jobSeeker.code,
+          before: { status: jobSeeker.status, hitCount: jobSeeker.hitCount },
+          after: { status: updatedJobSeeker.status, hitCount: updatedJobSeeker.hitCount, reason: '3_hits_accumulated' },
+          city: jobSeeker.city,
+        });
+      }
+
+      return {
+        ...hit,
+        manual: true,
+        note,
+        hitCount: updatedJobSeeker.hitCount,
+        status: updatedJobSeeker.status,
+        jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
+      };
+    });
+  }
+
+  /**
    * Master Guide (decided 9 Nov): a job seeker who finds a job on his own (not through
    * Laboura) gets no refund; his profile is closed and he can come back later. Because
    * this costs him the ₹499 refund it is backed by an answered, recorded call with him.
@@ -2519,6 +2639,17 @@ export class JobSeekerService {
     if (role === 'team_lead') {
       await this.assertTeamLeadMayReverseHit(hit, actorId, reversalReason.trim());
     }
+    // Owner, 26 Dec 2026: an agent can take back only the manual hit he pressed himself, and only on the same day.
+    const isSelfUndo = role === 'call_agent' || role === 'field_agent';
+    if (isSelfUndo) {
+      const ownManualHitToday =
+        hit.recordedBy === actorId &&
+        isManualHitNote(hit.note) &&
+        istDay(hit.recordedAt) === istDay(new Date());
+      if (!ownManualHitToday) {
+        throw new ForbiddenException('You can undo only a manual hit you added yourself, and only on the same day. Ask your Team Lead.');
+      }
+    }
 
     const now = new Date();
     const policy = await this.getPolicy();
@@ -2583,7 +2714,7 @@ export class JobSeekerService {
       return { updatedHit, updatedJobSeeker: withCurrentJobSeekerFields(updatedJobSeeker) };
     });
 
-    if (this.reviewFlagService) {
+    if (this.reviewFlagService && !isSelfUndo) {
       await this.reviewFlagService.raise({
         kind: 'hit_reversed',
         subjectType: 'job_seeker_hit',
@@ -2675,11 +2806,36 @@ export class JobSeekerService {
       where: { jobSeekerId },
       orderBy: { recordedAt: 'desc' },
     });
-    return hits.map((h) => ({
-      ...h,
-      reason: normalizeHitReason(h.reason),
-    }));
+    const staffIds = [...new Set(hits.map((h) => h.recordedBy).filter((id) => id && id !== 'system'))];
+    const staff = staffIds.length
+      ? await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, code: true, name: true } })
+      : [];
+    const byId = new Map(staff.map((s) => [s.id, s]));
+    return hits.map((h) => {
+      const manual = isManualHitNote(h.note);
+      const who = byId.get(h.recordedBy);
+      return {
+        ...h,
+        reason: normalizeHitReason(h.reason),
+        manual,
+        note: manual ? (h.note ?? '').slice(MANUAL_HIT_NOTE_PREFIX.length) : h.note,
+        recordedByCode: who?.code ?? null,
+        recordedByName: who?.name ?? null,
+      };
+    });
   }
+}
+
+export const MANUAL_HIT_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
+export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'interview_no_show'] as const;
+export const MANUAL_HIT_NOTE_MIN = 5;
+/** A manual hit is marked by this note prefix (no schema change). */
+export const MANUAL_HIT_NOTE_PREFIX = '[manual] ';
+export function isManualHitNote(note: string | null | undefined): boolean {
+  return typeof note === 'string' && note.startsWith(MANUAL_HIT_NOTE_PREFIX);
+}
+function istDay(d: Date): string {
+  return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 /** Which of his links it was (owner, 20 Dec 2026): the free registration link, the payment link, or one with both. */

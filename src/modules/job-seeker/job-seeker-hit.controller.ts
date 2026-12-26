@@ -24,8 +24,9 @@ import { ReverseHitDto } from './dto/record-hit.dto';
 export class JobSeekerHitController {
   constructor(private readonly jobSeekerService: JobSeekerService) {}
 
+  /** A call or field agent may undo only the manual hit he added himself, the same day (the service checks it). */
   @Post(':id/reverse')
-  @RequireRoles('team_lead', 'manager', 'ceo')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   @RequirePermission('job_seeker', 'write')
   async reverseHit(
     @Param('id') id: string,
