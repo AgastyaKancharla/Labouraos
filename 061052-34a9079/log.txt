@@ -4455,3 +4455,20 @@ Real jobs nearby.
       |Me
   tap j2-match-go "See the next step See the next step"
   tap ^match-.*-id$ "Do my ID check Do my ID check"
+  tap reg-selfie-camera-take "Take my selfie Take my selfie"
+  tap reg-selfie-camera-use "Use this photo Use this photo"
+  -- reg-id
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Step 2 of 3
+      |Check your ID
+      |Point at the QR on your Aadhaar
+      |Point at the QR on your Aadhaar
+      |Why your ID? It proves you are a real person and 18 or older.
+      |We keep only the last 4 digits of your Aadhaar number, never a picture of the card.
+      id-other|No Aadhaar, or QR not working? Use PAN, driving licence or voter ID
+      |Read: the QR code on your Aadhaar, on your own phone. Only its data is sent — never a picture of the card or y
+     [id-scan|Scan my Aadhaar
+      |Scan my Aadhaar
+  tap id-other "No Aadhaar, or QR not working? Use PAN, driving li"
