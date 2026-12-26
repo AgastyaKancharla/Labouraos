@@ -1522,3 +1522,11 @@ Real jobs nearby.
   * b5-hiring-body-content / b5-vac-938843e0-bce4-4093-82d0-3d6d201f3e49 "Cook, Not open yet, VC-00007 · ₹15,000 to ₹18,000 a month · ": went to q6-details
   * q6-details / q6-draft-go "Open my vacancy Open my vacancy": went to b8-setup-body-content
   * b8-setup-body-content / b8-sign "Take my photos and sign Take my photos and sign": went to agree
+  * agree-legal-short / agree-legal-toggle "Read the full terms Read the full terms": changed the page
+  * agree-legal-full / agree-legal-toggle "Hide the full terms Hide the full terms": went to agree
+  * agree / agree-legal-toggle "Read the full terms Read the full terms": went to agree-legal-full
+  * b8-setup-body-content / b8-call "Ask Laboura to call me Ask Laboura to call me": changed the page
+  * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
+  * q6-details / Pay, Change, ₹15,000 to ₹18,000 a month "Pay, Change, ₹15,000 to ₹18,000 a month Pay Change ₹15,000 t": went to q6-vacancy-body-content
+  * q6-vacancy-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * q6-vacancy-body-content / More people "More people": changed the page
