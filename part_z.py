@@ -22,6 +22,6 @@ def reads_and_signs():
     tap('agree-sign'); time.sleep(3); page('z-signed'); outside('agree-copy', 'signed-copy'); page('z-after-copy'); tap('j9-hiring'); time.sleep(2); page('z-hiring')
 def upi_app():
     business_fixes(); tap(RX(r'^\d+:\d\d (AM|PM)$')); tap(RX('-plan-single$')); tap(RX('-start$')); time.sleep(3); tap('p1-upi'); time.sleep(2); page('z-no-upi-app')
-warm(); people('9000000042', '9000000051'); stage('a receipt', receipt, tries=1)
+warm()
 people('9000000043', '9000000052')
 tell([('job seeker signs up', j.seeker_signs_up), ('business signs up', j.business_signs_up), ('business opens the job', j.business_opens_job), ('the shop step from home, and the photo again', shop_from_home), ('business says Interested', j.business_interested), ('job seeker says Interested', j.seeker_interested), ('the full terms, and the signed copy', reads_and_signs), ('no UPI app on this phone', upi_app)])
