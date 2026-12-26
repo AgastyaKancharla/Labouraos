@@ -21,6 +21,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -67,6 +68,7 @@ import { isHouseholdBusiness } from './business-auto-check.service';
 import { quickOnboardingOn } from './quick-onboarding';
 import { proofFormatError } from './business-proofs';
 import { parseOtherLicences } from './other-licences';
+import { shopAddressFrom } from './shop-address';
 
 /**
  * The only columns PATCH /businesses/:id writes (security AC-1). Not here, on
@@ -283,7 +285,7 @@ export class BusinessService {
     await saveFirstHireChoice(this.prisma, { log: (entry) => this.auditService.log(entry as unknown as Parameters<AuditService['log']>[0]) }, businessId, plan, actorId, this.clock.now(), 'staff on the business form');
   }
 
-  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null; fieldAgentId?: string | null } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null; fieldAgentId?: string | null; jobsOpenedByApp?: boolean } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -637,11 +639,13 @@ export class BusinessService {
       const savedBusiness = await tx.business.create({
         data: {
           code,
-          name: dto.name.trim(),
-          address: dto.address?.trim() ?? null,
+          name: isStoreReviewPhone(phone) ? storeReviewName(dto.name.trim()) : dto.name.trim(),
+          storeReview: isStoreReviewPhone(phone),
+          // The app's form asks for the parts only: the messages, the bill and the visit need them in one line.
+          address: dto.address?.trim() || (staff ? null : shopAddressFrom({ shopNumber: dto.shopNumber, street: dto.street, landmark: dto.landmark, locality, pincode: dto.pincode })),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           city,
           legalName: isHousehold ? null : (dto.legalName?.trim() || null),
           familyName: isHousehold ? dto.familyName!.trim() : null,
@@ -719,7 +723,8 @@ export class BusinessService {
       }
       const draftVacancies: Array<{ code: string; headcount: number }> = [];
       const openOnSave = Boolean(staff) && quickOnboardingOn();
-      for (const row of dto.staffNeededRows ?? []) {
+      // Paid interviews in the app: the app opens the owner's own jobs itself right after this (checked above all the same).
+      for (const row of options.jobsOpenedByApp ? [] : dto.staffNeededRows ?? []) {
         const vacancyCode = await this.idService.generateCode('vacancy');
         const namedBranch = row.branchName?.trim()
           ? (dto.branches ?? []).find((branch) => branch.name.trim() === row.branchName!.trim())

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerNotificationClock } from './customer-notification.clock';
 import { CustomerNotificationService } from './customer-notification.service';
+import { APP_INTERVIEW_SOURCE } from '../vacancy/app-interview';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -76,7 +77,7 @@ export class CustomerRemindersService {
     const rows = await this.prisma.interview.findMany({
       where: {
         status: 'confirmed',
-        businessDetailsSentAt: { not: null },
+        OR: [{ businessDetailsSentAt: { not: null } }, { suitabilitySnapshot: { path: ['source'], equals: APP_INTERVIEW_SOURCE } }],
         needsNewTimeAt: null,
         slotStartsAt: { gte: tomorrowStart, lt: new Date(tomorrowStart.getTime() + DAY_MS) },
       },
@@ -99,7 +100,7 @@ export class CustomerRemindersService {
     const rows = await this.prisma.interview.findMany({
       where: {
         status: 'confirmed',
-        businessDetailsSentAt: { not: null },
+        OR: [{ businessDetailsSentAt: { not: null } }, { suitabilitySnapshot: { path: ['source'], equals: APP_INTERVIEW_SOURCE } }],
         needsNewTimeAt: null,
         slotStartsAt: { gt: now, lte: new Date(now.getTime() + REMINDER_SOON_MS) },
       },

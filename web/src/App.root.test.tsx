@@ -40,8 +40,8 @@ describe('the web app at the site root', () => {
     mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });
     window.history.pushState({}, '', '/ceo');
     render(<App />);
-    // The Refund link is a home tile that shows once several requests answer, which can take more than the default 1 s.
-    const links = await screen.findAllByRole('link', { name: /Refund/ }, { timeout: 5000 });
+    // The whole portal draws here: about 1.1 seconds on GitHub's machine, past the usual 1 second wait.
+    const links = await screen.findAllByRole('link', { name: /Refund/ }, { timeout: 4000 });
     expect(links[0].getAttribute('href')).toBe('/ceo/refunds');
     expect(document.querySelectorAll('a[href^="/app"]')).toHaveLength(0);
   });

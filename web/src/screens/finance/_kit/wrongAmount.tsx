@@ -22,7 +22,7 @@ export interface WrongAmountRow {
   receivedPaise: number;
 }
 
-const BUSINESS_TYPES = ['placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
+const BUSINESS_TYPES = ['placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
 
 /** "the business" or "the job seeker", from what the payment was for. */
 export function payerWord(type: string | null | undefined): string {

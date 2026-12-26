@@ -69,6 +69,7 @@ function forText(r: Row): string {
   // Owner, 4 Dec 2026: the business ₹499 and a guarantee added later are invoices of their own.
   if (r.forWhat.type === 'activation_balance') return 'Registration fee · balance (no GST)';
   if (r.forWhat.type === 'first_hire_fee') return 'First hire ₹499 (business)';
+  if (r.forWhat.type === 'position_fee') return 'Position fee (Laboura app)';
   if (r.forWhat.type === 'guarantee_upgrade') return `First hire · guarantee added · ${r.forWhat.placementCode ?? ''}`;
   return r.kind === 'receipt' ? 'Registration fee (no GST)' : `Placement fee · ${r.forWhat.placementCode ?? ''}`;
 }

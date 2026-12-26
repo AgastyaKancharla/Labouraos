@@ -1,6 +1,6 @@
 import { productLanguage } from '../../common/language/english-only';
 import { smsCodesAvailable, SMS_NOT_AVAILABLE_MESSAGE } from '../../common/otp/sms-availability';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OtpService } from '../../common/otp/otp.service';
@@ -22,7 +22,8 @@ import { CustomerLinkingService, LinkedProfile } from './customer-linking.servic
 import { customerPhoneHash, CustomerOtpLimiter, hashOf, OtpCaller } from './customer-otp-limiter.service';
 import { AppleIdTokenVerifier, ExternalIdentity, GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
-import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { customerPhoneProven, customerPhoneUsable, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** OTP provider purposes for the customer realm (stored on the OTP session; never the staff ones). */
@@ -31,6 +32,8 @@ export const OTP_PURPOSE_SIGN_IN = 'customer_sign_in';
 export const OTP_PURPOSE_ADD_PHONE = 'customer_add_phone';
 /** The NEW number when a signed-in person changes their mobile (owner, 6 Dec 2026): bound to that account. */
 export const OTP_PURPOSE_CHANGE_PHONE = 'customer_change_phone';
+/** PIN sign-in with the switch app_signup_code on: proves the number before a PIN is set (sign-up and "Forgot PIN"). */
+export const OTP_PURPOSE_PIN_SETUP = 'customer_pin_setup';
 /** A fresh code for one sensitive action, bound to the account: customer_step_up:<action>. */
 export function stepUpOtpPurpose(action: string): string {
   return `customer_step_up:${action}`;
@@ -104,6 +107,8 @@ export class CustomerSignInService {
     private readonly accounts: CustomerAccountService,
     private readonly audit: AuditService,
     @Inject(HUMAN_CHECK_PROVIDER) private readonly humanCheck: HumanCheckProvider,
+    // Global in the app; absent in a test that builds only this service: codes then read as off.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   // ─── OTP ────────────────────────────────────────────────────────────────
@@ -121,8 +126,9 @@ export class CustomerSignInService {
     accountId: string | null,
   ) {
     if (!caller.installationId) throw installationRequired();
-    // PIN sign-in (owner, 10 Dec 2026): no customer codes at all until WhatsApp codes are approved.
-    if (pinSignInOn()) {
+    // PIN sign-in (owner, 10 Dec 2026): no customer codes, except the one that proves the number before a PIN is
+    // set (25 Dec 2026). CustomerPinService asks for that one only while its switch is on.
+    if (pinSignInOn() && purpose !== OTP_PURPOSE_PIN_SETUP) {
       throw bad(CUSTOMER_ERROR_CODES.SIGN_IN_BY_PIN, 'Codes are off for now. Use your PIN.', HttpStatus.CONFLICT);
     }
     // "Send by SMS" while SMS is off (production): a clear refusal before any limit is used.
@@ -245,6 +251,28 @@ export class CustomerSignInService {
     return this.sessionAnswer(accountId, 'phone', body?.device, ctx, linked);
   }
 
+  /** The code before a PIN is set. Only CustomerPinService calls this, after it checked the switch and the account. */
+  sendPinSetupOtp(phone: string, body: { requestId?: unknown; humanCheckToken?: unknown; channel?: unknown }, ctx: RequestContext) {
+    return this.send(phone, OTP_PURPOSE_PIN_SETUP, body, this.caller(phone, ctx), null);
+  }
+
+  /** Right code: the request stays good for this phone and number, until a PIN is set with it or its 5 minutes end. */
+  async checkPinSetupOtp(phone: string, requestId: unknown, code: unknown, ctx: RequestContext): Promise<void> {
+    await this.checkCode(phone, requestId, code, this.caller(phone, ctx), OTP_PURPOSE_PIN_SETUP, null, false);
+  }
+
+  /** Uses up a checked code (once): it must be for this number, from this installation, and still in its 5 minutes. */
+  async usePinSetupOtp(phone: string, requestId: unknown, ctx: RequestContext): Promise<void> {
+    const binding = typeof requestId === 'string' && requestId && requestId.length <= 100 ? await this.limiter.sendFor(requestId) : null;
+    const mine = binding
+      && binding.purpose === OTP_PURPOSE_PIN_SETUP
+      && binding.phoneHash === customerPhoneHash(phone)
+      && binding.deviceHash === hashOf('device', ctx.installationId);
+    if (!mine || !(await this.otp.consumeVerified(requestId as string, phone, OTP_PURPOSE_PIN_SETUP))) {
+      throw bad(CUSTOMER_ERROR_CODES.OTP_EXPIRED, 'This code has expired. Ask for a new one.');
+    }
+  }
+
   private async accountForPhone(phone: string, lang: string | null, now: Date): Promise<string> {
     const identity = await this.prisma.customerIdentity.findUnique({
       where: { provider_subject: { provider: 'phone', subject: phone } },
@@ -256,6 +284,15 @@ export class CustomerSignInService {
     }
     const byPhone = await this.prisma.customerAccount.findUnique({ where: { phone }, select: { id: true } });
     if (byPhone) {
+      // Made with a PIN before codes: this code is what proves its number. Whoever set that PIN was never checked, so their
+      // PIN and their phones are out before the office's records are joined to it (26 Dec 2026).
+      const first = await this.prisma.customerAccount.updateMany({
+        where: { id: byPhone.id, phoneVerifiedAt: null },
+        data: { phoneVerifiedAt: now, pinHash: null, pinSetAt: null, pinFailedAttempts: 0, pinLockedUntil: null, pinSetupAllowedUntil: null },
+      });
+      if (first.count === 1) {
+        await this.prisma.customerSession.updateMany({ where: { accountId: byPhone.id, revokedAt: null }, data: { revokedAt: now, endedReason: 'number_checked' } });
+      }
       await this.prisma.customerIdentity.create({ data: { accountId: byPhone.id, provider: 'phone', subject: phone, verifiedAt: now, lastUsedAt: now } });
       return byPhone.id;
     }
@@ -545,6 +582,20 @@ export class CustomerSignInService {
     return account._count.profiles === 1 ? 'home' : 'choose_profile';
   }
 
+  /**
+   * Switch app_signup_code on: someone who signed in with a PIN before it, on a number nobody checked, does not stay signed in
+   * for the rest of the 90 days. The app asks for the number again, and the code comes then.
+   */
+  private async numberCheckMissing(accountId: string): Promise<boolean> {
+    if (!(await signupCodeOn(this.switches))) return false;
+    const account = await this.prisma.customerAccount.findUnique({
+      where: { id: accountId },
+      select: { phone: true, phoneVerifiedAt: true, identities: { where: { provider: STAFF_CHECKED_IDENTITY }, select: { subject: true } } },
+    });
+    if (!account?.phone) return false;
+    return !customerPhoneProven(account) && !account.identities.some((i) => i.subject === account.phone);
+  }
+
   /** Blocked or deleted accounts cannot sign in. */
   async assertAccountUsable(accountId: string): Promise<void> {
     return this.assertUsable(accountId);
@@ -595,6 +646,10 @@ export class CustomerSignInService {
     }
     if (session.revokedAt || session.expiresAt.getTime() <= now.getTime() || !samePhone(session)) throw invalid();
     await this.assertUsable(session.accountId);
+    if (await this.numberCheckMissing(session.accountId)) {
+      await this.prisma.customerSession.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: now, endedReason: 'number_not_checked' } });
+      throw invalid();
+    }
     const refreshToken = this.tokens.newRefreshToken();
     const expiresAt = this.sessionEnd(now);
     const updated = await this.prisma.customerSession.updateMany({

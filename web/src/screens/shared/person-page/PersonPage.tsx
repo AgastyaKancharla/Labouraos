@@ -18,6 +18,7 @@ import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { signInHelpState } from '../App-SignInHelp/help';
 import { useBusinessJourney, businessJourneyKey } from '../BusinessJourneyCard';
 import { StuckBox } from '../StuckBox';
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
@@ -81,6 +82,8 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
   const canSend = portal.key === 'call-agent' || portal.key === 'ceo';
   const record = header.kind === 'phone' || !header.id ? null : { kind: header.kind, id: header.id };
   const chat = header.chat;
+  // App sign-in help (25 Dec 2026): only the Team Lead, Manager and CEO portals have the screen; the server checks the role.
+  const signInHelp = record && portal.screens.some((s) => s.id === 'App-SignInHelp') ? signInHelpState(header.phone) : null;
   return (
     <div className="pp-buttons" data-testid="person-buttons">
       {record && canCall && (
@@ -104,6 +107,11 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
         >
           Ask call team to ring
         </Button>
+      )}
+      {signInHelp && (
+        <Link className="btn bs lb-btn" to={to('App-SignInHelp')} state={signInHelp} data-testid="person-app-sign-in">
+          App sign-in help
+        </Link>
       )}
     </div>
   );

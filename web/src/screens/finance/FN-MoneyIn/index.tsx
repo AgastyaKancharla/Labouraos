@@ -59,7 +59,7 @@ interface Response {
   summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; setAsidePaise?: number; setAsideCount?: number; returnedPaise?: number; returnedCount?: number };
 }
 
-const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
+const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', position_fee: 'Position fee (Laboura app)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
 
 function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'muted'; text: string } {
   switch (r.status) {
@@ -295,6 +295,7 @@ export default function MoneyIn() {
             { value: '', label: 'All types' },
             { value: 'placement_fee', label: 'Placement fee' },
             { value: 'first_hire_fee', label: '₹499 first hire (business)' },
+            { value: 'position_fee', label: 'Position fee (Laboura app)' },
             { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },
             { value: 'bypass_charge', label: 'No-bypass charge' },
             { value: 'activation', label: 'Registration fee' },

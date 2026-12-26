@@ -444,12 +444,12 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'verification', status: 'pending' } })).toBe(1);
 
     // The owner's steps still work on the signed (used) link.
-    await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/other-id`).field('idType', 'pan').field('idNumber', 'ABCDE1234F').field('nameOnId', 'Ravi Kumar')
+    await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/other-id`).field('idType', 'pan').field('idNumber', 'ABCDE8791Q').field('nameOnId', 'Ravi Kumar')
       .field('captureSource', 'live_camera').attach('photo', jpeg(12), 'id.jpg').expect(201);
     await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/address-proof`).field('docType', 'electricity_bill').field('captureSource', 'live_camera').attach('photo', jpeg(13), 'bill.jpg').expect(201);
     await request(app.getHttpServer()).post(`/consent/${link.token}/small-business/business-proof`).send({ kind: 'bank_upi', value: '123456789012' }).expect(201);
     const check = await prisma.businessOwnerCheck.findUniqueOrThrow({ where: { businessId: business.id } });
-    expect(check).toMatchObject({ idType: 'pan', idLast4: '234F', idResult: 'pending', addressResult: 'pending', businessProofValue: 'Account ending 9012' });
+    expect(check).toMatchObject({ idType: 'pan', idLast4: '791Q', idResult: 'pending', addressResult: 'pending', businessProofValue: 'Account ending 9012' });
     expect(photoStorage.has(check.idPhotoPath!)).toBe(true);
     // Still pending_visit, with the one request (the owner's steps never make a second one).
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(1);
@@ -463,7 +463,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     // 1 Dec (owner): another business owner with the same ID (type + last 4) is a warning on the check.
     expect(row.smallBusiness.sameIdAs).toBeNull();
     const twin = await makeBusiness();
-    await prisma.businessOwnerCheck.create({ data: { businessId: twin.id, idMethod: 'other_id', idType: 'pan', idLast4: '234F', idResult: 'verified' } });
+    await prisma.businessOwnerCheck.create({ data: { businessId: twin.id, idMethod: 'other_id', idType: 'pan', idLast4: '791Q', idResult: 'verified' } });
     const twinRow = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
     expect(twinRow.smallBusiness.sameIdAs.businesses.length + twinRow.smallBusiness.sameIdAs.otherBusinesses).toBe(1);
     await prisma.businessOwnerCheck.delete({ where: { businessId: twin.id } });

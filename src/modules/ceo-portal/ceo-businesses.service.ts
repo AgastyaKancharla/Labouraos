@@ -62,7 +62,7 @@ const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out'
  * guarantee added later, a replacement's salary difference and a no-bypass charge
  * (docs/audits/money-totals-2026-12-04.md). A fee covered by the ₹499 is a ₹0 row, so nothing twice.
  */
-export const BUSINESS_PAID_TYPES = ['placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
+export const BUSINESS_PAID_TYPES = ['placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'position_fee', 'bypass_charge'];
 /**
  * 4 Dec 2026 (live test): a vacancy's opening is filled by a placement whose fee is paid (AGENTS.md
  * §6, owner 1 Dec) and whose worker still holds the seat — not one waiting for the fee, cancelled,

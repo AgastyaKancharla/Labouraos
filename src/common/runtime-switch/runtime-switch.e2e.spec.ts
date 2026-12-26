@@ -26,7 +26,7 @@ describe('Runtime switches', () => {
   const ids: Record<string, string> = {};
   const codes: Record<string, string> = {};
   const tokens: Record<string, string> = {};
-  const touched = ['outcome_gate', 'inbox_screen', 'flood_mode', 'inbox_assign'];
+  const touched = ['outcome_gate', 'inbox_screen', 'flood_mode', 'inbox_assign', 'app_interviews', 'app_signup_code'];
 
   async function staff(key: string, role: string) {
     const row = await prisma.staff.create({
@@ -74,7 +74,7 @@ describe('Runtime switches', () => {
   it('lists every switch with its default for the CEO and a Manager; others are refused', async () => {
     const ceo = await get('/runtime-switches', 'CEO').expect(200);
     const keys = ceo.body.switches.map((s: { key: string }) => s.key);
-    expect(keys).toEqual(['outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to', 'two_part_fee', 'terms_two_part', 'reach_rule', 'night_reply', 'pay_before_interview']);
+    expect(keys).toEqual(['outcome_gate', 'inbox_items', 'inbox_screen', 'inbox_assign', 'flood_mode', 'flood_texts', 'keep_in_line', 'registration_selfie_id', 'link_chat_only', 'auto_messages', 'bot_one_message', 'all_chats_to', 'two_part_fee', 'terms_two_part', 'reach_rule', 'night_reply', 'pay_before_interview', 'app_jobs_and_people', 'app_upi_payment', 'app_signup_code', 'app_interviews', 'app_business_check', 'app_job_seekers_free']);
     const gate = ceo.body.switches.find((s: { key: string }) => s.key === 'outcome_gate');
     expect(gate).toMatchObject({ value: 'on', default: 'on', changedAt: null, changedBy: null });
     await get('/runtime-switches', 'MGR').expect(200);
@@ -117,5 +117,22 @@ describe('Runtime switches', () => {
     pastCache();
     expect((await get('/runtime-switches/mine', 'AG')).body.outcomeGate).toBe(false);
     await request(app.getHttpServer()).get('/runtime-switches/mine').expect(401);
+  });
+
+  it('with PIN sign-in, paid interviews in the app wait for the sign-up code, and the code stays on while they are', async () => {
+    const mode = process.env.CUSTOMER_SIGNIN_MODE;
+    process.env.CUSTOMER_SIGNIN_MODE = 'pin';
+    try {
+      await put('/runtime-switches/app_interviews', 'CEO', { value: 'on', reason: 'Open the app' }).expect(409);
+      await put('/runtime-switches/app_signup_code', 'CEO', { value: 'on', reason: 'Codes first' }).expect(200);
+      await put('/runtime-switches/app_interviews', 'CEO', { value: 'on', reason: 'Open the app' }).expect(200);
+      await put('/runtime-switches/app_signup_code', 'CEO', { value: 'off', reason: 'No more codes' }).expect(409);
+      // Off is always possible: interviews first, then the code.
+      await put('/runtime-switches/app_interviews', 'CEO', { value: 'off', reason: 'Close it' }).expect(200);
+      await put('/runtime-switches/app_signup_code', 'CEO', { value: 'off', reason: 'No more codes' }).expect(200);
+    } finally {
+      if (mode === undefined) delete process.env.CUSTOMER_SIGNIN_MODE;
+      else process.env.CUSTOMER_SIGNIN_MODE = mode;
+    }
   });
 });

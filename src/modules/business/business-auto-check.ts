@@ -38,6 +38,8 @@ export interface AutoCheckFacts extends ProofInput {
    * call or visit, the owner's signature on his own phone and the ₹499 are the proof. Duplicates and blocks still count.
    */
   staffSaved?: boolean;
+  /** 26 Dec 2026: the Laboura app's shop check passed (live photo at the shop's Google Maps place, or staff's call). */
+  appChecked?: boolean;
   phoneVerified: boolean;
   agreementSignedByOtp: boolean;
   hasOwnerSelfie: boolean;
@@ -82,7 +84,7 @@ export function decideAutoCheck(f: AutoCheckFacts): AutoCheckResult {
   const reasons: AutoCheckReason[] = [];
   const add = (code: AutoCheckCode, ok: boolean, detail: string) => reasons.push({ code, ok, detail });
 
-  if (f.staffSaved) return decideStaffSaved(f, reasons, add);
+  if (f.staffSaved || f.appChecked) return decideStaffSaved(f, reasons, add);
   add('owner_phone_verified', f.phoneVerified, f.phoneVerified ? "Owner's phone verified by code" : "Owner's phone is not verified by code");
   add('agreement_signed_by_otp', f.agreementSignedByOtp, f.agreementSignedByOtp ? 'Agreement signed by code' : 'Agreement not signed by code');
   add('owner_selfie', f.hasOwnerSelfie, f.photosFromFieldVisit
@@ -138,7 +140,7 @@ export function decideAutoCheck(f: AutoCheckFacts): AutoCheckResult {
 
 /** A business staff saved (owner, 19 Dec 2026): only a duplicate or a block stops it; the rest is not asked. */
 function decideStaffSaved(f: AutoCheckFacts, reasons: AutoCheckReason[], add: (code: AutoCheckCode, ok: boolean, detail: string) => void): AutoCheckResult {
-  const notNeeded = 'Not needed: saved by staff on a call or a shop visit';
+  const notNeeded = f.appChecked ? 'Not needed: the shop check in the Laboura app passed' : 'Not needed: saved by staff on a call or a shop visit';
   add('owner_phone_verified', true, notNeeded);
   add('agreement_signed_by_otp', true, "Agreement signed on the owner's link");
   add('owner_selfie', true, notNeeded);

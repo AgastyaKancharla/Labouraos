@@ -27,4 +27,16 @@ export class CustomerPinStaffController {
   allowReset(@Req() req: Authed, @Body() body: { phone?: unknown; reason?: unknown }) {
     return this.pin.allowPinReset({ id: req.user.sub, role: String(req.user.role) }, body ?? {});
   }
+
+  /**
+   * "Connect to the app" (owner's call, 25 Dec 2026): after checking on a call that the number is the
+   * person's, joins the records the office made with that number to their app account and lets them set
+   * a new PIN in the next 30 minutes. The answer carries the records' codes, nothing personal.
+   */
+  @Post('connect-records')
+  @HttpCode(200)
+  @RequireRoles('team_lead', 'manager', 'ceo')
+  connectRecords(@Req() req: Authed, @Body() body: { phone?: unknown; reason?: unknown }) {
+    return this.pin.connectOfficeRecords({ id: req.user.sub, role: String(req.user.role) }, body ?? {});
+  }
 }
