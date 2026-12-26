@@ -48,6 +48,8 @@ export const BUTTON_LABELS: Record<string, string> = {
   ref_change_upi: 'Change my UPI or bank',
   ref_change_name: 'Change my name',
   report_fraud: 'Report fraud',
+  js_paid_yes: 'Yes, I paid',
+  js_paid_no: 'No, pay now',
   confirm: 'Confirm',
   cancel: 'Cancel',
   open_screen: 'Open',

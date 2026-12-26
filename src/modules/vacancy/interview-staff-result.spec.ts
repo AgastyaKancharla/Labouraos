@@ -12,7 +12,7 @@ describe('InterviewStaffResultService', () => {
   const agent = { id: 'agent-1', role: 'call_agent' };
   let interview: Record<string, unknown>;
   let prisma: { interview: { findUnique: jest.Mock }; callRecord: { findUnique: jest.Mock; findFirst: jest.Mock } };
-  let interviews: { assertCanResendResultLink: jest.Mock; applyOwnerResult: jest.Mock };
+  let interviews: { assertCanResendResultLink: jest.Mock; applyOwnerResult: jest.Mock; assertSelectedSalaryAllowed: jest.Mock };
   let otp: { sendBoundOtp: jest.Mock; verifyOtp: jest.Mock; consumeVerified: jest.Mock };
   let messaging: { sendPreferWhatsApp: jest.Mock };
   let service: InterviewStaffResultService;
@@ -34,6 +34,7 @@ describe('InterviewStaffResultService', () => {
     };
     interviews = {
       assertCanResendResultLink: jest.fn().mockResolvedValue(undefined),
+      assertSelectedSalaryAllowed: jest.fn().mockResolvedValue(null),
       applyOwnerResult: jest.fn().mockResolvedValue({
         id: 'iv-1', status: 'completed', result: 'selected',
         placement: { code: 'PL-00001', status: 'awaiting_payment', placementFee: 270000, gstAmount: 0 },
@@ -89,7 +90,7 @@ describe('InterviewStaffResultService', () => {
       expect(otp.consumeVerified).toHaveBeenCalledWith('otp-1', expect.any(String), interviewStaffResultOtpPurpose('iv-1', resultDetailsHash(selected)));
       expect(interviews.applyOwnerResult).toHaveBeenCalledWith(
         'iv-1',
-        { result: 'selected', resultReason: undefined, selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-15T00:00:00.000Z' },
+        { result: 'selected', resultReason: undefined, selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-15T00:00:00.000Z', ownerToldMinimumWage: false },
         expect.objectContaining({ otpRequestId: 'otp-1', recordedByStaffId: 'agent-1', source: 'agent_otp', callRecordId: null }),
         interview,
       );
@@ -233,6 +234,24 @@ describe('InterviewStaffResultService', () => {
       prisma.interview.findUnique.mockResolvedValueOnce(interview).mockResolvedValueOnce({ resultRecordedAt: now });
       const error = await service.record('iv-1', agent, { ...selected, note: 'Owner confirmed on the call' }).catch((e: HttpException) => e);
       expect((error as HttpException).getStatus()).toBe(409);
+    });
+  });
+  describe('21 Dec 2026: a selected salary below the legal minimum needs the owner-told tick', () => {
+    const tickError = new BadRequestException({ code: 'MINIMUM_WAGE_TICK_REQUIRED', message: 'This salary is below the legal minimum wage' });
+
+    it('no code is sent and no code is used up while the tick is missing', async () => {
+      interviews.assertSelectedSalaryAllowed.mockRejectedValue(tickError);
+      await expect(service.sendOtp('iv-1', agent, selected)).rejects.toThrow('legal minimum');
+      expect(otp.sendBoundOtp).not.toHaveBeenCalled();
+      await expect(service.record('iv-1', agent, { ...selected, otpRequestId: 'otp-1', code: '123456' })).rejects.toThrow('legal minimum');
+      expect(otp.verifyOtp).not.toHaveBeenCalled();
+      expect(interviews.applyOwnerResult).not.toHaveBeenCalled();
+    });
+
+    it('the tick goes with the check and into the record', async () => {
+      await service.record('iv-1', agent, { ...selected, ownerToldMinimumWage: true, otpRequestId: 'otp-1', code: '123456' });
+      expect(interviews.assertSelectedSalaryAllowed).toHaveBeenCalledWith(interview, { result: 'selected', selectedSalaryPaise: 1800000, ownerToldMinimumWage: true });
+      expect(interviews.applyOwnerResult).toHaveBeenCalledWith('iv-1', expect.objectContaining({ ownerToldMinimumWage: true }), expect.anything(), interview);
     });
   });
 });

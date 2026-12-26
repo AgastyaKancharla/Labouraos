@@ -516,11 +516,13 @@ export class FieldSellingService {
    * reason). Needs signal — the owner reads the code out in the shop.
    */
   async sendDecisionOtp(actor: SellingActor, interviewId: string, body: {
-    decision?: string; salaryPaise?: number; joiningDate?: string; reason?: string; otpRequestId?: string; channel?: string;
+    decision?: string; salaryPaise?: number; joiningDate?: string; reason?: string; otpRequestId?: string; channel?: string; ownerToldMinimumWage?: boolean;
   }) {
     const interview = await this.interviewFor(actor, interviewId);
     this.assertAwaitingDecision(interview);
     const decision = this.validateDecision(body, this.clock.now());
+    // 21 Dec 2026: below the legal minimum needs the owner-told tick before a code is sent.
+    await this.interviews.assertSelectedSalaryAllowed(interview, { result: decision, selectedSalaryPaise: body.salaryPaise, ownerToldMinimumWage: body.ownerToldMinimumWage });
     const contact = this.contactOf({ branch: interview.vacancy.branch, business: interview.business });
     // Bound to this interview: recordDecision checks the same purpose.
     // "Send by SMS" (rev 211) after 30 seconds; otherwise WhatsApp first.
@@ -571,12 +573,14 @@ export class FieldSellingService {
    * hit for the candidate.
    */
   async recordDecision(actor: SellingActor, interviewId: string, body: {
-    decision?: string; salaryPaise?: number; joiningDate?: string; reason?: string; otpRequestId?: string; code?: string;
+    decision?: string; salaryPaise?: number; joiningDate?: string; reason?: string; otpRequestId?: string; code?: string; ownerToldMinimumWage?: boolean;
   }) {
     const interview = await this.interviewFor(actor, interviewId);
     this.assertAwaitingDecision(interview);
     const decision = this.validateDecision(body, this.clock.now());
     if (!body.otpRequestId || !body.code) throw new BadRequestException('Type the code the owner reads out');
+    // 21 Dec 2026: checked before the owner's code is used up.
+    await this.interviews.assertSelectedSalaryAllowed(interview, { result: decision, selectedSalaryPaise: body.salaryPaise, ownerToldMinimumWage: body.ownerToldMinimumWage });
     const contact = this.contactOf({ branch: interview.vacancy.branch, business: interview.business });
     const verified = await this.otp.verifyOtp(body.otpRequestId, body.code, actor.id);
     if (!verified || !(await this.otp.consumeVerified(body.otpRequestId, normaliseIndianMobile(contact.phone), interviewResultOtpPurpose(interview.id)))) {
@@ -587,6 +591,7 @@ export class FieldSellingService {
       resultReason: decision === 'not_selected' ? body.reason : undefined,
       selectedSalaryPaise: decision === 'selected' ? body.salaryPaise : undefined,
       selectedJoiningDate: decision === 'selected' ? `${body.joiningDate}T00:00:00.000Z` : undefined,
+      ownerToldMinimumWage: body.ownerToldMinimumWage === true,
     }, {
       otpRequestId: body.otpRequestId,
       recordedByStaffId: actor.id,

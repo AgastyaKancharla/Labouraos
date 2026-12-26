@@ -47,6 +47,8 @@ export type MessageTopic = 'jobs' | 'payments' | 'referrals' | 'vacancy' | 'staf
 export function topicOf(kind: string | null | undefined): MessageTopic {
   const k = (kind ?? '').toLowerCase();
   if (!k) return 'updates';
+  // 21 Dec 2026: "your UPI ID / bank account changed" opens where it can be cancelled (Earnings, Payments).
+  if (k.startsWith('payout_details_')) return 'payments';
   if (k.startsWith('referral_') || k.startsWith('payout_')) return 'referrals';
   if (k.startsWith('vacancy_')) return 'vacancy';
   if (k.startsWith('claim_') || k.startsWith('replacement_') || k === 'worker_left') return 'staff';
@@ -101,6 +103,7 @@ const BY_KIND: Record<string, string> = {
   refund_paid: routes.home,
   payout_approved: routes.home,
   payout_paid: routes.home,
+  payout_failed: routes.earnings,
   signup_reminder: routes.home,
 };
 

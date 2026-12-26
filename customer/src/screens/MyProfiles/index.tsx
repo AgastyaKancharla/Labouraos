@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppHeader, EmptyState, Icon, Screen, StatusChip, Text } from '@/components';
+import { AppHeader, Banner, EmptyState, Icon, Screen, StatusChip, Text } from '@/components';
 import type { IconName } from '@/components/Icon';
 import { useI18n, type MessageKey } from '@/i18n';
 import { rupees } from '@/lib/money';
@@ -37,11 +38,17 @@ export default function MyProfiles() {
   const { account, activeProfile, setActiveProfileId, refreshAccount } = useAuth();
   const profiles = account?.profiles ?? [];
   const held = new Set(profiles.map((p) => p.kind));
+  /** 21 Dec 2026: the number is already on a record our team made; a call-back was asked. */
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   /** Start another kind of profile (the same steps as the role picker: the tracker row, then the form). */
   const start = async (kind: ProfileKind, href: string) => {
     try {
-      const { existingProfileId } = await api.startSignup(kind);
+      const { existingProfileId, alreadyRegistered: onRecord } = await api.startSignup(kind);
+      if (onRecord) {
+        setAlreadyRegistered(true);
+        return;
+      }
       if (existingProfileId) {
         await refreshAccount();
         setActiveProfileId(existingProfileId);
@@ -102,6 +109,9 @@ export default function MyProfiles() {
         })}
 
         <Text variant="h2" style={styles.head}>{t('profiles.another')}</Text>
+        {alreadyRegistered ? (
+          <Banner tone="info" title={t('pin.alreadyRegisteredTitle')} message={t('pin.alreadyRegisteredBody')} testID="profiles-already-registered" />
+        ) : null}
         {ways.filter((w) => w.show).map((w) => (
           <Pressable key={w.kind} accessibilityRole="button" onPress={() => void start(w.kind, w.href)} style={styles.way} testID={`profiles-add-${w.kind}`}>
             <View style={styles.wayIcon}>

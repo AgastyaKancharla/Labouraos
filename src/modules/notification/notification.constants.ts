@@ -405,6 +405,7 @@ const FLAG_TITLES: Record<string, string> = {
   interview_result_overdue: 'Interview result overdue',
   interview_no_result: 'Interview has no result',
   interview_result_due: 'Interview result due',
+  selected_salary_below_offer: 'Selected at a lower salary than the job offered',
   payment_overdue: 'Payment overdue',
   payment_mismatch: 'Payment does not match',
   business_many_rejections: 'Business rejects many candidates',
@@ -414,6 +415,7 @@ const FLAG_TITLES: Record<string, string> = {
   payout_name_mismatch: 'Payout name does not match',
   payout_shared_account: 'Payout account shared',
   payout_matches_staff: 'Payout account matches a staff member',
+  payout_self_referral: 'Possible self-referral: payout held',
   odd_hour_login: 'Login at an odd hour',
   screenshot_taken: 'Screenshot taken',
   hit_reversed: 'A hit was reversed',
@@ -453,6 +455,7 @@ export const MONEY_FLAG_KINDS = [
   'payout_name_mismatch',
   'payout_shared_account',
   'payout_matches_staff',
+  'payout_self_referral',
 ];
 
 /**

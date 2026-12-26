@@ -47,6 +47,9 @@ function Selected({ interview: i }: { interview: InterviewView }) {
   const [salary, setSalary] = useState<number | null>(i.vacancy.salaryPeriod === 'daily' ? null : i.vacancy.salaryMinPaise);
   const [joining, setJoining] = useState('');
   const [salaryAgreed, setSalaryAgreed] = useState(false);
+  // 21 Dec 2026: below the legal minimum wage the server refuses the OTP without this tick (the vacancy form's rule).
+  const [ownerTold, setOwnerTold] = useState(false);
+  const told = ownerTold ? { ownerToldMinimumWage: true } : {};
   const owner = i.business.contactName ?? t('fa15f.owner');
   const agent = (session?.staff.name ?? '').split(/\s+/)[0] ?? '';
   const confirmed = i.result === 'selected' && i.placement;
@@ -101,15 +104,16 @@ function Selected({ interview: i }: { interview: InterviewView }) {
               />
             ) : null}
             <DateField label={t('fa15s.joining')} required value={joining} onChange={setJoining} min={todayKeyIst()} testID="joining" />
+            <Checkbox label={t('fa15s.ownerTold')} checked={ownerTold} onChange={setOwnerTold} testID="owner-told-minimum" />
             {salary && joining && (!salaryTooHigh || salaryAgreed) ? (
               <OtpStep
                 testID="selected-otp"
                 sendLabel={t('fa15s.sendOtp', { owner })}
                 verifyLabel={t('fa15s.confirm')}
                 intro={(s) => t('selling.otpSentTo', { name: s.contactName ?? owner, last4: shownNumber(s.sentToPhone, s.sentToLast4) })}
-                send={(prev, channel) => selling.ownerOtp(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, otpRequestId: prev, ...(channel ? { channel } : {}) })}
+                send={(prev, channel) => selling.ownerOtp(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, ...told, otpRequestId: prev, ...(channel ? { channel } : {}) })}
                 verify={async (requestId, code) => {
-                  await selling.decision(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, otpRequestId: requestId, code });
+                  await selling.decision(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, ...told, otpRequestId: requestId, code });
                   await client.invalidateQueries({ queryKey: queryKeys.sellingInterview(i.id) });
                 }}
               />

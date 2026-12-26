@@ -7,13 +7,14 @@ import { linkPagesBaseUrl } from '@/api/config';
 import { queryKeys } from '@/api/queryClient';
 import type { PaymentsView } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppHeader, Button, Card, EmptyState, ErrorState, ListRow, LoadingState, Screen, StatusChip, TabScreen, Text } from '@/components';
+import { AppHeader, Banner, Button, Card, EmptyState, ErrorState, ListRow, LoadingState, Screen, StatusChip, TabScreen, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { JobSeekerMoney, PaidHero } from './JobSeekerMoney';
+import { PayoutChangeCancel } from '../shared/PayoutChangeCancel';
 
 const KIND_LABEL: Record<string, MessageKey> = {
   job_seeker_fee: 'pay.kind.job_seeker_fee',
@@ -93,14 +94,22 @@ export default function Payments() {
                   <View key={d.id} style={styles.gap} testID={`payments-due-${d.id}`}>
                     <Text variant="h2">{rupees(d.amountPaise)}</Text>
                     <Text>{KIND_LABEL[d.kind] ? t(KIND_LABEL[d.kind]) : d.label}</Text>
-                    <Button label={t('pay.payNow')} onPress={() => void pay(d)} testID={`payments-pay-${d.id}`} />
+                    {d.checking ? (
+                      // 21 Dec 2026: he says he paid — never "Pay now" while we check it with the bank.
+                      <>
+                        <Banner tone="info" title={t('jsfix.checkingTitle')} message={t('jsfix.checkingBody')} testID={`payments-checking-${d.id}`} />
+                        <Button label={t('jsfix.seePayment')} variant="secondary" onPress={() => void pay(d)} testID={`payments-see-${d.id}`} />
+                      </>
+                    ) : (
+                      <Button label={t('pay.payNow')} onPress={() => void pay(d)} testID={`payments-pay-${d.id}`} />
+                    )}
                   </View>
                 ))}
               </View>
             </Card>
           ) : null}
 
-          {isJobSeeker ? <JobSeekerMoney data={data} js={js} /> : null}
+          {isJobSeeker ? <JobSeekerMoney data={data} js={js} profileId={profileId} onChanged={() => void query.refetch()} /> : null}
 
           {!isJobSeeker ? (
           <>
@@ -153,6 +162,7 @@ export default function Payments() {
               <View style={styles.gap}>
                 <Text testID="payments-payout-saved">{data.payoutDetails ? t('pay.payoutSaved', { type: data.payoutDetails.type === 'upi' ? 'UPI' : t('pay.bank'), masked: data.payoutDetails.masked }) : t('pay.payoutNone')}</Text>
                 <Button label={t('payout.open')} variant="secondary" onPress={() => router.push(routes.payout)} testID="payments-payout-change" />
+                <PayoutChangeCancel profileId={profileId} cancellable={Boolean(data.payoutDetails?.changeCancellable)} onCancelled={() => void query.refetch()} testID="payments-cancel-change" />
               </View>
             </Card>
           ) : null}

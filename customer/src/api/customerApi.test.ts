@@ -1,9 +1,10 @@
 import { SessionStore } from '@/auth/session';
 import { createMemoryStore } from '@/lib/storage';
 import { createApiClient } from './client';
+import { translate } from '@/i18n/translate';
 import { errorText } from './errorText';
 import { ApiError } from './errors';
-import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
+import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toChatHours, toChatStep, toChatView, toDetails, toJobSeekerHome, toJourney, toPayments, toReferralHome, toSupport } from './live';
 import { waitFor } from '@testing-library/react-native';
 import { mockLinkToken, mockStepsApi } from '@/verify/mockSteps';
 import { MOCK_OTP, mockCustomerApi } from './mock';
@@ -78,6 +79,10 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
     const notBooked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 }, interview: { state: 'pending', businessName: 'Should not show' } });
     expect(notBooked.interview).toBeNull();
     expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, nextAction: 'pay_again' }).guarantee.status).toBe('deactivated');
+    // 21 Dec 2026: one hit ends the refund, not the 30 days — running on day 4, the refund no longer applies.
+    expect(toJobSeekerHome({ kind: 'job_seeker', status: 'active', steps: { payment: true }, payment: { state: 'confirmed' }, guarantee: { active: true, refundApplies: false, day: 4, days: 30 } }).guarantee).toMatchObject({ status: 'running', refundApplies: false, day: 4 });
+    // An older server sent only `active` (then meaning "the refund applies").
+    expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 } }).guarantee.refundApplies).toBe(true);
     // 4 Dec 2026: "partly verified" (his Aadhaar is genuine, the name is being checked) is read from idCheck.
     const partly = toJobSeekerHome({ kind: 'job_seeker', status: 'paid_waiting_id', steps: { payment: true }, currentStep: 'id_check', payment: { state: 'confirmed' }, idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: true } });
     expect(partly).toMatchObject({ idPartlyVerified: true, anotherIdRequested: true, steps: { idCheck: 'in_progress' } });
@@ -172,6 +177,19 @@ describe('the real API calls', () => {
     expect(calls[1].body).toMatchObject({ name: 'Manju', type: 'individual', individualRole: 'auto_driver', locality: 'JP Nagar', latitude: 12.9, heardFrom: 'laboura_app', otp: { requestId: 'otp_r', code: '123456' } });
     expect(calls[1].body).not.toHaveProperty('whatsappPhone');
     expect(result).toEqual({ profile: { id: 'p-2', kind: 'referral_partner', code: null, displayName: 'Manju' }, existing: true });
+  });
+
+  it('21 Dec: a number our team registered answers "we will call you" at the role picker and on the form, in the app\'s words', async () => {
+    const answer = { status: 409, body: { statusCode: 409, code: 'ALREADY_REGISTERED_CALL_BACK', callBackRequested: true, message: 'This number is already registered with Laboura.' } };
+    const { api } = live({ 'POST /me/signups': answer, 'POST /me/register/referral': answer });
+    expect(await api.startSignup('referral_partner')).toEqual({ existingProfileId: null, alreadyRegistered: true });
+    const failed = await api
+      .registerReferralPartner(
+        { name: 'Manju', partnerType: 'individual', individualKind: 'auto_driver', businessType: null, businessName: null, area: 'JP Nagar', pincode: '560078', pin: null, messageLanguage: 'en', whatsappPhone: null },
+        { requestId: 'otp_r', code: '123456' },
+      )
+      .catch((err: unknown) => err);
+    expect(errorText((key, params) => translate('kn', key, params), failed)).toBe(translate('kn', 'pin.alreadyRegisteredCallBack'));
   });
 
   it('vacancy: draft, step-up verify, then confirm; deletion: step-up verify, then the request', async () => {
@@ -447,5 +465,12 @@ describe('In-app chat (21 Dec 2026, docs/plans/app-chat-2026-12-21.md)', () => {
     expect(step.messages[0].body).toBe('Hi');
     await api.chatTap('p-1', 'talk_to_person');
     expect(calls[2].body).toEqual({ profileId: 'p-1', buttonId: 'talk_to_person' });
+  });
+});
+
+describe('21 Dec 2026: Payments "checking"', () => {
+  it('reads checking (missing = false)', () => {
+    const v = toPayments({ due: [{ id: 'd', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-1', payPageToken: null, checking: true }, { id: 'e', kind: 'job_seeker_fee', amountPaise: 49_900, label: 'PAY-2', payPageToken: null }] });
+    expect(v.due.map((d) => d.checking)).toEqual([true, false]);
   });
 });

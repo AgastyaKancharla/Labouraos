@@ -174,7 +174,7 @@ export const verifyEn = {
   'pay.underReview': 'Your registration is being checked by our team. We will call you — no payment is needed now.',
   'pay.paidButton': 'I have paid',
   'paid.confirmingTitle': 'Paid — confirming.',
-  'paid.confirmingBody': "We show it here as soon as the money reaches Laboura's bank. This can take a few minutes.",
+  'paid.confirmingBody': "We show it here as soon as the money reaches Laboura's bank. This can take up to 1 working day. We will message you when it is confirmed.",
   'paid.noScreenshot': 'A screenshot is never proof of payment — only the money arriving in our bank counts.',
   'paid.utrLabel': 'Paid already? Type the 12-digit UPI reference number to help us find it faster (optional)',
   'paid.utrSend': 'Send reference number',

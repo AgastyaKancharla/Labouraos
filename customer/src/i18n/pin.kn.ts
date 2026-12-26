@@ -27,4 +27,8 @@ export const pinKn = {
   'pin.saveRegistration': 'ನನ್ನ ವಿವರ ಉಳಿಸಿ',
   'pin.alreadySet': 'ಈ ಸಂಖ್ಯೆಗೆ ಈಗಾಗಲೇ PIN ಇದೆ. ಸೈನ್ ಇನ್ ಮಾಡಲು ಅದನ್ನು ನಮೂದಿಸಿ.',
   'pin.signInByPin': 'ಈಗ ಕೋಡ್‌ಗಳು ನಿಂತಿವೆ. ನಿಮ್ಮ PIN ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ.',
+  // 21 Dec 2026: the number is on a record our team made, which the app cannot open yet; a call-back was asked.
+  'pin.alreadyRegisteredTitle': 'ಈ ನಂಬರ್ ಈಗಾಗಲೇ Laboura ನಲ್ಲಿ ನೋಂದಣಿಯಾಗಿದೆ.',
+  'pin.alreadyRegisteredBody': 'ಇದನ್ನು ಆ್ಯಪ್‌ಗೆ ಜೋಡಿಸಲು ನಾವು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ.',
+  'pin.alreadyRegisteredCallBack': 'ಈ ನಂಬರ್ ಈಗಾಗಲೇ Laboura ನಲ್ಲಿ ನೋಂದಣಿಯಾಗಿದೆ. ಇದನ್ನು ಆ್ಯಪ್‌ಗೆ ಜೋಡಿಸಲು ನಾವು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ.',
 };

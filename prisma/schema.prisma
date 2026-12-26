@@ -966,6 +966,9 @@ model Interview {
   selectedJoiningDate            DateTime?
   candidateCheckAnswer           String?
   candidateCheckAt               DateTime?
+  /// 21 Dec 2026: when "Were you offered the job?" went to the candidate. Set with the owner's result request at the
+  /// end of the slot, or on its own when the owner gave the result before the sweep sent that request.
+  candidateCheckSentAt           DateTime?
   /// 25 Nov (rev 211, B6): "Was the shop real, at this address, and was the job as described?"
   /// asked with "Did they offer you?" until a candidate has said yes for this business.
   shopCheckAsked                 Boolean                @default(false)
@@ -1381,6 +1384,9 @@ model Payment {
   payoutAccountId     String?
   payoutAccount       PayoutAccount? @relation(fields: [payoutAccountId], references: [id], onDelete: SetNull)
   payerUtrHint        String?
+  /// The payer tapped "I have paid" (app or chat bot; 21 Dec 2026). Never proof of payment: for 24 hours the
+  /// app says "Checking your payment" instead of asking him to pay again (payer-says-paid.ts).
+  payerSaidPaidAt     DateTime?
   subjectType         String // job_seeker, business, referral, placement
   subjectId           String
   jobSeekerId         String?
@@ -2702,25 +2708,31 @@ model FollowUpTask {
 }
 
 model PayoutAccount {
-  id                   String    @id @default(uuid())
-  code                 String    @unique
-  ownerType            String // referral, job_seeker, business
-  ownerId              String
-  ownerNameAtEntry     String
-  method               String // upi, bank
-  maskedValue          String
-  valueHash            String
-  upiIdEncrypted       String?
-  bankAccountEncrypted String?
-  ifsc                 String?
-  verifiedName         String?
-  nameMatches          Boolean?
-  status               String    @default("pending_validation") // pending_validation, verified, flagged, superseded
-  validatedAt          DateTime?
-  activeFrom           DateTime
-  changeOtpRequestId   String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                    String    @id @default(uuid())
+  code                  String    @unique
+  ownerType             String // referral, job_seeker, business
+  ownerId               String
+  ownerNameAtEntry      String
+  method                String // upi, bank
+  maskedValue           String
+  valueHash             String
+  upiIdEncrypted        String?
+  bankAccountEncrypted  String?
+  ifsc                  String?
+  verifiedName          String?
+  nameMatches           Boolean?
+  status                String    @default("pending_validation") // pending_validation, verified, flagged, superseded
+  validatedAt           DateTime?
+  activeFrom            DateTime
+  changeOtpRequestId    String?
+  /// Partner test (21 Dec 2026): a change keeps the details it replaced and their status, so the
+  /// person can cancel it during the 48-hour wait and the old details come back as they were.
+  replacedAccountId     String?
+  replacedAccountStatus String?
+  /// Set when the person cancelled this change during the wait (the row is then superseded).
+  changeCancelledAt     DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   payments Payment[]
 
@@ -4254,9 +4266,14 @@ model CustomerCallbackRequest {
   accountId       String
   account         CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   profileId       String?
-  /// signup, payment, interview, refund, payout, vacancy, other
+  /// signup, payment, interview, refund, payout, vacancy, profile_change, other; app_connect (21 Dec 2026,
+  /// made by the server: the number is already on a record the office made, which the app cannot open yet).
   topic           String
   note            String?
+  /// app_connect only: the record the office made with this number (job_seeker, business or referral), so the
+  /// call task is about that record although the account has no profile.
+  subjectType     String?
+  subjectId       String?
   /// IST "HH:MM" window the person prefers (any time of day since 5 Dec 2026).
   preferredFrom   String?
   preferredTo     String?

@@ -108,6 +108,7 @@ export class InterviewController {
     resultReason?: string;
     selectedSalaryPaise?: number;
     selectedJoiningDate?: string;
+    ownerToldMinimumWage?: boolean;
   }) {
     return this.interviews.submitOwnerResult(token, body).then(publicOwnerResult);
   }

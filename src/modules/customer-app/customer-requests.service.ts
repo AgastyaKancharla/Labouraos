@@ -85,7 +85,7 @@ export class CustomerRequestsService {
 
   // ─── Links ────────────────────────────────────────────────────────────
 
-  async issueLink(accountId: string, profileId: string, body: Body) {
+  async issueLink(accountId: string, profileId: string, body: Body, sessionId?: string) {
     await this.assertNotDeleting(accountId);
     const profile = await this.scope.profile(accountId, profileId);
     const subjectId = profile.jobSeekerId ?? profile.referralId ?? profile.businessId!;
@@ -132,6 +132,10 @@ export class CustomerRequestsService {
       }
       if (profile.kind === 'business') this.scope.assertBusinessOwner(profile);
       const ownerType = profile.kind === 'job_seeker' ? 'job_seeker' : profile.kind === 'referral' ? 'referral' : 'business';
+      // Partner test (21 Dec 2026): whoever holds an unlocked phone must not open the change page. A fresh
+      // step-up for payout_details first (§3.6): the PIN in PIN sign-in, a code to the number otherwise.
+      if (!sessionId) throw new CustomerApiError(HttpStatus.FORBIDDEN, CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, 'Confirm it is you first', { purpose: 'payout_details' });
+      await this.signIn.consumeStepUp(sessionId, 'payout_details');
       const link = await this.payouts.createPageLinkForCustomer(ownerType, (profile.jobSeekerId ?? profile.referralId ?? profile.businessId)!, issuedTo, this.clock.now());
       return { url: publicPageLink('payoutDetails', link.token), purpose, expiresAt: link.expiresAt };
     }
@@ -181,6 +185,26 @@ export class CustomerRequestsService {
     return { url: publicPageLink('interviewResult', token), purpose: 'interview_result', expiresAt };
   }
 
+  /**
+   * POST /me/profiles/:profileId/payout-details/cancel-change (partner test, 21 Dec 2026): the owner
+   * cancels a change of his UPI ID or bank account while it waits out its 48 hours; the details it
+   * replaced come back as they were. The same step-up as opening the change page (payout_details).
+   */
+  async cancelPayoutChange(accountId: string, sessionId: string, profileId: string) {
+    await this.assertNotDeleting(accountId);
+    const profile = await this.scope.profile(accountId, profileId);
+    if (profile.kind === 'business') this.scope.assertBusinessOwner(profile);
+    const ownerType = profile.kind === 'job_seeker' ? 'job_seeker' : profile.kind === 'referral' ? 'referral' : 'business';
+    const ownerId = (profile.jobSeekerId ?? profile.referralId ?? profile.businessId)!;
+    const now = this.clock.now();
+    // Checked before the step-up is used, so a tap with nothing to cancel never spends it.
+    if (!(await this.payouts.pendingChange(ownerType, ownerId, now))) {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'No change of your payout details is waiting');
+    }
+    await this.signIn.consumeStepUp(sessionId, 'payout_details');
+    return this.payouts.cancelPendingChange(ownerType, ownerId, `customer:${accountId}`, now);
+  }
+
   private kindMismatch(kind: string): CustomerApiError {
     return new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.PROFILE_KIND_MISMATCH, `This is for a ${kind} profile`);
   }
@@ -212,8 +236,9 @@ export class CustomerRequestsService {
       throw validation('preferredFrom must be before preferredTo', { field: 'preferredFrom' });
     }
     const open = await this.prisma.customerCallbackRequest.findFirst({
-      // A "worker left" call (contract 8.2) is its own request and does not stand in for this one.
-      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { not: 'worker_left' } },
+      // A "worker left" call (contract 8.2) and a "connect to app" call (made by the server, 21 Dec 2026)
+      // are their own requests and do not stand in for this one.
+      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { notIn: ['worker_left', 'app_connect'] } },
       select: { id: true, status: true, createdAt: true },
     });
     if (open) return { created: false, body: open };

@@ -13,6 +13,9 @@ import { gstinCheckCharacter } from './business-proofs';
 import { businessCandidateAccess } from './business-candidate-access';
 import { seedOwnerPhotos } from '../../test-support/owner-photos';
 import { confirmVacancyForTest } from '../../test-support/confirm-vacancy';
+import { FirstHireService } from '../first-hire/first-hire.service';
+import { BusinessAutoCheckService } from './business-auto-check.service';
+import { ReviewFlagService } from '../review-flag/review-flag.service';
 
 /**
  * Business automatic verification (Master Guide rev 211–212, 25 Nov): B1 owner photos, B3 the
@@ -134,9 +137,13 @@ describe('Business automatic verification (rev 211–212)', () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.reviewFlag.deleteMany({ where: { subjectId: { in: businessIds } } });
+    await prisma.payment.deleteMany({ where: { businessId: { in: businessIds } } }).catch(() => undefined);
     await prisma.callRecord.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds }, provider: 'mock', providerCallId: { startsWith: 'av-' } } });
     await prisma.statusHistory.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds } } });
     await prisma.visitAssignment.deleteMany({ where: { businessId: { in: businessIds } } }).catch(() => undefined);
+    // The businesses stay (other rows point at them), so they are marked anonymised: the duplicate check skips
+    // anonymised businesses, and a second run in the same database is not matched against this run's pins and addresses.
+    await prisma.business.updateMany({ where: { id: { in: businessIds } }, data: { anonymisedAt: new Date() } }).catch(() => undefined);
     await app.close();
   });
 
@@ -357,6 +364,78 @@ describe('Business automatic verification (rev 211–212)', () => {
     const after = await prisma.business.findUniqueOrThrow({ where: { id: twin.id } });
     expect(after).toMatchObject({ verificationStatus: 'pending_visit', autoCheckStatus: 'failed' });
     expect(JSON.stringify(after.autoCheckReasons)).toContain(`Same GST number as ${first.code}`);
+  });
+
+  it('21 Dec 2026: a second business at the same address (other phone, no documents) raises the duplicate flag and holds the ₹499 first hire for a Team Lead; 15% stays open', async () => {
+    // A street of this run only, and pins away from every other test's, so earlier runs never match.
+    const street = `${suffix} Main Road, Jayanagar`;
+    // The first owner typed the PIN code with a space; the relative without one.
+    const address = { pincode: '560 041', shopNumber: '12', street };
+    const away = () => ({ latitude: 14 + Math.random(), longitude: 76 + Math.random() });
+    const first = await makeBusiness({ mapsLatitude: null });
+    await prisma.business.update({ where: { id: first.id }, data: { ...address, ...away() } });
+    const twin = await makeBusiness({ gstNumber: null, mapsLatitude: null });
+    // The relative types it a little differently: "No. 12", "9th cross jayanagar".
+    await prisma.business.update({ where: { id: twin.id }, data: { pincode: '560041', shopNumber: 'No 12', street: street.toLowerCase().replace(',', ''), ...away() } });
+    // A different shop at the same PIN code stays clear.
+    const neighbour = await makeBusiness({ gstNumber: null, mapsLatitude: null });
+    await prisma.business.update({ where: { id: neighbour.id }, data: { pincode: '560041', shopNumber: '40', street: `${suffix} Cross, Jayanagar`, ...away() } });
+    for (const b of [twin, neighbour]) await seedOwnerPhotos(prisma, b.id, { at: { latitude: 12.95, longitude: 77.6 } });
+    await sign(twin.id);
+    await sign(neighbour.id);
+
+    const after = await prisma.business.findUniqueOrThrow({ where: { id: twin.id } });
+    expect(after).toMatchObject({ autoCheckStatus: 'failed' });
+    expect(JSON.stringify(after.autoCheckReasons)).toContain(`Same address as ${first.code}`);
+    expect(after.verificationStatus).not.toBe('rejected');
+    const flag = await prisma.reviewFlag.findFirstOrThrow({ where: { kind: 'duplicate_business', subjectId: twin.id, status: 'open' } });
+    expect(flag.details).toMatchObject({ matchedBusinessCode: first.code, matchTypes: ['same_address'], holdsFirstHire: true });
+    expect(flag.raisedForStaffId).toBe(callAgent.id);
+    expect(await prisma.reviewFlag.count({ where: { kind: 'duplicate_business', subjectId: neighbour.id } })).toBe(0);
+    // The check running again (a proof added later) raises no second flag.
+    await app.get(BusinessAutoCheckService).run(twin.id, 'proof added');
+    expect(await prisma.reviewFlag.count({ where: { kind: 'duplicate_business', subjectId: twin.id } })).toBe(1);
+    // The first owner signing after the twin sees the same-address reason, but his ₹499 is not held: he came first.
+    await seedOwnerPhotos(prisma, first.id, { at: { latitude: 12.95, longitude: 77.6 } });
+    await sign(first.id);
+    expect(JSON.stringify((await prisma.business.findUniqueOrThrow({ where: { id: first.id } })).autoCheckReasons)).toContain(`Same address as ${twin.code}`);
+    expect(await prisma.reviewFlag.count({ where: { kind: 'duplicate_business', subjectId: first.id } })).toBe(0);
+    expect(await app.get(FirstHireService).status(first.id)).toMatchObject({ heldForReview: false });
+
+    const firstHire = app.get(FirstHireService);
+    const agent = { id: callAgent.id, role: 'call_agent' };
+    expect(await firstHire.status(twin.id)).toMatchObject({ heldForReview: true, plan: 'starter', paid: false });
+    const held = await firstHire.requestPayment(twin.id, agent).catch((e: { getResponse: () => unknown }) => e.getResponse());
+    expect(held).toMatchObject({ statusCode: 409, code: 'FIRST_HIRE_HELD_FOR_REVIEW' });
+    expect(await prisma.payment.count({ where: { businessId: twin.id } })).toBe(0);
+    // The neighbour is asked the ₹499 as usual.
+    expect(await firstHire.status(neighbour.id)).toMatchObject({ heldForReview: false });
+    // 15% with the guarantee is open meanwhile (the ₹499 then counts toward the 15%); going back to ₹499 waits.
+    await firstHire.choosePlan(twin.id, 'guarantee', agent);
+    await expect(firstHire.requestPayment(twin.id, agent)).resolves.toMatchObject({ amountPaise: expect.any(Number) });
+    await expect(firstHire.choosePlan(twin.id, 'starter', agent)).rejects.toThrow('Team Lead checks it');
+    // The Team Lead finds two real shops and dismisses the flag: the ₹499 plan opens again.
+    await app.get(ReviewFlagService).resolve(flag.id, { id: teamLead.id, role: 'team_lead' }, { status: 'dismissed', resolution: 'Two different shops in the same building, checked on a call' });
+    await expect(firstHire.choosePlan(twin.id, 'starter', agent)).resolves.toMatchObject({ plan: 'starter', heldForReview: false });
+  });
+
+  it('21 Dec 2026: two shops of one area with no pin of their own (the app sent the area\'s centre) are not the same address', async () => {
+    const centre = { latitude: 15 + Math.random(), longitude: 75 + Math.random() };
+    const area = await prisma.area.create({ data: { name: `AV Area ${suffix}`, nameKey: `av area ${suffix.toLowerCase()}`, pincode: '560041', ...centre } });
+    try {
+      const one = await makeBusiness({ gstNumber: null, mapsLatitude: null });
+      const two = await makeBusiness({ gstNumber: null, mapsLatitude: null });
+      await prisma.business.update({ where: { id: one.id }, data: { pincode: '560041', shopNumber: '3', street: `${suffix} Bazaar Street`, ...centre } });
+      await prisma.business.update({ where: { id: two.id }, data: { pincode: '560041', shopNumber: '88', street: `${suffix} Temple Road`, ...centre } });
+      await seedOwnerPhotos(prisma, two.id, { at: { latitude: 12.95, longitude: 77.6 } });
+      await sign(two.id);
+      const after = await prisma.business.findUniqueOrThrow({ where: { id: two.id } });
+      expect(JSON.stringify(after.autoCheckReasons)).not.toContain(one.code);
+      expect(await prisma.reviewFlag.count({ where: { kind: 'duplicate_business', subjectId: two.id } })).toBe(0);
+      expect(await app.get(FirstHireService).status(two.id)).toMatchObject({ heldForReview: false });
+    } finally {
+      await prisma.area.delete({ where: { id: area.id } });
+    }
   });
 
   it('B3 again when a missing proof is added: 1 proof fails, adding the Maps link verifies it automatically', async () => {

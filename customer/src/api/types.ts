@@ -158,7 +158,7 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'payout_details';
 
 export interface OtpSent {
   requestId: string;
@@ -347,6 +347,11 @@ export interface JobSeekerHome {
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */
     status: 'not_started' | 'waiting_id' | 'running' | 'placed' | 'ended' | 'deactivated';
+    /**
+     * 21 Dec 2026: the ₹499 refund still applies. A hit for no reply, saying No or not turning up ends the
+     * refund but not the 30 days: status stays 'running' (day X of 30) and this is false. Missing = applies.
+     */
+    refundApplies?: boolean;
     day: number | null;
     totalDays: number;
     endsOn: string | null;
@@ -524,7 +529,8 @@ export interface PayoutLine {
   id: string;
   firstName?: string | null;
   amountPaise: number;
-  status: 'due' | 'approved' | 'paid';
+  /** `failed`: the bank refused it; still owed and paid again once the details are right (21 Dec 2026). */
+  status: 'due' | 'approved' | 'paid' | 'failed';
   paidOn: string | null;
   upiRef: string | null;
 }
@@ -556,7 +562,7 @@ export interface ReferralHome {
   /** Ready WhatsApp text from the server, in the person's language (else the app's own). */
   shareText?: string | null;
   referrals: ReferralPerson[];
-  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[] };
+  money: { rewardPaise: number; duePaise: number; approvedPaise: number; paidPaise: number; yearTotalPaise: number; payouts: PayoutLine[]; failedPaise?: number };
   documents: SignedDocument[];
 }
 
@@ -671,6 +677,8 @@ export interface FirstHireStatus {
   upfrontDue?: boolean;
   /** The first person is selected: the plan can no longer be switched (only "Add the guarantee"). */
   planLocked: boolean;
+  /** 21 Dec 2026: another business at the same address: the ₹499 plan waits for our team's check (15% stays open). Absent on an older server. */
+  heldForReview?: boolean;
   firstHireFeePaise: number;
   laterHireFeePercent: number;
   gstPercent: number;
@@ -779,6 +787,8 @@ export interface JourneyEntry {
   result: 'selected' | 'not_selected' | null;
   resultReason: string | null;
   selectedSalaryPaise: number | null;
+  /** 21 Dec 2026: selected at less than the job offered: what the job offered (a month). */
+  offeredSalaryPaise?: number | null;
   joiningDate: string | null;
   /** This step counted as a hit (declined, no reply, missed). */
   hit: boolean;
@@ -824,11 +834,25 @@ export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'g
 
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {
-  due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null }[];
+  /** checking (21 Dec 2026): he says he paid (UPI reference typed, or "I have paid" in the last 24 hours); not proof. */
+  due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null; checking?: boolean }[];
   paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */
-  payoutDetails: { type: 'upi' | 'bank'; masked: string; /** After the 48-hour wait the new details are used from here. */ activeFrom?: string | null } | null;
+  payoutDetails: {
+    type: 'upi' | 'bank';
+    masked: string;
+    /** After the 48-hour wait the new details are used from here. */
+    activeFrom?: string | null;
+    /** 21 Dec 2026: this change is still waiting and can be cancelled (the earlier details come back). */
+    changeCancellable?: boolean;
+  } | null;
+}
+
+/** POST …/payout-details/cancel-change (21 Dec 2026): the earlier details, in use again (masked). */
+export interface PayoutChangeCancelled {
+  type: 'upi' | 'bank';
+  masked: string;
 }
 
 /** A call-back request I made (GET /me/callback-requests), for Help → My requests. */

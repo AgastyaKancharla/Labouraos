@@ -69,8 +69,8 @@ describe('CustomerPaymentsService and CustomerPartnerService', () => {
       });
       const out = await payments.payments('acc-1', 'p-1');
       expect(out.due).toEqual([
-        { id: 'pay-a', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: payPageTokenFor('pay-a') },
-        { id: 'pay-b', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: null },
+        { id: 'pay-a', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: payPageTokenFor('pay-a'), checking: false },
+        { id: 'pay-b', kind: 'job_seeker_fee', amountPaise: 49900, label: 'PAY-00013', payPageToken: null, checking: false },
       ]);
     });
 
@@ -149,6 +149,26 @@ describe('CustomerPaymentsService and CustomerPartnerService', () => {
       expect(out.lines[2]).toMatchObject({ status: 'paid', referenceLast4: '3333' });
       expect(out.payoutDetails).toEqual({ type: 'upi', masked: 'su••@ybl' });
       expect(out.changePendingUntil).toEqual(new Date(NOW.getTime() + 24 * 60 * 60 * 1000));
+    });
+
+    it('a payout the bank refused stays on Earnings and My people as failed, with its amount, counted once (21 Dec 2026)', async () => {
+      const { partners, prisma } = setup({
+        profile: partnerProfile,
+        payments: [
+          { jobSeekerId: 'js-4', amount: 15000, status: 'failed', paidAt: null, createdAt: NOW, bankUtr: null, gatewayReference: null, jobSeeker: { name: 'Imran Khan' }, placement: { joinedDate: new Date('2026-12-02T00:00:00Z') } },
+          { jobSeekerId: 'js-5', amount: 15000, status: 'pending', paidAt: null, createdAt: NOW, bankUtr: null, gatewayReference: null, jobSeeker: { name: 'Ravi' }, placement: null },
+        ],
+        people: [person({ id: 'js-4', name: 'Imran Khan', placements: [{ joinedDate: new Date('2026-12-02T00:00:00Z') }] })],
+      });
+      const out = await partners.earnings('acc-1', 'p-3');
+      // Failed is its own figure: not "due", not "on the way", not lost.
+      expect(out).toMatchObject({ duePaise: 15000, approvedPaise: 0, failedPaise: 15000, paidThisYearPaise: 0 });
+      expect(out.lines[0]).toMatchObject({ firstName: 'Imran', amountPaise: 15000, status: 'failed', paidAt: null, referenceLast4: null });
+      // Only payouts that will never be paid are left out; a failed one is asked for.
+      const where = (prisma.payment.findMany.mock.calls[0] as unknown as [{ where: { status: { notIn: string[] } } }])[0].where;
+      expect(where.status.notIn).not.toContain('failed');
+      const rows = await partners.referrals('acc-1', 'p-3');
+      expect(rows[0]).toMatchObject({ firstName: 'Imran', stage: 'joined', earning: { amountPaise: 15000, status: 'failed', paidAt: null, referenceLast4: null } });
     });
   });
 });

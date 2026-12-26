@@ -139,12 +139,43 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(JSON.stringify(home)).not.toMatch(/serviceDown|waitingForService/);
   });
 
-  it('a declined offer ends the refund', async () => {
+  it('a declined offer ends the refund, not his 30 days: the day counter runs on (21 Dec 2026)', async () => {
     prisma.interview.findFirst.mockResolvedValue(null);
     prisma.jobSeekerHit.findFirst.mockResolvedValueOnce({ id: 'hit' });
     const home = await service.jobSeekerHome(profile);
     expect(home.refund.state).toBe('not_owed');
-    expect(home.guarantee.active).toBe(false);
+    // Two facts: still active and getting offers on day 9 of 30, and the refund no longer applies.
+    expect(home.guarantee).toEqual(expect.objectContaining({ active: true, refundApplies: false, day: 9, days: 30 }));
+    expect(home.nextAction).toBe('wait_for_offer');
+  });
+
+  it('with no hit both are true; after day 30, or once deactivated, neither (21 Dec 2026)', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    expect((await service.jobSeekerHome(profile)).guarantee).toEqual(expect.objectContaining({ active: true, refundApplies: true, day: 9 }));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 1, paymentReceivedAt: new Date('2026-10-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-10-20T06:00:00.000Z') });
+    prisma.jobSeekerHit.findFirst.mockResolvedValueOnce({ id: 'hit' });
+    expect((await service.jobSeekerHome(profile)).guarantee).toEqual(expect.objectContaining({ active: false, refundApplies: false, day: null }));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'deactivated', hitCount: 3, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') });
+    const paused = await service.jobSeekerHome(profile);
+    expect(paused.guarantee).toEqual(expect.objectContaining({ active: false, refundApplies: false, day: null }));
+    expect(paused.nextAction).toBe('pay_again');
+  });
+
+  it('21 Dec 2026: paused after 3 hits and he says he paid again: wait for the bank, never "pay again"', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'deactivated', hitCount: 3, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') });
+    journey.status.mockResolvedValueOnce({
+      otpRequired: false,
+      currentStep: 'payment',
+      steps: { consent: true, selfie: true, idCheck: true, payment: false },
+      idCheck: { waitingForTeamLead: false, lastResult: 'verified' },
+      stopped: null,
+      termsAcceptedAt: new Date('2026-11-20T05:00:00.000Z'),
+      payment: { state: 'confirming', amountPaise: 49900, confirmedAt: null },
+    });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.payment.state).toBe('confirming');
+    expect(home.nextAction).toBe('wait_for_payment_confirmation');
   });
 });
 
@@ -163,7 +194,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
     else process.env.PUBLIC_APP_URL = originalUrl;
   });
 
-  const homeAt = async (now: Date) => {
+  const homeAt = async (now: Date, payments?: unknown[]) => {
     const prisma = {
       referral: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'RF-00001', name: 'Test Partner', pausedAt: null, photoStoragePath: null }),
@@ -174,7 +205,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
       consent: { findFirst: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue([]) },
       payment: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: jest.fn().mockResolvedValue(payments ?? [
           // paid at 10:00 IST on 15 March 2027: last financial year
           { amount: 15000, status: 'succeeded', createdAt: new Date('2027-03-15T04:30:00Z'), paidAt: new Date('2027-03-15T04:30:00Z'), bankUtr: 'U1', gatewayReference: null },
         ]),
@@ -200,5 +231,15 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
   it('at 23:55 IST on 31 March they still count', async () => {
     const home = await homeAt(new Date('2027-03-31T18:25:00Z'));
     expect(home.money.yearTotalPaise).toBe(15000);
+  });
+
+  it('a payout the bank refused stays on Home as failed with its amount, never as ₹0 (21 Dec 2026)', async () => {
+    const at = new Date('2027-01-10T06:00:00Z');
+    const home = await homeAt(at, [
+      { amount: 15000, status: 'failed', createdAt: at, paidAt: null, bankUtr: null, gatewayReference: null },
+      { amount: 15000, status: 'cancelled', createdAt: at, paidAt: null, bankUtr: null, gatewayReference: null },
+    ]);
+    expect(home.money).toMatchObject({ duePaise: 0, approvedPaise: 0, paidPaise: 0, failedPaise: 15000 });
+    expect(home.money.statement).toEqual([{ amountPaise: 15000, status: 'failed', date: at, upiReference: null }]);
   });
 });

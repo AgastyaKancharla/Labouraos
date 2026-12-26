@@ -17,7 +17,11 @@ import { wizbizMl } from './wizbiz.ml';
 import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
 import { contactusMl } from './contactus.ml';
+import { dec21bizMl } from './dec21biz.ml';
 import { appchatMl } from './appchat.ml';
+import { jsfixMl } from './jsfix.ml';
+import { payfailMl } from './payfail.ml';
+import { payoutchangeMl } from './payoutchange.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -39,7 +43,11 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec7jsMl,
   ...bpMl,
   ...contactusMl,
+  ...dec21bizMl,
   ...appchatMl,
+  ...jsfixMl,
+  ...payfailMl,
+  ...payoutchangeMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",
@@ -217,7 +225,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'pay.underReview': "നിങ്ങളുടെ രജിസ്ട്രേഷൻ ഞങ്ങളുടെ ടീം പരിശോധിക്കുന്നു. ഞങ്ങൾ നിങ്ങളെ വിളിക്കും — ഇപ്പോൾ പണം അടയ്ക്കേണ്ട.",
   'pay.paidButton': "ഞാൻ അടച്ചു",
   'paid.confirmingTitle': "അടച്ചു — ഉറപ്പാക്കുന്നു.",
-  'paid.confirmingBody': "പണം Laboura-യുടെ ബാങ്കിൽ എത്തിയാൽ ഉടൻ ഇവിടെ കാണിക്കും. ഇതിന് കുറച്ചു മിനിറ്റ് എടുക്കാം.",
+  'paid.confirmingBody': "പണം Laboura-യുടെ ബാങ്കിൽ എത്തിയാൽ ഉടൻ ഇവിടെ കാണിക്കും. ഇതിന് 1 പ്രവൃത്തി ദിവസം വരെ എടുത്തേക്കാം. ഉറപ്പായാൽ ഞങ്ങൾ നിങ്ങൾക്ക് സന്ദേശം അയയ്ക്കും.",
   'paid.noScreenshot': "സ്ക്രീൻഷോട്ട് ഒരിക്കലും പേമെന്റിന്റെ തെളിവല്ല — പണം ഞങ്ങളുടെ ബാങ്കിൽ എത്തുന്നത് മാത്രമേ കണക്കാക്കൂ.",
   'paid.utrLabel': "ഇതിനകം അടച്ചോ? ഞങ്ങൾക്ക് വേഗം കണ്ടെത്താൻ 12 അക്ക UPI റഫറൻസ് നമ്പർ ടൈപ്പ് ചെയ്യുക (വേണമെങ്കിൽ മാത്രം)",
   'paid.utrSend': "റഫറൻസ് നമ്പർ അയയ്ക്കുക",

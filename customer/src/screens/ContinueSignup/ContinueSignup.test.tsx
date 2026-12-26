@@ -23,6 +23,14 @@ describe('Continue after sign-in', () => {
     expect(signupIntent.get()).toBeNull();
   });
 
+  it('21 Dec: a number our team registered goes to the role picker, which says we will call (no form)', async () => {
+    signupIntent.set('job_seeker');
+    const api = fakeApi({ startSignup: async () => ({ existingProfileId: null, alreadyRegistered: true }) });
+    await renderWithApp(<ContinueSignup />, { api, account: account() });
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/role?registered=1'));
+    expect(router.replace).not.toHaveBeenCalledWith('/register/job-seeker');
+  });
+
   it('a number that already has that profile opens it, with nothing to fill again', async () => {
     signupIntent.set('job_seeker');
     await renderWithApp(<ContinueSignup />, { account: account({ profiles: [jsProfile] }) });

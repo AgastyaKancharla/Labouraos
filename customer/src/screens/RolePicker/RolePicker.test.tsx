@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import MyProfiles from '../MyProfiles';
@@ -31,6 +31,22 @@ describe('Role picker', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('21 Dec: a number our team already registered gets "we will call you", not a form that ends in "already registered"', async () => {
+    const api = fakeApi({ startSignup: async () => ({ existingProfileId: null, alreadyRegistered: true }) });
+    await renderWithApp(<RolePicker />, { api, account: account() });
+    expect(screen.queryByTestId('role-already-registered')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('role-job_seeker'));
+    expect(await screen.findByTestId('role-already-registered')).toHaveTextContent(/This number is already registered with Laboura\..*We'll call you to connect it to the app\./);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('21 Dec: the same words when the welcome card sent the person here (?registered=1)', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValueOnce({ registered: '1' });
+    await renderWithApp(<RolePicker />, { account: account() });
+    expect(await screen.findByTestId('role-already-registered')).toBeTruthy();
+  });
+
   it('5 Dec: adding a second profile opens its form filled from one I have (a person’s profile before a business)', async () => {
     await renderWithApp(<RolePicker />, { account: account({ profiles: [bizProfile, jsProfile] }) });
     await fireEvent.press(await screen.findByTestId('role-referral_partner'));
@@ -48,6 +64,15 @@ describe('Role picker', () => {
 });
 
 describe('My profiles', () => {
+  it('21 Dec: "+ Add another" on a number our team registered says we will call, with no form', async () => {
+    const api = fakeApi();
+    api.startSignup.mockResolvedValue({ existingProfileId: null, alreadyRegistered: true });
+    await renderWithApp(<MyProfiles />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: bizProfile.id });
+    await fireEvent.press(await screen.findByTestId('profiles-add-job_seeker'));
+    expect(await screen.findByTestId('profiles-already-registered')).toHaveTextContent(/We'll call you to connect it to the app/);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('lists every profile, a pencil on the current one, switches Home to the one tapped, and offers other ways to use Laboura', async () => {
     const api = fakeApi();
     api.startSignup.mockResolvedValue({ existingProfileId: null });

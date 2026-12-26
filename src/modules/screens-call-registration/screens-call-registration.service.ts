@@ -19,6 +19,7 @@ import { readPublicLinkPhone } from '../../common/public-link-store.service';
 import { AreaService } from '../area/area.service';
 import { areaAutoFillMaxMeters } from '../business/area-auto-fill';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { payerSaysPaid } from '../payment/payer-says-paid';
 
 /**
  * Read endpoints for the call agent console's registration screens
@@ -125,7 +126,7 @@ export class ScreensCallRegistrationService {
       this.prisma.payment.findFirst({
         where: { jobSeekerId: seeker.id, type: 'activation' },
         orderBy: { createdAt: 'desc' },
-        select: { status: true, payerUtrHint: true, confirmedAt: true },
+        select: { status: true, payerUtrHint: true, payerSaidPaidAt: true, confirmedAt: true },
       }),
       this.prisma.publicLink.findMany({
         where: { purpose: 'payment_only', subjectType: 'job_seeker', subjectId: seeker.id },
@@ -145,8 +146,10 @@ export class ScreensCallRegistrationService {
     const listed = new Set(listedTrades.map((trade) => trade.nameKey));
     const given = new Set(consents.map((consent) => consent.purpose));
     const paymentStep = registration.steps.payment;
+    // A typed UPI reference, or his "I have paid" tap in the last 24 hours (21 Dec 2026): the agent sees
+    // "Paid — confirming" too, so nobody asks him to pay again. Never proof of payment.
     const paymentState =
-      paymentStep.state !== 'done' && payment?.status === 'pending' && payment.payerUtrHint ? 'confirming' : paymentStep.state;
+      paymentStep.state !== 'done' && payment && payerSaysPaid(payment, now) ? 'confirming' : paymentStep.state;
     const otherPayerLink = paymentLinks[0] ?? null;
     const paid = Boolean(seeker.paymentReceivedAt);
     const steps = registration.steps;

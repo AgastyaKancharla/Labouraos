@@ -35,6 +35,8 @@ export interface StaffResultBody {
   joiningDate?: string;
   /** Not selected: one of the fixed reasons. */
   reason?: string;
+  /** Selected below the legal minimum wage: the owner was told (21 Dec 2026, the vacancy form's tick). */
+  ownerToldMinimumWage?: boolean;
   /** Mode A: the code request and the code the owner read out. */
   otpRequestId?: string;
   code?: string;
@@ -97,6 +99,8 @@ export class InterviewStaffResultService {
     const interview = await this.load(interviewId, actor);
     this.assertAwaiting(interview);
     const decision = this.validate(body);
+    // 21 Dec 2026: below the legal minimum needs the owner-told tick before a code is sent.
+    await this.interviews.assertSelectedSalaryAllowed(interview, { result: decision, selectedSalaryPaise: body.salaryPaise, ownerToldMinimumWage: body.ownerToldMinimumWage });
     const contact = this.contactOf(interview);
     const result = await this.otp.sendBoundOtp(contact.phone, interviewStaffResultOtpPurpose(interview.id, resultDetailsHash(body)), actor.id, body.otpRequestId, otpChannel(body.channel));
     if (!body.otpRequestId) {
@@ -141,6 +145,8 @@ export class InterviewStaffResultService {
     this.assertAwaiting(interview);
     const decision = this.validate(body);
     const note = this.cleanNote(body.note);
+    // 21 Dec 2026: checked before the owner's code is used up.
+    await this.interviews.assertSelectedSalaryAllowed(interview, { result: decision, selectedSalaryPaise: body.salaryPaise, ownerToldMinimumWage: body.ownerToldMinimumWage });
     const modeA = Boolean(body.otpRequestId || body.code);
     let source: typeof RESULT_SOURCE_AGENT_OTP | typeof RESULT_SOURCE_AGENT_CALL;
     let otpRequestId: string | null = null;
@@ -170,6 +176,7 @@ export class InterviewStaffResultService {
         resultReason: decision === 'not_selected' ? body.reason : undefined,
         selectedSalaryPaise: decision === 'selected' ? body.salaryPaise : undefined,
         selectedJoiningDate: decision === 'selected' ? `${body.joiningDate}T00:00:00.000Z` : undefined,
+        ownerToldMinimumWage: body.ownerToldMinimumWage === true,
       }, { otpRequestId, recordedByStaffId: actor.id, reason, source, callRecordId, note, guardNoShowAgainstCandidate: source === RESULT_SOURCE_AGENT_CALL }, interview);
     } catch (error) {
       // Two people recording at once: the loser gets the same 409 as a late second record.

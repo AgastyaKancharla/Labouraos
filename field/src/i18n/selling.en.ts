@@ -148,6 +148,7 @@ export const sellingEn = {
   'fa15s.sendOtp': 'Send OTP to {owner}',
   'fa15s.confirm': 'Confirm',
   'fa15s.fillFirst': 'Enter the salary and pick the joining date, then send the owner the OTP.',
+  'fa15s.ownerTold': 'Owner told about the legal minimum wage (only if the salary is below it; the OTP is refused without this tick)',
   'fa15s.step2': '2 · Fee, paid now or within 24 hours',
   'fa15s.feeLine': '{percent}% of {salary}',
   'fa15s.gstLine': 'GST {percent}%',

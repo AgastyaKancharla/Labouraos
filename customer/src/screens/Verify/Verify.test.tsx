@@ -98,6 +98,10 @@ describe('Job seeker steps in the app', () => {
 
     // Never "done" on tapping Pay: it waits for the bank.
     expect(await screen.findByTestId('reg-confirming')).toHaveTextContent(/Paid — confirming/);
+    // 21 Dec 2026: his "I have paid" is saved on the server (Home, Payments and the chat then say "Checking your payment").
+    await waitFor(() => expect(steps.saidPaid).toHaveBeenCalledWith('mock-pay'));
+    expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/up to 1 working day/);
+    expect(screen.getByTestId('reg-confirming')).not.toHaveTextContent(/few minutes/);
     // Rev 211: paid while the bank confirms → his ID check comes now; the 30 days start once it passes.
     expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/Your 30 days start only after your government ID is verified/);
     await fireEvent.press(screen.getByTestId('reg-paid-id-now'));
@@ -112,6 +116,34 @@ describe('Job seeker steps in the app', () => {
     expect(verified).toHaveTextContent(/Aadhaar verified by UIDAI/);
     expect(verified).toHaveTextContent(/15-08-1998/);
     expect(openSecureSheet).not.toHaveBeenCalled();
+  });
+
+  it('21 Dec 2026: "I have paid" is saved; coming back later shows "confirming", not the same QR; "Back to pay" still opens it', async () => {
+    const steps = spiedSteps();
+    await renderVerify('registration', 'p-js', steps);
+    await openWithCode('reg-code');
+    await screen.findByTestId('reg-consent');
+    for (const p of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms']) {
+      await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
+    }
+    await fireEvent.press(screen.getByTestId('reg-consent-agree'));
+    await fireEvent.press(await screen.findByTestId('reg-selfie-camera-take'));
+    await fireEvent.press(await screen.findByTestId('reg-selfie-camera-use'));
+    await fireEvent.press(await screen.findByTestId('reg-pay-agree'));
+    await fireEvent.press(await screen.findByTestId('reg-pay-paid'));
+    await waitFor(() => expect(steps.saidPaid).toHaveBeenCalledWith('mock-pay'));
+    expect(await screen.findByTestId('reg-confirming')).toBeTruthy();
+
+    // He closes the app and opens the step again: the server says "confirming", so no QR.
+    screen.unmount();
+    await renderVerify('registration', 'p-js', steps);
+    await openWithCode('reg-code');
+    await fireEvent.press(await screen.findByTestId('reg-resume-continue'));
+    expect(await screen.findByTestId('reg-confirming')).toBeTruthy();
+    expect(screen.queryByTestId('reg-pay-qr')).toBeNull();
+    // Not paid after all: "Back to pay" shows the QR again.
+    await fireEvent.press(screen.getByTestId('reg-paid-back'));
+    expect(await screen.findByTestId('reg-pay-qr')).toBeTruthy();
   });
 
   it('a code that ran out goes back to the code step; finished steps stay finished', async () => {

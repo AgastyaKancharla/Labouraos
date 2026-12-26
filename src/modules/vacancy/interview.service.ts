@@ -49,7 +49,9 @@ import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-tas
 import { joiningDateText } from '../placement/joining-text';
 import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
 import { PayGateService } from '../pay-gates/pay-gate.service';
-import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
+import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_APP, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
+import { SELECTED_BELOW_MINIMUM_CODE, SELECTED_SALARY_BELOW_OFFER_FLAG, SelectedSalaryCheck, selectedSalaryCheck } from './selected-salary-check';
+import { tradeNameKey } from '../trade/trade.service';
 import { formatClock12IST, formatDateTime12IST } from '../../common/time/clock12';
 import { APP_INTERVIEW_SOURCE } from './app-interview';
 
@@ -167,6 +169,8 @@ export const RESULT_LINK_RESENT_ACTION = 'interview.result_link_resent';
  * code, or the field agent's "Didn't come" — they are answered and close as resolved by the system.
  */
 export const RESULT_REMINDER_FLAG_KINDS = ['interview_result_due', 'interview_result_overdue'] as const;
+/** Interview statuses a recorded owner result leaves (Selected / Not selected → completed, Did not come → no_show). */
+const EARLY_RESULT_STATUSES = ['completed', 'no_show'] as const;
 
 const RESULT_LABELS: Record<string, string> = {
   selected: 'selected', not_selected: 'not selected', candidate_no_show: 'did not come',
@@ -813,6 +817,8 @@ export class InterviewService {
       answerBy: null,
       resultOverdue: false,
       vacancySalaryMinPaise: interview.vacancy.salaryPeriod === 'daily' ? null : interview.vacancy.salaryMinPaise,
+      // 21 Dec 2026: what "Selected" checks the salary against (the page shows the minimum-wage tick and the lower-salary note).
+      ...(await this.selectedSalaryLimits(interview)),
       maskedPhone: `******${link.phone.replace(/\D/g, '').slice(-4)}`,
       awaitingResult: interview.status === 'confirmed' && !interview.resultRecordedAt,
       reasons: NOT_SELECTED_REASONS,
@@ -984,8 +990,19 @@ export class InterviewService {
   async processResultDeadlines(now = this.clock.now()) {
     await this.closeAnsweredResultReminders();
     const policy = await this.pricingService.current();
+    const checkWindowStart = new Date(now.getTime() - policy.interviewResultCloseHours * 60 * 60 * 1000);
     const interviews = await this.prisma.interview.findMany({
-      where: { status: 'confirmed' },
+      where: {
+        OR: [
+          { status: 'confirmed' },
+          // 21 Dec 2026: the owner gave his result before the slot ended (or before this sweep sent the request), so no
+          // request went and the candidate was never asked. He is asked now, once, while his answer link can still open.
+          {
+            status: { in: [...EARLY_RESULT_STATUSES] }, resultRecordedAt: { not: null }, resultRequestSentAt: null, candidateCheckSentAt: null,
+            slotEndsAt: { lte: now, gt: checkWindowStart },
+          },
+        ],
+      },
       include: { business: true, jobSeeker: true, vacancy: true },
       orderBy: { slotEndsAt: 'asc' },
     });
@@ -993,7 +1010,12 @@ export class InterviewService {
     let dueNotices = 0;
     let overdueFlags = 0;
     let closed = 0;
+    let candidateChecksSent = 0;
     for (const interview of interviews) {
+      if (interview.status !== 'confirmed') {
+        if (await this.sendLateCandidateOfferCheck(interview, now, checkWindowStart)) candidateChecksSent += 1;
+        continue;
+      }
       let raisedReminder = false;
       if (!interview.resultRequestSentAt && interview.slotEndsAt.getTime() <= now.getTime()) {
         await this.sendOwnerResultRequest(interview, now, policy.interviewResultCloseHours);
@@ -1042,7 +1064,35 @@ export class InterviewService {
         }
       }
     }
-    return { requestsSent, dueNotices, overdueFlags, closed };
+    return { requestsSent, dueNotices, overdueFlags, closed, candidateChecksSent };
+  }
+
+  /**
+   * AGENTS.md §6 "The candidate is asked at the end of the slot whether they were offered the job", whatever the owner
+   * said (21 Dec 2026, business scenario test: an owner who said "Not selected" in the app while the walk-in window was
+   * still open, then hired the person directly, was never checked). Claimed once (candidateCheckSentAt), so two sweeps
+   * never send it twice. His "yes" against the owner's "not selected" raises interview_result_mismatch as before.
+   */
+  private async sendLateCandidateOfferCheck(
+    interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
+    now: Date,
+    checkWindowStart: Date,
+  ): Promise<boolean> {
+    if (!interview.resultRecordedAt || interview.resultRequestSentAt || interview.candidateCheckSentAt) return false;
+    if (interview.slotEndsAt.getTime() > now.getTime() || interview.slotEndsAt.getTime() <= checkWindowStart.getTime()) return false;
+    const claimed = await this.prisma.interview.updateMany({
+      where: { id: interview.id, resultRequestSentAt: null, candidateCheckSentAt: null, resultRecordedAt: { not: null } },
+      data: { candidateCheckSentAt: now },
+    });
+    if (claimed.count !== 1) return false;
+    try {
+      await this.sendCandidateOfferCheck(interview);
+      return true;
+    } catch (error) {
+      // One failed send never stops the sweep for the other interviews.
+      this.resultReminderLogger.warn(`The candidate offer check for interview ${interview.id} could not be sent: ${(error as Error).message}`);
+      return false;
+    }
   }
 
   async validateOwnerResultLink(token: string) {
@@ -1065,7 +1115,14 @@ export class InterviewService {
     resultReason?: string;
     selectedSalaryPaise?: number;
     selectedJoiningDate?: string;
+    ownerToldMinimumWage?: boolean;
   }) {
+    // 21 Dec 2026: a salary below the legal minimum without the tick is refused before the owner's code is used up.
+    if (input.result === 'selected') {
+      const pending = await this.consentLinks.validateInterviewActionToken(token, 'owner_result');
+      const before = await this.prisma.interview.findUnique({ where: { id: pending.interviewId }, include: { business: true, jobSeeker: true, vacancy: true } });
+      if (before) await this.assertSelectedSalaryAllowed(before, input);
+    }
     const link = await this.consentLinks.verifyInterviewOwnerOtp(token, input.otpRequestId, input.otpCode);
     const interview = await this.prisma.interview.findUnique({
       where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
@@ -1101,6 +1158,8 @@ export class InterviewService {
       resultReason?: string;
       selectedSalaryPaise?: number;
       selectedJoiningDate?: string;
+      /** The owner ticked that he was told about the legal minimum wage (needed for a salary below it). */
+      ownerToldMinimumWage?: boolean;
     },
     meta: {
       otpRequestId: string | null;
@@ -1147,6 +1206,13 @@ export class InterviewService {
     }
     // M10 (rev 178): a suspended business selects no one (it interviews no one while suspended).
     if (input.result === 'selected' && isBusinessSuspended(interview.business, now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
+    // 21 Dec 2026: the selected salary against the legal minimum (tick needed) and the vacancy's own offer (flagged).
+    // The paid-interview screen in the app (26 Dec 2026) has no tick: there it is never refused, and a salary below the
+    // legal minimum is flagged for the business's agent and Team Lead like one below the offer.
+    const fromApp = meta.source === RESULT_SOURCE_OWNER_APP;
+    const salaryCheck = input.result === 'selected'
+      ? await this.assertSelectedSalaryAllowed(interview, fromApp ? { ...input, ownerToldMinimumWage: true } : input)
+      : null;
     const status = input.result === 'candidate_no_show' ? 'no_show' : 'completed';
     await this.prisma.$transaction(async (tx) => {
       const awaiting: Prisma.InterviewWhereInput = { id: interview.id, status: 'confirmed', resultRecordedAt: null };
@@ -1244,6 +1310,11 @@ export class InterviewService {
       after: {
         status, result: input.result, resultReason: input.resultReason ?? null, selectedSalaryPaise: input.selectedSalaryPaise ?? null, selectedJoiningDate: joiningDate?.toISOString() ?? null,
         resultSource: meta.source, resultCallRecordId: meta.callRecordId ?? null,
+        ...(salaryCheck ? {
+          legalMinimumPaise: salaryCheck.legalMinimumPaise, belowLegalMinimum: salaryCheck.belowLegalMinimum,
+          ownerToldMinimumWage: salaryCheck.belowLegalMinimum ? true : input.ownerToldMinimumWage === true,
+          offeredSalaryFromPaise: salaryCheck.offeredFromPaise, belowOffer: salaryCheck.belowOffer,
+        } : {}),
       },
       changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate', 'resultSource', 'resultCallRecordId', 'resultNote'],
       reason: meta.reason,
@@ -1261,6 +1332,7 @@ export class InterviewService {
     const placement = input.result === 'selected'
       ? await this.placements.createAwaitingPaymentFromInterview(interview.id, now)
       : null;
+    if (salaryCheck?.belowOffer || (fromApp && salaryCheck?.belowLegalMinimum)) await this.flagSalaryBelowOffer(interview, salaryCheck, meta.source, (placement as { id?: string } | null)?.id ?? null);
     // A replacement awaiting its salary-upgrade payment (D3) gets "joining confirmed" from the payment, not here.
     if (interview.vacancy.replacementForPlacementId && placement && joiningDate && placement.status !== 'awaiting_payment') {
       // Owner decision 5 Dec 2026: a future date with the weekday and the shift's start (joining-text.ts).
@@ -1280,6 +1352,92 @@ export class InterviewService {
       });
     }
     return { id: interview.id, status, result: input.result, placement };
+  }
+
+  /** The legal minimum and the vacancy's lowest offer (both monthly) a selected salary is checked against. */
+  private async selectedSalaryLimits(interview: {
+    business: { minimumWageZone: number | null };
+    vacancy: { tradeSkill: string; salaryMinPaise: number | null; salaryPeriod: string | null };
+  }): Promise<{ legalMinimumPaise: number; offeredSalaryFromPaise: number | null }> {
+    const check = await this.checkSelectedSalary(interview, 0);
+    return { legalMinimumPaise: check.legalMinimumPaise, offeredSalaryFromPaise: check.offeredFromPaise };
+  }
+
+  private async checkSelectedSalary(
+    interview: {
+      business: { minimumWageZone: number | null };
+      vacancy: { tradeSkill: string; salaryMinPaise: number | null; salaryPeriod: string | null };
+    },
+    selectedSalaryPaise: number,
+  ): Promise<SelectedSalaryCheck> {
+    const policy = await this.pricingService.current();
+    const trade = await this.prisma.trade.findFirst({
+      where: { active: true, nameKey: tradeNameKey(interview.vacancy.tradeSkill ?? '') },
+      select: { minimumWageLevel: true },
+    });
+    return selectedSalaryCheck(policy, {
+      selectedSalaryPaise,
+      zone: interview.business.minimumWageZone,
+      level: trade?.minimumWageLevel ?? 'unskilled',
+      vacancy: interview.vacancy,
+    });
+  }
+
+  /**
+   * 21 Dec 2026 (business scenario test): every path that records "Selected" (the owner's link and app, the field
+   * agent in the shop, the agent's call) calls this before the owner's code is used up and again when it records.
+   * Below the legal minimum for the vacancy's trade and the business's zone: refused unless the owner's tick that he
+   * was told is sent (the vacancy form's rule: it warns and asks the tick, it never blocks with the tick). Returns the
+   * check (null for any other result); the fee is still worked out from the salary given, as before.
+   */
+  async assertSelectedSalaryAllowed(
+    interview: {
+      business: { minimumWageZone: number | null };
+      vacancy: { tradeSkill: string; salaryMinPaise: number | null; salaryPeriod: string | null };
+    },
+    input: { result?: string; selectedSalaryPaise?: number; ownerToldMinimumWage?: unknown },
+  ): Promise<SelectedSalaryCheck | null> {
+    if (input.result !== 'selected' || !Number.isSafeInteger(input.selectedSalaryPaise) || (input.selectedSalaryPaise ?? 0) <= 0) return null;
+    const check = await this.checkSelectedSalary(interview, input.selectedSalaryPaise as number);
+    if (check.belowLegalMinimum && input.ownerToldMinimumWage !== true) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: SELECTED_BELOW_MINIMUM_CODE,
+        message: `This salary is below the legal minimum wage for this work (about ${formatINR(check.legalMinimumPaise)} a month). The owner is the employer and must pay at least the legal minimum. Tick that the owner was told to record it.`,
+        legalMinimumPaise: check.legalMinimumPaise,
+        selectedSalaryPaise: check.selectedSalaryPaise,
+      });
+    }
+    return check;
+  }
+
+  /**
+   * A selected salary below the vacancy's own lowest offer is recorded as given (no written rule blocks it) and flagged
+   * for the business's agent and his Team Lead, who check it with the owner and the candidate. Never blocks the result.
+   */
+  private async flagSalaryBelowOffer(
+    interview: { id: string; code: string; businessId: string; jobSeekerId: string; proposedByStaffId: string; business: { accountAgentId: string | null; leadCreatedByStaffId: string | null } },
+    check: SelectedSalaryCheck,
+    source: ResultSource,
+    placementId: string | null,
+  ): Promise<void> {
+    try {
+      await this.reviewFlags.raise({
+        kind: SELECTED_SALARY_BELOW_OFFER_FLAG,
+        subjectType: 'interview',
+        subjectId: interview.id,
+        raisedForStaffId: interview.business.accountAgentId ?? interview.business.leadCreatedByStaffId ?? interview.proposedByStaffId,
+        details: {
+          businessId: interview.businessId, interviewId: interview.id, interviewCode: interview.code, jobSeekerId: interview.jobSeekerId, placementId,
+          selectedSalaryPaise: check.selectedSalaryPaise, offeredSalaryFromPaise: check.offeredFromPaise,
+          legalMinimumPaise: check.legalMinimumPaise, belowLegalMinimum: check.belowLegalMinimum, resultSource: source,
+          action: 'Check the salary with the owner and the candidate',
+        },
+      });
+    } catch (error) {
+      this.resultReminderLogger.warn(`Flagging the low selected salary of interview ${interview.id} failed: ${(error as Error).message}`);
+    }
   }
 
   async submitCandidateOfferCheck(token: string, answer: 'yes' | 'no', shopAnswer?: 'yes' | 'no') {
@@ -1545,7 +1703,7 @@ export class InterviewService {
   ) {
     const claimed = await this.prisma.interview.updateMany({
       where: { id: interview.id, status: 'confirmed', resultRequestSentAt: null },
-      data: { resultRequestSentAt: now, candidateCheckAnswer: 'no_answer' },
+      data: { resultRequestSentAt: now, candidateCheckSentAt: now, candidateCheckAnswer: 'no_answer' },
     });
     if (claimed.count !== 1) return;
     const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + closeHours * 60 * 60 * 1000);

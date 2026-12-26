@@ -55,7 +55,7 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { ApproveJobSeekerRefundDto } from './dto/approve-refund.dto';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { ReconsentRequiredException } from '../legal/legal-status';
-import { PAID_WAITING_ID, REACTIVATABLE_STATUSES, isJobSeekerStatus } from './job-seeker.status';
+import { PAID_WAITING_ID, PAY_AGAIN_STATUS, REACTIVATABLE_STATUSES, isJobSeekerStatus } from './job-seeker.status';
 import { assertRejectionOverride, findRefundRejection, refundLockKey } from '../refund/refund-rejection';
 import { markJobSeekerRefunded } from './job-seeker-refunded';
 import { validateJobSeekerAge } from './job-seeker.validator';
@@ -750,7 +750,11 @@ export class JobSeekerService {
       changedFields: ['termsAcceptedAt', 'termsAcceptedFloorPaise', 'termsAcceptedVersion', 'termsAcceptedLanguage', 'termsAcceptedHash'],
       city: seeker.city,
     });
-    const payment = await this.createActivationPayment(jobSeekerId, undefined, undefined, options.amountPaise);
+    // 21 Dec 2026: after 3 hits his own link takes the ₹499 again — the same reactivation request
+    // staff send (§6: paying ₹499 again resets the hits and the 30 days). The Rs 99 link amount is for a first payment only.
+    const payment = seeker.status === PAY_AGAIN_STATUS
+      ? await this.createReactivationRequest(seeker, 'system', { via: 'own_link' })
+      : await this.createActivationPayment(jobSeekerId, undefined, undefined, options.amountPaise);
     return { terms: { ...terms, termsAcceptedAt: now }, payment };
   }
 
@@ -772,7 +776,20 @@ export class JobSeekerService {
         `Job seeker must be deactivated, closed or refunded to be reactivated. Current status: '${jobSeeker.status}'`,
       );
     }
+    return this.createReactivationRequest(jobSeeker, actorId);
+  }
 
+  /**
+   * The ₹499 "pay again" request (reactivation: true): on the bank's confirmation PaymentService resets
+   * the hits and starts a new 30 days. One path for the staff reactivate route and, since 21 Dec 2026,
+   * the job seeker's own link after 3 hits (the app's "Pay ₹499 to start again"). An open request is
+   * reused, never a second one (UpiCollectionService.createRequestRecord).
+   */
+  private async createReactivationRequest(
+    jobSeeker: { id: string; code: string; city: string; dateOfBirth: Date | null },
+    actorId: string,
+    options: { via?: 'staff' | 'own_link' } = {},
+  ) {
     await this.assertTermsCurrent(jobSeeker.id);
     const policy = await this.getPolicy();
     // Coming back is another ₹499 payment: the same ID gate as the first one (Fable final re-check, L-5).
@@ -800,11 +817,13 @@ export class JobSeekerService {
         paymentCode: upiRequest.paymentCode,
         amount: upiRequest.amountPaise,
         reactivation: true,
+        ...(options.via === 'own_link' ? { via: 'own_link' } : {}),
       },
       city: jobSeeker.city,
     });
 
     return {
+      sentBy: upiRequest.sentBy ?? null,
       paymentId: upiRequest.paymentId,
       paymentCode: upiRequest.paymentCode,
       paymentLink: upiRequest.paymentLink,

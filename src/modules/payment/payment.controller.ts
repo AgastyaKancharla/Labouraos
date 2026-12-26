@@ -195,6 +195,14 @@ export class PaymentController {
     return this.upiCollectionService.saveUtrHint(token, utr);
   }
 
+  /** 21 Dec 2026: "I have paid" from the app's payment step — a claim, never proof (payer-says-paid.ts). */
+  @Post('request/:token/said-paid')
+  @Public('token page: the job seeker, business or partner proves who they are with the link token')
+  @HttpCode(HttpStatus.OK)
+  async savePayerSaysPaid(@Param('token') token: string) {
+    return this.upiCollectionService.savePayerSaysPaid(token);
+  }
+
   @Post('request/:token/card')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   @HttpCode(HttpStatus.OK)

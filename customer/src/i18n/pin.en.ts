@@ -27,4 +27,8 @@ export const pinEn = {
   'pin.saveRegistration': 'Save my details',
   'pin.alreadySet': 'This number already has a PIN. Enter it to sign in.',
   'pin.signInByPin': 'Codes are off for now. Sign in with your PIN.',
+  // 21 Dec 2026: the number is on a record our team made, which the app cannot open yet; a call-back was asked.
+  'pin.alreadyRegisteredTitle': 'This number is already registered with Laboura.',
+  'pin.alreadyRegisteredBody': "We'll call you to connect it to the app.",
+  'pin.alreadyRegisteredCallBack': "This number is already registered with Laboura. We'll call you to connect it to the app.",
 };

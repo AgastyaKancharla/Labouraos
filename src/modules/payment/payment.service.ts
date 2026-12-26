@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { SELF_REFERRAL_FLAG, SELF_REFERRAL_REASON_WORDS, selfReferralReasons, type SelfReferralReason } from './self-referral';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
@@ -72,7 +73,7 @@ export interface BankFeedWebhookResult {
 }
 
 /** Flags Finance may close from the Finance screens (POST /payments/review-flags/:id/resolve). */
-const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch'];
+const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch', SELF_REFERRAL_FLAG];
 const PAYMENT_FLAG_KINDS = ['payment_mismatch', ...PAYOUT_FLAG_KINDS];
 /**
  * A credit typed in from the statement: at most ₹1 crore, never in the future,
@@ -834,6 +835,8 @@ export class PaymentService {
     const credit = { id: creditId };
     const { bankUtr, amountPaise, receivedAt, remark } = event;
     if (!remark || !remark.trim()) {
+      const byUtr = await this.matchByPayerUtr(credit.id, event, booking, confirmedBy, enteredByStaffId);
+      if (byUtr) return byUtr;
       await this.reviewFlagService.raise({
         kind: 'payment_mismatch',
         subjectType: 'bank_credit',
@@ -854,6 +857,8 @@ export class PaymentService {
     );
 
     if (!matchedPayment) {
+      const byUtr = await this.matchByPayerUtr(credit.id, event, booking, confirmedBy, enteredByStaffId);
+      if (byUtr) return byUtr;
       await this.reviewFlagService.raise({
         kind: 'payment_mismatch',
         subjectType: 'bank_credit',
@@ -1003,6 +1008,88 @@ export class PaymentService {
       paymentId: matchedPayment.id,
       bankCreditId: credit.id,
     };
+  }
+
+  /**
+   * 21 Dec 2026 (job seeker scenario test, problem 6): a real UPI ₹499 (job seeker activation, a first payment
+   * or a pay-again) whose app dropped Laboura's note (no reference, or a note that names no request) is matched
+   * when the bank's own reference (UTR) is the 12-digit UPI reference the payer typed on his request (`payerUtrHint`), AND the amount is exactly the
+   * amount asked, AND exactly one pending request (of any kind) carries that reference. Anything else is left to
+   * Finance as before (null: the caller raises its usual flag). The bank's line is the proof (§6: a
+   * screenshot never is); his typed reference only says which request it belongs to. It goes through the
+   * same claim-then-confirm path as a note match, so a repeat of the same bank line is the usual idempotent
+   * skip (the bank UTR is unique) and a payment confirmed meanwhile is never confirmed twice.
+   */
+  private async matchByPayerUtr(
+    creditId: string,
+    event: { bankUtr: string; amountPaise: number; receivedAt: Date; eventAt?: Date },
+    booking: { at: Date; note: string | null },
+    confirmedBy: 'bank_feed' | 'finance_manual',
+    enteredByStaffId?: string,
+  ): Promise<BankFeedWebhookResult | null> {
+    // 26 Dec 2026: a line Finance types by hand is matched by Finance itself (main's rule for app UPI: nothing is
+    // paid until a person matches it; the typed UTR shows to them as a reason). Only the bank's own feed matches here.
+    if (confirmedBy !== 'bank_feed') return null;
+    const utr = normaliseUtr(event.bankUtr);
+    if (!/^\d{12}$/.test(utr)) return null;
+    // Exactly one pending request of any kind carries that reference (two: Finance decides).
+    const requests = await this.prisma.payment.findMany({
+      where: { payerUtrHint: utr, status: 'pending' },
+      select: { id: true, code: true, type: true, method: true, upiReference: true, expectedAmountPaise: true, amount: true },
+      take: 2,
+    });
+    if (requests.length !== 1) return null;
+    const request = requests[0]!;
+    // Job seekers' ₹499 by UPI only (the case the scenario test found); business fees stay with Finance as before.
+    if (request.type !== 'activation' || request.method !== 'upi_direct' || !request.upiReference || request.expectedAmountPaise === null) return null;
+    const expected = request.expectedAmountPaise ?? request.amount;
+    if (expected !== event.amountPaise) return null;
+    // Nothing else is already matched to this request (a credit kept for it, or a voided one waiting for its line).
+    const already = await this.prisma.bankCredit.count({ where: { matchedPaymentId: request.id, id: { not: creditId } } });
+    if (already > 0) return null;
+
+    const claimed = await this.prisma.bankCredit.updateMany({
+      where: { id: creditId, status: 'unmatched' },
+      data: { status: 'matched', matchedPaymentId: request.id },
+    });
+    if (claimed.count !== 1) return null;
+    const release = () =>
+      this.prisma.bankCredit.updateMany({
+        where: { id: creditId, status: 'matched', matchedPaymentId: request.id },
+        data: { status: 'unmatched', matchedPaymentId: null },
+      });
+    let confirmed: Awaited<ReturnType<PaymentService['onPaymentSucceeded']>>;
+    try {
+      confirmed = await this.onPaymentSucceeded(request.id, {
+        confirmedAt: event.eventAt ?? event.receivedAt,
+        confirmedBy,
+        ...(enteredByStaffId ? { confirmedByStaffId: enteredByStaffId } : {}),
+        bankUtr: utr,
+        bookedAt: booking.at,
+        bookingNote: booking.note,
+        bankCreditId: creditId,
+        expectedAmountPaise: expected,
+      });
+    } catch (error) {
+      await release();
+      throw error;
+    }
+    if (!confirmed || !('received' in confirmed) || ('amountMismatch' in confirmed && confirmed.amountMismatch)
+      || ('alreadyProcessed' in confirmed && confirmed.alreadyProcessed) || ('alreadyFailed' in confirmed && confirmed.alreadyFailed)) {
+      // Not confirmed by this line: the credit goes back to Finance with its usual flag.
+      await release();
+      return null;
+    }
+    await this.auditService.log({
+      actorId: await this.fallbackActorId(enteredByStaffId),
+      action: 'bank_credit.matched_by_payer_utr',
+      entityType: 'BankCredit',
+      entityCode: utr,
+      after: { paymentCode: request.code, paymentType: request.type, amountPaise: event.amountPaise, by: 'payer_utr_hint' },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason: "The bank's UTR equals the UPI reference the payer typed, and the amount is exactly the amount asked",
+    });
+    return { received: true, status: 'succeeded', reason: 'matched_by_payer_utr', paymentId: request.id, bankCreditId: creditId };
   }
 
   /**
@@ -1740,6 +1827,14 @@ export class PaymentService {
       });
     }
 
+    // Partner test (21 Dec 2026): a payout that looks like the partner referring himself is flagged for
+    // Finance at once (never paid until the flag is closed as genuine). Never stops the payout being made.
+    try {
+      await this.selfReferralHold(payment);
+    } catch (error) {
+      this.logger.warn(`Self-referral check for ${payment.code} skipped: ${(error as Error).message}`);
+    }
+
     // Phase 18 Task 4: Automatically queue payout details link for referral partner if no account
     if (placement.jobSeeker.referredById) {
       const auditStaffId = await this.fallbackActorId(actorId);
@@ -1851,6 +1946,96 @@ export class PaymentService {
     return actor?.id ?? SYSTEM_ACTOR_ID;
   }
 
+  /**
+   * "You never earn for referring yourself" (partner terms 3.4; partner test, 21 Dec 2026). For one
+   * referral payout: the self-referral flag that holds it (open, or closed as fraud), raising it now if
+   * the referred person matches one of the partner's numbers, his payout details or his full name
+   * (self-referral.ts). A flag Finance closed as genuine lets it go and is never raised again for it.
+   */
+  async selfReferralHold(payment: Pick<Payment, 'id' | 'code' | 'type' | 'referralId' | 'subjectId' | 'jobSeekerId'>): Promise<{ flagId: string; flagCode: string; reasons: SelfReferralReason[] } | null> {
+    if (payment.type !== 'referral_payout' || !payment.jobSeekerId) return null;
+    const flags = await this.prisma.reviewFlag.findMany({
+      where: { kind: SELF_REFERRAL_FLAG, subjectType: 'payment', subjectId: payment.id },
+      orderBy: { raisedAt: 'desc' },
+    });
+    const reasonsOf = (details: unknown): SelfReferralReason[] => {
+      const r = details && typeof details === 'object' ? (details as Record<string, unknown>).reasons : null;
+      return Array.isArray(r) ? (r.filter((x) => typeof x === 'string') as SelfReferralReason[]) : [];
+    };
+    const holding = flags.find((f) => f.status === 'open' || isFraudFinding(f));
+    if (holding) return { flagId: holding.id, flagCode: holding.code, reasons: reasonsOf(holding.details) };
+    if (flags.length > 0) return null; // closed as genuine: Finance checked it.
+
+    const referralId = payment.referralId || payment.subjectId;
+    const [partner, seeker, partnerAccounts, seekerAccounts] = await Promise.all([
+      this.prisma.referral.findUnique({
+        where: { id: referralId },
+        select: {
+          code: true, name: true, phone: true, whatsappPhone: true,
+          business: { select: { phone: true, additionalContactPhone: true, contactWhatsAppPhone: true } },
+          customerProfiles: { select: { account: { select: { phone: true } } } },
+        },
+      }),
+      this.prisma.jobSeeker.findUnique({ where: { id: payment.jobSeekerId }, select: { code: true, name: true, phone: true, whatsappPhone: true } }),
+      this.prisma.payoutAccount.findMany({ where: { ownerType: 'referral', ownerId: referralId }, select: { valueHash: true } }),
+      this.prisma.payoutAccount.findMany({ where: { ownerType: 'job_seeker', ownerId: payment.jobSeekerId }, select: { valueHash: true } }),
+    ]);
+    if (!partner || !seeker) return null;
+    const reasons = selfReferralReasons(
+      {
+        name: partner.name,
+        phones: [
+          partner.phone, partner.whatsappPhone,
+          partner.business?.phone, partner.business?.additionalContactPhone, partner.business?.contactWhatsAppPhone,
+          ...partner.customerProfiles.map((p) => p.account?.phone),
+        ],
+        payoutHashes: partnerAccounts.map((a) => a.valueHash),
+      },
+      { name: seeker.name, phones: [seeker.phone, seeker.whatsappPhone], payoutHashes: seekerAccounts.map((a) => a.valueHash) },
+    );
+    if (reasons.length === 0) return null;
+    // Codes and reasons only: never a phone number or a UPI ID in the flag.
+    const flag = await this.reviewFlagService.raise({
+      kind: SELF_REFERRAL_FLAG,
+      subjectType: 'payment',
+      subjectId: payment.id,
+      details: {
+        paymentId: payment.id,
+        paymentCode: payment.code,
+        referralId,
+        referralCode: partner.code,
+        jobSeekerId: payment.jobSeekerId,
+        jobSeekerCode: seeker.code,
+        reasons,
+        reason: reasons.map((r) => SELF_REFERRAL_REASON_WORDS[r]).join('; '),
+      },
+    });
+    await this.auditService.log({
+      actorId: await this.fallbackActorId(undefined),
+      action: 'referral_payout.self_referral_flagged',
+      entityType: 'Payment',
+      entityCode: payment.code,
+      after: { flagCode: flag.code, reasons },
+      changedFields: [],
+      reason: 'The referred person matches the partner (partner terms 3.4: never paid for referring yourself)',
+    });
+    return { flagId: flag.id, flagCode: flag.code, reasons };
+  }
+
+  /** Refuses to approve or pay a referral payout held by a self-referral flag (409, code payout_self_referral). */
+  private async assertNotSelfReferral(payment: Payment): Promise<void> {
+    const hold = await this.selfReferralHold(payment);
+    if (!hold) return;
+    throw new ConflictException({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'payout_self_referral',
+      message: `Possible self-referral (${hold.reasons.map((r) => SELF_REFERRAL_REASON_WORDS[r]).join('; ') || 'flagged'}). Close flag ${hold.flagCode} as genuine before paying; the partner terms never pay for referring yourself.`,
+      paymentId: payment.id,
+      flagId: hold.flagId,
+    });
+  }
+
   private async loadPayoutPayment(paymentId: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
@@ -1906,6 +2091,7 @@ export class PaymentService {
       if (!termsConsent) {
         throw new BadRequestException('Referral partner has not signed agreement terms');
       }
+      await this.assertNotSelfReferral(payment);
     } else if (payment.type === 'refund') {
       if (payment.jobSeekerId || payment.subjectType === 'job_seeker') {
         const jsId = payment.jobSeekerId || payment.subjectId;
@@ -2356,6 +2542,8 @@ export class PaymentService {
         `Payment cannot be marked paid without being approved first. Current status: '${payment.status}'`,
       );
     }
+    // A payout approved before a self-referral was found (or flagged since) is not paid either.
+    if (payment.type === 'referral_payout') await this.assertNotSelfReferral(payment);
 
     // 2. A UTR is one movement of money: unused anywhere in the books (409 otherwise)
     await assertUtrUnused(this.prisma, bankUtr, { paymentId: payment.id });

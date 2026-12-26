@@ -104,6 +104,7 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
     let mockOtpService: { sendOtp: jest.Mock; verifyOtp: jest.Mock; sendPublicPageOtp: jest.Mock; consumeVerifiedForPage: jest.Mock };
     let mockPricingService: { current: jest.Mock };
     let mockReviewFlagService: { raise: jest.Mock };
+    let mockCustomerNotifications: { payoutDetailsChanged: jest.Mock };
     let service: PayoutAccountService;
 
     const policy = {
@@ -188,6 +189,8 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
         raise: jest.fn().mockResolvedValue({ id: 'flag-1' }),
       };
 
+      mockCustomerNotifications = { payoutDetailsChanged: jest.fn().mockResolvedValue(undefined) };
+
       service = new PayoutAccountService(
         mockPrisma as never,
         new PublicLinkStoreService(mockPrisma as never),
@@ -197,6 +200,7 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
         mockMessagingService as never,
         mockOtpService as never,
         mockReviewFlagService as never,
+        mockCustomerNotifications as never,
       );
     });
 
@@ -304,9 +308,13 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
             status: 'pending_validation',
             activeFrom: now,
             changeOtpRequestId: null,
+            replacedAccountId: null,
+            replacedAccountStatus: null,
           }),
         }),
       );
+      // The first details ever added are not a change: no "your details changed" message.
+      expect(mockCustomerNotifications.payoutDetailsChanged).not.toHaveBeenCalled();
 
       // Single-use check: cannot reuse token
       await expect(
@@ -326,7 +334,8 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
     it('enforces 48-hour cooling period and supersedes old account when changed', async () => {
       // Simulate existing account
       mockPrisma.payoutAccount.findMany.mockResolvedValueOnce([
-        { id: 'pa-old', status: 'verified', activeFrom: new Date('2026-10-01') },
+        { id: 'pa-older', status: 'pending_validation', activeFrom: new Date('2026-09-01'), createdAt: new Date('2026-09-01') },
+        { id: 'pa-old', status: 'verified', activeFrom: new Date('2026-10-01'), createdAt: new Date('2026-10-01') },
       ]);
 
       const now = new Date('2026-11-10T10:00:00Z');
@@ -372,9 +381,14 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
           data: expect.objectContaining({
             changeOtpRequestId: 'otp-req-change',
             activeFrom: expectedActiveFrom,
+            // 21 Dec 2026: the change remembers the newest details it replaced, and their status, so it can be cancelled.
+            replacedAccountId: 'pa-old',
+            replacedAccountStatus: 'verified',
           }),
         }),
       );
+      // ...and the owner hears about it in the app at once.
+      expect(mockCustomerNotifications.payoutDetailsChanged).toHaveBeenCalledWith('pa-1');
     });
 
     it('raises payout_shared_account and marks flagged when same valueHash belongs to another owner', async () => {

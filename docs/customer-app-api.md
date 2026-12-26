@@ -112,6 +112,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), too many links in an hour (10 per profile), or the list of people opened too often (60 an hour per account, §24) |
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
+| `ALREADY_REGISTERED_CALL_BACK` | 409 | The mobile is already on a record our team made (job seeker, business or partner) that this account cannot open (§3.1b: PIN sign-in never connects one; or it is on another account). `callBackRequested: true`: a call-back with topic `app_connect` was asked for the person. The app says "This number is already registered with Laboura. We'll call you to connect it to the app." and opens no form (21 Dec 2026) |
 | `CHAT_BUTTON_STALE` | 409 | In-app chat (§24): the tapped button is not on the latest bot message of an open bot chat (tapped twice, an old message, or the chat is with a person or closed). Reload the chat (`GET /me/chat`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 | `FEATURE_OFF` | 404 | "Jobs for me" / "People for my vacancy" (§24) is switched off on this server: hide it (`GET /config` says `jobsAndPeople: false`) |
@@ -268,6 +269,7 @@ Rules:
 - **Connect to the app (owner's call, 25 Dec 2026):** a person the office registered on a call sees a fresh, empty account until a Team Lead, Manager or the CEO checks on a call that the number is theirs and calls `POST /customer-accounts/connect-records` `{ phone, reason }` (staff route) → `{ accountId, allowedUntil, linked: [{ kind, code }] }`. It links the office's records with that number to the number's account (making the account when the person has not opened the app yet; `linkedVia: "staff_confirmed"`), **clears the account's PIN and signs every phone out** (whoever set that PIN was never checked), and opens the same 30-minute window in which `create_pin` is offered. After the window the number answers `needs_help` until staff open it again. `404` when the office has no unlinked record with the number (nothing changes); `409 NOT_ALLOWED` for a blocked or deleting account. Audited with the reason. Known and open until codes are back: on a number with no office record and no account, whoever sets the first PIN owns the account.
 - **Staff screen for both routes: "App sign-in help"** (web, `screens/shared/App-SignInHelp`, `/app-sign-in-help` in each portal): Team Lead (a card on Records), Manager (menu, under App sign-ups) and CEO (a tab of Job Seekers), and a button on a person's or business's own page for those three roles that fills the number in. The staff member picks "Join a call record to the app" or "They forgot their PIN", ticks that they called the number and it is the person, writes how they checked, and confirms on the last 4 digits. The screen then says until when (India time) the person can set a new PIN and what to tell them. The whole number is not shown again once the request is sent, and no PIN is ever shown.
 - Changing the mobile in the app answers `409 SIGN_IN_BY_PIN` (an agent changes it after a call).
+- **A number our team already registered (21 Dec 2026, scenario test 6f):** such a number has no app account, so `pin/start` offers `create_pin` and the new account has no profile (nothing is connected). Choosing that kind in the role picker (`POST /me/signups`) starts the sign-up with `withTeam: true` (25 Dec 2026); sending its form answers `409 ALREADY_REGISTERED_CALL_BACK` (no record code, no "open it") and makes one `app_connect` call-back about that record (`CustomerCallbackRequest.subjectType/subjectId`, at most one open per account; it does not use up the person's own "Call me back"). The open sign-up of that kind is closed (`gave_up`, so no "finish your sign-up" reminders), and `customer.app_connect_requested` is audited. The back office turns the request into a callback task about the record for the agent who looks after it; the call agent's list shows "Wants the app" and tells them to check it is the person and to tell their Team Lead if the person did not use the app (someone else typed the number). The staff check on a call that connects the record (`POST /customer-accounts/connect-records`, 25 Dec 2026) is the way in after that call.
 
 ### 3.1c A code once, then the PIN (switch `app_signup_code`, off by default; owner, 25 Dec 2026)
 
@@ -513,7 +515,8 @@ number for this kind, so the form would be refused at its end. The app then show
 Laboura" instead of the form. Never whose record it is, its code or any detail: a PIN does
 not prove the number. If an open
 sign-up of that kind exists it is returned (`200`). If I already have that kind
-of profile: `409 PROFILE_EXISTS` with `profileId`. Needs a verified mobile
+of profile: `409 PROFILE_EXISTS` with `profileId` (in code sign-in a record our team made with my
+mobile is linked here first). Needs a verified mobile
 (`403 PHONE_NOT_VERIFIED`). `source`: `store`, `referral_link`, `ad`, `organic`,
 `agent_link`.
 
@@ -596,7 +599,8 @@ agent adds them on the first call. A `referralCode` sets `heardFrom` to
 ```
 
 Errors: `422 UNDER_18`; `409 PROFILE_EXISTS` (the mobile already has a job
-seeker record: it is linked instead and `profileId` returned); `400 VALIDATION_FAILED`;
+seeker record: it is linked instead and `profileId` returned); `409 ALREADY_REGISTERED_CALL_BACK`
+(a job seeker record with my mobile that I cannot open, §3.1b; the same for a business or partner form); `400 VALIDATION_FAILED`;
 `422 REFERRAL_SELF` / `REFERRAL_PAUSED`. Then the app opens the registration link (§6)
 for consent, selfie, ID check and the ₹499.
 
@@ -705,7 +709,7 @@ itself in a secure browser sheet (proposal 10, question 4).
 | `registration` | job seeker | `/p/register/<token>` | consent → selfie → ID check → terms and ₹499. Does **not** switch off a link an agent sent by SMS: both resume the same steps |
 | `referral_registration` | referral | `/p/partner/<token>` | terms and recording consent → selfie → ID check → UPI |
 | `business_agreement` | business, role `owner` | `/p/agreement/<token>` | agreement signed by OTP. A non-owner: `403 NOT_ALLOWED` |
-| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
+| `payout_details` | job seeker; business, role `owner`; partner whose ID check passed | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). Needs a fresh step-up `payout_details` first (21 Dec 2026). A partner before his ID check: `400` (his first details come in his own steps) |
 
 → `201 { "url": "https://app.laboura.com/p/register/…", "purpose": "registration", "expiresAt": "…" }`.
 No SMS is sent for a link issued to the app (the existing link services are
@@ -736,7 +740,7 @@ The answer depends on the profile kind (`kind`).
   "stopped": null,
   "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
-  "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
+  "guarantee": { "active": true, "refundApplies": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
   "interview": null,
   "refund": { "state": "none", "dueOn": null, "paidAt": null, "reference": null },
@@ -757,6 +761,19 @@ The answer depends on the profile kind (`kind`).
   link's status (`/registration/:token/status`).
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
+- **"I have paid" (21 Dec 2026):** `confirming` also when he tapped "I have paid" (or "Pay with UPI") in the
+  app's payment step in the last 24 hours (`POST /payments/request/:payPageToken/said-paid`, a public page route
+  like `utr-hint`; saves `Payment.payerSaidPaidAt`, answers `{ saved: true, status: 'pending' }`, 404 when the
+  request is not pending). A typed UPI reference keeps it `confirming` at any time. Never proof of payment: the
+  money, status and 30 days change only when the bank confirms. While `confirming`, Home says "Checking your
+  payment" (`nextAction` `wait_for_payment_confirmation`, also for a deactivated job seeker paying again), the
+  Payments answer marks that due row `checking: true` (the app shows no Pay button), the registration steps open
+  on "confirming" (not the same QR; "Back to pay" still opens it), and the chat bot says so. At the ₹499 step the
+  bot first asks "Did you already pay?" (§24). After 24 hours with no bank line it asks him to pay again.
+- **A bank line without Laboura's note (21 Dec 2026):** a job seeker's ₹499 whose UPI app dropped the note is
+  matched when the bank's UTR equals the 12-digit reference he typed (`utr-hint`), the amount is exactly the
+  amount asked, and only his pending request carries that reference (`PaymentService.matchByPayerUtr`, audit
+  `bank_credit.matched_by_payer_utr`). Otherwise it stays with Finance as before.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**
   `currentStep` goes `consent` → `selfie` → `payment` → `id_check` → `complete`; payment no
   longer waits for the ID check (an ID check done before payment still counts).
@@ -769,6 +786,12 @@ The answer depends on the profile kind (`kind`).
   `wait_for_id_check` while another ID waits for a Team Lead).
 - `guarantee.startedAt` is that start (`JobSeeker.guaranteeStartsAt`, no longer the payment);
   `guarantee.day` counts from it, 1 to 30 (null before it). `endsAt` = start + 30 days.
+- **Two facts, not one (21 Dec 2026):** `guarantee.active` = his 30 days are running (paid, ID passed, inside
+  the 30 days, not placed / closed / deactivated / refunded, no standing consent withdrawal), so `day` is set and
+  `nextAction` is `wait_for_offer` when nothing else is due. `guarantee.refundApplies` = the ₹499 refund still
+  applies (the old meaning of `active`). A hit for no reply, saying No or not turning up ends the refund only:
+  `active` stays true with `day` 4 and `refundApplies` false, and the app shows "Day 4 of 30" with "Your ₹499
+  refund no longer applies" (never "Your 30 days are over"). An app that finds no `refundApplies` reads `active` as before.
 - The payment notification (`payment_confirmed`) now reads "Your receipt is in Laboura. Your
   {days}-day guarantee runs from when your ID is verified."
 - Account deletion: `guaranteeRunning` is also true while he is `paid_waiting_id` (his ₹499 can
@@ -786,6 +809,14 @@ The answer depends on the profile kind (`kind`).
   (`paidAt`, `reference` = UPI reference). Status only; refunds are released by a person.
 - `nextAction`: `open_registration_link`, `wait_for_id_check`, `pay`, `wait_for_payment_confirmation`,
   `wait_for_offer`, `reply_to_offer`, `go_to_interview`, `pay_again` (after 3 hits), `none`.
+- **Paying ₹499 again after 3 hits (21 Dec 2026):** `pay_again` opens his registration steps as usual
+  (`POST /me/profiles/:id/links`, purpose `registration`). For a `deactivated` job seeker the link's status
+  (`/registration/:token/status`) treats his earlier ₹499 as spent: `currentStep` is `payment`,
+  `steps.payment` false, `payment.state` `not_started` (then `pending` / `confirming` for the new request), and
+  before the code `registrationComplete` and `paymentConfirmed` are false. `POST /registration/:token/terms-and-payment`
+  makes the SAME reactivation request staff make (`POST /job-seekers/:id/reactivate`: `reactivation: true`, an open
+  request is reused, audit `job_seeker.reactivation_initiated` with `via: 'own_link'`); when the bank confirms it,
+  the hits are cleared and a new 30 days start (§6). Closed and refunded profiles still come back through staff only.
 
 ### 7.2 Business
 
@@ -834,7 +865,7 @@ when it is above 0 (§8.2).
   "referred": [ { "firstName": "Ravi", "stage": "joined", "since": "…" } ],
   "money": {
     "rewardPaise": 15000,
-    "duePaise": 15000, "approvedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
+    "duePaise": 15000, "approvedPaise": 0, "failedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
     "statement": [ { "amountPaise": 15000, "status": "paid", "date": "…", "upiReference": "…" } ]
   },
   "nextAction": "share_link"
@@ -1221,6 +1252,7 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `claim_decided`, `replacement_found` | business | | |
 | `referral_registered`, `referral_paid`, `referral_joined` | partner | `firstName` | first name in the inbox only; the push says "Someone you referred" |
 | `payout_approved`, `payout_paid` | partner | | |
+| `payout_failed` | partner | | Finance marked the payout failed at the bank (21 Dec 2026); once per failure (dedupe key carries `payoutFailedAt`); opens `/earnings` |
 | `promotion` | all | | `promotions` |
 
 ---
@@ -1240,7 +1272,7 @@ Events (`kind`, placeholders, category; all `service` unless said):
 locked detail, §21; the note names the fields, never their values; the call agent's list shows "Change of details"), `other`
 (and `worker_left`, made only by "a worker left", §8.2 — not sent by the app here).
 Times are IST inside 09:00 to 21:00. → `201 { "id": "uuid", "status": "open", "createdAt": "…" }`.
-One open request per account (a `worker_left` one does not count): a second answers `200` with the open one.
+One open request per account (a `worker_left` one and the server's own `app_connect` one, §3.1b, do not count): a second answers `200` with the open one.
 *Known gap (21 Nov, office side):* nothing moves a request from `assigned` to `done` when its call task is done, so after one "Call me back" a person can never ask again; asked of the office session. `note`
 is short (200 characters) and must not carry ID numbers. The back office (D)
 turns it into a call task (CallTask kind `callback`, or `signup_help` during a sign-up).
@@ -1597,7 +1629,7 @@ A business's own first hire. Anyone on the business may look; only its owner (no
 | `POST /me/profiles/:profileId/first-hire/pay` | — | the status with `payment.upiUri` and `payment.qrSvg`; a request still waiting for the bank is shown again, never a second one |
 | `POST /me/profiles/:profileId/first-hire/add-guarantee` | — | the status with `firstPlacement.upgradePayment` (15% + GST less the ₹499) while the worker is still in the job |
 
-Status: `businessCode`, `required` (agreement 1.3+ signed), `agreementSigned`, `agreementVersion`, `plan`, `planLocked`, `firstHireFeePaise`, `laterHireFeePercent`, `gstPercent`, `paid`, `paidAt`, `paidOutside`, `payment` (`code`, `status`, `amountPaise`, and `upiUri`/`qrSvg` while pending), `refund` (`days`, `turnDowns`, `after`), `guarantee` (`windowDays`, `freeReplacements`, `searchDays`, from Settings), `firstPlacement` (`code`, `status`, `plan`, `upgradedAt`, `canUpgrade`, `cannotUpgradeReason`, `upgradeDuePaise`, `upgradePayment`). No internal business id.
+Status: `businessCode`, `required` (agreement 1.3+ signed), `agreementSigned`, `agreementVersion`, `plan`, `planLocked`, `firstHireFeePaise`, `laterHireFeePercent`, `gstPercent`, `paid`, `paidAt`, `paidOutside`, `payment` (`code`, `status`, `amountPaise`, and `upiUri`/`qrSvg` while pending), `refund` (`days`, `turnDowns`, `after`), `guarantee` (`windowDays`, `freeReplacements`, `searchDays`, from Settings), `firstPlacement` (`code`, `status`, `plan`, `upgradedAt`, `canUpgrade`, `cannotUpgradeReason`, `upgradeDuePaise`, `upgradePayment`). No internal business id. `heldForReview` (21 Dec 2026): another business registered earlier is at the same address, so the ₹499 plan waits for a Team Lead (choosing `starter` or paying the ₹499 answers `409 FIRST_HIRE_HELD_FOR_REVIEW`); the 15% plan can be chosen and paid meanwhile.
 
 App: Business Home shows "As per company policy, your first hire is ₹499" until paid; the screen `/first-hire` has the two choices (₹499: one suitable person, no replacement, no refund once given, refunded if no one is selected in time; 15%: ID-verified person, 2 free replacements in 60 days, refund if no replacement in 15 days, the ₹499 counts toward the fee), the UPI QR and "Add the guarantee". After signing the agreement the app goes to it. No police check is offered for now.
 
@@ -1865,7 +1897,14 @@ the last 100 of each source. **No-bypass:** `businessName`, `address` and the pi
 was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
 `interviewType` (interview entries): `'in_person' | 'phone' | null` (§7.1, 7 Dec 2026).
 `hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
-the slot ended (his agent gives a new time).
+the slot ended (his agent gives a new time). `offeredSalaryPaise` (21 Dec 2026, `interview_done` selected): the
+job's lowest offered monthly salary when the business recorded less than it at "Selected" (else null); our team
+checks it (flag `selected_salary_below_offer`).
+
+**Interview result page (`GET /interviews/result/:token`, 21 Dec 2026):** also `legalMinimumPaise` (the legal
+minimum a month for the vacancy's trade and the business's zone) and `offeredSalaryFromPaise` (the vacancy's lowest
+offer as a month). `POST /interviews/result/:token` with `result: 'selected'` and a salary below `legalMinimumPaise`
+needs `ownerToldMinimumWage: true`, else 400 `MINIMUM_WAGE_TICK_REQUIRED` (before the code is used up).
 
 ### `POST /me/profiles/:profileId/interviews/:interviewId/reply` (job seeker)
 Body `{ answer: 'yes'|'no', reason?, confirmHit? }`. The same service and rules as the offer link (P03):
@@ -1889,7 +1928,7 @@ money out is on Earnings.
 ### `GET /me/profiles/:profileId/referrals` (partner)
 `[{ id, firstName, kind: 'job_seeker'|'lead', leadFor?: 'job'|'staff', referredAt, stage:
 'lead_sent'|'registered'|'paid'|'interview'|'joined'|'not_joined', next?, earning?: { amountPaise, status:
-'due'|'approved'|'paid', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
+'due'|'approved'|'paid'|'failed', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
 A lead that became a registration shows once, as the person. `next`: `team_will_call`,
 `waiting_for_payment`, `finding_interview`, `waiting_for_job`.
 
@@ -1897,9 +1936,23 @@ A lead that became a registration shows once, as the person. `next`: `team_will_
 `{ rewardPaise, duePaise, approvedPaise, paidThisYearPaise, lines: [{ firstName, joinedOn, amountPaise,
 status, paidAt?, referenceLast4? }], payoutDetails: { type, masked } | null, changePendingUntil? }`.
 `rewardPaise` = `PricingPolicy.referralPayoutPaise` (₹150); the year is the Indian financial year.
+**A payout the bank refused (21 Dec 2026):** status `failed` (Finance's "failed at the bank") is no longer
+hidden: the line keeps its amount with status `failed`, `failedPaise` sums them (not in `duePaise` /
+`approvedPaise`), Home's `money.failedPaise` and statement carry it, the chat bot's "My earnings" adds
+`appchat.bot.ref.payoutFailed` `{ amountPaise }`, and the partner gets `payout_failed` once. A retry puts the
+same payment back to `approved` (one row, never counted twice).
 **Changing payout details:** `POST /me/profiles/:id/links` with purpose `payout_details` now works for a
 partner whose ID check passed (before that: 400, his first details come in his own steps); the page asks a
 code to his number and a change is used only after the 48-hour wait (`changePendingUntil`).
+**Partner test (21 Dec 2026), every owner:** the link needs a fresh step-up `payout_details` first
+(`POST /auth/step-up/pin` with the PIN in PIN sign-in, `/auth/step-up/send` + `/verify` otherwise; used up by
+the link; without it `403 STEP_UP_REQUIRED { purpose: 'payout_details' }`). While a change waits, Earnings
+carries `changeCancellable: true` and Payments' `payoutDetails.changeCancellable: true`;
+`POST /me/profiles/:id/payout-details/cancel-change` (same step-up, checked after "is anything waiting", so a
+`409 NOT_ALLOWED` never uses it up) answers `{ cancelled: true, payoutDetails: { type, masked }, activeFrom }`
+with the earlier details, in use again with their own status and date. In-app messages (no WhatsApp/SMS
+template): `payout_details_changed` `{ when }` at once (urgent, the owner's own action) and
+`payout_details_active` when the wait ends (5-minute sweep, once per change, not for a flagged one).
 
 ### Reminders (in-app inbox + push only; no new WhatsApp or SMS template)
 `CustomerRemindersService`, run by the 5-minute notification sweep: `interview_reminder_tomorrow` from

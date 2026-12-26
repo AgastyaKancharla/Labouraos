@@ -375,7 +375,11 @@ describe('Customer app API', () => {
       const link = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'registration' }).expect(201);
       expect(link.body.url).toMatch(/\/p\/register\//);
       // 3 Dec 2026 (item 28): his own payout page (refunds, rewards), with no WhatsApp sent.
+      // 21 Dec 2026 (partner test): only after a fresh step-up payout_details (used up by the link).
+      await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(403);
+      await stepUp(session.accessToken, 'payout_details');
       const payout = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(201);
+      await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(403);
       expect(payout.body.url).toMatch(/\/p\/payout\//);
       const payoutLink = await prisma.publicLink.findFirstOrThrow({ where: { purpose: 'payout_details', subjectType: 'job_seeker', subjectId: seeker.id } });
       // The link is his (the phone is stored encrypted) and was issued to this app account.
@@ -437,6 +441,7 @@ describe('Customer app API', () => {
       expect(JSON.stringify(home.body).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')).not.toMatch(/\+91|\d{10}/);
       const agreement = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'business_agreement' }).expect(201);
       expect(agreement.body.url).toMatch(/\/p\/agreement\//);
+      await stepUp(session.accessToken, 'payout_details');
       const payout = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(201);
       expect(payout.body.url).toMatch(/\/p\/payout\//);
 

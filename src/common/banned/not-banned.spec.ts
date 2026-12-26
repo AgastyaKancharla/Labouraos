@@ -83,6 +83,8 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   // App chats retention: finds anonymised records by id to delete their chats; hiding banned people would keep their chats.
   'modules/app-chat/app-chat-retention.ts',
   'modules/customer-account/customer-linking.service.ts',
+  // PIN sign-in (21 Dec 2026): one-person lookup by the account's own phone, to send a number our team registered to a call-back.
+  'modules/customer-app/customer-registration.service.ts',
   'modules/customer-app/customer-home.service.ts',
   'modules/customer-app/customer-partner.service.ts',
   'modules/customer-app/customer-phone-change.service.ts',

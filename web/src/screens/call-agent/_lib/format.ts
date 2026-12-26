@@ -95,6 +95,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
     case 'callback':
       // 6 Dec 2026: "Ask us to change" a locked detail in the Laboura app.
       if (d.appTopic === 'profile_change') return { text: t('ca.reason.profileChange', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
+      // 21 Dec 2026: registered by our team, the app could not open the record and promised a call.
+      if (d.appTopic === 'app_connect') return { text: t('ca.reason.appConnect', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
       return { text: t('ca.reason.callback', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
     case 'missed_call': {
       const count = Number(d.count ?? 1);
@@ -183,6 +185,7 @@ export function whyText(item: WorkItem, t: Translate): string {
       return String(d.note ?? '') || t('cr.why.chatRequest');
     case 'callback':
       if (d.appTopic === 'profile_change') return t('ca.why.profileChange', { note: String(d.appNote ?? '').replace(/^Wants to change:\s*/i, '') || t('ca.why.profileChangeSome') });
+      if (d.appTopic === 'app_connect') return t('ca.why.appConnect');
       return t('ca.why.callback', { time: time12(item.dueAt) });
     case 'missed_call':
       return t('ca.why.missed_call', { time: time12(item.dueAt) });

@@ -45,6 +45,8 @@ export interface PayoutRow {
   ceoReason: string | null;
   account: { method: string; masked: string; status: string; verifiedName: string | null; nameMatches: boolean | null } | null;
   failureReason: string | null;
+  /** A possible self-referral holding this payout (partner terms 3.4; 21 Dec 2026): resolve the flag first. */
+  selfReferral?: { flagId: string; flagCode: string; open: boolean; reasons: string[]; reason: string | null } | null;
   /** Why a refund is owed (server's refundWhy, as on FN-Refunds); null for payouts and older servers. */
   why?: string | null;
   tds: { paidThisYearPaise: number; afterPaise: number; limitPaise: number; alreadyOver: boolean } | null;
@@ -86,7 +88,7 @@ function statusOf(r: PayoutRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'mu
     case 'no_details':
       return { tone: 'warn', text: 'No payout details yet' };
     case 'flagged':
-      return { tone: 'crit', text: 'Details flagged' };
+      return { tone: 'crit', text: r.selfReferral ? 'Possible self-referral' : 'Details flagged' };
     case 'with_ceo':
       return { tone: 'info', text: 'With the CEO' };
     case 'failed':
@@ -97,6 +99,7 @@ function statusOf(r: PayoutRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'mu
 }
 
 function details(r: PayoutRow): string {
+  if (r.selfReferral) return r.selfReferral.reason ?? 'The referred person matches the partner';
   if (r.state === 'waiting_48h' && r.payableAt) return `Payable ${formatDateTimeIST(r.payableAt)}`;
   if (r.tds) return `${formatINR(r.tds.paidThisYearPaise)} this year → over ${formatINR(r.tds.limitPaise)}`;
   if (r.state === 'failed' || r.state === 'no_details') return 'Ask for new details';
@@ -180,7 +183,7 @@ function PayoutLinkButtons({ r }: { r: PayoutRow }) {
 function FlaggedActions({ r, sendLink }: { r: PayoutRow; sendLink: ReactNode }) {
   const { rows } = useMoneyFlags(PAYOUT_FLAG_KINDS);
   // Every open flag on this person (a payout is released only once all are closed).
-  const flags = rows.filter((f) => f.subjectType === r.owner.ownerType && f.subjectId === r.owner.ownerId);
+  const flags = rows.filter((f) => (f.subjectType === r.owner.ownerType && f.subjectId === r.owner.ownerId) || (f.subjectType === 'payment' && f.subjectId === r.id));
   return (
     <span className="fin-row-actions">
       {flags.map((f) => (

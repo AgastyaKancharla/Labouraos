@@ -9,7 +9,7 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { businessIdFingerprint, findBan } from '../conduct/permanent-ban.check';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { AutoCheckFacts, AutoCheckResult, decideAutoCheck, failedReasonText, SAME_PLACE_METERS, metresBetween } from './business-auto-check';
+import { AutoCheckFacts, AutoCheckResult, decideAutoCheck, failedReasonText, isAreaCentrePin, pinCodeOf, SAME_PLACE_METERS, metresBetween, sameAddressDuplicates, sameAddressReasons } from './business-auto-check';
 import { findFieldVisitProof } from './business-field-proof';
 import { isBusinessSuspended } from './business-candidate-access';
 import { BusinessClock } from './business-clock';
@@ -25,6 +25,8 @@ export { HOUSEHOLD_BUSINESS_TYPES, isHouseholdBusiness } from './business-paths'
 
 /** The review flag the Team Lead's bell and queue show for a failed automatic check. */
 export const AUTO_CHECK_FLAG = 'business_auto_check_failed';
+/** The duplicate flag; with `details.holdsFirstHire` (same address) the ₹499 first hire waits for a Team Lead. */
+export const DUPLICATE_BUSINESS_FLAG = 'duplicate_business';
 /** Visit purposes that verify a business: a request still open is cancelled when it passes. */
 const VERIFICATION_REQUEST_PURPOSES = ['verification', 'business_signup'];
 /** The automatic check acts on these statuses only (never a verified or rejected business). */
@@ -113,10 +115,11 @@ export class BusinessAutoCheckService {
     return { result: decideAutoCheck(facts), facts };
   }
 
-  /** Other businesses with the same GST, licence / FSSAI / Udyam number, Maps place (within ~30 m) or phone. */
+  /** Other businesses with the same GST, licence / FSSAI / Udyam number, Maps place (within ~30 m), phone or address. */
   private async duplicates(business: {
     id: string; phone: string; gstNumber: string | null; fssaiNumber: string | null; licenceNumber: string | null;
     shopEstablishmentNumber: string | null; udyamNumber: string | null; mapsLink: string | null; mapsLatitude: number | null; mapsLongitude: number | null;
+    pincode: string | null; shopNumber: string | null; street: string | null; address: string | null; latitude: number | null; longitude: number | null;
   }): Promise<Array<{ businessCode: string; on: string[] }>> {
     const found = new Map<string, Set<string>>();
     const add = (code: string, on: string) => {
@@ -170,6 +173,28 @@ export class BusinessAutoCheckService {
       select: { code: true },
     });
     for (const row of samePhone) add(row.code, 'phone');
+    // 21 Dec 2026: the same address (PIN code + shop number and street, or the typed address; or the pin within ~30 m).
+    // PIN codes are stored as typed, so "560041" and "560 041" are both looked up.
+    const pin = pinCodeOf(business.pincode);
+    if (pin) {
+      const samePin = await this.prisma.business.findMany({
+        where: { AND: [others, { OR: [{ pincode: { contains: pin } }, { pincode: { contains: `${pin.slice(0, 3)} ${pin.slice(3)}` } }] }] },
+        select: { code: true, pincode: true, shopNumber: true, street: true, address: true, latitude: true, longitude: true },
+      });
+      // A pin at an area's centre is the app's "no pin": it is not compared (two shops of one area would match).
+      const box = 0.001;
+      const centres = business.latitude !== null && business.longitude !== null
+        ? await this.prisma.area.findMany({
+          where: { latitude: { gte: business.latitude - box, lte: business.latitude + box }, longitude: { gte: business.longitude - box, lte: business.longitude + box } },
+          select: { latitude: true, longitude: true },
+        })
+        : [];
+      const ownPin = (b: { latitude: number | null; longitude: number | null }) => (isAreaCentrePin(b.latitude, b.longitude, centres)
+        ? { latitude: null, longitude: null }
+        : { latitude: b.latitude, longitude: b.longitude });
+      const me = { ...business, ...ownPin(business) };
+      for (const row of samePin) for (const on of sameAddressReasons(me, { ...row, ...ownPin(row) })) add(row.code, on);
+    }
     // Owner, 21 Dec 2026: another business that saved this business's phone as one of its extra numbers.
     const extraOf = await extraNumberSubjectIds(this.prisma, business.phone, 'business');
     if (extraOf.length) {
@@ -195,6 +220,7 @@ export class BusinessAutoCheckService {
     const evaluated = await this.evaluate(businessId);
     if (!evaluated) return { ran: false, why: 'not_found' };
     const { result } = evaluated;
+    await this.flagSameAddress(business, sameAddressDuplicates(evaluated.facts.duplicates));
     const path = verificationPathOf({ ...evaluated.facts, businessType: business.businessType });
     const now = this.clock.now();
     const reasonsJson = result.reasons.map((r) => ({ code: r.code, ok: r.ok, detail: r.detail })) as unknown as Prisma.InputJsonValue;
@@ -319,6 +345,67 @@ export class BusinessAutoCheckService {
       });
     }
     return { ran: true, passed: false, result, heldForBan: true };
+  }
+
+  /**
+   * 21 Dec 2026 (business scenario test): another business at the same address raises the existing duplicate flag,
+   * marked `holdsFirstHire`, for the business's agent and his Team Lead: the ₹499 first hire is not asked or offered
+   * until that flag is resolved or dismissed (FirstHireService), and nothing else is held or rejected. An open
+   * duplicate flag from the sign-up (a similar name nearby) gets the address match added to it (one open flag a kind).
+   * Only a business registered earlier at the same address counts here.
+   */
+  private async flagSameAddress(
+    business: { id: string; code: string; city: string | null; accountAgentId: string | null; leadCreatedByStaffId: string | null },
+    sameAddressCodes: string[],
+  ): Promise<void> {
+    if (!sameAddressCodes.length) return;
+    // Only a business registered earlier at the address holds this one's ₹499: the newer sign-up is the one to check,
+    // and the first owner is not held because someone registered after him (the duplicate reason still shows on both).
+    const self = await this.prisma.business.findUnique({ where: { id: business.id }, select: { createdAt: true } });
+    if (!self) return;
+    const earlier = await this.prisma.business.findMany({
+      where: { code: { in: sameAddressCodes }, createdAt: { lt: self.createdAt } },
+      select: { code: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const matchedCodes = earlier.map((row) => row.code);
+    if (!matchedCodes.length) return;
+    const details = { matchedBusinessCode: matchedCodes[0], matchedBusinessCodes: matchedCodes, matchTypes: ['same_address'], holdsFirstHire: true };
+    const open = await this.prisma.reviewFlag.findFirst({
+      where: { kind: DUPLICATE_BUSINESS_FLAG, subjectType: 'business', subjectId: business.id, status: 'open' },
+      select: { id: true, code: true, details: true },
+    });
+    const before = (open?.details && typeof open.details === 'object' && !Array.isArray(open.details) ? open.details : {}) as Record<string, unknown>;
+    if (open && before.holdsFirstHire === true) return;
+    let flagCode: string;
+    if (open) {
+      const matchTypes = [...new Set([...(Array.isArray(before.matchTypes) ? before.matchTypes as string[] : []), 'same_address'])];
+      const mergedDetails = { ...before, ...details, matchedBusinessCode: before.matchedBusinessCode ?? matchedCodes[0], matchTypes } as Prisma.InputJsonValue;
+      await this.prisma.reviewFlag.update({
+        where: { id: open.id },
+        data: { details: mergedDetails },
+      });
+      flagCode = open.code;
+    } else {
+      const flag = await this.reviewFlags.raise({
+        kind: DUPLICATE_BUSINESS_FLAG,
+        subjectType: 'business',
+        subjectId: business.id,
+        raisedForStaffId: business.accountAgentId ?? business.leadCreatedByStaffId,
+        details,
+      });
+      flagCode = flag.code;
+    }
+    await this.audit.log({
+      actorId: 'system',
+      action: 'business.duplicate_flag_raised',
+      entityType: 'review_flag',
+      entityCode: flagCode,
+      after: { kind: DUPLICATE_BUSINESS_FLAG, businessCode: business.code, ...details },
+      changedFields: ['kind', 'matchedBusinessCodes', 'matchTypes', 'holdsFirstHire'],
+      reason: 'Automatic check: another business at the same address; the ₹499 first hire waits for a Team Lead',
+      city: business.city ?? undefined,
+    });
   }
 }
 

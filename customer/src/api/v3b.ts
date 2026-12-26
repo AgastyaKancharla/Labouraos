@@ -164,14 +164,17 @@ export interface ReferralTrack {
   stage: ReferralStage;
   /** A short server hint ("waiting_for_id", …); shown when the app has words for it. */
   next: string | null;
-  earning: { amountPaise: number; status: 'due' | 'approved' | 'paid'; paidAt: string | null; referenceLast4: string | null } | null;
+  earning: { amountPaise: number; status: EarningStatus; paidAt: string | null; referenceLast4: string | null } | null;
 }
+
+/** `failed`: the bank refused the payout; still owed and paid again once the details are right (21 Dec 2026). */
+export type EarningStatus = 'due' | 'approved' | 'paid' | 'failed';
 
 export interface EarningsLine {
   firstName: string;
   joinedOn: string | null;
   amountPaise: number;
-  status: 'due' | 'approved' | 'paid';
+  status: EarningStatus;
   paidAt: string | null;
   referenceLast4: string | null;
 }
@@ -179,10 +182,14 @@ export interface EarningsLine {
 export interface EarningsAnswer {
   duePaise: number;
   approvedPaise: number;
+  /** Refused by the bank: still owed (shown as "Payment failed — check your UPI details"). */
+  failedPaise: number;
   paidThisYearPaise: number;
   lines: EarningsLine[];
   payoutDetails: { type: 'upi' | 'bank'; masked: string } | null;
   changePendingUntil: string | null;
+  /** 21 Dec 2026: the waiting change can be cancelled (POST …/payout-details/cancel-change, step-up payout_details). */
+  changeCancellable?: boolean;
 }
 
 /** What the business and partner screens ask the server (v3). Part of CustomerApi. */
@@ -395,7 +402,7 @@ export function toTeam(w: any): TeamMember[] {
 }
 
 const REF_STAGES: ReferralStage[] = ['lead_sent', 'registered', 'paid', 'interview', 'joined', 'not_joined'];
-const MONEY_STATUS = (s: unknown): 'due' | 'approved' | 'paid' => (s === 'paid' ? 'paid' : s === 'approved' ? 'approved' : 'due');
+const MONEY_STATUS = (s: unknown): EarningStatus => (s === 'paid' ? 'paid' : s === 'approved' ? 'approved' : s === 'failed' ? 'failed' : 'due');
 
 export function toReferrals(w: any): ReferralTrack[] {
   const rows: any[] = Array.isArray(w) ? w : (w?.referrals ?? []);
@@ -416,6 +423,7 @@ export function toEarnings(w: any): EarningsAnswer {
   return {
     duePaise: num(w?.duePaise) ?? 0,
     approvedPaise: num(w?.approvedPaise) ?? 0,
+    failedPaise: num(w?.failedPaise) ?? 0,
     paidThisYearPaise: num(w?.paidThisYearPaise) ?? 0,
     lines: (w?.lines ?? []).map(
       (l: any): EarningsLine => ({
@@ -429,6 +437,7 @@ export function toEarnings(w: any): EarningsAnswer {
     ),
     payoutDetails: w?.payoutDetails && typeof w.payoutDetails.masked === 'string' ? { type: w.payoutDetails.type === 'bank' ? 'bank' : 'upi', masked: w.payoutDetails.masked } : null,
     changePendingUntil: str(w?.changePendingUntil),
+    changeCancellable: w?.changeCancellable === true,
   };
 }
 
@@ -731,6 +740,7 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
         return {
           duePaise: sum('due'),
           approvedPaise: sum('approved'),
+          failedPaise: sum('failed'),
           paidThisYearPaise: sum('paid'),
           lines,
           payoutDetails: home.steps.upi === 'done' || fromHome.length === 0 ? { type: 'upi', masked: 'ra••••@okaxis' } : null,

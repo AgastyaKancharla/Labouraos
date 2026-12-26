@@ -6,6 +6,7 @@ import { CustomerScopeService } from '../../common/customer-auth/customer-scope.
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PricingService } from '../pricing/pricing.service';
+import { offeredFromMonthlyPaise } from '../vacancy/selected-salary-check';
 import { InterviewService } from '../vacancy/interview.service';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
@@ -50,6 +51,8 @@ export interface JourneyEntry {
   result?: 'selected' | 'not_selected' | null;
   resultReason?: string | null;
   selectedSalaryPaise?: number | null;
+  /** Selected below the job's own lowest offer (monthly): that offer, so he can see the difference (21 Dec 2026). */
+  offeredSalaryPaise?: number | null;
   joiningDate?: Date | null;
   hit?: boolean;
   interviewId?: string;
@@ -257,6 +260,8 @@ export class CustomerJourneyService {
             resultReason: result === 'not_selected' ? iv.resultReason : null,
             selectedSalaryPaise: result === 'selected' ? iv.selectedSalaryPaise : null,
             joiningDate: result === 'selected' ? iv.selectedJoiningDate : null,
+            // 21 Dec 2026: selected at less than the job offered: he sees what the job offered; our team checks it.
+            offeredSalaryPaise: result === 'selected' ? salaryBelowOffer(iv.selectedSalaryPaise, iv.vacancy, policy.salaryDaysPerMonth) : null,
           });
         }
       }
@@ -354,4 +359,11 @@ export class CustomerJourneyService {
     });
     return this.journeyFor(jobSeekerId);
   }
+}
+
+/** The job's lowest offered monthly salary when the salary recorded at "Selected" is below it, else null. */
+function salaryBelowOffer(selectedSalaryPaise: number | null, vacancy: { salaryMinPaise: number | null; salaryPeriod: string | null }, salaryDaysPerMonth: number): number | null {
+  if (!selectedSalaryPaise) return null;
+  const offered = offeredFromMonthlyPaise(vacancy, salaryDaysPerMonth);
+  return offered !== null && selectedSalaryPaise < offered ? offered : null;
 }

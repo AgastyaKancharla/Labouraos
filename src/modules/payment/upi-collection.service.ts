@@ -10,6 +10,7 @@ import { renderTemplate } from '../message/whatsapp-templates';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
+import { payerSaysPaid, recordPayerSaysPaid } from './payer-says-paid';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
@@ -485,7 +486,7 @@ export class UpiCollectionService {
     const state: PublicPaymentState = ['succeeded', 'completed'].includes(status)
       ? 'received'
       : status === 'pending'
-        ? payment.payerUtrHint ? 'confirming' : 'pending'
+        ? payerSaysPaid(payment, now) ? 'confirming' : 'pending'
         : 'closed';
     const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] ?? null;
     // 1 Dec 2026: the business's ₹499 first hire and a ₹499 first hire taking the guarantee use the
@@ -609,6 +610,21 @@ export class UpiCollectionService {
     }
     if (await this.activationStopped(payment)) throw new ConflictException(PAYMENT_STOPPED_MESSAGE);
     await this.prisma.payment.update({ where: { id: payment.id }, data: { payerUtrHint: utr } });
+    return { saved: true, status: 'pending' };
+  }
+
+  /**
+   * 21 Dec 2026: the payer's "I have paid" tap (the app's payment step). Saved on the pending request so Home,
+   * Payments and the chat bot say "Checking your payment" for 24 hours instead of asking him to pay again.
+   * Never proof of payment; nothing else changes. Tapping again just opens a new 24 hours.
+   */
+  async savePayerSaysPaid(token: string, now: Date = new Date()) {
+    const payment = await this.paymentForPage(token);
+    if (!payment || payment.status !== 'pending' || payment.method !== 'upi_direct') {
+      throw new NotFoundException('Pending UPI payment request not found');
+    }
+    if (await this.activationStopped(payment)) throw new ConflictException(PAYMENT_STOPPED_MESSAGE);
+    await recordPayerSaysPaid(this.prisma, payment.id, now);
     return { saved: true, status: 'pending' };
   }
 

@@ -25,13 +25,14 @@ export interface MoneyFlag {
 }
 
 export const PAYMENT_FLAG_KINDS = ['payment_mismatch'];
-export const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch'];
+export const PAYOUT_FLAG_KINDS = ['payout_shared_account', 'payout_matches_staff', 'payout_name_mismatch', 'payout_self_referral'];
 
 const KIND: Record<string, string> = {
   payment_mismatch: 'Payment does not match',
   payout_shared_account: 'Payout account used by someone else too',
   payout_matches_staff: 'Payout UPI ID is a staff member’s number',
   payout_name_mismatch: 'Name in the UPI app did not match',
+  payout_self_referral: 'Possible self-referral: the referred person matches the partner',
 };
 
 const SUBJECT: Record<string, string> = { bank_credit: 'Bank credit', payment: 'Payment', job_seeker: 'Job seeker', business: 'Business', referral: 'Referral partner' };

@@ -545,7 +545,7 @@ export class SignupTrackerService {
     return [r?.assignedStaffId ?? r?.registeredByStaffId].filter((x): x is string => Boolean(x));
   }
 
-  private async subjectInfo(tracker: SignupTracker): Promise<SubjectInfo> {
+  private async subjectInfo(tracker: Pick<SignupTracker, 'assignedStaffId' | 'subjectType' | 'subjectId'>): Promise<SubjectInfo> {
     const info: SubjectInfo = { window: { start: null, end: null }, existingAgentIds: [] };
     if (tracker.assignedStaffId) info.existingAgentIds.push(tracker.assignedStaffId);
     if (!tracker.subjectType || !tracker.subjectId) return info;
@@ -874,15 +874,25 @@ export class SignupTrackerService {
     const profile = request.profileId
       ? await this.prisma.customerProfile.findFirst({ where: { id: request.profileId, accountId: request.accountId, status: 'active' } })
       : await this.prisma.customerProfile.findFirst({ where: { accountId: request.accountId, status: 'active' }, orderBy: { updatedAt: 'desc' } });
-    const subjectId = profile ? profile.jobSeekerId ?? profile.businessId ?? profile.referralId : null;
-    if (!profile || !subjectId || !SUBJECT_TYPES.includes(profile.kind)) {
+    // 21 Dec 2026: an "app_connect" request names the record the office made with the number (the account has
+    // no profile for it), so the call task is about that record and the agent sees why (topic and note).
+    // It goes to the agent who looks after that record, as other calls about him do.
+    const named = request.subjectType && request.subjectId && SUBJECT_TYPES.includes(request.subjectType)
+      ? { subjectType: request.subjectType, subjectId: request.subjectId }
+      : null;
+    const subjectId = named?.subjectId ?? (profile ? profile.jobSeekerId ?? profile.businessId ?? profile.referralId : null);
+    if (!subjectId || (!named && (!profile || !SUBJECT_TYPES.includes(profile.kind)))) {
       return this.newLeadCallback(request, ctx);
     }
-    const subjectType = profile.kind;
+    const subjectType = named?.subjectType ?? profile!.kind;
     const tracker = await this.prisma.signupTracker.findFirst({
       where: { accountId: request.accountId, subjectType, subjectId, outcome: 'open' },
     });
-    const info = tracker ? await this.subjectInfo(tracker) : { window: { start: null, end: null }, existingAgentIds: [] };
+    const info = tracker
+      ? await this.subjectInfo(tracker)
+      : named
+        ? await this.subjectInfo({ assignedStaffId: null, ...named })
+        : { window: { start: null, end: null }, existingAgentIds: [] };
     const window = callWindow(ctx.settings, { start: request.preferredFrom ?? info.window.start, end: request.preferredTo ?? info.window.end });
     // Only inside office hours on a working day: never handed to someone whose day is merely still open.
     if (!isCallableNow(ctx.now, ctx.calendar, callWindow(ctx.settings))) return false;

@@ -30,6 +30,8 @@ const CODE_KEYS: Record<string, MessageKey> = {
   PIN_ALREADY_SET: 'pin.alreadySet',
   PIN_NEEDS_HELP: 'pin.needsHelp',
   SIGN_IN_BY_PIN: 'pin.signInByPin',
+  // 21 Dec 2026: the number is on a record our team made; the server asked a call-back (replaces "Already registered — open it").
+  ALREADY_REGISTERED_CALL_BACK: 'pin.alreadyRegisteredCallBack',
   // In-app chat (21 Dec 2026): a button from an older bot message.
   CHAT_BUTTON_STALE: 'appchat.ui.stale',
 };

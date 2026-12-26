@@ -17,7 +17,11 @@ import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
 import { contactusHi } from './contactus.hi';
+import { dec21bizHi } from './dec21biz.hi';
 import { appchatHi } from './appchat.hi';
+import { jsfixHi } from './jsfix.hi';
+import { payfailHi } from './payfail.hi';
+import { payoutchangeHi } from './payoutchange.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
@@ -39,7 +43,11 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec7jsHi,
   ...bpHi,
   ...contactusHi,
+  ...dec21bizHi,
   ...appchatHi,
+  ...jsfixHi,
+  ...payfailHi,
+  ...payoutchangeHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके बिज़नेस की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -217,7 +225,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'pay.underReview': 'हमारी टीम आपका रजिस्ट्रेशन जांच रही है। हम आपको कॉल करेंगे। अभी पेमेंट की ज़रूरत नहीं है।',
   'pay.paidButton': 'मैंने पेमेंट कर दिया',
   'paid.confirmingTitle': 'पेमेंट हुआ, पक्का हो रहा है।',
-  'paid.confirmingBody': 'पैसा Laboura के बैंक में पहुंचते ही हम यहां दिखा देंगे। इसमें कुछ मिनट लग सकते हैं।',
+  'paid.confirmingBody': 'पैसा Laboura के बैंक में पहुंचते ही हम यहां दिखा देंगे। इसमें 1 कामकाजी दिन तक लग सकता है। पक्का होने पर हम आपको मैसेज करेंगे।',
   'paid.noScreenshot': 'स्क्रीनशॉट कभी पेमेंट का सबूत नहीं होता। सिर्फ हमारे बैंक में पैसा आना गिना जाता है।',
   'paid.utrLabel': 'पेमेंट कर दिया? हमें जल्दी ढूंढने में मदद के लिए 12 अंकों का UPI रेफरेंस नंबर लिखें (आपकी मर्ज़ी)',
   'paid.utrSend': 'रेफरेंस नंबर भेजें',

@@ -119,6 +119,7 @@ export class AppChatFakePrisma {
     referral: [],
     customerProfile: [],
     customerAccount: [],
+    payment: [],
   };
 
   private clash(model: string, row: Row, ignore?: Row): boolean {
@@ -191,4 +192,5 @@ export class AppChatFakePrisma {
   get referral() { return this.delegate('referral'); }
   get customerProfile() { return this.delegate('customerProfile'); }
   get customerAccount() { return this.delegate('customerAccount'); }
+  get payment() { return this.delegate('payment'); }
 }
