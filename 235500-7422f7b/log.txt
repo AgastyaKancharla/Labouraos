@@ -2744,3 +2744,105 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Jobs for you
+      |You have a job
+      |Other jobs do not show here while you have a job from Laboura.
+     [j2-jobs-waiting-next|See my jobs
+      |See my jobs
+      |Your interviews
+     [j2-offers|Interviews, Your matches and interviews
+      |Interviews
+      |Your matches and interviews
+     [j2-my-jobs|My jobs, Your offers, interviews and results
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews"
+  -- j5-requests-body-content
+      |Laboura
+      |Interviews
+      |Your matches and interviews
+      |Both said yes
+      |Cook
+      |Selected
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Congratulations! Laboura tells you the next step for joining.
+     [j5-my-jobs|My jobs, Your offers, interviews and results
+      |My jobs
+      |Your offers, interviews and results
+     [j5-help|Help, Talk to Laboura
+      |Help
+      |Talk to Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Home "Home Home"
+  tap j2-my-jobs "My jobs, Your offers, interviews and results"
+  -- j7-my-jobs-body-content
+     [|Back
+      |Laboura
+      |My jobs
+      |Your offers, interviews and results
+      |0
+      |Profile sent
+      |1
+      |Offers
+      |1
+      |Interviews
+      |Everything so far
+      |Selected
+      |Sat 26 Dec
+      |Selected at Green Leaf Cafe
+      |Salary ₹16,000
+      |Joining on Sat 26 Dec
+      |Warnings
+      j7-warning-count|0 of 3
+      |No warnings.
+      |3 warnings pause your profile, with no refund. You have 3 left.
+      j7-warning-help|Think a warning is wrong? Ask us to check
+  office meetings {} -> {'meetings': [{'id': '0f29c72a-a10f-4af9-9e23-97ce46d21bda', 'positionId': 'f50bfd1e-bada-4032-a9d0-d8be40d569f4', 'matchInterestId': '8b4e6eca-51c8-4a4d-8fcc-59163f39eace', 'vacancyId': 'fbdc5697-b70b-41bb-adaa-cd93ae5d581c', 'businessId': '4e067f55-3831-4cd3-843d-73d2c02330e0', 'jobSeekerId': 'fd3
+{"meetings": [{"id": "0f29c72a-a10f-4af9-9e23-97ce46d21bda", "positionId": "f50bfd1e-bada-4032-a9d0-d8be40d569f4", "matchInterestId": "8b4e6eca-51c8-4a4d-8fcc-59163f39eace", "vacancyId": "fbdc5697-b70b-41bb-adaa-cd93ae5d581c", "businessId": "4e067f55-3831-4cd3-843d-73d2c02330e0", "jobSeekerId": "fd34d593-1e24-4ab1-a227-d327bcd41110", "status": "selected", "timesOffered": ["2026-12-27T05:00:00.000Z"], "timeChosen": "2026-12-27T05:00:00.000Z", "seekerAskedAt": "2026-12-26T00:10:08.701Z", "seekerPayBy": "2026-12-27T00:10:08.701Z", "seekerAcceptedAt": "2026-12-26T00:10:53.336Z", "interviewId": "3e0cb669-4174-4f49-86d9-e18ef6fa4645", "bookedAt": "2026-12-26T00:13:39.951Z", "businessAnswer": "selected", "businessAnsweredAt": "2026-12-26T00:19:14.888Z", "seekerAnswer": null, "seekerAnsweredAt": null, "createdAt": "2026-12-26T00:09:41.718Z", "updatedAt": "2026-12-26T00:19:15.198Z"}], "positions": [{"id": "f50bfd1e-bada-4032-a9d0-d8be40d569f4", "vacancyId": "fbdc5697-b70b-41bb-adaa-cd93ae5d581c", "businessId": "4e067f55-3831-4cd3-843d-73d2c02330e0", "plan": "single", "status": "filled", "peopleAllowed": 1, "peopleUsed": 1, "rebookingsAllowed": 1, "rebookingsUsed": 0, "feePaise": 49900, "gstPaise": 8982, "feePercent": null, "gstPercent": 18, "salaryBasisPaise": null, "paymentId": "c6bccce5-b878-4304-a65e-2f1c537f3ab0", "paidAt": "2026-12-26T00:10:08.662Z", "boughtByAccountId": "f0ed7e0b-80f2-4cb2-8d7f-7cfbea346d58", "closedAt": "2026-12-26T00:19:15.199Z", "createdAt": "2026-12-26T00:09
+OK answers
+
+### log in j2-home
