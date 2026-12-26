@@ -2170,3 +2170,96 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-id-card
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap the card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. ₹14,000 to Wants ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |₹14,000 to Wants ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Edit ›
+      |Next interview
+      |All
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-id-card
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap the card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. ₹14,000 to Wants ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |₹14,000 to Wants ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Edit ›
+      |Next interview
+      |All
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  -- match-55d71d2d-21f2-46a8-bc98-7086636d7f8d
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 0
+      |New · 0
+     [|Accepted · 1
+      |Accepted · 1
+     [|Past · 0
+      |Past · 0
+      |Interview fixed
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Sun 27 Dec
+      |Sun
+      |27
+      |Dec
+      |12:30 PM
+      |Starts in 24 hours
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK seeker pays
+
+### both see
