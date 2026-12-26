@@ -1,0 +1,28 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"key":"app_interviews","value":"on"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":true,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
+phone stopped answering; its last words:
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 45281 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+4907 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-he
+[   35.136368] br-3602cc963c7d: port 2(vethddb2390) entered disabled state
+[   35.136378] vethddb2390: entered allmulticast mode
+[   35.136479] vethddb2390: entered promiscuous mode
+[   35.154490] eth0: renamed from vethe3ccca1
+[   35.154992] br-3602cc963c7d: port 2(vethddb2390) entered blocking state
+[   35.154997] br-3602cc963c7d: port 2(vethddb2390) entered forwarding state
+[   48.897239] hv_balloon: Max. dynamic memory size: 16384 MB
+[  348.323142] kvm: kvm [4907]: vcpu0, guest rIP: 0xffffffffa7e03a51 Unhandled WRMSR(0xc2) = 0xffff
+Mem:           15982        5989         816          77        9598        9992
+ 05:17:52 up 6 min,  0 users,  load average: 2.63, 1.17, 0.56
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
