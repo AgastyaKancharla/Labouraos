@@ -729,3 +729,14 @@ Real jobs nearby.
   * j2-home-body-content / j2-jobs-details "Edit my details Edit my details": went to j2f-edit-body-content
   * j2-home-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body-content / New · 0 "New · 0 New · 0": NOTHING CHANGED
+  * j5-requests-body-content / Accepted · 0 "Accepted · 0 Accepted · 0": went to j5-requests-body
+  * j5-requests-body / New · 0 "New · 0 New · 0": went to j5-requests-body-content
+  * j5-requests-body-content / Past · 0 "Past · 0 Past · 0": went to j5-requests-body
+  * j5-requests-body / Accepted · 0 "Accepted · 0 Accepted · 0": changed the page
+  * j5-requests-body / Past · 0 "Past · 0 Past · 0": changed the page
+  * j5-requests-body / j5-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / Active · 0 "Active · 0 Active · 0": NOTHING CHANGED
+  * j7-my-jobs-body-content / Joined · 0 "Joined · 0 Joined · 0": changed the page
+  * j7-my-jobs-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
+  * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / j5-empty-checks "Your photo and ID check, Do it now, and no interview has to ": went to reg-resume
