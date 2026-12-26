@@ -4760,3 +4760,126 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000071"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |Edit ›
+      |The interview did not happen
+      |You can pick a new time or another person.
+     [b2-match-go|See the next step
+      |See the next step
+      |People for your vacancies
+      |People who suit your open vacancies
+     [b2-people|See people
+      |See people
+      |Cook · 1 person
+      |0/1
+      |1 interview · 0 selected · 0 joined
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Did not come
+      |Cook · ₹15,000 to ₹18,000 a month
+      |You can pick a new time or another person.
+     [match-Kge0yUgDbgsYOfcWl8Ax_bYT-open|Fix an interview
+      |Fix an interview
+      |Ravi
+      |Not taken
+      |Cook · ₹15,000 to ₹18,000 a month
+      |The person did not take the interview in time. You do not pay again for this position.
+     [match-ZVLCrXCMBp-G0AEg5wsvii1Y-open|Fix an interview
+      |Fix an interview
+      |1
+      |Vacancies open now
+      |0
+      |Interviews today
+      |0
+      |Staff under guarantee
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-open$ "Fix an interview Fix an interview"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |Did not come
+      |Cook · ₹15,000 to ₹18,000 a month
+      |You can pick a new time or another person.
+      |Pick 1 to 3 times that suit you
+     [|Sun 27 Dec 2026
+      |Sun
+      |27
+     [|Mon 28 Dec 2026
+      |Mon
+      |28
+     [|Tue 29 Dec 2026
+      |Tue
+      |29
+     [|Wed 30 Dec 2026
+      |Wed
+      |30
+     [|Thu 31 Dec 2026
+      |Thu
+      |31
+     [|Fri 1 Jan 2027
+      |Fri
+      |1
+     [|Sat 2 Jan 2027
+      |Sat
+      |2
+      |Time
+     [|1:30 PM
+      |1:30 PM
+     [|2:30 PM
+      |2:30 PM
+     [|3:30 PM
+      |3:30 PM
+     [|4:30 PM
+      |4:30 PM
+      match-Kge0yUgDbgsYOfcWl8Ax_bYT-covered|This position is already paid for. You pay nothing for this person.
+      |After that the person has 24 hours to take the interview. If they do not, you pick someone else and do not pay
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^\d+:\d\d (AM|PM)$ "1:30 PM 1:30 PM"
