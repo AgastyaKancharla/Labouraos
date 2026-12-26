@@ -3144,3 +3144,11 @@ OK log in j2-home
   * j7-my-jobs-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
   * j7-my-jobs-body-content / Home "Home Home": went to j2-id-card
   * j2-id-card / Home "Home Home": NOTHING CHANGED
+  * j2-id-card / j2-joined-jobs "See my jobs See my jobs": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-entry-interview:e1877eab-ed72-4d98-966e-1849602f1a37 "Selected, Sat 26 Dec, Cook · Green Leaf Cafe, Jayanagar · ₹1": went to j6-interview-body-content
+  * j6-interview-body-content / j6-help "Talk to Laboura Talk to Laboura": went to x2-help-live-body-content
+  * j6-interview-body-content / j6-problem "I have a problem or feel unsafe I have a problem or feel uns": went to q3-live-body-content
+  * q3-live-body-content / q3-call-112 "Call 112 (police) Call 112 (police)": opened com.google.android.dialer
+  * q3-live-body-content / The place is closed or nobody is there "The place is closed or nobody is there The place is closed o": changed the page
+  * q3-live-body-content / The business cancelled "The business cancelled The business cancelled": changed the page
+  * q3-live-body-content / They asked me for money "They asked me for money They asked me for money": changed the page
