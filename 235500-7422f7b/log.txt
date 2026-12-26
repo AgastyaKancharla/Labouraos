@@ -2455,3 +2455,33 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000011"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Laboura ID JS-00011
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Green Leaf Cafe
+     [j2-match-fixed-go|See the details
+      |See the details
+      |Jobs for you
+      |See all 1
+     [j3-job-fbdc5697-b70b-41bb-adaa-cd93ae5d581c|Cook, Both said yes, Restaurant · Jayanagar · Less than 1 km away, ₹15,000 to ₹18,000 a month, Any shift, See 
+      |Cook
+      |Both said yes
+      |Restaurant · Jayanagar · Less than 1 km away
+      |₹15,000 to ₹18,000 a month
+      |Any shift
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Me "Me Me"
+  tap j8-payments "My payments, What you paid, and your receipts My p"
+  tap ^q1-paid- "Interview fee, 26 Dec 2026 · UPI · ref. ending 083"
