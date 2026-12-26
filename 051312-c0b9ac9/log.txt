@@ -3192,3 +3192,5 @@ OK log in j2-home
   * x1-settings / Offers and promotions "Offers and promotions": changed the page
   * x1-alerts-live-body-content / Job updates "Job updates": changed the page
   * x1-settings / x1-item-86347c5e-9149-4a57-9fc3-b258f7f9d8b2 "Payment received. Your receipt is in Laboura. Your 30-day gu": went to j2-id-card
+stopped: newer steps
+exit 143
