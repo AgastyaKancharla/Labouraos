@@ -2,6 +2,6 @@ skipped
 Test Suites: 120 passed, 120 total
 Tests:       1458 passed, 1458 total
 Snapshots:   0 total
-Time:        27.37 s
+Time:        26.673 s, estimated 27 s
 Ran all test suites.
-exit 0 for 7bc289e
+exit 0 for b668e37
