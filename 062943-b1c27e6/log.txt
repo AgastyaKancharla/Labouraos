@@ -414,3 +414,8 @@ Real jobs nearby.
   * b3-people-live-body-content / Account "Account Account": went to b7-account-body-content
   * b7-account-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b2-home-body-content / b2-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5 "Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0": went to q6-details
+  * q6-details / Experience, 1 year, Change "Experience, 1 year, Change Experience 1 year Change": went to q6-vacancy-body-content
+  * b2-home-body-content / b2-add "Add another vacancy, Tell us who you need Add another vacanc": went to b8-setup-body-content
+  * b2-home-body-content / b2-setup "Set up and vacancies, Your photos and agreement are still to": went to b8-setup-body-content
+  * b8-setup-body-content / b8-vac-1e05acf9-4553-4d0f-8299-8747bd2bc0e5 "Cook, VC-00007 · 0 of 1 filled · Start Sat 26 Dec 2026, 1, p": went to q6-details
+  * q6-vacancy-body-content / Start, Sat 26 Dec 2026, Change "Start, Sat 26 Dec 2026, Change Sat 26 Dec 2026 Change": changed the page
