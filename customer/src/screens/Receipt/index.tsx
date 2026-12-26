@@ -11,7 +11,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, ErrorState, Icon, LoadingState, Screen, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatStampIst } from '@/lib/format';
-import { colors, fonts, radius, shadow } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { t2 } from '@/v2/i18n';
 import { useMeetingsOn } from '@/v2/live/payParts';
@@ -186,7 +186,7 @@ export default function Receipt() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  paper: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 6, ...shadow.card },
+  paper: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: '#DCE4F3', padding: 16, gap: 6 },
   brand: { fontFamily: fonts.display800, fontSize: 22, color: colors.navy },
   brandLine: { color: colors.soft },
   receivedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
