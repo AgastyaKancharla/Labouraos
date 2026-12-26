@@ -601,3 +601,99 @@ OK job seeker signs up, place found by the phone
 ### business signs up
   tap s1-lang-English "English English English"
   tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-start "Get started Get started"
+  tap s2-role-biz "I need staff. For your shop, hotel, restaurant or "
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 2 of 4
+      |Your mobile number
+      |Use your WhatsApp mobile number
+      |Mobile number
+      |+91
+     [s2-phone|10-digit number
+      s2-code-note|We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+      |We use this number to sign you in and to reach you. Read the privacy policy.
+     [|Read the privacy policy
+     [s2-next|Get the code on WhatsApp
+      |Get the code on WhatsApp
+  type s2-phone "9000000051"
+  tap s2-next "Get the code on WhatsApp Get the code on WhatsApp"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 3 of 4
+      |Type the code
+      |Type the 6-digit code
+      s2-code-where|We sent it on WhatsApp to +91 90000 00051. It works for 5 minutes.
+      |6-digit code
+     [s2-code|6 digits
+     [s2-code-check|Continue (off)
+      |Continue
+     [s2-code-again|Send again in 30 seconds (off)
+      |Send again in 30 seconds
+      |No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you mak
+     [s2-call|Call 08048318000
+      |Call 08048318000
+      |Type this code only here. Do not tell it to anyone.
+      s2-change|Use another number
+  office code {'phone': '9000000051'} -> {'code': '617693'}
+  type s2-code "617693"
+  tap s2-code-check "Continue Continue"
+  -- live-s2-login-body-content
+     [|Back
+      |Laboura
+      |Step 4 of 4
+      |Create a PIN
+      |Create a 4-digit PIN
+      |You will use it to open the app. Keep it secret.
+      |For +91 90000 00051
+     [s2-key-1|1
+      |1
+     [s2-key-2|2
+      |2
+     [s2-key-3|3
+      |3
+     [s2-key-4|4
+      |4
+     [s2-key-5|5
+      |5
+     [s2-key-6|6
+      |6
+     [s2-key-7|7
+      |7
+     [s2-key-8|8
+      |8
+     [s2-key-9|9
+      |9
+     [s2-key-0|0
+      |0
+     [s2-key-del|Delete
+     [s2-pin-continue|Continue (off)
+      |Continue
+      s2-change|Use another number
