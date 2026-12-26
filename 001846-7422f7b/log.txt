@@ -203,3 +203,156 @@ Real jobs nearby.
   keyboard top 770, box j1-dob-year at [518, 439, 649, 485]
   type j1-dob-year "1996"
   tap j1-next "Continue Continue"
+  keyboard top 682, box j1-work-search at [127, 325, 649, 371]
+  type j1-work-search "Cook"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 / 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef
+      |Head chef
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-next|Continue
+      |Continue
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
+  tap j1-next "Continue Continue"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banashankari] "Banashankari, 560070"
+  ?? ENGLISH ON THE SCREEN [] "Banashankari"
+  ?? ENGLISH ON THE SCREEN [j1-area-Banaswadi] "Banaswadi, 560043"
+  ?? ENGLISH ON THE SCREEN [] "Banaswadi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Basavanagudi] "Basavanagudi, 560004"
+  ?? ENGLISH ON THE SCREEN [] "Basavanagudi"
+  ?? ENGLISH ON THE SCREEN [j1-area-Bellandur] "Bellandur, 560103"
+  ?? ENGLISH ON THE SCREEN [] "Bellandur"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 / 10
+      |Where do you stay?
+     [j1-locate|Use my location
+      |Use my location
+     [j1-area-search|Type your area or PIN code
+     [j1-area-Banashankari|Banashankari, 560070
+      |Banashankari
+      |560070
+     [j1-area-Banaswadi|Banaswadi, 560043
+      |Banaswadi
+      |560043
+     [j1-area-Basavanagudi|Basavanagudi, 560004
+      |Basavanagudi
+      |560004
+     [j1-area-Bellandur|Bellandur, 560103
+      |Bellandur
+      |560103
+     [j1-next|Continue
+      |Continue
+  keyboard top 682, box j1-area-search at [127, 385, 649, 431]
+  type j1-area-search "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [j1-area-Jayanagar] "Jayanagar, 560041"
+  ?? ENGLISH ON THE SCREEN [] "Jayanagar"
+  ?? ENGLISH ON THE SCREEN [j1-area-Vijayanagar] "Vijayanagar, 560040"
+  ?? ENGLISH ON THE SCREEN [] "Vijayanagar"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |4 / 10
+      |Where do you stay?
+     [j1-locate|Use my location
+     [j1-area-search|Jayanagar
+     [j1-area-Jayanagar|Jayanagar, 560041
+      |Jayanagar
+      |560041
+     [j1-area-Vijayanagar|Vijayanagar, 560040
+      |Vijayanagar
+      |560040
+      |We keep only your area and PIN code. Not your house, not your exact place.
+     [j1-next|Continue
+      |Continue
+  tap Jayanagar "Jayanagar"
+  tap j1-next "Continue Continue"
+  tap ^10 km "10 km 10 km"
+  tap j1-next "Continue Continue"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |6 / 10
+      |Salary you want
+      |How do you want to be paid?
+     [|Each month
+      |Each month
+     [|Each day
+      |Each day
+      |Usual pay for Cook in Bengaluru: ₹18,000 to ₹30,000 a month.
+      |What is the lowest salary you will take each month?
+      |Lowest salary, per month
+      |₹
+     [j1-salary-min|Lowest salary, per month
+     [j1-next|Continue
+      |Continue
+  keyboard top 770, box j1-salary-min at [106, 544, 649, 590]
+  type j1-salary-min "14000"
+  keyboard top 770, box j1-salary-max at [106, 724, 649, 770]
+  type j1-salary-max "17000"
+  tap j1-next "Continue Continue"
+  tap Day "Day Day"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |7 / 10
+      |When can you work?
+      |When can you work?
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Any shift
+      |Any shift
+      |When can you start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |What kind of job?
+     [|ಫುಲ್ ಟೈಮ್, ಪ್ರತಿ ದಿನ ಕೆಲಸ, ಕೆಲಸದ ನಂತರ ಮನೆಗೆ
+      |Full time
+      |Work every day, go home after work
+     [j1-next|Continue
+      |Continue
+  tap ^(Now|Today|This week|At once) "Now Now"
+  tap Full time "Full time"
+  tap j1-next "Continue Continue"
+  keyboard top 682, box j1-name at [71, 311, 649, 357]
+  type j1-name "Ravi Kumar"
+  tap Male "Male Male"
+  tap j1-next "Continue Continue"
+  tap Kannada "Kannada Kannada"
+  tap Hindi "Hindi Hindi"
+  tap j1-next "Continue Continue"
+  -- j1-legal-reading
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |10 / 10
+      |Your permission
+      |In short
+      |• ನೋಂದಣಿ, ಕೆಲಸಗಳನ್ನು ನೋಡುವುದು and "ಆಸಕ್ತಿ ಇದೆ" ಒತ್ತುವುದು ಉಚಿತ. ನೀವು ₹499 ಒಮ್ಮೆ ಮಾತ್ರ ಪಾವತಿಸುತ್ತೀರಿ, ಅದೂ ನಿಜವಾದ
+     [j1-next|Enter Laboura
+      |Enter Laboura
+  ticked 1. Job matching: I consent to Laboura matching my profile with potenti
+  ticked 2. ಪ್ರೊಫೈಲ್ ತೋರಿಸುವುದು: Laboura ನನ್ನ ಕೆಲಸದ ಅನುಭವ and ಪರಿಶೀಲಿಸಿದ ವಿವರಗಳ
+  ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
+  ticked 4. ID ಪರಿಶೀಲನೆ (ಆಧಾರ್ ಅಥವಾ ಬೇರೆ ID): ನಾನು ಯಾರು and ನನಗೆ 18 ಅಥವಾ ಹೆಚ್ಚು
