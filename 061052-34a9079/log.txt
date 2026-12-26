@@ -1629,3 +1629,30 @@ Real jobs nearby.
       |Jayanagar
      [j4-interested|I'm interested
       |I'm interested
+  tap j4-interested "I'm interested I'm interested"
+  -- j4-job-live-body-content
+     [|Back
+      |Laboura
+      |Cook
+      |Restaurant · Jayanagar · Less than 1 km away
+      |Salary every month
+      |₹15,000–18,000
+      |Pays what you want
+      |Both said yes
+      |The next step shows under Interviews.
+     [j4-next|See the next step
+      |See the next step
+      |Distance
+      |0 km
+      |From the place you gave us
+      |Shift
+      |Any shift
+      |Business
+      |Restaurant
+      |Area
+      |Jayanagar
+      |Why it suits you
+      |This is your work: Cook
+OK job seeker says Interested
+
+### shop check
