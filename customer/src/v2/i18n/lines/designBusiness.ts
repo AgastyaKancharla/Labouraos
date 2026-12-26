@@ -110,5 +110,7 @@ export const DESIGN_BUSINESS_LINES: readonly Line[] = [
   ['Business details', 'बिज़नेस की जानकारी', 'ಬಿಸಿನೆಸ್ ವಿವರ'],
   ['People who can log in', 'जो लोग लॉग इन कर सकते हैं', 'ಲಾಗ್ ಇನ್ ಮಾಡಬಹುದಾದವರು'],
   ['You', 'आप', 'ನೀವು'],
+  // A vacancy that is not filled or closed; it may still wait to be opened, so never "Open" on the tab.
+  ['Active', 'चालू', 'ಚಾಲ್ತಿ'],
   ['App settings', 'ऐप की सेटिंग', 'ಆ್ಯಪ್ ಸೆಟ್ಟಿಂಗ್ಸ್'],
 ];

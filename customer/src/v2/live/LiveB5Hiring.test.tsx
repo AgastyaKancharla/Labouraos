@@ -41,7 +41,7 @@ describe('connected Hiring (LiveB5Hiring)', () => {
     await show(api);
     await fireEvent.press(await screen.findByText('Interviews · 1'));
     expect(screen.getByTestId('b5-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
-    await fireEvent.press(screen.getByText('Open · 1'));
+    await fireEvent.press(screen.getByText('Active · 1'));
     expect(api.hiring).toHaveBeenCalledWith('p-biz');
     const first = screen.getByTestId('b5-vac-v-1');
     expect(first).toHaveTextContent(/Housekeeping.*Open/);

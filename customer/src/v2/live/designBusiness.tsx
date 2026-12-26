@@ -381,7 +381,7 @@ export function BizCard({ name, code, kind, area, street, verified, chips, photo
 
 type VacancyTab = 'active' | 'filled' | 'closed';
 
-const TAB_WORDS: Record<VacancyTab, string> = { active: 'Open', filled: 'Filled', closed: 'Closed' };
+const TAB_WORDS: Record<VacancyTab, string> = { active: 'Active', filled: 'Filled', closed: 'Closed' };
 const TAB_KEYS: readonly VacancyTab[] = ['active', 'filled', 'closed'];
 const tabOf = (row: VacancyRow): VacancyTab => (row.status === 'filled' ? 'filled' : row.status === 'closed' ? 'closed' : 'active');
 
@@ -519,9 +519,9 @@ export function BusinessAccount() {
                 <Li
                   key={p.profileId}
                   left={<Face name={p.firstName} w={38} h={38} radius={11} />}
-                  title={p.firstName ? asTyped(p.firstName) : t2('A person')}
+                  title={p.firstName ? asTyped(p.firstName) : t2(p.isMe ? 'You' : 'A person')}
                   sub={[isRole(p.role) ? t2(ROLE_WORDS[p.role]) : null, p.branchName ? asTyped(p.branchName) : null].filter(Boolean).join(' · ') || undefined}
-                  right={p.isMe ? <Pill tone="blue">You</Pill> : undefined}
+                  right={p.isMe && p.firstName ? <Pill tone="blue">You</Pill> : undefined}
                   last={i === people.length - 1}
                   testID={`b7-team-${p.profileId}`}
                 />

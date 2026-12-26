@@ -26,7 +26,7 @@ import { CalmCard, IconTile, InterviewCard, workIcon } from './designBusiness';
 
 type Tab = 'open' | 'interviews' | 'done';
 const TABS: readonly Tab[] = ['open', 'interviews', 'done'];
-const TAB_WORDS: Record<Tab, string> = { open: 'Open', interviews: 'Interviews', done: 'Done' };
+const TAB_WORDS: Record<Tab, string> = { open: 'Active', interviews: 'Interviews', done: 'Done' };
 
 export default function LiveB5Hiring() {
   const nav = useNav();
