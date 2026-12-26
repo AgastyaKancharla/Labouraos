@@ -131,7 +131,7 @@ describe('the connected Help (LiveX2Help)', () => {
     await fireEvent.press(screen.getByText('My business'));
     await fireEvent.press(screen.getByTestId('x2-request-callback'));
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-biz', topic: 'business', when: 'now', from: null, to: null, note: null }));
-    expect(await screen.findByTestId('x2-callback-done')).toHaveTextContent('We have your request. A Laboura agent will call you back.');
+    expect(await screen.findByTestId('x2-callback-done')).toHaveTextContent('We have your request. Someone from our team will call you.');
     expect(screen.queryByTestId('x2-callback')).toBeNull();
   });
 

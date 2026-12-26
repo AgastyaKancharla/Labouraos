@@ -162,7 +162,7 @@ describe('the connected interview (LiveJ6Interview)', () => {
 
   it('with no interview booked it says so in plain words', async () => {
     await draw(apiWith({ journey: async () => journey([]) }));
-    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/No interview is booked right now.*When a business wants to meet you, it shows here\./);
+    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/No interview is booked right now.*When a business wants to meet you, we show it here first\./);
     await fireEvent.press(screen.getByTestId('j6-offers'));
     expect(router.push).toHaveBeenCalledWith('/v2/J5Requests');
   });

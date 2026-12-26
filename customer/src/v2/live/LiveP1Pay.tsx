@@ -16,6 +16,7 @@ import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useM
 import { bizProblem } from './bizParts';
 import { Numbered, PayingTo, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
+import { PositionTerms } from './matchParts';
 import { AskedPayment, PayingFor, UpiCard, isPaymentsOff, useMeetingsOn, usePaySwitch } from './payParts';
 import { paymentWords } from './paymentWords';
 
@@ -276,6 +277,13 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
   const pay = usePaySwitch();
   const profileId = profile.id;
   const list = useDue(profileId, true);
+  const api = useCustomerApi();
+  // A position's payment: the page must say what it buys. The server tells the plan on the position's own match.
+  const asked = list.data?.due.find((d) => d.id === payId);
+  const forPosition = asked?.kind === 'position_fee';
+  const matches = useQuery({ queryKey: meetingQueryKeys.matches(profileId), queryFn: () => api.matches(profileId), enabled: forPosition, refetchOnMount: 'always' });
+  const plans = new Set(matches.data?.flatMap((m) => (m.meeting?.position && !m.meeting.position.paid && m.meeting.position.totalPaise === asked?.amountPaise ? [m.meeting.position.plan] : [])));
+  const plan = plans.size === 1 ? [...plans][0] : undefined;
   const toList = <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />;
   if (!list.data) return <PayPage title="Your payment">{list.isError ? <ErrorBody error={list.error} onRetry={() => void list.refetch()} /> : <LoadingBody />}</PayPage>;
   const due: Due | undefined = list.data.due.find((d) => d.id === payId);
@@ -301,8 +309,15 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
     <PayPage title="Your payment" payer={profile}>
       <PayingTo title={paymentWords(due.kind)} amount={amountText(due.amountPaise)} pill="Not paid yet" tone="amber" testID="p1-fee" />
       {pay === 'off' ? <PayOff /> : null}
+      {plan ? <PositionTerms plan={plan} /> : null}
+      {forPosition && !plan && !matches.isLoading ? (
+        <>
+          {matches.isError ? <ErrorBody error={matches.error} onRetry={() => void matches.refetch()} /> : null}
+          <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="p1-hiring" />
+        </>
+      ) : null}
       {due.payPageToken ? (
-        <AskedPayment token={due.payPageToken} profileId={profileId} canPay={pay === 'on'}>
+        <AskedPayment token={due.payPageToken} profileId={profileId} canPay={pay === 'on' && (!forPosition || plan !== undefined)}>
           {(summary) => {
             const rows = feeRows(summary);
             return rows.length > 0 ? (

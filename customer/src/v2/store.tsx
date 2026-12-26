@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
  * by the real answers, screen by screen.
  */
 export interface V2State {
-  /** What the person picked on "What are you looking for?". */
+  /** What the person picked on "How can we help you?". */
   role: 'job' | 'biz' | 'ref';
   /** The language picked on the first screen (its own name, as shown there). */
   lang: string;

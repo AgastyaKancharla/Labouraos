@@ -273,7 +273,7 @@ export function waitingOf(home: JobSeekerHome | null, meetings = false): Waiting
     title: 'No interview yet',
     body: t2Join(
       [
-        meetings ? 'Say Interested in jobs you like. When the business says yes too, the next step shows here.' : 'When a business wants to meet you, it shows here.',
+        meetings ? 'Like a job? Tap Interested. When the business says yes too, you fix the interview here.' : 'When a business wants to meet you, we show it here first.',
         home?.payment.status === 'confirming' ? 'Your payment is being checked. Do not pay again.' : null,
       ],
       ' ',

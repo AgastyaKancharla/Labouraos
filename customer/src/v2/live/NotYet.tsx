@@ -23,7 +23,7 @@ export default function NotYet() {
       }
     >
       <Txt v="big">This page is not in the app</Txt>
-      <Txt v="note" size={16}>Nothing was sent and nothing was paid.</Txt>
+      <Txt v="note" size={16}>Do not worry, nothing was sent and nothing was paid.</Txt>
       <Note tone="info">Need something now? Our team can help you on a call.</Note>
     </Screen>
   );

@@ -36,13 +36,13 @@ interface KindCard {
   icon: string;
 }
 
-/** The three choices of "What are you looking for?". No amount and no "verified" on them: only what is true for everyone. */
+/** The three choices of "How can we help you?". No amount and no "verified" on them: only what is true for everyone. */
 const KIND_CARDS: readonly KindCard[] = [
   {
     key: 'job',
     kind: 'job_seeker',
     t: 'I want a job',
-    s: 'Cook, helper, waiter, driver, cleaner and more',
+    s: 'Find work near you: cook, driver, helper and more',
     tag: 'Free to join',
     bg: C.blue,
     ink: C.blue,
@@ -52,7 +52,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'biz',
     kind: 'business',
     t: 'I need staff',
-    s: 'For your shop, hotel, restaurant or office',
+    s: 'Meet people who suit your shop, hotel or office',
     tag: 'Free to join',
     bg: '#E85D00',
     ink: '#C24E00',
@@ -62,7 +62,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'ref',
     kind: 'referral_partner',
     t: 'I want to refer people',
-    s: 'Bring people who need work',
+    s: 'Help someone you know find work, and earn',
     bg: '#0E7A55',
     ink: '#0E7A55',
     icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
@@ -75,7 +75,7 @@ const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business
 const NEW_KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Sign up to find a job too', business: 'Sign up my business too', referral_partner: 'Sign up as a partner too' };
 
 const TITLES: Record<Step, string> = {
-  kind: 'What are you looking for?',
+  kind: 'How can we help you?',
   number: 'Your mobile number',
   code: 'Type the code',
   create_pin: 'Create a PIN',
@@ -99,14 +99,14 @@ const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
 /** Being deleted, and this is not the phone it was used on (the server opens it only there). */
 const BEING_DELETED = 'This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.';
-const SERVER_AWAY = 'Laboura is not answering right now. Try again in a few minutes, or call us.';
+const SERVER_AWAY = 'We cannot connect right now. Try again in a few minutes, or call us.';
 /** The server answered that it is not working (or something in between did). */
 const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;
 const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura and type it again.';
 const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
 const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
 const CODE_WAIT = 'Too many codes were asked for. Try again after an hour, or call Laboura.';
-const CODE_NONE = 'No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you make a PIN without a code.';
+const CODE_NONE = 'No code yet? Call us. We will check it is you and help you in.';
 const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
 
 /** The ten digits of a number as typed ("98765 43210", "+91 98765 43210"), or '' when it is not a full mobile number. */
@@ -141,7 +141,7 @@ function Loading() {
   );
 }
 
-/** `.rolecard`: the big coloured choices of "What are you looking for?". */
+/** `.rolecard`: the big coloured choices of "How can we help you?". */
 function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not?: readonly ProfileKind[] }) {
   return (
     <>
@@ -351,7 +351,7 @@ export default function LiveS2Login() {
     if (kind && profiles.length > 0 && !profiles.some((item) => item.kind === kind)) setGoing(false);
     else if (profile) openHome(profile);
     else if (kind) await begin(kind);
-    // Logged in with no profile and nothing picked yet: "What are you looking for?" shows.
+    // Logged in with no profile and nothing picked yet: "How can we help you?" shows.
     else setGoing(false);
   };
 
@@ -722,7 +722,7 @@ export default function LiveS2Login() {
     >
       {step === 'kind' ? (
         <>
-          <Txt muted>Tap one. You can add another later from Me or Account.</Txt>
+          <Txt muted>Choose one. You can add another any time.</Txt>
           <KindCards onPick={pick} />
           <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
             I already have an account · Log in
@@ -732,7 +732,7 @@ export default function LiveS2Login() {
 
       {step === 'number' ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
           <Input
             label="Mobile number"
             prefix="+91"
@@ -754,12 +754,12 @@ export default function LiveS2Login() {
               <Col grow gap={6}>
                 {codes ? (
                   <Txt v="note" testID="s2-code-note">
-                    We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+                    We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.
                   </Txt>
                 ) : null}
                 {returning ? null : (
                   <Txt v="note">
-                    {'We use this number to sign you in and to reach you. '}
+                    {'We use it to sign you in and to reach you. No one else in the app sees it. '}
                     <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
                       Read the privacy policy
                     </Txt>
@@ -832,10 +832,10 @@ export default function LiveS2Login() {
         <>
           <Col gap={4}>
             <Txt v="h2" center>
-              {first === null ? 'Create a 4-digit PIN' : 'Type the PIN again'}
+              {first === null ? 'Choose your 4-digit PIN' : 'Type the PIN again'}
             </Txt>
             <Txt v="small" muted center>
-              {first === null ? 'You will use it to open the app. Keep it secret.' : 'Type the same 4 digits once more.'}
+              {first === null ? 'It keeps your account safe. Do not tell it to anyone, not even us.' : 'Type the same 4 digits once more.'}
             </Txt>
             <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           </Col>

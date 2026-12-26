@@ -162,7 +162,7 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
       { requestId: PIN_PROOF, code: '' },
     );
     expect(api.updateMe).not.toHaveBeenCalled();
-    expect(await screen.findByText('Want help with the next steps? You can ask for a call from Help.')).toBeTruthy();
+    expect(await screen.findByText('Your partner code is ready')).toBeTruthy();
   });
 
   it('a missing answer sends nothing and says what to add', async () => {

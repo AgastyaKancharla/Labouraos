@@ -37,7 +37,7 @@ describe('connected business home (LiveB2Home)', () => {
   it('shows the server\'s name, Business ID and status, and no sample value', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Set up and vacanciesYour photos and agreement are still to do');
+    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Set up and vacanciesLeft to do: your photos and the agreement');
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Hiring', 'Account']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('b2-stopped')).toBeNull();
@@ -59,7 +59,7 @@ describe('connected business home (LiveB2Home)', () => {
   });
 
   it('says where the business stands in plain words', () => {
-    expect(businessStatus(bizHome()).title).toBe('Your photos and agreement are still to do');
+    expect(businessStatus(bizHome()).title).toBe('Left to do: your photos and the agreement');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' } })).title).toBe('Your agreement is signed');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, visit: 'booked' } })).title).toBe('A Laboura visit to your shop is booked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } })).title).toBe('Your business is checked');
@@ -133,7 +133,7 @@ describe('connected business home (LiveB2Home)', () => {
   it('people switched off: says there are none to look through yet, and asks for none; switched on: the way to them', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     const off = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b2-people-off')).toHaveTextContent(/No people to look through yet.*under Hiring/);
+    expect(await screen.findByTestId('b2-people-off')).toHaveTextContent(/People who suit you will show here.*under Hiring/);
     expect(screen.queryByTestId('b2-people')).toBeNull();
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await off.unmount();

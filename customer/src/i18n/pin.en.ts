@@ -4,7 +4,7 @@ export const pinEn = {
   'pin.heading': 'Your mobile number',
   'pin.why': 'Use the number you use for WhatsApp.',
   'pin.continue': 'Continue',
-  'pin.createTitle': 'Create a 4-digit PIN',
+  'pin.createTitle': 'Choose your 4-digit PIN',
   'pin.createWhy': 'You will use this PIN to open the app. Do not tell anyone.',
   'pin.enter': 'PIN',
   'pin.again': 'Type the PIN again',

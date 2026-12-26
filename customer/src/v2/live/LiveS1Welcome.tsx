@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { LANGUAGES, useI18n, type Language } from '@/i18n';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
@@ -17,8 +18,8 @@ import { useJobsAndPeople } from './interestParts';
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
   { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', bg: C.gold, icon: ic.rupee },
-  { t: 'Checked before an interview', s: 'Workers show a government ID and a live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
-  { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
+  { t: 'Checked before an interview', s: 'We check the worker\'s ID and the shop before they meet.', bg: C.cyan, icon: ic.shield },
+  { t: 'Your number stays private', s: 'We never show it to the other side.', bg: '#FFB27A', icon: ic.lock },
 ];
 
 /** While the lists of jobs and people are switched off there is nothing to look around in, so it is not promised. */
@@ -36,11 +37,13 @@ const PALE = '#C4D8F7';
 /**
  * The connected first screen: choose a language, then the welcome page.
  *
- * What is real here: the languages the remade screens speak (English, Hindi and Kannada: `SPOKEN_LANGUAGES`; Telugu,
- * Tamil and Malayalam come back once their lines are written, never as a half English app), and the choice goes to
+ * What is real here: the languages the remade screens speak (`SPOKEN_LANGUAGES`: six,
+ * each with every sentence written, never a half English app), and the choice goes to
  * the app's language setter, which saves it on the phone. The help number comes from the server (`GET /config`), and is left out when it has none.
  */
 export default function LiveS1Welcome() {
+  // The phone's own bottom bar lies over the page: the last button ends above it.
+  const insets = useSafeAreaInsets();
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
@@ -55,7 +58,7 @@ export default function LiveS1Welcome() {
   // Until a card is tapped, the language the phone already has (English the first time).
   const current = picked ?? (v2Speaks(language) ? language : 'en');
   const name = LANGUAGES.find((l) => l.code === current)?.name ?? 'English';
-  /** The film plays in English, Hindi or Kannada; any other language gets the English one for now. */
+  /** The film plays in the language of the app. */
   const filmIn = filmLang(name);
   const phone = support.phone;
   const out = signedOutReason === 'expired' || signedOutReason === 'deleted' ? SIGNED_OUT_WORDS[signedOutReason] : null;
@@ -68,7 +71,7 @@ export default function LiveS1Welcome() {
   };
 
   return (
-    <View style={styles.app} testID="live-s1-welcome">
+    <View style={[styles.app, { paddingBottom: insets.bottom }]} testID="live-s1-welcome">
       <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />
@@ -124,7 +127,7 @@ export default function LiveS1Welcome() {
             <Text accessibilityRole="header" style={[styles.h1Big, tallScript() ? styles.h1BigTall : null]}>
               {t2('Verified workers.\nReal jobs nearby.')}
             </Text>
-            <Text style={styles.leadBig}>{t2('For businesses that need staff, and for people who want work.')}</Text>
+            <Text style={styles.leadBig}>{t2('Laboura brings workers and businesses together, and stays with you till the interview.')}</Text>
             <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />
@@ -218,8 +221,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   play: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  videoT: { fontFamily: fonts.body700, fontSize: 15, color: C.white },
-  videoS: { fontFamily: fonts.body400, fontSize: 14, color: C.onHero },
+  videoT: { fontFamily: fonts.body700, fontSize: 15, color: C.white, textAlign: 'center', paddingHorizontal: 12 },
+  videoS: { fontFamily: fonts.body400, fontSize: 14, color: C.onHero, textAlign: 'center' },
   promises: { marginTop: 14 },
   promise: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
   promiseT: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 22, color: C.white },

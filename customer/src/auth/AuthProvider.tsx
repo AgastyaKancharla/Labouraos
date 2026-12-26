@@ -10,6 +10,8 @@ import { secureStorage, type KeyValueStore } from '@/lib/storage';
 import type { SessionStore, SignedOutReason } from './session';
 
 export const ACTIVE_PROFILE_KEY = 'laboura_active_profile';
+/** Whose typed drafts and saved screens are on this phone (the account's id; no name, no number). */
+export const DATA_OWNER_KEY = 'laboura_data_owner';
 
 type Status = 'loading' | 'signed_out' | 'signed_in';
 
@@ -53,9 +55,26 @@ export function AuthProvider({ children, store = appSessionStore, storage = secu
   const [activeProfileId, setActiveId] = useState<string | null>(null);
   const mounted = useRef(true);
 
+  // A session that ends by itself keeps the half-typed forms for the same person. Another account never sees them.
+  const keepFor = useCallback(
+    async (accountId: string) => {
+      const owner = await storage.getItem(DATA_OWNER_KEY);
+      if (owner === accountId) return;
+      if (owner) {
+        await clearAllDrafts(storage);
+        clearCached();
+        await storage.removeItem(ACTIVE_PROFILE_KEY);
+        setActiveId(null);
+      }
+      await storage.setItem(DATA_OWNER_KEY, accountId);
+    },
+    [storage],
+  );
+
   const loadAccount = useCallback(async (): Promise<CustomerAccount | null> => {
     try {
       const me = await api.me();
+      await keepFor(me.id);
       if (!mounted.current) return me;
       setAccountState(me);
       setAccountError(null);
@@ -68,7 +87,7 @@ export function AuthProvider({ children, store = appSessionStore, storage = secu
       if (mounted.current) setAccountError(err);
       return null;
     }
-  }, [api, store]);
+  }, [api, store, keepFor]);
 
   useEffect(() => {
     mounted.current = true;
@@ -100,13 +119,14 @@ export function AuthProvider({ children, store = appSessionStore, storage = secu
 
   const completeSignIn = useCallback(
     async (result: AuthResult) => {
+      await keepFor(result.account.id);
       await store.start(result.accessToken, result.refreshToken ?? null);
       setAccountState(result.account);
       setAccountError(null);
       setSignedOutReason(null);
       setStatus('signed_in');
     },
-    [store],
+    [store, keepFor],
   );
 
   const setActiveProfileId = useCallback(

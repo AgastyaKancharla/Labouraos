@@ -357,6 +357,8 @@ export interface SheetLink {
 
 export interface JobSeekerHome {
   kind: 'job_seeker';
+  /** Their own selfie: a private link that ends after a short time. Null or missing: none, or an older server. */
+  photoUrl?: string | null;
   code: string | null;
   firstName: string;
   steps: { phone: StepState; profile: StepState; consent: StepState; selfie: StepState; idCheck: StepState; payment: StepState };

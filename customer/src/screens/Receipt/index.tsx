@@ -12,7 +12,7 @@ import { AppHeader, Banner, Button, ErrorState, Icon, LoadingState, Screen, Text
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatStampIst } from '@/lib/format';
 import { colors, fonts } from '@/theme';
-import { openSecureSheet } from '@/sheet/openSheet';
+import { openReceiptPage } from '@/sheet/links';
 import { t2 } from '@/v2/i18n';
 import { useMeetingsOn } from '@/v2/live/payParts';
 import { useSupport } from '../shared/useSupport';
@@ -177,7 +177,7 @@ export default function Receipt() {
           <Button label={t('receipt.share')} variant="secondary" icon={<Icon name="share" size={18} color={colors.blue} />} onPress={() => void Share.share({ message: text }).catch(() => undefined)} style={styles.flex} testID="receipt-share" />
         </View>
         {p.receiptUrl ? (
-          <Button label={t('receipt.official')} variant="secondary" onPress={() => void openSecureSheet(p.receiptUrl as string).catch(() => Linking.openURL(p.receiptUrl as string))} testID="receipt-official" />
+          <Button label={t('receipt.official')} variant="secondary" onPress={() => void openReceiptPage(p.receiptUrl as string)} testID="receipt-official" />
         ) : null}
       </Screen>
     </View>

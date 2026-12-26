@@ -139,7 +139,7 @@ describe('Register a job seeker', () => {
     await passAge();
     await fireEvent.press(screen.getByTestId('js-trade-__other__'));
     await next();
-    expect(screen.getByText('Please fill this in.')).toBeTruthy();
+    expect(screen.getByText('This one is still empty.')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('js-trade-other-0'), 'Tailor');
     await fireEvent.press(screen.getByTestId('js-years-0-plus'));
     await fireEvent.press(screen.getByTestId('js-years-0-plus'));

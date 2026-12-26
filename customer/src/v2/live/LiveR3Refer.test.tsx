@@ -132,7 +132,7 @@ describe('connected refer someone (LiveR3Refer): sending a number', () => {
     expect(api.referralLeads).toHaveBeenCalledWith('p-ref');
     expect(screen.getByTestId('r3-name').props.value).toBe('');
     expect(screen.getByTestId('r3-phone').props.value).toBe('');
-    expect(screen.getByTestId('r3-leads-none')).toHaveTextContent('You have not sent anyone yet.');
+    expect(screen.getByTestId('r3-leads-none')).toHaveTextContent('Know someone who needs work? Send us their number.');
 
     await fireEvent.changeText(screen.getByTestId('r3-name'), '  Kiran   Rao ');
     await fireEvent.changeText(screen.getByTestId('r3-phone'), '+91 98765 00000');

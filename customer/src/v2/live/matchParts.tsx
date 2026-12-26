@@ -226,6 +226,18 @@ function PlanCard({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; 
   );
 }
 
+/** Said over a position's payment: what that money buys, before anyone pays. */
+export function PositionTerms({ plan }: { plan: PositionPlan }) {
+  return (
+    <Note tone={plan === 'single' ? 'warn' : 'info'}>
+      <Col gap={4}>
+        <Txt v="h2" testID="position-terms">{plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
+        {plan === 'single' ? planPoints({ plan, freeRebookings: 0 } as PlanOffer).map((line) => <Txt key={line} v="note">{line}</Txt>) : null}
+      </Col>
+    </Note>
+  );
+}
+
 /** Times, then the plan (unless this position is paid for), then the payment. */
 function PickThisPerson({ profile, match }: { profile: ProfileSummary; match: Match }) {
   const api = useCustomerApi();
@@ -292,7 +304,13 @@ function PayForPosition({ profile, match }: { profile: ProfileSummary; match: Ma
   const asked = useQuery({ queryKey: ['meeting-payment', match.meeting?.id], queryFn: () => api.startMeeting(profile.id, match.vacancyId, ref, {}), retry: false, gcTime: 0 });
   if (!asked.data) return asked.isError ? <Problem error={asked.error} testID={`${id}-problem`} /> : <Txt v="note">Loading…</Txt>;
   if (!asked.data.payPageToken) return <Note tone="info">Nothing is paid in the app right now, and nothing is charged.</Note>;
-  return <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />;
+  const plan = match.meeting?.position?.plan;
+  return (
+    <Col gap={12}>
+      {plan ? <PositionTerms plan={plan} /> : null}
+      <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />
+    </Col>
+  );
 }
 
 function NewTimes({ profile, match }: { profile: ProfileSummary; match: Match }) {

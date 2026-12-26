@@ -61,7 +61,7 @@ module.exports = () => ({
   owner: EAS_OWNER,
   scheme: 'laboura',
   // The version people see in the stores. Raise it with every store release that changes native parts.
-  version: '1.1.0',
+  version: '1.2.0',
   runtimeVersion: { policy: 'fingerprint' },
   updates: {
     url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,
@@ -85,6 +85,8 @@ module.exports = () => ({
   },
   android: {
     package: ANDROID_PACKAGE,
+    // Android must not copy the app's data to Google Drive or a new phone: the sign-in stays on this phone.
+    allowBackup: false,
     // versionCode is counted by EAS for store builds (eas.json: appVersionSource remote, autoIncrement).
     ...(GOOGLE_SERVICES_FILE ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     adaptiveIcon: {
@@ -121,5 +123,7 @@ module.exports = () => ({
     linkPagesUrl: process.env.EXPO_PUBLIC_LINK_PAGES_URL || API_URL,
     // EAS builds and getExpoPushTokenAsync need the project id.
     eas: { projectId: EAS_PROJECT_ID },
+    // False = this Android app file was made without Firebase's file: no notification can reach it, so it never asks.
+    androidPush: Boolean(GOOGLE_SERVICES_FILE),
   },
 });

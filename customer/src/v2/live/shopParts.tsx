@@ -163,7 +163,7 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
   return (
     <Col gap={14}>
       {place ? null : said}
-      {place || why ? null : <Note tone="info">Why this photo? It shows Laboura that your shop is real.</Note>}
+      {place || why ? null : <Note tone="info">Why this photo? It shows that your shop is real, so workers can trust it.</Note>}
       <ShopStep n={1} label="Find your shop on Google Maps" />
       {place ? (
         <List>

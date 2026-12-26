@@ -41,7 +41,15 @@ import { rewardOf } from './partnerParts';
  * shown. The answers are kept as the old form's draft (`ReferralDraft`), so the request is built by `toReferralForm`.
  */
 
-const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and your yes', 'You are registered'] as const;
+const TITLES = ['How you earn', 'About you', 'Your area', 'Our simple rules', 'You are registered'] as const;
+
+/** One line under each page name: why it is here. */
+const WHYS: readonly string[] = [
+  'You help someone find work. We thank you with money.',
+  'So we know who to pay.',
+  'So we know where you can help people.',
+  'Simple rules that keep it fair for everyone.',
+];
 
 type Role = NonNullable<ReferralForm['individualKind']>;
 
@@ -150,11 +158,11 @@ export default function LiveR1Register() {
       <Screen testID="r1-register" header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}>
         <Col gap={4} style={{ alignItems: 'center' }}>
           <Txt v="big" center>
-            {code ? 'Your partner code is ready' : 'Your details are with Laboura.'}
+            {code ? 'Your partner code is ready' : 'We have your details. Thank you.'}
           </Txt>
           {code ? (
             <Txt v="note" center>
-              Share it now. People can register with it straight away.
+              Share it now. People can join with it straight away.
             </Txt>
           ) : null}
         </Col>
@@ -189,21 +197,19 @@ export default function LiveR1Register() {
         {link ? <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            {rich('<b>Still to do:</b> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.')}
+            {rich('<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.')}
           </Txt>
         </Note>
         {done.willCall ? (
           <Note tone="ok">{"Laboura's team will call you to help you finish these steps."}</Note>
-        ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
-        )}
+        ) : null}
         <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
         <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
       </Screen>
     );
   }
 
-  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} progress={progress} right={help} />;
+  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} sub={kicker ? WHYS[step] : undefined} progress={progress} right={help} />;
 
   if (!ready || options.isLoading) {
     return (
@@ -252,7 +258,7 @@ export default function LiveR1Register() {
       setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
       return;
     }
-    const place = areaFromLocation(areas, found.pin, found.postalCode);
+    const place = areaFromLocation(areas, found.pin, found.postalCode, found.areaName);
     setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
     setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
   };
@@ -428,7 +434,7 @@ export default function LiveR1Register() {
           {draft.pin ? (
             <Row wrap gap={8}>
               <Txt v="tiny" muted testID="r1-located">
-                {"Your phone's location is added."}
+                {"Got it. We have your place."}
               </Txt>
               <Txt v="link" size={14} onPress={() => set('pin', null)} testID="r1-unlocate">
                 Remove

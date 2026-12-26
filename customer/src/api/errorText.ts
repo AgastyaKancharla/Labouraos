@@ -66,6 +66,7 @@ export function errorText(t: T, err: unknown): string {
   if (code === 'PIN_LOCKED') return t('pin.locked', { time: lockTime(err.field<string>('lockedUntil')) });
   if (code && CODE_KEYS[code]) return t(CODE_KEYS[code]);
   if (code === 'VALIDATION_FAILED' && err.message) return err.message;
+  if (err.status === 429) return t('error.limitReached');
   if (err.status === 404 || err.status === 501) return t('error.notYet');
   return t('common.error');
 }

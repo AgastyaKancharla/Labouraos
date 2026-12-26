@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useState, type ReactNode } from 'react';
 import {
   Alert,
   Image,
@@ -30,6 +30,7 @@ import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen } from './fit';
 import { t2, tallScript, trText } from './i18n';
+import { strongParts } from './i18n/emphasis';
 import { useNav, type V2Params, type V2Route } from './nav';
 
 const logoMark = require('../../assets/logo-mark.png');
@@ -224,6 +225,14 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
+/** The words of a <Txt> in the app's language, the few that matter most bold: navy on a page, white on the blue top. */
+function weighted(children: ReactNode, muted: boolean | undefined, color: string | undefined): ReactNode {
+  const cut = typeof children === 'string' ? strongParts(children, t2(children)) : null;
+  if (!cut) return trText(children);
+  const ink = color === C.onHeader || color === C.onHero ? C.white : muted ? C.navy : undefined;
+  return [cut[0], <Text key="strong" style={[{ fontFamily: fonts.body700 }, ink ? { color: ink } : null]}>{cut[1]}</Text>, cut[2]];
+}
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   return (
     <Text
@@ -244,7 +253,7 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
         style,
       ]}
     >
-      {trText(children)}
+      {weighted(children, muted || v === 'note', v === 'hs' ? C.onHero : color)}
     </Text>
   );
 }
@@ -341,27 +350,26 @@ export function Header({ title, sub, kicker, back, backTo, backParams, onBack, r
       </LinearGradient>
     );
   }
+  // The page name stands on the logo's own line, as in the design: no empty blue above it (owner, 26 Dec 2026).
+  const beside = title !== undefined && !kicker && !left && !right;
+  const name = title ? (
+    <Text accessibilityRole="header" style={[styles.h1, tall(28), beside ? styles.h1Beside : { marginTop: 8 }]}>
+      {t2(title)}
+    </Text>
+  ) : null;
   return (
     <View>
       <LinearGradient colors={[C.blue, C.blueDark]} style={styles.hd}>
-        <Between>
-          <Row gap={8}>
-            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
-            {left}
-          </Row>
-          <Row gap={8}>
-            {right}
-            {logo ? <Logo /> : null}
-          </Row>
-        </Between>
-        {kicker ? <Txt v="kicker" style={{ marginTop: 12 }}>{kicker}</Txt> : null}
-        {title ? (
-          <Text accessibilityRole="header" style={[styles.h1, tall(28), { marginTop: kicker ? 2 : 12 }]}>
-            {t2(title)}
-          </Text>
-        ) : null}
+        <Row gap={10}>
+          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+          {left ? <Row gap={8}>{left}</Row> : null}
+          {beside ? name : kicker ? <Txt v="kicker" style={styles.h1Beside}>{kicker}</Txt> : <View style={styles.h1Beside} />}
+          {right}
+          {logo ? <Logo /> : null}
+        </Row>
+        {beside ? null : name}
         {sub ? <Txt v="tiny" color={C.onHeader} style={{ marginTop: 4 }}>{sub}</Txt> : null}
-        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 12 }} /> : null}
+        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 10 }} /> : null}
         {children}
       </LinearGradient>
       <Swoosh />
@@ -616,13 +624,18 @@ export function BigIcon({ bg, d, color, children }: { bg: string; d?: string; co
 }
 
 /** The grey head-and-shoulders picture that stands for a person's photo. */
-export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; style?: StyleProp<ViewStyle> }) {
+export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, uri, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; /** The person's own photo; the drawn figure stays when there is none or it does not load. */ uri?: string | null; style?: StyleProp<ViewStyle> }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: bg, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }, ring ? { borderWidth: 3, borderColor: ring } : null, style]}>
-      <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
-        <Circle cx={12} cy={9} r={5} fill={fg} />
-        <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
-      </Svg>
+      {uri && broken !== uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(uri)} accessibilityIgnoresInvertColors testID="own-photo" />
+      ) : (
+        <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
+          <Circle cx={12} cy={9} r={5} fill={fg} />
+          <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
+        </Svg>
+      )}
     </View>
   );
 }
@@ -883,6 +896,17 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
         </Row>
       ) : null}
     </Col>
+  );
+}
+
+/** The twelve months, three in a row over the whole page: under the Day, Month and Year boxes, not squeezed into the middle one. */
+export function MonthGrid({ months, value, onPick }: { months: readonly string[]; value: string; onPick: (month: string) => void }) {
+  return (
+    <Grid cols={3} gap={8}>
+      {months.map((month) => (
+        <Chip key={month} label={month} on={month === value} onPress={() => onPick(month)} center style={{ alignSelf: 'stretch', paddingHorizontal: 4 }} />
+      ))}
+    </Grid>
   );
 }
 
@@ -1206,11 +1230,12 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingTop: 14, paddingHorizontal: 20, paddingBottom: 18 },
+  hd: { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 14 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
+  h1Beside: { flex: 1 },
   body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
   cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, padding: 16 },
+  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 18, padding: 16, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   cardLift: { borderColor: '#E2E7F3', shadowColor: C.navy, shadowOpacity: 0.09, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   cardFocus: { borderWidth: 2, padding: 15, shadowColor: C.blue, shadowOpacity: 0.16, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   hero: { borderRadius: 22, padding: 18 },

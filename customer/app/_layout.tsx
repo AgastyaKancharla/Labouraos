@@ -6,10 +6,16 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createQueryClient } from '@/api/queryClient';
 import { AuthProvider } from '@/auth/AuthProvider';
+import { AppError } from '@/components/AppError';
 import { TestModeBanner } from '@/components/TestModeBanner';
 import { I18nProvider } from '@/i18n';
 import { colors, useAppFonts } from '@/theme';
 import { isSampleBuild } from '@/v2/sampleBuild';
+
+/** expo-router's error boundary for the whole app: a crash while drawing shows a message and a retry. */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  return <AppError retry={() => void retry()} />;
+}
 
 /** Providers for every screen: safe area, data cache, language, sign-in. */
 export default function RootLayout() {

@@ -29,7 +29,7 @@ import { plainError } from './jobSeekerForm';
 const QA: readonly { q: string; a: string }[] = [
   { q: 'Can I change my details?', a: 'Yes. Open Me or Account and tap Edit my details. A detail that was checked from your ID or signed in an agreement is fixed. Ask us for a call to change it.' },
   { q: 'Do others see my phone number?', a: 'No. This app does not show your number to a business, a job seeker or a partner.' },
-  { q: 'Someone asks me for money. What do I do?', a: 'Do not pay. Anyone who asks for money outside the app is not from Laboura. Tell us at once.' },
+  { q: 'Someone asks me for money. What do I do?', a: 'Do not pay until you check with us. Call Laboura, and we will tell you if it is really from us.' },
   { q: 'I forgot my PIN', a: 'On the log-in page, type your number and tap Forgot PIN.' },
   { q: 'How do I delete my account?', a: 'Open Me or Account and tap Delete my account. Our team does it by hand after you ask.' },
 ];
@@ -162,7 +162,7 @@ export default function LiveX2Help() {
               </Txt>
             </Note>
           ) : null}
-          <Txt v="lbl">What do you need help with?</Txt>
+          <Txt v="lbl">How can we help?</Txt>
           <Row wrap gap={8}>
             {topics.map((key) => (
               <Chip key={key} label={TOPIC_WORDS[key]} on={topic === key} onPress={() => setTopic(key)} />
@@ -195,7 +195,7 @@ export default function LiveX2Help() {
         <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>
         {code ? (
           <Panel style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Txt v="tiny" muted>Tell them your ID</Txt>
+            <Txt v="tiny" muted>Keep your Laboura ID ready</Txt>
             <Txt v="h2" style={{ letterSpacing: 1 }} testID="x2-code">{code}</Txt>
           </Panel>
         ) : null}
@@ -242,7 +242,7 @@ export default function LiveX2Help() {
         ) : ask.isSuccess ? (
           <Note tone="ok">
             <Txt v="note" color={NOTE_FG.ok} testID="x2-callback-done">
-              We have your request. A Laboura agent will call you back.
+              We have your request. Someone from our team will call you.
             </Txt>
           </Note>
         ) : (
@@ -300,7 +300,7 @@ export default function LiveX2Help() {
           </List>
         </>
       ) : null}
-      <Txt v="tiny" muted center>The only fees are the ones this app shows you. If anyone asks you for other money, tell us.</Txt>
+      <Txt v="tiny" muted center>Not sure about a payment? Call us before you pay.</Txt>
 
       <CompanyCard testID="x2-company" />
       <Txt v="link" onPress={() => nav.go('X4Privacy')} style={{ paddingVertical: 11 }} testID="x2-privacy">Privacy ›</Txt>

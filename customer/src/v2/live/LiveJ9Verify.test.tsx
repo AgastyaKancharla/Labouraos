@@ -110,7 +110,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
     await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
     await draw('job_seeker', steps);
-    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*Done.*2\. Show your ID.*To do.*It proves you are a real person/);
+    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*Done.*2\. Show your ID.*To do.*It shows you are a real person/);
     expect(screen.getByText('One short step')).toBeTruthy();
     noFee();
     await fireEvent.press(screen.getByTestId('reg-resume-continue'));

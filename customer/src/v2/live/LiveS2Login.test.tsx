@@ -58,7 +58,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
   });
 
   it.each([
-    ['the server is away', new ApiError({ status: 503, messages: ['down'] }), 'Laboura is not answering right now. Try again in a few minutes, or call us.'],
+    ['the server is away', new ApiError({ status: 503, messages: ['down'] }), 'We cannot connect right now. Try again in a few minutes, or call us.'],
     ['the phone has no internet', networkError(), 'Could not reach Laboura. Check your internet and try again.'],
   ])('%s: the number page says what to do and offers a call', async (_what, problem, words) => {
     await draw(fakeApi({ config: pinConfig, pinStart: async () => { throw problem; } }));
@@ -90,7 +90,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     try {
       await draw(fakeApi({ config: async () => { throw new ApiError({ status: 502, messages: ['down'] }); } }));
       expect(await screen.findByTestId('s2-retry')).toBeTruthy();
-      expect(screen.getByTestId('s2-error')).toHaveTextContent(/not answering right now/);
+      expect(screen.getByTestId('s2-error')).toHaveTextContent(/cannot connect right now/);
       expect(screen.getByTestId('s2-call')).toBeTruthy();
     } finally {
       delete process.env.EXPO_PUBLIC_V2;
@@ -106,7 +106,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       pinSet: async () => ({ accessToken: 'tok', account: pinAccount() }),
     });
     const { store } = await draw(api);
-    expect(await screen.findByText('What are you looking for?')).toBeTruthy();
+    expect(await screen.findByText('How can we help you?')).toBeTruthy();
     expect(screen.getByText('Step 1 of 3')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('s2-role-biz'));
     expect(signupIntent.get()).toBe('business');
@@ -117,7 +117,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await giveNumber('98765 43210');
     await waitFor(() => expect(api.pinStart).toHaveBeenCalledWith('9876543210'));
 
-    expect(await screen.findByText('Create a 4-digit PIN')).toBeTruthy();
+    expect(await screen.findByText('Choose your 4-digit PIN')).toBeTruthy();
     expect(screen.getByText('For +91 98765 43210')).toBeTruthy();
     // The two entries must match: a mismatch sends nothing and starts the PIN again.
     await makePin('4821', '4812');
@@ -125,7 +125,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await fireEvent.press(screen.getByTestId('s2-pin-save'));
     expect(screen.getByTestId('s2-error')).toHaveTextContent('The two PINs are not the same. Type them again.');
     expect(api.pinSet).not.toHaveBeenCalled();
-    expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+    expect(screen.getByText('Choose your 4-digit PIN')).toBeTruthy();
     expect(screen.queryAllByText('•')).toHaveLength(0);
 
     await makePin('4821', '4821');
@@ -153,7 +153,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       const view = await draw(api);
       await fireEvent.press(await screen.findByTestId(`s2-role-${card}`));
       await giveNumber();
-      await screen.findByText('Create a 4-digit PIN');
+      await screen.findByText('Choose your 4-digit PIN');
       await makePin('4821', '4821');
       await fireEvent.press(screen.getByText(CONSENT));
       await fireEvent.press(screen.getByTestId('s2-pin-save'));
@@ -168,7 +168,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await draw(api);
     await fireEvent.press(await screen.findByTestId('s2-role-job'));
     await giveNumber();
-    await screen.findByText('Create a 4-digit PIN');
+    await screen.findByText('Choose your 4-digit PIN');
     await makePin('4821', '4821');
     await fireEvent.press(screen.getByTestId('s2-pin-save'));
     expect(screen.getByText('Please tick this to continue')).toBeTruthy();
@@ -193,12 +193,12 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await draw(api);
     await fireEvent.press(await screen.findByTestId('s2-role-job'));
     await giveNumber();
-    await screen.findByText('Create a 4-digit PIN');
+    await screen.findByText('Choose your 4-digit PIN');
     await makePin('1234', '1234');
     await fireEvent.press(screen.getByText(CONSENT));
     await fireEvent.press(screen.getByTestId('s2-pin-save'));
     expect(await screen.findByTestId('s2-error')).toHaveTextContent('This PIN is too easy to guess. Choose another.');
-    expect(screen.getByText('Create a 4-digit PIN')).toBeTruthy();
+    expect(screen.getByText('Choose your 4-digit PIN')).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
     await makePin('4821', '4821');
     await fireEvent.press(screen.getByTestId('s2-pin-save'));
@@ -269,7 +269,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await draw(api);
     await fireEvent.press(await screen.findByTestId('s2-role-job'));
     await giveNumber();
-    await screen.findByText('Create a 4-digit PIN');
+    await screen.findByText('Choose your 4-digit PIN');
     await makePin('4821', '4821');
     await fireEvent.press(screen.getByText(CONSENT));
     await fireEvent.press(screen.getByTestId('s2-pin-save'));
@@ -294,7 +294,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       },
     });
     const { store } = await draw(api);
-    // Logging in asks the number first: no "What are you looking for?".
+    // Logging in asks the number first: no "How can we help you?".
     expect(await screen.findByText('Type the number you signed up with')).toBeTruthy();
     expect(screen.queryByTestId('s2-role-job')).toBeNull();
     expect(screen.getByTestId('s2-phone').props.value).toBe('');
@@ -363,7 +363,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await screen.findByText('Type your 4-digit PIN');
     await typePin('4821');
     await fireEvent.press(screen.getByTestId('s2-log-in'));
-    expect(await screen.findByText('What are you looking for?')).toBeTruthy();
+    expect(await screen.findByText('How can we help you?')).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
     expect(api.startSignup).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('s2-role-job'));
@@ -376,7 +376,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     const api = fakeApi({ config: pinConfig, pinStart: async () => ({ state: 'create_pin' as const, lockedUntil: null }) });
     await draw(api);
     await giveNumber();
-    expect(await screen.findByText('Create a 4-digit PIN')).toBeTruthy();
+    expect(await screen.findByText('Choose your 4-digit PIN')).toBeTruthy();
     expect(screen.getByTestId('s2-info')).toHaveTextContent('You can create a PIN for this number now. If you already have a PIN, check that the number is right.');
   });
 
@@ -489,7 +489,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await giveNumber('12345 67890');
     expect(screen.getByTestId('s2-error')).toHaveTextContent('Enter a 10-digit mobile number.');
     expect(api.pinStart).not.toHaveBeenCalled();
-    expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+    expect(screen.queryByText('Choose your 4-digit PIN')).toBeNull();
   });
 
   it('no signal while asking about the number: says so in the app’s words and stays on the number', async () => {
@@ -632,7 +632,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     nothingMadeUp();
     expect(screen.getByTestId('s2-phone').props.value).toBe('');
     await giveNumber();
-    await screen.findByText('Create a 4-digit PIN');
+    await screen.findByText('Choose your 4-digit PIN');
     nothingMadeUp();
     await makePin('4821', '4821');
     nothingMadeUp();
@@ -669,18 +669,18 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await draw(api);
       await fireEvent.press(await screen.findByTestId('s2-role-job'));
       expect(screen.getByText('Step 2 of 4')).toBeTruthy();
-      expect(screen.getByTestId('s2-code-note')).toHaveTextContent('We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.');
+      expect(screen.getByTestId('s2-code-note')).toHaveTextContent('We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.');
       await giveNumber();
       expect(await screen.findByText('Type the 6-digit code')).toBeTruthy();
       expect(screen.getByText('Step 3 of 4')).toBeTruthy();
       expect(api.sendPinCode).toHaveBeenCalledWith('9876543210');
       expect(screen.getByTestId('s2-code-where')).toHaveTextContent('We sent it on WhatsApp to +91 98765 43210. It works for 5 minutes.');
-      expect(screen.queryByText('Create a 4-digit PIN')).toBeNull();
+      expect(screen.queryByText('Choose your 4-digit PIN')).toBeNull();
       // Copied from WhatsApp with a space in it.
       await fireEvent.changeText(screen.getByTestId('s2-code'), '123 456');
       await fireEvent.press(screen.getByTestId('s2-code-check'));
       await waitFor(() => expect(api.checkPinCode).toHaveBeenCalledWith({ phone: '9876543210', requestId: 'req-1', code: '123456' }));
-      expect(await screen.findByText('Create a 4-digit PIN')).toBeTruthy();
+      expect(await screen.findByText('Choose your 4-digit PIN')).toBeTruthy();
       expect(screen.getByText('Step 4 of 4')).toBeTruthy();
       await makePin('4821', '4821');
       await fireEvent.press(screen.getByText(CONSENT));
@@ -734,7 +734,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await fireEvent.press(await screen.findByTestId('s2-role-job'));
       await giveNumber();
       await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.'));
-      expect(screen.getByTestId('s2-code-help')).toHaveTextContent(/Call Laboura\. We will check it is you and help you make a PIN without a code\./);
+      expect(screen.getByTestId('s2-code-help')).toHaveTextContent(/Call us\. We will check it is you and help you in\./);
       expect(screen.getByTestId('s2-call')).toBeTruthy();
       // No box for a code that was never sent.
       expect(screen.queryByTestId('s2-code')).toBeNull();
@@ -772,7 +772,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await fireEvent.press(screen.getByTestId('s2-forgot'));
       await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
       await fireEvent.press(screen.getByTestId('s2-code-check'));
-      await screen.findByText('Create a 4-digit PIN');
+      await screen.findByText('Choose your 4-digit PIN');
       await makePin('4821', '4821');
       expect(screen.queryByText(CONSENT)).toBeNull();
       await fireEvent.press(screen.getByTestId('s2-pin-save'));
@@ -832,7 +832,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await giveNumber();
       await fireEvent.changeText(await screen.findByTestId('s2-code'), '123456');
       await fireEvent.press(screen.getByTestId('s2-code-check'));
-      await screen.findByText('Create a 4-digit PIN');
+      await screen.findByText('Choose your 4-digit PIN');
       await makePin('4821', '4821');
       await fireEvent.press(screen.getByText(CONSENT));
       await fireEvent.press(screen.getByTestId('s2-pin-save'));

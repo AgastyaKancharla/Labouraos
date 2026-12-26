@@ -42,7 +42,16 @@ import { useMeetingsOn } from './payParts';
  * The answers are kept as the old form's draft (`BusinessDraft`), so the request is built by `toBusinessForm`.
  */
 
-const TITLES = ['About you', 'Your business', 'Where is it?', 'Who do you need?', 'Before we send', 'You are registered'] as const;
+const TITLES = ['What is your name?', 'Tell us about your business', 'Where is it?', 'Who do you need?', 'Your permission', 'You are registered'] as const;
+
+/** One line under each question: why Laboura asks it. */
+const WHYS: readonly string[] = [
+  'So our team knows who to talk to. Workers never see your number.',
+  'Workers want to know what kind of place it is.',
+  'Workers see only the area until an interview is fixed.',
+  'Tell us once. We look for people who fit.',
+  'You decide what we may use.',
+];
 
 const ROLES: readonly { value: BusinessContactRole; label: string }[] = [
   { value: 'owner', label: 'Owner' },
@@ -312,7 +321,6 @@ export default function LiveB1Register() {
       >
         <Col gap={4}>
           <Txt v="big" center>Your Business ID is ready</Txt>
-          <Txt v="note" center>Your details are with Laboura. You can use the app now.</Txt>
         </Col>
         <View testID="b1-done-card">
           <LabouraCard
@@ -341,9 +349,6 @@ export default function LiveB1Register() {
           </Note>
         ) : (
           <>
-            {done.staffSent > 0 ? (
-              <Note tone="info">The staff you need went with your details as draft vacancies. They are not open yet.</Note>
-            ) : null}
             <Card variant="focus" gap={6} testID="b1-done-next">
               <Txt v="h2">Shop photo, owner check, then your vacancies</Txt>
               <Txt v="small" muted>
@@ -363,7 +368,7 @@ export default function LiveB1Register() {
     );
   }
 
-  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} progress={progress} right={help} />;
+  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} sub={kicker ? WHYS[step] : undefined} progress={progress} right={help} />;
 
   if (!ready || options.isLoading) {
     return (
@@ -436,7 +441,7 @@ export default function LiveB1Register() {
       setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
       return;
     }
-    const place = areaFromLocation(areas, found.pin, found.postalCode);
+    const place = areaFromLocation(areas, found.pin, found.postalCode, found.areaName);
     setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
     setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
   };
@@ -533,7 +538,7 @@ export default function LiveB1Register() {
               <Chip key={role.value} label={role.label} on={draft.contactRole === role.value} onPress={() => set('contactRole', role.value)} />
             ))}
           </Row>
-          <Note tone="info">The mobile number you logged in with is the contact number for this business.</Note>
+          <Note tone="info">We will call you on the number you logged in with.</Note>
         </>
       ) : null}
 
@@ -623,7 +628,7 @@ export default function LiveB1Register() {
           {draft.pin ? (
             <Row wrap gap={8}>
               <Txt v="tiny" muted testID="b1-located">
-                {"Your phone's location is added as the shop's place."}
+                {"Got it. We have the place of your shop."}
               </Txt>
               <Txt v="link" size={14} onPress={() => set('pin', null)} testID="b1-unlocate">
                 Remove
@@ -656,7 +661,7 @@ export default function LiveB1Register() {
 
       {step === 3 ? (
         <>
-          <Txt v="note">{meetings ? 'Pick the work, then fill its details. You open the vacancy right after signing up.' : 'Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.'}</Txt>
+          <Txt v="note">{meetings ? 'Pick the work, then a few details. You open the vacancy right after signing up.' : 'Pick the work, then a few details. It is saved as a draft until you open it.'}</Txt>
           <Txt v="lbl">Which staff do you need?</Txt>
           {rows.length > 0 ? (
             <Row wrap gap={8}>
