@@ -3098,3 +3098,16 @@ OK log in j2-home
   * x1-alerts-live-body-content / Payments "Payments Payments": changed the page
   * x1-alerts-live-body-content / x1-item-86347c5e-9149-4a57-9fc3-b258f7f9d8b2 "Payment received. Your receipt is in Laboura. Your 30-day gu": went to j2-id-card
   * j2-id-card / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
+  * j2f-edit-body-content / j2f-save "Save Save": changed the page
+  * j2f-edit-body-content / Month: March "Month: March March": changed the page
+  * j2f-edit-body-content / January "January January": changed the page
+  * j2f-edit-body-content / Month: January "Month: January January": changed the page
+  * j2f-edit-body-content / February "February February": changed the page
+  * j2f-edit-body-content / Month: February "Month: February February": changed the page
+  * j2f-edit-body-content / March "March March": changed the page
+  * j2f-edit-body-content / Male "Male Male": NOTHING CHANGED
+  * j2f-edit-body-content / Female "Female Female": changed the page
+  * j2f-edit-body-content / Other "Other Other": changed the page
+  * j2f-edit-body-content / Kannada "Kannada Kannada": changed the page
+  * j2f-edit-body-content / Hindi "Hindi Hindi": changed the page
+  * j2f-edit-body-content / English "English English": changed the page
