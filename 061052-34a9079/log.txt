@@ -2787,3 +2787,6 @@ Real jobs nearby.
       |Account
   tap Hiring "Hiring Hiring"
   tap ^match-.*-open$ "See how to pay See how to pay"
+  keyboard top 1633, box pay-utr-input at [183, 1338, 899, 1398]
+  type pay-utr-input "431212008877"
+  tap pay-utr-send "I have paid. Send the number I have paid. Send the"
