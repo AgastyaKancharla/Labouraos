@@ -3304,3 +3304,8 @@ OK log in b2-home
   * b3-people-live-body-content / Account "Account Account": went to b7-account-body-content
   * b7-account-body-content / b7-vac-cd9c398a-a82d-4ed1-b413-348905812901 "Cook · 1 person, Filled, ₹15,000 to ₹18,000 a month, 1 of 1 ": went to q6-details
   * b7-account-body-content / People "People People": went to b3-people-live-body-content
+  * b2-home-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * x1-alerts-live-body-content / x1-item-9683915b-e8c2-4efb-a94d-a20ebdeb5924 "Your interview is fixed. Open Laboura for the name, the time": went to b2-home-body
+  * b2-home-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
+  * x1-alerts-live-body-content / x1-item-1dadd050-6fcd-4514-b387-e0f69a4f52bd "Your business is verified. Laboura can now share candidates ": went to b2-home-body
