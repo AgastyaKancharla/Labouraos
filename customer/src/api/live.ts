@@ -1,6 +1,6 @@
 import { deviceInfo, installationId } from '@/auth/installation';
 import { usableAreas } from '@/lib/areaFromLocation';
-import type { MyPermission , BusinessInterview,
+import type { ChatPage, MyPermission , BusinessInterview,
   PinStartState,
   Trade,
   BusinessShift,
@@ -623,7 +623,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown; chat?: boolean; map?: { tiles?: unknown; credit?: unknown } | null }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -640,6 +640,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
         company: toCompany(c.company),
+        chat: c.chat === true,
+        map: typeof c.map?.tiles === 'string' && c.map.tiles.startsWith('https://') ? { tiles: c.map.tiles, credit: typeof c.map.credit === 'string' ? c.map.credit : '' } : null,
       };
       return result;
     },
@@ -733,6 +735,15 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         throw err;
       }
     },
+    chat: () => api.get<ChatPage>('/me/chat'),
+    chatUnread: async () => (await api.get<{ unread: number }>('/me/chat/unread')).unread,
+    sendChat: (message) => api.post<ChatPage>('/me/chat/messages', { ...message }, { timeoutMs: 40_000 }),
+    chatPerson: () => api.post<ChatPage>('/me/chat/person', {}),
+    chatRead: async () => {
+      await api.post('/me/chat/read', {});
+    },
+    chatClose: () => api.post<ChatPage>('/me/chat/close', {}),
+    reportAnswer: (messageId) => api.post<ChatPage>(`/me/chat/messages/${encodeURIComponent(messageId)}/report`, {}),
     placesAround: async (point) => {
       try {
         return (await api.get<{ areas?: { name: string; km: number }[] }>(`/me/places/around?lat=${point.latitude}&lng=${point.longitude}`)).areas ?? [];

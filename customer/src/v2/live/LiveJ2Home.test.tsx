@@ -70,7 +70,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(await screen.findByText('Hello, Meena')).toBeTruthy();
     expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/ID JS-7001/);
     expect(api.home).toHaveBeenCalledWith('p-9');
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Jobs', 'Interviews', 'Me']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Jobs', 'Interviews', 'Me', 'Contact']);
     expect(screen.queryByText(/not finished/)).toBeNull();
     expect(screen.queryByText('Where your sign-up stands')).toBeNull();
     expect(screen.queryByText(/call back/i)).toBeNull();

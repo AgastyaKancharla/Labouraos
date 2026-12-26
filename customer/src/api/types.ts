@@ -123,6 +123,10 @@ export interface AppConfig {
    * (not set on the server): the app then hides that way of contact.
    */
   support?: SupportContact | null;
+  /** 27 Dec 2026: the Contact page has a chat (contract 28). False or missing = an older server: Help without a chat. */
+  chat?: boolean;
+  /** Where the map pictures come from ({z}/{x}/{y}) and the credit that must stand on the map. */
+  map?: { tiles: string; credit: string } | null;
   /**
    * 10 Dec 2026: the registered company and its Grievance Officer (GET /config `company`), for
    * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
@@ -137,6 +141,36 @@ export interface CompanyDetails {
   registeredOffice: string | null;
   gstin: string | null;
   grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
+}
+
+/** One line of the Contact chat (contract 28). `name`: the first name of the person of our team. */
+export interface ChatMessage {
+  id: string;
+  sender: 'customer' | 'assistant' | 'staff';
+  text: string;
+  at: string;
+  /** The person reported this answer of the assistant. */
+  reported: boolean;
+  name: string | null;
+}
+
+/** GET /me/chat: my chat with Laboura, who answers now, and whether the assistant may be asked. */
+export interface ChatPage {
+  assistant: { on: boolean; agreed: boolean; company: string };
+  team: { open: boolean; nextOpensAt: string | null };
+  /** The team's answers not read yet. */
+  unread: number;
+  chat: { id: string; status: 'assistant' | 'waiting' | 'with_staff' | 'closed'; messages: ChatMessage[] } | null;
+}
+
+export interface ChatSend {
+  text: string;
+  profileId: string | null;
+  language: string;
+  /** The person said yes to the assistant (sent once). */
+  assistantAgreed?: boolean;
+  /** Straight to a person of the team. */
+  toTeam?: boolean;
 }
 
 /** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, MapBox, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { RealMap, type MapPoint } from './RealMap';
 import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
 /**
@@ -182,8 +183,8 @@ interface PlaceProps {
   name: string;
   address: string | null;
   contact?: string | null;
-  /** The server sent the place on the map. */
-  pin: boolean;
+  /** The place on the map, when the server sent it. */
+  pin: MapPoint | null;
   onDirections?: () => void;
   directionsID?: string;
   /** Next to Directions. */
@@ -194,11 +195,7 @@ interface PlaceProps {
 export function PlaceBlock({ name, address, contact, pin, onDirections, directionsID, beside }: PlaceProps) {
   return (
     <Col gap={8}>
-      {pin && onDirections ? (
-        <Pressable onPress={onDirections} accessibilityRole="button" accessibilityLabel={t2('Directions')}>
-          <MapBox height={120} />
-        </Pressable>
-      ) : null}
+      {pin ? <RealMap at={pin} height={180} label={t2('Map of {area}', { area: name })} /> : null}
       <Txt v="h2">{name}</Txt>
       {address ? <Txt v="small" muted>{asTyped(address)}</Txt> : null}
       {contact ? (

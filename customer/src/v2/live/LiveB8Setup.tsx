@@ -357,7 +357,7 @@ export default function LiveB8Setup() {
                 ) : null}
               </>
             )}
-            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} today={today} first={2} testID="b8" />
+            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} usual={picked && picked.salaryMinPaise > 0 ? { minPaise: picked.salaryMinPaise, maxPaise: picked.salaryMaxPaise, work: picked.name } : null} today={today} first={2} testID="b8" />
             <Note tone="info">The pay is offered by you, the employer. Laboura only introduces people. After you save, you confirm the vacancy with your PIN.</Note>
           </>
         ) : null}

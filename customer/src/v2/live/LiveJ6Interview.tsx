@@ -156,7 +156,7 @@ export default function LiveJ6Interview() {
               name={named === null ? 'The details of the business are on their way' : asTyped(named)}
               address={address}
               contact={contact}
-              pin={visit.latitude !== null && visit.longitude !== null}
+              pin={visit.latitude !== null && visit.longitude !== null ? { latitude: visit.latitude, longitude: visit.longitude } : null}
               onDirections={directions ? () => void Linking.openURL(directions).catch(() => undefined) : undefined}
               directionsID="j6-directions"
               beside={<Btn label="Talk to Laboura" variant="green" size="sm" d={ic.phone} flex onPress={() => nav.go('X2Help')} testID="j6-help" />}

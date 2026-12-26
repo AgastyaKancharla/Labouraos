@@ -2,6 +2,8 @@ import type {
   AppConfig,
   AuthResult,
   BusinessShift,
+  ChatPage,
+  ChatSend,
   BusinessForm,
   CallbackRequest,
   CustomerAccount,
@@ -97,6 +99,15 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   places(query: string, near: Pin | null): Promise<Place[]>;
   /** The known areas around a point, nearest first (up to 20 km). [] from a server without the list. */
   placesAround(point: Pin): Promise<{ name: string; km: number }[]>;
+  /** The Contact page's chat (contract 28): always my own. */
+  chat(): Promise<ChatPage>;
+  chatUnread(): Promise<number>;
+  /** The assistant answers in the same call (it can take some seconds). */
+  sendChat(message: ChatSend): Promise<ChatPage>;
+  chatPerson(): Promise<ChatPage>;
+  chatRead(): Promise<void>;
+  chatClose(): Promise<ChatPage>;
+  reportAnswer(messageId: string): Promise<ChatPage>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;
   registerJobSeeker(form: JobSeekerForm, otp: OtpProof): Promise<RegisterResult>;

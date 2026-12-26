@@ -5,9 +5,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { MESSAGE_LANGUAGE, PIN_PROOF, type BusinessType, type ProfileSummary, type ReferralForm } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { readPin } from '@/device/location';
 import { useI18n } from '@/i18n';
-import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
@@ -19,7 +17,6 @@ import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
 import {
-  AreaPicker,
   ErrorBody,
   LoadingBody,
   ProblemNote,
@@ -31,6 +28,7 @@ import {
   type RegisterProblem,
 } from './accountParts';
 import { LinkQr, PARTNER_ROLE_WORDS, PartnerCard } from './designPartner';
+import { PlacePicker } from './placePicker';
 import { HOME_SCREEN } from './liveScreens';
 import { rewardOf } from './partnerParts';
 
@@ -78,9 +76,6 @@ export const R1_TICKS = [
 
 const NEEDED_TICKS = 2;
 
-/** The design's "Use my location" icon: a small circle with four marks around it. */
-const LOCATE = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
-
 interface Done {
   profile: ProfileSummary;
   /** The account has the "Laboura may call me" tick, so the team's call task is really made. */
@@ -105,8 +100,6 @@ export default function LiveR1Register() {
   const [tried, setTried] = useState<readonly number[]>([]);
   const [kindQ, setKindQ] = useState('');
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
-  const [locating, setLocating] = useState(false);
-  const [locateNote, setLocateNote] = useState('');
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
@@ -248,20 +241,6 @@ export default function LiveR1Register() {
 
   const pickRole = (role: Role) => setDraft((d) => ({ ...d, partnerType: 'individual', individualKind: role }));
   const pickBusiness = () => setDraft((d) => ({ ...d, partnerType: 'business', individualKind: '' }));
-
-  const locate = async () => {
-    setLocating(true);
-    setLocateNote('');
-    const found = await readPin();
-    setLocating(false);
-    if (found.status !== 'ok') {
-      setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
-      return;
-    }
-    const place = areaFromLocation(areas, found.pin, found.postalCode, found.areaName);
-    setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
-    setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
-  };
 
   /** What is still missing on each step, in the person's words. */
   const missingOn = (at: number): string[] => {
@@ -430,29 +409,11 @@ export default function LiveR1Register() {
 
       {step === 2 ? (
         <>
-          <Btn label={locating ? 'Finding your place…' : 'Use my location'} variant={locating ? 'dis' : 'line'} d={LOCATE} onPress={locating ? undefined : () => void locate()} testID="r1-locate" />
-          {draft.pin ? (
-            <Row wrap gap={8}>
-              <Txt v="tiny" muted testID="r1-located">
-                {"Got it. We have your place."}
-              </Txt>
-              <Txt v="link" size={14} onPress={() => set('pin', null)} testID="r1-unlocate">
-                Remove
-              </Txt>
-            </Row>
-          ) : null}
-          {locateNote ? (
-            <Txt v="tiny" color={C.amberText} w={600} testID="r1-locate-note">
-              {locateNote}
-            </Txt>
-          ) : null}
-          <AreaPicker
+          <PlacePicker
             areas={areas}
-            area={draft.area}
-            pincode={draft.pincode}
-            onPick={(area, pincode) => setDraft((d) => ({ ...d, area, pincode }))}
-            onPincode={(pincode) => set('pincode', pincode)}
-            testID="r1-area"
+            value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
+            onChange={(change) => setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }))}
+            testPrefix="r1"
           />
           <Note tone="info">Your area is saved with your partner details.</Note>
         </>
@@ -467,20 +428,20 @@ export default function LiveR1Register() {
               </Li>
             ))}
           </List>
-          <Txt v="lbl">
-            Please tick{' '}
-            <Txt v="lbl" muted w={400}>
-              · the first 2 are needed
-            </Txt>
-          </Txt>
-          {R1_TICKS.map((words, i) => {
-            const on = ticks[i] === true;
-            return (
-              <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
-                {words}
-              </Tick>
-            );
-          })}
+          {([['Needed', 0, NEEDED_TICKS], ['If you want', NEEDED_TICKS, R1_TICKS.length]] as const).map(([title, from, to]) => (
+            <Col key={title} gap={10}>
+              <Txt v="lbl">{title}</Txt>
+              {R1_TICKS.slice(from, to).map((words, at) => {
+                const i = from + at;
+                const on = ticks[i] === true;
+                return (
+                  <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
+                    {words}
+                  </Tick>
+                );
+              })}
+            </Col>
+          ))}
           <Txt v="tiny" muted>
             This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on this page.{' '}
             <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="r1-privacy">

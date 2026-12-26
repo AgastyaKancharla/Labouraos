@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState, type ComponentRef, type Dispatch, type SetStateAction } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, View, TextInput } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import { MESSAGE_LANGUAGE, PIN_PROOF, type JobSeekerForm, type Place, type RegisterResult, type Shift } from '@/api/types';
+import { MESSAGE_LANGUAGE, PIN_PROOF, type JobSeekerForm, type RegisterResult, type Shift } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { todayKeyIst } from '@/components/form';
-import { postalCodeAt, readPin } from '@/device/location';
 import { useI18n } from '@/i18n';
-import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
+import { roughPin } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { findWork, WorkList } from './workSearch';
-import { useLater } from '@/lib/useLater';
 import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { LegalBox } from '@/verify/LegalBox';
@@ -24,8 +22,10 @@ import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
+import { PlacePicker } from './placePicker';
+import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
-import { ALL_PICTURE, AreaRing, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
+import { ALL_PICTURE, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
 import {
   MONTHS,
   STARTS,
@@ -105,7 +105,6 @@ const GENDERS: readonly (readonly [label: string, value: JobSeekerForm['gender']
 /** The English names the server keeps (the old form's list). */
 
 
-const LOCATE_ICON = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
 const LAST_STEP = STEP.done;
 
 const labelOf = <V extends string>(pairs: readonly (readonly [string, V])[], value: string): string => pairs.find(([, v]) => v === value)?.[0] ?? '';
@@ -155,8 +154,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const [english, setEnglish] = useState(false);
   const [q, setQ] = useState('');
   const [allWork, setAllWork] = useState(false);
-  const [qa, setQa] = useState('');
-  const [locating, setLocating] = useState(false);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
   const [note, setNote] = useState<StepNote | null>(null);
@@ -242,66 +239,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   // ---------------------------------------------------------------- step 3: where he stays
 
-  const pickArea = (name: string, pincode: string, pin: JobSeekerDraft['pin'] = null) => {
-    // Only the area and its PIN code are kept. For an area that is not in the list also its place to about a kilometre: never the phone's own.
-    setDraft((d) => ({ ...d, area: name, pincode, pin }));
-    setQa('');
-    setNote(null);
-  };
-  const locate = async (): Promise<void> => {
-    if (locating) return;
-    setLocating(true);
-    setNote(null);
-    const result = await readPin();
-    setLocating(false);
-    if (result.status !== 'ok') {
-      setNote({ step: STEP.home, text: result.status === 'denied' ? 'Location is switched off for Laboura. Pick your area from the list.' : 'We could not find where you are. Pick your area from the list.' });
-      return;
-    }
-    const near = roughPin(result.pin);
-    const around = await api.placesAround(near).catch(() => []);
-    // The server's own small areas first ("JP Nagar 8th Phase"), then what the phone calls the place.
-    const closest = around.find((place) => place.km <= 1) ?? null;
-    const where = areaFromLocation(areas, result.pin, result.postalCode, result.areaName ?? closest?.name);
-    const found = where.area ?? closest?.name ?? null;
-    if (!found) {
-      setNote({ step: STEP.home, text: 'We could not match your place to an area in our list. Pick the nearest area from the list.' });
-      return;
-    }
-    // Measured from the person (to about a kilometre), never from the middle of the area: two phases of one area can be 4 km apart.
-    pickArea(found, where.pincode ?? '', roughPin(result.pin));
-  };
   /** The rough point of the area on this form: the person's own, or the listed area's middle. */
   const areaPin = draft.pin ?? areas.find((a) => a.name === draft.area) ?? null;
-  const placeQuery = useLater(qa.trim(), 300);
-  const placesFound = useQuery({
-    queryKey: queryKeys.places(placeQuery),
-    queryFn: () => api.places(placeQuery, areaPin ? { latitude: areaPin.latitude, longitude: areaPin.longitude } : null),
-    enabled: step === STEP.home && placeQuery.length > 2 && !/^\d+$/.test(placeQuery),
-    staleTime: 10 * 60_000,
-  });
-  // "JP Nagar" alone can be 4 km away from the right phase: its parts are offered at once.
-  const partsOf = useQuery({
-    queryKey: queryKeys.places(draft.area),
-    queryFn: () => api.places(draft.area, areaPin ? { latitude: areaPin.latitude, longitude: areaPin.longitude } : null),
-    enabled: step === STEP.home && draft.area.length > 2,
-    staleTime: 10 * 60_000,
-  });
-  const parts = (partsOf.data ?? []).filter((place) => place.name.toLowerCase().startsWith(`${draft.area.toLowerCase()} `)).slice(0, 12);
-  const pickPlace = async (place: Place, keepPincode = '') => {
-    const pin = roughPin(place);
-    pickArea(place.name, keepPincode, pin);
-    if (keepPincode) return;
-    const code = await postalCodeAt(place.latitude, place.longitude);
-    if (code) setDraft((d) => (d.area === place.name && !d.pincode ? { ...d, pincode: code } : d));
-  };
-  const qaLow = qa.trim().toLowerCase();
-  const shownAreas = areas.filter((a) => !qaLow || a.name.toLowerCase().includes(qaLow) || a.pincode.includes(qaLow)).slice(0, 40);
-  const morePlaces = qaLow.length > 2 ? (placesFound.data ?? []).filter((place) => !shownAreas.some((a) => a.name.toLowerCase() === place.name.toLowerCase())) : [];
-  const showAreaList = qaLow.length > 0 || !draft.area;
-  /** Laboura works all over India and the list is short: an area that is not in it can be typed. */
-  const typedArea = qa.trim().replace(/\s+/g, ' ').slice(0, 120);
-  const ownArea = typedArea.length > 2 && !/^\d+$/.test(typedArea) && !areas.some((a) => a.name.toLowerCase() === typedArea.toLowerCase()) ? typedArea : '';
 
   // ---------------------------------------------------------------- step 4: how far
 
@@ -672,57 +611,15 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       ) : null}
 
       {step === STEP.home && options.data ? (
-        <>
-          <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} disabled={locating} onPress={() => void locate()} testID="j1-locate" />
-          {draft.area ? (
-            <Card gap={8}>
-              <AreaRing area={draft.area} />
-              <Txt v="tiny" muted>Your area</Txt>
-              <Txt v="h2" testID="j1-area">{draft.area}</Txt>
-              {parts.length > 0 ? (
-                <Col gap={8}>
-                  <Txt v="small" w={700}>{t2('Which part of {area}?', { area: draft.area })}</Txt>
-                  <Row wrap gap={8}>
-                    {parts.map((place) => (
-                      <Chip key={place.name} label={place.name.slice(draft.area.length + 1)} on={false} onPress={() => void pickPlace(place, draft.pincode)} />
-                    ))}
-                  </Row>
-                </Col>
-              ) : null}
-              <Input label="PIN code" value={draft.pincode} onChangeText={(text) => set('pincode', text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID="j1-pincode" />
-            </Card>
-          ) : null}
-          <SearchField label="Type your area" placeholder={draft.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={qa} onChangeText={setQa} testID="j1-area-search" />
-          {showAreaList ? (
-            <View style={styles.listBox}>
-              <ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {shownAreas.map((a) => (
-                  <Pressable key={`${a.name}-${a.pincode}`} onPress={() => pickArea(a.name, a.pincode)} accessibilityRole="button" accessibilityState={{ selected: a.name === draft.area }} style={styles.listRow} testID={`j1-area-${a.name}`}>
-                    <Txt v="small" w={600} style={{ flex: 1 }}>{a.name}</Txt>
-                    <Txt v="tiny" muted>{a.pincode}</Txt>
-                  </Pressable>
-                ))}
-                {morePlaces.map((place) => (
-                  <Pressable key={`${place.name}-${place.city}-${place.latitude}`} onPress={() => void pickPlace(place)} accessibilityRole="button" style={styles.listRow} testID={`j1-place-${place.name}`}>
-                    <Txt v="small" w={600} style={{ flex: 1 }}>{place.name}</Txt>
-                    <Txt v="tiny" muted>{place.city}</Txt>
-                  </Pressable>
-                ))}
-                {ownArea ? (
-                  <Pressable onPress={() => pickArea(ownArea, draft.pincode)} accessibilityRole="button" style={styles.addRow} testID="j1-area-own">
-                    <Icon d={ic.plus} size={20} color={C.orangeText} />
-                    <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: ownArea })}</Txt>
-                  </Pressable>
-                ) : null}
-                {shownAreas.length === 0 && !ownArea ? (
-                  <View style={styles.listRow}>
-                    <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt>
-                  </View>
-                ) : null}
-              </ScrollView>
-            </View>
-          ) : null}
-        </>
+        <PlacePicker
+          areas={areas}
+          value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
+          onChange={(change) => {
+            setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }));
+            setNote(null);
+          }}
+          testPrefix="j1"
+        />
       ) : null}
 
       {step === STEP.travel && options.data ? (
@@ -740,7 +637,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
             </Card>
           ) : null}
-          <AreaRing area={draft.travelKm === null ? draft.area : `${draft.area} · ${t2('{n} km', { n: draft.travelKm })}`} />
+          {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
           <Grid cols={3} gap={8}>
             {DISTANCES.map((label) => (
               <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />

@@ -60,7 +60,7 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     for (const sample of [/Ravi Kumar/, /83284/, /JP Nagar/, /₹/, /Verified/i, /Fingerprint/, /Change PIN/, /Refund/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
     // The normal tabs, with no made-up number on them.
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
     expect(screen.queryByText(/^1$/)).toBeNull();
   });
 

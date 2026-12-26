@@ -6,7 +6,6 @@ import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
 import { PIN_PROOF, type BusinessHome, type BusinessInterview, type BusinessShift, type OtpProof, type SalaryPeriod, type VacancyStatus } from '@/api/types';
 import type { HiringVacancy, PipelineStage, VacancyEdit, VacancyView } from '@/api/v3b';
-import { addDays } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { monthlyPaise } from '@/lib/validate';
@@ -15,9 +14,11 @@ import { EXPERIENCE_NEEDED, experienceYears, type ExperienceNeeded } from '@/scr
 import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
+import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
+import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -440,11 +441,6 @@ const PERIODS: readonly { value: SalaryPeriod; label: string }[] = [
   { value: 'daily', label: 'Each day' },
 ];
 
-const STARTS: readonly { label: string; days: number }[] = [
-  { label: 'Now', days: 0 },
-  { label: 'In 1 week', days: 7 },
-  { label: 'In 1 month', days: 30 },
-];
 
 /** What a business answers about a vacancy, apart from the work itself. Money is in paise, the date is YYYY-MM-DD. */
 export interface VacancyFields {
@@ -544,6 +540,39 @@ function paiseTyped(paise: number | null): string {
   return paise ? String(Math.round(paise / 100)) : '';
 }
 
+export interface UsualPay {
+  minPaise: number;
+  maxPaise: number;
+  work: string;
+}
+
+/** The best pay offered is under what people for this work usually get: said before it is saved, with one tap to put it right. */
+export function LowPay({ from, upTo, usual, onFix, testID }: { from: number | null; upTo: number | null; usual: UsualPay; onFix: (patch: { salaryMinPaise: number; salaryMaxPaise: number }) => void; testID: string }) {
+  const best = upTo ?? from;
+  if (!best || best >= usual.minPaise) return null;
+  return (
+    <Note tone="bad">
+      <Col gap={8}>
+        <Txt v="note" color={NOTE_FG.bad} testID={testID}>
+          {rich('<b>You may not find people at this pay.</b> For {work}, most businesses pay {from} or more a month.', { work: t2(usual.work), from: rupees(usual.minPaise) })}
+        </Txt>
+        <Btn label={t2('Change to {amount}', { amount: rupees(usual.minPaise) })} variant="line" size="sm" onPress={() => onFix({ salaryMinPaise: usual.minPaise, salaryMaxPaise: Math.max(usual.minPaise, upTo ?? 0) })} testID={`${testID}-fix`} />
+      </Col>
+    </Note>
+  );
+}
+
+/** When they should start: the same six choices a job seeker has. */
+export function StartPick({ value, today, onChange }: { value: string; today: string; onChange: (startDate: string) => void }) {
+  return (
+    <Grid cols={2} gap={8}>
+      {STARTS.map((label) => (
+        <Chip key={label} label={label} on={startChoiceOf(value, today) === label} onPress={() => onChange(startDate(label, today))} center style={{ alignSelf: 'stretch' }} />
+      ))}
+    </Grid>
+  );
+}
+
 interface VacancyFieldsFormProps {
   profileId: string;
   value: VacancyFields;
@@ -552,6 +581,8 @@ interface VacancyFieldsFormProps {
   legalMinimumPaise: number | null;
   /** "Usual pay for this work: …", from the server's own list. */
   usualPay?: string | null;
+  /** The same range as figures, with the work's name: a pay under it gets a warning before it is saved. */
+  usual?: UsualPay | null;
   today: string;
   /** The number of the first question (after "Which work?" it is 2). */
   first?: number;
@@ -571,9 +602,9 @@ export function Ask({ n, label }: { n: number; label: string }) {
 }
 
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
-export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, today, first = 1, testID }: VacancyFieldsFormProps) {
+export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, usual = null, today, first = 1, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
-  const start = STARTS.find((s) => addDays(today, s.days) === value.startDate)?.label ?? '';
+  const start = startChoiceOf(value.startDate, today);
   const below = belowMinimum(value, legalMinimumPaise);
   return (
     <>
@@ -607,6 +638,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
           {usualPay}
         </Txt>
       ) : null}
+      {usual && value.salaryPeriod !== 'daily' ? <LowPay from={value.salaryMinPaise} upTo={value.salaryMaxPaise} usual={usual} onFix={(patch) => onChange(patch)} testID={`${testID}-low-pay`} /> : null}
       {below && legalMinimumPaise ? (
         <Col gap={8}>
           <Note tone="warn">
@@ -622,14 +654,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
       <Ask n={first + 2} label="Shift and timing" />
       <ShiftPick profileId={profileId} value={value.shiftId} onChange={(shiftId) => onChange({ shiftId })} testID={`${testID}-shift`} />
       <Ask n={first + 3} label="When should they start?" />
-      <Seg
-        options={STARTS.map((s) => s.label)}
-        value={start}
-        onChange={(label) => {
-          const next = STARTS.find((s) => s.label === label);
-          if (next) onChange({ startDate: addDays(today, next.days) });
-        }}
-      />
+      <StartPick value={value.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
       {value.startDate && !start ? (
         <Txt v="tiny" muted testID={`${testID}-start-now`}>
           {t2('Start date now: {date}. Pick one above to change it.', { date: formatDateKey(value.startDate) })}

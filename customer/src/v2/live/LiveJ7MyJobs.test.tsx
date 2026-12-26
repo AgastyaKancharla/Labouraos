@@ -256,7 +256,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
       expect(screen.queryByText(sample)).toBeNull();
     }
     // The normal tabs, with no made-up number on them.
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
   });
 
   it('an account with no job seeker profile goes to the start and asks the server nothing', async () => {

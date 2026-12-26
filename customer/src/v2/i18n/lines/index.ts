@@ -1,6 +1,7 @@
 import { ALERT_LINES } from './alerts';
 import { BUSINESS_LINES } from './business';
 import { COMMON_LINES } from './common';
+import { CONTACT_LINES } from './contact';
 import { DESIGN_BUSINESS_LINES } from './designBusiness';
 import { DESIGN_FORMS_LINES } from './designForms';
 import { DESIGN_PARTNER_LINES } from './designPartner';
@@ -36,6 +37,7 @@ export const LINES: readonly Line[] = [
   ...DESIGN_PARTNER_LINES,
   ...DESIGN_FORMS_LINES,
   ...OWNER_TEST_LINES,
+  ...CONTACT_LINES,
 ];
 
 export { REVIEW_LINES };

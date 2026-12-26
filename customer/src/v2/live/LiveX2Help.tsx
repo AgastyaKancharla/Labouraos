@@ -9,11 +9,12 @@ import { useI18n } from '@/i18n';
 import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { t2 } from '../i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
-import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { useNav, useParams } from '../nav';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { CompanyCard } from './accountParts';
 import { OFFICE_HOURS, RowTile, officeOpen } from './designPartner';
 import { plainError } from './jobSeekerForm';
+import { useMeetingsOn } from './payParts';
 
 /**
  * "Help", connected (the remade X2Help on Laboura's real server). Laboura's own phone and email come
@@ -22,17 +23,41 @@ import { plainError } from './jobSeekerForm';
  * /me/callback-requests) and the person's own requests show with the state the server keeps.
  * Drawn as the design's X2Help. The hours are the company's own office hours. The common questions are only those whose
  * answer is true in this app for everyone, and name no fee. "Report a problem" opens the same call-back request with what
- * is reported as its note for the agent; it shows only while a request can be sent. Chat is left out: there is none.
+ * is reported as its note for the agent; it shows only while a request can be sent.
+ *
+ * 27 Dec 2026 (owner): this is the Contact page, the last tab of everyone. The chat (assistant, then our team) is first; an
+ * older server has none and the page is what it was.
  */
 
+interface Question { q: string; a: string }
+
 /** Questions of every kind of person, answered with what this app really does. */
-const QA: readonly { q: string; a: string }[] = [
+const QA: readonly Question[] = [
   { q: 'Can I change my details?', a: 'Yes. Open Me or Account and tap Edit my details. A detail that was checked from your ID or signed in an agreement is fixed. Ask us for a call to change it.' },
   { q: 'Do others see my phone number?', a: 'No. This app does not show your number to a business, a job seeker or a partner.' },
   { q: 'Someone asks me for money. What do I do?', a: 'Do not pay until you check with us. Call Laboura, and we will tell you if it is really from us.' },
   { q: 'I forgot my PIN', a: 'On the log-in page, type your number and tap Forgot PIN.' },
   { q: 'How do I delete my account?', a: 'Open Me or Account and tap Delete my account. Our team finishes it within 30 days.' },
 ];
+
+/** What each kind of person asks most. `meetings`: true only while interviews are fixed and paid in the app. */
+const OWN_QA: Record<ProfileKind, readonly (Question & { meetings?: true })[]> = {
+  job_seeker: [
+    { q: 'How do I get an interview?', a: 'Tap Interested on a job. When the business is also interested, it offers you times. Pick one, and your interview is fixed.', meetings: true },
+    { q: 'When do I pay?', a: 'Only when an interview is waiting for you. Looking at jobs and tapping Interested are free. You see the amount before you pay.', meetings: true },
+    { q: 'How long does the ID check take?', a: 'The QR on your Aadhaar card is checked at once. Another ID is checked by our team, Monday to Saturday.' },
+    { q: 'Why do I see so few jobs?', a: 'Add more kinds of work, a longer distance or a wider pay range under Edit my details.' },
+  ],
+  business: [
+    { q: 'How do I find people?', a: 'Open a vacancy, then tap Interested on the people you like. When a person is also interested, you offer times for the interview.', meetings: true },
+    { q: 'When do I pay?', a: 'Only after you and a person are both interested. Posting vacancies and looking at people are free. You see the amount before you pay.', meetings: true },
+    { q: 'Can I change a vacancy?', a: 'Yes. Open Hiring, tap the vacancy and change it.' },
+  ],
+  referral_partner: [
+    { q: 'When do I earn?', a: 'When a person you referred joins a job. Registering alone is not paid.' },
+    { q: 'How do I get my money?', a: 'Finish your ID check and add your UPI ID under Payouts. Our team checks and approves each payout.' },
+  ],
+};
 
 /** What can be reported. The words (in English) go with the call-back request, so the agent knows before calling. */
 const REPORTS: readonly { n: string; about: CallbackTopic; tone: Tone; i: string }[] = [
@@ -110,6 +135,15 @@ export default function LiveX2Help() {
   const [question, setQuestion] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
   const isOpen = officeOpen(now);
+  const tab = useParams().tab === '1';
+  const meetings = useMeetingsOn();
+  const kind = activeProfile?.kind ?? null;
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  const chatOn = config.data?.chat === true;
+  const chat = useQuery({ queryKey: queryKeys.chat, queryFn: () => api.chat(), enabled: chatOn, retry: false });
+  const going = chat.data?.chat && chat.data.chat.status !== 'closed' ? chat.data.chat : null;
+  const unread = chat.data?.unread ?? 0;
+  const questions: readonly Question[] = [...(kind ? OWN_QA[kind].filter((x) => !x.meetings || meetings) : []), ...QA];
 
   const requests = useQuery({ queryKey: queryKeys.callbackRequests, queryFn: () => api.callbackRequests() });
   const ask = useMutation({
@@ -147,7 +181,8 @@ export default function LiveX2Help() {
   return (
     <Screen
       testID="x2-help-live"
-      header={<Header back title="Help" />}
+      header={<Header back={!tab} title="Contact us" sub="Answers, chat and our number, in one place." />}
+      tabs={tab && kind ? <Tabs kind={kind === 'job_seeker' ? 'js' : kind === 'business' ? 'biz' : 'ref'} active="contact" plain /> : undefined}
       sheet={
         <Sheet
           visible={sheet}
@@ -187,6 +222,19 @@ export default function LiveX2Help() {
         </Sheet>
       }
     >
+      {chatOn ? (
+        <Card variant={unread > 0 ? 'focus' : 'lift'} gap={12} testID="x2-chat">
+          <Between>
+            <Txt v="title" style={styles.shrink}>{unread > 0 ? 'Laboura answered you' : 'Ask us anything'}</Txt>
+            {unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : going ? <Pill tone="blue">Chat is open</Pill> : null}
+          </Between>
+          <Txt v="small" muted>
+            {chat.data?.assistant.on ? 'Our assistant answers at once, day and night. A person of our team takes over when you want one.' : 'Write to us. A person of our team answers, Monday to Saturday, 9 AM to 7 PM.'}
+          </Txt>
+          <Btn label={unread > 0 ? 'Read the answer' : going ? 'Go on with the chat' : 'Start a chat'} d={ic.chat} onPress={() => nav.go('X5Chat')} testID="x2-open-chat" />
+        </Card>
+      ) : null}
+
       <Card variant="lift" gap={12}>
         <Between>
           <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
@@ -250,7 +298,7 @@ export default function LiveX2Help() {
         )}
       </Card>
 
-      <Sec title="Your requests" />
+      {items.length > 0 || requests.isLoading || requests.isError ? <Sec title="Your requests" /> : null}
       {requests.isLoading ? <Txt v="note" testID="x2-requests-loading">Loading…</Txt> : null}
       {requests.isError ? (
         <>
@@ -258,7 +306,6 @@ export default function LiveX2Help() {
           <Btn label="Try again" variant="line" size="sm" onPress={() => void requests.refetch()} testID="x2-requests-retry" />
         </>
       ) : null}
-      {requests.data && items.length === 0 ? <Txt v="small" muted testID="x2-requests-none">You have not asked for a call yet.</Txt> : null}
       {items.length > 0 ? (
         <List>
           {items.map((r, i) => (
@@ -269,7 +316,7 @@ export default function LiveX2Help() {
 
       <Sec title="Common questions" />
       <List>
-        {QA.map((x, i) => {
+        {questions.map((x, i) => {
           const shown = question === i;
           return (
             <Pressable
@@ -277,7 +324,7 @@ export default function LiveX2Help() {
               onPress={() => setQuestion(shown ? null : i)}
               accessibilityRole="button"
               accessibilityState={{ expanded: shown }}
-              style={[styles.faq, i === QA.length - 1 ? { borderBottomWidth: 0 } : null]}
+              style={[styles.faq, i === questions.length - 1 ? { borderBottomWidth: 0 } : null]}
               testID={`x2-faq-${i}`}
             >
               <Between>

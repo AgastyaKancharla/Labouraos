@@ -10,7 +10,7 @@ import { pushText } from '@/push/strings';
 import type { KeyValueStore } from '@/lib/storage';
 import { useNav } from '../nav';
 import { Btn, Sheet, Txt } from '../ui';
-import { alertScreen } from './LiveX1Alerts';
+import { CHAT_ALERT, alertScreen } from './LiveX1Alerts';
 import { HOME_SCREEN } from './liveScreens';
 
 const HOMES = new Set(Object.values(HOME_SCREEN).map((screen) => `/v2/${screen}`));
@@ -47,7 +47,7 @@ function Question({ allow, later }: { allow: () => void; later: () => void }) {
 export function V2Push(props: { api?: PushApi; storage?: KeyValueStore }) {
   const nav = useNav();
   const atHome = HOMES.has(usePathname());
-  const open = useCallback((kind: string, role: ProfileKind | null) => nav.go(role ? alertScreen(kind, role) : 'X1Alerts'), [nav]);
+  const open = useCallback((kind: string, role: ProfileKind | null) => nav.go(role ? alertScreen(kind, role) : kind.toLowerCase() === CHAT_ALERT ? 'X5Chat' : 'X1Alerts'), [nav]);
   if (!phoneAlertsPossible()) return null;
   return <PushBridge {...props} mayAsk={atHome} onOpen={open} Prompt={Question} />;
 }

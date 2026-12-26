@@ -3,7 +3,7 @@ import type { MockPersist } from './mockPersist';
 import { ApiError } from './errors';
 import { announceTestMode } from './testMode';
 import type { CustomerApi } from './customerApi';
-import type {
+import type { ChatPage,
   BusinessShift,
   BusinessHome,
   BusinessInterview,
@@ -119,6 +119,7 @@ function checkOtp(otp: OtpProof | { code: string }) {
 }
 
 export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: number; persist?: MockPersist } = {}): CustomerApi {
+  let chatPage: ChatPage = { assistant: { on: true, agreed: false, company: 'Anthropic' }, team: { open: true, nextOpensAt: null }, unread: 0, chat: null };
   const state: State = { account: null, pendingPhone: null, homes: {}, shifts: {}, workerReports: {}, leads: {}, seq: 0 };
   // Pretend builds keep the pretend server on the phone (mockPersist.ts).
   const ready: Promise<void> = persist
@@ -476,7 +477,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
   return {
-    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, jobsAndPeople: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
+    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, jobsAndPeople: true, chat: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
 
     sendSignInOtp: (phone) =>
       wait(() => {
@@ -651,6 +652,24 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     startSignup: (kind) => wait(() => ({ existingProfileId: kind === 'business' ? null : (existing(kind)?.id ?? null) })),
     formOptions: () => wait(options),
     places: (query) => wait(options.areas.filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).map((a) => ({ name: a.name, city: 'Bengaluru', latitude: a.latitude, longitude: a.longitude }))),
+    chat: () => wait(() => chatPage),
+    chatUnread: () => wait(0),
+    sendChat: ({ text, toTeam, assistantAgreed }) =>
+      wait(() => {
+        const old = chatPage.chat && chatPage.chat.status !== 'closed' ? chatPage.chat : { id: `chat-${next()}`, status: 'assistant' as const, messages: [] };
+        const line = (sender: 'customer' | 'assistant', words: string) => ({ id: `m-${next()}`, sender, text: words, at: new Date().toISOString(), reported: false, name: null });
+        const team = toTeam === true || old.status !== 'assistant';
+        chatPage = {
+          ...chatPage,
+          assistant: { ...chatPage.assistant, agreed: chatPage.assistant.agreed || assistantAgreed === true },
+          chat: { ...old, status: team ? 'waiting' : 'assistant', messages: [...old.messages, line('customer', text), ...(team ? [] : [line('assistant', 'Your ID check is done by scanning the QR on your Aadhaar card. Open Me and tap Check my ID.')])] },
+        };
+        return chatPage;
+      }),
+    chatPerson: () => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, status: 'waiting' } : null })),
+    chatRead: () => wait(undefined),
+    chatClose: () => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, status: 'closed' } : null })),
+    reportAnswer: (id) => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, messages: chatPage.chat.messages.map((m) => (m.id === id ? { ...m, reported: true } : m)) } : null })),
     placesAround: () => wait([{ name: 'BTM Layout', km: 1.2 }, { name: 'Jayanagar', km: 2.6 }, { name: 'JP Nagar 1st Phase', km: 3.4 }, { name: 'Koramangala', km: 4.1 }, { name: 'HSR Layout', km: 6.2 }]),
     ageCheck: (dateOfBirth) =>
       wait(() => {

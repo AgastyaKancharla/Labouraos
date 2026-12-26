@@ -21,7 +21,7 @@ const unexpected = (name: string) =>
 export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<CustomerApi> {
   const names: (keyof CustomerApi)[] = [
     'config', 'sendSignInOtp', 'verifySignInOtp', 'pinStart', 'sendPinCode', 'checkPinCode', 'pinSet', 'pinSignIn', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
-    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'places', 'placesAround', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
+    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'places', 'placesAround', 'chat', 'chatUnread', 'sendChat', 'chatPerson', 'chatRead', 'chatClose', 'reportAnswer', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
     'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion', 'cancelDeletion', 'signedCopies', 'myPermissions', 'setPermission', 'legalDocument', 'acceptTerms',
     // v3 business and partner screens (src/api/v3b.ts)
     'hiring', 'vacancyView', 'editVacancy', 'confirmVacancyEdit', 'closeVacancy', 'staff', 'team', 'removeTeamMember', 'referrals', 'earnings',
@@ -40,6 +40,7 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
   api.formOptions = jest.fn(async () => formOptions);
   api.places = jest.fn(async () => []) as never;
   api.placesAround = jest.fn(async () => []) as never;
+  api.chatUnread = jest.fn(async () => 0) as never;
   api.signOut = jest.fn(async () => undefined);
   api.setLastProfile = jest.fn(async (_profileId: string) => undefined);
   api.ageCheck = jest.fn(async (_dateOfBirth: string) => ({ adult: true }));

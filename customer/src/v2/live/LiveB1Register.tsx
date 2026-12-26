@@ -5,21 +5,17 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { PIN_PROOF, type BusinessContactRole, type BusinessType, type EmployeeBand, type FormOptions, type ProfileSummary, type Shift, type Trade } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { addDays, todayKeyIst } from '@/components/form';
-import { readPin } from '@/device/location';
+import { todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
-import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
 import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type BusinessDraft, type StaffRow } from '@/screens/RegisterBusiness/form';
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2, t2Join } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MapBox, Note, NOTE_FG, Pill, Row, Screen, Seg, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
 import {
-  AreaPicker,
   ErrorBody,
   LoadingBody,
   ProblemNote,
@@ -30,9 +26,13 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
-import { ALL_PICTURE, KIND_PICTURES, LabouraCard, PictureTile, SearchField, WORK_PICTURES, pictured } from './designForms';
+import { ALL_PICTURE, KIND_PICTURES, LabouraCard, PictureTile, SalaryCard, SearchField, WORK_PICTURES, pictured } from './designForms';
+import { LowPay, StartPick } from './bizParts';
+import { startChoiceOf } from './jobSeekerForm';
+import { PlacePicker } from './placePicker';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn } from './payParts';
+import { findWork, WorkList } from './workSearch';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
@@ -42,7 +42,6 @@ import { useMeetingsOn } from './payParts';
  * The answers are kept as the old form's draft (`BusinessDraft`), so the request is built by `toBusinessForm`.
  */
 
-import { findWork, WorkList } from './workSearch';
 const TITLES = ['What is your name?', 'Tell us about your business', 'Where is it?', 'Who do you need?', 'Your permission', 'You are registered'] as const;
 
 /** One line under each question: why Laboura asks it. */
@@ -63,17 +62,11 @@ const ROLES: readonly { value: BusinessContactRole; label: string }[] = [
 
 const BANDS: readonly EmployeeBand[] = ['1-5', '6-20', '21-50', '51-200', '200+'];
 
-const SHIFTS: readonly { value: Shift; label: string }[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'night', label: 'Night' },
-  { value: 'rotational', label: 'Rotational' },
-  { value: 'any', label: 'Any shift' },
-];
-
-const STARTS: readonly { label: string; days: number }[] = [
-  { label: 'Now', days: 0 },
-  { label: 'In 1 week', days: 7 },
-  { label: 'In 1 month', days: 30 },
+const SHIFTS: readonly { value: Shift; label: string; sub: string }[] = [
+  { value: 'day', label: 'Day', sub: 'Same day hours' },
+  { value: 'night', label: 'Night', sub: 'Same night hours' },
+  { value: 'rotational', label: 'Rotational', sub: 'Changes every week' },
+  { value: 'any', label: 'Any shift', sub: 'Any hours are fine' },
 ];
 
 const EXPERIENCE_WORDS: Record<(typeof EXPERIENCE_NEEDED)[number]['value'], string> = { '0': 'New is fine', '1': '1 year', '2': '2 years', '3': '3 years', '5': '5 years or more' };
@@ -87,17 +80,9 @@ export const B1_TICKS = [
 
 const NEEDED_TICKS = 2;
 
-/** The design's "Use my location" icon (a dot with four marks around it). */
-const LOCATE = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
-
 /** A fresh form: every answer empty and no staff row. */
 function startDraft(): BusinessDraft {
   return { ...emptyBusiness(), staffNeeded: [] };
-}
-
-/** "Now", "In 1 week" or "In 1 month" for a saved start date; '' when it is none of today's three. */
-function startLabel(startDate: string, today: string): string {
-  return STARTS.find((s) => addDays(today, s.days) === startDate)?.label ?? '';
 }
 
 /** What is still missing on one staff row, in the person's words. The server needs every one of these. */
@@ -107,19 +92,9 @@ export function staffRowMissing(row: StaffRow, today: string): string[] {
   if (!row.salaryMinPaise || row.salaryMinPaise <= 0) missing.push('pay from');
   if (!row.salaryMaxPaise || row.salaryMaxPaise <= 0) missing.push('pay up to');
   else if (row.salaryMinPaise && row.salaryMaxPaise < row.salaryMinPaise) missing.push('pay up to (it is less than pay from)');
-  if (!startLabel(row.startDate, today)) missing.push('when they should start');
+  if (!startChoiceOf(row.startDate, today)) missing.push('when they should start');
   if (!row.experience) missing.push('experience needed');
   return missing;
-}
-
-/** Rupees typed in a box → paise (null when empty). */
-function typedPaise(text: string): number | null {
-  const digits = text.replace(/\D/g, '').slice(0, 7);
-  return digits ? Number(digits) * 100 : null;
-}
-
-function paiseTyped(paise: number | null): string {
-  return paise ? String(Math.round(paise / 100)) : '';
 }
 
 interface StaffCardProps {
@@ -136,7 +111,7 @@ interface StaffCardProps {
 function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardProps) {
   const name = t2(staffTradeName(row));
   const count = row.count ?? 1;
-  const shift = SHIFTS.find((s) => s.value === row.shift)?.label ?? '';
+  const usual = trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? { minPaise: trade.salaryMinPaise, maxPaise: trade.salaryMaxPaise, work: trade.name } : null;
   return (
     <Card gap={10} testID={`b1-staff-${index}`}>
       <Between>
@@ -156,33 +131,22 @@ function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardPr
         downLabel={t2('Fewer: {work}', { work: name })}
         upLabel={t2('More: {work}', { work: name })}
       />
-      <Grid cols={2}>
-        <Input label="Pay from (₹ a month)" value={paiseTyped(row.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`b1-staff-min-${index}`} />
-        <Input label="Pay up to (₹ a month)" value={paiseTyped(row.salaryMaxPaise)} onChangeText={(text) => onChange({ salaryMaxPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`b1-staff-max-${index}`} />
-      </Grid>
-      {trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? (
-        <Txt v="tiny" muted>
-          {t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(trade.salaryMinPaise), to: rupees(trade.salaryMaxPaise) })}
-        </Txt>
-      ) : null}
+      <SalaryCard label="Pay from, a month" paise={row.salaryMinPaise} onChange={(paise) => onChange({ salaryMinPaise: paise })} daily={false} usual={usual} testID={`b1-staff-min-${index}`} />
+      <SalaryCard label="Pay up to, a month" from={row.salaryMinPaise} paise={row.salaryMaxPaise} onChange={(paise) => onChange({ salaryMaxPaise: paise })} daily={false} testID={`b1-staff-max-${index}`} />
+      {usual && row.salaryMaxPaise ? <LowPay from={row.salaryMinPaise} upTo={row.salaryMaxPaise} usual={usual} onFix={onChange} testID={`b1-low-pay-${index}`} /> : null}
       <Txt v="lbl">Shift</Txt>
-      <Seg
-        options={SHIFTS.map((s) => s.label)}
-        value={shift}
-        onChange={(label) => {
-          const next = SHIFTS.find((s) => s.label === label);
-          if (next) onChange({ shift: next.value });
-        }}
-      />
+      <Grid cols={2} gap={8}>
+        {SHIFTS.map((s) => (
+          <Chip key={s.value} label={s.label} block on={row.shift === s.value} onPress={() => onChange({ shift: s.value })} style={{ minHeight: 60 }}>
+            <Col grow>
+              <Txt v="small" w={600} size={16}>{s.label}</Txt>
+              <Txt v="cap" muted size={13}>{s.sub}</Txt>
+            </Col>
+          </Chip>
+        ))}
+      </Grid>
       <Txt v="lbl">When should they start?</Txt>
-      <Seg
-        options={STARTS.map((s) => s.label)}
-        value={startLabel(row.startDate, today)}
-        onChange={(label) => {
-          const next = STARTS.find((s) => s.label === label);
-          if (next) onChange({ startDate: addDays(today, next.days) });
-        }}
-      />
+      <StartPick value={row.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
       <Txt v="lbl">Experience needed</Txt>
       <Row wrap gap={8}>
         {EXPERIENCE_NEEDED.map((x) => (
@@ -254,8 +218,6 @@ export default function LiveB1Register() {
   const [allKindsOpen, setAllKindsOpen] = useState(false);
   const [allWork, setAllWork] = useState(false);
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
-  const [locating, setLocating] = useState(false);
-  const [locateNote, setLocateNote] = useState('');
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const today = todayKeyIst();
@@ -314,8 +276,8 @@ export default function LiveB1Register() {
         header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
         footer={
           <>
-            {meetings && done.opened > 0 ? <Btn label="See people" onPress={() => nav.replace('B3People')} testID="b1-people" /> : meetings && done.staffSent > 0 ? <Btn label="Open my vacancy now" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : null}
-            <Btn label="Go to Home" variant={meetings && done.staffSent > 0 ? 'line' : 'primary'} onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
+            {meetings && done.opened > 0 ? <Btn label="See people" onPress={() => nav.replace('B3People')} testID="b1-people" /> : meetings && done.staffSent > 0 ? <Btn label="Open my vacancy now" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : meetings ? <Btn label="Add a vacancy" onPress={() => nav.replace('B8Setup', { add: '1' })} testID="b1-add-vacancy" /> : null}
+            <Btn label="Go to Home" variant={meetings ? 'line' : 'primary'} onPress={() => nav.replace(HOME_SCREEN.business)} testID="b1-home" />
             {meetings ? null : done.owner ? <Btn label="Do the photos and agreement now" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" /> : <Btn label="See what is still to do" variant="line" onPress={() => nav.replace('B8Setup')} testID="b1-go-on" />}
           </>
         }
@@ -433,20 +395,6 @@ export default function LiveB1Register() {
   const setRow = (row: StaffRow, patch: Partial<StaffRow>) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.map((r) => (sameRow(r, row) ? { ...r, ...patch } : r)) }));
   const removeRow = (row: StaffRow) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.filter((r) => !sameRow(r, row)) }));
 
-  const locate = async () => {
-    setLocating(true);
-    setLocateNote('');
-    const found = await readPin();
-    setLocating(false);
-    if (found.status !== 'ok') {
-      setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
-      return;
-    }
-    const place = areaFromLocation(areas, found.pin, found.postalCode, found.areaName);
-    setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
-    setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
-  };
-
   /** What is still missing on each step, in the person's words. Only what this form asks is checked. */
   const missingOn = (at: number): string[] => {
     const missing: string[] = [];
@@ -521,6 +469,19 @@ export default function LiveB1Register() {
           </Txt>
         </Note>
       ) : null}
+      {step === 3 && rows.length > 0 ? (
+        <View style={{ gap: 8 }} testID="b1-chosen">
+          <Txt v="small" w={700}>You need</Txt>
+          <Row wrap gap={8}>
+            {rows.map((row) => (
+              <View key={`${row.trade}-${staffTradeName(row)}`} style={styles.chosen}>
+                <Icon d={ic.check} size={16} color={C.white} sw={3.2} />
+                <Txt v="small" w={700} color={C.white} style={{ flexShrink: 1 }}>{`${t2(staffTradeName(row))} · ${row.count ?? 1}`}</Txt>
+              </View>
+            ))}
+          </Row>
+        </View>
+      ) : null}
       {step === 4 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
       <TickMissing show={step === 4 && ticksTried && !ticksReady} testID="b1-tick-missing" />
       {button}
@@ -528,7 +489,7 @@ export default function LiveB1Register() {
   );
 
   return (
-    <Screen testID="b1-register" footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 5 }), Math.round(((step + 1) / 5) * 100), back)}>
+    <Screen testID="b1-register" middle={step === 0} footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 5 }), Math.round(((step + 1) / 5) * 100), back)}>
       {step === 0 ? (
         <>
           <RegisteredBefore testID="b1-before" />
@@ -624,30 +585,13 @@ export default function LiveB1Register() {
 
       {step === 2 ? (
         <>
-          <Btn label={locating ? 'Finding your place…' : 'Use my location'} variant={locating ? 'dis' : 'line'} d={LOCATE} onPress={locating ? undefined : () => void locate()} testID="b1-locate" />
-          {draft.pin ? <MapBox height={130} /> : null}
-          {draft.pin ? (
-            <Row wrap gap={8}>
-              <Txt v="tiny" muted testID="b1-located">
-                {"Got it. We have the place of your shop."}
-              </Txt>
-              <Txt v="link" size={14} onPress={() => set('pin', null)} testID="b1-unlocate">
-                Remove
-              </Txt>
-            </Row>
-          ) : null}
-          {locateNote ? (
-            <Txt v="tiny" color={C.amberText} w={600} testID="b1-locate-note">
-              {locateNote}
-            </Txt>
-          ) : null}
-          <AreaPicker
+          <PlacePicker
+            exact
             areas={areas}
-            area={draft.area}
-            pincode={draft.pincode}
-            onPick={(area, pincode) => setDraft((d) => ({ ...d, area, pincode }))}
-            onPincode={(pincode) => set('pincode', pincode)}
-            testID="b1-area"
+            value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
+            onChange={(change) => setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }))}
+            title="Area of your shop"
+            testPrefix="b1"
           />
           <Input label="Door or shop number (optional)" value={draft.shopNumber} onChangeText={(text) => set('shopNumber', text)} testID="b1-door" />
           <Input label="Street" value={draft.street} onChangeText={(text) => set('street', text)} testID="b1-street" />
@@ -664,14 +608,6 @@ export default function LiveB1Register() {
         <>
           <Txt v="note">{meetings ? 'Pick the work, then a few details. You open the vacancy right after signing up.' : 'Pick the work, then a few details. It is saved as a draft until you open it.'}</Txt>
           <Txt v="lbl">Which staff do you need?</Txt>
-          {rows.length > 0 ? (
-            <Row wrap gap={8}>
-              <Txt v="small" muted w={600}>You need:</Txt>
-              {rows.map((row) => (
-                <Pill key={`${row.trade}-${staffTradeName(row)}`} tone="blue">{`${t2(staffTradeName(row))} · ${row.count ?? 1}`}</Pill>
-              ))}
-            </Row>
-          ) : null}
           <SearchField label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
           {/* Once some work is picked its card comes right under the box, not under a long list. */}
           {rows.length > 0 && !tradeQq && !moreWork ? (
@@ -728,20 +664,20 @@ export default function LiveB1Register() {
 
       {step === 4 ? (
         <>
-          <Txt v="lbl">
-            Please tick{' '}
-            <Txt v="lbl" muted w={400}>
-              · the first 2 are needed
-            </Txt>
-          </Txt>
-          {B1_TICKS.map((words, i) => {
-            const on = ticks[i] === true;
-            return (
-              <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
-                {words}
-              </Tick>
-            );
-          })}
+          {([['Needed', 0, NEEDED_TICKS], ['If you want', NEEDED_TICKS, B1_TICKS.length]] as const).map(([title, from, to]) => (
+            <Col key={title} gap={10}>
+              <Txt v="lbl">{title}</Txt>
+              {B1_TICKS.slice(from, to).map((words, at) => {
+                const i = from + at;
+                const on = ticks[i] === true;
+                return (
+                  <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
+                    {words}
+                  </Tick>
+                );
+              })}
+            </Col>
+          ))}
           <Txt v="tiny" muted>
             This sends your details to Laboura. Call recording and the hiring rules are part of the business agreement. That is a later step, so nothing is signed on this page.{' '}
             <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="b1-privacy">
@@ -758,5 +694,6 @@ const styles = StyleSheet.create({
   listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
   listHead: { backgroundColor: C.page, paddingVertical: 6, paddingHorizontal: 14 },
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: C.blue, maxWidth: '100%' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

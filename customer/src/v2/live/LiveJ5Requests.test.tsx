@@ -305,7 +305,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
       expect(screen.queryByText(sample)).toBeNull();
     }
     // The normal tabs, with no made-up number on them.
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
     expect(screen.queryByText(/^1$/)).toBeNull();
   });
 

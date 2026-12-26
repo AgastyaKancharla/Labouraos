@@ -44,7 +44,7 @@ async function fillYou() {
 }
 
 async function fillArea() {
-  await pressText('BTM Layout · 560076');
+  await fireEvent.press(screen.getByTestId('r1-area-BTM Layout'));
   await cta();
 }
 

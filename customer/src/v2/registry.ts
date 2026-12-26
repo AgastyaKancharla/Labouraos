@@ -38,6 +38,7 @@ import X1Alerts from './screens/X1Alerts';
 import X2Help from './screens/X2Help';
 import X3Delete from './screens/X3Delete';
 import X4Privacy from './screens/X4Privacy';
+import X5Chat from './screens/X5Chat';
 
 /** Every remade screen by its name (the names in `V2_SCREENS`). The address `/v2/<name>` draws it. */
 export const V2_REGISTRY: Record<V2Route, ComponentType> = {
@@ -79,6 +80,7 @@ export const V2_REGISTRY: Record<V2Route, ComponentType> = {
   R6Me,
   X3Delete,
   X4Privacy,
+  X5Chat,
 };
 
 export function isV2Route(name: unknown): name is V2Route {

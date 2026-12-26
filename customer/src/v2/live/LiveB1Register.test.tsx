@@ -54,7 +54,7 @@ async function fillBusiness() {
 }
 
 async function fillWhere() {
-  await pressText('JP Nagar · 560078');
+  await fireEvent.press(screen.getByTestId('b1-area-JP Nagar'));
   await fireEvent.changeText(screen.getByTestId('b1-door'), '12');
   await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
   await fireEvent.changeText(screen.getByTestId('b1-landmark'), 'Near the bus stand');
@@ -311,8 +311,9 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillYou();
     await fillBusiness();
     await fireEvent.press(screen.getByTestId('b1-locate'));
-    expect(await screen.findByTestId('b1-located')).toBeTruthy();
-    expect(screen.getByTestId('b1-area-pincode').props.value).toBe('560076');
+    expect(await screen.findByTestId('b1-area')).toHaveTextContent('BTM Layout');
+    expect(screen.getByTestId('b1-map')).toBeTruthy();
+    expect(screen.getByTestId('b1-pincode').props.value).toBe('560076');
     await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
     await next();
     await fireEvent.press(screen.getByTestId('b1-skip'));

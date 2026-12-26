@@ -16,8 +16,9 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, Icon, Logo, MapBox, Pill, Row, Sec, Step, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, Icon, Logo, Pill, Row, Sec, Step, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
 import { amountText } from './accountParts';
+import { RealMap } from './RealMap';
 import { alertText } from './alertText';
 import { payLine } from './bizParts';
 import { InterestPill, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
@@ -275,7 +276,7 @@ export function NextInterview({ meeting, onAll, onOpen, testID }: { meeting: Nex
   const phone = useSupport().phone;
   const narrow = useNarrow();
   const byPhone = meeting.interviewType === 'phone';
-  const pin = !byPhone && meeting.latitude !== null && meeting.longitude !== null;
+  const pin = !byPhone && meeting.latitude !== null && meeting.longitude !== null ? { latitude: meeting.latitude, longitude: meeting.longitude } : null;
   const map = byPhone ? null : mapUrl({ name: meeting.businessName ?? '', address: meeting.address, area: null, contactPerson: null, latitude: meeting.latitude, longitude: meeting.longitude });
   const left = leftWords(meeting.startsAt, now);
   const kind = interviewKind(meeting);
@@ -291,7 +292,7 @@ export function NextInterview({ meeting, onAll, onOpen, testID }: { meeting: Nex
       <Card gap={0} style={{ padding: 0, overflow: 'hidden' }} testID={testID}>
         {pin ? (
           <View testID={`${testID}-pin`}>
-            <MapBox height={88} />
+            <RealMap at={pin} height={150} label={t2('Map of {area}', { area: meeting.businessName ?? '' })} />
           </View>
         ) : null}
         <Col gap={8} style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 }}>

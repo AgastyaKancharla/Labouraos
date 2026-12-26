@@ -81,7 +81,7 @@ describe('the connected Help (LiveX2Help)', () => {
   it('with no contact details from the server it shows none, and a call back can still be asked', async () => {
     const api = fakeApi({ config: configWith(null), callbackRequests: async () => [] });
     await draw(api);
-    expect(await screen.findByTestId('x2-requests-none')).toHaveTextContent('You have not asked for a call yet.');
+    expect(await screen.findByTestId('x2-callback')).toBeTruthy();
     await waitFor(() => expect(api.config).toHaveBeenCalled());
     expect(screen.queryByTestId('x2-phone')).toBeNull();
     expect(screen.queryByTestId('x2-mail')).toBeNull();
@@ -97,7 +97,7 @@ describe('the connected Help (LiveX2Help)', () => {
     await draw(api);
     // The account is loaded: the request is for this profile.
     await screen.findByTestId('x2-code');
-    await screen.findByTestId('x2-requests-none');
+    await screen.findByTestId('x2-callback');
 
     await fireEvent.press(screen.getByTestId('x2-callback'));
     // Nothing is picked yet, so nothing can be sent.
@@ -126,7 +126,7 @@ describe('the connected Help (LiveX2Help)', () => {
     const api = fakeApi({ callbackRequests: async () => [], requestCallback: async () => ({ id: 'cb-3' }) });
     await draw(api, account({ profiles: [bizProfile] }));
     expect(await screen.findByTestId('x2-code')).toHaveTextContent('BZ-0318');
-    await screen.findByTestId('x2-requests-none');
+    await screen.findByTestId('x2-callback');
     await fireEvent.press(screen.getByTestId('x2-callback'));
     await fireEvent.press(screen.getByText('My business'));
     await fireEvent.press(screen.getByTestId('x2-request-callback'));
@@ -144,7 +144,7 @@ describe('the connected Help (LiveX2Help)', () => {
     expect(screen.getByTestId('x2-request-cb-1')).toHaveTextContent(/Payment.*Asked on Tue 1 Dec, 10:30 AM · done on Tue 1 Dec.*Done/);
     expect(screen.getByTestId('x2-waiting')).toBeTruthy();
     expect(screen.queryByTestId('x2-callback')).toBeNull();
-    expect(screen.queryByTestId('x2-requests-none')).toBeNull();
+    expect(screen.queryByTestId('x2-callback')).toBeNull();
     expect(api.requestCallback).not.toHaveBeenCalled();
   });
 
@@ -153,7 +153,7 @@ describe('the connected Help (LiveX2Help)', () => {
     const api = fakeApi({ callbackRequests: async () => [], requestCallback: jest.fn().mockRejectedValue(refused) });
     await draw(api);
     await screen.findByTestId('x2-code');
-    await screen.findByTestId('x2-requests-none');
+    await screen.findByTestId('x2-callback');
     await fireEvent.press(screen.getByTestId('x2-callback'));
     await fireEvent.press(screen.getByText('Refund'));
     await fireEvent.press(screen.getByTestId('x2-request-callback'));
@@ -166,10 +166,8 @@ describe('the connected Help (LiveX2Help)', () => {
     const callbackRequests = jest.fn().mockRejectedValueOnce(networkError()).mockResolvedValue([]);
     await draw(fakeApi({ callbackRequests }));
     expect(await screen.findByText('Could not reach Laboura. Check your internet and try again.')).toBeTruthy();
-    // A list that did not load is not called empty.
-    expect(screen.queryByTestId('x2-requests-none')).toBeNull();
     await fireEvent.press(screen.getByTestId('x2-requests-retry'));
-    expect(await screen.findByTestId('x2-requests-none')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('x2-requests-retry')).toBeNull());
   });
 
   it('shows the company and its Grievance Officer only as the server sends them', async () => {
@@ -209,9 +207,9 @@ describe('the connected Help (LiveX2Help)', () => {
 
   it('a common question opens and shuts its answer', async () => {
     await draw();
-    await fireEvent.press(await screen.findByTestId('x2-faq-1'));
-    expect(screen.getByTestId('x2-faq-1')).toHaveTextContent(/This app does not show your number/);
-    await fireEvent.press(screen.getByTestId('x2-faq-1'));
+    await fireEvent.press(await screen.findByTestId('x2-faq-3'));
+    expect(screen.getByTestId('x2-faq-3')).toHaveTextContent(/This app does not show your number/);
+    await fireEvent.press(screen.getByTestId('x2-faq-3'));
     expect(screen.queryByText(/This app does not show your number/)).toBeNull();
   });
 

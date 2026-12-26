@@ -38,7 +38,7 @@ describe('connected business home (LiveB2Home)', () => {
     const api = fakeApi({ home: async () => bizHome() });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
     expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Set up and vacanciesLeft to do: your photos and the agreement');
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Hiring', 'Account']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Hiring', 'Account', 'Contact']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('b2-stopped')).toBeNull();
     expect(api.home).toHaveBeenCalledWith('p-biz');
@@ -179,7 +179,7 @@ describe('connected partner home (LiveR2Home)', () => {
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api, account: refAccount() });
     expect(await screen.findByTestId('r2-refer')).toBeTruthy();
     expect(api.home).toHaveBeenCalledWith('p-ref');
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me', 'Contact']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('r2-paused')).toBeNull();
     // The card: the saved name, what the partner is, the area, the code and the server's reward; VERIFIED from the ID check.

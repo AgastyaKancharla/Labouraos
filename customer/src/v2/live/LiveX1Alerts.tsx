@@ -116,12 +116,15 @@ function partnerScreen(kind: string): V2Route | null {
 
 const OWN_SCREEN: Record<ProfileKind, (kind: string) => V2Route | null> = { job_seeker: jobSeekerScreen, business: businessScreen, referral_partner: partnerScreen };
 
+/** The team answered in the Contact chat: the same page for everyone. */
+export const CHAT_ALERT = 'chat_reply';
+
 /**
  * Where a tap on a message goes: its own remade screen only when that screen is connected, else the
  * home of that kind of profile. A message can never open an address of its own.
  */
 export function alertScreen(kind: string, role: ProfileKind, live: ReadonlySet<V2Route> = LIVE_SCREENS): V2Route {
-  const own = OWN_SCREEN[role](kind);
+  const own = kind.toLowerCase() === CHAT_ALERT ? 'X5Chat' : OWN_SCREEN[role](kind);
   return own && live.has(own) ? own : HOME_SCREEN[role];
 }
 

@@ -31,6 +31,7 @@ import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
+import { ContactDot } from './live/ContactDot';
 import { useNav, type V2Params, type V2Route } from './nav';
 
 const logoMark = require('../../assets/logo-mark.png');
@@ -1066,25 +1067,32 @@ export interface TabItem {
   label: string;
   d: string;
   to: V2Route;
+  params?: V2Params;
   badge?: string;
 }
+
+/** The last tab of everyone (owner, 27 Dec 2026): answers, the chat and our number, always one tap away. */
+const CONTACT_TAB: TabItem = { key: 'contact', label: 'Contact', d: 'M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5.500A1.500 1.500 0 0 1 4 17.500zM20 13h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500zM18 19c0 1.700-1.800 2.200-4.500 2.200', to: 'X2Help', params: { tab: '1' } };
 
 export const JS_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'J2Home' },
   { key: 'jobs', label: 'Jobs', d: ic.search, to: 'J3Jobs' },
   { key: 'interviews', label: 'Interviews', d: ic.chat, to: 'J5Requests', badge: '1' },
   { key: 'me', label: 'Me', d: ic.user, to: 'J8Me' },
+  CONTACT_TAB,
 ];
 export const BIZ_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'B2Home' },
   { key: 'people', label: 'People', d: ic.users, to: 'B3People' },
   { key: 'hiring', label: 'Hiring', d: ic.chat, to: 'B5Hiring', badge: '2' },
   { key: 'account', label: 'Account', d: ic.user, to: 'B7Account' },
+  CONTACT_TAB,
 ];
 export const REF_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'R2Home' },
   { key: 'payouts', label: 'Payouts', d: ic.rupee, to: 'R4Payouts' },
   { key: 'me', label: 'Me', d: ic.user, to: 'R6Me' },
+  CONTACT_TAB,
 ];
 
 /**
@@ -1100,7 +1108,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
       {tabs.map((tab) => {
         const on = tab.key === active;
         return (
-          <Pressable key={tab.key} onPress={() => nav.replace(tab.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
+          <Pressable key={tab.key} onPress={() => nav.replace(tab.to, tab.params)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
             <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
               <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
               {tab.badge && !plain ? (
@@ -1108,8 +1116,9 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
               ) : null}
+              {tab.key === 'contact' && plain ? <ContactDot /> : null}
             </View>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}
@@ -1274,7 +1283,7 @@ const styles = StyleSheet.create({
   dl: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.page },
   tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingHorizontal: 4 },
   tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 2 },
-  tabIcon: { paddingVertical: 4, paddingHorizontal: 16, borderRadius: 16 },
+  tabIcon: { paddingVertical: 4, paddingHorizontal: 14, borderRadius: 16 },
   scrim: { flex: 1, backgroundColor: C.scrim, justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, maxHeight: '88%', gap: 14 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.inputLine, alignSelf: 'center' },

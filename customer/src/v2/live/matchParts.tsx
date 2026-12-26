@@ -450,7 +450,7 @@ function Fixed({ side, match, now }: { side: Side; match: Match; now: number }) 
         </Card>
       ) : null}
       {side === 'job_seeker' && p ? (
-        <PlaceBlock name={asTyped(p.name)} address={p.address ?? p.area} contact={p.contactPerson} pin={p.latitude !== null && p.longitude !== null} onDirections={map ? () => openUrl(map) : undefined} directionsID={`${id}-map`} />
+        <PlaceBlock name={asTyped(p.name)} address={p.address ?? p.area} contact={p.contactPerson} pin={p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : null} onDirections={map ? () => openUrl(map) : undefined} directionsID={`${id}-map`} />
       ) : null}
       {phone ? (
         <>
