@@ -740,3 +740,11 @@ Real jobs nearby.
   * j7-my-jobs-body-content / Closed · 0 "Closed · 0 Closed · 0": changed the page
   * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
   * j5-requests-body-content / j5-empty-checks "Your photo and ID check, Do it now, and no interview has to ": went to reg-resume
+  * reg-resume / reg-resume-continue "Start with my selfie Start with my selfie": went to j9-verify-live-body
+  * j9-verify-live-body / reg-selfie-camera-allow "Allow camera Allow camera": opened com.google.android.permissioncontroller
+  * j9-verify-live-body / reg-selfie-camera-settings "Open phone settings Open phone settings": opened com.android.settings
+  * j5-requests-body-content / j5-my-jobs "My jobs, Your offers, interviews and results My jobs Your of": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-empty-checks "Your photo and ID check, Do it now, and no interview has to ": went to reg-resume
+  * reg-resume / j9-do-later "Do it later Do it later": went to j2-home-body-content
+  * j2-home-body-content / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / j8-pay-change "Change the salary Change the salary": went to j2f-edit-body-content
