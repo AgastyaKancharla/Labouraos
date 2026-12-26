@@ -3211,3 +3211,75 @@ Real jobs nearby.
      [|Me
       |Me
   tap Me "Me Me"
+  tap j8-payments "मेरे पेमेंट, आपने क्या दिया, and Your Receipts My "
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |Paid
+     [q1-paid-b17a6157-605a-4e08-97f5-ad6c6f15f137|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
+  tap payout-open "Add or change payout details Add or change payout "
+  tap payout-send "Send a code to save Send a code to save"
+  ?? ENGLISH ON THE SCREEN [] "UPI ID"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |Paid
+     [q1-paid-b17a6157-605a-4e08-97f5-ad6c6f15f137|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं, ₹499
+      |Interview fee
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|name@okaxis
+      |Type your UPI ID, like name@okaxis.
+     [payout-send|Send a code to save
+      |Send a code to save
+  keyboard top 1517, box payout-upi at [138, 1221, 944, 1281]
+  type payout-upi "ravi.test@okaxis"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+     [q1-paid-b17a6157-605a-4e08-97f5-ad6c6f15f137|Interview fee, 26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं, ₹499
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 2381 · रसीद के लिए दबाएं
+      |₹499
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+      |It must be in your own name. We check it against your name before any money is sent.
+     [|UPI ID
+      |UPI ID
+     [|Bank account
+      |Bank account
+      |UPI ID
+     [payout-upi|ravi.test@okaxis
+     [payout-send|Send a code to save
+      |Send a code to save
+     [q1-fee|When do I pay?
+      |When do I pay?
+     [q1-help|Help with a payment
+      |Help with a payment
