@@ -339,3 +339,12 @@ Real jobs nearby.
   * x2-help-live-body-content / x2-report-3 "App not working App not working": went to com.laboura.app
   * b2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
   * b2-home-body-content / b2-card "Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. Edit La": went to j2f-edit-body-content
+  * b2-home-body-content / b2-hiring "No interviews yet, When an interview is fixed, its day and t": went to b5-hiring-body-content
+  * b5-hiring-body-content / Active · 1 "Active · 1 Active · 1": NOTHING CHANGED
+  * b5-hiring-body-content / Interviews · 0 "Interviews · 0 Interviews · 0": changed the page
+  * b5-hiring-body-content / Done · 0 "Done · 0 Done · 0": changed the page
+  * b5-hiring-body-content / b5-add "Add a vacancy Add a vacancy": went to b8-setup-body-content
+  * b8-setup-body-content / Housekeeping "Housekeeping Housekeeping": changed the page
+  * b8-setup-body-content / Fewer people "Fewer people": NOTHING CHANGED
+  * b8-setup-body-content / More people "More people": changed the page
+  * b8-setup-body-content / Each month "Each month Each month": NOTHING CHANGED
