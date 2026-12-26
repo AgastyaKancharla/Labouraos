@@ -1556,3 +1556,6 @@ Real jobs nearby.
   * b5-hiring-body-content / Hiring "Hiring Hiring": NOTHING CHANGED
   * b7-account-body-content / b7-account-payments "My payments, What you paid, and your receipts My payments Wh": went to q1-payment-live-body-content
   * q1-payment-live-body-content / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
+  * b7-account-body-content / Kind of business, Restaurant, Change "Kind of business, Restaurant, Change Kind of business": went to j2f-edit-body-content
+  * b7-account-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-vac-68b90695-36ea-4c98-8629-fa5a12f67f7b "Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0": went to q6-details
