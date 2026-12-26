@@ -3088,3 +3088,8 @@ OK log in j2-home
   * x1-alerts-live-body-content / x1-item-5acca12f-e519-497a-919e-6b74b746b9f5 "An interview is waiting for you. Pick a time in Laboura with": went to j2-id-card
   * j2-latest / Interviews "Interviews Interviews": went to j5-requests-body-content
   * x1-alerts-live-body-content / x1-item-3e41be2d-008c-4de7-914e-68266c31955d "Both of you are interested. Open Laboura to see the next ste": went to j2-id-card
+  * j2-latest / Me "Me Me": went to j8-who
+  * j8-me-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * x1-alerts-live-body-content / x1-item-eb7527d5-41ff-4e0e-8ac1-cfeccaf0c8e3 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
+  * x1-settings / x1-item-eb7527d5-41ff-4e0e-8ac1-cfeccaf0c8e3 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
+  * j2-home-body-content / j2-latest "Joining date confirmed, 11:50 AM, The joining is confirmed f": went to x1-alerts-live-body-content
