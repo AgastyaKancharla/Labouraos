@@ -373,8 +373,12 @@ describe('Sign in with Apple (contract 3.2)', () => {
 
 describe('7 Dec 2026 redesign fields', () => {
   it('support phone/email from /config (blank = null), interview type, the last ID result', () => {
-    expect(toSupport({ phone: ' +91 80 1234 5678 ', email: '' })).toEqual({ phone: '+91 80 1234 5678', email: null });
-    expect(toSupport(undefined)).toEqual({ phone: null, email: null });
+    expect(toSupport({ phone: ' +91 80 1234 5678 ', email: '' })).toEqual({ phone: '+91 80 1234 5678', email: null, whatsapp: null });
+    expect(toSupport(undefined)).toEqual({ phone: null, email: null, whatsapp: null });
+    // Contact us (21 Dec 2026): only 91 + an Indian mobile is kept.
+    expect(toSupport({ whatsapp: '919876543210' }).whatsapp).toBe('919876543210');
+    expect(toSupport({ whatsapp: '9876543210' }).whatsapp).toBeNull();
+    expect(toSupport({ whatsapp: 'https://evil.example' }).whatsapp).toBeNull();
     const home = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, idCheck: { lastResult: 'failed' }, interview: { state: 'booked', at: '2026-12-07T05:30:00Z', businessName: 'B', address: 'A', interviewType: 'phone' } });
     expect(home.interview?.interviewType).toBe('phone');
     expect(home.idCheckResult).toBe('failed');

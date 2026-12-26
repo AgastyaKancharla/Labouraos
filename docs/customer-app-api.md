@@ -149,7 +149,7 @@ Response:
   "jobsAndPeople": false,
   "appPayments": false,
   "smsCodes": true,
-  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" },
+  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com", "whatsapp": "919876543210" },
   "company": {
     "legalName": "LABOURA PRIVATE LIMITED",
     "cin": "U78100KA2026PTC232414",
@@ -178,7 +178,9 @@ code (§3.1c, the CEO's switch `app_signup_code`); false or absent means no code
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
 unset or when it does not look like a phone number (8–15 digits, optional leading `+`, spaces or dashes) or an email,
-and the app then hides that way of contact.
+and the app then hides that way of contact. `support.whatsapp` (Contact us, 21 Dec 2026): Laboura's WhatsApp number
+from `WHATSAPP_DISPLAY_NUMBER` as 91 and 10 digits, or `null` when unset; the app's "Chat on WhatsApp" opens a chat with it
+(the first message carries the person's ID) and the chat lands in the office WhatsApp inbox.
 `company` (10 Dec 2026): the registered company and its Grievance Officer, for the app's Privacy and Help
 screens, receipts and the "Paid to" line. The CEO's Settings win; otherwise `COMPANY_LEGAL_NAME`, `COMPANY_CIN`,
 `COMPANY_ADDRESS`, `COMPANY_GSTIN`, `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_PHONE`, `GRIEVANCE_OFFICER_EMAIL`.

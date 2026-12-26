@@ -16,6 +16,7 @@ import { wizjsHi } from './wizjs.hi';
 import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
+import { contactusHi } from './contactus.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
@@ -36,6 +37,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...wizbizHi,
   ...dec7jsHi,
   ...bpHi,
+  ...contactusHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके बिज़नेस की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -406,7 +408,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'menu.open': 'मेन्यू',
   'menu.inbox': 'मैसेज',
   'menu.profiles': 'मेरी प्रोफ़ाइल',
-  'menu.help': 'मदद',
+  'menu.help': 'संपर्क करें',
   'menu.privacy': 'प्राइवेसी',
   'menu.settings': 'सेटिंग',
   'menu.language': 'भाषा',
@@ -811,7 +813,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'payout.approved': 'मंज़ूर',
   'payout.paid': 'दिया गया',
 
-  'help.title': 'मदद',
+  'help.title': 'संपर्क करें',
   'help.callMeBack': 'मुझे कॉल करें',
   'help.callHours': 'Laboura का एजेंट आपको वापस कॉल करेगा।',
   'help.topic': 'आपको किस बारे में मदद चाहिए?',

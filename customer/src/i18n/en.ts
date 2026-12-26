@@ -26,6 +26,7 @@ import { wizjsEn } from './wizjs.en';
 import { wizbizEn } from './wizbiz.en';
 import { dec7jsEn } from './dec7js.en';
 import { bpEn } from './bp.en';
+import { contactusEn } from './contactus.en';
 
 export const en = {
   ...fixes17En,
@@ -48,6 +49,7 @@ export const en = {
   ...wizbizEn,
   ...dec7jsEn,
   ...bpEn,
+  ...contactusEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',
@@ -64,7 +66,7 @@ export const en = {
   'menu.open': 'Menu',
   'menu.inbox': 'Messages',
   'menu.profiles': 'My profiles',
-  'menu.help': 'Help',
+  'menu.help': 'Contact us',
   'menu.privacy': 'Privacy',
   'menu.settings': 'Settings',
   'menu.language': 'Language',
@@ -469,7 +471,7 @@ export const en = {
   'payout.approved': 'Approved',
   'payout.paid': 'Paid',
 
-  'help.title': 'Help',
+  'help.title': 'Contact us',
   'help.callMeBack': 'Call me back',
   'help.callHours': 'A Laboura agent will call you back.',
   'help.topic': 'What do you need help with?',

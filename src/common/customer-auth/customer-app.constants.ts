@@ -1,3 +1,5 @@
+import { whatsappDisplayNumber } from '../number-proof/no-code-proof';
+
 /**
  * Shared names for the customer app (job seekers, businesses and referral
  * partners signing in to the Laboura app). One place, so the customer
@@ -94,12 +96,18 @@ export function workerLeftReportsOpen(): boolean {
 /** Read by name so the setting-names check sees them. */
 const SUPPORT_SETTINGS = { phone: 'SUPPORT_PHONE', email: 'SUPPORT_EMAIL' } as const;
 
-export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: string | null; email: string | null } {
+export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: string | null; email: string | null; whatsapp: string | null } {
   const phone = env[SUPPORT_SETTINGS.phone]?.trim() ?? '';
   const email = env[SUPPORT_SETTINGS.email]?.trim() ?? '';
   const digits = phone.replace(/[\s-]/g, '');
   return {
     phone: /^\+?\d{8,15}$/.test(digits) ? phone.replace(/\s+/g, ' ') : null,
     email: email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
+    /**
+     * Contact us (owner, 21 Dec 2026): Laboura's WhatsApp number for "Chat on WhatsApp", the same public
+     * WHATSAPP_DISPLAY_NUMBER the link pages use (91 and 10 digits), or null when it is not set. The chat
+     * lands in the office WhatsApp inbox like any other.
+     */
+    whatsapp: whatsappDisplayNumber(env),
   };
 }
