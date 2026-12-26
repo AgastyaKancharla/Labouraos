@@ -2884,3 +2884,125 @@ Real jobs nearby.
      [s1-change-lang|Language: English · change
       |Language: English · change
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000081"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Next interview
+      |All
+      |Sun 27 Dec, 1:30 PM
+      |in 24 hours
+      |Cook · Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+     [j2-interview-map|Directions
+      |Directions
+     [j2-interview-call|Call Laboura
+      |Call Laboura
+     [j2-interview-open|See your interview
+      |See your interview
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  -- j2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |Hello, Ravi
+      |Tap your card to change your details
+     [j2-id-card|Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 km away. Wants ₹14,000 to ₹17,000 a month. Day shif
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |VERIFIED
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km away
+      |Wants ₹14,000 to ₹17,000 a month
+      |Day shift · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Change ›
+      |Next interview
+      |All
+      |Sun 27 Dec, 1:30 PM
+      |in 24 hours
+      |Cook · Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+     [j2-interview-map|Directions
+      |Directions
+     [j2-interview-call|Call Laboura
+      |Call Laboura
+     [j2-interview-open|See your interview
+      |See your interview
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap Interviews "Interviews Interviews"
+  -- match-7d88fc89-bb4b-468b-98fc-a326d036cd4e
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 0
+      |New · 0
+     [|Accepted · 1
+      |Accepted · 1
+     [|Past · 0
+      |Past · 0
+      |Interview fixed
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Sun 27 Dec
+      |Sun
+      |27
+      |Dec
+      |1:30 PM
+      |Starts in 24 hours
+     [|Directions
+      |Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [match-7d88fc89-bb4b-468b-98fc-a326d036cd4e-map|Directions
+      |Directions
+     [match-7d88fc89-bb4b-468b-98fc-a326d036cd4e-call|Call through Laboura
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+OK the job seeker pays
+
+### no internet for a while
