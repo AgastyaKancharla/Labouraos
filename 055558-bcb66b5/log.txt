@@ -2597,3 +2597,53 @@ Real jobs nearby.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
   tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |ತಿದ್ದಿ ›
+      |Your interview is fixed
+      |Sun 27 Dec, 12:30 PM · Ravi Kumar
+     [b2-match-fixed-go|See the details
+      |See the details
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  tap ^My payments "My payments, What you paid, and your receipts My p"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |What you paid, and your receipts
+      |Paid
+      |Interview fee for a position
+      |26 ಡಿಸೆಂಬರ್ 2026 · UPI · ರೆಫ್. ಕೊನೆಯ ಅಂಕಿ 6376
+      |₹588.82
+     [q1-receipt-12dfcea1-8580-409f-98b9-0afff5e056b6|Receipt
+      |Receipt
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
