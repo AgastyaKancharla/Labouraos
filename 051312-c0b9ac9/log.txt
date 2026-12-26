@@ -3179,3 +3179,7 @@ OK log in j2-home
   * j3-jobs-live-body / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j3-jobs-live-body / Me "Me Me": went to j8-who
   * j8-who / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * x1-alerts-live-body-content / x1-item-2f3ab0a6-ea80-415f-8ea1-a307f8468eac "Good news about your interview. You were selected. The Labou": went to j7-my-jobs-body-content
+  * j7-my-jobs-body-content / j7-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+  * x1-alerts-live-body-content / x1-item-040245e3-82ef-4f15-98ab-0034934f9f5e "Your interview is fixed. Open Laboura for the name, the time": went to j2-id-card
