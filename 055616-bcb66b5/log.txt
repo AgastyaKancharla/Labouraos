@@ -3083,3 +3083,8 @@ OK log in j2-home
   * j2-latest / j2-latest "Joining date confirmed, 11:50 AM, The joining is confirmed f": went to x1-alerts-live-body-content
   * x1-alerts-live-body-content / x1-item-058fbccb-9318-4a3a-94e6-a034ed727f13 "Payment received. Your receipt is in Laboura. Your 30-day gu": went to j2-id-card
   * j2-latest / j2-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j2-latest / Home "Home Home": went to j2-id-card
+  * j2-latest / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * x1-alerts-live-body-content / x1-item-5acca12f-e519-497a-919e-6b74b746b9f5 "An interview is waiting for you. Pick a time in Laboura with": went to j2-id-card
+  * j2-latest / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * x1-alerts-live-body-content / x1-item-3e41be2d-008c-4de7-914e-68266c31955d "Both of you are interested. Open Laboura to see the next ste": went to j2-id-card
