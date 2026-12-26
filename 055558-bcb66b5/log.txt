@@ -3015,3 +3015,9 @@ OK log in j2-home
   * j2-id-card / Help "Help": went to x2-help-live-body-content
   * j2-id-card / Alerts "Alerts": went to x1-alerts-live-body-content
   * x1-alerts-live-body-content / All "All All": NOTHING CHANGED
+  * x1-alerts-live-body-content / Not read "Not read Not read": changed the page
+  * x1-alerts-live-body-content / payments "payments payments": changed the page
+  * x1-alerts-live-body-content / x1-item-3e34b636-c822-4066-bb39-74665ec4a869 "ಪಾವತಿ ಬಂದಿದೆ. ನಿಮ್ಮ ರಸೀದಿ Laboura ದಲ್ಲಿದೆ. ನಿಮ್ಮ 30 ದಿನಗಳ ಗ್": went to j2-id-card
+  * j2-id-card / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
+  * j2-id-card / Home "Home Home": NOTHING CHANGED
+  * j2-home-body / j2-id-card "Ravi Kumar. VERIFIED. Cook · 3 years. Jayanagar · up to 10 k": went to j2f-edit-body-content
