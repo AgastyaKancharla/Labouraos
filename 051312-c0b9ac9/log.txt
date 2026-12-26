@@ -3170,3 +3170,5 @@ OK log in j2-home
   * j5-requests-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
   * j3-jobs-live-body / Home "Home Home": went to j2-id-card
   * j2-id-card / j2-joined-map "Directions to work Directions to work": opened com.google.android.apps.maps
+  * j2-id-card / j2-help "Talk to Laboura, 08048318000 · ID JS-00011 Talk to Laboura": went to x2-help-live-body-content
+  * j5-requests-body-content / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
