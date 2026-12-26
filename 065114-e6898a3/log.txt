@@ -179,3 +179,73 @@ Real jobs nearby.
       j1-before|Did Laboura register you on a call before? Tap here
      [j1-next|Continue
       |Continue
+  keyboard top 1633, box j1-dob-day at [93, 859, 240, 919]
+  type j1-dob-day "12"
+  tap ^Month:  "Month: Choose Choose"
+  -- j1-register-body-content
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |1 of 10
+      |How old are you?
+      |Tell us your date of birth. You must be 18 or older to get a job here.
+      |Day
+      |Month
+      |Year
+     [j1-dob-day|12
+     [|Month: Choose
+      |Choose
+     [j1-dob-year|YYYY
+     [|January
+      |January
+     [|February
+      |February
+     [|March
+      |March
+     [|April
+      |April
+     [|May
+      |May
+     [|June
+      |June
+     [|July
+      |July
+     [|August
+      |August
+     [|September
+      |September
+     [|October
+      |October
+     [|November
+      |November
+     [|December
+      |December
+     [j1-next|Continue
+      |Continue
+  tap March "March March"
+  keyboard top 1633, box j1-dob-year at [772, 859, 987, 919]
+  type j1-dob-year "1996"
+  tap j1-next "Continue Continue"
+  keyboard top 1517, box j1-work-search at [167, 729, 988, 789]
+  type j1-work-search "Cook"
+  -- j1-register-body
+     [|Back
+      j1-help|Need help?
+      |Laboura
+      |2 of 10
+      |What work do you do?
+      |You can pick up to 3.
+     [j1-work-search|Cook
+     [j1-trade-Cook|Cook
+      |Cook
+     [j1-trade-Head chef|Head chef, also called: sous chef kitchen supervisor master cook
+      |Head chef
+      |also called: sous chef kitchen supervisor master cook
+     [j1-trade-Home cook|Home cook
+      |Home cook
+     [j1-pictures|Show the pictures
+      |Show the pictures
+     [j1-next|Continue
+      |Continue
+  tap Cook "Cook Cook"
+  tap j1-next "Continue Continue"
