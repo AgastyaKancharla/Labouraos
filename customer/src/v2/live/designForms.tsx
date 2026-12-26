@@ -1167,6 +1167,13 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
     }
   }
 
+  // The team has the name to check: the page says so, whatever form was open.
+  const [seenPartly, setSeenPartly] = useState(partly);
+  if (partly !== seenPartly) {
+    setSeenPartly(partly);
+    if (partly) setMode('choose');
+  }
+
   const title = 'Check your ID';
   if (status.stopped === 'under_18' || qrResult?.isAdult === false) {
     return (
