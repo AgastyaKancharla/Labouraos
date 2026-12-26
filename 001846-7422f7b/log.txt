@@ -2861,3 +2861,12 @@ OK log in j2-home
   * x1-alerts-live-body-content / x1-item-3ae3b768-b9ce-4a01-888e-3791b14e83c4 "Both of you are interested. Open Laboura to see the next ste": went to j2-home-body-content
   * x1-alerts-live-body-content / x1-item-0e7a79d9-fdd5-4f27-b3e9-ad66e93378d1 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
   * j3-jobs-live-body / Jobs "Jobs Jobs": NOTHING CHANGED
+  * j3-jobs-live-body / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * j5-requests-body-content / Interviews "Interviews Interviews": NOTHING CHANGED
+  * j5-requests-body-content / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / Home "Home Home": went to j2-home-body-content
+  * x1-settings / x1-item-0e7a79d9-fdd5-4f27-b3e9-ad66e93378d1 "A business is interested in you. Open Laboura to see the job": went to j3-jobs-live-body
+  * j3-jobs-live-body / Me "Me Me": went to j8-me-body-content
+  * j8-me-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
+  * x1-settings / Job updates "Job updates": changed the page
+  * x1-settings / Offers and promotions "Offers and promotions": changed the page
