@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -108,10 +109,10 @@ export default function Notifications() {
         </Card>
       )}
       <StatGrid>
-        <StatTile label="New" value={list.data?.openCount ?? '—'} tone="red" loading={list.isPending} />
-        <StatTile label="Done today · cleared by themselves" value={list.data ? all.filter((n) => n.clearedAt && istDateKey(n.clearedAt) === today).length : '—'} tone="good" loading={list.isPending} />
-        <StatTile label="Money" value={list.data ? all.filter((n) => n.status === 'open' && groupOf(n.kind) === 'money').length : '—'} tone="gold" loading={list.isPending} />
-        <StatTile label="Job seekers" value={list.data ? all.filter((n) => n.status === 'open' && groupOf(n.kind) === 'job_seekers').length : '—'} tone="royal" loading={list.isPending} />
+        <StatTile counts={OTHER_COUNTS.ntNew} label="New" value={list.data?.openCount ?? '—'} tone="red" loading={list.isPending} />
+        <StatTile counts={OTHER_COUNTS.ntDone} label="Done today · cleared by themselves" value={list.data ? all.filter((n) => n.clearedAt && istDateKey(n.clearedAt) === today).length : '—'} tone="good" loading={list.isPending} />
+        <StatTile counts={OTHER_COUNTS.ntMoney} label="Money" value={list.data ? all.filter((n) => n.status === 'open' && groupOf(n.kind) === 'money').length : '—'} tone="gold" loading={list.isPending} />
+        <StatTile counts={OTHER_COUNTS.ntJobSeekers} label="Job seekers" value={list.data ? all.filter((n) => n.status === 'open' && groupOf(n.kind) === 'job_seekers').length : '—'} tone="royal" loading={list.isPending} />
       </StatGrid>
       <FilterPanel>
         <SelectFilter label="Status" value={status} onChange={setStatus} options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'New' }, { value: 'cleared', label: 'Done' }]} />

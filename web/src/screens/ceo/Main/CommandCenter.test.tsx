@@ -1,3 +1,4 @@
+import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -100,7 +101,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByText('Money · November')).toBeInTheDocument();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
     // 18 Dec 2026: small icon tiles; the longer lines are the tile's tooltip and part of its link name.
-    const net = screen.getByRole('link', { name: /Net revenue/ });
+    const net = screen.getByRole('link', { name: /Money earned/ });
     expect(net).toHaveTextContent('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
     expect(net).toHaveTextContent('↑ 18% vs the period before');
     expect(net.getAttribute('title')).toContain('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
@@ -110,7 +111,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByText('1 failed')).toBeInTheDocument();
     expect(screen.getByTestId('cc-gst')).toHaveTextContent('₹1,440');
     expect(await screen.findByTestId('cc-under-guarantee')).toHaveTextContent('₹6,000');
-    expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no interview 10+ days after paying');
+    expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no meeting fixed 10+ days after paying');
 
     // One summary request for the selected range; no list is downloaded to add up in the browser.
     const q = api.calls('GET /ceo/command-center/money')[0].query;
@@ -128,12 +129,12 @@ describe('CEO Command Center (Main.dc.html)', () => {
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
     expect(near[0]).toHaveAttribute('href', '/ceo/job-seekers/near-refund');
     expect(near[0]).toHaveTextContent('₹11,477 at stake');
-    expect(await screen.findByRole('link', { name: /Job Seekers.*128.*active in pool/s })).toHaveAttribute('href', '/ceo/job-seekers');
+    expect(await screen.findByRole('link', { name: /Job Seekers.*128.*in pool/s })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Refund Approvals.*waiting/s })).toHaveAttribute('href', '/ceo/refunds');
     expect(await screen.findByText('Priya Sharma approved refund')).toBeInTheDocument();
     expect(screen.getByText(/Short on cook/)).toBeInTheDocument();
     expect(screen.getByText('All running')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveAttribute('href', '/ceo/reports');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveAttribute('href', '/ceo/reports');
     expect(screen.getByRole('link', { name: /Payouts due/ })).toHaveAttribute('href', '/ceo/payments/out');
   });
 
@@ -182,7 +183,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     );
     renderCC();
     await screen.findByTestId('cc-exposure');
-    expect(screen.getByRole('link', { name: /Refund exposure/ })).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
+    expect(screen.getByRole('link', { name: /Refunds we owe or may owe/ })).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
     expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
   });
 
@@ -191,7 +192,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     mockApi(ccRoutes({ 'GET /ceo/command-center/money': { ...money, bypassChargePaise: 900000, bypassChargeCount: 1, grossPaise: 1799800, netPaise: 1749900 } }));
     renderCC();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹17,499');
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveTextContent('No-bypass charges ₹9,000 · 1');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveTextContent('No-bypass charges ₹9,000 · 1');
   });
 
   it('leaves the no-bypass line out when there are none', async () => {
@@ -212,7 +213,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
   it('shows skeletons while loading', () => {
     mockApi(ccRoutes({ 'GET /ceo/command-center/money': () => new Promise(() => {}) }));
     renderCC();
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('shows an error with the reference and retries with Refresh', async () => {
@@ -464,7 +465,7 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
     mockApi(ccRoutes());
     signInAs('ceo');
     renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
-    expect(await screen.findByText('2 with nobody · 3 with 1–2 · 5 with 3 or more')).toBeInTheDocument();
+    expect(await screen.findByText('2 have nobody · 3 have 1–2 people · 5 have 3 or more')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Stuck: owner not confirmed/ })).toHaveTextContent('3 · longest 6 days');
     expect(screen.getByRole('link', { name: /People but no vacancy/ })).toHaveTextContent('Security guard 13');
     expect(screen.getByRole('link', { name: /Recruit for/ })).toHaveTextContent('Waiter 0/7');
@@ -512,13 +513,13 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(made).toHaveTextContent('24 picked up');
     expect(made).toHaveTextContent('38% of the calls we made');
     const toUs = within(box).getByTestId('h8-calls-to-us');
-    expect(toUs).toHaveTextContent('Calls to us');
+    expect(toUs).toHaveTextContent('Calls to us: picked up');
     expect(toUs).toHaveTextContent('9');
     expect(toUs).toHaveTextContent('missed: 7 people, 11 rings');
     const waiting = within(box).getByTestId('h8-missed-waiting');
     expect(waiting).toHaveTextContent('Missed calls waiting');
     expect(waiting).toHaveTextContent('5');
-    expect(waiting).toHaveTextContent('people not called back yet · all days');
+    expect(waiting).toHaveTextContent(HOME_COUNTS.missedWaiting);
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5');
     // Home opens on the month, so the label is the period one; it says "Staff today" only when Today is chosen (next test).
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff who started their day');
@@ -586,18 +587,18 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(screen.queryByText(/Lines in use/i)).toBeNull();
   });
 
-  it('hides "waiting on ID check" and "at 2 of 3 hits" while their switches are off, and shows each when its switch is on', async () => {
+  it('hides "with ID not checked" and "with 2 of 3 no-shows" while their switches are off, and shows each when its switch is on', async () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: false, idCheck: false } }));
     const first = renderCC();
-    await screen.findByRole('link', { name: /Job Seekers.*128.*active in pool/s });
-    expect(screen.getByText(/near 30-day refund deadline/)).toBeInTheDocument();
-    expect(screen.queryByText(/waiting on ID check/)).toBeNull();
-    expect(screen.queryByText(/at 2 of 3 hits/)).toBeNull();
+    await screen.findByRole('link', { name: /Job Seekers.*128.*in pool/s });
+    expect(screen.getByText(/near the 30-day refund deadline/)).toBeInTheDocument();
+    expect(screen.queryByText(/with ID not checked/)).toBeNull();
+    expect(screen.queryByText(/with 2 of 3 no-shows/)).toBeNull();
     first.unmount();
 
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: true, idCheck: true } }));
     renderCC();
-    expect(await screen.findByText('14 waiting on ID check')).toBeInTheDocument();
-    expect(await screen.findByText('3 at 2 of 3 hits')).toBeInTheDocument();
+    expect(await screen.findByText('14 with ID not checked')).toBeInTheDocument();
+    expect(await screen.findByText('3 with 2 of 3 no-shows')).toBeInTheDocument();
   });
 });

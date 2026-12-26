@@ -6,6 +6,7 @@ import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { CALL_COUNTS } from '../../../i18n/tileWords';
 import { api } from '../../../lib/api/client';
 import { formatTimeIST } from '../../../lib/format/date';
 import { Tabs } from '../../../components/Tabs';
@@ -94,17 +95,17 @@ export default function CallCenterScreen() {
     { key: 'incoming', header: 'Calls to us picked up', cell: (r) => r.incomingPickedUp, sortValue: (r) => r.incomingPickedUp, csv: (r) => r.incomingPickedUp, align: 'right' },
     { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => hm(r.talkSeconds), hideOnPhone: true },
     { key: 'reg', header: 'Registered', cell: (r) => r.registered, sortValue: (r) => r.registered, csv: (r) => r.registered, align: 'right' },
-    { key: 'int', header: 'Interviews', cell: (r) => r.interviews, sortValue: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
-    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
+    { key: 'int', header: 'Meetings fixed', cell: (r) => r.interviews, sortValue: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
+    { key: 'prod', header: 'Hours worked', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
     // 19 Dec 2026 (owner): missed calls they returned and their call quality in the period.
-    { key: 'missedBack', header: 'Missed calls returned', cell: (r) => r.missedReturned ?? 0, sortValue: (r) => r.missedReturned ?? 0, csv: (r) => r.missedReturned ?? 0, align: 'right', hideOnPhone: true },
+    { key: 'missedBack', header: 'Missed callers called back', cell: (r) => r.missedReturned ?? 0, sortValue: (r) => r.missedReturned ?? 0, csv: (r) => r.missedReturned ?? 0, align: 'right', hideOnPhone: true },
     { key: 'quality', header: 'Quality', cell: (r) => (r.qualityAverage === null || r.qualityAverage === undefined ? '—' : `${r.qualityAverage} (${r.audits ?? 0})`), sortValue: (r) => r.qualityAverage ?? -1, csv: (r) => r.qualityAverage ?? '', align: 'right' },
   ];
   const tabItems = [
     { key: 'missed' as const, label: 'Missed calls', count: s?.missedNotReturned },
-    { key: 'recordings' as const, label: 'Recordings to review', count: d?.recordings.filter((r) => !r.audits?.length).length },
+    { key: 'recordings' as const, label: 'Recordings to score', count: d?.recordings.filter((r) => !r.audits?.length).length },
     { key: 'followups' as const, label: 'Follow-up calls', count: d?.followUps.reduce((t, f) => t + f.overdue, 0) || undefined },
-    { key: 'stuck' as const, label: 'Stuck registrations', count: d?.stuck.length },
+    { key: 'stuck' as const, label: 'Registered, not paid', count: d?.stuck.length },
   ];
 
   return (
@@ -112,18 +113,18 @@ export default function CallCenterScreen() {
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Call center" subtitle="How calls are going, who is on calls, missed calls and recordings to score." period={period} onPeriodChange={setPeriod} />
       {/* 27 Dec 2026 (owner): calls we made and calls to us are never added together; the connect rate is for the calls we made only. */}
       <StatGrid>
-        <StatTile label="Calls we made" value={s?.made ?? '—'} tone="navy" loading={cc.isPending} detail="A call agent rang a person" />
-        <StatTile label="Calls we made: picked up" value={s?.madePickedUp ?? '—'} tone="good" loading={cc.isPending} detail={s ? `${s.connectPercent}% of the calls we made` : undefined} />
-        <StatTile label="Calls to us: picked up" value={s?.incomingPickedUp ?? '—'} tone="cyan" loading={cc.isPending} detail="A person rang us and an agent answered" />
-        <StatTile label="Calls to us: missed, people" value={s?.missedPeople ?? '—'} tone="orange" loading={cc.isPending} detail={s ? `${s.missedRings} rings in these days` : undefined} />
-        <StatTile label="Missed calls waiting, all days" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} detail={s?.missedNotReturnedRings !== undefined ? `people not called back yet · ${s.missedNotReturnedRings} rings` : 'people not called back yet'} />
-        <StatTile label="Missed calls waiting, rang today" value={s?.missedNotReturnedToday ?? '—'} tone="gold" loading={cc.isPending} detail="people, only those who rang today" />
-        <StatTile label="Average talk time" value={s ? ms(s.averageTalkSeconds) : '—'} tone="good" loading={cc.isPending} />
-        <StatTile label="Agent idle now" value={s?.agentsIdleNow ?? '—'} tone="red" loading={cc.isPending} to={to('C-Att-Live')} />
+        <StatTile label="Calls we made" value={s?.made ?? '—'} tone="navy" loading={cc.isPending} counts={CALL_COUNTS.made} />
+        <StatTile label="Calls we made: picked up" value={s?.madePickedUp ?? '—'} tone="good" loading={cc.isPending} detail={s ? `${s.connectPercent}% of the calls we made` : undefined} counts={CALL_COUNTS.madePickedUp} />
+        <StatTile label="Calls to us: picked up" value={s?.incomingPickedUp ?? '—'} tone="cyan" loading={cc.isPending} counts={CALL_COUNTS.toUsPickedUp} />
+        <StatTile label="Calls to us: missed, people" value={s?.missedPeople ?? '—'} tone="orange" loading={cc.isPending} detail={s ? `${s.missedRings} rings in these days` : undefined} counts={CALL_COUNTS.toUsMissed} />
+        <StatTile label="Missed calls waiting, all days" value={s?.missedNotReturned ?? '—'} tone="gold" loading={cc.isPending} detail={s?.missedNotReturnedRings !== undefined ? `${s.missedNotReturnedRings} rings` : undefined} counts={CALL_COUNTS.missedWaiting} />
+        <StatTile label="Missed calls waiting, rang today" value={s?.missedNotReturnedToday ?? '—'} tone="gold" loading={cc.isPending} counts={CALL_COUNTS.missedToday} />
+        <StatTile label="Average talk time" value={s ? ms(s.averageTalkSeconds) : '—'} tone="good" loading={cc.isPending} counts={CALL_COUNTS.talk} />
+        <StatTile label="Agents idle now" value={s?.agentsIdleNow ?? '—'} tone="red" loading={cc.isPending} to={to('C-Att-Live')} counts={CALL_COUNTS.idle} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.staff.id} caption="Call agents" loading={cc.isPending} error={cc.error} onRetry={() => void cc.refetch()} download={`call-center-${period.from}-${period.to}`} emptyTitle="No call agents yet." />
-        <div className="ceo-note">Live · calls are counted by the calling system, never typed · quality is the average of every audit of their calls in this period (a critical fail counts as 0)</div>
+        <div className="ceo-note">Live · calls are counted by the calling system, never typed · quality is the average score of the calls checked in this period (a critical fail counts as 0) · hours worked is the time in a working state</div>
       </div>
       <ByAuditType url="/ceo/quality/by-type" from={period.from} to={period.to} />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
@@ -141,7 +142,7 @@ export default function CallCenterScreen() {
 
 type Data = CallCenter | undefined;
 
-/** Recordings to review: listen and score right here (owner, 19 Dec 2026). The same form and rules as every audit. */
+/** Recordings to score: listen and score right here (owner, 19 Dec 2026). The same form and rules as every audit. */
 function Recordings({ d, onScore }: { d: Data; onScore: (id: string) => void }) {
   return (
     <>

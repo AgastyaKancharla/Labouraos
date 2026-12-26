@@ -5,6 +5,7 @@ import { Card } from '../../../components/Card';
 import { Modal } from '../../../components/Modal';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { CALL_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -145,11 +146,11 @@ export default function FieldOpsScreen() {
     { key: 'now', header: 'Now', cell: (r) => <StatusPill tone={liveLabel(r.now?.status ?? 'not_logged_in').tone}>{nowText(r)}</StatusPill>, filter: 'select', filterValue: (r) => liveLabel(r.now?.status ?? 'not_logged_in').label, csv: nowText },
     { key: 'visits', header: 'Visits', cell: (r) => r.visits, sortValue: (r) => r.visits, csv: (r) => r.visits, align: 'right' },
     { key: 'avg', header: 'Avg visit', cell: (r) => minutesText(r.avgVisitSeconds), sortValue: (r) => r.avgVisitSeconds ?? -1, csv: (r) => (r.avgVisitSeconds === null ? '' : Math.round(r.avgVisitSeconds / 60)), align: 'right' },
-    { key: 'onb', header: 'Onboarded', cell: (r) => r.onboarded, sortValue: (r) => r.onboarded, csv: (r) => r.onboarded, align: 'right' },
+    { key: 'onb', header: 'Registered', cell: (r) => r.onboarded, sortValue: (r) => r.onboarded, csv: (r) => r.onboarded, align: 'right' },
     { key: 'vac', header: 'Vacancies', cell: (r) => r.vacancies, sortValue: (r) => r.vacancies, csv: (r) => r.vacancies, align: 'right' },
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, align: 'right', hideOnPhone: true },
-    { key: 'int', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
-    { key: 'geo', header: 'GPS mismatches', cell: (r) => r.geofenceMismatches || '—', csv: (r) => r.geofenceMismatches, align: 'right', hideOnPhone: true },
+    { key: 'int', header: 'Meetings fixed', cell: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
+    { key: 'geo', header: 'GPS far from shop', cell: (r) => r.geofenceMismatches || '—', csv: (r) => r.geofenceMismatches, align: 'right', hideOnPhone: true },
     { key: 'flags', header: 'Flags', cell: (r) => <FlagCount kinds={r.openFlags} />, sortValue: (r) => r.openFlags.length, filter: 'select', filterValue: (r) => (r.openFlags.length ? 'Flagged' : 'None'), csv: (r) => [...new Set(r.openFlags)].map(fieldFlagWords).join(', ') },
   ];
   const visitColumns: Column<VisitRow>[] = [
@@ -216,13 +217,13 @@ export default function FieldOpsScreen() {
     <div className="lb-page">
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Field operations" subtitle="Where field agents are, what they've done today, and visit proof to check." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
-        <StatTile label={today ? 'Shop visits today' : 'Shop visits'} value={s?.visits ?? '—'} tone="navy" loading={fo.isPending} onClick={showVisits('')} />
-        {/* 27 Dec 2026: visits that ended with the result "onboarded", whoever made them (even an agent whose login is switched off); tap to see those visits. */}
-        <StatTile label={today ? 'Onboarded today' : 'Onboarded'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} onClick={showVisits('onboarded')} active={visitFilter === 'onboarded'} detail="Visits that ended with the result onboarded" />
-        <StatTile label={week ? 'Vacancies this week' : today ? 'Vacancies today' : 'Vacancies'} value={s?.vacancies ?? '—'} tone="cyan" loading={fo.isPending} to={`${to('C-Vacancies')}?from=${period.from}&to=${period.to}`} />
-        <StatTile label="Visit → onboard rate" value={s ? `${s.visitToOnboardPercent}%` : '—'} tone="royal" loading={fo.isPending} />
-        <StatTile label="Geofence mismatch" value={s?.geofenceMismatches ?? '—'} tone="orange" loading={fo.isPending} onClick={showVisits('away')} active={visitFilter === 'away'} />
-        <StatTile label="Open field flags" value={s?.openFlags ?? '—'} tone="red" loading={fo.isPending} to={to('C-Audit-Flags')} detail={d?.fieldFlagKinds ? <span title={d.fieldFlagKinds.map(fieldFlagWords).join(', ')}>Visit and GPS checks only</span> : undefined} />
+        <StatTile label={today ? 'Shop visits today' : 'Shop visits'} value={s?.visits ?? '—'} tone="navy" loading={fo.isPending} onClick={showVisits('')} counts={CALL_COUNTS.visits} />
+        {/* 27 Dec 2026: visits that ended with the result "signed up" (a business registered on the visit), whoever made them (even an agent whose login is switched off); tap to see those visits. */}
+        <StatTile label={today ? 'Registered on a visit today' : 'Registered on a visit'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} onClick={showVisits('onboarded')} active={visitFilter === 'onboarded'} counts={CALL_COUNTS.registeredOnVisit} />
+        <StatTile label={week ? 'Vacancies this week' : today ? 'Vacancies today' : 'Vacancies'} value={s?.vacancies ?? '—'} tone="cyan" loading={fo.isPending} to={`${to('C-Vacancies')}?from=${period.from}&to=${period.to}`} counts={CALL_COUNTS.fieldVacancies} />
+        <StatTile label="Visits that ended in a registration" value={s ? `${s.visitToOnboardPercent}%` : '—'} tone="royal" loading={fo.isPending} counts={CALL_COUNTS.visitRate} />
+        <StatTile label="GPS far from the shop" value={s?.geofenceMismatches ?? '—'} tone="orange" loading={fo.isPending} onClick={showVisits('away')} active={visitFilter === 'away'} counts={CALL_COUNTS.gpsFar} />
+        <StatTile label="Open field flags" value={s?.openFlags ?? '—'} tone="red" loading={fo.isPending} to={to('C-Audit-Flags')} detail={d?.fieldFlagKinds ? <span title={d.fieldFlagKinds.map(fieldFlagWords).join(', ')}>Visit and GPS checks only</span> : undefined} counts={CALL_COUNTS.fieldFlags} />
       </StatGrid>
       <div className="two-col">
         <Card title="Agents now">
@@ -289,11 +290,11 @@ export default function FieldOpsScreen() {
           error={fo.error}
           onRetry={() => void fo.refetch()}
           download={`shop-visits-${period.from}-${period.to}`}
-          emptyTitle={visitFilter === 'away' ? 'No visit with GPS away from the pin in this period.' : visitFilter === 'onboarded' ? 'No visit ended with the result onboarded in this period.' : 'No shop visits in this period.'}
+          emptyTitle={visitFilter === 'away' ? 'No visit with GPS away from the pin in this period.' : visitFilter === 'onboarded' ? 'No visit ended with a registration in this period.' : 'No shop visits in this period.'}
           toolbar={
             visitFilter ? (
               <span className="ceo-actions">
-                <StatusPill tone="warn">{visitFilter === 'away' ? 'GPS away from the pin only' : 'Visits that ended onboarded only'}</StatusPill>
+                <StatusPill tone="warn">{visitFilter === 'away' ? 'GPS away from the pin only' : 'Visits that ended with a registration only'}</StatusPill>
                 <button type="button" className="ceo-linkbtn" onClick={() => setVisitFilter('')}>
                   Show every visit
                 </button>

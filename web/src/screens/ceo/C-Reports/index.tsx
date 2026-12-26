@@ -17,6 +17,7 @@ import { formatDays, formatMonthIST, istStartOfDay } from '../../../lib/format/d
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
+import { REPORT_COUNTS } from '../../../i18n/tileWords';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, Kv, htmlTable, humanize, printDocument } from '../_kit/kit';
 
@@ -60,6 +61,8 @@ export const GOV_COLUMNS: CsvColumn<GovRow>[] = [
 ];
 
 /** A tile shows whole rupees like the others ("₹1,232.67" per agent read odd; browser test 5 Dec, NB-09). Display only. */
+/** A tile that needs placements shows this when there are none, not a dash (27 Dec 2026). */
+const NO_JOININGS = 'No joinings yet';
 const wholeRupees = (paise: number) => Math.round(paise / 100) * 100;
 
 /**
@@ -130,10 +133,10 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
 
   const funnelRows: [string, string][] = d
     ? [
-        ['Registered → paid (Rs 99 now + Rs 400 later)', `${d.funnel.paidPercent}%`],
-        ['Paid → offered a job', `${d.funnel.offeredPercent}%`],
-        ['Offered → accepted', `${d.funnel.acceptedPercent}%`],
-        ['Accepted → joined', `${d.funnel.joinedPercent}%`],
+        ['Registered → paid first ₹99', `${d.funnel.paidPercent}%`],
+        ['Paid → meeting fixed', `${d.funnel.offeredPercent}%`],
+        ['Meeting fixed → selected', `${d.funnel.acceptedPercent}%`],
+        ['Selected → joined', `${d.funnel.joinedPercent}%`],
         ['Joined → still working at day 60', `${d.funnel.stillWorkingDay60Percent}%`],
       ]
     : [];
@@ -141,12 +144,12 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
   const downloadExcel = () => {
     if (!d) return;
     const kpis = [
-      ['Net revenue', d.kpis.netPaise / 100],
+      ['Money earned', d.kpis.netPaise / 100],
       ['Average fee per placement', (d.kpis.averageFeePaise ?? 0) / 100],
-      ['Revenue per agent', (d.kpis.revenuePerAgentPaise ?? 0) / 100],
-      ['Fill rate %', d.kpis.fillRatePercent],
+      ['Money earned per agent', (d.kpis.revenuePerAgentPaise ?? 0) / 100],
+      ['Vacancies filled of those that ended %', d.kpis.fillRatePercent],
       ['Time to fill (days)', d.kpis.averageDaysToFill ?? ''],
-      ['Refunds as % of revenue', d.kpis.refundsPercentOfRevenue],
+      ['Refunds as % of money received', d.kpis.refundsPercentOfRevenue],
     ];
     const csv = [
       `Laboura report,${label}`,
@@ -155,11 +158,11 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
         { header: 'Value', value: (r) => r[1] },
       ]),
       toCsv(d.sources, [
-        { header: 'Where people came from', value: (r) => humanize(r.source) },
+        { header: 'Where people came from (what the agent picked)', value: (r) => humanize(r.source) },
         { header: 'Registered', value: (r) => r.registered },
-        { header: 'Paid (Rs 99 now + Rs 400 later)', value: (r) => r.paid },
-        { header: 'Placed', value: (r) => r.placed },
-        { header: 'Revenue (₹)', value: (r) => r.revenuePaise / 100 },
+        { header: 'Paid first ₹99', value: (r) => r.paid },
+        { header: 'Joined', value: (r) => r.placed },
+        { header: 'Money (₹)', value: (r) => r.revenuePaise / 100 },
       ]),
     ].join('\r\n');
     downloadTextFile(`laboura-report-${period.from}-to-${period.to}.csv`, csv);
@@ -172,15 +175,15 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
       `Laboura report ${label}`,
       `<h1>Laboura report · ${label}</h1>` +
         htmlTable(['Number', 'Value'], [
-          ['Net revenue', formatINR(d.kpis.netPaise)],
+          ['Money earned', formatINR(d.kpis.netPaise)],
           ['Average fee per placement', d.kpis.averageFeePaise !== null ? formatINR(d.kpis.averageFeePaise) : '—'],
-          ['Revenue per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(wholeRupees(d.kpis.revenuePerAgentPaise)) : '—'],
-          ['Fill rate', `${d.kpis.fillRatePercent}%`],
+          ['Money earned per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(wholeRupees(d.kpis.revenuePerAgentPaise)) : '—'],
+          ['Vacancies filled of those that ended', `${d.kpis.fillRatePercent}%`],
           ['Time to fill', d.kpis.averageDaysToFill !== null ? formatDays(d.kpis.averageDaysToFill) : '—'],
-          ['Refunds as % of revenue', `${d.kpis.refundsPercentOfRevenue}%`],
+          ['Refunds as % of money received', `${d.kpis.refundsPercentOfRevenue}%`],
         ]) +
-        htmlTable(['Funnel', ''], funnelRows) +
-        htmlTable(['Where people came from', 'Registered', 'Paid (Rs 99 now + Rs 400 later)', 'Placed', 'Revenue'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
+        htmlTable(['From registered to joined', ''], funnelRows) +
+        htmlTable(['Where people came from (what the agent picked)', 'Registered', 'Paid first ₹99', 'Joined', 'Money'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
     );
     if (ok) toast.success('Report ready — choose "Save as PDF"');
     else toast.error('Allow pop-ups for this site to save the PDF.');
@@ -237,22 +240,23 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
             </>
           )}
           <StatGrid>
-            <StatTile label={`Net revenue${k?.changePercent !== null && k?.changePercent !== undefined ? ` · ${k.changePercent >= 0 ? '↑' : '↓'}${Math.abs(k.changePercent)}%` : ''}`} value={k ? formatINRCompact(k.netPaise) : '—'} tone="good" loading={loading} to={to('C-Payments')} />
-            <StatTile label="Could still go back (under guarantee)" value={gt ? formatINR(gt.couldGoBackPaise) : '—'} tone="gold" loading={guarantee.isPending} />
-            <StatTile label="Safely earned" value={gt ? formatINR(gt.safelyEarnedPaise) : '—'} tone="cyan" loading={guarantee.isPending} />
-            <StatTile label="Average fee per placement" value={k?.averageFeePaise !== null && k?.averageFeePaise !== undefined ? formatINR(k.averageFeePaise) : '—'} tone="royal" loading={loading} />
-            <StatTile label="Revenue per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(wholeRupees(k.revenuePerAgentPaise)) : '—'} tone="navy" loading={loading} />
-            <StatTile label="Fill rate" value={k ? `${k.fillRatePercent}%` : '—'} tone="good" loading={loading} to={to('C-Vacancies')} />
-            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? formatDays(k.averageDaysToFill) : '—'} tone="gold" loading={loading} />
+            <StatTile label={`Money earned${k?.changePercent !== null && k?.changePercent !== undefined ? ` · ${k.changePercent >= 0 ? '↑' : '↓'}${Math.abs(k.changePercent)}%` : ''}`} value={k ? formatINRCompact(k.netPaise) : '—'} tone="good" loading={loading} to={to('C-Payments')} counts={REPORT_COUNTS.moneyEarned} />
+            <StatTile label="May have to give back" value={gt ? formatINR(gt.couldGoBackPaise) : '—'} tone="gold" loading={guarantee.isPending} counts={REPORT_COUNTS.mayGiveBack} />
+            <StatTile label="Safe now: promise period over" value={gt ? formatINR(gt.safelyEarnedPaise) : '—'} tone="cyan" loading={guarantee.isPending} counts={REPORT_COUNTS.safeNow} />
+            <StatTile label="Average fee per placement" value={k?.averageFeePaise !== null && k?.averageFeePaise !== undefined ? formatINR(k.averageFeePaise) : NO_JOININGS} tone="royal" loading={loading} counts={REPORT_COUNTS.averageFee} />
+            <StatTile label="Money earned per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(wholeRupees(k.revenuePerAgentPaise)) : '—'} tone="navy" loading={loading} counts={REPORT_COUNTS.revenuePerAgent} />
+            <StatTile label="Vacancies filled of those that ended" value={k ? `${k.fillRatePercent}%` : '—'} tone="good" loading={loading} to={to('C-Vacancies')} counts={REPORT_COUNTS.filledOfEnded} />
+            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? formatDays(k.averageDaysToFill) : NO_JOININGS} tone="gold" loading={loading} counts={REPORT_COUNTS.timeToFill} />
  <StatTile
               label={pnl.data && pnl.data.profit.profitPaise < 0 ? 'Loss (see Expenses)' : 'Profit / loss (see Expenses)'}
               value={pnl.data ? formatINR(pnl.data.profit.profitPaise) : '—'}
               tone={pnl.data && pnl.data.profit.profitPaise < 0 ? 'red' : 'good'}
               loading={!week && pnl.isPending}
               to={to('C-Expenses')}
+              counts={REPORT_COUNTS.profit}
             />
-            <StatTile label="Cost per placement" value={pnl.data?.profit.costPerPlacementPaise !== null && pnl.data?.profit.costPerPlacementPaise !== undefined ? formatINR(pnl.data.profit.costPerPlacementPaise) : '—'} tone="orange" loading={!week && pnl.isPending} to={to('C-Expenses')} />
-            <StatTile label="Refunds as % of revenue" value={k ? `${k.refundsPercentOfRevenue}%` : '—'} tone="red" loading={loading} to={to('C-Payments-Out')} />
+            <StatTile label="Cost per placement" value={pnl.data?.profit.costPerPlacementPaise !== null && pnl.data?.profit.costPerPlacementPaise !== undefined ? formatINR(pnl.data.profit.costPerPlacementPaise) : NO_JOININGS} tone="orange" loading={!week && pnl.isPending} to={to('C-Expenses')} counts={REPORT_COUNTS.costPerPlacement} />
+            <StatTile label="Refunds as % of money received" value={k ? `${k.refundsPercentOfRevenue}%` : '—'} tone="red" loading={loading} to={to('C-Payments-Out')} counts={REPORT_COUNTS.refundsPercent} />
           </StatGrid>
           {loading || !d ? (
             <div className="two-col">
@@ -263,26 +267,26 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
             <>
               <div className="two-col">
                 {/* Rupees (₹3,698, ₹1.2L): "₹ lakh" with one decimal read 0.0 for a month of ₹3,698 (browser test 5 Dec, NB-08). */}
-                <Card title="Net revenue by month">
+                <Card title="Money earned, by month">
                   <Bars items={d.monthly.map((m) => ({ label: monthName(m.month), value: m.netPaise }))} format={(n) => formatINRCompact(n)} />
                 </Card>
-                <Card title={`Funnel · ${label}`}>
+                <Card title={`From registered to joined · ${label}`}>
                   {/* C2-34: the same people at every step, as on the Command Center. */}
-                  <div className="eyebrow">Job seekers who registered in this period · each step counts the same people, as on the Command Center</div>
+                  <div className="eyebrow">Job seekers who registered in this period · each step counts the same people, as on Home</div>
                   <Kv rows={funnelRows} />
                 </Card>
               </div>
               <Card flush>
                 <div className="scrollx">
                   <table>
-                    <caption className="sr-only">Where people came from</caption>
+                    <caption className="sr-only">Where people came from, as the agent picked it</caption>
                     <thead>
                       <tr>
                         <th scope="col">Where people came from</th>
                         <th scope="col">Registered</th>
-                        <th scope="col">Paid (Rs 99 now + Rs 400 later)</th>
-                        <th scope="col">Placed</th>
-                        <th scope="col">Revenue</th>
+                        <th scope="col">Paid first ₹99</th>
+                        <th scope="col">Joined</th>
+                        <th scope="col">Money</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -306,7 +310,7 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
                   </table>
                 </div>
                 <div className="ceo-note" style={{ padding: '8px 16px' }}>
-                  From “How did they hear about Laboura?” on every registration — put money where placements come from.
+                  This is the answer the agent picked in “How did they hear about Laboura?” on the registration form. It is what they told the agent, not measured.
                 </div>
               </Card>
               <div className="three-col">
@@ -315,16 +319,16 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
                   {d.bestAreas.length === 0 && <p className="ceo-sub">No placement fees in this period.</p>}
                 </Card>
                 <Card title="Trades to recruit">
-                  <Kv rows={d.tradesToRecruit.map((t) => [t.trade, `${t.open} open · ${t.pool} in pool`] as [string, string])} />
-                  {d.tradesToRecruit.length === 0 && <p className="ceo-sub">No open vacancies.</p>}
+                  <Kv rows={d.tradesToRecruit.map((t) => [t.trade, `${t.open} to fill now · ${t.pool} in pool`] as [string, string])} />
+                  {d.tradesToRecruit.length === 0 && <p className="ceo-sub">No vacancies to fill now.</p>}
                 </Card>
-                <Card title={`Cohort: paid in ${monthName(d.cohort.month)} (${d.cohort.size})`}>
+                <Card title={`People who paid in ${monthName(d.cohort.month)}: what happened to them (${d.cohort.size})`}>
                   <Kv
                     rows={[
                       ['Placed within 30 days', `${d.cohort.placedWithinGuaranteePercent}%`],
                       ['Refunded', `${d.cohort.refundedPercent}%`],
                       ['Still looking', `${d.cohort.stillLookingPercent}%`],
-                      ['Deactivated (3 hits)', `${d.cohort.deactivatedPercent}%`],
+                      ['Switched off (3 no-shows)', `${d.cohort.deactivatedPercent}%`],
                     ]}
                   />
                 </Card>

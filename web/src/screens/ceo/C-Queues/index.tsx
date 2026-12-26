@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
@@ -146,7 +147,7 @@ export default function Queues() {
           const takesWork = q !== 'outbound';
           const nobody = takesWork && s !== undefined && s.loggedIn === 0;
           return (
-            <StatTile
+            <StatTile counts={OTHER_COUNTS.quQueue}
               key={q}
               label={QUEUE_LABELS[q]}
               value={s ? `${s.available} available` : '—'}

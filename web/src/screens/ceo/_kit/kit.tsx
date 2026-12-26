@@ -310,7 +310,7 @@ export function Timeline({ events, empty = 'Nothing recorded yet.' }: { events: 
 
 export function Hits({ count, max = 3 }: { count: number; max?: number }) {
   return (
-    <span className="ceo-hits" role="img" aria-label={`${count} of ${max} hits`}>
+    <span className="ceo-hits" role="img" aria-label={`${count} of ${max} no-shows`}>
       {Array.from({ length: max }, (_, i) => (
         <span key={i} className={i < count ? 'ceo-hit on' : 'ceo-hit'} />
       ))}

@@ -5,6 +5,7 @@ import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -115,10 +116,10 @@ export default function VacancyDetail() {
         }
       />
       <StatGrid>
-        <StatTile label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
-        <StatTile label="Shown to owner" value={d.tiles.shown} tone="royal" />
-        <StatTile label="Interviews" value={d.tiles.interviews} tone="navy" />
-        <StatTile label="Open" value={plural(d.tiles.openDays, 'day')} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
+        <StatTile counts={OTHER_COUNTS.vdMatching} label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
+        <StatTile counts={OTHER_COUNTS.vdShown} label="Shown to owner" value={d.tiles.shown} tone="royal" />
+        <StatTile counts={OTHER_COUNTS.vdMeetings} label="Meetings" value={d.tiles.interviews} tone="navy" />
+        <StatTile counts={OTHER_COUNTS.vdOpen} label="Open for" value={plural(d.tiles.openDays, 'day')} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
       </StatGrid>
       <div className="two-col">
         <Card title="Vacancy">

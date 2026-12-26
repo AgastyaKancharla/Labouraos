@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { StatusPill } from '../../../components/Badge';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { CALL_COUNTS } from '../../../i18n/tileWords';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -103,8 +104,8 @@ export default function CeoQuality() {
         </div>
       )}
       <StatGrid>
-        <StatTile label="Agents" value={data ? String(data.summary.agents) : '—'} tone="royal" detail="With recorded calls or on the calling team" loading={query.isPending} />
-        <StatTile label="Scored" value={data ? `${data.summary.done} of ${data.summary.picks}` : '—'} tone="royal" detail="Picked calls with a score" loading={query.isPending} />
+        <StatTile label="Agents" value={data ? String(data.summary.agents) : '—'} tone="royal" counts={CALL_COUNTS.qAgents} loading={query.isPending} />
+        <StatTile label="Scored" value={data ? `${data.summary.done} of ${data.summary.picks}` : '—'} tone="royal" counts={CALL_COUNTS.qScored} loading={query.isPending} />
       </StatGrid>
       {scoring && <CallPanel key={scoring} base="/ceo" flagGoesTo="you" callId={scoring} onClose={() => setScoring(null)} />}
       {data && !data.agents.length && <p className="ceo-sub">No agents to show.</p>}

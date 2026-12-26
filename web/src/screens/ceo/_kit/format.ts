@@ -47,7 +47,7 @@ export function initials(name: string): string {
 
 export const LIVE_STATUS: Record<string, { label: string; tone: 'good' | 'info' | 'warn' | 'danger' | 'muted' | 'crit' | 'start' }> = {
   // 22 Nov: the day opens at sign-in in Start of day (unproductive); Available is shown as Active.
-  start_of_day: { label: 'Start of day', tone: 'start' },
+  start_of_day: { label: 'Getting ready', tone: 'start' },
   available: { label: 'Active', tone: 'good' },
   on_call: { label: 'On call', tone: 'info' },
   after_call_notes: { label: 'After-call work', tone: 'info' },
