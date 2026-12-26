@@ -870,3 +870,153 @@ Real jobs nearby.
   keyboard top 1633, box b1-staff-max-0 at [594, 1026, 944, 1086]
   type b1-staff-max-0 "18000"
   tap Any shift "Any shift Any shift"
+  tap Now "Now Now"
+  tap 1 year "1 year 1 year"
+  -- b1-staff-0
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |4 / 5
+      |Who do you need?
+      |Cook
+      b1-staff-remove-0|Remove
+      |How many people?
+     [|Fewer: Cook
+      |1
+      |Person
+     [|More: Cook
+      |Pay from (₹ a month)
+      |Pay up to (₹ a month)
+     [b1-staff-min-0|15000
+     [b1-staff-max-0|18000
+      |Usual pay for this work: ₹18,000 to ₹30,000 a month.
+      |Shift
+     [|Day
+      |Day
+     [|Night
+      |Night
+     [|Changes
+      |Changes
+     [|Any shift
+      |Any shift
+      |When should they start?
+     [|Now
+      |Now
+     [|In 1 week
+      |In 1 week
+     [|In 1 month
+      |In 1 month
+      |experience needed
+     [|New is fine
+      |New is fine
+     [|1 year
+      |1 year
+     [|2 years
+      |2 years
+     [|3 years
+      |3 years
+     [|5 years or more
+      |5 years or more
+     [b1-next|Continue
+      |Continue
+  tap b1-next "Continue Continue"
+  -- b1-register-body-content
+     [|Back
+      b1-help|Need help?
+      |Laboura
+      |5 / 5
+      |Before we send
+      |कृपया टिक करें · पहले 2 ज़रूरी हैं
+     [|Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+      |Use my business details (name, kind, place, my name and mobile number) to find people who fit.
+     [|Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+      |Show my kind of business and area to job seekers. They see the name and address only after an interview is fix
+     [|Laboura may call or message me to help me finish this sign-up (optional).
+      |Laboura may call or message me to help me finish this sign-up (optional).
+      |इससे आपकी जानकारी Laboura को जाती है। कॉल रिकॉर्डिंग and भर्ती के नियम बिज़नेस एग्रीमेंट में हैं। वह बाद का स्
+     [|Read the privacy notice
+     [b1-send|Send my details
+      |Send my details
+  ticked Use my business details (name, kind, place, my name and mobile number)
+  ticked Show my kind of business and area to job seekers. They see the name an
+  ticked Laboura may call or message me to help me finish this sign-up (optiona
+  tap b1-send "Send my details Send my details"
+  ?? ENGLISH ON THE SCREEN [b1-done-name] "Green Leaf Cafe"
+  -- b1-register-body
+      b1-help|Need help?
+      |Laboura
+      |You are in
+      |You are registered
+      |BUSINESS
+      b1-done-name|Green Leaf Cafe
+      b1-done-code|Business ID BZ-00004
+      |Your details are with Laboura.
+      |One step is left: open your vacancy with your PIN. Then you see the people who suit it. Looking and tapping In
+     [b1-open-vacancy|Open my vacancy now
+      |Open my vacancy now
+     [b1-home|Go to Home
+      |Go to Home
+  tap b1-home "Go to Home Go to Home"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your Cook vacancy is not open yet
+      |Open it with your PIN. Then you see the people who suit it.
+     [b2-draft-go|Open my vacancy
+      |Open my vacancy
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|भर्ती, आपकी वैकेंसी, दिखाए गए people and Interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK business signs up
+
+### business opens job
+  tap s1-lang-Hindi "Hindi हिन्दी Hindi"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|Laboura कैसे काम करता है · 30 सेकंड, हिन्दी में
+      |How Laboura works · 30 sec
+      |हिन्दी में
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: हिन्दी · change
+      |Language: हिन्दी · change
+  tap s1-login "I already have an account · Log in I already have "
