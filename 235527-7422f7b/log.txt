@@ -3916,3 +3916,42 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|भर्ती, आपकी वैकेंसी, दिखाए गए people and Interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [b2-setup|सेट अप and वैकेंसी, आपकी वैकेंसी, आपकी दुकान and एग्रीमेंट
+      |Set up and vacancies
+      |Your vacancies, your shop and the agreement
+     [b2-help|Laboura से बात करें, मदद, फोन and Email
+      |Talk to Laboura
+      |Help, phone and email
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+OK log in b2-home
+
+### every button from b2-home
