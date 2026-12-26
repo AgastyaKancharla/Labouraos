@@ -144,3 +144,8 @@ Real jobs nearby.
   * j2f-edit-body-content / Now "Now Now": NOTHING CHANGED
   * j2f-edit-body-content / In 1 week "In 1 week In 1 week": changed the page
   * j2f-edit-body-content / In 1 month "In 1 month In 1 month": changed the page
+  * j2-home-body-content / j2-jobs-details "Edit my details Edit my details": went to j2f-edit-body-content
+  * j2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * j2-home-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body-content
+  * j3-jobs-live-body-content / j3-soon-offers "Interviews, Your matches and interviews Interviews Your matc": went to j5-requests-body-content
+  * j5-requests-body-content / New · 0 "New · 0 New · 0": NOTHING CHANGED
