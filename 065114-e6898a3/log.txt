@@ -3509,3 +3509,62 @@ Real jobs nearby.
       |Jayanagar
       |Ask to change the time
       |Our team will call you to fix a new time. Your time stays the same until then.
+  tap j6-change-send "Send request Send request"
+  -- j6-interview-body-content
+     [|Back
+      |Laboura
+      |Interview
+      |Cook · Green Leaf Cafe
+     [|Directions
+      |Green Leaf Cafe
+      |12 Test Street, Jayanagar, 560041
+      |Ask for
+      |Meena Rao
+     [j6-directions|Directions
+      |Directions
+     [j6-help|Talk to Laboura
+      |Talk to Laboura
+      |Job
+      |Cook
+      |Salary
+      |₹15,000 – ₹18,000 a month
+      |Area
+      |Jayanagar
+      |You asked to change the time. Our team will call you. Your time stays the same until then.
+      |If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.
+     [j6-problem|I have a problem or feel unsafe
+      |I have a problem or feel unsafe
+OK asking for another time
+
+### the answers differ
+  office later {'phone': '9000000091'} -> {'moved': 1}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+      |Never pay anyone outside the app
+      |Anyone who asks is not from Laboura.
+     [s1-start|Get started
+      |Get started
+     [s1-login|I already have an account · Log in
+      |I already have an account · Log in
+     [s1-privacy|Read our privacy policy before you start.
+      |Read our privacy policy before you start.
+     [s1-help|Need help? Call 08048318000
+      |Need help? Call 08048318000
+     [s1-change-lang|Language: English · change
+      |Language: English · change
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000091"
+  tap s2-next "Continue Continue"
