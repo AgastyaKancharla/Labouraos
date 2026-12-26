@@ -3314,3 +3314,8 @@ OK log in b2-home
   * b2-home-body-content / b2-staff "People you hired through Laboura People you hired through La": went to b6-staff-body-content
   * b6-staff-body-content / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b2-home-body-content / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
+  * b2-protect / b2-staff "People you hired through Laboura": went to b6-staff-body-content
+  * b6-staff-body-content / Account "Account Account": went to b7-account-body-content
+  * b7-account-body-content / Account "Account Account": NOTHING CHANGED
+  * b7-account-body-content / Contact person, Meena Rao, Change "Contact person, Meena Rao, Change Contact person Meena Rao C": went to j2f-edit-body-content
+  * b7-account-body-content / b7-account-details "Edit my details, Your business, address and bills Edit my de": went to j2f-edit-body-content
