@@ -690,3 +690,14 @@ Real jobs nearby.
   * com.laboura.app / x2-request-callback "Request call back Request call back": went to x2-help-live-body-content
   * j2-home-body-content / Alerts "Alerts": went to x1-alerts-live-body-content
   * x1-alerts-live-body-content / Job updates "Job updates": changed the page
+  * x1-alerts-live-body-content / Offers and promotions "Offers and promotions": changed the page
+  * j2-home-body-content / j2-id-card "Ravi Kumar. Not verified yet. Cook · 3 years. Jayanagar · up": went to j2f-edit-body-content
+  * j2f-edit-body-content / Month: March "Month: March March": changed the page
+  * j2f-edit-body-content / January "January January": changed the page
+  * j2f-edit-body-content / Month: January "Month: January January": changed the page
+  * j2f-edit-body-content / February "February February": changed the page
+  * j2f-edit-body-content / Month: February "Month: February February": changed the page
+  * j2f-edit-body-content / March "March March": changed the page
+  * j2f-edit-body-content / Male "Male Male": NOTHING CHANGED
+  * j2f-edit-body-content / Female "Female Female": changed the page
+  * j2f-edit-body-content / Other "Other Other": changed the page
