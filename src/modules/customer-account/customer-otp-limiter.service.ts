@@ -26,6 +26,9 @@ export const CUSTOMER_OTP_LIMITS = {
   wrongCodesPerPhonePerHour: 10,
   wrongCodesPerAddressPerHour: 50,
   wrongCodesPerDevicePerHour: 20,
+  /** New app accounts made with a PIN (no code proves the number, so nobody may take many numbers): the code limits again. */
+  newPinsPerDevicePerHour: 10,
+  newPinsPerAddressPerHour: 60,
   /** From this many codes in an hour (phone or installation), a human check is asked for. */
   humanCheckAfter: 3,
 } as const;
@@ -33,6 +36,9 @@ export const CUSTOMER_OTP_LIMITS = {
 /** All customer OTP codes in 24 hours across the system; above it sending pauses and the CEO is alerted. */
 export const CUSTOMER_OTP_DAILY_LIMIT_ENV = 'CUSTOMER_OTP_DAILY_LIMIT';
 const DEFAULT_DAILY_LIMIT = 3000;
+
+/** CustomerOtpAttempt.kind of a new app account made with a PIN. */
+export const NEW_PIN_KIND = 'pin_new';
 
 export interface OtpCaller {
   phone: string;
@@ -195,6 +201,38 @@ export class CustomerOtpLimiter {
       where: { kind: 'verify_failed', phoneHash, deviceHash: hashOf('device', caller.installationId), createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
     });
     return Math.max(0, CUSTOMER_OTP_LIMITS.wrongCodesPerPhonePerHour - count);
+  }
+
+  /**
+   * PIN sign-in: a number the app has never seen gets a new account with no code sent, so one phone (or one
+   * connection) may start only so many of them an hour. Counts and records the new account in one go; a lock per
+   * installation keeps two taps at the same moment from passing together. Throws 429 OTP_LIMIT.
+   */
+  async claimNewPin(caller: OtpCaller, now: Date): Promise<void> {
+    const ipHash = hashOf('ip', caller.ip);
+    const deviceHash = hashOf('device', caller.installationId);
+    const hourAgo = new Date(now.getTime() - HOUR_MS);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`customer-pin-new:${deviceHash ?? ipHash ?? ''}`}))`);
+      for (const [hash, field, limit] of [
+        [deviceHash, 'deviceHash', CUSTOMER_OTP_LIMITS.newPinsPerDevicePerHour],
+        [ipHash, 'ipHash', CUSTOMER_OTP_LIMITS.newPinsPerAddressPerHour],
+      ] as const) {
+        if (!hash) continue;
+        const rows = await tx.customerOtpAttempt.findMany({
+          where: { kind: NEW_PIN_KIND, [field]: hash, createdAt: { gt: hourAgo } },
+          orderBy: { createdAt: 'asc' },
+          select: { createdAt: true },
+          take: limit,
+        });
+        if (rows.length >= limit) {
+          throw limitError('Too many new sign-ups from this phone or connection. Try again later.', rows[0]!.createdAt, HOUR_MS, now);
+        }
+      }
+      await tx.customerOtpAttempt.create({ data: { kind: NEW_PIN_KIND, phoneHash: customerPhoneHash(caller.phone), ipHash, deviceHash, createdAt: now } });
+      // With codes off nothing else clears these rows (claimSend does it when codes are on).
+      await tx.customerOtpAttempt.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - DAY_MS) } } });
+    });
   }
 
   /** Refuses a verify after too many wrong codes for this phone, address or installation this hour. */

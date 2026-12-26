@@ -190,7 +190,7 @@ export class ReferralService {
     return updated;
   }
 
-  async create(dtoIn: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
+  async create(dtoIn: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only);
     // "This is their WhatsApp number" then fills the WhatsApp number with the same one, on the server.
     let dto: CreateReferralDto = dtoIn;
@@ -307,7 +307,7 @@ export class ReferralService {
         name: dto.name.trim(),
         phone,
         // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
         type,
         city: dto.city ?? cityOfPincode(dto.pincode) ?? 'Bengaluru',
         whatsappPhone,
@@ -336,7 +336,7 @@ export class ReferralService {
       entityType: 'referral',
       entityCode: code,
       after: proofFound ? { code, type, // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()), numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin && !(byProof && numberCheckOff()) },
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()), numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()) },
       changedFields: [
         'name', 'phone', 'phoneVerified', 'type', 'whatsappPhone', 'language',
         'individualRole', 'businessId', 'partnerBusinessType', 'partnerBusinessName',

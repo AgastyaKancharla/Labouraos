@@ -158,10 +158,11 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
       where: {
         entityCode: res.body.code,
         action: 'job_seeker.create',
+        // Another test file may have made, and removed, a person with the same code: that log stays.
+        actorId: callAgentId,
       },
     });
     expect(auditLogs).toHaveLength(1);
-    expect(auditLogs[0].actorId).toBe(callAgentId);
   });
 
   it('does not let one verified OTP request create two job seekers', async () => {

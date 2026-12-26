@@ -122,3 +122,29 @@ describe('FA26: the joining date passed before the fee was paid (10 Dec 2026)', 
     expect(sent[0].body).toEqual({ callRecordId: 'c-9', answer: 'new_date_agreed', newJoiningDate: today });
   });
 });
+
+describe('FA26: both said Interested in the Laboura app', () => {
+  it('says what to do, shows the vacancy, and offers its two answers after the call', async () => {
+    searchParams.current = { id: 't-12' };
+    const mutualTask = {
+      ...task, id: 't-12', code: 'FT-00012', kind: 'mutual_interest', kindLabel: 'Both said Interested: call both and fix the interview',
+      subjectType: 'job_seeker', subjectId: 'js-1', relatedType: 'vacancy', relatedId: 'vac-5', answers: ['interview_booked', 'not_going_ahead'], business: null,
+      jobSeeker: { id: 'js-1', code: 'JS-00001', firstName: 'Ravi', phoneLast4: '2200' }, note: 'VC-00005, Cook',
+    };
+    await renderWithApp(<FollowUpScreen />, {
+      signedInAs: kiran,
+      route: (url, init) => {
+        if (url.endsWith('/field-work/follow-ups/t-12')) return { status: 200, body: mutualTask };
+        if (url.endsWith('/calls') && init.method === 'POST') return { status: 201, body: { callRecordId: 'c-10' } };
+        if (url.endsWith('/calls/c-10')) return { status: 200, body: { id: 'c-10', answered: true, providerStatus: 'answered' } };
+        return undefined;
+      },
+    });
+    expect(await screen.findByTestId('fu-mutual-interest')).toHaveTextContent(/Call both and book the interview/);
+    expect(screen.getByTestId('fu-mutual-interest-note')).toHaveTextContent('VC-00005, Cook');
+    await fireEvent.press(screen.getByTestId('fu-call'));
+    await waitFor(() => screen.getByTestId('fu-answer-interview_booked'));
+    expect(screen.getByTestId('fu-answer-interview_booked')).toHaveTextContent('Interview booked');
+    expect(screen.getByTestId('fu-answer-not_going_ahead')).toHaveTextContent('Not going ahead');
+  });
+});
