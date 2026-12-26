@@ -2042,3 +2042,46 @@ Real jobs nearby.
       |Interviews
      [|Me
       |Me
+  tap j2-match-go "See the next step See the next step"
+  -- match-55d71d2d-21f2-46a8-bc98-7086636d7f8d
+      |Laboura
+      |Interviews
+      |Businesses that want to meet you
+     [|New · 1
+      |New · 1
+     [|Accepted · 0
+      |Accepted · 0
+     [|Past · 0
+      |Past · 0
+      |Finish in 23 hours
+      |Almost there
+      |Cook
+      |Jayanagar · ₹15,000 to ₹18,000 a month
+      |Your time ends in 23 hours. After that the business can choose someone else.
+      match-55d71d2d-21f2-46a8-bc98-7086636d7f8d-chosen|You picked Sun 27 Dec, 12:30 PM.
+     [|Home
+      |Home
+     [|Jobs
+      |Jobs
+     [|Interviews
+      |Interviews
+     [|Me
+      |Me
+  tap ^match-.*-pay$ "Confirm your interview Confirm your interview"
+  -- p1-pay-live-body-content
+     [|Back
+      |Laboura
+      |Confirm your interview
+      |Pay once · ₹499, GST included
+      |Ravi · For JS-00011
+      |Interview fee
+      |Not paid yet
+      |Paid once · GST included
+      |₹499
+      |What the fee pays for
+      |1
+      |Your interview is fixed
+      |You see the business, the time, the address and the way there.
+      |2
+      |Up to 3 interviews
+      |You pay once. The next ones are in the same fee.
