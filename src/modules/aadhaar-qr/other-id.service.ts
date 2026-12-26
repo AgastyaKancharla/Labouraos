@@ -32,6 +32,7 @@ export const CAPTURE_NONCE_MESSAGE = 'The camera was open too long, or this phot
 export const ID_REPLACED_REASON = 'Replaced by a newer photo of the card';
 export const PHOTO_NOT_SAVED_REASON = 'The photo of the card could not be saved';
 export const PHOTO_GONE_MESSAGE = 'The photo of the card is no longer kept (it expired or was deleted), so it cannot be approved. The check is closed and the person is asked for a new photo.';
+export const NO_AADHAAR_PHOTO_MESSAGE = 'The photo in this Aadhaar QR could not be read, so there is nothing to compare. Nothing is closed: correct his name if it was typed wrongly and ask him to scan again, or ask him for another ID.';
 export const OPEN_PHOTO_FIRST_MESSAGE = 'Open the photos first: compare the card with the live selfie before approving it.';
 export const ALREADY_DECIDED_MESSAGE = 'Someone has just decided this ID. Reload the page.';
 /** Aadhaar partly verified (design of 4 Dec 2026, §5). */
@@ -415,6 +416,8 @@ export class OtherIdService {
         // A genuine Aadhaar was already checked against the ban list when it was scanned.
         if (!aadhaarReview) await this.assertNoBanMatchOnApproval(subject, pending);
         const detail = await this.prisma.idCheckDetail.findUnique({ where: { verificationId: pending.id }, select: { photoPath: true } });
+        // 26 Dec 2026: a QR whose photo could not be read never had a card photo. Approving closed the check as "photo expired".
+        if (!detail?.photoPath && aadhaarReview) throw new ConflictException(NO_AADHAAR_PHOTO_MESSAGE);
         if (!detail?.photoPath) {
           // Nothing left to compare: the check closes (the person is asked for a new photo) instead of
           // staying pending, unapprovable, until the 30 days run out.

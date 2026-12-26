@@ -161,7 +161,7 @@ model JobSeeker {
   assignedStaff              Staff?                  @relation("JobSeekerAssignedTo", fields: [assignedStaffId], references: [id], onDelete: SetNull)
   assignedAt                 DateTime?
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real shop, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                 @default(false)
   paymentReceivedAt          DateTime? // when the ₹499 activation fee was received
   /// Master Guide rev 211 (25 Nov): when his 30 days start — the later of the ₹499 confirmation
   /// and the ID check passing (Aadhaar QR verified, or another ID approved by a Team Lead, Manager
@@ -626,7 +626,7 @@ model Business {
   mapsPlaceKey               String?
   /// Laboura app shop check: null (not done), passed, call (staff call the owner) or failed (staff said no on the call).
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real person, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                     @default(false)
   appCheckStatus             String?
   /// Why it did not pass by itself: too_far, no_location, no_place or same_shop.
   appCheckReason             String?
@@ -1062,7 +1062,7 @@ model Placement {
   firstHirePlan                String?
   firstHireCreditPaise         Int                    @default(0)
   /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
-  appPositionId String?
+  appPositionId                String?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -3860,9 +3860,34 @@ model CustomerAccount {
   vacancyDrafts          CustomerVacancyDraft[]
   workerLeftReports      CustomerWorkerLeftReport[]
   referralLeads          CustomerReferralLead[]
+  installs               AppInstall[]
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// One copy of the Laboura app on one phone, from the first time it is opened (owner, 26 Dec 2026: "how many downloads,
+/// where people got stuck"). It fills the part before an account exists; from the account on, the person's own records say
+/// how far they are. The id is the random one the app makes once per install.
+model AppInstall {
+  id             String           @id @default(uuid())
+  installationId String           @unique
+  /// How far this phone came: opened, number (a mobile number typed), code_sent, code_ok, signed_in. Never goes back.
+  step           String           @default("opened")
+  stepAt         DateTime         @default(now())
+  firstOpenAt    DateTime         @default(now())
+  lastOpenAt     DateTime         @default(now())
+  /// The number typed, encrypted, only until the account exists (then the account holds it) or 90 days pass.
+  phoneEncrypted String?
+  numberAt       DateTime?
+  accountId      String?
+  account        CustomerAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([firstOpenAt])
+  @@index([step, stepAt])
+  @@index([accountId])
 }
 
 /// A way to sign in to an account: phone (subject = +91 mobile) or google

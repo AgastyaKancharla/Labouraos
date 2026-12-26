@@ -7,6 +7,7 @@ import { CustomerLinkingService } from './customer-linking.service';
 import { CustomerOtpLimiter } from './customer-otp-limiter.service';
 import { CustomerSignInService } from './customer-sign-in.service';
 import { CustomerPinService } from './customer-pin.service';
+import { AppInstallService } from './app-install.service';
 import { CustomerPinStaffController } from './customer-pin-staff.controller';
 import { AppleIdTokenVerifier, GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { HUMAN_CHECK_PROVIDER, humanCheckProviderFactory } from './human-check.provider';
@@ -19,7 +20,7 @@ import { HUMAN_CHECK_PROVIDER, humanCheckProviderFactory } from './human-check.p
   imports: [PrismaModule],
   controllers: [CustomerAuthController, CustomerAccountController, CustomerPinStaffController],
   providers: [
-    CustomerAccountService, CustomerSignInService, CustomerPinService, CustomerLinkingService, CustomerOtpLimiter, GoogleIdTokenVerifier, AppleIdTokenVerifier,
+    CustomerAccountService, CustomerSignInService, CustomerPinService, CustomerLinkingService, AppInstallService, CustomerOtpLimiter, GoogleIdTokenVerifier, AppleIdTokenVerifier,
     { provide: HUMAN_CHECK_PROVIDER, useFactory: humanCheckProviderFactory },
   ],
   exports: [CustomerAccountService, CustomerSignInService, CustomerPinService, CustomerLinkingService],

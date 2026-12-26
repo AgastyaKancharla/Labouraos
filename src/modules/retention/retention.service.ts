@@ -115,6 +115,9 @@ export const RETENTION_JOB_NAME = 'retention-cleanup';
  */
 export const RETENTION_DRY_RUN_JOB_NAME = 'retention-cleanup-dry-run';
 
+/** A mobile number typed in the Laboura app with no account made afterwards (AppInstall). */
+const TYPED_NUMBER_RETENTION_DAYS = 90;
+
 @Injectable()
 export class RetentionService {
   private readonly logger = new Logger(RetentionService.name);
@@ -486,6 +489,11 @@ export class RetentionService {
       summary.otpSessionsDeleted = sessions;
       return;
     }
+    // A number typed in the app that never became an account is kept for 90 days, then only the count stays.
+    await this.prisma.appInstall.updateMany({
+      where: { phoneEncrypted: { not: null }, numberAt: { lt: new Date(now.getTime() - TYPED_NUMBER_RETENTION_DAYS * 24 * 60 * 60 * 1000) } },
+      data: { phoneEncrypted: null },
+    });
     const [links, sessions] = await this.prisma.$transaction([
       this.prisma.publicLink.deleteMany({ where: { expiresAt: { lt: cutoff } } }),
       this.prisma.otpSession.deleteMany({ where: { expiresAt: { lt: cutoff } } }),

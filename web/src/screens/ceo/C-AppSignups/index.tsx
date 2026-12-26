@@ -1,203 +1,208 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { StatusPill } from '../../../components/Badge';
 import { Card } from '../../../components/Card';
+import { DayBars } from '../../../components/charts/DayBars';
 import { DataTable, type Column } from '../../../components/DataTable';
-import { StatGrid, StatTile } from '../../../components/StatTile';
-import { TopBar } from '../../../components/TopBar';
 import { ErrorState } from '../../../components/ErrorState';
+import { StatGrid, StatTile } from '../../../components/StatTile';
+import { Tabs } from '../../../components/Tabs';
+import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateIST } from '../../../lib/format/date';
+import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
-import {
-  type AreaTask,
-  FunnelTable,
-  KIND_LABEL,
-  NextCell,
-  OUTCOME_LABEL,
-  PersonCell,
-  SIGNUP_KINDS,
-  SOURCE_LABEL,
-  STAGES,
-  type SignupCounts,
-  type SignupRow,
-  StageCell,
-  minutesText,
-} from '../../shared/appSignups';
+import { KIND_LABEL } from '../../shared/appSignups';
+import { PLACES, WAITS_FOR_US, workText, type AppNumbers, type AppPerson, type AppPlace, type NotInApp, type OutsidePerson } from './numbers';
+import { TeamFollowUp } from './TeamFollowUp';
+import './numbers.css';
 
-interface CeoSignups extends SignupCounts {
-  byArea: Array<{ area: string; started: number; finished: number }>;
-  areaTasks: AreaTask[];
-  seekerVisitRequests: Array<SignupRow & { askedAt: string }>;
-  rows: SignupRow[];
-  settings: {
-    firstReminderMinutes: number;
-    secondReminderMinutes: number;
-    businessCallMinutes: number;
-    paymentStopWorkingMinutes: number;
-    maxCallTries: number;
-    callTryDays: number;
-    reengageDays: number;
-    areaClusterMin: number;
-    workdayStart: string;
-    workdayEnd: string;
-    notYetInSettings: string[];
-  };
+type View = 'numbers' | 'outside' | 'team';
+const RANGES = [1, 7, 30, 90] as const;
+const RECORD_SCREEN = { job_seeker: 'C-JobSeeker', business: 'C-Business', referral: 'C-Partner' } as const;
+
+const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+
+function Phone({ phone }: { phone: string | null }) {
+  return phone ? <a href={`tel:+91${phone.replace(/\D/g, '')}`}>{phone}</a> : <>—</>;
 }
 
-const RANGES = [7, 30, 90] as const;
-
 /**
- * C-AppSignups — every app sign-up (customer app proposal 4.4): funnels by
- * stage and kind, by area and by source, the list (filter by kind, stage and
- * outcome), job seekers who asked for a visit, areas with several stuck
- * sign-ups, and the timing rules in force.
+ * C-AppSignups — "Laboura app" (owner, 26 Dec 2026): everything about the app on one page. Phones that opened it day by
+ * day, how many joined, where people stopped with their names and numbers, what they do in the app, and who the team
+ * registered but is not in the app yet. The team's follow-up of sign-ups (the older page) is the last tab.
  */
-export default function CeoAppSignups() {
+export default function LabouraApp() {
   const to = useScreenPath();
-  const [days, setDays] = useState<(typeof RANGES)[number]>(30);
-  const [kind, setKind] = useState('');
-  const [stage, setStage] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const params = new URLSearchParams({ days: String(days), ...(kind ? { kind } : {}), ...(stage ? { stage } : {}), ...(outcome ? { outcome } : {}) });
-  const q = useQuery({
-    queryKey: ['signup-tracker', 'ceo', days, kind, stage, outcome],
-    queryFn: () => api.get<CeoSignups>(`/signup-tracker/ceo?${params.toString()}`),
+  const [view, setView] = useState<View>('numbers');
+  const [days, setDays] = useState<(typeof RANGES)[number]>(7);
+  const numbers = useQuery({
+    queryKey: ['app-numbers', days],
+    queryFn: () => api.get<AppNumbers>(`/signup-tracker/app-numbers?days=${days}`),
+    refetchInterval: 60_000,
   });
-  const d = q.data;
-
-  const columns: Column<SignupRow>[] = [
-    { key: 'person', header: 'Person', cell: (r) => <PersonCell row={r} />, filter: 'text', filterValue: (r) => `${r.name} ${r.code ?? ''}`, csv: (r) => r.code ?? r.name },
-    { key: 'kind', header: 'Kind', cell: (r) => KIND_LABEL[r.kind] ?? r.kind, csv: (r) => r.kind },
-    { key: 'stage', header: 'Stage', cell: (r) => <StageCell row={r} />, sortValue: (r) => r.stage, csv: (r) => r.stage },
-    { key: 'source', header: 'Came from', cell: (r) => SOURCE_LABEL[r.source ?? 'unknown'] ?? r.source, hideOnPhone: true, csv: (r) => r.source },
-    { key: 'agent', header: 'Agent', cell: (r) => r.assignedTo?.name ?? '—', csv: (r) => r.assignedTo?.code ?? '' },
-    { key: 'started', header: 'Started', cell: (r) => formatDateIST(r.startedAt), sortValue: (r) => r.startedAt, csv: (r) => r.startedAt },
-    { key: 'next', header: 'Next', cell: (r) => (r.outcome === 'open' ? <NextCell row={r} /> : OUTCOME_LABEL[r.outcome] ?? r.outcome), hideOnPhone: true },
-  ];
-  const areaColumns: Column<{ area: string; started: number; finished: number }>[] = [
-    { key: 'area', header: 'Area', cell: (a) => a.area },
-    { key: 'started', header: 'Started', cell: (a) => a.started, align: 'right', sortValue: (a) => a.started },
-    { key: 'finished', header: 'Finished', cell: (a) => a.finished, align: 'right', sortValue: (a) => a.finished },
-  ];
-  const clusterColumns: Column<AreaTask>[] = [
-    { key: 'area', header: 'Area', cell: (a) => a.area },
-    { key: 'count', header: 'Stuck job seekers', cell: (a) => a.count, align: 'right' },
-  ];
-  const s = d?.settings;
-
+  const outside = numbers.data?.totals.notInApp;
   return (
     <div className="lb-page">
-      <TopBar
-        back={{ to: to('Main'), label: 'Command Center' }}
-        title="App sign-ups"
-        subtitle="Everyone who started signing up in the Laboura app: where they stopped, who is helping, and how many finish."
-        actions={
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Period">
-            {RANGES.map((r) => (
-              <button key={r} type="button" className={`tag ${days === r ? 'tb' : 'tn'}`} aria-pressed={days === r} onClick={() => setDays(r)}>
-                Last {r} days
-              </button>
-            ))}
-          </div>
-        }
-      />
+      <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Laboura app" subtitle="Who opened the app, who joined, where they stopped, and what they do in it." />
+      <Tabs<View>
+        label="Laboura app"
+        value={view}
+        onChange={setView}
+        items={[
+          { key: 'numbers', label: 'Numbers and people' },
+          { key: 'outside', label: 'Not in the app yet', count: outside ? outside.jobSeekers + outside.businesses : undefined },
+          { key: 'team', label: 'Team follow-up' },
+        ]}
+      >
+        {view === 'numbers' ? <Numbers q={numbers} days={days} setDays={setDays} onOutside={() => setView('outside')} /> : view === 'outside' ? <Outside /> : <TeamFollowUp />}
+      </Tabs>
+    </div>
+  );
+}
+
+interface NumbersProps {
+  q: { data?: AppNumbers; isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  days: number;
+  setDays: (days: (typeof RANGES)[number]) => void;
+  onOutside: () => void;
+}
+
+function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
+  const to = useScreenPath();
+  const [place, setPlace] = useState<AppPlace | null>(null);
+  const d = q.data;
+  const loading = q.isPending;
+  const sum = (field: 'opened' | 'joined') => d?.byDay.reduce((n, day) => n + day[field], 0) ?? 0;
+  const period = days === 1 ? 'today' : `in ${days} days`;
+  const people = place ? d?.people.filter((p) => p.place === place) : d?.people;
+  const most = Math.max(1, ...Object.values(d?.funnel ?? { none: 0 }));
+  const t = d?.totals;
+
+  const columns: Column<AppPerson>[] = [
+    {
+      key: 'person', header: 'Person', filter: 'text', filterValue: (r) => `${r.name ?? ''} ${r.code ?? ''} ${r.phone ?? ''}`, csv: (r) => r.name ?? '',
+      cell: (r) => (
+        <span>
+          {r.kind && r.code ? <Link to={to(RECORD_SCREEN[r.kind], { id: r.code })}><strong>{r.name ?? r.code}</strong></Link> : <strong>{r.name ?? 'No name yet'}</strong>}
+          <span className="sub" style={{ display: 'block' }}>{[r.code, workText(r.work), r.area].filter(Boolean).join(' · ') || 'Only the number so far'}</span>
+        </span>
+      ),
+    },
+    { key: 'code', header: 'Code', csvOnly: true, csv: (r) => r.code ?? '' },
+    { key: 'phone', header: 'Mobile', cell: (r) => <Phone phone={r.phone} />, csv: (r) => r.phone ?? '' },
+    { key: 'kind', header: 'Who', cell: (r) => (r.kind ? KIND_LABEL[r.kind] : 'Not said yet'), filter: 'select', filterValue: (r) => (r.kind ? KIND_LABEL[r.kind] ?? r.kind : 'Not said yet'), csv: (r) => (r.kind ? KIND_LABEL[r.kind] : '') },
+    {
+      key: 'place', header: 'Where they are', sortValue: (r) => PLACES.findIndex((p) => p.key === r.place), csv: (r) => placeLabel(r.place),
+      cell: (r) => <StatusPill tone={r.place === 'done' ? 'good' : WAITS_FOR_US.has(r.place) ? 'crit' : 'warn'}>{placeLabel(r.place)}</StatusPill>,
+    },
+    { key: 'joined', header: 'Started', cell: (r) => formatDateIST(r.joinedAt), sortValue: (r) => r.joinedAt, csv: (r) => formatDateIST(r.joinedAt), hideOnPhone: true },
+    { key: 'seen', header: 'Last in the app', cell: (r) => formatDateTimeIST(r.lastSeenAt), sortValue: (r) => r.lastSeenAt, csv: (r) => formatDateTimeIST(r.lastSeenAt) },
+    { key: 'alerts', header: 'Notifications', cell: (r) => (r.alertsOn ? 'On' : 'Off'), csv: (r) => (r.alertsOn ? 'On' : 'Off'), hideOnPhone: true },
+    { key: 'from', header: 'Came through', cell: (r) => (r.fromTeam ? 'Our team, then the app' : 'The app'), csv: (r) => (r.fromTeam ? 'Our team' : 'The app'), hideOnPhone: true },
+  ];
+
+  return (
+    <>
+      <div className="app-range" role="group" aria-label="Period">
+        {RANGES.map((r) => (
+          <button key={r} type="button" className={`tag ${days === r ? 'tb' : 'tn'}`} aria-pressed={days === r} onClick={() => setDays(r)}>
+            {r === 1 ? 'Today' : `Last ${r} days`}
+          </button>
+        ))}
+      </div>
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       <StatGrid>
-        <StatTile label="Started in the app" value={d?.started ?? '—'} tone="royal" loading={q.isPending} />
-        <StatTile label="Finished" value={d?.finished ?? '—'} tone="good" loading={q.isPending} />
-        <StatTile
-          label="Finished without help"
-          value={d ? (d.finishedWithoutHelpPercent === null ? '—' : `${d.finishedWithoutHelpPercent}%`) : '—'}
-          tone="cyan"
-          loading={q.isPending}
-        />
-        <StatTile label="Typical time to finish" value={d ? minutesText(d.medianMinutesToFinish) : '—'} tone="navy" loading={q.isPending} />
+        <StatTile label={`Opened the app first time, ${period}`} value={sum('opened')} detail={t ? `${t.phones} phones in all` : undefined} tone="royal" loading={loading} />
+        <StatTile label={`Joined, ${period}`} value={sum('joined')} detail={t ? `${t.accounts} accounts in all` : undefined} tone="good" loading={loading} />
+        <StatTile label="Used the app today" value={t?.usedToday ?? '—'} detail={t ? `${t.usedWeek} this week` : undefined} tone="cyan" loading={loading} />
+        <StatTile label="Phones that get notifications" value={t?.alertsOn ?? '—'} tone="violet" loading={loading} />
+        <StatTile label="We have them, not in the app yet" value={t ? t.notInApp.jobSeekers + t.notInApp.businesses : '—'} detail={t ? `${t.notInApp.jobSeekers} job seekers, ${t.notInApp.businesses} businesses` : undefined} tone="orange" loading={loading} onClick={onOutside} />
       </StatGrid>
-      <div className="two-col">
-        <Card title="Open sign-ups by stage">
-          <FunnelTable funnel={d?.openByStage} caption="Open sign-ups by stage" />
-        </Card>
-        <Card title="How far everyone got">
-          <FunnelTable funnel={d?.reachedStage} caption="Reached each stage" note="Everyone who reached that stage or went further." />
-        </Card>
-      </div>
-      <div className="two-col">
-        <Card title="By area" flush>
-          <DataTable columns={areaColumns} rows={d?.byArea} rowKey={(a) => a.area} caption="Sign-ups by area" loading={q.isPending} emptyTitle="No sign-ups yet." />
-        </Card>
-        <Card title="Areas with several stuck job seekers" flush>
-          <DataTable columns={clusterColumns} rows={d?.areaTasks} rowKey={(a) => a.area} caption="Areas with stuck sign-ups" loading={q.isPending} emptyTitle="None right now." />
-        </Card>
-      </div>
-      <Card
-        title="All sign-ups"
-        flush
-        aside={
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">Every kind</option>
-              {SIGNUP_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-              <option value="">Every stage</option>
-              {STAGES.map((st) => (
-                <option key={st} value={st}>
-                  {st === 'done' ? 'Done' : `Stage ${st}`}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-              <option value="">Every outcome</option>
-              {Object.entries(OUTCOME_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-        }
-      >
+
+      <Card title="Day by day">
+        <DayBars
+          label="Phones that opened the app first time, and people who joined, each day"
+          days={d?.byDay.map((x) => x.day) ?? []}
+          series={[
+            { name: 'Opened first time', values: d?.byDay.map((x) => x.opened) ?? [], tone: 'light' },
+            { name: 'Joined', values: d?.byDay.map((x) => x.joined) ?? [], tone: 'royal' },
+          ]}
+          empty="Nobody opened the app in this period."
+        />
+        <p className="sub">A download counts here once the app is opened. Downloads that were never opened show only in the Play Store and App Store.</p>
+      </Card>
+
+      <Card title="Where people stopped" aside={place ? <button type="button" className="tag tn" onClick={() => setPlace(null)}>Show everyone</button> : null}>
+        <ul className="app-places">
+          {PLACES.map((p) => {
+            const n = d?.funnel[p.key] ?? 0;
+            const list = p.key !== 'opened';
+            const body = (
+              <>
+                <span className="app-places__name">{p.label}<span className="sub">{p.next}</span></span>
+                <span className="app-places__bar" aria-hidden="true"><span className={p.key === 'done' ? 'is-done' : WAITS_FOR_US.has(p.key) ? 'is-ours' : ''} style={{ width: `${(n / most) * 100}%` }} /></span>
+                <b>{loading ? '…' : n}</b>
+              </>
+            );
+            return (
+              <li key={p.key}>
+                {list ? <button type="button" aria-pressed={place === p.key} onClick={() => setPlace(place === p.key ? null : p.key)}>{body}</button> : <div>{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      <Card title={place ? placeLabel(place) : 'Everyone who came to the app'} flush>
         <DataTable
+          key={place ?? 'all'}
           columns={columns}
-          rows={d?.rows}
-          rowKey={(r) => r.id}
-          caption="All app sign-ups"
-          loading={q.isPending}
-          error={q.error}
-          onRetry={() => void q.refetch()}
-          emptyTitle="No app sign-ups match."
-          download="app-signups"
+          rows={people}
+          rowKey={(r) => r.key}
+          caption="People in the app"
+          loading={loading}
+          emptyTitle="Nobody here in this period."
+          initialSort={{ key: 'seen', direction: 'desc' }}
+          download={`laboura-app-${place ?? 'people'}`}
         />
       </Card>
-      <Card title="Timing rules in force">
-        {s ? (
-          <div className="kv" style={{ padding: '0 18px 12px' }}>
-            <span>Reminders</span>
-            <span>{s.firstReminderMinutes} minutes and {minutesText(s.secondReminderMinutes)} after they stop</span>
-            <span>Job seeker or partner call</span>
-            <span>Next working morning; {minutesText(s.paymentStopWorkingMinutes)} of working time if stopped at payment</span>
-            <span>Business call</span>
-            <span>{minutesText(s.businessCallMinutes)} after they stop, plus a visit request</span>
-            <span>Tries</span>
-            <span>{s.maxCallTries} calls over {s.callTryDays} working days, then the re-engagement list every {s.reengageDays} days</span>
-            <span>Calls due</span>
-            <span>
-              On working days, while agents are on shift ({s.workdayStart}–{s.workdayEnd}); never on Sundays or holidays. An agent may still call at any time.
-            </span>
-            <span>Area task</span>
-            <span>{s.areaClusterMin} or more stuck job seekers in one area</span>
-          </div>
-        ) : null}
-        {s && s.notYetInSettings.length > 0 ? (
-          <p className="sub" style={{ padding: '0 18px 12px' }}>
-            These are the confirmed defaults. They become editable in Settings once the Settings fields are added.
-          </p>
-        ) : null}
+
+      <Card title={`What people did in the app, ${period}`}>
+        <StatGrid>
+          <StatTile label="Job seekers tapped Interested" value={d?.activity.seekersInterested ?? '—'} tone="royal" loading={loading} />
+          <StatTile label="Businesses tapped Interested" value={d?.activity.businessesInterested ?? '—'} tone="royal" loading={loading} />
+          <StatTile label="Both said yes" value={d?.activity.bothInterested ?? '—'} tone="cyan" loading={loading} />
+          <StatTile label="Interviews booked" value={d?.activity.interviewsBooked ?? '—'} tone="navy" loading={loading} />
+          <StatTile label="Selected" value={d?.activity.selected ?? '—'} tone="good" loading={loading} />
+          <StatTile label="Paid by businesses" value={d ? rupees(d.activity.businessPaidPaise) : '—'} detail={d ? `${d.activity.businessPayments} payments` : undefined} tone="gold" loading={loading} />
+        </StatGrid>
       </Card>
-    </div>
+    </>
+  );
+}
+
+function placeLabel(place: AppPlace): string {
+  return PLACES.find((p) => p.key === place)?.label ?? place;
+}
+
+/** People and businesses the team registered who never signed in to the app: the first ones to invite. */
+function Outside() {
+  const to = useScreenPath();
+  const q = useQuery({ queryKey: ['app-numbers', 'outside'], queryFn: () => api.get<NotInApp>('/signup-tracker/not-in-app') });
+  const columns: Column<OutsidePerson>[] = [
+    { key: 'name', header: 'Name', cell: (r) => <Link to={to(RECORD_SCREEN[r.kind], { id: r.code })}><strong>{r.name}</strong><span className="sub" style={{ display: 'block' }}>{r.code}</span></Link>, filter: 'text', filterValue: (r) => `${r.name} ${r.code} ${r.phone}`, csv: (r) => r.name },
+    { key: 'code', header: 'Code', csvOnly: true, csv: (r) => r.code },
+    { key: 'phone', header: 'Mobile', cell: (r) => <Phone phone={r.phone} />, csv: (r) => r.phone },
+    { key: 'kind', header: 'Who', cell: (r) => KIND_LABEL[r.kind], filter: 'select', filterValue: (r) => KIND_LABEL[r.kind] ?? r.kind, csv: (r) => KIND_LABEL[r.kind] },
+    { key: 'work', header: 'Work', cell: (r) => workText(r.work) ?? '—', csv: (r) => workText(r.work) ?? '', hideOnPhone: true },
+    { key: 'area', header: 'Area', cell: (r) => r.area ?? '—', csv: (r) => r.area ?? '', hideOnPhone: true },
+    { key: 'since', header: 'With us since', cell: (r) => formatDateIST(r.since), sortValue: (r) => r.since, csv: (r) => formatDateIST(r.since) },
+  ];
+  return (
+    <Card title="We have them, but they are not in the app yet" flush>
+      <p className="sub" style={{ padding: '10px 18px 0' }}>When one of them signs in with the same mobile number, the app opens the profile our team already made.</p>
+      <DataTable columns={columns} rows={q.data?.rows} rowKey={(r) => r.key} caption="Not in the app yet" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} emptyTitle="Everyone is in the app." download="not-in-the-app-yet" />
+    </Card>
   );
 }

@@ -14,6 +14,7 @@ import { CustomerSignInService } from './customer-sign-in.service';
 import { PricingService } from '../pricing/pricing.service';
 import { publicCompanyDetails } from '../legal/legal-document.service';
 import { CustomerPinService } from './customer-pin.service';
+import { AppInstallService, type AppInstallStep } from './app-install.service';
 import { customerSignInMode, signupCodeOn } from '../../common/customer-auth/customer-signin-mode';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
@@ -34,11 +35,22 @@ export class CustomerAuthController {
     @Optional() private readonly pricing?: PricingService,
     // Global in the app; absent in a test that builds only the sign-in module: the feature then reads as off.
     @Optional() private readonly switches?: RuntimeSwitchService,
+    // Counts openings and how far a phone comes (CEO page "Laboura app"); absent in a test that builds the controller alone.
+    @Optional() private readonly installs?: AppInstallService,
   ) {}
+
+  /** The answer first, then the count: it never delays a sign-in and never fails one. */
+  private async counted<T>(req: Request | undefined, step: AppInstallStep, answer: Promise<T>, extra?: (done: T) => { phone?: unknown; accountId?: string }): Promise<T> {
+    const done = await answer;
+    if (req) void this.installs?.record(requestContext(req), step, extra?.(done));
+    return done;
+  }
 
   @Get('config')
   @Public('Customer app start-up settings (Google client ids, languages, public company details); no personal data')
-  async config() {
+  async config(@Req() req?: Request) {
+    // The app reads this each time it opens, before anything else.
+    if (req) void this.installs?.record(requestContext(req), 'opened');
     const ids = googleClientIds();
     const on = Boolean(ids.android || ids.ios || ids.web);
     const apple = appleClientIds();
@@ -91,42 +103,42 @@ export class CustomerAuthController {
   @HttpCode(200)
   @Public('Customer sign-in: checks the OTP and opens a customer session (customer realm, never staff)')
   verifyOtp(@Body() body: Body_, @Req() req: Request) {
-    return this.signIn.verifySignInOtp(body ?? {}, requestContext(req));
+    return this.counted(req, 'signed_in', this.signIn.verifySignInOtp(body ?? {}, requestContext(req)), (done) => ({ accountId: done.account.id }));
   }
 
   @Post('auth/pin/start')
   @HttpCode(200)
   @Public('Customer PIN sign-in: says whether this number creates or enters a PIN; same limits as codes (CustomerOtpLimiter)')
   pinStart(@Body() body: Body_, @Req() req: Request) {
-    return this.pin.start(body ?? {}, requestContext(req));
+    return this.counted(req, 'number', this.pin.start(body ?? {}, requestContext(req)), () => ({ phone: body?.phone }));
   }
 
   @Post('auth/pin/set')
   @HttpCode(200)
   @Public('Customer PIN sign-in: a new number (or an open staff reset window) sets its 4-digit PIN and opens a session')
   pinSet(@Body() body: Body_, @Req() req: Request) {
-    return this.pin.setPin(body ?? {}, requestContext(req));
+    return this.counted(req, 'signed_in', this.pin.setPin(body ?? {}, requestContext(req)), (done) => ({ accountId: done.account.id }));
   }
 
   @Post('auth/pin/code/send')
   @HttpCode(200)
   @Public('Customer PIN sign-in: sends the code that proves the number before a PIN is set; same limits as codes (CustomerOtpLimiter)')
   pinCodeSend(@Body() body: Body_, @Req() req: Request) {
-    return this.pin.sendCode(body ?? {}, requestContext(req));
+    return this.counted(req, 'code_sent', this.pin.sendCode(body ?? {}, requestContext(req)), () => ({ phone: body?.phone }));
   }
 
   @Post('auth/pin/code/check')
   @HttpCode(200)
   @Public('Customer PIN sign-in: checks that code; it opens no session, it only lets this phone set the PIN')
   pinCodeCheck(@Body() body: Body_, @Req() req: Request) {
-    return this.pin.checkCode(body ?? {}, requestContext(req));
+    return this.counted(req, 'code_ok', this.pin.checkCode(body ?? {}, requestContext(req)), () => ({ phone: body?.phone }));
   }
 
   @Post('auth/pin/verify')
   @HttpCode(200)
   @Public('Customer PIN sign-in: number + PIN opens a session; wrong PINs lock the account (15 min, 1 h, 24 h)')
   pinVerify(@Body() body: Body_, @Req() req: Request) {
-    return this.pin.signInWithPin(body ?? {}, requestContext(req));
+    return this.counted(req, 'signed_in', this.pin.signInWithPin(body ?? {}, requestContext(req)), (done) => ({ accountId: done.account.id }));
   }
 
   @Post('auth/google')
