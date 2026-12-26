@@ -48,6 +48,7 @@ describe('C-JobSeeker profile layout (CEO, Manager, Team Lead)', () => {
     expect(within(section).getByText(/Aadhaar QR · last 4: 6612 · 18\+/)).toBeInTheDocument();
     expect(within(section).getByText('Verified by OTP')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reverse a hit' })).toBeInTheDocument();
+    expect(await screen.findByTestId('manual-hit-button')).toBeInTheDocument(); // 26 Dec 2026: the manual Add hit button
   });
 
   it('a Manager sees the same layout with no rupee figure, no refund and no payment row', async () => {

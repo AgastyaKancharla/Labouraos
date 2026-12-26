@@ -29,6 +29,7 @@ import { MyWorkTodayButton } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
+import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { ProfileLinkButtons } from '../_lib/ProfileLinkButtons';
 
 /**
@@ -186,6 +187,8 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
             onCall={(extraNumberId) => call({ subjectType: profile.type, subjectId: profile.id, purpose: 'general', extraNumberId })}
           />
         )}
+        {/* Owner, 26 Dec 2026: the manual "Add hit" button and the hit list (job seekers only). */}
+        {profile.type === 'job_seeker' && <ManualHitButton jobSeekerId={profile.id} code={profile.code} />}
         {/* Owner, 18 Dec 2026: what the CEO's profile shows about registration, now as compact checks (the steps are in the tracker above). */}
         {profile.type !== 'referral' && <AgentChecksSection refId={profile.id} title={profile.type === 'business' ? t('profile.sec.checks') : t('profile.sec.consentId')} />}
         <History rows={profile.history} />

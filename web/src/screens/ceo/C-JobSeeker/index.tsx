@@ -23,6 +23,7 @@ import { ProfileHero } from '../_kit/photos';
 import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
+import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { SEEKER_STATUS, seekerStatusOf } from '../_kit/labels';
@@ -356,6 +357,7 @@ export default function JobSeekerDetail() {
         </ProfileSection>
           {/* Owner, 21 Dec 2026: his extra numbers (family, friend), each with a Call; the server decides who may edit. */}
           <ExtraNumbersSection subjectType="job_seeker" subjectId={d.id} canEdit={role !== 'finance'} />
+          <ManualHitButton jobSeekerId={d.id} code={d.code} />
           <ProfileSection title="Payment and ID">
             <SeekerChecks
               d={d}
