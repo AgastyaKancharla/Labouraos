@@ -2,6 +2,6 @@ skipped
 Test Suites: 120 passed, 120 total
 Tests:       1458 passed, 1458 total
 Snapshots:   0 total
-Time:        28.314 s
+Time:        26.479 s, estimated 28 s
 Ran all test suites.
-exit 0 for ce3403b
+exit 0 for f76c552
