@@ -173,7 +173,7 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     expect(detailRows(full, '2026-12-26').map((row) => row.value)).toEqual(['Meena Kumari', '12 May 1998', 'Female', 'Cook · 5 years, Kitchen helper · new', 'BTM Layout · 560076 · up to 5 km', 'Day · Full time', 'Now', 'Kannada, Hindi']);
     expect(payWanted(saved)).toBeNull();
     await fireEvent.press(screen.getByTestId('j8-detail-gender'));
-    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?first=gender');
   });
 
   it('writes the saved work in plain words', () => {
