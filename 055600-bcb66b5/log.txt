@@ -1,0 +1,9 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+All migrations have been successfully applied.
+Seeded staff log in with their staff code.
+Database seeded successfully.
+OFFICE READY
+{"key":"app_jobs_and_people","value":"on"}{"error":"First turn on \"WhatsApp code when signing up in the Laboura app\". Without it anyone can sign up with somebody else's number.","stack":"ConflictException: First turn on \"WhatsApp code when signing up in the Laboura app\". Without it anyone can sign up with somebody else's number.\n    at RuntimeSwitchService.requireProvenNumbers (/home/runner/work/Labouraos/Labouraos/server/dist/common/runtime-switch/runtime-switch.service.js:155:19)\n    at async RuntimeSwitchService.set (/home/runner/work/Labouraos/Labouraos/server/dist/common/runtime-switch/runtime-switch.service.js:114:9)\n    at async switch (/home/runner/work/Labouraos/Labouraos/steps/office.js:71:28)\n    at async Server.<anonymous> (/home/runner/work/Labouraos/Labouraos/steps/office.js:121:25)"}{"key":"app_upi_payment","value":"on"}{"key":"app_signup_code","value":"on"}
+{"googleClientIds":{"android":null,"ios":null,"web":null},"googleSignIn":false,"appleClientIds":{"ios":null,"web":null},"appleSignIn":false,"signInMode":"pin","pinLength":4,"pinNeedsCode":true,"otpTestMode":true,"smsCodes":true,"humanCheckProvider":"mock","languages":["en"],"otpResendSeconds":30,"otpMaxResends":3,"sessionDays":90,"referralLeads":true,"workerLeftReports":false,"jobsAndPeople":true,"appPayments":true,"appInterviews":false,"support":{"phone":"08048318000","email":"hello@laboura.com"},"company":{"legalName":"Laboura Private Limited","cin":null,"registeredOffice":null,"gstin":null,"grievanceOfficer":{"name":null,"phone":null,"email":null}}}
