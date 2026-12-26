@@ -3341,3 +3341,4 @@ OK log in b2-home
   * b7-account-body-content / other-profile-add "Add another profile, With the same number: find a job, find ": went to live-s2-login-body-content
   * b2-protect / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b2-protect / Account "Account Account": went to b7-account-body-content
+  * b2-protect / b2-help "Talk to Laboura, 08048318000 · ID BZ-00004 Talk to Laboura 0": went to x2-help-live-body-content
