@@ -1427,3 +1427,42 @@ Real jobs nearby.
       |With replacement: 15% of one month's salary + 18% GST
       |Paid in full before the first interview. If the first person does not fit, you meet the next one for the same 
       |Free replacement (with 15%)
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree that my calls with Laboura are recorded
+      |I agree that my calls with Laboura are recorded
+      |Write your name and tick the three boxes first.
+     [agree-sign|Sign the agreement (off)
+      |Sign the agreement
+  -- agree
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Business agreement
+     [agree-legal-toggle|Read the full terms
+      |Read the full terms
+      |Version 1.4
+      |Your full name
+     [agree-name|Meena Rao
+     [agree-tick-terms|I agree to these terms
+      |✓
+      |I agree to these terms
+     [agree-tick-authority|I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+      |✓
+      |I have authority to agree on the business’s behalf (as owner, manager, HR or an authorised person)
+     [agree-tick-recording|I agree that my calls with Laboura are recorded
+      |✓
+      |I agree that my calls with Laboura are recorded
+     [agree-sign|Sign the agreement
+      |Sign the agreement
+  tap agree-sign "Sign the agreement Sign the agreement"
