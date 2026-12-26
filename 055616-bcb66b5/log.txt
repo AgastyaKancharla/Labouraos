@@ -2182,3 +2182,36 @@ Real jobs nearby.
   keyboard top 770, box reg-paid-utr at [105, 544, 615, 590]
   type reg-paid-utr "431212008878"
   tap reg-paid-utr-send "Send reference number Send reference number"
+  -- reg-confirming
+     [|Back
+      j9-help|Need help?
+      |Laboura
+      |Being checked
+      |Confirm your interview
+      |Our team is checking your payment
+      |If you have paid, do not pay again. Our team checks Laboura's bank by hand, so this can take time. It shows he
+      |Thank you. We'll match it when the money reaches our bank.
+      |A screenshot is never proof of payment — only the money arriving in our bank counts.
+     [reg-paid-back|Haven't paid yet? Back to payment
+      |Haven't paid yet? Back to payment
+     [reg-confirming-home|Back to home
+      |Back to home
+  office money {'phone': '9000000011'} -> {'done': [{'id': 'd4e34388-e651-4aa9-aa44-972f5f8da45a', 'amount': 49900}]}
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  -- s1-body-content
+      |Laboura
+      |Laboura
+      |Verified workers.
+Real jobs nearby.
+      |For businesses that need staff, and for people who want work.
+     [s1-video|How Laboura works · 30 sec, In English
+      |How Laboura works · 30 sec
+      |In English
+      |Free to join and look around
+      |You pay only when an interview is ready for you.
+      |Checked before an interview
+      |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000011"
+  tap s2-next "Continue Continue"
