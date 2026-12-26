@@ -40,9 +40,9 @@ def other_id():
     js(); tap('j2-match-go'); tap(RX('^match-.*-id$')); n = find('reg-resume-continue', must=False, wait=3); n and press(n)
     if find('reg-selfie-camera-take', must=False, wait=2) or find('reg-selfie-camera-allow', must=False, wait=1): photo('reg-selfie-camera'); time.sleep(3)
     page('id-panel'); tap('id-other'); page('id-other-list')
-    kinds = [n.id for n in dump() if n.id.startswith('id-type-')]; print('  kinds', kinds)
+    kinds = ['PAN card', 'Driving licence', 'Voter ID']
     for k in kinds: tap(k); time.sleep(.4)
-    v = next(k for k in kinds if 'voter' in k); tap(v); type_('id-number', 'ABC1234567'); page('id-number'); tap('id-next'); page('id-card'); photo('id-card-camera'); time.sleep(3); page('id-with-team')
+    v = 'Voter ID'; tap(v); type_('id-number', 'ABC1234567'); page('id-number'); tap('id-next'); page('id-card'); photo('id-card-camera'); time.sleep(3); page('id-with-team')
     js(); page('j2-id-with-team'); goto('Interviews'); page('j5-id-with-team'); office('idok', phone=j.J); js(); page('j2-id-ok')
 def after_fixed():
     js(); goto('Interviews'); outside(RX('^match-.*-map$'), 'seeker-directions'); js(); goto('Interviews'); outside(RX('^match-.*-call$'), 'seeker-call'); biz(); goto('Hiring'); outside(RX('^match-.*-call$'), 'business-call')
