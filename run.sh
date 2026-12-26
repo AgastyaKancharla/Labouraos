@@ -1,4 +1,4 @@
-cd "$ROOT"; . "$ROOT/steps/refs.env"; A="APP_$PHONE"; APP_REF=${!A:-$APP_REF}
+cd "$ROOT"; . "$ROOT/steps/refs.env"; A="APP_$PHONE"; APP_REF=${!A:-$APP_REF}; S="SERVER_$PHONE"; SERVER_REF=${!S:-$SERVER_REF}
 if [ "$(git -C server rev-parse HEAD)" != "$SERVER_REF" ]; then
   (cd server && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$SERVER_REF" && git reset -q --hard FETCH_HEAD && npm ci --no-audit --no-fund && npx prisma generate && npm run build:api) > server-build.log 2>&1; echo "server now $(git -C server rev-parse --short HEAD): $?"
 fi

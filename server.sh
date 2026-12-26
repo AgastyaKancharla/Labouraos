@@ -18,6 +18,6 @@ fi
 nohup node "$ROOT/steps/office.js" > "$ROOT/server.log" 2>&1 &
 for i in $(seq 1 60); do grep -q "OFFICE READY\|OFFICE FAILED" "$ROOT/server.log" && break; sleep 1; done
 grep "OFFICE" "$ROOT/server.log" || tail -30 "$ROOT/server.log"
-for s in app_jobs_and_people app_interviews app_upi_payment app_signup_code; do curl -s "localhost:4000/switch?key=$s&value=on"; done; echo
+W="SWITCHES_$PHONE"; for s in ${!W-app_jobs_and_people app_interviews app_upi_payment app_signup_code}; do curl -s "localhost:4000/switch?key=$s&value=on"; done; echo
 curl -s localhost:3000/customer-api/v1/config; echo
 cd "$ROOT"

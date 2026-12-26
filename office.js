@@ -17,8 +17,10 @@ const { RuntimeSwitchService } = require(D + 'common/runtime-switch/runtime-swit
 const { MapsLinkService } = require(D + 'modules/maps-link/maps-link.service');
 const { PaymentService } = require(D + 'modules/payment/payment.service');
 const { OTP_PROVIDER } = require(D + 'common/otp/otp.interface');
-const { AppMeetingService } = require(D + 'modules/app-meeting/app-meeting.service');
-const { AppShopCheckService } = require(D + 'modules/app-meeting/app-shop-check.service');
+// The server as it is live today does not have these parts yet: then they are simply not there.
+const may = (p) => { try { return require(p); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; return {}; } };
+const { AppMeetingService } = may(D + 'modules/app-meeting/app-meeting.service');
+const { AppShopCheckService } = may(D + 'modules/app-meeting/app-shop-check.service');
 const HOUR = 3600000;
 const codes = {};
 let mode = 'normal';
@@ -82,7 +84,7 @@ const ten = (p) => String(p || '').replace(/\D/g, '').slice(-10);
         await app.get(PaymentService).confirmPaymentWithBankCredit(p.id, credit.id, ceo.id);
         done.push({ id: p.id, purpose: p.purpose, amount: p.amount });
       }
-      await app.get(AppMeetingService).sweep();
+      if (AppMeetingService) await app.get(AppMeetingService).sweep();
       return { done };
     },
     idok: async (q) => {
@@ -92,7 +94,7 @@ const ten = (p) => String(p || '').replace(/\D/g, '').slice(-10);
       if (row) await prisma.identityVerification.update({ where: { id: row.id }, data }); else await prisma.identityVerification.create({ data: { ...data, jobSeekerId: w.seekerId, method: 'aadhaar_qr', vendor: 'test' } });
       const s = await prisma.jobSeeker.findUnique({ where: { id: w.seekerId } });
       if (s.status === 'paid_waiting_id') await prisma.jobSeeker.update({ where: { id: s.id }, data: { status: 'active', guaranteeStartsAt: new Date() } });
-      await app.get(AppMeetingService).sweep();
+      if (AppMeetingService) await app.get(AppMeetingService).sweep();
       return { had: row?.status ?? null };
     },
     /** The interview hour has come and gone. */
@@ -105,10 +107,10 @@ const ten = (p) => String(p || '').replace(/\D/g, '').slice(-10);
     late: async (q) => {
       const w = await who(q.phone);
       const r = await prisma.appMeeting.updateMany({ where: { OR: [w.businessId ? { businessId: w.businessId } : null, w.seekerId ? { jobSeekerId: w.seekerId } : null].filter(Boolean), status: { in: ['waiting_seeker', 'accepted'] } }, data: { seekerAskedAt: new Date(Date.now() - 25 * HOUR), seekerPayBy: new Date(Date.now() - HOUR) } });
-      await app.get(AppMeetingService).sweep();
+      if (AppMeetingService) await app.get(AppMeetingService).sweep();
       return { late: r.count };
     },
-    sweep: async () => { await app.get(AppMeetingService).sweep(); await app.get(AppShopCheckService).tellResults(); return {}; },
+    sweep: async () => { if (AppMeetingService) await app.get(AppMeetingService).sweep(); await app.get(AppShopCheckService).tellResults(); return {}; },
     meetings: async () => ({ meetings: await prisma.appMeeting.findMany(), positions: await prisma.appPosition.findMany(), interests: await prisma.matchInterest.findMany() }),
     sql: async (q) => prisma.$queryRawUnsafe(q.q),
   };
