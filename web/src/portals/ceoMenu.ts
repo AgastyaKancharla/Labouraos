@@ -41,6 +41,7 @@ export const CEO_HUBS: readonly Hub[] = [
     item: 'C-AppSignups',
     tabs: [
       { screen: 'C-AppSignups', label: 'App numbers' },
+      { screen: 'App-Chats', label: 'App chats' },
       { screen: 'App-SignInHelp', label: 'App sign-in help' },
     ],
   },
@@ -148,7 +149,7 @@ export const ceoSidebarNew: SidebarConfig = {
       items: [
         { screen: 'Main', label: 'nav.ceoHome', icon: 'commandCenter' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
-        { screen: 'C-AppSignups', label: 'nav.ceoApp', icon: 'pipeline' },
+        { screen: 'C-AppSignups', label: 'nav.ceoApp', icon: 'pipeline', badge: { tone: 'tomato', source: 'app-chats-waiting' } },
       ],
     },
     {

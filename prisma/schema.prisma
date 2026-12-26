@@ -1346,6 +1346,8 @@ model Staff {
   spokenLanguages               String[]                @default([])
   createdAt                     DateTime                @default(now())
   updatedAt                     DateTime                @updatedAt
+  appChats                      AppChat[]               @relation("AppChatStaff")
+  appChatMessages               AppChatMessage[]        @relation("AppChatMessageStaff")
 
   @@index([city])
   @@index([role])
@@ -3890,6 +3892,7 @@ model CustomerAccount {
   workerLeftReports      CustomerWorkerLeftReport[]
   referralLeads          CustomerReferralLead[]
   installs               AppInstall[]
+  chats                  AppChat[]
 
   @@index([status])
   @@index([createdAt])
@@ -3898,6 +3901,61 @@ model CustomerAccount {
 /// One copy of the Laboura app on one phone, from the first time it is opened (owner, 26 Dec 2026: "how many downloads,
 /// where people got stuck"). It fills the part before an account exists; from the account on, the person's own records say
 /// how far they are. The id is the random one the app makes once per install.
+/// The Contact page of the Laboura app (owner, 27 Dec 2026): one conversation with the assistant, then with the team.
+model AppChat {
+  id                String           @id @default(uuid())
+  accountId         String
+  account           CustomerAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// The profile it is about (CustomerProfile.id) and its kind: job_seeker, business, referral; null before registering.
+  profileId         String?
+  kind              String?
+  /// assistant (the computer answers), waiting (for a person), with_staff, closed. One open chat per account.
+  status            String           @default("assistant")
+  assignedStaffId   String?
+  assignedStaff     Staff?           @relation("AppChatStaff", fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  /// The person said yes to the assistant (their question goes to the AI company named on the page). Null = never asked it.
+  assistantAgreedAt DateTime?
+  /// What it is about, from a closed list (app-chat.constants.ts): for the numbers page.
+  topic             String?
+  /// asked, unsure, money, angry, assistant_off: why a person was needed.
+  handoverReason    String?
+  /// The assistant's short note for the team.
+  summary           String?
+  /// Since when the customer waits for a person's answer; null when nobody waits.
+  waitingSince      DateTime?
+  firstStaffReplyAt DateTime?
+  closedAt          DateTime?
+  /// customer, staff or quiet (nothing said for a day).
+  closedBy          String?
+  customerReadAt    DateTime?
+  lastMessageAt     DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  messages          AppChatMessage[]
+
+  @@index([status, waitingSince])
+  @@index([accountId, createdAt])
+  @@index([assignedStaffId, status])
+  @@index([createdAt])
+}
+
+model AppChatMessage {
+  id         String    @id @default(uuid())
+  chatId     String
+  chat       AppChat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  /// customer, assistant, staff or note (a line from the app itself).
+  sender     String
+  staffId    String?
+  staff      Staff?    @relation("AppChatMessageStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  text       String
+  /// The customer reported this answer of the assistant as wrong or bad (Google Play's AI rule).
+  reportedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([chatId, createdAt])
+  @@index([reportedAt])
+}
+
 model AppInstall {
   id             String           @id @default(uuid())
   installationId String           @unique

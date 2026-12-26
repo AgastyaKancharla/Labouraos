@@ -222,6 +222,7 @@ export class CustomerDeletionDeskService {
       await tx.customerSession.updateMany({ where: { accountId, revokedAt: null }, data: { revokedAt: now, endedReason: 'deleted' } });
       await tx.customerDevice.updateMany({ where: { accountId }, data: { pushToken: null, pushTokenUpdatedAt: now, revokedAt: now } });
       await tx.customerProfile.updateMany({ where: { accountId, status: 'active' }, data: { status: 'revoked', revokedAt: now } });
+      await tx.appChat.deleteMany({ where: { accountId } });
       await tx.customerWorkerLeftReport.updateMany({ where: { accountId }, data: { accountId: null } });
       await tx.customerReferralLead.updateMany({ where: { accountId }, data: { accountId: null } });
       await tx.customerAccount.update({

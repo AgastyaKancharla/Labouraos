@@ -105,3 +105,10 @@ export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: s
     email: email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
   };
 }
+
+/** The map pictures of the app: https only, with {z}, {x} and {y}; anything else falls back to OpenStreetMap. */
+export function mapTiles(env: NodeJS.ProcessEnv = process.env): { tiles: string; credit: string } {
+  const own = env.MAP_TILES_URL?.trim() ?? '';
+  const ok = /^https:\/\/\S+$/.test(own) && ['{z}', '{x}', '{y}'].every((part) => own.includes(part));
+  return ok ? { tiles: own, credit: env.MAP_TILES_CREDIT?.trim() || '© OpenStreetMap contributors' } : { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap contributors' };
+}

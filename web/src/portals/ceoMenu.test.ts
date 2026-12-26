@@ -61,7 +61,7 @@ describe('CEO menu now', () => {
   });
 
   it('everything about the app is one item, with App sign-in help beside it (owner, 26 Dec 2026)', () => {
-    expect(CEO_HUBS.find((h) => h.item === 'C-AppSignups')!.tabs.map((t) => t.label)).toEqual(['App numbers', 'App sign-in help']);
+    expect(CEO_HUBS.find((h) => h.item === 'C-AppSignups')!.tabs.map((t) => t.label)).toEqual(['App numbers', 'App chats', 'App sign-in help']);
   });
 
   it('each menu item is the first tab of its own hub, and every hub is one menu item', () => {

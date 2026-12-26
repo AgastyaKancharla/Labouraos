@@ -173,6 +173,9 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   payout_paid: {
     en: { title: 'Payout paid', body: 'Your referral payout has been paid. The UPI reference is in Laboura.' },
   },
+  chat_reply: {
+    en: { title: 'Laboura answered you', body: 'Open Contact in the app to read it.' },
+  },
   promotion: {
     en: { title: 'News from Laboura', body: 'Open Laboura to see what is new.' },
   },

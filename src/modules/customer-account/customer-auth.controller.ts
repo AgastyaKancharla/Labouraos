@@ -18,7 +18,7 @@ import { AppInstallService, type AppInstallStep } from './app-install.service';
 import { customerSignInMode, signupCodeOn } from '../../common/customer-auth/customer-signin-mode';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
-import { referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
+import { mapTiles, referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
 
 type Body_ = Record<string, unknown>;
 
@@ -82,6 +82,10 @@ export class CustomerAuthController {
       appPayments: await appPaymentsOn(this.switches),
       /** Paid interviews: free matching, then the business pays, then the job seeker (docs/customer-app-api.md §26). */
       appInterviews: await appInterviewsOn(this.switches),
+      /** The Contact page has a chat (docs/customer-app-api.md, "Contact"); an older server has none and the app shows Help only. */
+      chat: true,
+      /** Where the app's map pictures come from ({z}/{x}/{y}); MAP_TILES_URL changes it without a new app. */
+      map: mapTiles(),
       /** "Contact Laboura" (owner, 7 Dec 2026): SUPPORT_PHONE / SUPPORT_EMAIL, null when unset or not valid. */
       support: supportContact(),
       /**

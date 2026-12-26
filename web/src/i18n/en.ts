@@ -36,6 +36,7 @@ import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
+import { appChatsEn } from './appChats';
 import { callRequestsEn } from './callRequests';
 import { personPageEn } from './personPage';
 import { ceoRegroupEn } from './ceoRegroup';
@@ -879,6 +880,7 @@ export const en = {
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
+  ...appChatsEn,
   ...callRequestsEn,
   ...personPageEn,
   ...ceoRegroupEn,

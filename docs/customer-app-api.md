@@ -2109,3 +2109,27 @@ blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not 
 | `POST …/shop-check/places` | `{ text, sessionToken }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`); `enabled: false` without a Google key |
 | `POST …/shop-check` | multipart: `photo`, `captureSource=live_camera`, `latitude`, `longitude`, `accuracyMeters` or `locationStatus`, and `placeId` + `sessionToken` + `placeName`, or `mapsLink` (the short link Share gives) |
 | `POST …/shop-check/call` | no Google Maps place, a home, or "call me": staff call |
+
+## 28. Contact (27 Dec 2026)
+
+`GET /config` gives `chat: true` and `map: { tiles, credit }` (picture address with `{z}/{x}/{y}`; the credit must be shown on the map).
+Every route is about the signed-in account's own chat; there is no chat id. All but `unread` and `read` answer with the same page:
+
+`{ "assistant": { "on", "agreed", "company": "Anthropic" }, "team": { "open", "nextOpensAt" }, "unread", "chat": null | { "id", "status", "messages": [{ "id", "sender", "text", "at", "reported", "name" }] } }`
+
+- `status`: `assistant`, `waiting` (for a person), `with_staff`, `closed` (shown so it can be read again; the next message opens a new chat).
+- `sender`: `customer`, `assistant`, `staff` (`name` = first name).
+
+| Route | Body | What |
+|---|---|---|
+| `GET /me/chat` | | the page |
+| `GET /me/chat/unread` | | `{ unread }`: the team's answers not read yet |
+| `POST /me/chat/messages` | `{ text (1-1000), profileId?, language?, assistantAgreed?, toTeam? }` | the assistant answers in the same call (up to 20 s). It is asked only when `assistantAgreed` was sent once; otherwise, or with `toTeam: true`, the chat waits for the team. 60 an hour: `429 LIMIT_REACHED` |
+| `POST /me/chat/person` | | "Talk to our team" |
+| `POST /me/chat/read` | | the team's answers were seen |
+| `POST /me/chat/close` | | "This is solved" |
+| `POST /me/chat/messages/:id/report` | | reports one answer of the assistant |
+
+The person must be told, before the first question to the assistant, that a computer answers and that the question goes to
+Anthropic (`assistant.company`), and say yes. Notification `chat_reply` (`/contact`) goes out with each answer of the team.
+Staff side: `GET /app-chats?view=waiting|assistant|closed`, `GET /app-chats/waiting`, `GET /app-chats/numbers?days=` (CEO), `GET /app-chats/:id`, `POST /app-chats/:id/take|reply|close`.

@@ -461,6 +461,8 @@ export class CustomerSignInService {
       const dropRow = await tx.customerAccount.findUniqueOrThrow({ where: { id: drop }, select: { email: true, displayName: true } });
       await tx.customerSession.updateMany({ where: { accountId: drop, revokedAt: null }, data: { revokedAt: now, endedReason: 'replaced' } });
       await tx.customerDevice.updateMany({ where: { accountId: drop }, data: { pushToken: null, revokedAt: now } });
+      // Its chats come along closed: an account has one open chat.
+      await tx.appChat.updateMany({ where: { accountId: drop }, data: { accountId: keep, status: 'closed', waitingSince: null } });
       await tx.customerAccount.update({
         where: { id: drop },
         data: { status: 'deleted', deletedAt: now, phone: null, email: null, displayName: null },

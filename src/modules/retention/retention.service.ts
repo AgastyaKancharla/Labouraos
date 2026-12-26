@@ -4,6 +4,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { APP_CHAT_KEEP_MONTHS } from '../app-chat/app-chat.constants';
 import { draftExpiryCutoff } from '../registration-draft/registration-draft.rules';
 import { callbackLeadExpiredOr } from '../callback-lead/callback-lead.rules';
 import { WhatsAppRetentionResult, cleanupWhatsAppData, openDisputeSubjects } from '../whatsapp-inbox/whatsapp-retention';
@@ -99,6 +100,8 @@ export interface RetentionSummary {
   registrationDraftsDeleted?: number;
   /** "Call back later" leads past their keeping time (owner, 19 Dec 2026): closed > 7 days, open > 30 days after the call-back time. */
   callbackLeadsDeleted?: number;
+  /** Chats of the app's Contact page, 12 months after the last message (27 Dec 2026). */
+  appChatsDeleted?: number;
   /** WhatsApp message text past its time, anonymised conversations and partner leads (21 Nov). */
   whatsapp?: WhatsAppRetentionResult;
 }
@@ -208,6 +211,12 @@ export class RetentionService {
       await this.cleanupRegistrationDrafts(now, dryRun, summary);
       // 10b. "Call back later" leads (owner, 19 Dec 2026)
       await this.cleanupCallbackLeads(now, dryRun, summary);
+      // 10c. Chats of the Laboura app's Contact page: 12 months after the last message (as WhatsApp text)
+      const chatCutoff = new Date(now);
+      chatCutoff.setUTCMonth(chatCutoff.getUTCMonth() - APP_CHAT_KEEP_MONTHS);
+      summary.appChatsDeleted = dryRun
+        ? await this.prisma.appChat.count({ where: { lastMessageAt: { lt: chatCutoff } } })
+        : (await this.prisma.appChat.deleteMany({ where: { lastMessageAt: { lt: chatCutoff } } })).count;
       // 9. WhatsApp message text (call-recording rule) and the numbers and names of anonymised or stale leads
       // (18 Dec 2026: with the files agents sent, kept in the agreements store under whatsapp-media/.)
       summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma), (path) => this.agreementStorage.delete(path));

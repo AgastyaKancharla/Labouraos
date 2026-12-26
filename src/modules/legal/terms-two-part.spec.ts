@@ -20,11 +20,12 @@ const js = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalD
 const biz = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalDocument('business_agreement', 'en', numbers, company, variant);
 
 /** sha256 of the texts exactly as they read BEFORE the terms_two_part change (captured from integration/all-2026-12-23, same POLICY).
- * Taken again on 26 Dec 2026 after the corrections of job seeker terms 1.5 and the server place (Mumbai) in all three. */
+ * Taken again on 26 Dec 2026 after the corrections of job seeker terms 1.5 and the server place (Mumbai) in all three, and on
+ * 27 Dec 2026 when the privacy part named the app assistant and the map pictures. */
 const BASELINE_HASHES = {
-  job_seeker_terms: '60715e1a60b8ecec577ca4be6f8d01503bb378f8ca5561129ca2f8468b17fe21',
-  business_agreement: 'a81200e7446335d1c69ddb64bdfe0ec78261522912371bff378596456b0471bc',
-  referral_terms: '0b8c00b94c716f805a5324b999aed228ccd7c8118fffd2fa830b98a794e1fd29',
+  job_seeker_terms: '5aadd818a2bf7715568034ccfd2233f1c3104928837213b0a8548c63f8b4ddc4',
+  business_agreement: '4c26073fcf36f31d19627e423074c5e517dbcc82232a6ba3570612219435e6d5',
+  referral_terms: '49efd720836abac0eb3b0f92749fe249a86654e7815257a7df3f91e0e75bd313',
 };
 
 describe('terms_two_part is off: the texts are byte for byte what they were', () => {
