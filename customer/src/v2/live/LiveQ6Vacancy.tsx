@@ -423,7 +423,7 @@ export default function LiveQ6Vacancy() {
         <Card variant="focus" tone="due" gap={6} testID="q6-draft">
           <Txt v="title">{t2('Your {work} vacancy is not open yet', { work: t2(v.trade) })}</Txt>
           <Txt v="small" muted>
-            Open it with your PIN. Then you see the people who suit it.
+            {meetings ? 'Open it with your PIN. Then you see the people who suit it.' : 'Open it with your PIN. Then Laboura looks for people who suit it.'}
           </Txt>
           <Btn label="Open my vacancy" size="lg" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="q6-draft-go" />
         </Card>
