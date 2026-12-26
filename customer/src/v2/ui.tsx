@@ -743,6 +743,7 @@ export function Chip({ label, on, onPress, block, center, style, children }: Chi
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={children ? t2(label) : undefined}
       accessibilityState={{ selected: !!on }}
       style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null, block ? { alignSelf: 'stretch', minHeight: 50, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
     >
