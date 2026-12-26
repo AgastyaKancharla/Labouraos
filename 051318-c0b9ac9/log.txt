@@ -30,3 +30,12 @@ Mem:           15982        6514        2183          77        7705        9467
 phone up again: device
 app from run 51900993929
 -rw-r--r-- 1 runner runner 47886924 Dec 26 05:15 app-285f87fc13fe12f869fcbb5bf5ea1c6c425be63d.apk
+Performing Streamed Install
+Success
+  tap s1-lang-English "English English English"
+  tap s1-continue "Continue Continue"
+  tap s1-start "Get started Get started"
+  tap s2-role-job "I want a job. Cook, helper, waiter, driver, cleane"
+WARM
+
+### job seeker signs up
