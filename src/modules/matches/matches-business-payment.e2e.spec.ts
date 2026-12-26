@@ -106,6 +106,7 @@ describe('Matches: business payment on top of each job', () => {
     await staff('mgr', 'manager');
     await staff('tl', 'team_lead', people.mgr.id);
     await staff('agentA', 'call_agent', people.tl.id);
+    await staff('field', 'field_agent', people.tl.id);
     await staff('finance', 'finance');
     await staff('hr', 'hr');
     await staff('ceo', 'ceo');
@@ -156,7 +157,7 @@ describe('Matches: business payment on top of each job', () => {
     await app.close();
   });
 
-  type Pay = { paid: boolean; paidCount: number; firstHirePaid: boolean; paysAtSelection: boolean; paidAmountPaise?: number; vacancyCount: number; paidVacancies: number; notPaidVacancies: number; vacancies: Array<{ id: string; code: string; needs: number; paid: boolean; amountPaise?: number }> };
+  type Pay = { paid: boolean; paidCount: number; firstHirePaid: boolean; paysAtSelection: boolean; paidAmountPaise?: number; vacancyCount: number; paidVacancies: number; notPaidVacancies: number; vacancies: Array<{ id: string; code: string; needs: number; paid: boolean; openings: number; chosen: number; paidPeople: number; words: string; amountPaise?: number }> };
   const today = async (who: string) => (await api().get('/matches/today').query({ trade, perJob: '20' }).set('Authorization', bearer(who))).body;
   const byVacancy = async (who: string) => (await api().get('/matches/vacancies').query({ trade }).set('Authorization', bearer(who)).expect(200)).body;
   const payOf = (rows: Array<{ id: string; businessPayment?: Pay | null }>, id: string) => rows.find((r) => r.id === id)?.businessPayment as Pay;
@@ -197,9 +198,10 @@ describe('Matches: business payment on top of each job', () => {
     expect(c.vacancies[0]).toMatchObject({ id: ids.C1, paid: true, amountPaise: 49900 });
     expect(c.vacancies[1]).toMatchObject({ id: ids.C2, paid: false });
     expect(c.vacancies[1]).not.toHaveProperty('amountPaise');
-    // The same for a call agent (own vacancy amount, no total).
+    // The same for a call agent: paid, in words, and no amount at all (owner, 26 Dec 2026: only the CEO sees rupees).
     const agent = payOf((await today('agentA')).rows, ids.C1);
-    expect(agent.vacancies[0]).toMatchObject({ id: ids.C1, paid: true, amountPaise: 49900 });
+    expect(agent.vacancies[0]).toMatchObject({ id: ids.C1, paid: true });
+    expect(agent.vacancies[0]).not.toHaveProperty('amountPaise');
     expect(agent).not.toHaveProperty('paidAmountPaise');
   });
 
@@ -231,22 +233,34 @@ describe('Matches: business payment on top of each job', () => {
     expect(byId[ids.E3]).toMatchObject({ paid: false, needs: 1 });
   });
 
-  it('a call agent and a Team Lead see paid or not and each vacancy amount, but never the business total', async () => {
-    for (const who of ['agentA', 'tl']) {
-      const body = await today(who);
-      const a = payOf(body.rows, ids.A1);
-      expect(a).toMatchObject({ paid: true, paidCount: 1, paidVacancies: 1, notPaidVacancies: 1 });
-      expect(a).not.toHaveProperty('paidAmountPaise');
-      expect(a.vacancies[0]).toMatchObject({ id: ids.A1, paid: true, amountPaise: 49900 });
-      for (const row of body.rows) expect(row.businessPayment ?? {}).not.toHaveProperty('paidAmountPaise');
+  /** The payment block of one job, as one string: nothing in it may be a rupee figure for anyone but the CEO. */
+  const RUPEES = /paise|amount|₹|\bRs\b/i;
+
+  it('a call agent, a field agent, a Team Lead and a Manager get no rupee amount in the payment block; only the CEO does', async () => {
+    for (const who of ['agentA', 'field', 'tl', 'mgr']) {
+      for (const body of [await today(who), await byVacancy(who)]) {
+        const a = payOf(body.rows, ids.A1);
+        expect(a).toMatchObject({ paid: true, paidCount: 1, paidVacancies: 1, notPaidVacancies: 1 });
+        expect(JSON.stringify(a)).not.toMatch(RUPEES);
+        // Not one block on the page carries an amount either.
+        for (const row of body.rows) expect(JSON.stringify(row.businessPayment ?? {})).not.toMatch(RUPEES);
+      }
     }
+    const ceo = payOf((await today('ceo')).rows, ids.A1);
+    expect(ceo.paidAmountPaise).toBe(49900);
+    expect(ceo.vacancies[0].amountPaise).toBe(49900);
   });
 
-  it('a Manager sees words and counts only: no rupee figure anywhere in the payment block', async () => {
-    const body = await today('mgr');
-    const a = payOf(body.rows, ids.A1);
-    expect(a).toMatchObject({ paid: true, paidCount: 1, paidVacancies: 1 });
-    expect(JSON.stringify(a)).not.toMatch(/paise|amount/i);
+  it('the payment says in words how many people are paid for, the same for every role', async () => {
+    for (const who of ['ceo', 'agentA', 'tl', 'mgr']) {
+      const a = payOf((await today(who)).rows, ids.A1);
+      // A1 asks for 2 people and one is chosen and paid for (his fee is credited by the Rs 499).
+      expect(a.vacancies[0]).toMatchObject({ id: ids.A1, openings: 2, chosen: 1, paidPeople: 1, words: 'Paid for 1 of 2 people · 1 not paid yet' });
+      expect(a.vacancies[1]).toMatchObject({ id: ids.A2, paidPeople: 0, words: 'Not paid yet' });
+    }
+    const body = await today('agentA');
+    expect(payOf(body.rows, ids.C1).vacancies[0]).toMatchObject({ id: ids.C1, words: 'Business fee paid · nobody chosen yet' });
+    expect(payOf((await today('ceo')).rows, ids.D1).vacancies[0].words).toBe('Not paid yet · pays when a person is selected');
   });
 
   it('the by-vacancy list carries the same block, and asks for it once for the whole page (no query per row)', async () => {
