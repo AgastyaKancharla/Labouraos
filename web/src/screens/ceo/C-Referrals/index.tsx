@@ -205,7 +205,7 @@ export default function Referrals() {
       <div className="two-col">
         <Card title="Best partners">
           {(d?.best ?? []).map((b, i) => (
-            <HBar key={b.id} label={b.name} value={b.joined} max={maxJoined} right={i === 0 ? `${b.joined} joined` : String(b.joined)} />
+            <HBar key={b.id} label={b.name} value={b.joined} max={maxJoined} right={i === 0 ? `${b.joined} joined` : String(b.joined)} name="Joined" tipValue={String(b.joined)} meaning="People this partner referred who came to work on their first day." />
           ))}
           {d && d.best.length === 0 && <p className="ceo-sub">No referred person has joined yet.</p>}
         </Card>

@@ -23,10 +23,10 @@ import {
   istDayKey,
   istStartOfDay,
   monthBuckets,
+  mondayWeekBuckets,
   percent,
   previousRange,
   sumPaise,
-  weekBuckets,
 } from './ceo-common';
 
 /**
@@ -242,7 +242,8 @@ export class CeoCommandCenterService {
   }
 
   async insights(range: DateRange, now: Date = new Date()) {
-    const weeks = weekBuckets(range.to, 6);
+    // Real weeks, Monday to Sunday (owner, 27 Dec 2026); the one that has not finished is marked `running`.
+    const weeks = mondayWeekBuckets(range.to, 6, now);
     const policy = await this.pricing.current();
     const today = { gte: istStartOfDay(istDayKey(now)), lte: now };
     const sixWeeksAgo = weeks[0].from;
@@ -270,9 +271,9 @@ export class CeoCommandCenterService {
         return at && at >= w.from && at <= w.to;
       });
       const refundsInWeek = refunds.filter((p) => p.paidAt && p.paidAt >= w.from && p.paidAt <= w.to);
-      return { week: w.start, netPaise: summariseReceived(inWeek, refundsInWeek).netPaise };
+      return { week: w.start, weekEnd: w.end, running: w.running, netPaise: summariseReceived(inWeek, refundsInWeek).netPaise };
     });
-    const joinedByWeek = weeks.map((w) => ({ week: w.start, count: joined.filter((p) => p.joinedDate && p.joinedDate >= w.from && p.joinedDate <= w.to).length }));
+    const joinedByWeek = weeks.map((w) => ({ week: w.start, weekEnd: w.end, running: w.running, count: joined.filter((p) => p.joinedDate && p.joinedDate >= w.from && p.joinedDate <= w.to).length }));
 
     const openByTrade = new Map<string, { trade: string; open: number }>();
     for (const v of openVac) {

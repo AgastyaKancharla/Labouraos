@@ -6,6 +6,7 @@ import {
   buildJobSeekerGraphs,
   businessPaymentKind,
   cacheSeconds,
+  displaySpelling,
   firstSignatures,
   graphRange,
   leaveOutPhones,
@@ -120,6 +121,41 @@ describe('list graphs: job seekers by trade', () => {
     expect(r.byTrade.every((b) => !b.listed)).toBe(true);
   });
 
+  it('allTrades has every trade by name, biggest first, with no "Other" lump; the old fields stay', () => {
+    const names = Array.from({ length: 12 }, (_, i) => `Typed trade ${String.fromCharCode(97 + i)}`);
+    const seekers = names.map((n, i) => seeker(String(i), i % 2 ? 'lead' : 'active', [n]));
+    seekers.push(seeker('x1', 'active', ['Typed trade c']), seeker('x2', 'active', ['Typed trade c']));
+    const r = seekerTradeBars(seekers, TRADES);
+    expect(r.allTrades).toHaveLength(12);
+    expect(r.allTrades[0]).toMatchObject({ trade: 'Typed trade c', people: 3 });
+    expect(r.allTrades.map((b) => b.people)).toEqual([...r.allTrades.map((b) => b.people)].sort((a, b) => b - a));
+    expect(r.allTrades.reduce((s, b) => s + b.people, 0)).toBe(14);
+    expect(r.allTrades.map((b) => b.trade)).not.toContain('Other trades');
+    // older screens still get the top 8 and the lump
+    expect(r.byTrade).toHaveLength(8);
+    expect(r.otherTrades).toMatchObject({ trades: 4 });
+    expect(r.byTrade).toEqual(r.allTrades.slice(0, 8));
+  });
+
+  it('a typed trade written with different capitals or spaces is one row, shown as typed most often', () => {
+    const r = seekerTradeBars(
+      [seeker('1', 'active', ['plumber']), seeker('2', 'active', ['Plumber ']), seeker('3', 'lead', ['Plumber']), seeker('4', 'lead', ['PLUMBER']), seeker('5', 'active', ['Tile   fitter'])],
+      TRADES,
+    );
+    expect(r.allTrades.map((b) => [b.trade, b.people, b.listed])).toEqual([
+      ['Plumber', 4, false],
+      ['Tile fitter', 1, false],
+    ]);
+  });
+
+  it('displaySpelling picks the most typed spelling, then a capital letter, then A to Z', () => {
+    expect(displaySpelling(new Map([['plumber', 1], ['Plumber', 2]]))).toBe('Plumber');
+    expect(displaySpelling(new Map([['plumber', 2], ['Plumber', 1]]))).toBe('plumber');
+    expect(displaySpelling(new Map([['plumber', 1], ['Plumber', 1]]))).toBe('Plumber');
+    expect(displaySpelling(new Map([['B shop', 1], ['A shop', 1]]))).toBe('A shop');
+    expect(displaySpelling(new Map())).toBe('');
+  });
+
   it('a trade not on the list is not listed; a listed one is', () => {
     const r = seekerTradeBars([seeker('1', 'active', ['Cook']), seeker('2', 'active', ['Zumba coach'])], TRADES);
     expect(r.byTrade.find((b) => b.trade === 'Cook')?.listed).toBe(true);
@@ -215,6 +251,21 @@ describe('list graphs: businesses', () => {
     });
     expect(g.inRange).toMatchObject({ vacancies: 3, openings: 5 + 5 });
     expect(g.vacanciesByTrade).toEqual([{ trade: 'Cook', vacancies: 3, openings: 9, openOpenings: 7, waitingOpenings: 2 }]);
+  });
+
+  it('lists every trade that has a live vacancy by name, with no "Other" lump, merging only spelling twins', () => {
+    const v = (trade: string, headcount: number) => ({ createdAt: day('2026-12-23T05:00:00.000Z'), status: 'open', headcount, tradeSkill: trade, replacementForPlacementId: null });
+    const typed = Array.from({ length: 10 }, (_, i) => v(`Odd job ${String.fromCharCode(97 + i)}`, 1));
+    const g = buildBusinessGraphs({
+      now: NOW, days: 14, money: false, tradeRows: TRADES, addedAt: [], firstSignedAt: [], payments: [],
+      vacancies: [v('Cook', 5), v('cook ', 2), v('tile fitter', 3), v('Tile Fitter', 1), v('Tile Fitter', 1), ...typed],
+    });
+    expect(g.allVacanciesByTrade).toHaveLength(12);
+    expect(g.allVacanciesByTrade[0]).toMatchObject({ trade: 'Cook', vacancies: 2, openings: 7 });
+    expect(g.allVacanciesByTrade[1]).toMatchObject({ trade: 'Tile Fitter', vacancies: 3, openings: 5 });
+    expect(g.allVacanciesByTrade.map((b) => b.trade)).not.toContain('Other trades');
+    expect(g.vacanciesByTrade).toHaveLength(8);
+    expect(g.otherTrades).toMatchObject({ trades: 4 });
   });
 
   it('counts businesses that paid once and ignores a Rs 0 row', () => {

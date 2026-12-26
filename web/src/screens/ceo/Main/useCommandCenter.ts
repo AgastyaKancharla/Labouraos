@@ -48,8 +48,9 @@ export interface CcVerticals {
   team: { accounts: number; twoFactorOnAllManagement: boolean; invitesPending: number; signedInNow: number };
 }
 export interface CcInsights {
-  revenueByWeek: { week: string; netPaise: number }[];
-  joinedByWeek: { week: string; count: number }[];
+  /** `week` is the Monday; `weekEnd` the Sunday and `running` (true while the week has not finished) come from the 27 Dec 2026 server: older answers have only `week`. */
+  revenueByWeek: { week: string; weekEnd?: string; running?: boolean; netPaise: number }[];
+  joinedByWeek: { week: string; weekEnd?: string; running?: boolean; count: number }[];
   supplyDemand: { trade: string; pool: number; open: number }[];
   shortTrades: string[];
   team: { callAgents: { id: string; name: string; calls: number; connects: number; connectPercent: number }[]; fieldAgents: { id: string; name: string; vacancies: number; topArea: string | null }[] };

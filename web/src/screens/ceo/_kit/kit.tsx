@@ -7,7 +7,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useToast } from '../../../components/Toast';
 import { api, type QueryValue } from '../../../lib/api/client';
 import { canExportLists, downloadTextFile, logExport, rowsText, toCsv, type ExportLogInfo } from '../../../lib/csv';
-import { formatDateIST, formatDayMonthIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDateIST, formatDayMonthIST, formatTimeIST, weekRangeLabel } from '../../../lib/format/date';
+import { ChartTip, useChartTip, type TipContent } from '../../../components/charts/ChartTip';
 import { ActivityTimeline, type TimelineTone } from '../../../components/ActivityTimeline';
 import { customPeriod, periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useClock } from '../../../lib/useNow';
@@ -320,30 +321,110 @@ export function Hits({ count, max = 3 }: { count: number; max?: number }) {
   );
 }
 
-export function Bars({ items, warm, format }: { items: readonly { label: string; value: number }[]; warm?: boolean; format: (v: number) => string }) {
+/** One column of `Bars`. `sub` is a small line under the label ("running"); `tipLabel` is the longer label in the hover box. */
+export interface BarItem {
+  label: string;
+  value: number;
+  sub?: string;
+  tipLabel?: string;
+}
+
+/**
+ * A week for `Bars`: its real dates, Monday to Sunday ("21–27 Dec"), and the week that has not finished marked "running"
+ * (owner, 27 Dec 2026). An answer from an older server has only the first day: the week is then the 7 days from it.
+ */
+export function weekBarItem(w: { week: string; weekEnd?: string; running?: boolean }, value: number): BarItem {
+  const label = weekRangeLabel(w.week, w.weekEnd);
+  return { label, value, sub: w.running ? 'running' : undefined, tipLabel: w.running ? `${label} (this week, still running)` : label };
+}
+
+/**
+ * Bars for a few columns (weeks, months). Hovering or tapping a column shows the shared ChartTip: its label, its number
+ * (named by `name`) and, in plain words, what the number counts (`meaning`). `weekly` makes room for a two-line date
+ * label and the "running" line without changing the height of the chart.
+ */
+export function Bars({
+  items,
+  warm,
+  format,
+  name = 'Total',
+  meaning,
+  weekly,
+}: {
+  items: readonly BarItem[];
+  warm?: boolean;
+  format: (v: number) => string;
+  name?: string;
+  meaning?: string;
+  weekly?: boolean;
+}) {
+  const tip = useChartTip();
   const max = Math.max(1, ...items.map((i) => i.value));
+  const tallest = weekly ? 78 : 110;
   return (
-    <div className={`bars ceo-bars${warm ? ' warm' : ''}`} role="img" aria-label={items.map((i) => `${i.label}: ${format(i.value)}`).join(', ')}>
-      {items.map((i, idx) => (
-        <div className="bar-col" key={i.label}>
-          <span className="bval">{format(i.value)}</span>
-          <div className={idx === items.length - 1 ? 'bar last' : 'bar'} style={{ height: `${Math.max(4, Math.round((i.value / max) * 110))}px` }} />
-          <span className="blabel">{i.label}</span>
-        </div>
-      ))}
-    </div>
+    <>
+      <div
+        className={`bars ceo-bars${warm ? ' warm' : ''}${weekly ? ' weekly' : ''}`}
+        role="img"
+        aria-label={items.map((i) => `${i.tipLabel ?? i.label}: ${format(i.value)}`).join(', ')}
+      >
+        {items.map((i, idx) => (
+          <div className="bar-col" key={i.label} {...tip.bind(i.label, { label: i.tipLabel ?? i.label, lines: [{ name, value: format(i.value), meaning }] })}>
+            <span className="bval">{format(i.value)}</span>
+            <div className={idx === items.length - 1 ? 'bar last' : 'bar'} style={{ height: `${Math.max(4, Math.round((i.value / max) * tallest))}px` }} />
+            <span className={weekly ? 'blabel blabel-w' : 'blabel'}>{i.label}</span>
+            {weekly && <span className="blabel-sub">{i.sub ?? '\u00a0'}</span>}
+          </div>
+        ))}
+      </div>
+      <ChartTip tip={tip.shown} />
+    </>
   );
 }
 
-export function HBar({ label, value, max, right, warm }: { label: ReactNode; value: number; max: number; right: ReactNode; warm?: boolean }) {
+/**
+ * One bar of a list (a trade, an area, an agent). Hovering or tapping the row shows the shared ChartTip with the exact
+ * name, the number and what it counts. `name` / `meaning` say what the number is; `content` replaces the whole box when a
+ * row needs more than one number.
+ */
+export function HBar({
+  label,
+  value,
+  max,
+  right,
+  warm,
+  name,
+  meaning,
+  tipLabel,
+  tipValue,
+  content,
+}: {
+  label: ReactNode;
+  value: number;
+  max: number;
+  right: ReactNode;
+  warm?: boolean;
+  name?: string;
+  meaning?: string;
+  tipLabel?: string;
+  /** The number as the box reads it, when it is not just `right`. */
+  tipValue?: string;
+  content?: TipContent;
+}) {
+  const tip = useChartTip();
+  const text = tipLabel ?? (typeof label === 'string' ? label : '');
+  const box: TipContent = content ?? { label: text, lines: [{ name: name ?? 'Total', value: tipValue ?? String(typeof right === 'string' || typeof right === 'number' ? right : value), meaning }] };
   return (
-    <div className="hbar-row" style={{ marginBottom: 8 }}>
-      <span>{label}</span>
-      <div className="track">
-        <div className={warm ? 'fill warm' : 'fill'} style={{ width: `${max > 0 ? Math.round((value / max) * 100) : 0}%` }} />
+    <>
+      <div className="hbar-row" style={{ marginBottom: 8 }} {...tip.bind(text || String(value), box, { at: 'pointer' })}>
+        <span>{label}</span>
+        <div className="track">
+          <div className={warm ? 'fill warm' : 'fill'} style={{ width: `${max > 0 ? Math.round((value / max) * 100) : 0}%` }} />
+        </div>
+        <b style={{ textAlign: 'right' }}>{right}</b>
       </div>
-      <b style={{ textAlign: 'right' }}>{right}</b>
-    </div>
+      <ChartTip tip={tip.shown} />
+    </>
   );
 }
 
