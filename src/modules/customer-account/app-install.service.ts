@@ -41,14 +41,15 @@ export class AppInstallService {
     if (!installationId || !INSTALLATION.test(installationId)) return;
     const now = new Date();
     const digits = typeof phone === 'string' ? nationalMobileDigits(phone) : '';
-    const typed = /^[6-9]\d{9}$/.test(digits) ? { phoneEncrypted: encryptCallRoutingPhone(digits), numberAt: now } : {};
-    // Once there is an account, the account holds the number.
-    const who = accountId ? { accountId, phoneEncrypted: null } : typed;
+    const typed = !accountId && /^[6-9]\d{9}$/.test(digits);
+    // Once there is an account, the account holds the number: the typed one is wiped. `undefined` leaves a field as it is.
+    const phoneEncrypted = accountId ? null : typed ? encryptCallRoutingPhone(digits) : undefined;
+    const numberAt = typed ? now : undefined;
     const known = await this.prisma.appInstall.findUnique({ where: { installationId }, select: { step: true, accountId: true } });
     if (!known) {
       if (!this.mayAdd(ctx.ip, now.getTime())) return;
       try {
-        await this.prisma.appInstall.create({ data: { installationId, step, stepAt: now, firstOpenAt: now, lastOpenAt: now, ...who } });
+        await this.prisma.appInstall.create({ data: { installationId, step, stepAt: now, firstOpenAt: now, lastOpenAt: now, accountId, phoneEncrypted, numberAt } });
       } catch (error) {
         // Two first calls at once: the other one made the row.
         if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
@@ -56,9 +57,17 @@ export class AppInstallService {
       return;
     }
     const further = APP_INSTALL_STEPS.indexOf(step) > APP_INSTALL_STEPS.indexOf(known.step as AppInstallStep);
+    const keepAccount = !!known.accountId && !accountId;
     await this.prisma.appInstall.update({
       where: { installationId },
-      data: { lastOpenAt: now, ...(further ? { step, stepAt: now } : {}), ...(known.accountId && !accountId ? {} : who) },
+      data: {
+        lastOpenAt: now,
+        step: further ? step : undefined,
+        stepAt: further ? now : undefined,
+        accountId,
+        phoneEncrypted: keepAccount ? undefined : phoneEncrypted,
+        numberAt: keepAccount ? undefined : numberAt,
+      },
     });
   }
 
