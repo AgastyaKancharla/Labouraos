@@ -1556,3 +1556,7 @@ Real jobs nearby.
   * b7-account-body-content / b7-account-payments "My payments, What you paid, and your receipts My payments Wh": went to q1-payment-live-body-content
   * q1-payment-live-body-content / q1-help "Help with a payment Help with a payment": went to x2-help-live-body-content
   * b7-account-body-content / Kind of business, Restaurant, Change "Kind of business, Restaurant, Change Kind of business": went to j2f-edit-body-content
+  * b7-account-body-content / Home "Home Home": went to b2-home-body-content
+  * b2-home-body-content / b2-vac-938843e0-bce4-4093-82d0-3d6d201f3e49 "Cook · 1 person, Not open yet, ₹15,000 to ₹18,000 a month, 0": went to q6-details
+  * q6-details / Start, Sat 26 Dec 2026, Change "Start, Sat 26 Dec 2026, Change Start Sat 26 Dec 2026 Change": went to q6-vacancy-body-content
+  * b2-home-body-content / b2-add "Add another vacancy, Tell us who you need Add another vacanc": went to b8-setup-body-content
