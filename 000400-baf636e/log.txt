@@ -1132,3 +1132,18 @@ Real jobs nearby.
   keyboard top 1517, box shop-search at [93, 747, 987, 807]
   type shop-search "Green Leaf"
   tap ^Green Leaf Cafe "Green Leaf Cafe, Jayanagar, Bengaluru Green Leaf C"
+  tap shop-photo-take "Take photo Take photo"
+  tap shop-photo-retake "Take again Take again"
+  -- shop-photo-camera
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Business
+      |Show us your shop
+     [shop-photo-take|Take photo
+      |Take photo
+      |Uses your camera — photos from the gallery aren't accepted.
+     [shop-no-place|My shop is not on Google Maps
+      |My shop is not on Google Maps
+      |For a home, a new shop, or if you want us to call you instead.
+  tap shop-photo-take "Take photo Take photo"
