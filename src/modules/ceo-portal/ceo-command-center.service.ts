@@ -12,6 +12,11 @@ import { CeoMoneyService, MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseRece
 import { CeoJobSeekersService, ENDED_STATUSES } from './ceo-job-seekers.service';
 import { CeoBusinessesService } from './ceo-businesses.service';
 import { jobSeekerFunnel } from './job-seeker-funnel';
+import { bankNotLinked } from './bank-not-linked';
+import { callSplit } from './call-split';
+import { missedInPeriod, missedWaiting } from '../telephony/missed-people';
+import { ATTENDANCE_ROLES } from '../attendance/attendance.constants';
+import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 import {
   DAY_MS,
   DateRange,
@@ -41,6 +46,11 @@ export const LIVE_ACTIVITY_WHERE: Prisma.AuditLogWhereInput = {
   NOT: LIVE_ACTIVITY_READ_SUFFIXES.map((suffix) => ({ action: { endsWith: suffix } })),
 };
 
+/** IST calendar day of an instant, as the Date value an @db.Date column holds. */
+function dbDate(instant: Date): Date {
+  return new Date(`${istDayKey(instant)}T00:00:00.000Z`);
+}
+
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
 
 /**
@@ -61,7 +71,7 @@ export class CeoCommandCenterService {
   ) {}
 
   async moneyRow(actorId: string, range: DateRange, now: Date = new Date()) {
-    const [totals, before, payouts, due, atRisk, raised] = await Promise.all([
+    const [totals, before, payouts, due, atRisk, raised, notLinked] = await Promise.all([
       this.money.totals(range),
       this.money.totals(previousRange(range)),
       this.money.payouts(),
@@ -70,6 +80,7 @@ export class CeoCommandCenterService {
       // CEO check 5 Dec 2026: a refund already raised or approved but not paid yet is still owed
       // (getRefundsDue leaves out anyone with a refund raised).
       this.prisma.payment.findMany({ where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { amount: true, status: true } }),
+      bankNotLinked(this.prisma),
     ]);
     const raisedUnpaid = raised ?? [];
     const approvedToPay = raisedUnpaid.filter((r) => r.status !== 'pending');
@@ -86,6 +97,8 @@ export class CeoCommandCenterService {
         approvedToPayCount: approvedToPay.length,
         atRiskPaise: atRisk.totalAtRiskPaise ?? 0, totalPaise: owedNowPaise + (atRisk.totalAtRiskPaise ?? 0) },
       payouts,
+      // 27 Dec 2026: money typed in from the bank that is not linked to anybody yet, so Revenue cannot show it. All days.
+      bankNotLinked: notLinked,
     };
   }
 
@@ -95,7 +108,7 @@ export class CeoCommandCenterService {
     // (OTP-verified) in the period — and how far each of them has got by now, so "Paid 25% of
     // registered" and "Accepted 67%" compare like with like (someone registered in November who
     // got an offer in December is not in December's group).
-    const [funnel, visits, signed, vacancies, filled, dropped, replacing, near] = await Promise.all([
+    const [funnel, visits, signed, vacancies, filled, dropped, replacing, near, openNow] = await Promise.all([
       // C2-34: the same funnel as Reports (job-seeker-funnel.ts).
       jobSeekerFunnel(this.prisma, range),
       this.prisma.businessVisit.count({ where: { visitedAt: r } }),
@@ -106,6 +119,8 @@ export class CeoCommandCenterService {
       this.prisma.replacementClaim.count({ where: { reportedAt: r } }),
       this.prisma.placement.count({ where: { status: 'dropped_out', guaranteeEndedReason: null } }),
       this.seekers.nearRefund(now),
+      // 27 Dec 2026: what is open right now, written beside what was added in the period (they are different groups).
+      this.prisma.vacancy.aggregate({ where: { status: 'open' }, _count: { _all: true }, _sum: { headcount: true } }),
     ]);
     const nearSummary = CeoJobSeekersService.summariseNearRefund(near.rows);
     const openingsAdded = vacancies._sum.headcount ?? 0;
@@ -119,6 +134,7 @@ export class CeoCommandCenterService {
         signedUp: signed.length,
         vacanciesAdded: vacancies._count._all,
         openingsAdded,
+        openNow: { vacancies: openNow._count._all, people: openNow._sum.headcount ?? 0 },
         filled,
         fillPercent: percent(filled, openingsAdded),
         droppedOut: dropped,
@@ -152,8 +168,11 @@ export class CeoCommandCenterService {
       processing,
       settled,
       withCeo,
-      callsToday,
-      callbacks,
+      calls,
+      missedPeriod,
+      missedNow,
+      loggedIn,
+      expectedStaff,
       visitsToday,
       vacanciesWeek,
       geofenceToday,
@@ -183,8 +202,16 @@ export class CeoCommandCenterService {
       // the ₹0 request "covered by the ₹499" is no payment, and refunds or payouts are money out.
       this.prisma.payment.count({ where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, amount: { gt: 0 }, OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }] } }),
       this.prisma.payment.findMany({ where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, select: { amount: true, placementId: true, businessId: true, jobSeekerId: true, sentToCeoAt: true, createdAt: true } }),
-      this.prisma.callRecord.findMany({ where: { createdAt: today }, select: { answered: true } }),
-      this.prisma.callbackTask.count({ where: { status: { in: ['pending', 'assigned'] } } }),
+      // 27 Dec 2026: calls and staff follow the days chosen at the top of the page (they were always today).
+      callSplit(this.prisma, range),
+      missedInPeriod(this.prisma, range),
+      missedWaiting(this.prisma, now),
+      this.prisma.attendanceDay.findMany({
+        where: { date: { gte: dbDate(range.from), lte: dbDate(range.to) }, loginAt: { not: null }, staff: { role: { in: ATTENDANCE_ROLES }, ...NOT_OWNER_ACCOUNT } },
+        distinct: ['staffId'],
+        select: { staffId: true },
+      }),
+      this.prisma.staff.findMany({ where: { role: { in: ATTENDANCE_ROLES }, status: 'active', ...NOT_OWNER_ACCOUNT }, select: { id: true } }),
       this.prisma.businessVisit.count({ where: { visitedAt: today } }),
       this.prisma.vacancy.count({ where: { createdAt: { gte: weekAgo, lte: now }, capturedBy: { role: 'field_agent' } } }),
       this.prisma.businessVisit.count({ where: { visitedAt: today, geofenceFlag: true } }),
@@ -227,9 +254,23 @@ export class CeoCommandCenterService {
         oldestDays: withCeo.length ? Math.max(...withCeo.map((w) => daysSince(w.sentToCeoAt ?? w.createdAt, now))) : null,
       },
       callCenter: {
-        callsToday: callsToday.length,
-        connectPercent: percent(callsToday.filter((c) => c.answered).length, callsToday.length),
-        missedToReturn: callbacks,
+        // Calls we made and calls to us, never added together; the connect rate is for calls we made only.
+        callsMade: calls.made,
+        madePickedUp: calls.madePickedUp,
+        connectPercent: calls.madeConnectPercent,
+        incomingPickedUp: calls.incomingPickedUp,
+        // Missed calls that came in during the period, as people and as rings.
+        missedPeople: missedPeriod.people,
+        missedRings: missedPeriod.rings,
+        // Missed calls still waiting for a call back, all days: the one number the Calls menu and Calls screen show too.
+        missedWaiting: missedNow.people,
+        missedWaitingRings: missedNow.rings,
+      },
+      // Staff who started their day in the period, of the people expected (active staff with attendance, plus anyone who
+      // worked in the period and has since left).
+      staffStarted: {
+        started: loggedIn.length,
+        expected: new Set([...expectedStaff.map((x) => x.id), ...loggedIn.map((x) => x.staffId)]).size,
       },
       fieldOps: { visitsToday, vacanciesThisWeek: vacanciesWeek, geofenceToday, agentsInField: fieldAgentsToday.length },
       team: {
@@ -271,7 +312,7 @@ export class CeoCommandCenterService {
         return at && at >= w.from && at <= w.to;
       });
       const refundsInWeek = refunds.filter((p) => p.paidAt && p.paidAt >= w.from && p.paidAt <= w.to);
-      return { week: w.start, weekEnd: w.end, running: w.running, netPaise: summariseReceived(inWeek, refundsInWeek).netPaise };
+      return { week: w.start, weekEnd: w.end, end: w.end, running: w.running, netPaise: summariseReceived(inWeek, refundsInWeek).netPaise };
     });
     const joinedByWeek = weeks.map((w) => ({ week: w.start, weekEnd: w.end, running: w.running, count: joined.filter((p) => p.joinedDate && p.joinedDate >= w.from && p.joinedDate <= w.to).length }));
 

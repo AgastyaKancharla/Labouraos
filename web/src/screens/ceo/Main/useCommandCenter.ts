@@ -24,6 +24,8 @@ export interface CcMoney {
   changePercent: number | null;
   refundExposure: { owedNowPaise: number; owedNowCount: number; approvedToPayPaise?: number; approvedToPayCount?: number; atRiskPaise: number; totalPaise: number };
   payouts: { duePaise: number; dueCount: number; referralDueCount: number; failedCount: number };
+  /** 27 Dec 2026: bank money Finance typed in that is not linked to a person or business yet (all days). Older APIs leave it out. */
+  bankNotLinked?: { count: number; paise: number };
 }
 export interface NearSide {
   count: number;
@@ -32,7 +34,7 @@ export interface NearSide {
 }
 export interface CcPipeline {
   jobSeekers: { registered: number; stuckBeforePaying: number; paid: number; paidPercent: number; offered: number; offeredPercent?: number; accepted: number; declined: number; acceptedPercent: number; joined: number; joinedPercent: number; closeToRefund: NearSide };
-  businesses: { fieldVisits: number; signedUp: number; vacanciesAdded: number; openingsAdded: number; filled: number; fillPercent: number; droppedOut: number; replacingNow: number; closeToRefund: NearSide };
+  businesses: { fieldVisits: number; signedUp: number; vacanciesAdded: number; openingsAdded: number; openNow?: { vacancies: number; people: number }; filled: number; fillPercent: number; droppedOut: number; replacingNow: number; closeToRefund: NearSide };
   windowDays: number;
 }
 export interface CcVerticals {
@@ -43,13 +45,19 @@ export interface CcVerticals {
   placements: { working: number; replacing: number; paused: number; cleared: number };
   payments: { receivedInclGstPaise: number; failed: number; processing: number; settled: number };
   refunds: { waiting: number; waitingPaise: number; businessCount: number; businessPaise: number; jobSeekerCount: number; jobSeekerPaise: number; oldestDays: number | null };
-  callCenter: { callsToday: number; connectPercent: number; missedToReturn: number };
+  /**
+   * 27 Dec 2026: for the days chosen. Calls we made and calls to us are never added together; connectPercent is for calls we made;
+   * missedWaiting is people not called back yet, all days (the same number as the Calls menu and the Calls screen).
+   */
+  callCenter: { callsMade: number; madePickedUp: number; connectPercent: number; incomingPickedUp: number; missedPeople: number; missedRings: number; missedWaiting: number; missedWaitingRings: number };
+  /** Staff who started their day in the days chosen, of the people expected. */
+  staffStarted?: { started: number; expected: number };
   fieldOps: { visitsToday: number; vacanciesThisWeek: number; geofenceToday: number; agentsInField: number };
   team: { accounts: number; twoFactorOnAllManagement: boolean; invitesPending: number; signedInNow: number };
 }
 export interface CcInsights {
   /** `week` is the Monday; `weekEnd` the Sunday and `running` (true while the week has not finished) come from the 27 Dec 2026 server: older answers have only `week`. */
-  revenueByWeek: { week: string; weekEnd?: string; running?: boolean; netPaise: number }[];
+  revenueByWeek: { week: string; weekEnd?: string; end?: string; running?: boolean; netPaise: number }[];
   joinedByWeek: { week: string; weekEnd?: string; running?: boolean; count: number }[];
   supplyDemand: { trade: string; pool: number; open: number }[];
   shortTrades: string[];

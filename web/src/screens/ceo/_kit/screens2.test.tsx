@@ -510,6 +510,21 @@ describe('Attendance', () => {
     expect(api.calls('GET /ceo/attendance')[0].query.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
   });
 
+  it('27 Dec 2026: before anyone has logged in, "Logged in today" says "Day not started yet", not "0 / 0"', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/attendance': {
+        from: '2026-11-11', to: '2026-11-11', singleDay: true,
+        policy: { shiftStart: '09:30', shiftEnd: '18:30', productionHoursFullDay: 8, halfDayBelowHours: 4.5, dayToleranceMinutes: 10, lateGraceMinutes: 10 },
+        rows: [],
+        summary: { people: 0, loggedInToday: 0, lateLogins: 0, absent: 0, makeUpOwedSeconds: 0, productionPercent: 0 },
+      },
+    });
+    render(<TeamAttendance />, '/ceo/attendance');
+    expect(await screen.findByText('Day not started yet')).toBeInTheDocument();
+    expect(screen.queryByText('0 / 0')).toBeNull();
+  });
+
   it('one person\'s report shows days and changes a day with a reason', async () => {
     const api = mockApi({
       ...common,
@@ -646,8 +661,8 @@ describe('Call center and field ops', () => {
       ...common,
       'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
       'GET /ceo/call-center': {
-        summary: { calls: 63, connectPercent: 38, missedToReturn: 1, linesInUse: 18, lineCapacity: 60, averageTalkSeconds: 250, agentsIdleNow: 1 },
-        rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: 'Team South' }, now: { status: 'available', since: '2026-11-11T05:50:00Z', overBreak: false, idleSeconds: 0 }, calls: 22, answered: 9, connectPercent: 41, talkSeconds: 6480, registered: 2, interviews: 1, productionSeconds: 12840 }],
+        summary: { made: 63, madePickedUp: 24, connectPercent: 38, incomingPickedUp: 9, missedPeople: 4, missedRings: 6, missedNotReturned: 1, averageTalkSeconds: 250, agentsIdleNow: 1 },
+        rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: 'Team South' }, now: { status: 'available', since: '2026-11-11T05:50:00Z', overBreak: false, idleSeconds: 0 }, made: 22, madePickedUp: 9, connectPercent: 41, incomingPickedUp: 3, talkSeconds: 6480, registered: 2, interviews: 1, productionSeconds: 12840 }],
         missed: [{ id: 'cb1', at: '2026-11-11T06:12:00Z', phone: '+919845014412', callerName: null, jobSeeker: { id: 'js', code: 'JS-00203', name: 'Ramesh Gowda' }, status: 'pending', assignedTo: null }],
         recordings: [],
         followUps: [{ key: 'day7', label: 'Day 7 after "not selected"', due: 6, done: 5, overdue: 1 }],
@@ -678,7 +693,9 @@ describe('Call center and field ops', () => {
     // Status filter chips carry the real counts.
     expect(screen.getByRole('button', { name: /^Called back\s*3$/ })).toBeInTheDocument();
     expect(Object.fromEntries(api.calls('GET /telephony/missed-calls')[0].query)).toEqual({ status: 'waiting', from: '2026-11-11', to: '2026-11-11' });
-    expect(screen.getByText('18 / 60')).toBeInTheDocument();
+    // 27 Dec 2026: "Lines in use" was a figure typed in the code, not the phone plan: it is gone.
+    expect(screen.queryByText('Lines in use')).toBeNull();
+    expect(screen.queryByText('18 / 60')).toBeNull();
     expect(screen.getByText('4m 10s')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: "Give this number's missed calls to an agent" }));
@@ -689,19 +706,19 @@ describe('Call center and field ops', () => {
     expect(screen.queryByRole('button', { name: /Send on WhatsApp|Send by SMS/ })).toBeNull();
   });
 
-  it('22 Dec 2026: the two clocks are named: "Not called back, all days" and "Not called back, today"', async () => {
+  it('22 Dec 2026 (renamed 27 Dec): the two clocks are named: "Missed calls waiting, all days" and "Missed calls waiting, rang today"', async () => {
     mockApi({
       ...common,
       'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
       'GET /ceo/call-center': {
-        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 9, missedNotReturnedToday: 3, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        summary: { made: 0, madePickedUp: 0, connectPercent: 0, incomingPickedUp: 0, missedPeople: 0, missedRings: 0, missedNotReturned: 9, missedNotReturnedToday: 3, missedReturned: 0, averageTalkSeconds: null, agentsIdleNow: 0 },
         rows: [], missed: [], recordings: [], followUps: [], stuck: [], agents: [],
       },
     });
     render(<CallCenter />, '/ceo/call-center');
-    await screen.findByText('Not called back, all days');
-    await waitFor(() => expect(screen.getByText('Not called back, all days').closest('div')?.textContent).toContain('9'));
-    expect(screen.getByText('Not called back, today').closest('div')?.textContent).toContain('3');
+    await screen.findByText('Missed calls waiting, all days');
+    await waitFor(() => expect(screen.getByText('Missed calls waiting, all days').closest('div')?.textContent).toContain('9'));
+    expect(screen.getByText('Missed calls waiting, rang today').closest('div')?.textContent).toContain('3');
     expect(screen.queryByText('Numbers not called back')).toBeNull();
   });
 
@@ -710,7 +727,7 @@ describe('Call center and field ops', () => {
       ...common,
       'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
       'GET /ceo/call-center': {
-        summary: { calls: 0, connectPercent: 0, missedToReturn: 0, missedNotReturned: 0, missedNotReturnedToday: 0, missedReturned: 0, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: null, agentsIdleNow: 0 },
+        summary: { made: 0, madePickedUp: 0, connectPercent: 0, incomingPickedUp: 0, missedPeople: 0, missedRings: 0, missedNotReturned: 0, missedNotReturnedToday: 0, missedReturned: 0, averageTalkSeconds: null, agentsIdleNow: 0 },
         rows: [], missed: [], recordings: [], followUps: [], stuck: [{ id: 'js185', code: 'JS-00185', name: 'Pooja Nair', step: 'payment', reason: null, since: '2026-11-09T06:00:00Z', days: 2 }], agents: [],
       },
       'GET /telephony/missed-calls': { now: '2026-11-11T06:40:00Z', rows: [], counts: { nobody: 0, with_agent: 0, called_back: 0 }, rings: { nobody: 0, with_agent: 0, called_back: 0 }, agents: [] },
@@ -726,8 +743,8 @@ describe('Call center and field ops', () => {
       ...common,
       'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
       'GET /ceo/call-center': {
-        summary: { calls: 1, connectPercent: 100, missedToReturn: 0, missedNotReturned: 0, missedReturned: 1, linesInUse: 0, lineCapacity: 60, averageTalkSeconds: 60, agentsIdleNow: 0 },
-        rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: null }, now: null, calls: 1, answered: 1, connectPercent: 100, talkSeconds: 60, registered: 0, interviews: 0, productionSeconds: 0, missedReturned: 1, qualityAverage: 82, audits: 2 }],
+        summary: { made: 1, madePickedUp: 1, connectPercent: 100, incomingPickedUp: 0, missedPeople: 0, missedRings: 0, missedNotReturned: 0, missedReturned: 1, averageTalkSeconds: 60, agentsIdleNow: 0 },
+        rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: null }, now: null, made: 1, madePickedUp: 1, connectPercent: 100, incomingPickedUp: 0, talkSeconds: 60, registered: 0, interviews: 0, productionSeconds: 0, missedReturned: 1, qualityAverage: 82, audits: 2 }],
         missed: [{ id: 'cb2', at: '2026-11-11T06:12:00Z', phone: '+919845014412', callerName: 'Vital', jobSeeker: null, status: 'completed', assignedTo: { id: 'ca1', name: 'Deepa Nair' }, completedAt: '2026-11-11T06:30:00Z' }],
         recordings: [{ id: 'call9', code: 'CL-9', at: '2026-11-11T06:40:00Z', purpose: 'general', direction: 'outbound', durationSec: 95, agent: { id: 'ca1', name: 'Deepa Nair' }, audits: [] }],
         followUps: [],
@@ -1152,5 +1169,38 @@ describe('Referral partner pause', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Unpause partner' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: 'Unpause Manju' }));
     await waitFor(() => expect(api.calls('POST /referrals/r1/unpause')[0].body).toEqual({}));
+  });
+});
+
+describe('Calls screen: calls we made and calls to us are never added together (27 Dec 2026)', () => {
+  const baseCc = {
+    rows: [
+      { staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: 'Team South' }, now: { status: 'available', since: '2026-11-11T05:50:00Z', overBreak: false, idleSeconds: 0 }, made: 22, madePickedUp: 9, connectPercent: 41, incomingPickedUp: 3, talkSeconds: 6480, registered: 2, interviews: 1, productionSeconds: 12840 },
+      { staff: { id: 'ca9', code: 'CA-9', name: 'Left Agent', team: null, ended: true }, now: null, made: 5, madePickedUp: 1, connectPercent: 20, incomingPickedUp: 0, talkSeconds: 60, registered: 0, interviews: 0, productionSeconds: 0 },
+    ],
+    missed: [], recordings: [], followUps: [], stuck: [], agents: [],
+  };
+  const tile = (label: string) => screen.getAllByText(label)[0].closest('div') as HTMLElement;
+
+  it('has a tile for each, the connect rate only on the calls we made, and no "Lines in use"', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
+      'GET /ceo/call-center': { ...baseCc, summary: { made: 27, madePickedUp: 10, connectPercent: 37, incomingPickedUp: 3, missedPeople: 4, missedRings: 6, missedNotReturned: 946, missedNotReturnedRings: 2188, missedNotReturnedToday: 3, missedReturned: 1, averageTalkSeconds: 250, agentsIdleNow: 1 } },
+      'GET /telephony/missed-calls': { now: '2026-11-11T06:30:00Z', rows: [], counts: { nobody: 0, with_agent: 0, called_back: 0 }, rings: { nobody: 0, with_agent: 0, called_back: 0 }, agents: [] },
+    });
+    render(<CallCenter />, '/ceo/call-center');
+    await screen.findAllByText('Calls we made');
+    await waitFor(() => expect(tile('Calls we made').textContent).toContain('27'));
+    expect(tile('Calls we made: picked up').textContent).toContain('10');
+    expect(tile('Calls we made: picked up').textContent).toContain('37% of the calls we made');
+    expect(tile('Calls to us: picked up').textContent).toContain('3');
+    expect(tile('Calls to us: missed, people').textContent).toContain('4');
+    expect(tile('Calls to us: missed, people').textContent).toContain('6 rings');
+    expect(tile('Missed calls waiting, all days').textContent).toContain('946');
+    expect(tile('Missed calls waiting, all days').textContent).toContain('2188 rings');
+    expect(screen.queryByText(/Lines in use/i)).toBeNull();
+    // A call agent who has left still shows (their calls are in the totals), named as such.
+    expect(screen.getByText(/Left Agent/)).toBeInTheDocument();
   });
 });

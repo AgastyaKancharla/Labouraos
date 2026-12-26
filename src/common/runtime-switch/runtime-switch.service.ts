@@ -26,6 +26,9 @@ export interface SwitchActor {
   role: string;
 }
 
+/** The switch behind the selfie and ID check step (registration-steps.policy.ts); kept here so this file does not import that module. */
+const ID_CHECK_SWITCH = 'registration_selfie_id';
+
 /**
  * Runtime switches (owner, 21 Dec 2026): the CEO turns new features on and off from the app, with no deploy.
  * value(key) = environment kill (RUNTIME_SWITCH_<KEY>=off) else the database row else the default; 15-second cache that a
@@ -115,6 +118,8 @@ export class RuntimeSwitchService {
       floodMode: await this.isOn('flood_mode'),
       /** Owner, 26 Dec 2026: false while the automatic hit rule is paused; screens that warn "this is a hit" say so. */
       automaticHits: await this.isOn(AUTOMATIC_HITS_SWITCH),
+      /** Owner, 27 Dec 2026: false while call-centre links ask only for consent (switch registration_selfie_id off); the CEO's "Waiting on ID check" tiles read it. */
+      idCheck: await this.isOn(ID_CHECK_SWITCH),
     };
   }
 

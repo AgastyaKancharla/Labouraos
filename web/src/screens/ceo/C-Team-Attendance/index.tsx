@@ -92,7 +92,8 @@ export default function TeamAttendance() {
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Attendance" subtitle="Everyone's day: login, production, breaks, late logins — and production lost." period={period} onPeriodChange={setPeriod} />
       <AttendanceTabs />
       <StatGrid>
-        <StatTile label="Logged in today" value={s ? `${s.loggedInToday} / ${s.people}` : '—'} tone="royal" loading={att.isPending} to={to('C-Att-Live')} />
+        {/* 27 Dec 2026: before anybody has started the day it says so, not "0 / 0". */}
+        <StatTile label="Logged in today" value={s ? (s.loggedInToday === 0 ? 'Day not started yet' : `${s.loggedInToday} / ${s.people}`) : '—'} tone="royal" loading={att.isPending} to={to('C-Att-Live')} detail={s && s.loggedInToday === 0 && s.people > 0 ? `${s.people} expected` : undefined} />
         <StatTile label="Late logins" value={s?.lateLogins ?? '—'} tone="gold" loading={att.isPending} />
         <StatTile label="Absent" value={s?.absent ?? '—'} tone="red" loading={att.isPending} />
         <StatTile label="Make-up owed (this month)" value={s ? hm(s.makeUpOwedSeconds) : '—'} tone="orange" loading={att.isPending} />

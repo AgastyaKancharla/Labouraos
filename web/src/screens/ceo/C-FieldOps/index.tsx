@@ -26,7 +26,8 @@ interface Biz {
   locality: string | null;
 }
 interface AgentRow {
-  staff: { id: string; name: string; team: string | null };
+  /** `ended` is true for an agent whose login was switched off but who did work in the period. */
+  staff: { id: string; name: string; team: string | null; ended?: boolean };
   now: { status: string; since: string | null } | null;
   lastVisit: { business: string; area: string | null; at: string } | null;
   visits: number;
@@ -121,14 +122,14 @@ export default function FieldOpsScreen() {
   const today = period.preset === 'today';
   const week = period.preset === 'week';
   /** A tile narrows the Shop visits table: '' shows every visit, 'away' only GPS away from the pin. */
-  const [visitFilter, setVisitFilter] = useState<'' | 'away'>('');
+  const [visitFilter, setVisitFilter] = useState<'' | 'away' | 'onboarded'>('');
   const [photosOf, setPhotosOf] = useState<VisitRow | null>(null);
   const visitsRef = useRef<HTMLDivElement>(null);
-  const showVisits = (filter: '' | 'away') => () => {
+  const showVisits = (filter: '' | 'away' | 'onboarded') => () => {
     setVisitFilter((current) => (filter && current === filter ? '' : filter));
     visitsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
-  const visitRows = (d?.visits ?? []).filter((v) => (visitFilter === 'away' ? v.geofenceFlag : true));
+  const visitRows = (d?.visits ?? []).filter((v) => (visitFilter === 'away' ? v.geofenceFlag : visitFilter === 'onboarded' ? v.outcome === 'onboarded' : true));
   const bizLink = (b: Biz) => (
     <Link to={to('C-Business', { id: b.id })}>
       <strong>{b.name}</strong>
@@ -140,7 +141,7 @@ export default function FieldOpsScreen() {
     return r.now?.status === 'on_visit' && r.lastVisit ? `${l} · ${r.lastVisit.business}` : l;
   };
   const columns: Column<AgentRow>[] = [
-    { key: 'agent', header: 'Agent', cell: (r) => <strong>{r.staff.name}</strong>, filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
+    { key: 'agent', header: 'Agent', cell: (r) => <strong>{r.staff.ended ? `${r.staff.name} (login switched off)` : r.staff.name}</strong>, filter: 'text', filterValue: (r) => r.staff.name, sortValue: (r) => r.staff.name, csv: (r) => r.staff.name },
     { key: 'now', header: 'Now', cell: (r) => <StatusPill tone={liveLabel(r.now?.status ?? 'not_logged_in').tone}>{nowText(r)}</StatusPill>, filter: 'select', filterValue: (r) => liveLabel(r.now?.status ?? 'not_logged_in').label, csv: nowText },
     { key: 'visits', header: 'Visits', cell: (r) => r.visits, sortValue: (r) => r.visits, csv: (r) => r.visits, align: 'right' },
     { key: 'avg', header: 'Avg visit', cell: (r) => minutesText(r.avgVisitSeconds), sortValue: (r) => r.avgVisitSeconds ?? -1, csv: (r) => (r.avgVisitSeconds === null ? '' : Math.round(r.avgVisitSeconds / 60)), align: 'right' },
@@ -216,7 +217,8 @@ export default function FieldOpsScreen() {
       <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Field operations" subtitle="Where field agents are, what they've done today, and visit proof to check." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
         <StatTile label={today ? 'Shop visits today' : 'Shop visits'} value={s?.visits ?? '—'} tone="navy" loading={fo.isPending} onClick={showVisits('')} />
-        <StatTile label={today ? 'Onboarded today' : 'Onboarded'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} to={`${to('C-Businesses')}?from=${period.from}&to=${period.to}`} />
+        {/* 27 Dec 2026: visits that ended with the result "onboarded", whoever made them (even an agent whose login is switched off); tap to see those visits. */}
+        <StatTile label={today ? 'Onboarded today' : 'Onboarded'} value={s?.onboarded ?? '—'} tone="good" loading={fo.isPending} onClick={showVisits('onboarded')} active={visitFilter === 'onboarded'} detail="Visits that ended with the result onboarded" />
         <StatTile label={week ? 'Vacancies this week' : today ? 'Vacancies today' : 'Vacancies'} value={s?.vacancies ?? '—'} tone="cyan" loading={fo.isPending} to={`${to('C-Vacancies')}?from=${period.from}&to=${period.to}`} />
         <StatTile label="Visit → onboard rate" value={s ? `${s.visitToOnboardPercent}%` : '—'} tone="royal" loading={fo.isPending} />
         <StatTile label="Geofence mismatch" value={s?.geofenceMismatches ?? '—'} tone="orange" loading={fo.isPending} onClick={showVisits('away')} active={visitFilter === 'away'} />
@@ -287,11 +289,11 @@ export default function FieldOpsScreen() {
           error={fo.error}
           onRetry={() => void fo.refetch()}
           download={`shop-visits-${period.from}-${period.to}`}
-          emptyTitle={visitFilter === 'away' ? 'No visit with GPS away from the pin in this period.' : 'No shop visits in this period.'}
+          emptyTitle={visitFilter === 'away' ? 'No visit with GPS away from the pin in this period.' : visitFilter === 'onboarded' ? 'No visit ended with the result onboarded in this period.' : 'No shop visits in this period.'}
           toolbar={
-            visitFilter === 'away' ? (
+            visitFilter ? (
               <span className="ceo-actions">
-                <StatusPill tone="warn">GPS away from the pin only</StatusPill>
+                <StatusPill tone="warn">{visitFilter === 'away' ? 'GPS away from the pin only' : 'Visits that ended onboarded only'}</StatusPill>
                 <button type="button" className="ceo-linkbtn" onClick={() => setVisitFilter('')}>
                   Show every visit
                 </button>
