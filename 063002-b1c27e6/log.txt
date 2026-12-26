@@ -379,3 +379,29 @@ Real jobs nearby.
   ticked 3. Call recording: I consent to calls with Laboura staff and prospecti
   ticked 4. ID check (Aadhaar or another ID): I consent to Laboura checking my 
   ticked 5. Job updates: I consent to receiving job alerts, interview schedules
+  tap j1-next "Enter Laboura Enter Laboura"
+  -- j1-register-body-content
+      |Laboura
+      |You are in
+      |Welcome
+      j1-done-name|You are in, Ravi Kumar
+      |Your Laboura ID is ready. You can use the app now.
+      |Laboura
+      |Laboura
+      |JOB SEEKER ID
+      |Not verified yet
+      |Ravi Kumar
+      |Cook · 3 years
+      |Jayanagar · up to 10 km from home
+      |Add photo
+      |Wants ₹14,000
+      |Day · Full time
+      |ID JS-00011
+      |Kannada, Hindi
+      |Add your photo and show your ID
+      |Your permission is saved. Your photo and ID check are still to do. Do them now, or later from your home screen
+      |When Laboura finds an interview for you, it shows in the app.
+     [j1-home|Go to my home
+      |Go to my home
+     [j1-go-on|Do my photo and ID check now
+      |Do my photo and ID check now
