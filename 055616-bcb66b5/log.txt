@@ -3342,3 +3342,89 @@ OK log in b2-home
   * b2-protect / Hiring "Hiring Hiring": went to b5-hiring-body-content
   * b2-protect / Account "Account Account": went to b7-account-body-content
   * b2-protect / b2-help "Talk to Laboura, 08048318000 · ID BZ-00004 Talk to Laboura 0": went to x2-help-live-body-content
+  pressed 89; seen and not pressed: 424
+    - s1-body-content s1-lang-Hindi
+    - s1-body-content s1-lang-Kannada
+    - s1-body-content s1-video
+    - s1-body-content s1-privacy
+    - s1-body-content s1-help
+    - s1-body-content s1-change-lang
+    - live-s2-login-body-content Back
+    - live-s2-login-body-content s2-role-ref
+    - live-s2-login-body-content s2-phone
+    - live-s2-login-body-content Read the privacy policy
+    - live-s2-login-body-content s2-code
+    - live-s2-login-body-content s2-code-again
+    - live-s2-login-body-content s2-key-1
+    - live-s2-login-body-content s2-key-3
+    - live-s2-login-body-content s2-key-5
+    - live-s2-login-body-content s2-key-7
+    - live-s2-login-body-content s2-key-9
+    - live-s2-login-body-content s2-key-0
+    - live-s2-login-body-content s2-key-del
+    - live-s2-login-body-content s2-call
+    - j1-register-body-content Back
+    - j1-register-body-content j1-dob-day
+    - j1-register-body-content j1-dob-year
+    - j1-register-body-content January
+    - j1-register-body-content February
+    - j1-register-body-content April
+    - j1-register-body-content May
+    - j1-register-body-content Month: March
+    - j1-register-body-content j1-work-search
+    - j1-register-body-content j1-trade-Kitchen helper
+    - j1-register-body-content j1-trade-Waiter
+    - j1-register-body-content j1-trade-Housekeeping
+    - j1-register-body-content j1-trade-Driver
+    - j1-register-body-content j1-trade-Security guard
+    - j1-register-body-content j1-trade-Head chef
+    - j1-register-body-content j1-trade-Home cook
+    - j1-register-body-content j1-pictures
+    - j1-register-body-content Cook
+    - j1-register-body-content Fewer years as Cook
+    - j1-register-body-content I am new, or less than 1 year
+    - j1-register-body-content j1-locate
+    - j1-register-body-content j1-area-search
+    - j1-register-body-content j1-area-Banashankari
+    - j1-register-body-content j1-area-Banaswadi
+    - j1-register-body-content j1-area-Basavanagudi
+    - j1-register-body-content j1-area-Bellandur
+    - j1-register-body-content j1-area-Vijayanagar
+    - j1-register-body-content 3 km
+    - j1-register-body-content 5 km
+    - j1-register-body-content 8 km
+    - j1-register-body-content 15 km
+    - j1-register-body-content 20 km
+    - j1-register-body-content Each month
+    - j1-register-body-content Each day
+    - j1-register-body-content Lower: Lowest salary, per month
+    - j1-register-body-content j1-salary-min
+    - j1-register-body-content Raise: Lowest salary, per month
+    - j1-register-body-content Lower: Salary you hope for, per month
+    - j1-register-body-content j1-salary-max
+    - j1-register-body-content Raise: Salary you hope for, per month
+    - j1-register-body-content Night
+    - j1-register-body-content Any shift
+    - j1-register-body-content In 1 week
+    - j1-register-body-content In 1 month
+    - j1-register-body-content Part time, A few hours a day, or some days a week
+    - j1-register-body-content j1-name
+    - j1-register-body-content Female
+    - j1-register-body-content Other
+    - j1-register-body-content English
+    - j1-register-body-content Tamil
+    - j1-register-body-content Telugu
+    - j1-register-body-content Urdu
+    - j1-register-body-content Malayalam
+    - j1-register-body-content Marathi
+    - j1-register-body-content Bengali
+    - j1-register-body-content Odia
+    - j1-register-body-content j1-partner-code
+    - j1-register-body-content 6. Promotions (optional): I consent to receiving promotional offers and news from Laboura.
+    - j1-register-body-content Read the privacy notice
+    - j1-register-body-content j1-jobs
+OK every button from b2-home
+ENGLISH LEFT ON SCREENS: 0
+
+### a home with no Google Maps place signs up
+  tap s1-lang-English "English English English"
