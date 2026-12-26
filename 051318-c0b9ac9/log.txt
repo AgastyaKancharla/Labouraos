@@ -766,3 +766,5 @@ Real jobs nearby.
   * j3-jobs-live-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
   * j5-requests-body-content / Interviews "Interviews Interviews": NOTHING CHANGED
   * j7-my-jobs-body-content / Interviews "Interviews Interviews": went to j5-requests-body-content
+  * j5-requests-body / j5-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+  * j5-requests-body / Home "Home Home": went to j2-home-body-content
