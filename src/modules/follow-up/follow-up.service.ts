@@ -17,6 +17,8 @@ import { istDateKey } from '../signup-tracker/signup-timing';
 import { JoiningDateChangeService } from '../placement/joining-date-change.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { CandidateIntroductionService } from '../vacancy/candidate-introduction.service';
+import { settleMutualInterest } from '../vacancy/mutual-interest-task';
+import { settleShopCheck, SHOP_CHECK_TASK_KIND } from '../vacancy/shop-check-task';
 import {
   ALLOWED_FOLLOW_UP_CALL_PURPOSES,
   FOLLOW_UP_ANSWERS,
@@ -28,6 +30,8 @@ import {
   RepeatBusinessAnswer,
   TIME_CHANGE_ANSWERS,
   JOINING_DATE_ANSWERS,
+  MUTUAL_INTEREST_ANSWERS,
+  SHOP_CHECK_ANSWERS,
   MATCHMAKER_FOLLOW_UP_KINDS,
   INTERVIEW_RESULT_CHASE_KIND,
   FEE_CHASE_KIND,
@@ -292,6 +296,15 @@ export class FollowUpService {
         // An older app sends no date: the task closes only once someone has moved the placement to a day that has not passed.
         throw new BadRequestException('Pick the new joining date that was agreed on the call');
       }
+    } else if (task.kind === 'mutual_interest') {
+      if (!(MUTUAL_INTEREST_ANSWERS as readonly string[]).includes(dto.answer as string)) {
+        throw new BadRequestException(`Invalid answer '${dto.answer}' for a "both said Interested" call; use one of ${MUTUAL_INTEREST_ANSWERS.join(', ')}`);
+      }
+    } else if (task.kind === SHOP_CHECK_TASK_KIND) {
+      if (!(SHOP_CHECK_ANSWERS as readonly string[]).includes(dto.answer as string)) {
+        throw new BadRequestException(`Invalid answer '${dto.answer}' for a shop check call; use one of ${SHOP_CHECK_ANSWERS.join(', ')}`);
+      }
+      if (dto.answer === 'shop_not_ok' && !dto.notes?.trim()) throw new BadRequestException('Write why this shop is not OK');
     } else if (isRepeatBusinessKind(task.kind)) {
       if (!REPEAT_BUSINESS_ANSWERS.includes(dto.answer as RepeatBusinessAnswer)) {
         throw new BadRequestException(
@@ -409,6 +422,9 @@ export class FollowUpService {
         notes: dto.notes ?? null,
       },
     });
+    // Laboura app: the pair is booked, or closed when they are not going ahead.
+    if (task.kind === 'mutual_interest') await settleMutualInterest(this.prisma, task.id, dto.answer);
+    if (task.kind === SHOP_CHECK_TASK_KIND) await settleShopCheck(this.prisma, task.subjectId, dto.answer, actorId, now);
 
     await this.auditService.log({
       actorId,

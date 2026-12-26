@@ -722,3 +722,37 @@ Format:
 **Symptom:** On a real Android screen only: after a wrong code, the first digit typed again was kept and the rest was lost, because the box lost the keyboard. No jest test could show it. The virtual phone run found it.
 **Cause:** `FitScroll` (`customer/src/v2/fit.tsx`) wraps every page in two Views that get a style only while the page is shrunk to fit. Android leaves a View without a look of its own out of the native tree ("view flattening"), so when an error line came or went and the page started or stopped shrinking, every box below moved to a new native parent and lost its focus.
 **Fix:** `collapsable={false}` on both Views, so the native tree never changes. Watch out for the same in any wrapper around an `Input` whose style turns on and off.
+
+## "Any shift" vacancies were hidden from day and night people (25 Dec 2026)
+**Symptom:** A vacancy open to any shift, or confirmed on WhatsApp without a shift (saved as `any`), was shown only to job seekers who had also chosen "any".
+**Cause:** Matching treated `any` as a wildcard on the job seeker's side only; the vacancy's `any` was compared word for word with `day` or `night`. The same comparison was written in three places.
+**Fix:** ONE rule, `shiftFits()` in `src/modules/business/business-shift.ts`, used by matching, its "left out" count and the Matches preview. A `rotational` vacancy stays strict on purpose: it includes nights.
+**Watch out:** in `matching.service.spec.ts` the default page holds 3 people, so a test with 4 matches must raise `matchPageSize`.
+
+## People the office registered on a call could not get into the app under PIN sign-in (25 Dec 2026)
+**Symptom:** A job seeker or business registered by staff typed the number, made a PIN, got an empty account, and could not register (the number is already on the office's record).
+**Cause:** PIN sign-in does not prove the number, so by design it never links the office's records; there was no other way to link them.
+**Fix:** A staff step, `POST /customer-accounts/connect-records` (`CustomerPinService.connectOfficeRecords`): after a check on a call it links the records (`linkedVia: staff_confirmed`), clears the account's PIN, signs every phone out and opens the 30-minute "set a PIN" window.
+**Watch out:** never link on a typed number alone, and never keep the old PIN when linking: whoever set it was not checked.
+
+## "Let them set a new PIN" said yes for a blocked app account (25 Dec 2026)
+**Symptom:** `POST /customer-accounts/pin-reset` for a blocked account answered 200 with a time, but the app kept answering "needs help", so staff would tell the person something that cannot work.
+**Cause:** `allowPinReset` refused only a missing or deleted account; `state()` answers `needs_help` for a blocked one whatever the window says.
+**Fix:** a blocked account answers `409 NOT_ALLOWED` and no window opens. Found while building the "App sign-in help" screen, which shows staff the time.
+
+## "Both said Interested" between two app sign-ups stood on nobody's work list (25 Dec 2026)
+**Symptom:** The app told a job seeker and a business "Laboura will call you", but when both had signed up in the app the follow-up task had no agent, and no agent, Team Lead or field list shows a task nobody holds.
+**Cause:** The task took the record's own agent (assigned, registering, account agent, lead creator). A record made in the app has none of the four; its agent is on `SignupTracker.assignedStaffId`, and often not yet.
+**Fix:** `SignupTrackerService.takeUnassignedInterests`, part of the sign-up desk's sweep, gives such a task out by that desk's own rule (existing agent on shift, else language, else fair share). Nobody on shift: the next sweep tries again.
+**Watch out:** any new task about an app sign-up needs the same question: who holds it when `assignedStaffId`, `registeredByStaffId`, `accountAgentId` and `leadCreatedByStaffId` are all empty?
+
+## An app account kept a record after staff corrected the record's number (25 Dec 2026)
+**Symptom:** A profile linked by staff on a call (`linkedVia: staff_confirmed`) stayed in the app account of the old number after the number on the record was corrected and the account could not follow it.
+**Cause:** `CustomerScopeService.stillMine` cuts profiles that rest on the mobile, but its list named only `phone_match` and `self_registered`; the new way of linking was not added.
+**Fix:** `PHONE_BOUND_LINKS` holds all three. A new `linkedVia` value must be put there or left out on purpose.
+
+## A code before the PIN must also cover PINs that were set without one (25 Dec 2026)
+**Symptom:** (design trap, found while adding the switch `app_signup_code`) asking for a code only from NEW numbers would leave every PIN made before the switch working, although nobody had checked who made it; and linking the office's records to "an account that has a PIN" would hand them to a stranger.
+**Cause:** `pinHash` says that somebody set a PIN, not that the number is theirs. Only `phoneVerifiedAt` (a code) or a staff check on a call says that.
+**Fix:** `CustomerPinService.state` asks for a code whenever the number is not known to be the person's, whatever PIN is there; a PIN set with a code signs all other phones out. A first PIN set with no proof at all clears an older `phoneVerifiedAt`, which was about somebody else's sign-in.
+**Watch out:** test files share one database, so a runtime switch that changes sign-in is turned on by a spy on `RuntimeSwitchService.isOn` in that one app instance, never by writing the row.

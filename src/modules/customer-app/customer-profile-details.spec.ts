@@ -320,6 +320,15 @@ describe('CustomerProfileDetailsService', () => {
       expect((audit.log.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toMatchObject({ entityType: 'business', changedFields: ['openingTime', 'billingEmail'] });
     });
 
+    it('the one-line address follows the parts it was made from; one written by hand stays', async () => {
+      const made = setup({ profile: owner, business: { address: '12, 8th Phase, JP Nagar, 560078' } });
+      await made.service.update('acc-1', 'p-1', { street: '9th Phase' });
+      expect(made.prisma.business.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ street: '9th Phase', address: '12, 9th Phase, JP Nagar, 560078' }) }));
+      const written = setup({ profile: owner, business: { address: 'Behind the temple, JP Nagar' } });
+      await written.service.update('acc-1', 'p-1', { street: '9th Phase' });
+      expect(written.prisma.business.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ address: 'Behind the temple, JP Nagar' }) }));
+    });
+
     it('never takes a GST or licence number, and refuses a household type', async () => {
       const { service } = setup({ profile: owner });
       await expect(errorOf(service.update('acc-1', 'p-1', { gstNumber: '29ABCDE1234F1Z5' }))).resolves.toMatchObject({ status: 400, field: 'gstNumber' });

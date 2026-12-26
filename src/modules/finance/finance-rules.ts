@@ -213,7 +213,9 @@ export function matchHints(input: {
   creditAt: Date;
   payerName: string | null;
   remark: string | null;
-  payment: { expectedPaise: number; type: string; reference: string | null; createdAt: Date; payerHint: string | null; names: string[] };
+  /** The credit's own UTR: the 12 digits the payer typed in the app or on the pay page are compared with it. */
+  creditUtr?: string | null;
+  payment: { expectedPaise: number; type: string; reference: string | null; createdAt: Date; payerHint: string | null; names: string[]; code?: string | null };
 }): { score: number; reasons: string[]; shortByPaise: number } | null {
   const { payment } = input;
   const shortBy = payment.expectedPaise - input.creditPaise;
@@ -227,13 +229,20 @@ export function matchHints(input: {
   if (payment.reference && remark.includes(payment.reference.toUpperCase())) {
     score += 40;
     reasons.push('Reference in the bank note');
+  } else if (payment.code && noteHasCode(remark, payment.code)) {
+    // The company's merchant UPI link (COMPANY_UPI_MCC) carries no reference, only the payment code as its note.
+    score += 40;
+    reasons.push('Payment code in the bank note');
   }
   const payer = firstWord(input.payerName);
   if (payer && payment.names.some((n) => firstWord(n) === payer)) {
     score += 20;
     reasons.push('Same first name');
   }
-  if (payment.payerHint && remark.includes(payment.payerHint.toUpperCase())) {
+  if (payment.payerHint && payment.payerHint === (input.creditUtr ?? '').trim()) {
+    score += 40;
+    reasons.push('The payer typed this UTR');
+  } else if (payment.payerHint && remark.includes(payment.payerHint.toUpperCase())) {
     score += 10;
     reasons.push('UTR the payer typed matches');
   }
@@ -243,6 +252,15 @@ export function matchHints(input: {
     reasons.push(minutes < 60 ? `${minutes} min after the link was sent` : `${Math.round(minutes / 60)} h after the link was sent`);
   }
   return { score, reasons, shortByPaise: Math.max(0, shortBy) };
+}
+
+/** The payment code as a whole word of the (upper case) note: PAY-0001 is not found inside PAY-00012. */
+function noteHasCode(remark: string, code: string): boolean {
+  const wanted = code.toUpperCase();
+  for (let at = remark.indexOf(wanted); at >= 0; at = remark.indexOf(wanted, at + 1)) {
+    if (!/[A-Z0-9]/.test(remark[at - 1] ?? ' ') && !/[A-Z0-9]/.test(remark[at + wanted.length] ?? ' ')) return true;
+  }
+  return false;
 }
 
 function firstWord(name: string | null | undefined): string | null {

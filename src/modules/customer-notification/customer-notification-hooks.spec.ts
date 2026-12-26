@@ -144,6 +144,30 @@ describe('Customer app notification hooks on existing events', () => {
     expect(none.notify).not.toHaveBeenCalled();
   });
 
+  it('selected and not selected: one message each for the job seeker, with no reason and no business', async () => {
+    const yes = build({ interview: { jobSeekerId: 'js-1', result: 'selected', jobSeeker: { status: 'active' } } });
+    await yes.hooks.interviewResultRecorded('iv-1');
+    expect(yes.notify.mock.calls).toEqual([[{ jobSeekerId: 'js-1' }, 'interview_selected', {}, { dedupeKey: 'interview_selected:iv-1' }]]);
+
+    const no = build({ interview: { jobSeekerId: 'js-1', result: 'not_selected', jobSeeker: { status: 'active' } } });
+    await no.hooks.interviewResultRecorded('iv-2');
+    expect(no.notify.mock.calls).toEqual([[{ jobSeekerId: 'js-1' }, 'interview_not_selected', {}, { dedupeKey: 'interview_not_selected:iv-2' }]]);
+  });
+
+  it('a no-show, a missing result or a missing interview sends nothing; "keeps looking" never goes to someone out of matching', async () => {
+    for (const interview of [
+      { jobSeekerId: 'js-1', result: 'candidate_no_show', jobSeeker: { status: 'active' } },
+      { jobSeekerId: 'js-1', result: null, jobSeeker: { status: 'active' } },
+      { jobSeekerId: 'js-1', result: 'not_selected', jobSeeker: { status: 'deactivated' } },
+      { jobSeekerId: 'js-1', result: 'not_selected', jobSeeker: { status: 'paused' } },
+      null,
+    ]) {
+      const { hooks, notify } = build({ interview });
+      await hooks.interviewResultRecorded('iv-3');
+      expect(notify).not.toHaveBeenCalled();
+    }
+  });
+
   it('visit booked only when the owner picked a time; business approved; vacancy confirmed', async () => {
     const when = new Date('2026-11-29T05:30:00Z');
     const v = build({ visitAssignment: { businessId: 'bz-1', status: 'assigned', requestedFor: when, assignedStaff: { name: 'Suresh Gowda' } } });
@@ -167,6 +191,8 @@ describe('Customer app notification hooks on existing events', () => {
     prisma.payment.findUnique.mockRejectedValue(new Error('database down'));
     await expect(hooks.jobSeekerPaymentConfirmed('pay-x')).resolves.toBeUndefined();
     await expect(hooks.paymentApproved('pay-x')).resolves.toBeUndefined();
+    prisma.interview.findUnique.mockRejectedValue(new Error('database down'));
+    await expect(hooks.interviewResultRecorded('iv-x')).resolves.toBeUndefined();
   });
 });
 

@@ -2,6 +2,8 @@ import { isOnboardingOnlyLink } from '../consent/consent-link.service';
 import { quickOnboardingOn, savedByStaff } from '../business/quick-onboarding';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
+import { assertLinkMayAskPayment } from '../../common/customer-auth/app-payment';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { codedError } from '../../common/http/coded-error';
 import { formatINR } from '../../common/money/money';
@@ -65,6 +67,7 @@ export class BusinessJourneyService {
     private readonly otp: OtpService,
     private readonly otpLimiter: PublicOtpLimiter,
     @Optional() private readonly pageGate?: PageGateService,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   // ---------------------------------------------------------------- where a business stands
@@ -218,7 +221,7 @@ export class BusinessJourneyService {
       throw error;
     }
     if (row.purpose !== 'business_agreement' || !row.phone) throw new BadRequestException('A valid business agreement link is required');
-    return { id: row.id, businessId: row.subjectId, phone: row.phone, createdByStaffId: row.createdByStaffId ?? null, onboardingOnly: isOnboardingOnlyLink(row.metadata) };
+    return { id: row.id, businessId: row.subjectId, phone: row.phone, createdByStaffId: row.createdByStaffId ?? null, onboardingOnly: isOnboardingOnlyLink(row.metadata), metadata: row.metadata };
   }
 
   private gateLink(link: { id: string; phone: string; businessId: string }) {
@@ -381,6 +384,8 @@ export class BusinessJourneyService {
     if (business.firstHirePaidAt) return { paid: true as const };
     // Owner, 20 Dec 2026: an onboarding-only link never asks for money; the agent sends the payment link separately.
     if (link.onboardingOnly) throw new ConflictException('This link is for signing up only. Your Laboura agent will send the payment link separately.');
+    // Paying in the app off: a link the app opened makes no request (the agent's links are not affected).
+    await assertLinkMayAskPayment(link.metadata, this.switches);
     // Owner, 19 Dec 2026: the agent set the plan (never set = the default ₹499); the page shows it and pays at once.
     const choice = await firstHireChoice(this.prisma, await this.pricing.current(), link.businessId);
     const payment = await this.firstHire.requestPaymentOnJourney(link.businessId, link.id);
