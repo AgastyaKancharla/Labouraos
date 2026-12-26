@@ -193,7 +193,9 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.registerJobSeeker.mock.calls[0]?.[1]).toEqual({ requestId: PIN_PROOF, code: '' });
     // "You are in": the name he typed and the code the server gave.
     expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('You are in, Meena Kumari');
-    expect(screen.getByTestId('j1-done-code')).toHaveTextContent('JS-2001');
+    // The ID card has only what he typed and the server's code; nobody is called verified.
+    expect(screen.getByTestId('j1-done-card')).toHaveTextContent(/Not verified yet.*Meena Kumari.*Cook · 5 years.*BTM Layout · up to 10 km from home.*Wants ₹16,000.*Day · Full time.*ID JS-2001.*Kannada, Hindi/);
+    expect(screen.queryByText(/\bfee\b|₹499|to pay\b/i)).toBeNull();
     // His ticks are saved on his own link, once, with the hash of the text he saw.
     expect(api.sheetLink).toHaveBeenCalledWith('p-new', 'registration');
     expect(steps.submitConsent).toHaveBeenCalledTimes(1);
@@ -269,6 +271,52 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(await screen.findByTestId('j1-done-name')).toBeTruthy();
     expect(api.sheetLink).not.toHaveBeenCalled();
     expect(screen.getByText(/Your permission, photo and ID check are still to do\./)).toBeTruthy();
+  });
+
+  it('the pictures are the works of the server\'s own list, and "All work" opens the whole list', async () => {
+    const more = { salaryMinPaise: 1_500_000, salaryMaxPaise: 2_000_000, legalMinimumPaise: 2_340_000 };
+    const api = fakeApi({ formOptions: async () => ({ ...formOptions, trades: [...formOptions.trades, { id: 't-barista', name: 'Barista', ...more }] }) });
+    await draw(api);
+    await passAge();
+    expect(screen.getByText('Or tap a picture')).toBeTruthy();
+    // No picture for a work the server does not have, and none made up for one without a picture.
+    expect(screen.queryByText('Waiter')).toBeNull();
+    expect(screen.queryByText('Barista')).toBeNull();
+    await fireEvent.press(screen.getByTestId('j1-all-work'));
+    expect(screen.queryByText('Or tap a picture')).toBeNull();
+    await fireEvent.press(screen.getByTestId('j1-trade-Barista'));
+    // Picked: its chip shows, and the pictures are back.
+    expect(screen.getByLabelText('Remove Barista')).toBeTruthy();
+    expect(screen.getByText('Or tap a picture')).toBeTruthy();
+    // Another word for a work finds it, and says why.
+    await fireEvent.changeText(screen.getByTestId('j1-work-search'), 'chef');
+    expect(screen.getByTestId('j1-trade-Cook')).toHaveTextContent(/^Cook.*also called: chef/);
+  });
+
+  it('the salary card: + starts at the usual pay of the server, − and + move it, and more than usual is said', async () => {
+    const api = fakeApi();
+    await draw(api);
+    await passAge();
+    await fireEvent.press(screen.getByTestId('j1-trade-Cook'));
+    await next();
+    await fireEvent.press(screen.getByText('I am new, or less than 1 year'));
+    await next();
+    await fireEvent.press(screen.getByTestId('j1-area-JP Nagar'));
+    await next();
+    await fireEvent.press(screen.getByText('5 km'));
+    await next();
+    await fireEvent.press(screen.getByLabelText('Raise: Lowest salary, per month'));
+    expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
+    await fireEvent.press(screen.getByLabelText('Raise: Lowest salary, per month'));
+    expect(screen.getByTestId('j1-salary-min').props.value).toBe('17000');
+    await fireEvent.press(screen.getByLabelText('Lower: Lowest salary, per month'));
+    expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
+    expect(screen.getByText('Usual pay: Cook')).toBeTruthy();
+    expect(screen.queryByText(/fewer jobs will suit you/)).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '40000');
+    expect(screen.getByTestId('j1-usual')).toHaveTextContent(/fewer jobs will suit you/);
+    // How many jobs that is, the server does not say: no number is made up.
+    expect(screen.queryByText(/\d+ jobs/)).toBeNull();
   });
 
   it('registered on a call before: the first step offers a call or a call-back, before any typing', async () => {

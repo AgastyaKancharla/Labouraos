@@ -5,10 +5,10 @@ import type { ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { defaultPushApi, type InboxMessage, type NotificationSettings, type PushApi } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
-import { t2 } from '../i18n';
+import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, type V2Route } from '../nav';
-import { Between, Btn, C, Card, Col, Header, Icon, List, Pill, Screen, Tile, Toggle, Txt, ic, tileFg } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, List, Pill, Row, Screen, Tile, Toggle, Txt, ic, tileFg, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { alertText } from './alertText';
 import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
@@ -18,6 +18,8 @@ import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
  * present app's Messages screen reads it (GET /me/inbox). Newest first, the server's own words and time,
  * read on open, "Mark all read", older pages on request, and which optional alerts are wanted (GET and PUT
  * /me/notification-settings). Alerts show inside the app only, so nothing here promises a message outside it. Nothing is made up: an empty inbox says so.
+ * Drawn as the design's X1Alerts: filter chips, a heading for each day, a coloured tile for what the message is about, and
+ * the red dot on what is not read. "Needs reply" is left out: the server does not say which message waits for an answer.
  */
 
 /** The same key as the present app's notification switches, so both read one answer. */
@@ -29,6 +31,60 @@ type SettingsChange = Partial<Pick<NotificationSettings, 'jobUpdates' | 'promoti
 export function alertTime(iso: string): string {
   return Number.isNaN(new Date(iso).getTime()) ? '' : `${formatDayIst(iso)}, ${formatTimeIst(iso)}`;
 }
+
+// ------------------------------------------------------------------ how a message looks
+
+/** A message about money (paid, refunded, a payout, a fee): the "Payments" filter. */
+export function isPaymentAlert(kind: string): boolean {
+  return /^(payment|fee|refund|payout)_|^(referral_paid|selected_pay_fee)$/.test(kind.toLowerCase());
+}
+
+/** The tile of a message, from the server's kind; a kind the app does not know gets the bell. */
+export function alertLook(kind: string): { d: string; tone: Tone } {
+  const k = kind.toLowerCase();
+  if (isPaymentAlert(k)) return { d: ic.rupee, tone: 'blue' };
+  if (/^(interest_|meeting_match|candidates_shared|replacement_found)/.test(k)) return { d: ic.users, tone: 'green' };
+  if (/^(interview|meeting_)/.test(k)) return { d: ic.cal, tone: 'blue' };
+  if (/^(joining_|job_checkin|guarantee_)/.test(k)) return { d: ic.briefcase, tone: 'green' };
+  if (/^(hit_|id_check_retry|shop_check_not_ok|match_gone|selection_cancelled|replacement_cancelled)/.test(k)) return { d: ic.warn, tone: 'amber' };
+  if (/^(id_check_|shop_check_|business_approved)/.test(k)) return { d: ic.shield, tone: 'green' };
+  if (/^(job_match|offer_|vacancy_)/.test(k)) return { d: ic.briefcase, tone: 'blue' };
+  if (k.startsWith('referral_')) return { d: ic.user, tone: 'green' };
+  if (k === 'visit_booked') return { d: ic.pin, tone: 'blue' };
+  if (k === 'promotion') return { d: ic.star, tone: 'grey' };
+  return { d: ic.bell, tone: 'blue' };
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+const IST_MS = (5 * 60 + 30) * 60_000;
+/** The India day a time falls on, as a count of days; null for a time that cannot be read. */
+const dayOfTime = (at: number): number | null => (Number.isNaN(at) ? null : Math.floor((at + IST_MS) / DAY_MS));
+
+export interface AlertDay {
+  key: string;
+  /** "Today", "Yesterday" or "Fri 20 Nov"; empty when the server sent no usable time. */
+  label: string;
+  items: InboxMessage[];
+}
+
+/** The messages under a heading for each day, in the server's own order. */
+export function alertDays(items: readonly InboxMessage[], now: number): AlertDay[] {
+  const today = dayOfTime(now) ?? 0;
+  const days: (AlertDay & { day: number | null })[] = [];
+  for (const message of items) {
+    const day = dayOfTime(new Date(message.createdAt).getTime());
+    const last = days[days.length - 1];
+    if (last && last.day === day) last.items.push(message);
+    else {
+      const label = day === null ? '' : day === today ? t2('Today') : day === today - 1 ? t2('Yesterday') : formatDayIst(message.createdAt);
+      days.push({ key: message.id, day, label, items: [message] });
+    }
+  }
+  return days;
+}
+
+type Filter = 'All' | 'Not read' | 'Payments';
+const FILTERS: readonly Filter[] = ['All', 'Not read', 'Payments'];
 
 /** The remade screen a job seeker's message is about; null when it has none of its own. */
 function jobSeekerScreen(kind: string): V2Route | null {
@@ -89,6 +145,9 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
   const pages = inbox.data?.pages ?? [];
   const items = pages.flatMap((page) => page.items);
   const unread = pages[0]?.unreadCount ?? 0;
+  const [filter, setFilter] = useState<Filter>('All');
+  const [now] = useState(() => Date.now());
+  const shown = items.filter((message) => filter === 'All' || (filter === 'Not read' ? !message.readAt : isPaymentAlert(message.kind)));
 
   const open = (message: InboxMessage) => {
     if (!message.readAt) markRead.mutate(message.id);
@@ -120,47 +179,69 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
       {inbox.isError ? <ErrorBody error={inbox.error} onRetry={() => void inbox.refetch()} /> : null}
 
       {inbox.data && items.length === 0 ? (
-        <Card variant="soft" gap={6}>
-          <Txt v="h2" testID="x1-empty">No alerts yet</Txt>
-          <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
+        <Card variant="soft" row>
+          <Tile tone="blue">
+            <Icon d={ic.bell} size={22} color={tileFg('blue')} sw={2.2} />
+          </Tile>
+          <Col grow gap={4}>
+            <Txt v="h2" testID="x1-empty">No alerts yet</Txt>
+            <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
+          </Col>
         </Card>
       ) : null}
 
       {items.length > 0 ? (
         <>
+          <Row wrap gap={8}>
+            {FILTERS.map((name) => (
+              <Chip key={name} label={name} on={filter === name} onPress={() => setFilter(name)} />
+            ))}
+          </Row>
           <Txt v="tiny" muted w={600} testID="x1-unread">{unread > 0 ? t2('{n} not read', { n: unread }) : 'All read'}</Txt>
-          <List>
-            {items.map((message, i) => {
-              const isUnread = !message.readAt;
-              const urgent = message.priority === 'urgent' && isUnread;
-              const about = many ? (profiles.find((p) => p.id === message.profileId)?.displayName ?? null) : null;
-              const time = alertTime(message.createdAt);
-              const tone = urgent ? 'orange' : 'blue';
-              return (
-                <Pressable
-                  key={message.id}
-                  onPress={() => open(message)}
-                  accessibilityRole="button"
-                  accessibilityLabel={[alertText(message.title), alertText(message.body), time, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
-                  style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === items.length - 1 ? { borderBottomWidth: 0 } : null]}
-                  testID={`x1-item-${message.id}`}
-                >
-                  <Tile small tone={tone}>
-                    <Icon d={ic.bell} size={19} color={tileFg(tone)} sw={2.2} />
-                  </Tile>
-                  <Col grow gap={4}>
-                    <Between align="flex-start">
-                      <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
-                      {urgent ? <Pill tone="red">Urgent</Pill> : null}
-                    </Between>
-                    <Txt v="tiny" muted>{alertText(message.body)}</Txt>
-                    <Txt v="tiny" muted>{[time, about].filter(Boolean).join(' · ')}</Txt>
-                  </Col>
-                  {isUnread ? <View style={styles.dot} testID={`x1-unread-dot-${message.id}`} /> : null}
-                </Pressable>
-              );
-            })}
-          </List>
+          {shown.length === 0 ? <Txt v="note" testID="x1-none-here">Nothing here.</Txt> : null}
+          {alertDays(shown, now).map((day) => (
+            <Col key={day.key} gap={10}>
+              {day.label ? (
+                <Txt v="tiny" muted w={700} style={styles.day}>
+                  {day.label}
+                </Txt>
+              ) : null}
+              <List>
+                {day.items.map((message, i) => {
+                  const isUnread = !message.readAt;
+                  const urgent = message.priority === 'urgent' && isUnread;
+                  const about = many ? (profiles.find((p) => p.id === message.profileId)?.displayName ?? null) : null;
+                  const full = alertTime(message.createdAt);
+                  const look = alertLook(message.kind);
+                  const tone: Tone = urgent ? 'orange' : look.tone;
+                  return (
+                    <Pressable
+                      key={message.id}
+                      onPress={() => open(message)}
+                      accessibilityRole="button"
+                      accessibilityLabel={[alertText(message.title), alertText(message.body), full, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
+                      style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === day.items.length - 1 ? { borderBottomWidth: 0 } : null]}
+                      testID={`x1-item-${message.id}`}
+                    >
+                      <Tile small tone={tone}>
+                        <Icon d={look.d} size={19} color={tileFg(tone)} sw={2.2} />
+                      </Tile>
+                      <Col grow gap={4}>
+                        <Between align="flex-start">
+                          <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
+                          {full ? <Txt v="tiny" muted>{formatTimeIst(message.createdAt)}</Txt> : null}
+                        </Between>
+                        <Txt v="tiny" muted>{alertText(message.body)}</Txt>
+                        {about ? <Txt v="tiny" muted w={600}>{asTyped(about)}</Txt> : null}
+                        {urgent ? <Pill tone="red">Urgent</Pill> : null}
+                      </Col>
+                      {isUnread ? <View style={styles.dot} testID={`x1-unread-dot-${message.id}`} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </List>
+            </Col>
+          ))}
           {inbox.hasNextPage ? (
             <Btn
               label={inbox.isFetchingNextPage ? 'Loading…' : 'Show older alerts'}
@@ -232,6 +313,7 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
 
 const styles = StyleSheet.create({
   readAll: { paddingVertical: 11, paddingHorizontal: 4 },
+  day: { letterSpacing: 0.6, marginTop: 4, textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.badge, marginTop: 6 },
 });

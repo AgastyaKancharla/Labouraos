@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
@@ -7,6 +9,7 @@ import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import X2Help from '../screens/X2Help';
 import { V2Provider } from '../store';
+import { OFFICE_HOURS, officeOpen } from './designPartner';
 import LiveX2Help, { CALL_WINDOWS, requestLine } from './LiveX2Help';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -61,8 +64,8 @@ describe('the connected Help (LiveX2Help)', () => {
     await fireEvent.press(screen.getByTestId('x2-email'));
     expect(openURL).toHaveBeenLastCalledWith(`mailto:hello@laboura.test?subject=${encodeURIComponent('Help · JS-1234')}`);
 
-    // Nothing of the sample page: its numbers, its email, its ID, chat, questions or reports.
-    for (const sample of [/4831 8000/, /08048318000/, /91803 12719/, /hello@laboura\.com/, /LB-20481/, /WhatsApp/, /^Chat$/, /₹/, /Common questions/, /Report a problem/, /Open now/, /FFK Tower/]) {
+    // Nothing of the sample page: its numbers, its email, its ID, chat or its answers about fees.
+    for (const sample of [/4831 8000/, /08048318000/, /91803 12719/, /hello@laboura\.com/, /LB-20481/, /WhatsApp/, /^Chat$/, /₹/, /3 jobs/, /Placement service/, /FFK Tower/]) {
       expect(screen.queryByText(sample)).toBeNull();
     }
     openURL.mockRestore();
@@ -185,6 +188,50 @@ describe('the connected Help (LiveX2Help)', () => {
     expect(card).toHaveTextContent(/Grievance Officer: Test Officer · grievance@laboura\.test/);
     expect(screen.queryByText(/U78100KA2026PTC232414/)).toBeNull();
     expect(screen.queryByText(/Kancharla/)).toBeNull();
+  });
+
+  it('the hours are the company\'s own office hours, the same as on the server', async () => {
+    const source = readFileSync(join(__dirname, '../../../../src/common/office-hours.ts'), 'utf8');
+    expect(source).toContain(`OFFICE_HOURS_TEXT = '${OFFICE_HOURS}'`);
+    expect(source).toContain('OFFICE_OPEN_MINUTE = 9 * 60');
+    expect(source).toContain('OFFICE_CLOSE_MINUTE = 19 * 60');
+    expect(source).toContain('OFFICE_CLOSED_DAYS: readonly number[] = [0]');
+    // Saturday 26 Dec 2026, India time.
+    expect(officeOpen(Date.parse('2026-12-26T08:59:00+05:30'))).toBe(false);
+    expect(officeOpen(Date.parse('2026-12-26T09:00:00+05:30'))).toBe(true);
+    expect(officeOpen(Date.parse('2026-12-26T18:59:00+05:30'))).toBe(true);
+    expect(officeOpen(Date.parse('2026-12-26T19:00:00+05:30'))).toBe(false);
+    expect(officeOpen(Date.parse('2026-12-27T11:00:00+05:30'))).toBe(false);
+    await draw();
+    expect(await screen.findByTestId('x2-hours')).toHaveTextContent('Mon–Sat, 9 AM–7 PM');
+    expect(screen.getByText(/^(Open|Closed) now$/)).toBeTruthy();
+  });
+
+  it('a common question opens and shuts its answer', async () => {
+    await draw();
+    await fireEvent.press(await screen.findByTestId('x2-faq-1'));
+    expect(screen.getByTestId('x2-faq-1')).toHaveTextContent(/This app does not show your number/);
+    await fireEvent.press(screen.getByTestId('x2-faq-1'));
+    expect(screen.queryByText(/This app does not show your number/)).toBeNull();
+  });
+
+  it('"Report a problem" is a real call-back request that tells the agent what is reported', async () => {
+    const api = fakeApi({ callbackRequests: async () => [], requestCallback: async () => ({ id: 'cb-4' }) });
+    await draw(api);
+    await screen.findByTestId('x2-code');
+    await fireEvent.press(screen.getByTestId('x2-report-0'));
+    expect(screen.getByTestId('x2-reporting')).toHaveTextContent('You are reporting: Someone asked me for money');
+    await fireEvent.press(screen.getByTestId('x2-request-callback'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'other', when: 'now', from: null, to: null, note: 'Someone asked me for money' }));
+    expect(await screen.findByTestId('x2-callback-done')).toBeTruthy();
+    // One request at a time: nothing more is offered while this one waits.
+    expect(screen.queryByTestId('x2-report-0')).toBeNull();
+  });
+
+  it('while a request waits nothing can be reported by a second one', async () => {
+    await draw(fakeApi({ callbackRequests: async () => [request({ id: 'cb-2', status: 'open', doneAt: null })] }));
+    expect(await screen.findByTestId('x2-waiting')).toBeTruthy();
+    expect(screen.queryByTestId('x2-report-0')).toBeNull();
   });
 
   it('Privacy opens the remade privacy page', async () => {

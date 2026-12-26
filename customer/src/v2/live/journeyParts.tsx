@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import type { HitReason, JobSeekerHome, Journey, JourneyEntry, JourneyKind, OfferReply } from '@/api/types';
 import { countdown } from '@/lib/countdown';
 import { rupees } from '@/lib/money';
-import { t2, t2Join } from '../i18n';
+import { asTyped, t2, t2Join } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import type { Tone } from '../ui';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
@@ -149,10 +149,13 @@ export function openOffers(journey: Journey): JourneyEntry[] {
 
 const time = (iso: string | null): number => (iso ? Date.parse(iso) || 0 : 0);
 
+/** An interview counts as going on for this long after its start. */
+const AFTER_START_MS = 3 * 3_600_000;
+
 /** Booked interviews still ahead (or started in the last 3 hours), the next one first. */
 export function upcomingInterviews(journey: Journey, now: number): JourneyEntry[] {
   return journey.entries
-    .filter((e) => e.kind === 'interview_booked' && e.startsAt !== null && time(e.startsAt) > now - 3 * 3_600_000)
+    .filter((e) => e.kind === 'interview_booked' && e.startsAt !== null && time(e.startsAt) > now - AFTER_START_MS)
     .sort((a, b) => time(a.startsAt) - time(b.startsAt));
 }
 
@@ -161,47 +164,121 @@ export function newestFirst(entries: readonly JourneyEntry[]): JourneyEntry[] {
   return [...entries].sort((a, b) => time(b.at) - time(a.at));
 }
 
-// ------------------------------------------------------------------ before offers can come
+// ------------------------------------------------------------------ the drawing of a step
 
-export interface Waiting {
-  title: string;
-  body: string;
+/** "Cook · Test Tiffins": the work, and the business once the server may name it. */
+export function jobLine(e: JourneyEntry): string {
+  const business = businessOf(e);
+  return t2Join([e.trade, business ? asTyped(business) : null], ' · ') || t2('Interview');
 }
 
-/** The sign-up steps the server still waits for, in the order it asks for them. */
+/** "BTM Layout · ₹17,000 – ₹19,000 a month · Walk-in": only what the server sent. */
+export function subLine(e: JourneyEntry): string {
+  return t2Join([e.area ? asTyped(e.area) : null, salaryWords(e), interviewKind(e)], ' · ');
+}
+
+/** A booked interview whose time is over, with no result on the server yet. */
+export function resultDue(e: JourneyEntry, now: number): boolean {
+  return (e.kind === 'interview_booked' && e.startsAt !== null && time(e.startsAt) <= now - AFTER_START_MS) || (e.kind === 'interview_done' && e.result === null);
+}
+
+/** The four parts of an interview that came as an offer. `ended`: it stopped there, so no part is "now". */
+export const OFFER_STEPS = ['Offer', 'You said yes', 'Interview', 'Result'] as const;
+
+/** How far a step of the journey got: how many of the four parts are done. Null when it is not about an interview. */
+export function progressOf(e: JourneyEntry): { done: number; ended: boolean } | null {
+  switch (e.kind) {
+    case 'offer':
+      return { done: 1, ended: !e.canReply };
+    case 'offer_declined':
+    case 'offer_no_reply':
+      return { done: 1, ended: true };
+    case 'interview_booked':
+      return { done: 2, ended: false };
+    case 'interview_missed':
+    case 'interview_cancelled':
+    case 'interview_rescheduled':
+      return { done: 2, ended: true };
+    case 'interview_done':
+      return e.result ? { done: 4, ended: true } : { done: 3, ended: false };
+    default:
+      return null;
+  }
+}
+
+/** The lines under a step: only what the server sent for it. `running` = the guarantee, only while it runs. */
+export function detailsOf(e: JourneyEntry, running: Journey['guarantee']): string[] {
+  const out: string[] = [];
+  if (e.kind === 'offer') {
+    if (e.startsAt) out.push(t2('Interview: {when}', { when: whenIst(e.startsAt) }));
+    if (e.canReply && e.replyDueAt) out.push(t2('Reply by {when}', { when: whenIst(e.replyDueAt) }));
+  }
+  if (e.kind === 'offer_declined' && !e.hit) out.push('No warning for this.');
+  if (e.kind === 'interview_booked') {
+    if (e.startsAt) out.push(whenIst(e.startsAt));
+    const address = addressOf(e);
+    if (address) out.push(asTyped(address));
+  }
+  if (e.kind === 'interview_done' && e.result === 'selected') {
+    if (e.selectedSalaryPaise) out.push(t2('Salary {amount}', { amount: rupees(e.selectedSalaryPaise) }));
+    if (e.joiningDate) out.push(t2('Joining on {date}', { date: formatDayIst(e.joiningDate) }));
+  }
+  if (e.kind === 'interview_done' && e.result === 'not_selected') {
+    out.push(running ? t2('Not selected this time. This is not a warning, and your {n} days continue.', { n: running.of }) : 'Not selected this time. This is not a warning.');
+  }
+  if (e.kind === 'interview_rescheduled' && e.newStartsAt) out.push(t2('New time: {when}', { when: whenIst(e.newStartsAt) }));
+  return out;
+}
+
+// ------------------------------------------------------------------ while no interview is there
+
+export interface Waiting {
+  /** The server stopped offers after the last warning. */
+  paused: boolean;
+  title: string;
+  body: string;
+  /** "Your photo and ID check": what can be done now so that no interview waits for it; null when nothing is left. */
+  checks: string | null;
+}
+
+/** What is left of the permission, photo and ID check. An ID that the team is looking at is done for the person. Money is never in this list. */
 export function stepsLeft(home: JobSeekerHome): string[] {
   const s = home.steps;
+  const withTeam = (home.idWaitingForTeamLead === true || home.idPartlyVerified === true) && home.anotherIdRequested !== true;
   const left: string[] = [];
-  if (s.profile !== 'done') left.push('your details');
   if (s.consent !== 'done') left.push('permission');
   if (s.selfie !== 'done') left.push('photo');
-  if (s.payment !== 'done') left.push(home.payment.status === 'confirming' ? 'fee (being confirmed)' : 'fee');
-  if (s.idCheck !== 'done') left.push('ID check');
+  if (s.idCheck !== 'done' && !withTeam) left.push('ID check');
   return left;
 }
 
 /**
- * Why no interview offer can come yet, from the server's own Home answer; null when nothing is missing
- * (or Home could not be read). `payOn`: the fee can be paid in this app now; else it says that it cannot yet.
+ * What an empty Interviews, Interview or My jobs page says. Nothing waits for a sign-up step and nothing is asked to be paid here
+ * (owner, 26 Dec 2026), on any server and with any switch. `meetings`: paid interviews are on, so Interested leads to an interview.
  */
-export function waitingOf(home: JobSeekerHome | null, payOn = false, feeWithInterview = false): Waiting | null {
-  if (!home) return null;
-  if (home.guarantee.status === 'deactivated') {
+export function waitingOf(home: JobSeekerHome | null, meetings = false): Waiting {
+  if (home?.guarantee.status === 'deactivated') {
     return {
+      paused: true,
       title: 'Your profile is paused',
-      body: t2Join([t2('After {n} warnings interview offers stop. To start again, talk to Laboura from Help.', { n: home.guarantee.maxHits }), payOn ? null : "Laboura's team will tell you how to pay the fee."], ' '),
+      body: t2('After {n} warnings interview offers stop. To start again, talk to Laboura from Help.', { n: home.guarantee.maxHits }),
+      checks: null,
     };
   }
-  // Paid interviews on: looking and Interested wait for nothing, so no list of steps stands in the way.
-  if (feeWithInterview) return null;
-  const left = stepsLeft(home);
-  if (left.length === 0) return null;
-  const pay = home.steps.payment !== 'done' && home.payment.status === 'not_paid' ? (payOn ? 'The fee is under Me, My payments.' : "Laboura's team will tell you how to pay the fee.") : null;
-  const s = home.steps;
-  const here = s.consent !== 'done' || s.selfie !== 'done' || s.idCheck !== 'done' ? 'Go to Home to do your permission, photo and ID check.' : 'Talk to Laboura from Help and our team will tell you the next step.';
+  const left = home && home.guarantee.status !== 'placed' ? stepsLeft(home) : [];
+  const last = t2(left[left.length - 1] ?? '');
+  const things = left.length > 1 ? t2('{first} and {last}', { first: t2Join(left.slice(0, -1)), last }) : last;
   return {
-    title: 'Interviews start after your sign-up is complete',
-    body: t2Join([t2('Still to do: {things}.', { things: t2Join(left) }), here, pay], ' '),
+    paused: false,
+    title: 'No interview yet',
+    body: t2Join(
+      [
+        meetings ? 'Say Interested in jobs you like. When the business says yes too, the next step shows here.' : 'When a business wants to meet you, it shows here.',
+        home?.payment.status === 'confirming' ? 'Your payment is being checked. Do not pay again.' : null,
+      ],
+      ' ',
+    ),
+    checks: left.length > 0 ? t2('Your {things}', { things }) : null,
   };
 }
 
@@ -211,7 +288,7 @@ export interface MyJourney {
   profileId: string;
   /** The server's answer; null until it has come. */
   data: Journey | null;
-  /** The server's Home answer (for the sign-up steps); null when it has not come or could not be read. */
+  /** The server's Home answer (for a pause, a payment being checked, and the photo and ID check); null when it has not come or could not be read. */
   home: JobSeekerHome | null;
   /** Home has answered (or failed): an empty list may now say why it is empty. */
   homeSettled: boolean;

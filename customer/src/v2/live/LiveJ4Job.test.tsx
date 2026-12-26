@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
 import type { Interest, SuitableJob } from '@/api/interest';
+import type { ProfileDetails } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, jsProfile } from '@/test/fixtures';
 import { configWith, jobsPage, suitableJob } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import J4Job from '../screens/J4Job';
 import { V2Provider } from '../store';
+import { fitLines, seekerFacts } from './designSeeker';
 import LiveJ4Job from './LiveJ4Job';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -34,12 +36,36 @@ describe('one connected job (LiveJ4Job)', () => {
   it('shows the server\'s details, no business name, no call button and no payment', async () => {
     const api = serverWith();
     await show(api);
-    expect(await screen.findByTestId('j4-facts')).toHaveTextContent(/Pay₹17,100 to ₹19,300 a month.*ShiftDay shift.*Hours9:00 AM to 6:00 PM.*Weekly offMonday.*Also givenUniform, PF and ESI/);
+    expect(await screen.findByTestId('j4-facts')).toHaveTextContent(/ShiftDay shift.*Weekly offMonday.*BusinessHospital or clinic.*AreaTest Nagar.*UniformGiven.*PF and ESIGiven/);
+    expect(screen.getByTestId('j4-pay')).toHaveTextContent('Salary every month₹17,100–19,300');
+    expect(screen.getByTestId('j4-glance')).toHaveTextContent(/Timing9:00 AM to 6:00 PM.*You getUniformPF and ESI.*Distance1.7 km/);
+    expect(screen.getByTestId('j4-next-steps')).toHaveTextContent(/You tap Interested.*It is free.*The business says yes too.*The interview is fixed/);
+    // His own details did not come: nothing says that the job suits him.
+    expect(screen.queryByTestId('j4-fits')).toBeNull();
     expect(screen.getByText('Hospital or clinic · Test Nagar · 1.7 km away')).toBeTruthy();
     expect(screen.getByTestId('j4-name-later')).toHaveTextContent('The name of the business is not shown yet. You see it when the interview is fixed.');
-    for (const sample of [/₹499/, /JP Nagar/, /₹15,000/, /Call/, /WhatsApp/, /Verified/i, /3 jobs/, /24 hours/, /address/i]) expect(screen.queryByText(sample)).toBeNull();
+    for (const sample of [/₹499/, /JP Nagar/, /₹15,000/, /Call/, /WhatsApp/, /Verified/i, /3 jobs/, /24 hours/, /address/i, /fee/i, /Best match/, /by bike/, /Pays what you want/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByTestId('j4-state')).toBeNull();
     expect(api.payFirstHire).not.toHaveBeenCalled();
+  });
+
+  it('why it suits the person: only what is true next to the saved details', async () => {
+    const details = (values: ProfileDetails['values']): ProfileDetails => ({ profileId: 'p-js', kind: 'job_seeker', code: 'JS-1234', canEdit: true, values, locked: {} });
+    const suits = details({ trades: [{ trade: 'Housekeeping', years: 2 }], minSalary: 1_800_000, salaryPeriod: 'monthly', travelDistanceKm: 5, shiftPreference: 'day' });
+    await show(fakeApi({ config: configWith(true), suitableJobs: async () => jobsPage(), profileDetails: async () => suits }));
+    expect(await screen.findByTestId('j4-fits')).toHaveTextContent(/This is your work: Housekeeping.*It can pay the ₹18,000 a month you want.*It is within the 5 km you can go.*It is the shift you want/);
+    expect(screen.getByText('Pays what you want')).toBeTruthy();
+    // Another trade, more pay, a shorter way, another shift; then pay for a day, and no detail at all.
+    expect(fitLines(suitableJob(), seekerFacts(details({ trades: [{ trade: 'Cook', years: 2 }], minSalary: 2_500_000, salaryPeriod: 'monthly', travelDistanceKm: 1, shiftPreference: 'any' })))).toEqual([]);
+    expect(fitLines(suitableJob(), seekerFacts(details({ minSalary: 60_000, salaryPeriod: 'daily' })))).toEqual([]);
+    expect(fitLines(suitableJob(), seekerFacts(undefined))).toEqual([]);
+  });
+
+  it('a detail the server did not send is not drawn', async () => {
+    await show(serverWith({ businessKind: null, area: null, salaryMinPaise: null, salaryMaxPaise: null, shift: null, workingHours: null, weeklyOff: null, extras: [], distanceKm: null }));
+    expect(await screen.findByTestId('j4-name-later')).toBeTruthy();
+    for (const gone of ['j4-pay', 'j4-glance', 'j4-facts', 'j4-fits']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.queryByText(/null|undefined|₹/)).toBeNull();
   });
 
   it('"I\'m interested" sends it once, says what happens next, and can be taken back', async () => {

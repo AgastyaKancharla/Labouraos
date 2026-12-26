@@ -1110,8 +1110,8 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
     <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idcard}>
       <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
       <View style={{ padding: 12, paddingHorizontal: 14, gap: 10 }}>
-        <Between>
-          <Row gap={8}>
+        <Between style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexShrink: 1 }}>
             <Logo size={28} />
             <Text style={{ fontFamily: fonts.display700, fontSize: 15, color: C.white }}>Laboura</Text>
             <Text style={{ fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85 }}>{kind}</Text>
@@ -1152,7 +1152,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
           </Col>
         </Row>
         {foot ? (
-          <Between style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 }}>
+          <Between style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8, flexWrap: 'wrap' }}>
             {foot.map((word, i) => (
               <Text key={i} style={{ fontFamily: fonts.body500, fontSize: 12, color: C.white }}>
                 {word}

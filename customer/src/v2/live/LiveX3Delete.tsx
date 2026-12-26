@@ -4,15 +4,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { errorText } from '@/api/errorText';
-import { PIN_PROOF, type KeptItem } from '@/api/types';
+import { queryKeys } from '@/api/queryClient';
+import { PIN_PROOF, type KeptItem, type ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
+import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
 import { BigIcon, Btn, C, Card, Col, Header, Input, Li, List, NOTE_FG, Note, Screen, Tick, Tile, Txt, ic } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
+import { waitingPaise } from './designPartner';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -21,10 +24,13 @@ import { plainError } from './jobSeekerForm';
  * refund, the 4-digit PIN as the proof (PIN sign-in), then the real request (POST /me/deletion) and,
  * on Close, the sign-out. It is a request that Laboura's team works by hand: the screen says so, and
  * names no number of days because the server gives none. The sample's "why are you leaving" and
- * "pause my profile" are left out: the app has no call that sends them.
+ * "pause my profile" are left out: the app has no call that sends them. A partner with rewards on their way is told the
+ * real amount first (GET /me/profiles/:id/home); when it cannot be read, that row is left out.
  */
 
 type Translate = Parameters<typeof errorText>[0];
+
+const WHO: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
 
 const KEPT_WORDS: Record<KeptItem, string> = { payments: 'payments', invoices: 'invoices', refunds: 'refunds', payouts: 'payouts' };
 
@@ -53,9 +59,12 @@ export default function LiveX3Delete() {
   const router = useRouter();
   const { t } = useI18n();
   const api = useCustomerApi();
-  const { signOut, refreshAccount } = useAuth();
+  const { signOut, refreshAccount, activeProfile } = useAuth();
   const mode = useSignInMode();
   const info = useQuery({ queryKey: ['deletion-info'], queryFn: () => api.deletionInfo() });
+  const partnerId = activeProfile?.kind === 'referral_partner' ? activeProfile.id : '';
+  const partnerHome = useQuery({ queryKey: queryKeys.home(partnerId), queryFn: () => api.home(partnerId), enabled: partnerId !== '' });
+  const rewards = partnerHome.data?.kind === 'referral_partner' ? waitingPaise(partnerHome.data) : 0;
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [accepted, setAccepted] = useState(false);
   const [pin, setPin] = useState('');
@@ -161,6 +170,7 @@ export default function LiveX3Delete() {
         <Header
           back={step < 2}
           onBack={headerBack}
+          kicker={activeProfile ? WHO[activeProfile.kind] : undefined}
           title="Delete my account"
           right={
             step < 2 ? (
@@ -207,6 +217,14 @@ export default function LiveX3Delete() {
               <List>
                 <Li left={<Tile small tone="red">✕</Tile>} title="Deleted" sub="Your profile. All calls and messages from Laboura stop." />
                 {kept ? <Li left={<Tile small tone="blue">i</Tile>} title="Kept, because the law asks" sub={kept} testID="x3-kept" /> : null}
+                {rewards > 0 ? (
+                  <Li
+                    left={<Tile small tone="orange">!</Tile>}
+                    title="Check before you delete"
+                    sub={t2('{amount} is waiting for you. Talk to Laboura about it first.', { amount: rupees(rewards) })}
+                    testID="x3-rewards"
+                  />
+                ) : null}
                 <Li left={<Tile small tone="orange">!</Tile>} title="It is not done at once" sub="Our team deletes each account by hand after you ask." last testID="x3-how-long" />
               </List>
               {guaranteeRunning ? (

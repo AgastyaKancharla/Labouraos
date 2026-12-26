@@ -5,9 +5,10 @@ import { useI18n } from '@/i18n';
 import { t2 } from '../i18n';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, Card, Chip, Header, Input, NOTE_FG, Note, Screen, Txt } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Input, Note, Row, Screen, Step, Txt, ic } from '../ui';
 import { LoadingBody } from './accountParts';
-import { WARNING_WORDS, useMyJourney } from './journeyParts';
+import { BigTile } from './designVisits';
+import { WARNING_WORDS, jobLine, useMyJourney, whenIst } from './journeyParts';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -34,6 +35,11 @@ export default function LiveQ4Appeal() {
   const [more, setMore] = useState('');
   const hits = (mine.data?.hits ?? []).filter((h) => !h.reversed);
   const picked = hits.find((h) => h.id === which) ?? (hits.length === 1 ? hits[0]! : null);
+  /** The interview a warning is about, when the journey holds it: "Cook · Test Tiffins", and its time. */
+  const about = (interviewId: string | null) => {
+    const e = interviewId ? mine.data?.entries.find((x) => x.interviewId === interviewId) : undefined;
+    return e ? { title: jobLine(e), when: e.startsAt ? whenIst(e.startsAt) : null } : null;
+  };
   const send = useMutation({
     mutationFn: () => {
       const words = more.replace(/\d/g, '').trim();
@@ -42,7 +48,7 @@ export default function LiveQ4Appeal() {
     },
   });
   return (
-    <Screen testID="q4-live" header={<Header back title="Question a warning" sub="Our team checks it again" />}>
+    <Screen testID="q4-live" header={<Header back title="Question a warning" sub={picked ? t2('Warning on {date}', { date: formatDayIst(picked.at) }) : 'Our team checks it again'} />}>
       {mine.loading ? <LoadingBody /> : null}
       {mine.error !== null ? (
         <>
@@ -52,22 +58,45 @@ export default function LiveQ4Appeal() {
       ) : null}
       {mine.data && send.isSuccess ? (
         <>
-          <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="q4-sent">Our team has your message. They check with both sides and call you. If you are right, the warning is removed.</Txt></Note>
+          <Card gap={0} testID="q4-sent">
+            <Step color={C.green} title="Sent" sub="Our team has your message." />
+            <Step color={C.orange} title="Our team checks it" sub="They ask both sides and call you." />
+            <Step color={C.inputLine} title="Decision" sub="If you are right, the warning is removed." last />
+          </Card>
           <Btn label="Back to My jobs" onPress={() => nav.replace('J7MyJobs')} testID="q4-back" />
         </>
       ) : null}
       {mine.data && !send.isSuccess ? (
         hits.length === 0 ? (
-          <Card gap={6} testID="q4-none"><Txt v="h2">You have no warnings</Txt></Card>
+          <Card row testID="q4-none">
+            <BigTile tone="green" d={ic.check} />
+            <Txt v="title" style={{ flex: 1 }}>You have no warnings</Txt>
+          </Card>
         ) : (
           <>
-            <Txt v="lbl">Which warning?</Txt>
-            {hits.map((h) => <Chip key={h.id} label={t2('{what}, {date}', { what: t2(WARNING_WORDS[h.reason]), date: formatDayIst(h.at) })} on={picked?.id === h.id} onPress={() => setWhich(h.id)} block />)}
+            {hits.length > 1 ? <Txt v="lbl">Which warning?</Txt> : null}
+            {hits.map((h) => {
+              const visit = about(h.interviewId);
+              const on = picked?.id === h.id;
+              return (
+                <Card key={h.id} variant={on ? 'focus' : 'plain'} onPress={hits.length > 1 ? () => setWhich(h.id) : undefined} testID={`q4-hit-${h.id}`}>
+                  <Row gap={12} align="flex-start">
+                    <BigTile tone={on ? 'orange' : 'grey'} d={ic.warn} />
+                    <Col grow gap={4}>
+                      <Txt v="h2">{WARNING_WORDS[h.reason]}</Txt>
+                      {visit ? <Txt v="small">{visit.title}</Txt> : null}
+                      <Txt v="small" muted>{visit?.when ?? formatDayIst(h.at)}</Txt>
+                    </Col>
+                  </Row>
+                </Card>
+              );
+            })}
             <Txt v="lbl">Why was it wrong?</Txt>
             {WHY.map((x) => <Chip key={x.words} label={x.words} on={why === x} onPress={() => setWhy(x)} block />)}
             <Input label="Tell us more (you can leave this empty)" value={more} onChangeText={setMore} maxLength={MORE_MAX} multiline testID="q4-more" />
             {send.isError ? <Note tone="bad">{plainError(t, send.error)}</Note> : null}
             <Btn label={send.isPending ? 'Sending…' : 'Ask us to check'} disabled={!picked || !why || send.isPending} onPress={() => send.mutate()} testID="q4-send" />
+            <Txt v="tiny" muted center>You can keep using Laboura meanwhile.</Txt>
           </>
         )
       ) : null}

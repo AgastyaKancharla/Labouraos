@@ -81,10 +81,12 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     expect(router.push).toHaveBeenLastCalledWith('/receipt?paymentId=pay-1');
   });
 
-  it('nothing paid yet says so, and "See my fee" opens the fee page', async () => {
+  it('nothing paid yet says so calmly, with no word about a fee, and "When do I pay?" opens the payment page', async () => {
     await draw(jsProfile, async () => view());
-    expect(await screen.findByTestId('q1-paid-none')).toHaveTextContent('No payments yet.');
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(await screen.findByTestId('q1-paid-none')).toHaveTextContent(/Nothing to pay now.*No payments yet\./);
+    expect(screen.queryByText(/₹|\bfee\b/i)).toBeNull();
+    expect(screen.queryByTestId('q1-company')).toBeNull();
+    expect(screen.getByTestId('q1-fee')).toHaveTextContent('When do I pay?');
     await fireEvent.press(screen.getByTestId('q1-fee'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=job_seeker');
   });
@@ -108,6 +110,20 @@ describe('connected "My payments" (LiveQ1Payment)', () => {
     expect(openSecureSheet).toHaveBeenCalledTimes(2);
     await fireEvent.press(screen.getByTestId('q1-fee'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+  });
+
+  it('a business with no first hire payment is not sent to a first hire fee', async () => {
+    await draw(bizProfile, async () => view());
+    expect(await screen.findByTestId('q1-paid-none')).toBeTruthy();
+    expect(screen.queryByTestId('q1-fee')).toBeNull();
+    expect(screen.queryByText(/\bfee\b/i)).toBeNull();
+  });
+
+  it('the registered company shows beside a payment, only as the server names it', async () => {
+    const company = { legalName: 'Test Company Private Limited', cin: 'U00000KA2026PTC000000', registeredOffice: '1 Test Road', gstin: null, grievanceOfficer: { name: null, phone: null, email: null } };
+    const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, company });
+    await draw(jsProfile, async () => view({ paid: [paidRow()] }), [jsProfile], jsProfile.id, { config });
+    expect(await screen.findByTestId('q1-company')).toHaveTextContent(/Paying to.*Registered company.*Test Company Private Limited.*CIN U00000KA2026PTC000000 · 1 Test Road/);
   });
 
   it('what is due opens the page of that payment; with paying switched on it says so, and nothing is asked from here', async () => {

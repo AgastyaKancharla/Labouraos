@@ -39,14 +39,18 @@ describe('connected Hiring (LiveB5Hiring)', () => {
   it('shows the server\'s vacancies, counts and interviews, and no sample value', async () => {
     const api = fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved([interview()]) });
     await show(api);
-    expect(await screen.findByTestId('b5-interview-iv-1')).toHaveTextContent(/Anil · 24 years old · Housekeeping · 1 year of work.*Mon 28 Dec, 11:00 AM.*Fixed/);
+    await fireEvent.press(await screen.findByText('Interviews · 1'));
+    expect(screen.getByTestId('b5-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
+    await fireEvent.press(screen.getByText('Open · 1'));
     expect(api.hiring).toHaveBeenCalledWith('p-biz');
     const first = screen.getByTestId('b5-vac-v-1');
     expect(first).toHaveTextContent(/Housekeeping.*Open/);
-    expect(first).toHaveTextContent(/VC-00018 · 1 of 2 filled · ₹17,000 to ₹19,000 a month/);
+    expect(first).toHaveTextContent(/VC-00018 · ₹17,000 to ₹19,000 a month.*1 of 2 filled/);
     expect(first).toHaveTextContent(/4 people shown · 2 interviews · 1 selected · 1 joined/);
+    expect(screen.queryByTestId('b5-vac-v-2')).toBeNull();
+    expect(screen.getByTestId('b5-numbers')).toHaveTextContent('1Vacancies open now1Interviews today2Staff under guarantee');
+    await fireEvent.press(screen.getByText('Done · 1'));
     expect(screen.getByTestId('b5-vac-v-2')).toHaveTextContent(/Cook · Tandoor.*Closed.*No one shown yet/);
-    expect(screen.getByTestId('b5-numbers')).toHaveTextContent(/Vacancies open now1Interviews today1Staff under guarantee2/);
     // Nothing of the sample screen: its people, its fee option, its counts.
     expect(screen.queryByText(/Sunil/)).toBeNull();
     expect(screen.queryByText(/15% option/)).toBeNull();
@@ -56,8 +60,10 @@ describe('connected Hiring (LiveB5Hiring)', () => {
 
   it('before Laboura approves the business a confirmed vacancy is not called open', async () => {
     await show(fakeApi({ hiring: async () => hiringAnswer(), home: async () => bizHome() }));
-    expect(await screen.findByText('Waiting for approval')).toBeTruthy();
-    expect(screen.getByTestId('b5-numbers')).toHaveTextContent(/Vacancies open now0/);
+    await waitFor(() => expect(screen.getByTestId('b5-vac-v-1')).toHaveTextContent(/Confirmed/));
+    expect(screen.getByTestId('b5-numbers')).toHaveTextContent(/^0Vacancies open now/);
+    // Nothing says that anyone waits for the team, and nothing speaks of a fee.
+    expect(screen.queryByText(/approval|Team Lead|\bfee\b|\bpay\b|paid/i)).toBeNull();
   });
 
   it('a vacancy opens its own page, and Add a vacancy opens the form', async () => {
@@ -91,8 +97,11 @@ describe('connected Hiring (LiveB5Hiring)', () => {
 
   it('empty: no vacancies and no interviews', async () => {
     await show(fakeApi({ hiring: async () => hiringAnswer({ vacancies: [], interviewsToday: 0, staffUnderGuarantee: 0 }), home: async () => approved() }));
-    expect(await screen.findByTestId('b5-none')).toBeTruthy();
+    expect(await screen.findByTestId('b5-none')).toHaveTextContent(/No vacancies yet/);
+    await fireEvent.press(screen.getByText('Interviews · 0'));
     expect(await screen.findByTestId('b5-no-interviews')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Done · 0'));
+    expect(await screen.findByTestId('b5-none-done')).toBeTruthy();
   });
 
   it('a failed load can be tried again', async () => {
@@ -101,6 +110,14 @@ describe('connected Hiring (LiveB5Hiring)', () => {
     expect(await screen.findByText('Could not reach Laboura. Check your internet and try again.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('live-retry'));
     expect(await screen.findByTestId('b5-vac-v-1')).toBeTruthy();
+  });
+
+  it('an interview with its result is under Done, not among those still to come', async () => {
+    await show(fakeApi({ hiring: async () => hiringAnswer(), home: async () => approved([interview({ state: 'result_sent', result: 'selected' })]) }));
+    await fireEvent.press(await screen.findByText('Done · 2'));
+    expect(screen.getByTestId('b5-interview-iv-1')).toHaveTextContent(/Anil, 24.*Selected/);
+    await fireEvent.press(screen.getByText('Interviews · 0'));
+    expect(screen.queryByTestId('b5-interview-iv-1')).toBeNull();
   });
 
   it('a past interview with no result is never called fixed', () => {

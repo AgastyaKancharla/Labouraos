@@ -319,7 +319,7 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
 // ------------------------------------------------------------------ the company
 
 /** The registered company and its Grievance Officer. Only what the server sent: with none of it, nothing is drawn. */
-export function CompanyCard({ testID }: { testID: string }) {
+export function CompanyCard({ testID, title }: { testID: string; /** A heading over the card's words ("Who we are"). */ title?: string }) {
   const company = useCompany();
   const officer = company.grievanceOfficer;
   const officerLine = [officer.name, officer.email, officer.phone].filter(Boolean).join(' · ');
@@ -327,6 +327,7 @@ export function CompanyCard({ testID }: { testID: string }) {
   if (companyLine === '' && officerLine === '') return null;
   return (
     <Card variant="soft" gap={4} testID={testID}>
+      {title ? <Txt v="h2">{title}</Txt> : null}
       <Txt v="small" w={700}>{company.legalName}</Txt>
       {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
       {officerLine ? <Txt v="tiny" muted>{t2('Grievance Officer: {who}', { who: officerLine })}</Txt> : null}

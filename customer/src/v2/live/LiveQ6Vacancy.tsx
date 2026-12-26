@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -11,7 +12,7 @@ import { rupees } from '@/lib/money';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Btn, Card, Chip, Col, DL, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
+import { Bar, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import {
   PaySoon,
@@ -25,7 +26,6 @@ import {
   editMissing,
   experienceWords,
   fieldsOf,
-  interviewWords,
   payLine,
   peopleWord,
   personLine,
@@ -34,15 +34,16 @@ import {
   vacancyChanges,
   type VacancyFields,
 } from './bizParts';
+import { CalmCard, Face, IconTile, InterviewCard, workIcon } from './designBusiness';
 import { shiftName, useJobsAndPeople } from './interestParts';
-import { useMeetingsOn } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
  * One vacancy, connected to Laboura's server (GET …/vacancies/:id): its real details, the people Laboura's
  * team has shown for it and how far each got, and its interviews. The owner changes what the server allows
  * (PATCH, only what changed), then confirms the changed vacancy with the PIN as the proof, and closes it
  * with a reason after a clear question first. It follows the old vacancy page call for call.
- * Nothing is paid here: a selected person's fee is only shown as not paid yet.
+ * Nothing is paid here: a selected person's fee is only spoken of while paying is switched on.
  */
 
 const CLOSE_WORDS: Record<CloseReason, string> = {
@@ -97,7 +98,7 @@ export default function LiveQ6Vacancy() {
   const profileId = mine.profile?.id ?? '';
   const vacancyId = p.vacancyId ?? '';
   const view = useQuery({ queryKey: v3bQueryKeys.vacancy(profileId, vacancyId), queryFn: () => api.vacancyView(profileId, vacancyId), enabled: !!profileId && !!vacancyId });
-  // Only to say "waiting for approval" while the business is not approved; the page works without it.
+  // Only so that a vacancy is not called open before Laboura has checked the business; the page works without it.
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId && !!vacancyId });
 
   const [mode, setMode] = useState<Mode>('view');
@@ -118,6 +119,7 @@ export default function LiveQ6Vacancy() {
   const [proved, setProved] = useState(false);
 
   const people = useJobsAndPeople();
+  const payOn = usePaySwitch() === 'on';
   const v = view.data ?? null;
   const today = todayKeyIst();
 
@@ -132,18 +134,14 @@ export default function LiveQ6Vacancy() {
   if (!vacancyId) {
     return (
       <Screen testID="q6-vacancy" header={header} footer={<Btn label="Go to Hiring" to="B5Hiring" testID="q6-to-hiring" />}>
-        <Txt v="note" testID="q6-no-vacancy">
-          Open a vacancy from Hiring to see it here.
-        </Txt>
+        <CalmCard d={ic.briefcase} title="Open a vacancy from Hiring to see it here." testID="q6-no-vacancy" />
       </Screen>
     );
   }
   if (!mine.error && isApiError(view.error) && view.error.status === 404) {
     return (
       <Screen testID="q6-vacancy" header={header} footer={<Btn label="Go to Hiring" to="B5Hiring" testID="q6-to-hiring" />}>
-        <Txt v="note" testID="q6-not-found">
-          We could not find this vacancy in your business.
-        </Txt>
+        <CalmCard d={ic.briefcase} title="We could not find this vacancy in your business." testID="q6-not-found" />
       </Screen>
     );
   }
@@ -311,9 +309,12 @@ export default function LiveQ6Vacancy() {
         }
       >
         <Note tone="info">After you save, you confirm the changes with your PIN. Interviews already fixed stay as they are.</Note>
-        <Txt v="small" muted testID="q6-edit-work">
-          {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
-        </Txt>
+        <Card row>
+          <IconTile d={workIcon(v.trade)} />
+          <Txt v="small" muted style={{ flex: 1 }} testID="q6-edit-work">
+            {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
+          </Txt>
+        </Card>
         <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} testID="q6" />
         {problemNote}
       </Screen>
@@ -334,10 +335,15 @@ export default function LiveQ6Vacancy() {
           </>
         }
       >
-        <Txt v="big" testID="q6-close-ask">
-          Close this vacancy?
-        </Txt>
-        <Txt v="note">Laboura stops looking for people for it. Interviews that are fixed for it are cancelled and the people are told. A closed vacancy cannot be opened again here.</Txt>
+        <Row gap={12}>
+          <Tile tone="red">
+            <Icon d={ic.warn} size={22} color={tileFg('red')} sw={2} />
+          </Tile>
+          <Txt v="big" style={{ flex: 1 }} testID="q6-close-ask">
+            Close this vacancy?
+          </Txt>
+        </Row>
+        <Note tone="warn">Laboura stops looking for people for it. Interviews that are fixed for it are cancelled and the people are told. A closed vacancy cannot be opened again here.</Note>
         <Txt v="lbl">Why are you closing it?</Txt>
         <Col gap={8}>
           {CLOSE_REASONS.map((r) => (
@@ -358,16 +364,19 @@ export default function LiveQ6Vacancy() {
   const shift = v.shiftName ? (v.shiftStart && v.shiftEnd ? shiftWords({ name: v.shiftName, startTime: v.shiftStart, endTime: v.shiftEnd }) : shiftName(v.shiftName)) : null;
   const experience = experienceWords(v.experienceYears);
   const facts: { k: string; v: string }[] = [
-    { k: 'People', v: t2('{n} of {total} filled', { n: v.filled, total: v.openings }) },
-    ...(pay ? [{ k: 'Pay', v: pay }] : []),
     ...(shift ? [{ k: 'Shift', v: shift }] : []),
     ...(v.startDate ? [{ k: 'Start', v: formatDateKey(v.startDate) }] : []),
     ...(experience ? [{ k: 'Experience', v: experience }] : []),
   ];
-  const feeDue = v.pipeline.some((item) => item.stage === 'selected');
+  const feeDue = payOn && v.pipeline.some((item) => item.stage === 'selected');
+  const canChange = openish && v.canEdit;
 
   return (
-    <Screen testID="q6-vacancy" header={header}>
+    <Screen
+      testID="q6-vacancy"
+      header={header}
+      footer={status === 'open' && people === 'on' ? <Btn label="See people who suit this vacancy" onPress={() => nav.go('B3People', { vacancyId: v.id })} testID="q6-people" /> : undefined}
+    >
       {notice ? (
         <Note tone="ok">
           <Txt v="note" color={NOTE_FG.ok} testID="q6-notice">
@@ -416,27 +425,64 @@ export default function LiveQ6Vacancy() {
           <Txt v="small" muted>
             Open it with your PIN. Then you see the people who suit it.
           </Txt>
-          <Btn label="Open my vacancy" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="q6-draft-go" />
+          <Btn label="Open my vacancy" size="lg" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="q6-draft-go" />
         </Card>
       ) : null}
       {problemNote}
 
-      <Card gap={6} testID="q6-details">
-        <Row>
-          <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
-        </Row>
-        <Txt v="title">{t2Join([v.trade, v.role], ' · ')}</Txt>
-        <Col>
-          {facts.map((fact, i) => (
-            <DL key={fact.k} k={fact.k} v={fact.v} last={i === facts.length - 1} />
-          ))}
-        </Col>
-        {v.description ? (
-          <Txt v="small" muted testID="q6-about">
-            {asTyped(v.description)}
-          </Txt>
+      <View style={st.details} testID="q6-details">
+        <Card gap={12}>
+          <Row gap={12} align="flex-start">
+            <IconTile d={workIcon(v.trade)} />
+            <Col gap={6} grow>
+              <Txt v="title">{t2Join([v.trade, v.role], ' · ')}</Txt>
+              <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
+            </Col>
+          </Row>
+          {v.openings > 0 ? (
+            <Col gap={6}>
+              <Txt v="tiny" muted w={600}>
+                {t2('{n} of {total} filled', { n: v.filled, total: v.openings })}
+              </Txt>
+              <Bar pct={(v.filled / v.openings) * 100} color={v.filled >= v.openings ? C.green : undefined} />
+            </Col>
+          ) : null}
+        </Card>
+        {pay ? (
+          <Card gap={4} style={st.pay} onPress={canChange ? startEdit : undefined}>
+            <Row gap={10} style={{ justifyContent: 'space-between' }}>
+              <Txt v="small" w={600} color={C.greenText}>
+                Pay
+              </Txt>
+              {canChange ? <Txt v="link">Change</Txt> : null}
+            </Row>
+            <Txt v="title" color="#0B5F42">
+              {pay}
+            </Txt>
+          </Card>
         ) : null}
-      </Card>
+        {facts.length > 0 || v.description ? (
+          <List>
+            {facts.map((fact, i) => (
+              <Li key={fact.k} last={!v.description && i === facts.length - 1} right={canChange ? <Txt v="link">Change</Txt> : undefined} onPress={canChange ? startEdit : undefined}>
+                <Txt v="tiny" muted>
+                  {fact.k}
+                </Txt>
+                <Txt v="small" w={700}>
+                  {fact.v}
+                </Txt>
+              </Li>
+            ))}
+            {v.description ? (
+              <Li last>
+                <Txt v="small" muted testID="q6-about">
+                  {asTyped(v.description)}
+                </Txt>
+              </Li>
+            ) : null}
+          </List>
+        ) : null}
+      </View>
       {!openish ? (
         <Txt v="tiny" muted testID="q6-closed-note">
           This vacancy is not open any more, so it cannot be changed.
@@ -447,26 +493,31 @@ export default function LiveQ6Vacancy() {
           Only the owner can change or close this vacancy.
         </Txt>
       ) : null}
-      {openish && v.canEdit ? <Btn label="Change this vacancy" variant="line" onPress={startEdit} testID="q6-edit-open" /> : null}
+      {canChange ? <Btn label="Change this vacancy" variant="line" onPress={startEdit} testID="q6-edit-open" /> : null}
       {openish && v.canClose ? <Btn label="Close this vacancy" variant="lineDanger" onPress={askToClose} testID="q6-close-open" /> : null}
 
       <Sec title="People for this vacancy" />
-      {status === 'open' && people === 'on' ? <Btn label="See people who suit this vacancy" onPress={() => nav.go('B3People', { vacancyId: v.id })} testID="q6-people" /> : null}
       {v.pipeline.length === 0 ? (
-        <Txt v="note" testID="q6-no-people">
-          No one shown yet. People who fit show under People.
-        </Txt>
+        <CalmCard d={ic.users} title="No one shown yet. People who fit show under People." testID="q6-no-people" />
       ) : (
         <List>
           {v.pipeline.map((item, i) => (
             <Li
               key={item.key}
-              title={personLine(item.candidate)}
-              sub={pipelineSub(item) || undefined}
-              right={<Pill tone={STAGE_TONE[item.stage]}>{STAGE_WORDS[item.stage]}</Pill>}
+              left={<Face name={item.candidate.firstName} photoUrl={item.candidate.photoUrl} w={44} h={50} radius={12} />}
               last={i === v.pipeline.length - 1}
               testID={`q6-person-${item.key}`}
-            />
+            >
+              <Txt v="small" w={700}>
+                {personLine(item.candidate)}
+              </Txt>
+              {pipelineSub(item) ? (
+                <Txt v="tiny" muted>
+                  {pipelineSub(item)}
+                </Txt>
+              ) : null}
+              <Pill tone={STAGE_TONE[item.stage]}>{item.stage === 'fee_paid' && !payOn ? STAGE_WORDS.selected : STAGE_WORDS[item.stage]}</Pill>
+            </Li>
           ))}
         </List>
       )}
@@ -483,26 +534,19 @@ export default function LiveQ6Vacancy() {
 
       <Sec title="Interviews" />
       {v.upcoming.length === 0 && v.past.length === 0 ? (
-        <Txt v="note" testID="q6-no-interviews">
-          No interviews for this vacancy yet.
-        </Txt>
+        <CalmCard d={ic.cal} title="No interviews for this vacancy yet." testID="q6-no-interviews" />
       ) : (
-        <List>
-          {[...v.upcoming, ...v.past].map((iv, i, all) => {
-            const words = interviewWords(iv, i >= v.upcoming.length);
-            return (
-              <Li
-                key={iv.id}
-                title={iv.candidate.firstName ? asTyped(iv.candidate.firstName) : 'A person'}
-                sub={dayAndTime(iv.startsAt)}
-                right={<Pill tone={words.tone}>{words.pill}</Pill>}
-                last={i === all.length - 1}
-                testID={`q6-interview-${iv.id}`}
-              />
-            );
-          })}
-        </List>
+        <>
+          {[...v.upcoming, ...v.past].map((iv, i) => (
+            <InterviewCard key={iv.id} iv={iv} past={i >= v.upcoming.length} testID={`q6-interview-${iv.id}`} />
+          ))}
+        </>
       )}
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  details: { gap: 14 },
+  pay: { backgroundColor: C.green100, borderColor: C.greenLine },
+});

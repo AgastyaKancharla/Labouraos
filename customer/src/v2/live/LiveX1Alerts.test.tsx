@@ -7,7 +7,7 @@ import { fakeApi, renderWithApp } from '@/test/render';
 import type { V2Route } from '../nav';
 import X1Alerts from '../screens/X1Alerts';
 import { V2Provider } from '../store';
-import LiveX1Alerts, { alertScreen, alertTime } from './LiveX1Alerts';
+import LiveX1Alerts, { alertDays, alertLook, alertScreen, alertTime, isPaymentAlert } from './LiveX1Alerts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -71,8 +71,12 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     const older = message({ id: 'm-2', title: 'Older news', body: 'An older message.', createdAt: '2026-11-19T13:35:00.000Z', readAt: '2026-11-20T06:00:00.000Z' });
     const api = fakePushApi({ inbox: jest.fn(async () => page([message(), older], 1)) });
     await draw(api);
-    expect(await screen.findByTestId('x1-item-m-1')).toHaveTextContent(/Refund paid.*Your refund is paid\..*Fri 20 Nov, 11:00 AM/);
-    expect(screen.getByTestId('x1-item-m-2')).toHaveTextContent(/Older news.*An older message\..*Thu 19 Nov, 7:05 PM/);
+    expect(await screen.findByTestId('x1-item-m-1')).toHaveTextContent(/Refund paid.*11:00 AM.*Your refund is paid\./);
+    expect(screen.getByTestId('x1-item-m-2')).toHaveTextContent(/Older news.*7:05 PM.*An older message\./);
+    // Each day has its heading, and a screen reader hears the full time.
+    expect(screen.getByText('Fri 20 Nov')).toBeTruthy();
+    expect(screen.getByText('Thu 19 Nov')).toBeTruthy();
+    expect(screen.getByTestId('x1-item-m-1').props.accessibilityLabel).toMatch(/Fri 20 Nov, 11:00 AM\. Not read$/);
     expect(api.inbox).toHaveBeenCalledWith(null, 20);
     // The order is the server's own (newest first).
     expect(screen.getAllByTestId(/^x1-item-/).map((row) => row.props.testID)).toEqual(['x1-item-m-1', 'x1-item-m-2']);
@@ -188,6 +192,34 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(alertScreen('interview_reminder_soon', 'business')).toBe('B5Hiring');
     expect(alertScreen('joining_confirmed', 'business')).toBe('B6Staff');
     expect(alertScreen('visit_booked', 'business')).toBe('B2Home');
+  });
+
+  it('groups by the India day, with Today and Yesterday, and keeps the server\'s order', () => {
+    // 21 Nov 2026, 1:00 AM in India is still 20 Nov in UTC.
+    const now = new Date('2026-11-20T19:30:00.000Z').getTime();
+    const items = [message({ id: 'a', createdAt: '2026-11-20T19:00:00.000Z' }), message({ id: 'b', createdAt: '2026-11-20T18:00:00.000Z' }), message({ id: 'c', createdAt: '2026-11-20T05:30:00.000Z' }), message({ id: 'd', createdAt: '2026-11-18T05:30:00.000Z' }), message({ id: 'e', createdAt: 'not a time' })];
+    expect(alertDays(items, now).map((day) => [day.label, day.items.map((item) => item.id).join('')])).toEqual([['Today', 'a'], ['Yesterday', 'bc'], ['Wed 18 Nov', 'd'], ['', 'e']]);
+  });
+
+  it('the chips show what is not read and what is about payments, from the messages loaded', async () => {
+    const read = '2026-11-20T06:00:00.000Z';
+    await draw(fakePushApi({ inbox: jest.fn(async () => page([message(), message({ id: 'm-2', kind: 'interview_booked', readAt: read })], 1)) }));
+    await screen.findByTestId('x1-item-m-2');
+    await fireEvent.press(screen.getByText('Not read'));
+    expect(screen.getByTestId('x1-item-m-1')).toBeTruthy();
+    expect(screen.queryByTestId('x1-item-m-2')).toBeNull();
+    await fireEvent.press(screen.getByText('Payments'));
+    expect(screen.getAllByTestId(/^x1-item-/).map((row) => row.props.testID)).toEqual(['x1-item-m-1']);
+    await fireEvent.press(screen.getByText('All'));
+    expect(screen.getAllByTestId(/^x1-item-/)).toHaveLength(2);
+  });
+
+  it('gives each kind of message its own tile, and one it does not know the bell', () => {
+    const kinds = ['interest_both', 'interview_booked', 'meeting_fixed', 'payout_paid', 'joining_confirmed', 'hit_recorded', 'id_check_approved', 'job_match', 'referral_registered'];
+    const bell = alertLook('something_new').d;
+    for (const kind of kinds) expect(alertLook(kind).d).not.toBe(bell);
+    expect(['payment_confirmed', 'refund_paid', 'payout_approved', 'fee_paid', 'referral_paid', 'selected_pay_fee'].every(isPaymentAlert)).toBe(true);
+    expect(isPaymentAlert('interview_booked')).toBe(false);
   });
 
   it('writes the time in 12-hour India time, and nothing for a time it cannot read', () => {

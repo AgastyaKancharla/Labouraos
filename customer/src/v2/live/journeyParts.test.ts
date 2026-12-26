@@ -1,7 +1,7 @@
 import { ApiError, networkError } from '@/api/errors';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { jsHome, runningJsHome } from '@/test/fixtures';
-import { addressOf, businessOf, directionsUrl, leftWords, newestFirst, noBody, openOffers, replyError, salaryWords, statusOf, stepsLeft, timeChangeError, titleOf, upcomingInterviews, waitingOf, warningBody, whenIst } from './journeyParts';
+import { addressOf, businessOf, detailsOf, directionsUrl, jobLine, leftWords, newestFirst, noBody, openOffers, progressOf, replyError, resultDue, salaryWords, statusOf, stepsLeft, subLine, timeChangeError, titleOf, upcomingInterviews, waitingOf, warningBody, whenIst } from './journeyParts';
 
 /** One step of a made-up journey (no real person or business). */
 const entry = (over: Partial<JourneyEntry> & Pick<JourneyEntry, 'id' | 'kind'>): JourneyEntry => ({
@@ -89,23 +89,56 @@ describe('the words of a journey (journeyParts)', () => {
     expect(newestFirst(all.entries).map((e) => e.id)).toEqual(['sooner', 'later', 'open', 'gone', 'closed', 'old']);
   });
 
-  it('says which sign-up steps the server still waits for', () => {
-    expect(stepsLeft(jsHome())).toEqual(['permission', 'photo', 'fee', 'ID check']);
+  it('the photo and ID check can be done now; the fee is never among what is left', () => {
+    expect(stepsLeft(jsHome())).toEqual(['permission', 'photo', 'ID check']);
     expect(stepsLeft(runningJsHome())).toEqual([]);
-    const waiting = waitingOf(jsHome());
-    expect(waiting?.title).toBe('Interviews start after your sign-up is complete');
-    expect(waiting?.body).toBe("Still to do: permission, photo, fee, ID check. Go to Home to do your permission, photo and ID check. Laboura's team will tell you how to pay the fee.");
-    expect(waitingOf(runningJsHome())).toBeNull();
-    expect(waitingOf(null)).toBeNull();
-    // A fee the server is still confirming is not asked for again.
+    // An ID the team is looking at is done for the person, until another one is asked for.
+    const steps = { ...runningJsHome().steps, idCheck: 'in_progress' as const };
+    expect(stepsLeft(runningJsHome({ steps, idWaitingForTeamLead: true }))).toEqual([]);
+    expect(stepsLeft(runningJsHome({ steps, idWaitingForTeamLead: true, anotherIdRequested: true }))).toEqual(['ID check']);
+  });
+
+  it('an empty page is calm on every server: nothing waits for a sign-up step and no fee is named', () => {
+    const empty = waitingOf(jsHome());
+    expect(empty).toEqual({ paused: false, title: 'No interview yet', body: 'When a business wants to meet you, it shows here.', checks: 'Your permission, photo and ID check' });
+    expect(waitingOf(jsHome(), true).body).toBe('Say Interested in jobs you like. When the business says yes too, the next step shows here.');
+    expect(waitingOf(runningJsHome()).checks).toBeNull();
+    expect(waitingOf(null)).toMatchObject({ paused: false, title: 'No interview yet', checks: null });
+    for (const home of [jsHome(), runningJsHome(), null]) for (const on of [true, false]) expect(JSON.stringify(waitingOf(home, on))).not.toMatch(/fee|pay|₹|sign-up|still to do/i);
+  });
+
+  it('a payment that is really being checked is said, and a paused profile says only how to start again', () => {
     const confirming = waitingOf(runningJsHome({ steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'done', payment: 'in_progress' }, payment: { status: 'confirming', amountPaise: 49_900 } }));
-    expect(confirming?.body).toMatch(/Still to do: fee \(being confirmed\)\./);
-    expect(confirming?.body).not.toMatch(/Paying in this app/);
-    const paused = waitingOf(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
-    expect(paused?.title).toBe('Your profile is paused');
-    // Paying switched on by the server: nothing says "coming soon".
-    expect(waitingOf(jsHome(), true)?.body).toMatch(/The fee is under Me, My payments\.$/);
-    expect(waitingOf(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }), true)?.body).toBe('After 3 warnings interview offers stop. To start again, talk to Laboura from Help.');
+    expect(confirming.body).toMatch(/Your payment is being checked\. Do not pay again\.$/);
+    const paused = waitingOf(jsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(paused).toEqual({ paused: true, title: 'Your profile is paused', body: 'After 3 warnings interview offers stop. To start again, talk to Laboura from Help.', checks: null });
+  });
+
+  it('draws a step from what the server sent: its name, its facts and how far it got', () => {
+    const booked = entry({ id: 'b', kind: 'interview_booked', businessName: 'Test Tiffins', startsAt: '2026-12-28T05:30:00Z', interviewType: 'in_person' });
+    expect(jobLine(booked)).toBe('Housekeeping · Test Tiffins');
+    expect(jobLine(entry({ id: 'o', kind: 'offer', businessName: 'Secret Shop' }))).toBe('Housekeeping');
+    expect(subLine(booked)).toBe('BTM Layout · ₹17,000 – ₹19,000 a month · Walk-in');
+    expect(progressOf(booked)).toEqual({ done: 2, ended: false });
+    expect(progressOf(entry({ id: 'o', kind: 'offer', canReply: true }))).toEqual({ done: 1, ended: false });
+    expect(progressOf(entry({ id: 'm', kind: 'interview_missed' }))).toEqual({ done: 2, ended: true });
+    expect(progressOf(entry({ id: 'r', kind: 'interview_done', result: 'selected' }))).toEqual({ done: 4, ended: true });
+    expect(progressOf(entry({ id: 's', kind: 'shared' }))).toBeNull();
+    const start = Date.parse('2026-12-28T05:30:00Z');
+    expect(resultDue(booked, start + 3_600_000)).toBe(false);
+    expect(resultDue(booked, start + 4 * 3_600_000)).toBe(true);
+    expect(resultDue(entry({ id: 'n', kind: 'interview_done' }), start)).toBe(true);
+  });
+
+  it('writes under a step only what the server sent for it', () => {
+    const running: Journey['guarantee'] = { day: 12, of: 30, startsAt: '2098-12-20T00:00:00Z', endsAt: '2099-01-19T00:00:00Z' };
+    expect(detailsOf(entry({ id: 'o', kind: 'offer' }), running)).toEqual([]);
+    expect(detailsOf(entry({ id: 'n', kind: 'interview_done', result: 'not_selected', resultReason: 'attitude_problem' }), null)).toEqual(['Not selected this time. This is not a warning.']);
+    expect(detailsOf(entry({ id: 'c', kind: 'interview_cancelled', cancelReason: 'offer_not_followed_up' }), running)).toEqual([]);
+    expect(detailsOf(entry({ id: 'd', kind: 'offer_declined' }), running)).toEqual(['No warning for this.']);
+    expect(detailsOf(entry({ id: 'd', kind: 'offer_declined', hit: true }), running)).toEqual([]);
+    // A closed offer has no "Reply by".
+    expect(detailsOf(entry({ id: 'o', kind: 'offer', replyDueAt: '2099-01-01T12:00:00Z', canReply: false }), running)).toEqual([]);
   });
 
   it('builds the body of a "no" with only what was chosen', () => {

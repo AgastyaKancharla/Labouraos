@@ -1,8 +1,9 @@
+import { Linking } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
 import { PIN_PROOF } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { account, formOptions, refProfile } from '@/test/fixtures';
+import { account, formOptions, refHome, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { V2Provider } from '../store';
 import { ALREADY_WITH_TEAM } from './accountParts';
@@ -118,6 +119,25 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
     expect(router.replace).toHaveBeenCalledWith('/v2/R2Home');
     await fireEvent.press(screen.getByTestId('r1-go-on'));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J9Verify?for=referral_partner');
+  });
+
+  it('the last page has the Partner ID card, and the real link as a QR and on WhatsApp', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const home = refHome({ code: 'RF-0777', shareText: 'Join with RF-0777', steps: { terms: 'not_started', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' }, referrals: [], money: { ...refHome().money, duePaise: 0, paidPaise: 0 } });
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerReferralPartner: async () => registered, home: async () => home });
+    await show(api);
+    await fillYou();
+    await fillArea();
+    await tickNeeded();
+    await cta();
+    expect(await screen.findByTestId('r1-done-qr')).toBeTruthy();
+    expect(api.home).toHaveBeenCalledWith('p-new');
+    expect(screen.getByTestId('qr-code').props.accessibilityLabel).toBe('https://app.test/r/RF-0042');
+    expect(screen.getByTestId('r1-done-name')).toHaveTextContent(/PARTNER ID.*Not verified yet.*Kiran Rao.*Auto or cab driver.*BTM Layout.*RF-0777.*₹200 per joining.*0 referred/);
+    expect(screen.queryByText('VERIFIED')).toBeNull();
+    await fireEvent.press(screen.getByTestId('r1-share'));
+    expect(openURL).toHaveBeenCalledWith(`https://wa.me/?text=${encodeURIComponent('Join with RF-0777')}`);
+    openURL.mockRestore();
   });
 
   it('"A business" asks its name and kind, and sends the server\'s own value', async () => {

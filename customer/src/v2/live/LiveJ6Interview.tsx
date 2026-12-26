@@ -5,21 +5,22 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { JourneyEntry } from '@/api/types';
 import { useI18n } from '@/i18n';
+import { rupees } from '@/lib/money';
 import { useNow } from '@/lib/useNow';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Col, DL, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
-import { addressOf, businessOf, directionsUrl, interviewKind, leftWords, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
-import { useMeetingsOn, usePaySwitch } from './payParts';
+import { Btn, C, Card, Glass, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
+import { EmptyVisits, FactRows, PlaceBlock, VisitHero } from './designVisits';
+import { addressOf, businessOf, directionsUrl, interviewKind, jobLine, resultDue, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf, whenIst } from './journeyParts';
+import { fixedNext, useMatches, visitOf } from './matchParts';
 import { plainError } from './jobSeekerForm';
 
 /**
- * One booked interview, connected (the remade J6Interview on Laboura's real server): its time, the
- * business and its address as the server sends them once the interview is booked, directions to that
- * address, and a real "ask to change the time" (a request to Laboura's team, who call back; the time
- * does not change by itself). There is no map, check-in, list of things to bring or person to ask for:
- * the server sends none of them.
+ * One interview, connected (the remade J6Interview on Laboura's real server): the day and time, the place with
+ * directions as the server sends it once the interview is booked, a real "ask to change the time" (a request to Laboura's
+ * team, who call back; the time does not change by itself), and the result when the server has one. The server sends no
+ * travel time, check-in or list of things to bring, so none is drawn.
  */
 
 /** The longest request the server keeps (the old app's limit). */
@@ -49,7 +50,7 @@ function TimeChange({ profileId, e }: { profileId: string; e: JourneyEntry }) {
     return <Note tone="info">You asked to change the time. Our team will call you. Your time stays the same until then.</Note>;
   }
   if (!interviewId || !e.canAskTimeChange) return null;
-  if (!open) return <Btn label="Cannot go? Ask to change the time" variant="line" onPress={() => setOpen(true)} testID="j6-change" />;
+  if (!open) return <Btn label="Cannot go? Ask to change the time" variant="line" d={ic.clock} onPress={() => setOpen(true)} testID="j6-change" />;
   return (
     <Card gap={10} testID="j6-change-form">
       <Txt v="h2">Ask to change the time</Txt>
@@ -64,39 +65,66 @@ function TimeChange({ profileId, e }: { profileId: string; e: JourneyEntry }) {
   );
 }
 
+/** What came of the interview, as the server recorded it. */
+function ResultPart({ e }: { e: JourneyEntry }) {
+  const nav = useNav();
+  if (e.result === 'selected') {
+    return (
+      <View testID="j6-result">
+        <Hero tone="good" gap={12}>
+          <Pill tone="white">Result</Pill>
+          <Txt v="big" size={24} color={C.white}>You are selected</Txt>
+          {e.joiningDate || e.selectedSalaryPaise ? (
+            <Row gap={10} align="stretch">
+              {e.joiningDate ? <Glass label="First day" value={formatDayIst(e.joiningDate)} /> : null}
+              {e.selectedSalaryPaise ? <Glass label="Salary" value={rupees(e.selectedSalaryPaise)} /> : null}
+            </Row>
+          ) : null}
+          <Txt v="hs">Congratulations! Laboura tells you the next step for joining.</Txt>
+        </Hero>
+      </View>
+    );
+  }
+  return (
+    <Card gap={10} testID="j6-result">
+      <Pill tone={e.result === 'not_selected' ? 'grey' : 'amber'}>{e.result === 'not_selected' ? 'Not selected' : 'Waiting for the result'}</Pill>
+      <Txt v="small" muted>{e.result === 'not_selected' ? 'Not selected this time. This is not a warning.' : 'The result shows here and under My jobs when the business gives it.'}</Txt>
+      {e.result === 'not_selected' ? <Btn label="See jobs" variant="sec2" size="sm" onPress={() => nav.go('J3Jobs')} testID="j6-more-jobs" /> : null}
+    </Card>
+  );
+}
+
 export default function LiveJ6Interview() {
   const nav = useNav();
   const { t } = useI18n();
   const params = useParams();
   const mine = useMyJourney();
+  const { on: meetings, list, matches } = useMatches(mine.profileId);
   const now = useNow();
 
   const wanted = params.interviewId ?? null;
+  // An interview opened from the card of a match is asked for by its time: the match does not carry the interview's id.
+  const at = params.at ? Date.parse(params.at) : NaN;
   const data = mine.data;
   const booked = data ? data.entries.filter((x) => x.kind === 'interview_booked') : [];
-  // The interview asked for by its id; with no id, the next one ahead.
-  const e = wanted ? (booked.find((x) => x.interviewId === wanted || x.id === wanted) ?? null) : data ? (upcomingInterviews(data, now)[0] ?? null) : null;
-  const named = e ? businessOf(e) : null;
-  const business = named === null ? null : asTyped(named);
-  const address = e ? addressOf(e) : null;
-  const all: [string, string | null][] = e
-    ? [
-        ['Job', e.trade],
-        ['Salary', salaryWords(e)],
-        ['Area', e.area],
-        ['Address', address],
-      ]
-    : [];
-  const facts = all.filter((row): row is [string, string] => !!row[1]);
-  const kind = e ? interviewKind(e) : null;
+  const matchAt = (ms: number) => matches.find((m) => m.meeting?.startsAt && Date.parse(m.meeting.startsAt) === ms) ?? null;
+  const nextMatch = Number.isNaN(at) ? fixedNext(matches) : matchAt(at);
+  const fromMatch = nextMatch ? visitOf(nextMatch) : null;
+  const next = data ? (Number.isNaN(at) ? upcomingInterviews(data, now)[0] : booked.find((x) => x.startsAt && Date.parse(x.startsAt) === at)) : undefined;
+  // The interview asked for; with no id and no time, the next one ahead.
+  const e = !data ? null : wanted ? (booked.find((x) => x.interviewId === wanted || x.id === wanted) ?? null) : (next ?? fromMatch);
+  const over = data && wanted && !e ? (data.entries.find((x) => x.kind === 'interview_done' && x.interviewId === wanted) ?? null) : null;
+  const visit = e ?? over;
+  const named = visit ? businessOf(visit) : null;
+  const address = visit ? addressOf(visit) : null;
   const directions = e ? directionsUrl(e) : null;
-  const left = e ? leftWords(e.startsAt, now) : null;
-  const payOn = usePaySwitch() === 'on';
-  const meetings = useMeetingsOn();
-  const waiting = waitingOf(mine.home, payOn, meetings);
+  const contact = e?.startsAt ? (matchAt(Date.parse(e.startsAt))?.place?.contactPerson ?? null) : null;
+  const ready = mine.homeSettled && !list.isLoading;
+  const waiting = waitingOf(mine.home, meetings);
+  const done = over !== null || (e !== null && resultDue(e, now));
 
   return (
-    <Screen testID="j6-interview" header={<Header back kicker="Interview" title={business ?? e?.trade ?? 'Your interview'} />}>
+    <Screen testID="j6-interview" header={<Header back kicker="Interview" title={visit ? jobLine(visit) : 'Your interview'} />}>
       {mine.loading ? <Txt v="note" testID="j6-loading">Loading…</Txt> : null}
 
       {mine.error !== null ? (
@@ -106,57 +134,59 @@ export default function LiveJ6Interview() {
         </>
       ) : null}
 
-      {data && !e && mine.homeSettled ? (
+      {data && !visit && ready ? (
         <>
-          <Card gap={6} testID="j6-none">
-            <Txt v="h2">{wanted ? 'This interview is not in your booked interviews now' : 'No interview is booked right now'}</Txt>
-            <Txt v="small" muted>{wanted ? 'My jobs shows what happened to it.' : (waiting?.body ?? 'When you say yes to an interview offer, the interview shows here.')}</Txt>
-          </Card>
+          <EmptyVisits
+            waiting={wanted ? { ...waiting, paused: false, checks: null } : waiting}
+            title={wanted ? 'This interview is not in your booked interviews now' : 'No interview is booked right now'}
+            body={wanted ? 'My jobs shows what happened to it.' : undefined}
+            testID="j6-none"
+          />
           <Btn label="See my interviews" onPress={() => nav.go('J5Requests')} testID="j6-offers" />
           <Btn label="My jobs" variant="line" onPress={() => nav.go('J7MyJobs')} testID="j6-my-jobs" />
         </>
       ) : null}
 
-      {e ? (
+      {visit ? (
         <>
-          <View testID="j6-when">
-            <Hero gap={6}>
-              {e.startsAt ? (
-                <>
-                  <Txt v="hs" w={600}>{formatDayIst(e.startsAt)}</Txt>
-                  <Txt v="big" size={26} color={C.white}>{formatTimeIst(e.startsAt)}</Txt>
-                  {left ? <Txt v="hs">{t2('Starts {left}', { left })}</Txt> : null}
-                </>
-              ) : (
-                <Txt v="big" color={C.white}>The time is not fixed yet</Txt>
-              )}
-              {kind ? (
-                <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-                  <Pill tone="white">{kind}</Pill>
-                </View>
-              ) : null}
-            </Hero>
-          </View>
+          {done ? <ResultPart e={over ?? visit} /> : <VisitHero startsAt={visit.startsAt} kind={interviewKind(visit)} now={now} testID="j6-when" />}
 
-          <Card gap={8} testID="j6-place">
-            <Txt v="h2">{business ?? 'The details of the business are on their way'}</Txt>
-            {facts.length > 0 ? (
-              <Col>
-                {facts.map(([k, v], i) => (
-                  <DL key={k} k={k} v={v} last={i === facts.length - 1} />
-                ))}
-              </Col>
-            ) : null}
-            {e.interviewType === 'phone' && e.startsAt ? <Note tone="info">{t2('Keep your phone on and charged at {time}. No travel needed.', { time: formatTimeIst(e.startsAt) })}</Note> : null}
-            {directions ? <Btn label="Directions" variant="sec2" d={ic.pin} onPress={() => void Linking.openURL(directions).catch(() => undefined)} testID="j6-directions" /> : null}
+          <Card gap={0} testID="j6-place">
+            <PlaceBlock
+              name={named === null ? 'The details of the business are on their way' : asTyped(named)}
+              address={address}
+              contact={contact}
+              pin={visit.latitude !== null && visit.longitude !== null}
+              onDirections={directions ? () => void Linking.openURL(directions).catch(() => undefined) : undefined}
+              directionsID="j6-directions"
+              beside={<Btn label="Talk to Laboura" variant="green" size="sm" d={ic.phone} flex onPress={() => nav.go('X2Help')} testID="j6-help" />}
+            />
           </Card>
 
-          <TimeChange profileId={mine.profileId} e={e} />
+          <View testID="j6-job">
+            <FactRows
+              rows={[
+                { k: 'Job', v: visit.trade },
+                { k: 'Salary', v: salaryWords(visit), pay: true },
+                { k: 'Area', v: visit.area },
+                { k: 'Interview', v: done && visit.startsAt ? whenIst(visit.startsAt) : null },
+              ]}
+            />
+          </View>
 
-          <Txt v="tiny" muted center>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
-
-          <Btn label="I have a problem" variant="line" d={ic.warn} onPress={() => nav.go('Q3InterviewIssues')} testID="j6-problem" />
-          <Btn label="Talk to Laboura" variant="line" d={ic.phone} onPress={() => nav.go('X2Help')} testID="j6-help" />
+          {e && !done ? (
+            <>
+              {e.interviewType === 'phone' && e.startsAt ? (
+                <Card variant="soft">
+                  <Txt v="h2">Good to know</Txt>
+                  <Txt v="small">{t2('Keep your phone on and charged at {time}. No travel needed.', { time: formatTimeIst(e.startsAt) })}</Txt>
+                </Card>
+              ) : null}
+              <TimeChange profileId={mine.profileId} e={e} />
+              <Txt v="tiny" muted center>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
+            </>
+          ) : null}
+          <Btn label="I have a problem or feel unsafe" variant="lineDanger" d={ic.warn} onPress={() => nav.go('Q3InterviewIssues', visit.startsAt ? { at: visit.startsAt } : undefined)} testID="j6-problem" />
         </>
       ) : null}
     </Screen>

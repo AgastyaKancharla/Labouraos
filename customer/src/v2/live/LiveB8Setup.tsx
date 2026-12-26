@@ -13,11 +13,12 @@ import { experienceYears } from '@/screens/shared/choices';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
-import { FirstHireNote, PinConfirm, VACANCY_WORDS, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, peopleWord, shownStatus, type VacancyFields } from './bizParts';
+import { Ask, FirstHireNote, PinConfirm, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, shownStatus, type VacancyFields } from './bizParts';
+import { CalmCard, IconTile, SearchField, StepTile, VacancyCard, pic, workIcon } from './designBusiness';
 import { businessStatus } from './LiveB2Home';
-import { useMeetingsOn } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 import { ShopCheckSteps, useShopCheck } from './shopParts';
 
 /**
@@ -59,12 +60,6 @@ const AGREEMENT_WORDS: Record<BusinessHome['tracker']['agreement'], { pill: stri
   not_signed: { pill: 'Not signed', tone: 'grey' },
 };
 
-const APPROVAL_WORDS: Record<BusinessHome['tracker']['approval'], { pill: string; tone: Tone }> = {
-  approved: { pill: 'Approved', tone: 'green' },
-  paused: { pill: 'Paused', tone: 'amber' },
-  waiting: { pill: 'Waiting', tone: 'grey' },
-};
-
 /** The visit to the shop, as the server's tracker has it. */
 export function visitWords(tracker: BusinessHome['tracker']): { pill: string; tone: Tone; sub?: string } {
   if (tracker.visit === 'done') return { pill: 'Done', tone: 'green' };
@@ -89,6 +84,7 @@ export default function LiveB8Setup() {
 
   const [view, setView] = useState<View>(p.add === '1' ? 'form' : p.shop === '1' ? 'shop' : 'steps');
   const meetings = useMeetingsOn();
+  const payOn = usePaySwitch() === 'on';
   const shop = useShopCheck(profileId);
   // Kept on this phone while it is being typed, so going to Help or answering a call loses nothing.
   const [typed, setTyped, draftReady] = useDraft<TypedVacancy>('vacancy_v2', emptyTyped());
@@ -235,8 +231,9 @@ export default function LiveB8Setup() {
   // ---------------------------------------------------------------- confirm a draft
 
   if (view === 'confirm' && pending) {
+    const draftNow = biz?.vacancies.find((v) => v.id === pending.id && v.status === 'draft') ?? null;
     return (
-      <Screen testID="b8-setup" header={<Header back onBack={toSteps} kicker="Vacancy" title="Confirm your vacancy" right={help} />}>
+      <Screen testID="b8-setup" header={<Header back onBack={toSteps} kicker="Vacancy" title="Confirm your vacancy" progress={90} right={help} />}>
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="b8-draft-saved">
             {meetings
@@ -246,6 +243,7 @@ export default function LiveB8Setup() {
               : t2('Your vacancy is saved as a draft. It is not open yet. Confirm it to show that this vacancy is real.')}
           </Txt>
         </Note>
+        {draftNow ? <VacancyCard trade={draftNow.trade} openings={draftNow.openings} pay={payLine(draftNow)} status="draft" testID="b8-confirm-card" /> : null}
         {tickFor !== null ? (
           <Col gap={8}>
             <Note tone="warn">
@@ -294,10 +292,12 @@ export default function LiveB8Setup() {
     const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades).slice(0, 30);
     const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(picked.salaryMinPaise), to: rupees(picked.salaryMaxPaise) }) : null;
     const ready = !!profileId && !!options.data && draftReady;
+    // How many of the six questions have their answer: the bar in the header (the last tenth is the confirmation).
+    const answered = Math.round(([trade !== '', fields.openings > 0, !!fields.salaryMinPaise, fields.shiftId !== '', fields.startDate !== '', fields.experience !== ''].filter(Boolean).length / 6) * 90);
     return (
       <Screen
         testID="b8-setup"
-        header={<Header back onBack={toSteps} kicker="Vacancy" title="Add a vacancy" right={help} />}
+        header={<Header back onBack={toSteps} kicker="Vacancy" title="Add a vacancy" progress={answered} right={help} />}
         footer={
           ready ? (
             <>
@@ -326,20 +326,18 @@ export default function LiveB8Setup() {
         {!mine.error && !options.isError && !ready ? <LoadingBody /> : null}
         {ready ? (
           <>
-            <Txt v="lbl">Which work?</Txt>
+            <Ask n={1} label="Which work?" />
             {trade ? (
-              <Row wrap gap={8}>
-                <Txt v="small" muted w={600}>
-                  Work:
-                </Txt>
+              <Row wrap gap={10}>
+                <IconTile small d={workIcon(trade)} />
                 <Chip label={trade} on />
-                <Txt v="link" onPress={() => setTrade('')} testID="b8-trade-change">
+                <Txt v="link" onPress={() => setTrade('')} style={{ paddingVertical: 10 }} testID="b8-trade-change">
                   Change
                 </Txt>
               </Row>
             ) : (
               <>
-                <Input placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b8-trade-search" />
+                <SearchField placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b8-trade-search" />
                 <Row wrap gap={8}>
                   {tradeHits.map((tr) => (
                     <Chip
@@ -359,10 +357,8 @@ export default function LiveB8Setup() {
                 ) : null}
               </>
             )}
-            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} today={today} testID="b8" />
-            <Txt v="tiny" muted>
-              The pay is offered by you, the employer. Laboura only introduces people. After you save, you confirm the vacancy with your PIN.
-            </Txt>
+            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} today={today} first={2} testID="b8" />
+            <Note tone="info">The pay is offered by you, the employer. Laboura only introduces people. After you save, you confirm the vacancy with your PIN.</Note>
           </>
         ) : null}
       </Screen>
@@ -379,11 +375,19 @@ export default function LiveB8Setup() {
   const visit = biz ? visitWords(biz.tracker) : null;
   const canAdd = !!biz && !biz.suspension;
   const owner = mine.profile !== null && isBusinessOwner(mine.profile);
+  const signed = biz?.tracker.agreement === 'signed';
+  const shopDone = shop.data?.state === 'done';
+  const added = drafts.length + posted.length > 0;
+  const steps = meetings ? [shopDone, signed, added] : [signed, added];
+  const stepsDone = steps.filter(Boolean).length;
+  const addStep = (n: number) => (
+    <Li left={<StepTile n={n} done={added} />} title="Add your vacancies" sub="As many as you need" right={added ? <Pill tone="green">Done</Pill> : <Pill tone="grey">To do</Pill>} last testID="b8-step-vacancy" />
+  );
 
   return (
     <Screen
       testID="b8-setup"
-      header={<Header back kicker="Business" title="Set up and vacancies" sub={code ? t2('Business ID {code}', { code }) : undefined} right={help} />}
+      header={<Header back kicker={biz ? t2('{n} of {total} steps done', { n: stepsDone, total: steps.length }) : 'Business'} title="Set up and vacancies" sub={code ? t2('Business ID {code}', { code }) : undefined} progress={biz ? (stepsDone / steps.length) * 100 : undefined} right={help} />}
       footer={canAdd ? <Btn label="Add a vacancy" onPress={startAdd} testID="b8-add" /> : undefined}
     >
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void home.refetch())} /> : null}
@@ -391,7 +395,10 @@ export default function LiveB8Setup() {
       {!failed && biz && status && visit ? (
         <>
           {confirmed ? (
-            <Card variant="focus" tone="good" gap={6} testID="b8-confirmed">
+            <Card variant="focus" tone="good" gap={8} testID="b8-confirmed">
+              <Tile tone="green">
+                <Icon d={ic.check} size={24} color={tileFg('green')} sw={3} />
+              </Tile>
               <Txt v="title">{confirmed.trade ? t2('Your {work} vacancy is confirmed', { work: t2(confirmed.trade) }) : t2('Your vacancy is confirmed')}</Txt>
               {confirmed.code ? (
                 <Txt v="small" w={700} testID="b8-confirmed-code">
@@ -399,9 +406,9 @@ export default function LiveB8Setup() {
                 </Txt>
               ) : null}
               <Txt v="small" muted>
-                {meetings ? 'It is open. People who suit it show under People.' : confirmed.status === 'open' && approved ? 'It is open.' : 'People are shown once the business agreement is signed and Laboura approves your business.'}
+                {meetings ? 'It is open. People who suit it show under People.' : confirmed.status === 'open' && approved ? 'It is open.' : signed ? 'People who suit it will show under People.' : 'Next: sign the business agreement. People who suit this vacancy will show under People.'}
               </Txt>
-              {meetings ? <Btn label="See people" size="sm" onPress={() => nav.replace('B3People')} testID="b8-see-people" /> : null}
+              {meetings ? <Btn label="See people" onPress={() => nav.replace('B3People')} testID="b8-see-people" /> : null}
             </Card>
           ) : null}
 
@@ -410,6 +417,7 @@ export default function LiveB8Setup() {
               <Sec title="Before your first interview" />
               <List>
                 <Li
+                  left={<StepTile n={1} done={shopDone} />}
                   title="Show us your shop"
                   sub={shop.data?.state === 'done' ? undefined : shop.data?.state === 'call' ? 'Laboura will call you about it' : 'One photo at your shop'}
                   right={shop.data?.state === 'done' ? <Pill tone="green">Done</Pill> : undefined}
@@ -418,31 +426,34 @@ export default function LiveB8Setup() {
                   testID="b8-shop"
                 />
                 <Li
+                  left={<StepTile n={2} done={signed} />}
                   title="Business agreement"
                   sub={biz.tracker.agreement === 'signed' ? undefined : 'Read it and sign it with your PIN or a code'}
                   right={biz.tracker.agreement === 'signed' ? <Pill tone="green">Signed</Pill> : undefined}
                   chevron={biz.tracker.agreement !== 'signed' && owner}
                   onPress={biz.tracker.agreement !== 'signed' && owner ? () => nav.go('J9Verify', { for: 'business' }) : undefined}
-                  last
                   testID="b8-agreement"
                 />
+                {addStep(3)}
               </List>
-              <Txt v="note">Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first interview.</Txt>
+              <Txt v="note">{payOn ? 'Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first interview.' : 'Looking and tapping Interested is free.'}</Txt>
             </>
           ) : (
             <>
-          <Sec title="Business check" />
-          <Card gap={8} testID="b8-check">
-            <Pill tone={status.tone}>{status.pill}</Pill>
-            <Txt v="small" w={700}>
-              {status.title}
-            </Txt>
+          <Card variant={approved ? 'plain' : 'focus'} tone={approved ? undefined : status.tone === 'amber' ? 'due' : undefined} gap={8} testID="b8-check">
+            <Row gap={12} align="flex-start">
+              <IconTile d={pic.shop} tone={status.tone} />
+              <Col gap={6} grow>
+                <Pill tone={status.tone}>{status.pill}</Pill>
+                <Txt v="h2">{status.title}</Txt>
+              </Col>
+            </Row>
           </Card>
           <List>
-            <Li title="Your photos and the business agreement" right={<Pill tone={AGREEMENT_WORDS[biz.tracker.agreement].tone}>{AGREEMENT_WORDS[biz.tracker.agreement].pill}</Pill>} testID="b8-step-agreement" />
-            {/* A business approved without a visit has none to wait for. */}
-            {approved && biz.tracker.visit === 'not_booked' ? null : <Li title="Laboura's visit to your shop" sub={visit.sub} right={<Pill tone={visit.tone}>{visit.pill}</Pill>} testID="b8-step-visit" />}
-            <Li title="Laboura's approval" last right={<Pill tone={APPROVAL_WORDS[biz.tracker.approval].tone}>{APPROVAL_WORDS[biz.tracker.approval].pill}</Pill>} testID="b8-step-approval" />
+            <Li left={<StepTile n={1} done={signed} />} title="Your photos and the business agreement" right={<Pill tone={AGREEMENT_WORDS[biz.tracker.agreement].tone}>{AGREEMENT_WORDS[biz.tracker.agreement].pill}</Pill>} testID="b8-step-agreement" />
+            {/* Most businesses have no visit to wait for: it only shows when one was asked for, booked or done. */}
+            {biz.tracker.visit === 'not_booked' ? null : <Li left={<IconTile small d={ic.pin} tone={visit.tone} />} title="Laboura's visit to your shop" sub={visit.sub} right={<Pill tone={visit.tone}>{visit.pill}</Pill>} testID="b8-step-visit" />}
+            {addStep(2)}
           </List>
           {approved ? null : (
             <>
@@ -473,44 +484,29 @@ export default function LiveB8Setup() {
           <FirstHireNote profileId={profileId} testID="b8-first-hire" />
 
           <Sec title="Your vacancies" />
-          {drafts.map((draft) => (
-            <Card key={draft.id} gap={8} testID={`b8-draft-${draft.id}`}>
-              <Between>
-                <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                  {`${t2(draft.trade || 'Vacancy')}${draft.openings ? ` · ${draft.openings} ${peopleWord(draft.openings)}` : ''}`}
-                </Txt>
-                <Pill tone={VACANCY_WORDS.draft.tone}>{VACANCY_WORDS.draft.pill}</Pill>
-              </Between>
-              {payLine(draft) ? (
-                <Txt v="tiny" muted>
-                  {payLine(draft)}
-                </Txt>
-              ) : null}
-              <Btn label="Confirm this vacancy" size="sm" variant="line" block onPress={() => openDraft(draft)} testID={`b8-draft-confirm-${draft.id}`} />
-            </Card>
+          {drafts.map((draft, i) => (
+            <VacancyCard key={draft.id} trade={draft.trade} openings={draft.openings} pay={payLine(draft)} status="draft" index={i} testID={`b8-draft-${draft.id}`}>
+              <Btn label="Confirm this vacancy" size="sm" block onPress={() => openDraft(draft)} testID={`b8-draft-confirm-${draft.id}`} />
+            </VacancyCard>
           ))}
           {hiring.isError ? <ErrorBody error={hiring.error} onRetry={() => void hiring.refetch()} /> : null}
           {hiring.isLoading ? <LoadingBody /> : null}
-          {posted.length > 0 ? (
-            <List>
-              {posted.map((v, i) => (
-                <Li
-                  key={v.id}
-                  title={t2Join([v.trade, v.role, `${v.openings} ${peopleWord(v.openings)}`], ' · ')}
-                  sub={[v.code, payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
-                  right={<Pill tone={VACANCY_WORDS[v.status].tone}>{VACANCY_WORDS[v.status].pill}</Pill>}
-                  chevron
-                  last={i === posted.length - 1}
-                  onPress={() => nav.go('Q6Vacancy', { vacancyId: v.id })}
-                  testID={`b8-vac-${v.id}`}
-                />
-              ))}
-            </List>
-          ) : null}
+          {posted.map((v, i) => (
+            <VacancyCard
+              key={v.id}
+              trade={v.trade}
+              role={v.role}
+              openings={v.openings}
+              sub={[v.code, t2('{n} of {total} filled', { n: v.filled, total: v.openings }), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
+              pay={payLine(v)}
+              status={v.status}
+              index={drafts.length + i}
+              onPress={() => nav.go('Q6Vacancy', { vacancyId: v.id })}
+              testID={`b8-vac-${v.id}`}
+            />
+          ))}
           {hiring.isSuccess && posted.length === 0 && drafts.length === 0 ? (
-            <Txt v="note" testID="b8-none">
-              No vacancies yet.
-            </Txt>
+            <CalmCard d={ic.briefcase} title="No vacancies yet." testID="b8-none" />
           ) : null}
         </>
       ) : null}

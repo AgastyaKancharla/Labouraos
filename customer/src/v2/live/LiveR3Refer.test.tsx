@@ -55,9 +55,7 @@ describe('connected refer someone (LiveR3Refer): the code and the link', () => {
     expect(screen.getByText('₹200 when they join a job')).toBeTruthy();
     expect(screen.queryByText(/₹150/)).toBeNull();
 
-    // No QR is drawn until it is asked for, and then it carries the server's link.
-    expect(screen.queryByTestId('qr-code')).toBeNull();
-    await fireEvent.press(screen.getByTestId('r3-qr-toggle'));
+    // The QR stands on the card as designed, and carries the server's link.
     expect(screen.getByTestId('qr-code').props.accessibilityLabel).toBe(LINK);
 
     await fireEvent.press(screen.getByTestId('r3-share-whatsapp'));
@@ -85,7 +83,7 @@ describe('connected refer someone (LiveR3Refer): the code and the link', () => {
     await show(fakeApi({ home: async () => refHome({ code: null, shareLink: null }) }));
     expect(await screen.findByTestId('r3-share-none')).toHaveTextContent(/Your code and link are not ready yet/);
     expect(screen.queryByTestId('r3-share')).toBeNull();
-    expect(screen.queryByTestId('r3-qr-toggle')).toBeNull();
+    expect(screen.queryByTestId('r3-qr')).toBeNull();
     expect(screen.queryByTestId('r3-share-whatsapp')).toBeNull();
     await fireEvent.press(screen.getByTestId('r3-share-none'));
     expect(router.push).toHaveBeenCalledWith('/v2/X2Help');

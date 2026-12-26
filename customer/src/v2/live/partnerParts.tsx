@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import type { CustomerAccount, ProfileSummary, ReferralHome, StepState } from '@/api/types';
+import type { CustomerAccount, LegalHomeStatus, ProfileSummary, ReferralHome, StepState } from '@/api/types';
 import { t2 } from '../i18n';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
@@ -20,7 +20,7 @@ export interface Partner {
   /** The signed-in person's partner profile; null while loading and when there is none. */
   profile: ProfileSummary | null;
   /** The server's home answer for it; null until it has loaded. */
-  home: ReferralHome | null;
+  home: (ReferralHome & { legal?: LegalHomeStatus | null }) | null;
   /** The account or the home could not be loaded. */
   error: unknown;
   retry: () => void;

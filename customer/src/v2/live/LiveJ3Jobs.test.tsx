@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
 import type { JobsWaiting } from '@/api/interest';
+import type { ProfileDetails } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { configWith, jobsPage, suitableJob } from '@/test/interestFixtures';
@@ -8,7 +9,8 @@ import { fakeApi, renderWithApp } from '@/test/render';
 import J3Jobs from '../screens/J3Jobs';
 import { V2Provider } from '../store';
 import { hoursWords, yearsWords } from './interestParts';
-import LiveJ3Jobs from './LiveJ3Jobs';
+import { payRange } from './designSeeker';
+import LiveJ3Jobs, { inOrder } from './LiveJ3Jobs';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -30,11 +32,11 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     await show(api);
     const first = await screen.findByTestId('j3-job-job-1');
     expect(api.suitableJobs.mock.calls).toEqual([['p-js', 1]]);
-    expect(first).toHaveTextContent(/Housekeeping.*Hospital or clinic · Test Nagar · 1.7 km away.*₹17,100 to ₹19,300 a month.*Day shift · 9:00 AM to 6:00 PM · Weekly off: Monday.*Uniform.*PF and ESI/);
+    expect(first).toHaveTextContent(/Housekeeping.*Hospital or clinic · Test Nagar.*1.7 km away.*Salary every month.*₹17,100–19,300.*Day shift.*9:00 AM to 6:00 PM · Weekly off: Monday.*Uniform.*PF and ESI.*See this job/);
     expect(first).not.toHaveTextContent(/interested/i);
     const second = screen.getByTestId('j3-job-job-2');
-    expect(second).toHaveTextContent(/Cook · Tandoor.*They are interested.*4 km away/);
-    expect(second).not.toHaveTextContent(/₹|shift|Weekly off|null|undefined/);
+    expect(second).toHaveTextContent(/They are interested.*Cook · Tandoor.*4 km away/);
+    expect(second).not.toHaveTextContent(/₹|Salary|shift|Weekly off|null|undefined/);
     expect(screen.getByTestId('j3-count')).toHaveTextContent('2 jobs suit you');
     expect(screen.queryByTestId('j3-preview')).toBeNull();
     expect(screen.queryByTestId('j3-more')).toBeNull();
@@ -45,7 +47,7 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
   it('shows no sample value', async () => {
     await show(fakeApi({ ...on, suitableJobs: async () => jobsPage() }));
     await screen.findByTestId('j3-job-job-1');
-    for (const sample of [/JP Nagar/, /Best match/, /Verified/i, /Whitefield/, /Puttenahalli/, /₹15,000/, /₹16,000/, /WhatsApp/, /3 jobs/]) expect(screen.queryByText(sample)).toBeNull();
+    for (const sample of [/JP Nagar/, /Best match/, /Verified/i, /Whitefield/, /Puttenahalli/, /Outside your areas/, /posted/i, /₹15,000/, /₹16,000/, /WhatsApp/, /3 jobs/]) expect(screen.queryByText(sample)).toBeNull();
   });
 
   it('"Show more jobs" asks for the next page, and a job is never drawn twice', async () => {
@@ -80,6 +82,44 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     fails = false;
     await fireEvent.press(screen.getByTestId('j3-more'));
     expect(await screen.findByTestId('j3-job-job-2')).toBeTruthy();
+  });
+
+  it('the order can be changed; while more pages wait it says which jobs it covers, and no job is hidden', async () => {
+    const near = suitableJob({ id: 'job-near', salaryMinPaise: 1_500_000, salaryMaxPaise: 1_600_000 });
+    const noPay = suitableJob({ id: 'job-nopay', salaryMinPaise: null, salaryMaxPaise: null });
+    const best = suitableJob({ id: 'job-best', salaryMinPaise: 1_800_000, salaryMaxPaise: 2_200_000 });
+    expect(inOrder([near, noPay, best], 'Nearest').map((j) => j.id)).toEqual(['job-near', 'job-nopay', 'job-best']);
+    expect(inOrder([near, noPay, best], 'Highest pay').map((j) => j.id)).toEqual(['job-best', 'job-near', 'job-nopay']);
+    await show(fakeApi({ ...on, suitableJobs: async () => jobsPage([near, noPay, best], { pageSize: 3, total: 9 }) }));
+    await screen.findByTestId('j3-job-job-near');
+    const order = () => screen.getAllByTestId(/^j3-job-/).map((card) => card.props.testID);
+    expect(order()).toEqual(['j3-job-job-near', 'j3-job-job-nopay', 'j3-job-job-best']);
+    expect(screen.queryByTestId('j3-sort-covers')).toBeNull();
+    await fireEvent.press(screen.getByText('Highest pay'));
+    expect(order()).toEqual(['j3-job-job-best', 'j3-job-job-near', 'j3-job-job-nopay']);
+    expect(screen.getByTestId('j3-sort-covers')).toHaveTextContent(/for the 3 jobs shown here/);
+  });
+
+  it('the salary the person saved, with the way to change it; left out when it is not known', async () => {
+    const details: ProfileDetails = { profileId: 'p-js', kind: 'job_seeker', code: 'JS-1234', canEdit: true, values: { minSalary: 1_800_000, maxSalary: 2_200_000, salaryPeriod: 'monthly' }, locked: {} };
+    const first = await show(fakeApi({ ...on, suitableJobs: async () => jobsPage(), profileDetails: async () => details }));
+    expect(await screen.findByTestId('j3-salary')).toHaveTextContent(/Salary you want.*₹18,000 to ₹22,000 a month.*Change/);
+    await fireEvent.press(screen.getByTestId('j3-salary'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
+    await first.unmount();
+    await show(fakeApi({ ...on, suitableJobs: async () => jobsPage(), profileDetails: jest.fn().mockRejectedValue(networkError()) }));
+    expect(await screen.findByTestId('j3-job-job-1')).toBeTruthy();
+    expect(screen.queryByTestId('j3-salary')).toBeNull();
+  });
+
+  it('no word about a fee, switched on or off', async () => {
+    const first = await show(fakeApi({ ...on, suitableJobs: async () => jobsPage() }));
+    await screen.findByTestId('j3-job-job-1');
+    expect(screen.queryByText(/fee|₹499|how to pay/i)).toBeNull();
+    await first.unmount();
+    await show(fakeApi({ config: configWith(undefined) }));
+    await screen.findByTestId('j3-soon');
+    expect(screen.queryByText(/fee|₹|sign-up/i)).toBeNull();
   });
 
   it('a sign-up that is not finished may look, and is told what to do first', async () => {
@@ -163,6 +203,9 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     expect(yearsWords(0)).toBe('New to this work');
     expect(yearsWords(1)).toBe('1 year of work');
     expect(yearsWords(null)).toBeNull();
+    expect(payRange({ salaryMinPaise: 1_500_000, salaryMaxPaise: 1_500_000 })).toBe('₹15,000');
+    expect(payRange({ salaryMinPaise: null, salaryMaxPaise: 1_800_000 })).toBe('₹18,000');
+    expect(payRange({ salaryMinPaise: null, salaryMaxPaise: null })).toBeNull();
   });
 });
 

@@ -2,11 +2,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
 import { toMatches, type Match, type Meeting, type MeetingPlans } from '@/api/meetings';
 import { router } from '@/test/expo-router-mock';
-import { account, bizProfile, jsProfile } from '@/test/fixtures';
+import { account, bizProfile, jsHome, jsProfile } from '@/test/fixtures';
 import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { V2Provider } from '../store';
-import { interviewTold, mapUrl, Matches, MatchNews, matchWords, needsYou, pickable } from './matchParts';
+import { interviewTold, mapUrl, Matches, MatchNews, matchWords, needsYou, pickable, seekerTab, visitOf } from './matchParts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -74,10 +74,27 @@ describe('paid interviews: the job seeker', () => {
     expect(screen.queryByTestId('match-v-1-pay')).toBeNull();
   });
 
+  it('a new interview shows its clock, the business only by its area, and the job and pay in rows', async () => {
+    await seeker(match({ key: 'v-1', person: null, meeting: meeting() }));
+    const card = await screen.findByTestId('match-v-1');
+    expect(card).toHaveTextContent(/Reply in 24 hours.*A business in Test Nagar wants to meet you.*Job.*Cook.*Salary.*₹15,000 to ₹18,000 a month.*Pick the time you can go/);
+    expect(card).not.toHaveTextContent(/₹499|\bfee\b/);
+  });
+
+  it('the last step names the amount the server gives, and a payment being checked is not asked for again', async () => {
+    const pay = match({ key: 'v-1', person: null, meeting: meeting({ state: 'accepted', timeChosen: TIME, needs: { payment: true, idCheck: false, idWithTeam: false } }) });
+    const first = await seeker(pay, { home: async () => jsHome() }).then(() => screen);
+    await waitFor(() => expect(first.getByTestId('match-v-1')).toHaveTextContent(/You picked Wed 30 Dec, 12:00 PM.*ID check done.*You pay ₹499 once, GST included\. It covers up to 3 interviews\./));
+    await first.unmount();
+    await seeker(pay, { home: async () => jsHome({ payment: { status: 'confirming', amountPaise: 49_900 } }) });
+    await waitFor(() => expect(screen.getByTestId('match-v-1')).toHaveTextContent(/Your payment is being checked\. Do not pay again\./));
+    expect(screen.getByTestId('match-v-1-pay')).toHaveTextContent('See my payment');
+  });
+
   it('fixed: name, time, map and a call through Laboura, and never a number of the shop', async () => {
     await seeker(match({ key: 'v-1', person: null, meeting: meeting({ state: 'booked', startsAt: TIME }), place: { name: 'Test Tiffins', address: '12 Test Road', area: 'Test Nagar', contactPerson: 'Meena', latitude: 12.9, longitude: 77.5 } }));
-    expect(await screen.findByTestId('match-v-1-when')).toHaveTextContent(/Wed 30 Dec, 12:00 PM/);
-    expect(screen.getByTestId('match-v-1')).toHaveTextContent(/Test Tiffins.*12 Test Road.*Meena.*Numbers are not shown/);
+    expect(await screen.findByTestId('match-v-1-when')).toHaveTextContent(/Wed.*30.*Dec.*12:00 PM.*Starts in 2 days/);
+    expect(screen.getByTestId('match-v-1')).toHaveTextContent(/Test Tiffins.*12 Test Road.*Ask for.*Meena.*Numbers are not shown/);
     expect(mapUrl({ name: 'x', address: null, area: null, contactPerson: null, latitude: null, longitude: null })).toBeNull();
   });
 });
@@ -147,6 +164,20 @@ describe('paid interviews: the words and the days', () => {
     expect(needsYou(match({ meeting: meeting({ state: 'waiting_payment' }) }), 'job_seeker')).toBe(false);
     expect(needsYou(match(), 'business')).toBe(true);
     expect(needsYou(match(), 'job_seeker')).toBe(false);
+  });
+
+  it('sorts a match for the job seeker: what asks is new, what is over is past, the rest is accepted', () => {
+    const tab = (state: Meeting['state']) => seekerTab(match({ meeting: meeting({ state }) }));
+    expect((['waiting_seeker', 'accepted', 'answer_due'] as const).map(tab)).toEqual(['new', 'new', 'new']);
+    expect((['waiting_business', 'booked', 'waiting_other_answer', 'check', 'selected', 'other'] as const).map(tab)).toEqual(Array(6).fill('accepted'));
+    expect((['not_selected', 'no_show', 'not_taken', 'declined', 'cancelled'] as const).map(tab)).toEqual(Array(5).fill('past'));
+    expect(seekerTab(match())).toBe('accepted');
+  });
+
+  it('gives the interview page only a fixed interview, with the place the match holds', () => {
+    const place = { name: 'Test Tiffins', address: '12 Test Road', area: 'Test Nagar', contactPerson: null, latitude: 12.9, longitude: 77.5 };
+    expect(visitOf(match({ place, meeting: meeting({ state: 'booked', startsAt: TIME }) }))).toMatchObject({ kind: 'interview_booked', startsAt: TIME, businessName: 'Test Tiffins', address: '12 Test Road', canAskTimeChange: false });
+    expect(visitOf(match({ meeting: meeting({ state: 'waiting_seeker' }) }))).toBeNull();
   });
 
   it('on the homes: a fixed interview shows its time and place or person, one tap from the details', async () => {

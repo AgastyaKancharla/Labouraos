@@ -78,6 +78,18 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     expect(api.updateProfileDetails).toHaveBeenCalledTimes(1);
   });
 
+  it('the salary card has the server\'s usual pay for his work, and says when he asks for more; no number of jobs', async () => {
+    const api = await draw(fakeApi(saves(jsDetails())));
+    expect(await screen.findByText('Usual pay: Cook')).toBeTruthy();
+    expect(screen.queryByTestId('j2f-asks-more')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Lower: Lowest salary you will take'));
+    expect(screen.getByTestId('j2f-minSalary').props.value).toBe('17000');
+    await fireEvent.changeText(screen.getByTestId('j2f-minSalary'), '30000');
+    expect(screen.getByTestId('j2f-asks-more')).toHaveTextContent(/₹16,000 to ₹26,000 a month\. You ask for more than that/);
+    expect(screen.queryByText(/\d+ jobs/)).toBeNull();
+    expect(api.updateProfileDetails).not.toHaveBeenCalled();
+  });
+
   it('a highest salary below the lowest is not sent', async () => {
     const api = await draw(fakeApi(saves(jsDetails())));
     await fireEvent.changeText(await screen.findByTestId('j2f-minSalary'), '30000');

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
 import { PIN_PROOF, type BusinessShift, type FirstHireStatus, type VacancySummary } from '@/api/types';
+import type { ShopCheck } from '@/api/shopCheck';
 import { addDays, todayKeyIst } from '@/components/form';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refProfile } from '@/test/fixtures';
@@ -67,9 +68,12 @@ describe('connected business set-up (LiveB8Setup)', () => {
     expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in these steps/);
     await fireEvent.press(screen.getByTestId('b8-sign'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=business');
-    expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook · 2 people/);
+    expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook.*2people.*₹18,000 to ₹22,000 a month.*Not open yet/);
     // Not approved yet, so a confirmed vacancy is not called open.
-    expect(await screen.findByTestId('b8-vac-v-1')).toHaveTextContent(/Housekeeping · 2 people.*Waiting for approval/);
+    expect(await screen.findByTestId('b8-vac-v-1')).toHaveTextContent(/Housekeeping.*2people.*₹17,000 to ₹19,000 a month.*Confirmed/);
+    expect(screen.getByTestId('b8-step-vacancy')).toHaveTextContent(/Add your vacancies.*Done/);
+    expect(screen.getByText('1 of 2 steps done')).toBeTruthy();
+    expect(screen.queryByText(/approval|Team Lead/i)).toBeNull();
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
     expect(screen.queryByText(/Your business is verified/)).toBeNull();
@@ -132,7 +136,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     await typePin('4821');
     await waitFor(() => expect(api.confirmVacancy).toHaveBeenCalledWith('p-biz', 'd-9', { otp: { requestId: PIN_PROOF, code: '4821' }, ownerToldMinimumWage: false }));
     expect(await screen.findByTestId('b8-confirmed-code')).toHaveTextContent('Vacancy VC-0100');
-    expect(screen.getByTestId('b8-confirmed')).toHaveTextContent(/once the business agreement is signed and Laboura approves/);
+    expect(screen.getByTestId('b8-confirmed')).toHaveTextContent(/Next: sign the business agreement/);
     expect(api.sendStepUp).not.toHaveBeenCalled();
     expect(api.payFirstHire).not.toHaveBeenCalled();
   });
@@ -229,12 +233,17 @@ describe('connected business set-up (LiveB8Setup)', () => {
     expect(api.sendStepUp).not.toHaveBeenCalled();
   });
 
-  it('a first hire fee is only shown: payment is coming soon, and nothing pays', async () => {
+  it('with paying switched off a first hire fee is not spoken of; one that was paid is still said', async () => {
     const api = fakeApi({ ...base, firstHire: async () => FEE });
-    await show(api);
-    expect(await screen.findByTestId('b8-first-hire')).toHaveTextContent('First hire fee ₹499: not paid yet.');
-    expect(screen.getByTestId('b8-first-hire-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
+    const off = await show(api);
+    expect(await screen.findByTestId('b8-check')).toBeTruthy();
+    await waitFor(() => expect(api.firstHire).toHaveBeenCalled());
+    expect(screen.queryByTestId('b8-first-hire')).toBeNull();
+    expect(screen.queryByText(/\bfee\b|499|how to pay/i)).toBeNull();
     expect(api.payFirstHire).not.toHaveBeenCalled();
+    await off.unmount();
+    await show(fakeApi({ ...base, firstHire: async () => ({ ...FEE, paid: true }) }));
+    expect(await screen.findByTestId('b8-first-hire')).toHaveTextContent('First hire fee ₹499: paid.');
   });
 
   it('a first hire fee with paying switched on by the server: the note opens the fee page, and nothing is asked here', async () => {
@@ -286,6 +295,31 @@ describe('the switch', () => {
     await renderWithApp(<V2Provider><B8Setup /></V2Provider>, { api: fakeApi(base), account: account({ profiles: [bizProfile] }) });
     expect(await screen.findByTestId('b8-check')).toBeTruthy();
     expect(screen.queryByTestId('b8-next')).toBeNull();
+  });
+});
+
+describe('before the first interview (paid interviews switched on)', () => {
+  const shop = (over: Partial<ShopCheck> = {}): ShopCheck => ({ state: 'photo', asked: true, canDo: true, reason: null, placeName: null, placeSearch: true, calls: { from: '09:00', to: '19:00' }, ...over });
+  const on = async () => ({ ...(await pinConfig()), appInterviews: true });
+
+  it('the three steps show what the server says is done, and the shop opens in two numbered steps', async () => {
+    await show(fakeApi({ ...base, config: on, shopCheck: async () => shop() }));
+    expect(await screen.findByText('1 of 3 steps done')).toBeTruthy();
+    expect(screen.getByTestId('b8-agreement')).toHaveTextContent(/Read it and sign it/);
+    expect(screen.queryByTestId('b8-check')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b8-shop'));
+    expect(await screen.findByText('Find your shop on Google Maps')).toBeTruthy();
+    expect(screen.getByTestId('shop-search')).toBeTruthy();
+    // The camera comes only after the shop is picked.
+    expect(screen.queryByText('Take a photo of the front of your shop')).toBeNull();
+  });
+
+  it('a shop that is confirmed has no button to do it again', async () => {
+    await show(fakeApi({ ...base, config: on, shopCheck: async () => shop({ state: 'done' }) }));
+    await waitFor(() => expect(screen.getByTestId('b8-shop')).toHaveTextContent(/Done/));
+    expect(screen.getByText('2 of 3 steps done')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b8-shop'));
+    expect(screen.queryByTestId('shop-done')).toBeNull();
   });
 });
 

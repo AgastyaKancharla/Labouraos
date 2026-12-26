@@ -111,7 +111,8 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fireEvent.press(screen.getByTestId('b1-skip'));
     await tickNeeded();
     await send();
-    expect(await screen.findByText(/which the owner has to do/)).toBeTruthy();
+    expect(await screen.findByText(/^The owner has to do the photo, the check and the business agreement/)).toBeTruthy();
+    expect(screen.queryByText(/^Owner: /)).toBeNull();
     expect(screen.getByTestId('b1-go-on')).toHaveTextContent('See what is still to do');
   });
 
@@ -170,11 +171,12 @@ describe('connected business sign-up (LiveB1Register)', () => {
     // "Laboura may call me" is the account's own tick on the server.
     expect(api.updateMe).toHaveBeenCalledWith({ contactMe: true });
 
-    expect(await screen.findByTestId('b1-done-name')).toHaveTextContent('Asha Stores');
-    expect(screen.getByTestId('b1-done-code')).toHaveTextContent('Business ID BZ-0777');
+    // The card has only what was typed and the server's own code.
+    expect(await screen.findByTestId('b1-done-card')).toHaveTextContent(/Not verified yet.*Asha Stores.*Restaurant.*JP Nagar.*Needs: Cook.*Owner: Asha Rao.*ID BZ-0777.*12, 4th Cross/);
+    expect(screen.queryByText(/\bfee\b|₹|to pay\b/i)).toBeNull();
     expect(screen.getByText("Laboura's team will call you to help you finish the checks.")).toBeTruthy();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
-    expect(screen.queryByText(/VERIFIED/i)).toBeNull();
+    expect(screen.queryByText('VERIFIED')).toBeNull();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
     expect(api.payFirstHire).not.toHaveBeenCalled();
 
@@ -341,7 +343,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(await screen.findByTestId('b1-error')).toHaveTextContent(ALREADY_WITH_TEAM);
     expect(await screen.findByText('Call Laboura · +91 80000 00000')).toBeTruthy();
     expect(screen.queryByText(/Already registered/)).toBeNull();
-    expect(screen.queryByTestId('b1-done-name')).toBeNull();
+    expect(screen.queryByTestId('b1-done-card')).toBeNull();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -375,7 +377,27 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await send();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/B2Home'));
     expect(api.setLastProfile).toHaveBeenCalledWith('p-biz');
-    expect(screen.queryByTestId('b1-done-name')).toBeNull();
+    expect(screen.queryByTestId('b1-done-card')).toBeNull();
+  });
+
+  it('the pictures are the server\'s own kinds and works; "All kinds" and "All work" open the whole lists', async () => {
+    await show(fakeApi({ formOptions: async () => options, config: pinConfig }));
+    await fillYou();
+    expect(screen.queryByText('Hospital')).toBeNull();
+    expect(screen.queryByText('Other (type it)')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-kind-all'));
+    expect(screen.getByText('Food & hospitality')).toBeTruthy();
+    await pressText('Other (type it)');
+    await fireEvent.changeText(screen.getByTestId('b1-kind-other'), 'Flower shop');
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'Asha Flowers');
+    await pressText('1-5 people');
+    await next();
+    await fillWhere();
+    expect(screen.queryByText('Waiter')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-work-all'));
+    await pressText('Kitchen helper');
+    expect(screen.getByText('Kitchen helper · 1')).toBeTruthy();
+    expect(screen.getByTestId('b1-staff-0')).toBeTruthy();
   });
 
   it('an older server with no list of kinds: the old form\'s own list is offered', async () => {

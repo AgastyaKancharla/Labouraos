@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -10,16 +11,18 @@ import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
-import { Between, Btn, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
+import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Stat, Step, Tabs, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { PaySoon, bizProblem, type Translate } from './bizParts';
+import { CalmCard, Face, IconTile, Ring } from './designBusiness';
+import { usePaySwitch } from './payParts';
 
 /**
  * "Your staff", connected to Laboura's server: the people placed with this business (GET …/staff) by first
  * name, with the state, the guarantee and any replacement claim exactly as the server reports them, and the
  * real "a worker left" report (GET …/workers, POST …/workers/:id/left) where the server offers it.
  * The report is not the claim: it brings a call from Laboura's team, who file the claim. A fee that is due is
- * only shown: nothing is paid in this app.
+ * only spoken of while paying is switched on, and is never paid on this page.
  */
 
 const STATE_WORDS: Partial<Record<string, { pill: string; tone: Tone }>> = {
@@ -71,6 +74,21 @@ export function claimWords(claim: StaffClaim): string {
     default:
       return "This is with Laboura's team.";
   }
+}
+
+const CLAIM_ORDER: readonly string[] = ['reported', 'checking', 'accepted', 'replacing', 'replaced'];
+
+/** A replacement as the design draws it, step by step. Only for a claim that goes on: a refused, ended or refunded one is said in words. */
+export function claimSteps(claim: StaffClaim): { title: string; sub: string | null; done: boolean }[] {
+  const at = CLAIM_ORDER.indexOf(claim.state);
+  if (at < 0) return [];
+  const by = (iso: string | null) => (iso ? t2('by {day}', { day: formatDayIst(iso) }) : null);
+  return [
+    { title: 'You told us', sub: claim.reportedAt ? formatDayIst(claim.reportedAt) : null, done: true },
+    { title: 'Laboura checks with both of you', sub: at < 2 ? by(claim.decisionDueAt) : null, done: at >= 2 },
+    { title: 'Laboura finds a new person', sub: at === 2 ? by(claim.replacementDueAt) : null, done: at >= 3 },
+    { title: 'The new person joins', sub: null, done: at >= 4 },
+  ];
 }
 
 /** The server's closed list of reasons (docs 8.2), in the old app's words. A new key is shown without its underscores. */
@@ -164,6 +182,8 @@ export default function LiveB6Staff() {
   /** The first name the last report was about. */
   const [sent, setSent] = useState<string | null>(null);
 
+  // Paying switched off: no fee is spoken of that nobody can pay here.
+  const payOn = usePaySwitch() === 'on';
   const today = todayKeyIst();
   const list = staff.data ?? [];
   const failed = mine.error ?? (staff.isError ? staff.error : null);
@@ -262,6 +282,15 @@ export default function LiveB6Staff() {
           </>
         }
       >
+        <Card row>
+          <Face name={reportFor.firstName} w={52} h={52} radius={26} />
+          <Col gap={2} grow>
+            <Txt v="h2">{asTyped(name)}</Txt>
+            <Txt v="tiny" muted>
+              {[reportFor.trade ? t2(reportFor.trade) : null, reportFor.joinedOn ? t2('Joined {date}', { date: formatDateKey(reportFor.joinedOn) }) : null].filter(Boolean).join(' · ')}
+            </Txt>
+          </Col>
+        </Card>
         <Note tone="info">
           <Txt v="note" color={NOTE_FG.info} testID="b6-report-how">
             {t2("Laboura's team will call you to confirm. They then decide about a replacement. Tell us within {n} days of the day the person left.", { n: data.reportWithinDays })}
@@ -327,9 +356,12 @@ export default function LiveB6Staff() {
   // ---------------------------------------------------------------- the staff
 
   const reports = workers.data?.reports ?? [];
+  const guarded = list.filter((s) => s.guarantee?.plan === 'guarantee' && !s.guaranteeEnded && s.state !== 'left' && s.state !== 'replaced');
+  const claims = list.filter((s) => s.claim !== null && claimSteps(s.claim).length > 0 && s.claim.state !== 'replaced');
+  const days = list.find((s) => s.guarantee?.plan === 'guarantee')?.guarantee?.of ?? null;
 
   return (
-    <Screen testID="b6-staff" header={<Header back kicker="Business" title="Your staff" sub="People you hired through Laboura" />}>
+    <Screen testID="b6-staff" header={<Header back title="Your staff" sub="People you hired through Laboura" />} tabs={<Tabs kind="biz" active="" plain />}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void staff.refetch())} /> : null}
       {!failed && !staff.data ? <LoadingBody /> : null}
       {!failed && staff.data ? (
@@ -342,43 +374,82 @@ export default function LiveB6Staff() {
             </Note>
           ) : null}
           {list.length === 0 ? (
-            <Txt v="note" testID="b6-none">
-              No staff hired through Laboura yet. Once someone joins, they show here.
-            </Txt>
+            <CalmCard d={ic.users} title="No staff hired through Laboura yet. Once someone joins, they show here." testID="b6-none" />
           ) : (
-            <Txt v="small" muted testID="b6-summary">
-              {t2(list.length === 1 ? '1 person hired through Laboura' : '{n} people hired through Laboura', { n: list.length })}
-            </Txt>
+            <View testID="b6-summary">
+              <Row gap={10} align="stretch">
+                <Stat value={String(list.length)} label="hired" />
+                <Stat value={String(guarded.length)} label="under guarantee" />
+                {claims.length > 0 ? <Stat value={String(claims.length)} label="to be replaced" /> : null}
+              </Row>
+            </View>
           )}
           {list.map((s) => {
-            const words = STATE_WORDS[s.state] ?? { pill: 'Hired', tone: 'grey' as const };
+            const words = s.state === 'fee_due' && !payOn ? { pill: 'Selected', tone: 'green' as const } : (STATE_WORDS[s.state] ?? { pill: 'Hired', tone: 'grey' as const });
             const name = s.firstName ? asTyped(s.firstName) : t2('A person');
             const guarantee = guaranteeLine(s);
-            const facts = [
-              s.trade ? t2(s.trade) : null,
+            const g = s.guarantee?.plan === 'guarantee' && !s.guaranteeEnded ? s.guarantee : null;
+            const day = g && g.day !== null ? Math.max(0, Math.min(g.day, g.of)) : null;
+            const work = [s.trade ? t2(s.trade) : null, s.salaryPaise ? t2('Pay {amount}', { amount: rupees(s.salaryPaise) }) : null].filter(Boolean).join(' · ');
+            const dates = [
               s.joinedOn ? t2('Joined {date}', { date: formatDateKey(s.joinedOn) }) : s.joiningOn ? t2('Joining {date}', { date: formatDateKey(s.joiningOn) }) : null,
-              s.salaryPaise ? t2('Pay {amount}', { amount: rupees(s.salaryPaise) }) : null,
               s.vacancyCode,
-            ].filter(Boolean);
+            ].filter(Boolean).join(' · ');
+            const boxes = g
+              ? [
+                  ...(day !== null ? [{ k: 'days', v: `${day} / ${g.of}` }] : []),
+                  ...(g.replacementsLeft !== null ? [{ k: g.replacementsLeft === 1 ? 'free replacement' : 'free replacements', v: String(g.replacementsLeft) }] : []),
+                  ...(g.endsOn ? [{ k: 'last day', v: formatDateKey(g.endsOn) }] : []),
+                ]
+              : [];
+            const steps = s.claim ? claimSteps(s.claim) : [];
             return (
-              <Card key={s.placementId} gap={8} testID={`b6-staff-${s.placementId}`}>
-                <Between>
-                  <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                    {name}
-                  </Txt>
-                  <Pill tone={words.tone}>{words.pill}</Pill>
-                </Between>
-                {facts.length > 0 ? (
-                  <Txt v="tiny" muted>
-                    {facts.join(' · ')}
-                  </Txt>
-                ) : null}
-                {guarantee ? (
+              <Card key={s.placementId} gap={14} testID={`b6-staff-${s.placementId}`}>
+                <Row gap={14} align="flex-start">
+                  <Ring size={74} edge={5} color={s.claim ? C.orange : g ? C.green : C.inputLine}>
+                    <Face name={s.firstName} w={52} h={52} radius={26} />
+                  </Ring>
+                  <Col gap={4} grow>
+                    <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
+                      <Txt v="h2" style={{ flexShrink: 1 }}>
+                        {name}
+                      </Txt>
+                      <Pill tone={words.tone}>{words.pill}</Pill>
+                    </Row>
+                    {work ? (
+                      <Txt v="small" muted>
+                        {work}
+                      </Txt>
+                    ) : null}
+                    {dates ? (
+                      <Txt v="tiny" muted>
+                        {dates}
+                      </Txt>
+                    ) : null}
+                  </Col>
+                </Row>
+                {boxes.length > 0 ? (
+                  <Col gap={8}>
+                    <View style={{ flexDirection: 'row', gap: 8 }} accessible accessibilityLabel={guarantee ?? undefined} testID={`b6-guarantee-${s.placementId}`}>
+                      {boxes.map((box) => (
+                        <Panel key={box.k} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 }}>
+                          <Txt v="small" w={700} center>
+                            {box.v}
+                          </Txt>
+                          <Txt v="tiny" muted center>
+                            {box.k}
+                          </Txt>
+                        </Panel>
+                      ))}
+                    </View>
+                    {g && day !== null && g.of > 0 ? <Bar pct={(day / g.of) * 100} color={C.green} /> : null}
+                  </Col>
+                ) : guarantee ? (
                   <Txt v="tiny" w={600} testID={`b6-guarantee-${s.placementId}`}>
                     {guarantee}
                   </Txt>
                 ) : null}
-                {s.state === 'fee_due' ? (
+                {s.state === 'fee_due' && payOn ? (
                   <>
                     <Txt v="tiny" w={600} testID={`b6-fee-${s.placementId}`}>
                       The fee for this hire is not paid yet.
@@ -387,16 +458,33 @@ export default function LiveB6Staff() {
                   </>
                 ) : null}
                 {s.claim ? (
-                  <Note tone="info">
-                    <Txt v="note" color={NOTE_FG.info} testID={`b6-claim-${s.placementId}`}>
+                  <Panel style={{ gap: 10 }}>
+                    <Txt v="small" w={700} testID={`b6-claim-${s.placementId}`}>
                       {claimWords(s.claim)}
                     </Txt>
-                  </Note>
+                    {steps.length > 0 ? (
+                      <View testID={`b6-steps-${s.placementId}`}>
+                        {steps.map((step, i) => (
+                          <Step key={step.title} color={step.done ? C.green : i > 0 && steps[i - 1]?.done ? C.orange : C.inputLine} title={step.title} sub={step.sub ?? undefined} muted={!step.done && !steps[i - 1]?.done} last={i === steps.length - 1} />
+                        ))}
+                      </View>
+                    ) : null}
+                  </Panel>
                 ) : null}
-                {s.canReportLeft && !s.claim ? <Btn label={t2('{name} left the job', { name })} size="sm" variant="line" block onPress={() => openReport(s)} testID={`b6-left-${s.placementId}`} /> : null}
+                {s.canReportLeft && !s.claim ? <Btn label={t2('{name} left the job', { name })} size="sm" variant="lineDanger" block onPress={() => openReport(s)} testID={`b6-left-${s.placementId}`} /> : null}
               </Card>
             );
           })}
+
+          {days !== null ? (
+            <Card variant="soft" row style={{ alignItems: 'flex-start' }} testID="b6-how">
+              <IconTile d={ic.shield} />
+              <Col gap={4} grow>
+                <Txt v="small" w={700}>{t2('How the {n}-day guarantee works', { n: days })}</Txt>
+                <Txt v="tiny" muted>{"If a person under guarantee leaves, tell us here. Laboura's team calls you to check, and then decides about a free replacement."}</Txt>
+              </Col>
+            </Card>
+          ) : null}
 
           {reports.length > 0 ? (
             <>

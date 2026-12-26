@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import { PIN_PROOF, type BusinessContactRole, type BusinessType, type EmployeeBand, type ProfileSummary, type Shift, type Trade } from '@/api/types';
+import { PIN_PROOF, type BusinessContactRole, type BusinessType, type EmployeeBand, type FormOptions, type ProfileSummary, type Shift, type Trade } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { addDays, todayKeyIst } from '@/components/form';
 import { readPin } from '@/device/location';
@@ -16,7 +17,7 @@ import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices
 import { asTyped, t2, t2Join } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Input, Note, NOTE_FG, Row, Screen, Seg, Stepper, Tick, Txt } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MapBox, Note, NOTE_FG, Pill, Row, Screen, Seg, Stepper, Tick, Txt, ic } from '../ui';
 import {
   AreaPicker,
   ErrorBody,
@@ -29,13 +30,15 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
+import { ALL_PICTURE, KIND_PICTURES, LabouraCard, PictureTile, SearchField, WORK_PICTURES, pictured } from './designForms';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn } from './payParts';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
  * sample B1Register's: about you, the business and its kind, where it is, who they need, then a yes before
- * sending, and the real Business ID from the server's answer. It starts empty and nothing is made up.
+ * sending, and the real Business ID from the server's answer. It starts empty and nothing is made up. The picture tiles
+ * are the server's own kinds of business and work; how many people live near is left out (the server does not say).
  * The answers are kept as the old form's draft (`BusinessDraft`), so the request is built by `toBusinessForm`.
  */
 
@@ -180,8 +183,19 @@ function StaffCard({ row, index, trade, today, onChange, onRemove }: StaffCardPr
   );
 }
 
+/** What the ID card of the last page says, from what the person typed. */
+interface CardFacts {
+  kind: string;
+  area: string;
+  street: string;
+  contact: string;
+  /** The works they need, by name. */
+  needs: readonly string[];
+}
+
 interface Done {
   profile: ProfileSummary;
+  card: CardFacts;
   /** The account has the "Laboura may call me" tick, so the team's call task is really made. */
   willCall: boolean;
   /** The server lets only the owner take the photos and sign. */
@@ -190,6 +204,27 @@ interface Done {
   staffSent: number;
   /** All of them are open already (the server's own word). */
   opened: number;
+}
+
+/** One row of the open list. */
+function ListRow({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]}>
+      <Txt v="small" w={600} style={{ flex: 1 }}>{label}</Txt>
+      {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
+    </Pressable>
+  );
+}
+
+/** The kinds the form offers: the server's own list (never a household); an older server sends none, so the old form's list. */
+function kindGroups(options: FormOptions, t: Parameters<typeof businessTypeChoices>[0]): KindGroup[] {
+  const sent = serverKindGroups(options);
+  return sent.length > 0 ? sent : [{ key: 'all', label: '', types: businessTypeChoices(t) }];
+}
+
+function kindLabel(options: FormOptions | undefined, value: string, t: Parameters<typeof businessTypeChoices>[0]): string {
+  const kinds = options ? kindGroups(options, t).flatMap((g) => g.types) : [];
+  return kinds.find((k) => k.value === value)?.label ?? '';
 }
 
 export default function LiveB1Register() {
@@ -206,6 +241,8 @@ export default function LiveB1Register() {
   const [kindQ, setKindQ] = useState('');
   const [tradeQ, setTradeQ] = useState('');
   const [moreWork, setMoreWork] = useState(false);
+  const [allKindsOpen, setAllKindsOpen] = useState(false);
+  const [allWork, setAllWork] = useState(false);
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
   const [locating, setLocating] = useState(false);
   const [locateNote, setLocateNote] = useState('');
@@ -236,12 +273,20 @@ export default function LiveB1Register() {
       await refreshAccount().catch(() => null);
       setActiveProfileId(result.profile.id);
       await clearDraft('business');
-      return { result, willCall, staffSent: rows.length, opened: result.jobs && result.jobs.waiting === 0 ? result.jobs.opened : 0, owner: draft.contactRole === 'owner' };
+      const typedKind = draft.businessType === 'other' ? (draft.businessTypeOther ?? '').trim() : '';
+      const card: CardFacts = {
+        kind: typedKind ? asTyped(typedKind) : t2(kindLabel(options.data, draft.businessType, t)),
+        area: draft.area,
+        street: [draft.shopNumber.trim(), draft.street.trim()].filter(Boolean).join(', '),
+        contact: draft.contactName.trim(),
+        needs: rows.map((r) => staffTradeName(r)),
+      };
+      return { card, result, willCall, staffSent: rows.length, opened: result.jobs && result.jobs.waiting === 0 ? result.jobs.opened : 0, owner: draft.contactRole === 'owner' };
     },
-    onSuccess: ({ result, willCall, staffSent, opened, owner }) => {
+    onSuccess: ({ card, result, willCall, staffSent, opened, owner }) => {
       setDraft(startDraft());
       if (result.existing) nav.replace(HOME_SCREEN.business);
-      else setDone({ profile: result.profile, willCall, staffSent, opened, owner });
+      else setDone({ card, profile: result.profile, willCall, staffSent, opened, owner });
     },
     onError: (err) => setProblem(registerProblem(t, err)),
   });
@@ -265,22 +310,25 @@ export default function LiveB1Register() {
           </>
         }
       >
-        <Card variant="focus" tone="good" gap={6}>
-          <Txt v="tiny" muted w={600}>
-            BUSINESS
-          </Txt>
-          <Txt v="big" testID="b1-done-name">
-            {asTyped(done.profile.displayName)}
-          </Txt>
-          {done.profile.code ? (
-            <Txt v="title" testID="b1-done-code">
-              {t2('Business ID {code}', { code: done.profile.code })}
-            </Txt>
-          ) : null}
-          <Txt v="small" muted>
-            {meetings ? 'Your details are with Laboura.' : 'Your details are with Laboura. Your business is not checked yet.'}
-          </Txt>
-        </Card>
+        <Col gap={4}>
+          <Txt v="big" center>Your Business ID is ready</Txt>
+          <Txt v="note" center>Your details are with Laboura. You can use the app now.</Txt>
+        </Col>
+        <View testID="b1-done-card">
+          <LabouraCard
+            kind="BUSINESS ID"
+            verified={false}
+            name={done.profile.displayName}
+            line1={done.card.kind || undefined}
+            line2={done.card.area || undefined}
+            chips={[
+              done.card.needs.length > 0 ? [t2('Needs: {work}', { work: t2(done.card.needs[0] ?? '') }), done.card.needs.length > 1 ? `+${done.card.needs.length - 1}` : ''].join(' ').trim() : '',
+              done.owner && done.card.contact ? t2('Owner: {name}', { name: done.card.contact }) : '',
+            ].filter(Boolean)}
+            foot={[done.profile.code ? t2('ID {code}', { code: done.profile.code }) : '', done.card.street]}
+            photoHint="Add shop photo"
+          />
+        </View>
         {meetings ? (
           <Note tone="info">
             {done.opened > 0
@@ -296,13 +344,14 @@ export default function LiveB1Register() {
             {done.staffSent > 0 ? (
               <Note tone="info">The staff you need went with your details as draft vacancies. They are not open yet.</Note>
             ) : null}
-            <Note tone="info">
-              <Txt v="note" color={NOTE_FG.info}>
+            <Card variant="focus" gap={6} testID="b1-done-next">
+              <Txt v="h2">Shop photo, owner check, then your vacancies</Txt>
+              <Txt v="small" muted>
                 {done.owner
-                  ? rich('<b>Still to do:</b> the shop photo, the owner check, the business agreement and your vacancies. Do them now, or later from your home screen, under Set up and vacancies. Nothing is paid in these steps.')
-                  : rich('<b>Still to do:</b> the shop photo, the owner check and the business agreement, which the owner has to do, and your vacancies. You find them on your home screen, under Set up and vacancies. Nothing is paid in these steps.')}
+                  ? 'Do them now, or later from your home screen, under Set up and vacancies.'
+                  : 'The owner has to do the photo, the check and the business agreement. Your vacancies are on your home screen, under Set up and vacancies.'}
               </Txt>
-            </Note>
+            </Card>
             {done.willCall ? (
               <Note tone="ok">{"Laboura's team will call you to help you finish the checks."}</Note>
             ) : (
@@ -334,21 +383,26 @@ export default function LiveB1Register() {
   const { areas, trades } = options.data;
   const set = <K extends keyof BusinessDraft>(key: K, value: BusinessDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
-  // Kind of business: the server's own list (never a household); an older server sends none, so the old form's list.
-  const fromServer = serverKindGroups(options.data);
-  const groups: KindGroup[] = fromServer.length > 0 ? fromServer : [{ key: 'all', label: '', types: businessTypeChoices(t) }];
+  const groups = kindGroups(options.data, t);
   const allKinds = groups.flatMap((g) => g.types);
   const otherOffered = allKinds.some((k) => k.value === 'other');
   const otherMax = serverKindOtherMax(options.data);
   const kindQq = kindQ.trim().toLowerCase();
   const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq) || t2(k.label).includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
   const pickedKind = allKinds.find((k) => k.value === draft.businessType);
+  const kindTiles = pictured(KIND_PICTURES, allKinds.map((k) => k.value)).flatMap(({ name, d }) => {
+    const kind = allKinds.find((k) => k.value === name);
+    return kind ? [{ value: name, label: kind.label, d }] : [];
+  });
+  const showKindList = allKindsOpen || kindQq.length > 0 || kindTiles.length === 0;
   // The server's values (restaurant, dental_clinic…) are newer than the client's `BusinessType` names; the request carries the value as it is.
   const pickKind = (value: string) => {
+    setAllKindsOpen(false);
     setDraft((d) => ({ ...d, businessType: value as BusinessType, businessTypeOther: value === 'other' ? d.businessTypeOther : '' }));
     setKindQ('');
   };
   const takeTypedKind = () => {
+    setAllKindsOpen(false);
     const typed = kindQ.trim().slice(0, otherMax);
     setDraft((d) => ({ ...d, businessType: 'other', businessTypeOther: typed }));
     setKindQ('');
@@ -357,7 +411,9 @@ export default function LiveB1Register() {
   // Who they need: jobs from the server's own list.
   const rows = draft.staffNeeded.filter((r) => staffTradeName(r));
   const tradeQq = tradeQ.trim().toLowerCase();
-  const tradeHits = (tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades).slice(0, 30);
+  const tradeHits = tradeQq ? trades.filter((tr) => tr.name.toLowerCase().includes(tradeQq) || t2(tr.name).includes(tradeQq)) : trades;
+  const workTiles = pictured(WORK_PICTURES, trades.map((tr) => tr.name));
+  const showWorkList = allWork || tradeQq.length > 0 || workTiles.length === 0;
   const toggleTrade = (name: string) => {
     setDraft((d) => ({
       ...d,
@@ -365,6 +421,7 @@ export default function LiveB1Register() {
     }));
     setTradeQ('');
     setMoreWork(false);
+    setAllWork(false);
   };
   const sameRow = (a: StaffRow, b: StaffRow) => a.trade === b.trade && staffTradeName(a) === staffTradeName(b);
   const setRow = (row: StaffRow, patch: Partial<StaffRow>) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.map((r) => (sameRow(r, row) ? { ...r, ...patch } : r)) }));
@@ -494,22 +551,56 @@ export default function LiveB1Register() {
             </Row>
           ) : (
             <>
-              <Input label="What kind of business?" placeholder="Type it: restaurant, shop, hospital…" value={kindQ} onChangeText={setKindQ} testID="b1-kind-search" />
-              {kindHits.map((g) => (
-                <Col key={g.key} gap={6}>
-                  {g.label ? (
-                    <Txt v="tiny" muted w={600}>
-                      {g.label}
-                    </Txt>
+              <Txt v="lbl">What kind of business?</Txt>
+              <SearchField label="What kind of business?" placeholder="Type it: restaurant, shop, hospital…" value={kindQ} onChangeText={setKindQ} testID="b1-kind-search" />
+              {showKindList ? (
+                <>
+                  <View style={styles.listBox}>
+                    <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
+                      {kindHits.map((g) => (
+                        <View key={g.key}>
+                          {g.label ? (
+                            <View style={styles.listHead}>
+                              <Txt v="cap" w={700} muted>{g.label}</Txt>
+                            </View>
+                          ) : null}
+                          {g.types.map((k) => (
+                            <ListRow key={k.value} label={k.label} onPress={() => pickKind(k.value)} />
+                          ))}
+                        </View>
+                      ))}
+                      {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? (
+                        <Pressable onPress={takeTypedKind} accessibilityRole="button" style={styles.addRow} testID="b1-kind-typed">
+                          <Icon d={ic.plus} size={20} color={C.orangeText} />
+                          <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}"', { words: kindQ.trim() })}</Txt>
+                        </Pressable>
+                      ) : null}
+                    </ScrollView>
+                  </View>
+                  {kindTiles.length > 0 ? (
+                    <Btn
+                      variant="line"
+                      size="sm"
+                      label="Show the pictures"
+                      onPress={() => {
+                        setAllKindsOpen(false);
+                        setKindQ('');
+                      }}
+                      testID="b1-kind-pictures"
+                    />
                   ) : null}
-                  <Row wrap gap={8}>
-                    {g.types.map((k) => (
-                      <Chip key={k.value} label={k.label} onPress={() => pickKind(k.value)} />
+                </>
+              ) : (
+                <>
+                  <Txt v="lbl">Or tap a picture</Txt>
+                  <Grid cols={3}>
+                    {kindTiles.map((tile) => (
+                      <PictureTile key={tile.value} label={tile.label} d={tile.d} onPress={() => pickKind(tile.value)} testID={`b1-kind-${tile.value}`} />
                     ))}
-                  </Row>
-                </Col>
-              ))}
-              {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? <Btn variant="line" size="sm" label={t2('Use "{words}"', { words: kindQ.trim() })} onPress={takeTypedKind} testID="b1-kind-typed" /> : null}
+                    <PictureTile label="All kinds" d={ALL_PICTURE} onPress={() => setAllKindsOpen(true)} testID="b1-kind-all" />
+                  </Grid>
+                </>
+              )}
             </>
           )}
           {draft.businessType === 'other' ? (
@@ -527,6 +618,7 @@ export default function LiveB1Register() {
       {step === 2 ? (
         <>
           <Btn label={locating ? 'Finding your place…' : 'Use my location'} variant={locating ? 'dis' : 'line'} d={LOCATE} onPress={locating ? undefined : () => void locate()} testID="b1-locate" />
+          {draft.pin ? <MapBox height={130} /> : null}
           {draft.pin ? (
             <Row wrap gap={8}>
               <Txt v="tiny" muted testID="b1-located">
@@ -564,16 +656,53 @@ export default function LiveB1Register() {
       {step === 3 ? (
         <>
           <Txt v="note">{meetings ? 'Pick the work, then fill its details. You open the vacancy right after signing up.' : 'Pick the work, then fill its details. Each one is saved as a draft vacancy. It is not open yet.'}</Txt>
-          <Input label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
+          <Txt v="lbl">Which staff do you need?</Txt>
+          {rows.length > 0 ? (
+            <Row wrap gap={8}>
+              <Txt v="small" muted w={600}>You need:</Txt>
+              {rows.map((row) => (
+                <Pill key={`${row.trade}-${staffTradeName(row)}`} tone="blue">{`${t2(staffTradeName(row))} · ${row.count ?? 1}`}</Pill>
+              ))}
+            </Row>
+          ) : null}
+          <SearchField label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
           {/* Once some work is picked its card comes right under the box, not under a long list. */}
           {rows.length > 0 && !tradeQq && !moreWork ? (
             <Btn variant="line" size="sm" label="Add another work" onPress={() => setMoreWork(true)} testID="b1-more-work" />
+          ) : showWorkList ? (
+            <>
+              <View style={styles.listBox}>
+                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
+                  {tradeHits.map((tr) => (
+                    <ListRow key={tr.id} label={tr.name} on={rows.some((r) => r.trade === tr.name)} onPress={() => toggleTrade(tr.name)} />
+                  ))}
+                </ScrollView>
+              </View>
+              {workTiles.length > 0 ? (
+                <Btn
+                  variant="line"
+                  size="sm"
+                  label="Show the pictures"
+                  onPress={() => {
+                    setAllWork(false);
+                    setTradeQ('');
+                  }}
+                  testID="b1-work-pictures"
+                />
+              ) : null}
+            </>
           ) : (
-            <Row wrap gap={8}>
-              {tradeHits.map((tr) => (
-                <Chip key={tr.id} label={tr.name} on={rows.some((r) => r.trade === tr.name)} onPress={() => toggleTrade(tr.name)} />
-              ))}
-            </Row>
+            <>
+              <Txt v="lbl">
+                Or tap a picture <Txt v="lbl" muted w={400}>(as many as you need)</Txt>
+              </Txt>
+              <Grid cols={3}>
+                {workTiles.map((tile) => (
+                  <PictureTile key={tile.name} label={tile.name} d={tile.d} on={rows.some((r) => r.trade === tile.name)} onPress={() => toggleTrade(tile.name)} testID={`b1-work-${tile.name}`} />
+                ))}
+                <PictureTile label="All work" d={ALL_PICTURE} onPress={() => setAllWork(true)} testID="b1-work-all" />
+              </Grid>
+            </>
           )}
           {tradeHits.length === 0 ? (
             <Txt v="tiny" muted>
@@ -623,3 +752,10 @@ export default function LiveB1Register() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
+  listHead: { backgroundColor: C.page, paddingVertical: 6, paddingHorizontal: 14 },
+  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
+});

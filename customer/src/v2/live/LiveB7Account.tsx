@@ -1,6 +1,9 @@
-import { AccountScreen } from './accountParts';
+import { BusinessAccount } from './designBusiness';
 
-/** The business's Account page, connected: the real name, mobile number and Business ID; Edit my details, My payments, Alerts, Help, Privacy, Delete my account; Log out. */
+/**
+ * The business's Account page, connected: the real name, mobile number and Business ID, the vacancies, payments and
+ * details from the server; Edit my details, My payments, Alerts, Language, Help, Privacy, Delete my account; Log out.
+ */
 export default function LiveB7Account() {
-  return <AccountScreen kind="business" title="Account" testID="b7-account" />;
+  return <BusinessAccount />;
 }

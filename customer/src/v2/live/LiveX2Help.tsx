@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -9,8 +10,9 @@ import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupp
 import { t2 } from '../i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { CompanyCard } from './accountParts';
+import { OFFICE_HOURS, RowTile, officeOpen } from './designPartner';
 import { plainError } from './jobSeekerForm';
 
 /**
@@ -18,8 +20,27 @@ import { plainError } from './jobSeekerForm';
  * from the server (GET /config `support`): Call opens the dialler, Email opens the mail app, and one
  * the server does not give is not shown. "Ask us to call you back" is a real request (POST
  * /me/callback-requests) and the person's own requests show with the state the server keeps.
- * Chat, "Report a problem" and the sample's questions are left out: none of them is on the server.
+ * Drawn as the design's X2Help. The hours are the company's own office hours. The common questions are only those whose
+ * answer is true in this app for everyone, and name no fee. "Report a problem" opens the same call-back request with what
+ * is reported as its note for the agent; it shows only while a request can be sent. Chat is left out: there is none.
  */
+
+/** Questions of every kind of person, answered with what this app really does. */
+const QA: readonly { q: string; a: string }[] = [
+  { q: 'Can I change my details?', a: 'Yes. Open Me or Account and tap Edit my details. A detail that was checked from your ID or signed in an agreement is fixed. Ask us for a call to change it.' },
+  { q: 'Do others see my phone number?', a: 'No. This app does not show your number to a business, a job seeker or a partner.' },
+  { q: 'Someone asks me for money. What do I do?', a: 'Do not pay. Anyone who asks for money outside the app is not from Laboura. Tell us at once.' },
+  { q: 'I forgot my PIN', a: 'On the log-in page, type your number and tap Forgot PIN.' },
+  { q: 'How do I delete my account?', a: 'Open Me or Account and tap Delete my account. Our team does it by hand after you ask.' },
+];
+
+/** What can be reported. The words (in English) go with the call-back request, so the agent knows before calling. */
+const REPORTS: readonly { n: string; about: CallbackTopic; tone: Tone; i: string }[] = [
+  { n: 'Someone asked me for money', about: 'other', tone: 'red', i: ic.warn },
+  { n: 'Fake job or fake person', about: 'other', tone: 'blue', i: 'M12 3l7 3v6c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 9l6 6M15 9l-6 6' },
+  { n: 'Payment or refund problem', about: 'payment', tone: 'blue', i: ic.rupee },
+  { n: 'App not working', about: 'other', tone: 'blue', i: 'M7 3h10v18H7zM11 18h2' },
+];
 
 const TOPIC_WORDS: Record<CallbackTopic, string> = {
   registration: 'Registration',
@@ -84,6 +105,11 @@ export default function LiveX2Help() {
   const [topic, setTopic] = useState<CallbackTopic | null>(null);
   const [when, setWhen] = useState<string>(NOW);
   const [slot, setSlot] = useState<string | null>(null);
+  /** What is being reported (the note for the agent); null for a plain call back. */
+  const [report, setReport] = useState<string | null>(null);
+  const [question, setQuestion] = useState<number | null>(null);
+  const [now] = useState(() => Date.now());
+  const isOpen = officeOpen(now);
 
   const requests = useQuery({ queryKey: queryKeys.callbackRequests, queryFn: () => api.callbackRequests() });
   const ask = useMutation({
@@ -107,8 +133,16 @@ export default function LiveX2Help() {
   const send = () => {
     if (topic === null || ask.isPending) return;
     if (when === LATER && callWindow === null) return;
-    ask.mutate({ profileId: activeProfile?.id ?? null, topic, when: callWindow ? 'later' : 'now', from: callWindow?.from ?? null, to: callWindow?.to ?? null, note: null });
+    ask.mutate({ profileId: activeProfile?.id ?? null, topic, when: callWindow ? 'later' : 'now', from: callWindow?.from ?? null, to: callWindow?.to ?? null, note: report });
   };
+  const openSheet = (what: (typeof REPORTS)[number] | null) => {
+    setReport(what?.n ?? null);
+    if (what) setTopic(topics.includes(what.about) ? what.about : 'other');
+    ask.reset();
+    setSheet(true);
+  };
+  // One request waits at a time on the server, so nothing more can be sent while one does.
+  const canAsk = !waiting && !ask.isSuccess;
 
   return (
     <Screen
@@ -121,6 +155,13 @@ export default function LiveX2Help() {
           onClose={() => setSheet(false)}
           actions={<Btn label={ask.isPending ? 'Sending…' : 'Request call back'} disabled={!ready || ask.isPending} onPress={send} testID="x2-request-callback" />}
         >
+          {report !== null ? (
+            <Note tone="info">
+              <Txt v="note" color={NOTE_FG.info} testID="x2-reporting">
+                {t2('You are reporting: {what}', { what: t2(report) })}
+              </Txt>
+            </Note>
+          ) : null}
           <Txt v="lbl">What do you need help with?</Txt>
           <Row wrap gap={8}>
             {topics.map((key) => (
@@ -147,7 +188,11 @@ export default function LiveX2Help() {
       }
     >
       <Card variant="lift" gap={12}>
-        <Txt v="title">Talk to Laboura</Txt>
+        <Between>
+          <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
+          <Pill tone={isOpen ? 'green' : 'grey'}>{isOpen ? 'Open now' : 'Closed now'}</Pill>
+        </Between>
+        <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>
         {code ? (
           <Panel style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <Txt v="tiny" muted>Tell them your ID</Txt>
@@ -200,7 +245,7 @@ export default function LiveX2Help() {
             </Txt>
           </Note>
         ) : (
-          <Btn label="Ask us to call you back" variant={phone || email ? 'line' : 'primary'} d={ic.phone} onPress={() => setSheet(true)} testID="x2-callback" />
+          <Btn label="Ask us to call you back" variant={phone || email ? 'line' : 'primary'} d={ic.phone} onPress={() => openSheet(null)} testID="x2-callback" />
         )}
       </Card>
 
@@ -221,10 +266,49 @@ export default function LiveX2Help() {
         </List>
       ) : null}
 
+      <Sec title="Common questions" />
+      <List>
+        {QA.map((x, i) => {
+          const shown = question === i;
+          return (
+            <Pressable
+              key={x.q}
+              onPress={() => setQuestion(shown ? null : i)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: shown }}
+              style={[styles.faq, i === QA.length - 1 ? { borderBottomWidth: 0 } : null]}
+              testID={`x2-faq-${i}`}
+            >
+              <Between>
+                <Txt v="small" w={700} style={styles.faqQ}>{x.q}</Txt>
+                <Txt v="small" w={600} size={22} color={C.blue}>{shown ? '−' : '+'}</Txt>
+              </Between>
+              {shown ? <Txt v="small" muted style={{ marginTop: 8 }}>{x.a}</Txt> : null}
+            </Pressable>
+          );
+        })}
+      </List>
+
+      {canAsk ? (
+        <>
+          <Sec title="Report a problem" />
+          <List>
+            {REPORTS.map((r, i) => (
+              <Li key={r.n} left={<RowTile d={r.i} tone={r.tone} />} title={r.n} chevron onPress={() => openSheet(r)} last={i === REPORTS.length - 1} testID={`x2-report-${i}`} />
+            ))}
+          </List>
+        </>
+      ) : null}
       <Txt v="tiny" muted center>The only fees are the ones this app shows you. If anyone asks you for other money, tell us.</Txt>
 
       <CompanyCard testID="x2-company" />
-      <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="x2-privacy">Privacy ›</Txt>
+      <Txt v="link" onPress={() => nav.go('X4Privacy')} style={{ paddingVertical: 11 }} testID="x2-privacy">Privacy ›</Txt>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  shrink: { flexShrink: 1 },
+  faq: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58, justifyContent: 'center', backgroundColor: C.white },
+  faqQ: { flex: 1, paddingRight: 10 },
+});

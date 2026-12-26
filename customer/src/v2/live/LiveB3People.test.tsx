@@ -8,7 +8,7 @@ import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer } from '@/test/v3bFixtures';
 import B3People from '../screens/B3People';
 import { V2Provider } from '../store';
-import LiveB3People from './LiveB3People';
+import LiveB3People, { peopleFilters } from './LiveB3People';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -30,7 +30,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     await show(api);
     const first = await screen.findByTestId('b3-person-ref-1');
     expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
-    expect(first).toHaveTextContent(/Deepa, 33.*Housekeeping · 5 years of work.*Speaks Kannada, Tamil.*2.3 km away · Night shift/);
+    expect(first).toHaveTextContent(/Deepa, 33.*Housekeeping · 5 years of work.*Speaks Kannada, Tamil.*2.3 km away.*Night shift/);
     const second = screen.getByTestId('b3-person-ref-2');
     expect(second).toHaveTextContent(/Mohan.*Both said yes.*New to this work/);
     expect(second).not.toHaveTextContent(/km|shift|Speaks|null/);
@@ -40,6 +40,32 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     for (const sample of [/JP Nagar/, /₹/, /Aadhaar/, /photo/i, /Verified/i, /WhatsApp/, /Ready to talk/]) expect(screen.queryByText(sample)).toBeNull();
     await fireEvent.press(first);
     expect(router.push).toHaveBeenCalledWith('/v2/B4Candidate?vacancyId=v-1&ref=ref-1');
+  });
+
+  it('the filters divide the people on the screen, and "All" brings everyone back', async () => {
+    const people = [
+      suitablePerson({ interest: 'other_side' }),
+      suitablePerson({ ref: 'ref-2', firstName: 'Mohan', yearsExperience: 1, distanceKm: 6, languages: ['Hindi'] }),
+      suitablePerson({ ref: 'ref-3', firstName: 'Kiran', yearsExperience: 0, distanceKm: null, languages: [] }),
+      suitablePerson({ ref: 'ref-4', firstName: 'Suma', yearsExperience: 2, distanceKm: 7 }),
+    ];
+    expect(peopleFilters(people).map((f) => f.key)).toEqual(['keen', 'near', 'long', 'speaks:Kannada', 'speaks:Tamil', 'speaks:Hindi']);
+    expect(peopleFilters(people.slice(0, 3))).toEqual([]);
+    await show(fakeApi({ ...base, suitablePeople: async () => peoplePage(people) }));
+    await fireEvent.press(await screen.findByText('Hindi'));
+    expect(screen.getByTestId('b3-person-ref-2')).toBeTruthy();
+    expect(screen.queryByTestId('b3-person-ref-1')).toBeNull();
+    // The number is the server's own, whatever is filtered on this screen.
+    expect(screen.getByTestId('b3-count')).toHaveTextContent('4 people suit this vacancy');
+    await fireEvent.press(screen.getByText('All'));
+    expect(screen.getByTestId('b3-person-ref-1')).toBeTruthy();
+  });
+
+  it('more than one open vacancy: the box in the header leads to another one', async () => {
+    const two = hiringAnswer();
+    await show(fakeApi({ ...base, suitablePeople: async () => peoplePage(), hiring: async () => ({ ...two, vacancies: [...two.vacancies, { ...two.vacancies[0]!, id: 'v-3', code: 'VC-00019', trade: 'Waiter' }] }) }));
+    await fireEvent.press(await screen.findByTestId('b3-change'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/B3People');
   });
 
   it('"Show more people" asks for the next page', async () => {
@@ -115,7 +141,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it.each<[PeopleWaiting, RegExp, string]>([
     ['not_confirmed', /This vacancy is not confirmed yet/, '/v2/Q6Vacancy?vacancyId=v-1'],
     ['not_approved', /People are not showing for this vacancy right now/, '/v2/B8Setup'],
-    ['fee_due', /A fee is due first/, '/v2/X2Help'],
+    ['fee_due', /People are not showing for this vacancy right now/, '/v2/X2Help'],
     ['paused', /People are not showing for your business right now/, '/v2/X2Help'],
     ['full', /This vacancy is full/, '/v2/B5Hiring'],
     ['closed', /This vacancy is closed/, '/v2/B5Hiring'],
@@ -128,10 +154,10 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(router.push).toHaveBeenCalledWith(route);
   });
 
-  it('a fee that is due is only shown: nothing is paid or asked for', async () => {
+  it('looking is free: a fee an older server waits for is never named or asked for', async () => {
     const api = fakeApi({ ...base, suitablePeople: async () => peoplePage([], { waiting: 'fee_due' }) });
     await show(api);
-    expect(await screen.findByTestId('b3-waiting-pay-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
+    expect(await screen.findByTestId('b3-waiting')).not.toHaveTextContent(/fee|pay|₹/i);
     expect(api.payFirstHire).not.toHaveBeenCalled();
     expect(api.chooseFirstHirePlan).not.toHaveBeenCalled();
   });

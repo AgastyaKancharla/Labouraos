@@ -4,9 +4,11 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { useI18n } from '@/i18n';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { useParams } from '../nav';
-import { Btn, Card, Chip, Header, NOTE_FG, Note, Screen, Txt, ic } from '../ui';
+import { Btn, Card, Chip, Col, Header, NOTE_FG, Note, Row, Screen, Txt, ic } from '../ui';
 import { useMyProfile } from './accountParts';
+import { BigTile } from './designVisits';
 import { plainError } from './jobSeekerForm';
+import { whenIst } from './journeyParts';
 
 /**
  * "Interview day" problems, connected: the police number, Laboura's own number, and a real request to Laboura's team with
@@ -35,20 +37,28 @@ const ISSUES: Record<'job_seeker' | 'business', readonly Issue[]> = {
 export default function LiveQ3InterviewIssues() {
   const api = useCustomerApi();
   const { t } = useI18n();
-  const side = useParams().for === 'business' ? 'business' : 'job_seeker';
+  const params = useParams();
+  const side = params.for === 'business' ? 'business' : 'job_seeker';
+  // The interview's own time, when the page it was opened from has one.
+  const at = params.at && !Number.isNaN(Date.parse(params.at)) ? whenIst(params.at) : null;
   const mine = useMyProfile(side);
   const phone = useSupport().phone;
   const [issue, setIssue] = useState<Issue | null>(null);
   const send = useMutation({ mutationFn: (note: string) => api.requestCallback({ profileId: mine.profile?.id ?? null, topic: 'interview', when: 'now', from: null, to: null, note }) });
   return (
-    <Screen testID="q3-live" header={<Header back title="Interview day" sub="Tell us about a problem" />}>
-      <Card gap={10}>
-        <Txt v="h2">In danger right now?</Txt>
-        <Btn label="Call 112 (police)" variant="danger" size="lg" d={ic.phone} onPress={() => openUrl('tel:112')} testID="q3-call-112" />
-      </Card>
-      {phone ? <Btn label="Call Laboura" variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="q3-call-laboura" /> : null}
+    <Screen testID="q3-live" header={<Header back title="Interview day" sub={at ?? 'Tell us about a problem'} />}>
+      <Btn label="Call 112 (police)" variant="danger" size="lg" d={ic.warn} style={{ minHeight: 64 }} onPress={() => openUrl('tel:112')} testID="q3-call-112" />
+      <Note tone="info">In danger right now? Call 112 first. For anything else tell us here, and our team calls you back.</Note>
       {send.isSuccess ? (
-        <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="q3-sent">Our team has your message and will call you back. If it is urgent, call Laboura now.</Txt></Note>
+        <Card variant="focus" tone="good" gap={12}>
+          <Row gap={12} align="flex-start">
+            <BigTile tone="green" d={ic.check} />
+            <Col grow gap={4}>
+              <Txt v="title">We have your message</Txt>
+              <Txt v="small" testID="q3-sent">Our team has your message and will call you back. If it is urgent, call Laboura now.</Txt>
+            </Col>
+          </Row>
+        </Card>
       ) : (
         <Card gap={10}>
           <Txt v="h2">What happened?</Txt>
@@ -57,7 +67,8 @@ export default function LiveQ3InterviewIssues() {
           <Btn label={send.isPending ? 'Sending…' : 'Tell Laboura'} disabled={issue === null || send.isPending} onPress={() => issue && send.mutate(issue.note)} testID="q3-send" />
         </Card>
       )}
-      <Txt v="note">Never pay the other side for an interview or a job. Pay only Laboura, in this app.</Txt>
+      {phone ? <Btn label="Call Laboura" variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="q3-call-laboura" /> : null}
+      <Note tone="warn"><Txt v="note" color={NOTE_FG.warn}>Never pay the other side for an interview or a job. Pay only Laboura, in this app.</Txt></Note>
     </Screen>
   );
 }

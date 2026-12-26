@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import QRCode from 'react-native-qrcode-svg';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { CustomerApi } from '@/api/customerApi';
@@ -14,13 +13,14 @@ import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { shareOnWhatsApp } from '@/screens/partner/share';
 import { asTyped, t2, t2Join } from '../i18n';
-import { Btn, C, Card, Chip, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
+import { LinkQr } from './designPartner';
 import { HelpNote, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerParts';
 
 /**
  * Partner "Refer someone", connected to Laboura's server. The partner's own code and link are the server's
- * (GET /me/profiles/:id/home `share`), with a real QR of the link. "Send us their number" is the server's
+ * (GET /me/profiles/:id/home `share`), with a real QR of the link on the green card, as the design draws it. "Send us their number" is the server's
  * lead form (POST /me/profiles/:id/referral-leads): name, mobile and the person's yes are enough; who they
  * are and the area are optional. The server takes a lead only when leads are switched on, the partner is
  * not paused and the partner's four checks are done; the screen says which of these is in the way.
@@ -104,8 +104,10 @@ function leadStage(stage: ReferralLead['stage']): { words: string; tone: Tone } 
 
 // ------------------------------------------------------------------ the partner's own code and link
 
+/** The design's WhatsApp bubble. */
+const WHATSAPP = 'M4 20l1.300-3.800A8 8 0 1 1 8 19z';
+
 function ShareCard({ home }: { home: ReferralHome }) {
-  const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const code = home.code;
   const link = home.shareLink;
@@ -120,49 +122,36 @@ function ShareCard({ home }: { home: ReferralHome }) {
             <Txt v="small" color={C.white}>
               Your code
             </Txt>
-            <Txt v="title" size={30} color={C.white} style={{ letterSpacing: 2.4 }} testID="r3-code">
+            <Txt v="title" size={30} color={C.white} center style={{ letterSpacing: 2.4 }} testID="r3-code">
               {code}
             </Txt>
           </>
         ) : null}
         {link ? (
           <>
-            <Txt v="small" color={C.white}>
-              Your link
+            <LinkQr link={link} size={150} testID="r3-qr" />
+            <Txt v="tiny" color={C.white} center>
+              Let them scan this with their phone camera
             </Txt>
             <Txt v="small" w={700} color={C.white} center testID="r3-link">
               {link.replace(/^https?:\/\//, '')}
             </Txt>
           </>
         ) : null}
-        {link && showQr ? (
-          <View accessible accessibilityRole="image" accessibilityLabel={t2('QR code of your link')} style={styles.qr} testID="r3-qr">
-            <QRCode value={link} size={168} color={C.navy} backgroundColor={C.white} />
-          </View>
-        ) : null}
-        {link && showQr ? (
-          <Txt v="tiny" color={C.white} center>
-            Let them scan this with their phone camera
-          </Txt>
-        ) : null}
       </Card>
       {link ? (
         <>
-          <Btn label="Share on WhatsApp" variant="green" onPress={() => void shareOnWhatsApp(shareText)} testID="r3-share-whatsapp" />
-          <Row gap={8}>
-            <Btn label={showQr ? 'Hide QR' : 'Show QR'} variant="line" flex onPress={() => setShowQr(!showQr)} testID="r3-qr-toggle" />
-            <Btn
-              label={copied ? 'Link copied' : 'Copy link'}
-              variant="line"
-              flex
-              onPress={() =>
-                void Clipboard.setStringAsync(link)
-                  .then(() => setCopied(true))
-                  .catch(() => undefined)
-              }
-              testID="r3-copy"
-            />
-          </Row>
+          <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r3-share-whatsapp" />
+          <Btn
+            label={copied ? 'Link copied' : 'Copy link'}
+            variant="line"
+            onPress={() =>
+              void Clipboard.setStringAsync(link)
+                .then(() => setCopied(true))
+                .catch(() => undefined)
+            }
+            testID="r3-copy"
+          />
         </>
       ) : null}
       <Txt v="note">{"The person must register with your code or your link. Laboura's records decide who referred whom."}</Txt>
@@ -332,7 +321,7 @@ export default function LiveR3Refer() {
   const unfinished = home ? Object.values(home.steps).some((step) => step !== 'done') : false;
 
   return (
-    <Screen testID="r3-refer" header={<Header back title="Refer someone" sub={reward !== null ? t2('{amount} when they join a job', { amount: rupees(reward) }) : undefined} />}>
+    <Screen testID="r3-refer" header={<Header back title="Refer someone" sub={reward !== null ? t2('{amount} when they join a job', { amount: rupees(reward) }) : undefined} />} tabs={<Tabs kind="ref" active="" plain />}>
       {partner.error ? <ErrorBody error={partner.error} onRetry={partner.retry} /> : null}
       {!partner.error && !home ? <LoadingBody /> : null}
       {!partner.error && home ? (
@@ -371,5 +360,4 @@ export default function LiveR3Refer() {
 
 const styles = StyleSheet.create({
   share: { alignItems: 'center', backgroundColor: C.green, borderWidth: 0 },
-  qr: { padding: 12, borderRadius: 14, backgroundColor: C.white },
 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -10,6 +11,7 @@ import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
+import { shareOnWhatsApp } from '@/screens/partner/share';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } from '@/screens/RegisterReferral/form';
 import { businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2, t2Join } from '../i18n';
@@ -28,27 +30,20 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
+import { LinkQr, PARTNER_ROLE_WORDS, PartnerCard } from './designPartner';
 import { HOME_SCREEN } from './liveScreens';
+import { rewardOf } from './partnerParts';
 
 /**
  * Referral partner sign-up, connected to Laboura's server (POST /me/register/referral). The steps and the look
  * are the sample R1Register's: how you earn, about you, your area, the rules and a yes before sending, and the
- * real partner code from the server's answer. It starts empty; the reward is the server's own figure or is not
+ * real partner code, link and QR from the server's answers. It starts empty; the reward is the server's own figure or is not
  * shown. The answers are kept as the old form's draft (`ReferralDraft`), so the request is built by `toReferralForm`.
  */
 
 const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and your yes', 'You are registered'] as const;
 
 type Role = NonNullable<ReferralForm['individualKind']>;
-
-const ROLE_WORDS: Record<Role, string> = {
-  shop_owner: 'Shop owner',
-  shop_staff: 'Shop staff',
-  auto_driver: 'Auto or cab driver',
-  security_guard: 'Security guard',
-  existing_worker: 'Working person',
-  other: 'Other',
-};
 
 /** The order the roles are shown in when the server sends no list of its own. */
 const ROLES: readonly Role[] = ['shop_owner', 'shop_staff', 'auto_driver', 'security_guard', 'existing_worker', 'other'];
@@ -61,7 +56,9 @@ const RULES: readonly { i: string; tone: Tone; x: string }[] = [
   { i: '!', tone: 'red', x: 'Never take money from anyone for Laboura.' },
   { i: '1', tone: 'blue', x: 'You earn when a person you referred joins a job.' },
   { i: '2', tone: 'blue', x: 'Your own code never pays you for yourself.' },
-  { i: '3', tone: 'blue', x: 'You see only first names, never their number.' },
+  { i: '3', tone: 'blue', x: 'Nothing is paid today for referring a business.' },
+  { i: '4', tone: 'blue', x: 'You see only first names, never their number.' },
+  { i: '5', tone: 'blue', x: 'Fake sign-ups are never paid.' },
 ];
 
 /** The two that are needed before the details are sent. The third is the server's own "Laboura may call me" tick. */
@@ -80,7 +77,13 @@ interface Done {
   profile: ProfileSummary;
   /** The account has the "Laboura may call me" tick, so the team's call task is really made. */
   willCall: boolean;
+  /** What the person picked and typed a moment ago, for the card. */
+  role: string | null;
+  area: string | null;
 }
+
+/** The design's WhatsApp bubble. */
+const WHATSAPP = 'M4 20l1.300-3.800A8 8 0 1 1 8 19z';
 
 export default function LiveR1Register() {
   const nav = useNav();
@@ -99,6 +102,10 @@ export default function LiveR1Register() {
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
+  // The new partner's own home: its share link and reward for the last page. When it cannot be read, those pieces are left out.
+  const newId = done?.profile.id ?? '';
+  const newHome = useQuery({ queryKey: queryKeys.home(newId), queryFn: () => api.home(newId), enabled: newId !== '' });
+
   const send = useMutation({
     mutationFn: async () => {
       const areas = options.data?.areas ?? [];
@@ -116,12 +123,14 @@ export default function LiveR1Register() {
       await refreshAccount().catch(() => null);
       setActiveProfileId(result.profile.id);
       await clearDraft('referral_partner');
-      return { result, willCall };
+      const words = form.individualKind ? PARTNER_ROLE_WORDS[form.individualKind] : null;
+      const role = form.businessName ? asTyped(form.businessName) : words ? t2(words) : null;
+      return { result, willCall, role, area: form.area || null };
     },
-    onSuccess: ({ result, willCall }) => {
+    onSuccess: ({ result, willCall, role, area }) => {
       setDraft(emptyReferral(MESSAGE_LANGUAGE));
       if (result.existing) nav.replace(HOME_SCREEN.referral_partner);
-      else setDone({ profile: result.profile, willCall });
+      else setDone({ profile: result.profile, willCall, role, area });
     },
     onError: (err) => setProblem(registerProblem(t, err)),
   });
@@ -133,24 +142,51 @@ export default function LiveR1Register() {
   );
 
   if (done) {
+    const home = newHome.data?.kind === 'referral_partner' ? newHome.data : null;
+    const code = done.profile.code ?? home?.code ?? null;
+    const link = home?.shareLink ?? null;
+    const shareText = link ? home?.shareText || t2('Looking for a job in Bengaluru? Register with Laboura: {link}', { link }) : '';
     return (
       <Screen testID="r1-register" header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}>
-        <Card variant="focus" tone="good" gap={6}>
-          <Txt v="tiny" muted w={600}>
-            REFERRAL PARTNER
+        <Col gap={4} style={{ alignItems: 'center' }}>
+          <Txt v="big" center>
+            {code ? 'Your partner code is ready' : 'Your details are with Laboura.'}
           </Txt>
-          <Txt v="big" testID="r1-done-name">
-            {asTyped(done.profile.displayName)}
-          </Txt>
-          {done.profile.code ? (
-            <Txt v="title" testID="r1-done-code">
-              {t2('Your code {code}', { code: done.profile.code })}
+          {code ? (
+            <Txt v="note" center>
+              Share it now. People can register with it straight away.
             </Txt>
           ) : null}
-          <Txt v="small" muted>
-            Your details are with Laboura.
-          </Txt>
-        </Card>
+        </Col>
+        {home ? (
+          <View testID="r1-done-name">
+            <PartnerCard name={done.profile.displayName} code={code} role={done.role} area={done.area} reward={rewardOf(home)} home={home} />
+          </View>
+        ) : (
+          <Card variant="focus" tone="good" gap={6}>
+            <Txt v="tiny" muted w={600}>
+              REFERRAL PARTNER
+            </Txt>
+            <Txt v="big" testID="r1-done-name">
+              {asTyped(done.profile.displayName)}
+            </Txt>
+            {done.role ? <Txt v="small" muted>{done.role}</Txt> : null}
+          </Card>
+        )}
+        {code || link ? (
+          <Card row style={{ padding: 12, gap: 14 }}>
+            {link ? <LinkQr link={link} size={84} testID="r1-done-qr" /> : null}
+            <Col grow gap={4}>
+              {code ? (
+                <Txt v="h2" testID="r1-done-code">
+                  {t2('Your code {code}', { code })}
+                </Txt>
+              ) : null}
+              {link ? <Txt v="tiny" muted>Let them scan this with their phone camera</Txt> : null}
+            </Col>
+          </Card>
+        ) : null}
+        {link ? <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
             {rich('<b>Still to do:</b> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.')}
@@ -161,8 +197,8 @@ export default function LiveR1Register() {
         ) : (
           <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
         )}
-        <Btn label="Go to Home" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
-        <Btn label="Do my checks now" variant="line" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
+        <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
+        <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
       </Screen>
     );
   }
@@ -305,12 +341,11 @@ export default function LiveR1Register() {
     <Screen testID="r1-register" footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 4 }), Math.round(((step + 1) / 4) * 100), back)}>
       {step === 0 ? (
         <>
-          <RegisteredBefore testID="r1-before" />
           <List>
             <Li left={<Tile tone="blue">1</Tile>} title="You get your own partner code" sub="It links the people you refer to you" />
             <Li left={<Tile tone="blue">2</Tile>} title="They register on Laboura with your code" />
             <Li left={<Tile tone="blue">3</Tile>} title="One of them joins a job" sub="Laboura confirms it" />
-            <Li left={<Tile tone="green">₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="Paid to your UPI ID after your ID check" last />
+            <Li left={<Tile tone="green">₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="After your checks, when Laboura approves it" last />
           </List>
           {reward ? (
             <Hero gap={8}>
@@ -321,16 +356,18 @@ export default function LiveR1Register() {
             </Hero>
           ) : null}
           <Note tone="info">After you sign up you can share your code from the app and do your ID check. You add your payout details under Payouts.</Note>
+          <RegisteredBefore testID="r1-before" />
         </>
       ) : null}
 
       {step === 1 ? (
         <>
           <Input label="Your name" value={draft.name} onChangeText={(text) => set('name', text)} testID="r1-name" />
+          <Txt v="tiny" muted>You must be 18 or older.</Txt>
           <Txt v="lbl">You are a</Txt>
           <Row wrap gap={8}>
             {roles.map((role) => (
-              <Chip key={role} label={ROLE_WORDS[role]} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} />
+              <Chip key={role} label={PARTNER_ROLE_WORDS[role] ?? 'Other'} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} />
             ))}
             <Chip label="A business" on={business} onPress={pickBusiness} />
           </Row>

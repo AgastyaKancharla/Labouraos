@@ -1,6 +1,7 @@
 import { Linking } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
+import type { Match } from '@/api/meetings';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, jsHome, jsProfile, runningJsHome } from '@/test/fixtures';
@@ -55,10 +56,11 @@ describe('the connected interview (LiveJ6Interview)', () => {
     searchParams.current = { interviewId: 'iv-1' };
     const api = apiWith({ journey: async () => journey([booked({ id: 'e-other', interviewId: 'iv-9', businessName: 'Other Stores', startsAt: '2099-01-01T05:30:00Z' }), booked()]) });
     await draw(api);
-    expect(await screen.findByTestId('j6-when')).toHaveTextContent(/Sat 3 Jan.*11:00 AM.*Starts in \d+ days.*Walk-in/);
+    expect(await screen.findByTestId('j6-when')).toHaveTextContent(/Sat.*3.*Jan.*11:00 AM.*Starts in \d+ days.*Walk-in/);
     expect(api.journey).toHaveBeenCalledWith('p-js');
-    expect(screen.getAllByText('Test Tiffins').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('j6-place')).toHaveTextContent(/Test Tiffins.*Job.*Housekeeping.*Salary.*₹17,000 – ₹19,000 a month.*Area.*BTM Layout.*Address.*12 Test Road, BTM Layout/);
+    expect(screen.getByText('Housekeeping · Test Tiffins')).toBeTruthy();
+    expect(screen.getByTestId('j6-place')).toHaveTextContent(/Test Tiffins.*12 Test Road, BTM Layout/);
+    expect(screen.getByTestId('j6-job')).toHaveTextContent(/Job.*Housekeeping.*Salary.*₹17,000 – ₹19,000 a month.*Area.*BTM Layout/);
     expect(screen.queryByText(/Other Stores/)).toBeNull();
   });
 
@@ -88,7 +90,7 @@ describe('the connected interview (LiveJ6Interview)', () => {
     expect(await screen.findByText('You asked to change the time. Our team will call you. Your time stays the same until then.')).toBeTruthy();
     expect(screen.queryByTestId('j6-change')).toBeNull();
     // The time on the screen is still the server's: asking changes nothing by itself.
-    expect(screen.getByTestId('j6-when')).toHaveTextContent(/Sat 3 Jan.*11:00 AM/);
+    expect(screen.getByTestId('j6-when')).toHaveTextContent(/Sat.*3.*Jan.*11:00 AM/);
   });
 
   it('asking with no words sends only the profile and the interview; "Go back" sends nothing', async () => {
@@ -142,7 +144,8 @@ describe('the connected interview (LiveJ6Interview)', () => {
   it('before the business details are sent it names no business, address or map', async () => {
     await draw(apiWith({ journey: async () => journey([booked({ businessName: null, address: null, latitude: null, longitude: null })]) }));
     expect(await screen.findByTestId('j6-place')).toHaveTextContent(/The details of the business are on their way/);
-    expect(screen.getByTestId('j6-place')).not.toHaveTextContent(/Address/);
+    // No place on the map was sent: no map strip either.
+    expect(screen.queryByLabelText('Directions')).toBeNull();
     expect(screen.queryByTestId('j6-directions')).toBeNull();
   });
 
@@ -159,14 +162,62 @@ describe('the connected interview (LiveJ6Interview)', () => {
 
   it('with no interview booked it says so in plain words', async () => {
     await draw(apiWith({ journey: async () => journey([]) }));
-    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/No interview is booked right now.*When you say yes to an interview offer, the interview shows here\./);
+    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/No interview is booked right now.*When a business wants to meet you, it shows here\./);
     await fireEvent.press(screen.getByTestId('j6-offers'));
     expect(router.push).toHaveBeenCalledWith('/v2/J5Requests');
   });
 
-  it('with no interview and a sign-up that is not finished it says what is still to do', async () => {
+  it('an old server and a new person: calm, no fee, and the photo and ID check can be done meanwhile', async () => {
     await draw(apiWith({ journey: async () => journey([]), home: async () => jsHome() }));
-    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/Still to do: permission, photo, fee, ID check\./);
+    expect(await screen.findByTestId('j6-none')).toHaveTextContent(/No interview is booked right now/);
+    expect(screen.queryByText(/\bfee\b|how to pay|₹|sign-up|still to do/i)).toBeNull();
+    await fireEvent.press(screen.getByTestId('j6-none-checks'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
+  });
+
+  it('a result the server recorded is shown with the pay and the first day it holds, and nothing more', async () => {
+    searchParams.current = { interviewId: 'iv-1' };
+    const done = booked({ kind: 'interview_done', result: 'selected', selectedSalaryPaise: 1_800_000, joiningDate: '2099-01-06T00:00:00Z' });
+    const first = await draw(apiWith({ journey: async () => journey([done]) }));
+    expect(await screen.findByTestId('j6-result')).toHaveTextContent(/You are selected.*First day.*Tue 6 Jan.*Salary.*₹18,000/);
+    expect(screen.queryByTestId('j6-when')).toBeNull();
+    expect(screen.queryByTestId('j6-change')).toBeNull();
+    await first.unmount();
+    await draw(apiWith({ journey: async () => journey([{ ...done, result: 'not_selected', resultReason: 'attitude_problem' }]) }));
+    expect(await screen.findByTestId('j6-result')).toHaveTextContent(/Not selected.*This is not a warning\./);
+    expect(screen.queryByText(/attitude_problem/)).toBeNull();
+  });
+
+  it('an interview whose time is over waits for its result and cannot be moved', async () => {
+    searchParams.current = { interviewId: 'iv-1' };
+    await draw(apiWith({ journey: async () => journey([booked({ startsAt: '2026-01-03T05:30:00Z', canAskTimeChange: false })]) }));
+    expect(await screen.findByTestId('j6-result')).toHaveTextContent(/Waiting for the result/);
+    expect(screen.getByTestId('j6-job')).toHaveTextContent(/Interview.*Sat 3 Jan, 11:00 AM/);
+  });
+
+  it('opened from a match: asked for by its time, with whom to ask for', async () => {
+    const TIME = '2099-01-03T05:30:00.000Z';
+    searchParams.current = { at: TIME };
+    const config = async () => ({ ...(await fakeApi({}).config()), appInterviews: true });
+    const fixed: Match = {
+      key: 'v-1', vacancyId: 'v-1', job: { trade: 'Cook', roleTitle: null, area: 'Test Nagar', salaryMinPaise: 1_500_000, salaryMaxPaise: null, salaryPeriod: 'monthly' }, person: null,
+      place: { name: 'Test Tiffins', address: '12 Test Road', area: null, contactPerson: 'Meena', latitude: null, longitude: null },
+      meeting: { id: 'm-1', state: 'booked', timesOffered: [TIME], timeChosen: TIME, payBy: null, startsAt: TIME, needs: { payment: false, idCheck: false, idWithTeam: false } },
+    };
+    const first = await draw(apiWith({ config, matches: async () => [fixed] }));
+    await waitFor(() => expect(screen.getByTestId('j6-place')).toHaveTextContent(/Test Tiffins.*Ask for.*Meena/));
+    expect(screen.getByTestId('j6-change')).toBeTruthy();
+    await first.unmount();
+    // The journey does not hold it (yet): the page still shows what the match holds, and offers no change it cannot send.
+    await draw(apiWith({ config, matches: async () => [fixed], journey: async () => journey([]) }));
+    expect(await screen.findByTestId('j6-place')).toHaveTextContent(/Test Tiffins.*12 Test Road.*Meena/);
+    expect(screen.queryByTestId('j6-change')).toBeNull();
+  });
+
+  it('a problem on the day is told with the time of the interview', async () => {
+    await draw();
+    await fireEvent.press(await screen.findByTestId('j6-problem'));
+    expect(router.push).toHaveBeenLastCalledWith(`/v2/Q3InterviewIssues?at=${encodeURIComponent('2099-01-03T05:30:00Z')}`);
   });
 
   it('an interview that cannot be loaded says so and offers a retry', async () => {

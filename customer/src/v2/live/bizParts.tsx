@@ -5,7 +5,7 @@ import { isApiError } from '@/api/errors';
 import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
 import { PIN_PROOF, type BusinessHome, type BusinessInterview, type BusinessShift, type OtpProof, type SalaryPeriod, type VacancyStatus } from '@/api/types';
-import type { PipelineStage, VacancyEdit, VacancyView } from '@/api/v3b';
+import type { HiringVacancy, PipelineStage, VacancyEdit, VacancyView } from '@/api/v3b';
 import { addDays } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
@@ -16,8 +16,8 @@ import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
-import { LoadingBody } from './accountParts';
+import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -32,7 +32,8 @@ export type Translate = Parameters<typeof errorText>[0];
 export const VACANCY_WORDS: Record<VacancyStatus, { pill: string; tone: Tone }> = {
   draft: { pill: 'Not open yet', tone: 'amber' },
   awaiting_otp: { pill: 'Waiting to be confirmed', tone: 'amber' },
-  waiting_for_visit: { pill: 'Waiting for approval', tone: 'blue' },
+  // Confirmed by the business and with Laboura. It is not called open, and nothing here says that anyone waits for the team.
+  waiting_for_visit: { pill: 'Confirmed', tone: 'blue' },
   open: { pill: 'Open', tone: 'green' },
   filled: { pill: 'Filled', tone: 'blue' },
   closed: { pill: 'Closed', tone: 'grey' },
@@ -41,7 +42,7 @@ export const VACANCY_WORDS: Record<VacancyStatus, { pill: string; tone: Tone }> 
 
 /**
  * The state to show. The hiring answers call a confirmed vacancy "open" even before Laboura approves the business,
- * when no one is shown for it yet: then it is waiting for approval (as the home answer already says it).
+ * when no one is shown for it yet: then it is only confirmed (as the home answer already says it).
  */
 export function shownStatus(status: VacancyStatus, home: BusinessHome | null, meetings = false): VacancyStatus {
   // Paid interviews on: a confirmed vacancy is shown to people at once, whatever is still looked at before the first payment.
@@ -59,12 +60,19 @@ export function NotOpenYet({ home, testID }: { home: BusinessHome | null; testID
   if (waiting.length === 0) return null;
   const only = waiting.length === 1 ? waiting[0]?.trade : null;
   return (
-    <Card variant="focus" tone="due" gap={6} testID={testID}>
-      <Txt v="h2">{only ? t2('Your {work} vacancy is not open yet', { work: t2(only) }) : 'Your vacancies are not open yet'}</Txt>
-      <Txt v="small" muted>
-        Open it with your PIN. Then you see the people who suit it.
-      </Txt>
-      <Btn label="Open my vacancy" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
+    <Card variant="focus" tone="due" gap={12} testID={testID}>
+      <Row gap={12} align="flex-start">
+        <Tile tone="orange">
+          <Icon d={ic.lock} size={22} color={tileFg('orange')} sw={2} />
+        </Tile>
+        <Col gap={4} grow>
+          <Txt v="title">{only ? t2('Your {work} vacancy is not open yet', { work: t2(only) }) : 'Your vacancies are not open yet'}</Txt>
+          <Txt v="small" muted>
+            Open it with your PIN. Then you see the people who suit it.
+          </Txt>
+        </Col>
+      </Row>
+      <Btn label="Open my vacancy" size="lg" onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
     </Card>
   );
 }
@@ -83,6 +91,23 @@ export const STAGE_WORDS: Record<PipelineStage, string> = {
 
 export function peopleWord(n: number): string {
   return t2(n === 1 ? 'person' : 'people');
+}
+
+/** How far a vacancy got, from the server's own counts. */
+export function countsLine(v: Pick<HiringVacancy, 'counts'>, meetings = false): string {
+  const c = v.counts;
+  // Paid interviews on: the owner looks at people under People, so only what came of them is counted here.
+  if (meetings) {
+    if (c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No interview yet');
+    return [t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }), t2('{n} selected', { n: c.selected }), t2('{n} joined', { n: c.joined })].join(' · ');
+  }
+  if (c.shown === 0 && c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No one shown yet');
+  return [
+    t2(c.shown === 1 ? '1 person shown' : '{n} people shown', { n: c.shown }),
+    t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }),
+    t2('{n} selected', { n: c.selected }),
+    t2('{n} joined', { n: c.joined }),
+  ].join(' · ');
 }
 
 /** "₹18,000 to ₹22,000 a month", from the server's paise; null when no pay is set. */
@@ -153,7 +178,7 @@ export function bizProblem(t: Translate, err: unknown): string {
 
 /**
  * Where the server says money is due. Paying switched on: the way to the page that asks for it (`to`: the first hire
- * fee; else the list of what is due). Off: nothing is paid in this app yet.
+ * fee; else the list of what is due). Off: only that nothing is paid here and nothing is charged.
  */
 export function PaySoon({ testID, to = 'Q1Payment' }: { testID?: string; to?: 'P1Pay' | 'Q1Payment' }) {
   const nav = useNav();
@@ -168,9 +193,9 @@ export function PaySoon({ testID, to = 'Q1Payment' }: { testID?: string; to?: 'P
     );
   }
   return (
-    <Note tone="info" onPress={() => nav.go('X2Help')}>
+    <Note tone="info">
       <Txt v="note" color={NOTE_FG.info} testID={testID}>
-        {"Nothing is paid in the app right now. Laboura's team will tell you how to pay. Tap here to open Help."}
+        {PAY_OFF_TEXT}
       </Txt>
     </Note>
   );
@@ -183,6 +208,9 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
   const f = firstHire.data;
   // Paid interviews on: a business pays for a position after a match, so an unpaid first hire fee is not asked for.
   const meetings = useMeetingsOn();
+  const payOn = usePaySwitch() === 'on';
+  // Paying switched off: no fee is spoken of that nobody can pay here.
+  if (f && !f.paid && !payOn) return null;
   // Nothing is asked before people are shown on "full at selection" (set by Laboura's team), or before an agreement that asks for it.
   if (!f || !f.required || f.plan === 'full_at_selection' || (meetings && !f.paid)) return null;
   return (
@@ -525,26 +553,42 @@ interface VacancyFieldsFormProps {
   /** "Usual pay for this work: …", from the server's own list. */
   usualPay?: string | null;
   today: string;
+  /** The number of the first question (after "Which work?" it is 2). */
+  first?: number;
   testID: string;
 }
 
+/** A question of the form with its number in front, as the design counts them. */
+export function Ask({ n, label }: { n: number; label: string }) {
+  return (
+    <Row gap={10} style={{ marginTop: 4 }}>
+      <Num quiet>{String(n)}</Num>
+      <Txt v="lbl" style={{ flex: 1 }}>
+        {label}
+      </Txt>
+    </Row>
+  );
+}
+
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
-export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, today, testID }: VacancyFieldsFormProps) {
+export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, today, first = 1, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
   const start = STARTS.find((s) => addDays(today, s.days) === value.startDate)?.label ?? '';
   const below = belowMinimum(value, legalMinimumPaise);
   return (
     <>
-      <Txt v="lbl">How many people?</Txt>
-      <Stepper
-        value={String(value.openings)}
-        unit={peopleWord(value.openings)}
-        onDown={() => onChange({ openings: Math.max(1, value.openings - 1) })}
-        onUp={() => onChange({ openings: Math.min(99, value.openings + 1) })}
-        downLabel="Fewer people"
-        upLabel="More people"
-      />
-      <Txt v="lbl">Pay</Txt>
+      <Ask n={first} label="How many people?" />
+      <Card style={{ padding: 12 }}>
+        <Stepper
+          value={String(value.openings)}
+          unit={peopleWord(value.openings)}
+          onDown={() => onChange({ openings: Math.max(1, value.openings - 1) })}
+          onUp={() => onChange({ openings: Math.min(99, value.openings + 1) })}
+          downLabel="Fewer people"
+          upLabel="More people"
+        />
+      </Card>
+      <Ask n={first + 1} label="Pay" />
       <Seg
         options={PERIODS.map((p) => p.label)}
         value={period}
@@ -575,9 +619,9 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
           </Tick>
         </Col>
       ) : null}
-      <Txt v="lbl">Shift and timing</Txt>
+      <Ask n={first + 2} label="Shift and timing" />
       <ShiftPick profileId={profileId} value={value.shiftId} onChange={(shiftId) => onChange({ shiftId })} testID={`${testID}-shift`} />
-      <Txt v="lbl">When should they start?</Txt>
+      <Ask n={first + 3} label="When should they start?" />
       <Seg
         options={STARTS.map((s) => s.label)}
         value={start}
@@ -591,7 +635,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
           {t2('Start date now: {date}. Pick one above to change it.', { date: formatDateKey(value.startDate) })}
         </Txt>
       ) : null}
-      <Txt v="lbl">Experience needed</Txt>
+      <Ask n={first + 4} label="Experience needed" />
       <Row wrap gap={8}>
         {EXPERIENCE_NEEDED.map((x) => (
           <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={value.experience === x.value} onPress={() => onChange({ experience: x.value })} />

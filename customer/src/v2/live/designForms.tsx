@@ -1,0 +1,1620 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Image, Linking, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { apiBaseUrl } from '@/api/config';
+import type { ProfileDetails } from '@/api/types';
+import { useI18n, type MessageKey } from '@/i18n';
+import { rupees } from '@/lib/money';
+import { LinkCode } from '@/screens/Verify/LinkCode';
+import { useCompany } from '@/screens/shared/useCompany';
+import { fonts } from '@/theme';
+import { stepErrorText } from '@/verify/errors';
+import { OTHER_IDS, formatDob } from '@/verify/IdCheckPanel';
+import { LegalBox } from '@/verify/LegalBox';
+import { discardPhoto, preparePhoto, type PhotoKind } from '@/verify/photo';
+import { isCodeExpired, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl } from '@/verify/stepsApi';
+import { useStepsApi } from '@/verify/StepsApiProvider';
+import type { AadhaarQrResult, OtherIdResult, OtherIdType, PhotoFile, RegistrationOpen, RegistrationStep } from '@/verify/types';
+import { useRun } from '@/verify/useRun';
+import { asTyped, t2, tallScript } from '../i18n';
+import { formatDayIst, formatStampIst } from '../i18n/format';
+import { permissionReading } from '../i18n/reading';
+import { rich } from '../i18n/rich';
+import { useNav } from '../nav';
+import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { ErrorBody, LoadingBody, amountText } from './accountParts';
+
+/**
+ * The approved design's pieces for the sign-up, ID check, edit and payment screens (26 Dec 2026), drawn from real values
+ * only: picture tiles of the server's own lists, the salary card with the server's usual pay, the Laboura ID card, the
+ * result head, the "Paying to" card, and the job seeker's own steps (permission, selfie, ID check, payment).
+ */
+
+// ------------------------------------------------------------------ picture tiles and lists
+
+/** The design's pictures for kinds of work, by the server's name of the work. A work with no picture is in the list only. */
+export const WORK_PICTURES: Readonly<Record<string, string>> = {
+  Cook: 'M6 13a6 6 0 1 1 12 0v6H6zM4 19h16M12 3v2',
+  'Kitchen helper': 'M4 4l8 8M14 6l4-2-2 4M10 14l-6 6M14 14l6 6',
+  Waiter: 'M3 18h18M5 18a7 7 0 0 1 14 0M12 8V6',
+  Housekeeping: 'M8 3h8l-1 6H9zM6 21l3-12h6l3 12z',
+  Cleaner: 'M8 3h8l-1 6H9zM6 21l3-12h6l3 12z',
+  Driver: 'M5 17h14l-1.5-6h-11zM7 17v2M17 17v2M7 11l2-4h6l2 4',
+  'Security guard': 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z',
+  'Delivery rider': 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1',
+  'House maid': 'M3 11l9-7 9 7M5 10v10h14V10',
+  Accountant: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+};
+
+/** The design's pictures for kinds of business, by the server's value of the kind. */
+export const KIND_PICTURES: Readonly<Record<string, string>> = {
+  restaurant: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10',
+  restaurant_hotel: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10',
+  hotel_lodge: 'M3 20V8l9-4 9 4v12M9 20v-6h6v6',
+  bakery: 'M5 12a7 7 0 0 1 14 0v6H5z',
+  supermarket: 'M4 5h2l2 10h10l2-7H7M9 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
+  hospital: 'M12 5v14M5 12h14',
+  hospital_clinic: 'M12 5v14M5 12h14',
+  factory: 'M3 21V10l6 4V10l6 4V6h6v15z',
+  it_company: 'M4 5h16v11H4zM9 20h6M12 16v4',
+  office: 'M4 5h16v11H4zM9 20h6M12 16v4',
+  school: 'M3 9l9-5 9 5-9 5zM7 12v5c3 2 7 2 10 0v-5',
+};
+
+/** The three lines of "All work" and "All kinds". */
+export const ALL_PICTURE = ic.menu;
+
+/** Most picture tiles on a page; with "All" that is three rows of three. */
+export const PICTURES_SHOWN = 8;
+
+/** The names of a server list that have a picture, in the design's order. */
+export function pictured(pictures: Readonly<Record<string, string>>, offered: readonly string[]): { name: string; d: string }[] {
+  return Object.entries(pictures)
+    .filter(([name]) => offered.includes(name))
+    .map(([name, d]) => ({ name, d }))
+    .slice(0, PICTURES_SHOWN);
+}
+
+/** `.pick` with a name to find it by: a square picture choice. */
+export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
+      <Icon d={d} size={26} color={on ? C.blue : C.navy} />
+      <Txt v="tiny" w={600} center color={on ? C.blue : C.navy}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+interface SearchFieldProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  onFocus?: () => void;
+  testID?: string;
+}
+
+/** The design's search field: `.inp` with the search icon inside and a blue edge. */
+export function SearchField({ label, placeholder, value, onChangeText, onFocus, testID }: SearchFieldProps) {
+  return (
+    <View style={styles.search}>
+      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
+      <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} onFocus={onFocus} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
+    </View>
+  );
+}
+
+/** The dashed circle around an area's name: Laboura keeps the area, never the exact place. */
+export function AreaRing({ area }: { area: string }) {
+  return (
+    <View style={styles.areaMap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.areaRing}>
+        <View style={styles.areaPill}>
+          <Text style={styles.areaText}>{area}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------ salary
+
+/** The colours of the salary bar: green where the usual pay starts, red where it ends. */
+const SALARY_BAR: readonly (readonly [flex: number, color: string])[] = [
+  [55, '#1C9A6C'],
+  [12, '#8FA94B'],
+  [11, '#F0B429'],
+  [11, '#E37D37'],
+  [11, '#D64545'],
+];
+
+/** Where an amount stands between the two ends of the usual pay, in percent (never quite off the bar). */
+export function salaryDot(paise: number, usual: { minPaise: number; maxPaise: number }): number {
+  if (usual.maxPaise <= usual.minPaise) return 50;
+  return Math.max(3, Math.min(97, Math.round(((paise - usual.minPaise) / (usual.maxPaise - usual.minPaise)) * 100)));
+}
+
+interface SalaryCardProps {
+  label: string;
+  /** In paise; null = nothing typed yet. */
+  paise: number | null;
+  onChange: (paise: number | null) => void;
+  /** Paid by the day: smaller steps. */
+  daily: boolean;
+  /** The server's usual pay for this work, for a month. */
+  usual?: { minPaise: number; maxPaise: number; work: string } | null;
+  testID: string;
+}
+
+const RUPEE = 100;
+
+/** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
+export function SalaryCard({ label, paise, onChange, daily, usual = null, testID }: SalaryCardProps) {
+  const step = (daily ? 50 : 1000) * RUPEE;
+  const start = usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
+  const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
+  const dot = usual && paise !== null ? (`${salaryDot(paise, usual)}%` as const) : null;
+  return (
+    <Card gap={12}>
+      <Row gap={10} align="flex-end">
+        <IconBtn d="M5 12h14" label={t2('Lower: {what}', { what: t2(label) })} onPress={() => move(-step)} light />
+        <Col grow>
+          <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} testID={testID} />
+        </Col>
+        <IconBtn d={ic.plus} label={t2('Raise: {what}', { what: t2(label) })} onPress={() => move(step)} light />
+      </Row>
+      {usual ? (
+        <Col gap={8}>
+          <View style={styles.salBar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.salTrack}>
+              {SALARY_BAR.map(([flex, color]) => (
+                <View key={color} style={{ flex, backgroundColor: color }} />
+              ))}
+            </View>
+            {dot ? <View style={[styles.salDot, { left: dot }]} /> : null}
+          </View>
+          <Between gap={6} align="flex-start">
+            <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>
+            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>{t2('Usual pay: {work}', { work: t2(usual.work) })}</Txt>
+            <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
+          </Between>
+        </Col>
+      ) : null}
+    </Card>
+  );
+}
+
+function typedPaise(text: string): number | null {
+  const digits = text.replace(/\D/g, '').slice(0, 6);
+  return digits && Number(digits) > 0 ? Number(digits) * RUPEE : null;
+}
+
+// ------------------------------------------------------------------ the Laboura ID card
+
+interface LabouraCardProps {
+  /** The small capitals after "Laboura". */
+  kind: string;
+  /** Only the server's own check. */
+  verified: boolean;
+  name: string;
+  line1?: string;
+  line2?: string;
+  chips?: readonly string[];
+  /** The words on the bottom line. */
+  foot?: readonly string[];
+  /** The words on the grey picture while there is no photo. */
+  photoHint: string;
+}
+
+/**
+ * The design's blue ID card. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top and bottom lines on one row,
+ * so on a small phone, or in Hindi and Kannada, "Not verified yet" is cut off; here both lines wrap.
+ */
+export function LabouraCard({ kind, verified, name, line1, line2, chips = [], foot = [], photoHint }: LabouraCardProps) {
+  const words = foot.filter((word) => word !== '');
+  return (
+    <View style={styles.idWrap}>
+      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idCard}>
+        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
+        <View style={styles.idBody}>
+          <View style={styles.idLine}>
+            <Row gap={8} style={{ flexShrink: 1 }}>
+              <Logo size={28} />
+              <Text style={styles.idBrand}>Laboura</Text>
+              <Text style={[styles.idKind, tallScript() ? { letterSpacing: 0, fontSize: 12 } : null]}>{t2(kind)}</Text>
+            </Row>
+            <View style={verified ? styles.idVerified : styles.idNotVerified}>
+              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : null}
+              <Text style={{ fontFamily: verified ? fonts.body700 : fonts.body600, fontSize: 12, color: verified ? C.navy : C.white, flexShrink: 1 }}>{t2(verified ? 'VERIFIED' : 'Not verified yet')}</Text>
+            </View>
+          </View>
+          <Row gap={12} align="flex-start">
+            <View>
+              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+              {verified ? null : (
+                <View style={styles.idHint}>
+                  <Text style={styles.idHintText}>{t2(photoHint)}</Text>
+                </View>
+              )}
+            </View>
+            <Col grow gap={4}>
+              <Text style={[styles.idName, tall(24)]}>{name}</Text>
+              {line1 ? <Text style={styles.idLine1}>{line1}</Text> : null}
+              {line2 ? <Text style={styles.idLine2}>{line2}</Text> : null}
+              {chips.length > 0 ? (
+                <Row wrap gap={6} style={{ marginTop: 2 }}>
+                  {chips.map((chip) => (
+                    <View key={chip} style={styles.idChip}>
+                      <Text style={styles.idChipText}>{chip}</Text>
+                    </View>
+                  ))}
+                </Row>
+              ) : null}
+            </Col>
+          </Row>
+          {words.length > 0 ? (
+            <View style={[styles.idLine, styles.idFoot]}>
+              {words.map((word) => (
+                <Text key={word} style={styles.idFootText}>{word}</Text>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </LinearGradient>
+    </View>
+  );
+}
+
+
+const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Changes', any: 'Any shift' };
+const JOB_WORDS: Readonly<Record<string, string>> = { full_time: 'Full time', part_time: 'Part time', live_in: 'Stay at the workplace' };
+
+/** What the ID card can say about a job seeker: what they typed, or what the server has. A missing answer is left out. */
+export interface SeekerCard {
+  name: string;
+  code: string | null;
+  work: readonly { name: string; years: number | null }[];
+  area: string | null;
+  travelKm: number | null;
+  salaryMinPaise: number | null;
+  daily: boolean;
+  shift: string | null;
+  jobType: string | null;
+  languages: readonly string[];
+}
+
+const textOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const numberOf = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/** The card from the server's own details (GET …/details). */
+export function cardOfDetails(details: ProfileDetails, name: string, code: string | null): SeekerCard {
+  const v = details.values;
+  const works: unknown[] = Array.isArray(v.trades) ? v.trades : [];
+  return {
+    name: textOf(v.name) ?? name,
+    code: details.code ?? code,
+    work: works.flatMap((row) => {
+      if (typeof row !== 'object' || row === null) return [];
+      const { trade, otherName, years } = row as { trade?: unknown; otherName?: unknown; years?: unknown };
+      const work = textOf(otherName) ?? textOf(trade);
+      return work ? [{ name: work, years: numberOf(years) }] : [];
+    }),
+    area: textOf(v.locality),
+    travelKm: numberOf(v.travelDistanceKm),
+    salaryMinPaise: numberOf(v.minSalary),
+    daily: v.salaryPeriod === 'daily',
+    shift: textOf(v.shiftPreference),
+    jobType: textOf(v.jobType),
+    languages: Array.isArray(v.spokenLanguages) ? (v.spokenLanguages as unknown[]).flatMap((x) => textOf(x) ?? []) : [],
+  };
+}
+
+const yearsOf = (years: number): string => (years === 0 ? t2('New') : years === 1 ? t2('1 year') : t2('{n} years', { n: years }));
+
+/** The ID card with a job seeker's own answers on it. */
+export function SeekerIdCard({ card, verified }: { card: SeekerCard; verified: boolean }) {
+  const first = card.work[0];
+  const more = card.work.length - 1;
+  const line1 = first ? [t2(first.name), first.years === null ? null : yearsOf(first.years), more > 0 ? `+${more}` : null].filter(Boolean).join(' · ') : undefined;
+  const line2 = [card.area, card.travelKm ? t2('up to {n} km from home', { n: card.travelKm }) : null].filter(Boolean).join(' · ') || undefined;
+  const hours = [card.shift ? SHIFT_WORDS[card.shift] : null, card.jobType ? JOB_WORDS[card.jobType] : null].filter((x): x is string => Boolean(x)).map((x) => t2(x)).join(' · ');
+  const wants = card.salaryMinPaise ? t2(card.daily ? 'Wants {amount} a day' : 'Wants {amount}', { amount: rupees(card.salaryMinPaise) }) : '';
+  return (
+    <LabouraCard
+      kind="JOB SEEKER ID"
+      verified={verified}
+      name={card.name}
+      line1={line1}
+      line2={line2}
+      chips={[wants, hours].filter(Boolean)}
+      foot={[card.code ? t2('ID {code}', { code: card.code }) : '', card.languages.map((x) => t2(x)).join(', ')]}
+      photoHint="Add photo"
+    />
+  );
+}
+
+/** The person's own card with what the server has. The details that do not come are left out; the name and code stay. */
+export function MyIdCard({ profileId, name, code, verified }: { profileId: string; name: string; code: string | null; verified: boolean }) {
+  const api = useCustomerApi();
+  const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: profileId !== '', retry: false });
+  const card: SeekerCard = details.data
+    ? cardOfDetails(details.data, name, code)
+    : { name, code, work: [], area: null, travelKm: null, salaryMinPaise: null, daily: false, shift: null, jobType: null, languages: [] };
+  return <SeekerIdCard card={card} verified={verified} />;
+}
+
+// ------------------------------------------------------------------ result head, numbered list, "Paying to"
+
+const RESULT = {
+  ok: { bg: C.green100, fg: C.green },
+  wait: { bg: C.amber100, fg: C.amberText },
+  info: { bg: C.blue100, fg: C.blue },
+  bad: { bg: C.red100, fg: C.redText },
+} as const;
+
+/** The big round icon of a result with its title and one sentence. */
+export function ResultHead({ tone, d, title, body, testID }: { tone: keyof typeof RESULT; d: string; title: string; body?: string | null; testID?: string }) {
+  return (
+    <View style={styles.result} testID={testID}>
+      <BigIcon bg={RESULT[tone].bg} d={d} color={RESULT[tone].fg} />
+      <Txt v="big" center>{title}</Txt>
+      {body ? <Txt v="note" center>{body}</Txt> : null}
+    </View>
+  );
+}
+
+/** `.card.soft` with numbered lines: how something works, or what a fee pays for. */
+export function Numbered({ title, lead, items, testID }: { title: string; lead?: string; items: readonly { title: string; body: string }[]; testID?: string }) {
+  return (
+    <Card variant="soft" gap={12} testID={testID}>
+      <Txt v="h2">{title}</Txt>
+      {lead ? <Txt v="small" muted>{lead}</Txt> : null}
+      {items.map((item, i) => (
+        <Row key={item.title} gap={12} align="flex-start">
+          <Num>{String(i + 1)}</Num>
+          <Col grow gap={4}>
+            <Txt v="small" w={700}>{item.title}</Txt>
+            <Txt v="tiny" muted>{item.body}</Txt>
+          </Col>
+        </Row>
+      ))}
+    </Card>
+  );
+}
+
+/** The registered company, only when the server names it with its number or office. */
+export function CompanyHead() {
+  const company = useCompany();
+  if (!company.cin && !company.registeredOffice) return null;
+  return (
+    <Col gap={6}>
+      <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
+        <Txt v="small" muted>Paying to</Txt>
+        {company.cin ? <Pill tone="green">Registered company</Pill> : null}
+      </Row>
+      <Txt v="h2">{asTyped(company.legalName)}</Txt>
+      <Txt v="tiny" muted>{[company.cin ? `CIN ${company.cin}` : null, company.registeredOffice].filter(Boolean).join(' · ')}</Txt>
+    </Col>
+  );
+}
+
+/** The design's "Paying to" card: the company, what the money is for, where it stands and the amount. */
+export function PayingTo({ title, sub, amount, pill, tone, testID, children }: { title: string; sub?: string; amount: string | null; pill: string | null; tone: Tone; testID?: string; children?: ReactNode }) {
+  return (
+    <Card gap={12} testID={testID}>
+      <CompanyHead />
+      <View style={styles.fee}>
+        <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
+          <Txt v="h2" style={{ flexShrink: 1 }}>{title}</Txt>
+          {pill ? <Pill tone={tone}>{pill}</Pill> : null}
+        </Row>
+        {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
+        {amount ? <Txt v="big">{amount}</Txt> : null}
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ the job seeker's own steps
+
+const ID_CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 10h4M7 14h6';
+const CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8.5 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM13 10h5M13 13h4M5 16h7';
+const QR_ICON = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2';
+
+interface StepPageProps {
+  title: string;
+  kicker?: string;
+  progress?: number;
+  footer?: ReactNode;
+  /** Another part of the same step: it opens at the top. */
+  page?: string;
+  testID?: string;
+  children?: ReactNode;
+}
+
+/** One page of the person's steps, in the design's header with its step and progress. */
+export function StepPage({ title, kicker, progress, footer, page, testID, children }: StepPageProps) {
+  const nav = useNav();
+  return (
+    <Screen
+      testID="j9-verify-live"
+      page={page}
+      header={
+        <Header
+          back
+          kicker={kicker}
+          title={title}
+          progress={progress}
+          right={
+            <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
+              Need help?
+            </Txt>
+          }
+        />
+      }
+      footer={footer}
+    >
+      <View style={styles.gap} testID={testID}>
+        {children}
+      </View>
+    </Screen>
+  );
+}
+
+type StepKey = 'consent' | 'selfie' | 'id' | 'payment';
+const STEP_OF: Partial<Record<RegistrationStep, StepKey>> = { consent: 'consent', selfie: 'selfie', id_check: 'id', payment: 'payment' };
+
+interface Place {
+  kicker: string;
+  progress: number;
+}
+
+export interface SeekerStepsProps {
+  token: string;
+  profileId: string;
+  onFinished: () => void;
+  /** Nothing is paid on this visit: what shows once the ID check is done. No line about a fee is drawn on the way. */
+  after?: { title: string; body: string; footer: ReactNode };
+  /** Paid interviews: the ID check comes before the fee, so nobody pays and then fails it. */
+  idFirst: boolean;
+}
+
+/**
+ * The job seeker's own steps on the design's pages (J9Verify, J9jOtherID): permission, selfie, ID check and, only for an
+ * interview that waits, the server's terms and UPI payment. The calls, the order and the checks are those of
+ * screens/Verify/JobSeekerSteps: every step calls the person's own link, so the server decides each one.
+ */
+export function SeekerSteps({ token, profileId, onFinished, after, idFirst }: SeekerStepsProps) {
+  const { t } = useI18n();
+  const api = useStepsApi();
+  const client = useQueryClient();
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [codeRanOut, setCodeRanOut] = useState(false);
+  const [resumeSeen, setResumeSeen] = useState(false);
+  /** null: not said here yet, so the server's answer decides (a UPI reference number given before = "being checked"). */
+  const [paidSaid, setPaidSaid] = useState<boolean | null>(null);
+  const [idNow, setIdNow] = useState(false);
+  const [entered, setEntered] = useState(false);
+  /** The permission was still to give when the person came: it is one of the steps of this visit. */
+  const [withConsent, setWithConsent] = useState(false);
+  const status = useQuery({
+    queryKey: ['verify', 'registration', token, requestId],
+    queryFn: () => api.registrationStatus(token, requestId),
+    staleTime: 0,
+    // While a payment is being looked for: ask again every 5 seconds until the server has it.
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      return d && !d.otpRequired && (paidSaid ?? d.payment.state === 'confirming') && d.payment.state !== 'confirmed' && d.payment.state !== 'failed' ? 5_000 : false;
+    },
+  });
+  const codeExpired = useCallback(() => {
+    setRequestId(null);
+    setCodeRanOut(true);
+  }, []);
+  const refresh = useCallback(() => client.invalidateQueries({ queryKey: ['verify', 'registration', token] }), [client, token]);
+
+  const payLater = after !== undefined;
+  const pageTitle = payLater ? 'Photo and ID check' : 'Confirm your interview';
+  if (status.isLoading || status.isError || !status.data) {
+    return (
+      <StepPage title={pageTitle}>
+        {status.isLoading ? <LoadingBody /> : <ErrorBody error={status.error} onRetry={() => void status.refetch()} />}
+      </StepPage>
+    );
+  }
+  const data = status.data;
+  const every: StepKey[] = payLater ? ['consent', 'selfie', 'id'] : idFirst ? ['consent', 'selfie', 'id', 'payment'] : ['consent', 'selfie', 'payment', 'id'];
+
+  // The page gate on the server: his own link opens without a code. A closed gate, or none, asks the code first.
+  if (data.otpRequired || (requestId === null && !openWithoutCode(data))) {
+    return (
+      <StepPage title={pageTitle}>
+        <LinkCode
+          testID="reg-code"
+          title={t('reg.title')}
+          intro={t2('Each step is saved as soon as you finish it, so you can stop and come back.')}
+          steps={every.map((key, i) => `${i + 1}. ${t2(STEP_TITLE[key])}`)}
+          maskedPhone={data.maskedPhone}
+          warning={data.otpRequired && data.registrationComplete ? t('reg.alreadyComplete') : null}
+          codeRanOut={codeRanOut || requestId !== null}
+          send={() => api.sendLinkOtp(token)}
+          verify={async (id, code) => {
+            const opened = await api.verifyRegistrationOtp(token, id, code);
+            client.setQueryData(['verify', 'registration', token, id], opened);
+            // A first visit goes straight to the permission; a return visit first shows what is done.
+            setResumeSeen(!anyStepDone(opened) || opened.currentStep === 'complete');
+            setWithConsent(!opened.steps.consent);
+            setCodeRanOut(false);
+            setRequestId(id);
+          }}
+        />
+      </StepPage>
+    );
+  }
+
+  if (data.reconsent?.needsReconsent) {
+    return (
+      <StepPage title={pageTitle} footer={<Btn label="Back to home" onPress={onFinished} />}>
+        <Note tone="warn">
+          <Txt v="note" color={NOTE_FG.warn} testID="reg-reconsent">{t('verify.reconsent')}</Txt>
+        </Note>
+      </StepPage>
+    );
+  }
+
+  // Opened without a code: the same choice as after a code, made once.
+  if (requestId === null && !entered) {
+    setEntered(true);
+    setWithConsent(!data.steps.consent);
+    if (!anyStepDone(data)) setResumeSeen(true);
+  }
+
+  // He already gave the reference number of a payment: show that it is being checked, never the QR code again by itself.
+  const paidTapped = paidSaid ?? (!payLater && data.payment.state === 'confirming');
+  // Nothing paid on this visit, or the ID first: the ID check is next (the server needs only his permission and selfie for it).
+  const step: RegistrationStep = (payLater || idFirst) && data.currentStep === 'payment' && !data.steps.idCheck ? 'id_check' : data.currentStep;
+  const order = withConsent ? every : every.filter((key) => key !== 'consent');
+  const placeOf = (key: StepKey): Place => {
+    const n = order.indexOf(key) + 1;
+    return { kicker: t2('Step {n} of {total}', { n, total: order.length }), progress: Math.round((n * 100) / (order.length + 1)) };
+  };
+
+  // Everything before the payment is done: straight to it, or to the result when nothing is paid now.
+  const straightOn = step === 'payment' && (payLater || data.steps.idCheck);
+  if (!resumeSeen && step !== 'complete' && !straightOn && !paidTapped) {
+    return <StepList status={data} step={step} order={order} title={pageTitle} onContinue={() => setResumeSeen(true)} onLater={onFinished} />;
+  }
+
+  const common = { token, requestId: requestId ?? PAGE_PASS_REQUEST_ID, status: data, onCodeExpired: codeExpired, refresh };
+  if (after && step === 'payment') {
+    return (
+      <StepPage title={pageTitle} kicker="Done" progress={100} footer={after.footer} testID="reg-pay-later">
+        <ResultHead tone="ok" d={ic.check} title={after.title} body={after.body} testID="j9-later" />
+        <MyIdCard profileId={profileId} name={data.firstName} code={data.jobSeekerCode} verified={data.steps.idCheck} />
+      </StepPage>
+    );
+  }
+  // Paid while the bank is looked at: he can do the ID check straight away.
+  if (idNow && !data.steps.idCheck && step !== 'complete') return <IdStep {...common} place={placeOf('id')} profileId={profileId} onFinished={onFinished} />;
+  if (step === 'complete' || (paidTapped && step === 'payment')) {
+    return <PaidPage status={data} onBackToPay={() => setPaidSaid(false)} onIdCheck={() => setIdNow(true)} onFinished={onFinished} />;
+  }
+  if (step === 'consent') return <ConsentStep {...common} place={placeOf('consent')} />;
+  if (step === 'selfie') return <SelfieStep {...common} place={placeOf('selfie')} />;
+  if (step === 'id_check') return <IdStep {...common} place={placeOf('id')} profileId={profileId} onFinished={onFinished} />;
+  return <PaymentStep {...common} place={placeOf('payment')} onPaid={() => setPaidSaid(true)} />;
+}
+
+function anyStepDone(data: RegistrationOpen): boolean {
+  return data.steps.consent || data.steps.selfie || data.steps.idCheck || data.steps.payment;
+}
+
+const STEP_TITLE: Record<StepKey, string> = { consent: 'Your permission', selfie: 'Take a selfie', id: 'Show your ID', payment: 'Confirm your interview' };
+const STEP_WHY: Record<Exclude<StepKey, 'payment'>, string> = {
+  consent: 'Laboura needs it before it may use your details.',
+  selfie: 'The business can recognise you at the interview. It goes on your Laboura ID.',
+  id: 'It proves you are a real person and 18 or older.',
+};
+const STEP_ICON: Record<StepKey, string> = { consent: ic.doc, selfie: ic.user, id: ID_CARD_ICON, payment: ic.rupee };
+const STEP_GO: Record<StepKey, string> = { consent: 'Give my permission', selfie: 'Start with my selfie', id: 'Check my ID now', payment: 'Go to the payment' };
+
+/** What is done and what is next, with the reason for each step (the design's first page). */
+function StepList({ status, step, order, title, onContinue, onLater }: { status: RegistrationOpen; step: RegistrationStep; order: readonly StepKey[]; title: string; onContinue: () => void; onLater: () => void }) {
+  const { t } = useI18n();
+  const isDone: Record<StepKey, boolean> = { consent: status.steps.consent, selfie: status.steps.selfie, id: status.steps.idCheck, payment: status.steps.payment };
+  const left = order.filter((key) => !isDone[key]).length;
+  const next = STEP_OF[step] ?? 'id';
+  const pays = order.includes('payment');
+  const stateOf = (key: StepKey): { pill: string; tone: Tone } => {
+    if (isDone[key]) return { pill: 'Done', tone: 'green' };
+    if (key === 'payment' && status.payment.state === 'failed') return { pill: t('reg.lastTryFailed'), tone: 'amber' };
+    if (key === 'payment' && status.payment.state === 'confirming') return { pill: 'Being checked', tone: 'blue' };
+    return { pill: 'To do', tone: 'grey' };
+  };
+  return (
+    <StepPage
+      title={title}
+      kicker={left === 1 ? 'One short step' : t2('{n} short steps', { n: left })}
+      progress={Math.round(((order.length - left) * 100) / order.length)}
+      testID="reg-resume"
+      footer={
+        <>
+          <Btn label={STEP_GO[next]} onPress={onContinue} testID="reg-resume-continue" />
+          <Btn label="Do it later" variant="line" onPress={onLater} testID="j9-do-later" />
+        </>
+      }
+    >
+      <Card variant="focus" gap={10}>
+        <Pill tone="orange">{pays ? 'Before your interview' : 'For your Laboura ID'}</Pill>
+        <Txt v="h2">{t2(pays ? '{name}, do these to confirm your interview.' : '{name}, take a selfie and check your ID.', { name: status.firstName })}</Txt>
+        <Txt v="small" muted>Each step is saved as soon as you finish it, so you can stop and come back.</Txt>
+      </Card>
+      <List>
+        {order.map((key, i) => {
+          const state = stateOf(key);
+          return (
+            <Li
+              key={key}
+              last={i === order.length - 1}
+              left={
+                <Tile small tone={isDone[key] ? 'green' : 'blue'}>
+                  <Icon d={isDone[key] ? ic.check : STEP_ICON[key]} size={20} color={tileFg(isDone[key] ? 'green' : 'blue')} sw={2} />
+                </Tile>
+              }
+            >
+              <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
+                <Txt v="small" w={700} style={{ flexShrink: 1 }}>{`${i + 1}. ${t2(STEP_TITLE[key])}`}</Txt>
+                <Pill tone={state.tone}>{state.pill}</Pill>
+              </Row>
+              <Txt v="tiny" muted>{key === 'payment' ? t2('The interview fee of {amount}, paid once, for up to 3 interviews.', { amount: rupees(status.payment.amountPaise) }) : STEP_WHY[key]}</Txt>
+            </Li>
+          );
+        })}
+      </List>
+      <Note tone="ok">
+        <Row gap={10}>
+          <Icon d={ic.check} size={20} color={NOTE_FG.ok} sw={2.6} />
+          <Txt v="note" color={NOTE_FG.ok} style={{ flex: 1 }}>
+            {rich('Once your ID is checked, your Laboura ID says <b>VERIFIED</b>.')}
+          </Txt>
+        </Row>
+      </Note>
+    </StepPage>
+  );
+}
+
+interface StepProps {
+  token: string;
+  requestId: string;
+  status: RegistrationOpen;
+  place: Place;
+  onCodeExpired: () => void;
+  refresh: () => Promise<void>;
+}
+
+/** What went wrong with a step, in a red box. */
+function StepError({ text, testID }: { text: string | null; testID: string }) {
+  if (!text) return null;
+  return (
+    <Note tone="bad">
+      <Txt v="note" color={NOTE_FG.bad} testID={testID}>{text}</Txt>
+    </Note>
+  );
+}
+
+function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }: StepProps) {
+  const { t, language } = useI18n();
+  const api = useStepsApi();
+  const doc = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms', language], queryFn: () => api.legalDocument('job_seeker_terms', language), staleTime: 10 * 60_000 });
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const [english, setEnglish] = useState(false);
+  const { busy, error, run } = useRun(onCodeExpired);
+
+  const d = doc.data;
+  if (!d) {
+    return (
+      <StepPage title="Your permission" {...place}>
+        {doc.isError ? <ErrorBody error={doc.error} onRetry={() => void doc.refetch()} /> : <LoadingBody />}
+      </StepPage>
+    );
+  }
+  // An item he already gave on an earlier link is shown as given, not asked again.
+  const given = new Set(status.consentGiven ?? []);
+  const toAsk = d.consents.filter((c) => !given.has(c.purpose));
+  const allRequired = toAsk.filter((c) => c.required).every((c) => ticked[c.purpose]);
+  const agree = () =>
+    void run(async () => {
+      await api.submitConsent(token, requestId, toAsk.filter((c) => ticked[c.purpose]).map((c) => c.purpose), d.hash);
+      await refresh();
+    });
+  return (
+    <StepPage
+      title="Your permission"
+      {...place}
+      testID="reg-consent"
+      footer={
+        <>
+          <StepError text={error} testID="reg-consent-error" />
+          <Btn label={busy ? 'Please wait…' : t('verify.agreeContinue')} disabled={!allRequired || busy} onPress={agree} testID="reg-consent-agree" />
+        </>
+      }
+    >
+      <Txt v="note">{t('consent.intro')}</Txt>
+      <LegalBox summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} testID="reg-consent-legal" />
+      {given.size > 0 ? <Txt v="tiny" muted>{t('verify.givenNote')}</Txt> : null}
+      {d.consents.map((c) => {
+        const words = permissionReading(c) ?? c;
+        if (given.has(c.purpose)) {
+          return (
+            <Card key={c.purpose} gap={6} testID={`reg-consent-given-${c.purpose}`}>
+              <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
+                <Txt v="small" w={700} style={{ flexShrink: 1 }}>{words.title}</Txt>
+                <Pill tone="green">{t('verify.given')}</Pill>
+              </Row>
+              <Txt v="tiny" muted>{words.description}</Txt>
+            </Card>
+          );
+        }
+        const optional = c.required || c.title.includes('(optional)') ? '' : ` ${t2('(if you want)')}`;
+        return (
+          <Tick key={c.purpose} on={ticked[c.purpose] === true} onPress={() => setTicked((prev) => ({ ...prev, [c.purpose]: prev[c.purpose] !== true }))}>
+            <Txt v="tiny" w={500} testID={`reg-consent-tick-${c.purpose}`}>{`${words.title}${optional}: ${words.description}`}</Txt>
+          </Tick>
+        );
+      })}
+      {d.consents.some((c) => permissionReading(c)) ? (
+        <Card gap={6} testID="reg-consent-english">
+          <Txt v="tiny" muted>This is the English text in your language, to help you read it. You agree to the English text.</Txt>
+          <Txt v="link" onPress={() => setEnglish((on) => !on)} testID="reg-consent-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
+          {english ? d.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
+        </Card>
+      ) : null}
+      {!allRequired ? <Txt v="tiny" muted>{t('verify.needAll')}</Txt> : null}
+    </StepPage>
+  );
+}
+
+// ------------------------------------------------------------------ the camera pages
+
+/** The camera box: as tall as the photo itself where there is room, less on a short phone, so the button stays near. */
+function useCameraBox(square: boolean): { height: number } {
+  const { width, height } = useWindowDimensions();
+  const side = Math.max(200, width - 40);
+  return { height: Math.round(Math.min(square ? side : (side * 4) / 3, Math.max(280, height * 0.46))) };
+}
+
+interface CapturePageProps {
+  kind: PhotoKind;
+  title: string;
+  place: Place;
+  /** The words on the camera picture. */
+  hint: string;
+  takeLabel: string;
+  savingLabel: string;
+  /** Sends the photo; 'retry' keeps the camera open for another try. */
+  onCapture: (photo: PhotoFile) => Promise<'done' | 'retry'>;
+  error?: ReactNode;
+  /** One more button under the first. */
+  more?: ReactNode;
+  stepID: string;
+  testID: string;
+  /** Under the camera picture. */
+  children?: ReactNode;
+}
+
+/**
+ * A live photo from the phone's own camera, never the gallery (the same rules as verify/LiveCapture): the front camera
+ * for the selfie, the back camera for the photo of a card. The photo is deleted from the phone once it is sent.
+ */
+function CapturePage({ kind, title, place, hint, takeLabel, savingLabel, onCapture, error, more, stepID, testID, children }: CapturePageProps) {
+  const { t } = useI18n();
+  const box = useCameraBox(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const camera = useRef<CameraView>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [taking, setTaking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [takeFailed, setTakeFailed] = useState(false);
+  const [preview, setPreview] = useState<PhotoFile | null>(null);
+  // The prepared photo is deleted once sent, on "Take again", and when the step closes.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = preview?.uri ?? null;
+  }, [preview]);
+  useEffect(() => () => discardPhoto(shown.current), []);
+  const dropPreview = () => {
+    discardPhoto(preview?.uri);
+    setPreview(null);
+  };
+
+  if (!permission) {
+    return (
+      <StepPage title={title} {...place} testID={stepID}>
+        <View style={[styles.camera, box]} testID={`${testID}-waiting`} />
+      </StepPage>
+    );
+  }
+  if (!permission.granted) {
+    const allow = permission.canAskAgain ? (
+      <Btn label={t('camera.allow')} onPress={() => void requestPermission()} testID={`${testID}-allow`} />
+    ) : (
+      <Btn label={t('camera.openSettings')} onPress={() => void Linking.openSettings()} testID={`${testID}-settings`} />
+    );
+    return (
+      <StepPage title={title} {...place} testID={stepID} footer={<>{allow}{more}</>}>
+        <CameraAsk testID={`${testID}-permission`} />
+        {children}
+      </StepPage>
+    );
+  }
+
+  const take = async () => {
+    if (!camera.current || taking) return;
+    setTaking(true);
+    setTakeFailed(false);
+    try {
+      // No EXIF from the camera; preparePhoto saves a fresh JPEG anyway.
+      const shot = await camera.current.takePictureAsync({ quality: 0.9, exif: false, shutterSound: false });
+      setPreview(await preparePhoto(shot.uri, kind));
+    } catch {
+      setTakeFailed(true);
+    } finally {
+      setTaking(false);
+    }
+  };
+
+  const send = async () => {
+    if (!preview) return;
+    setSending(true);
+    try {
+      const outcome = await onCapture(preview);
+      if (outcome === 'retry') dropPreview();
+      else discardPhoto(preview.uri);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (preview) {
+    return (
+      <StepPage
+        title={title}
+        {...place}
+        page="preview"
+        testID={stepID}
+        footer={
+          <>
+            <Btn label={sending ? savingLabel : t('camera.use')} disabled={sending} onPress={() => void send()} testID={`${testID}-use`} />
+            <Btn label={t('camera.retake')} variant="line" disabled={sending} onPress={dropPreview} testID={`${testID}-retake`} />
+          </>
+        }
+      >
+        <Image source={{ uri: preview.uri }} style={[styles.cameraPicture, box]} resizeMode="cover" accessibilityIgnoresInvertColors testID={`${testID}-preview`} />
+      </StepPage>
+    );
+  }
+
+  return (
+    <StepPage
+      title={title}
+      {...place}
+      testID={stepID}
+      footer={
+        <>
+          {error}
+          {takeFailed ? <Note tone="bad">{t('camera.takeFailed')}</Note> : null}
+          <Btn label={taking ? 'Please wait…' : takeLabel} disabled={!ready || taking} onPress={() => void take()} testID={`${testID}-take`} />
+          {more}
+        </>
+      }
+    >
+      <View style={[styles.camera, box]} testID={testID}>
+        <CameraView
+          key={attempt}
+          ref={camera}
+          style={StyleSheet.absoluteFill}
+          facing={kind === 'selfie' ? 'front' : 'back'}
+          mirror={kind === 'selfie'}
+          animateShutter={false}
+          onCameraReady={() => {
+            setFailed(false);
+            setReady(true);
+          }}
+          onMountError={() => {
+            setReady(false);
+            setFailed(true);
+          }}
+          testID={`${testID}-camera`}
+        />
+        <View pointerEvents="none" style={kind === 'selfie' ? styles.oval : styles.cardFrame} />
+        <View pointerEvents="none" style={[styles.onCamera, kind === 'selfie' ? { top: 14 } : { bottom: 14 }]}>
+          <Hint>{hint}</Hint>
+        </View>
+      </View>
+      {failed ? <CameraFailed onRetry={() => setAttempt((n) => n + 1)} testID={`${testID}-again`} /> : null}
+      {children}
+      <Txt v="tiny" muted>{t('camera.noGallery')}</Txt>
+    </StepPage>
+  );
+}
+
+/** White words on a dark band over the camera picture, so they read on any picture. */
+function Hint({ children }: { children: string }) {
+  return (
+    <View style={styles.hint}>
+      <Txt v="tiny" w={700} center color={C.white}>{children}</Txt>
+    </View>
+  );
+}
+
+function CameraAsk({ testID }: { testID: string }) {
+  const { t } = useI18n();
+  return (
+    <Card variant="focus" gap={10} testID={testID}>
+      <Tile tone="blue">
+        <Icon d={ic.camera} size={22} color={tileFg('blue')} sw={2} />
+      </Tile>
+      <Txt v="h2">{t('camera.permissionTitle')}</Txt>
+      <Txt v="small" muted>{t('camera.permissionBody')}</Txt>
+    </Card>
+  );
+}
+
+function CameraFailed({ onRetry, testID }: { onRetry: () => void; testID?: string }) {
+  const { t } = useI18n();
+  return (
+    <Note tone="bad">
+      <Col gap={8}>
+        <Txt v="note" color={NOTE_FG.bad}>{t('camera.failed')}</Txt>
+        <Btn label="Try again" variant="line" size="sm" onPress={onRetry} testID={testID} />
+      </Col>
+    </Note>
+  );
+}
+
+function SelfieStep({ token, requestId, place, onCodeExpired, refresh }: StepProps) {
+  const { t } = useI18n();
+  const api = useStepsApi();
+  const { error, run } = useRun(onCodeExpired);
+  return (
+    <CapturePage
+      kind="selfie"
+      title="Live selfie"
+      place={place}
+      hint="Move closer · keep still"
+      takeLabel="Take my selfie"
+      savingLabel={t('selfie.saving')}
+      error={<StepError text={error} testID="reg-selfie-error" />}
+      onCapture={async (photo) => {
+        const ok = await run(async () => {
+          await api.registrationSelfie(token, requestId, photo);
+          await refresh();
+        });
+        return ok ? 'done' : 'retry';
+      }}
+      stepID="reg-selfie"
+      testID="reg-selfie-camera"
+    >
+      <Note tone="info">
+        <Txt v="note" color={NOTE_FG.info}>
+          {rich('<b>Why a selfie?</b> The business can recognise you at the interview. It goes on your Laboura ID.')}
+        </Txt>
+      </Note>
+      <Row wrap gap={8}>
+        <Tag>Good light</Tag>
+        <Tag>No cap</Tag>
+        <Tag>No sunglasses</Tag>
+        <Tag>Only you</Tag>
+      </Row>
+    </CapturePage>
+  );
+}
+
+/** Reads the Secure QR on an Aadhaar card. Only the QR's text leaves the phone, once; no photo is taken. */
+function ScanPage({ place, onText, onCancel }: { place: Place; onText: (text: string) => void; onCancel: () => void }) {
+  const { t } = useI18n();
+  const box = useCameraBox(true);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const done = useRef(false);
+  const back = <Btn label={t('camera.back')} variant="line" onPress={onCancel} testID="qr-back" />;
+
+  if (!permission) {
+    return (
+      <StepPage title="Check your ID" {...place} page="scan" footer={back}>
+        <View style={[styles.camera, box]} />
+      </StepPage>
+    );
+  }
+  if (!permission.granted) {
+    return (
+      <StepPage
+        title="Check your ID"
+        {...place}
+        page="scan"
+        footer={
+          <>
+            {permission.canAskAgain ? (
+              <Btn label={t('camera.allow')} onPress={() => void requestPermission()} testID="qr-allow" />
+            ) : (
+              <Btn label={t('camera.openSettings')} onPress={() => void Linking.openSettings()} testID="qr-settings" />
+            )}
+            {back}
+          </>
+        }
+      >
+        <CameraAsk testID="qr-permission" />
+      </StepPage>
+    );
+  }
+  return (
+    <StepPage title="Check your ID" {...place} page="scan" testID="qr-scanner" footer={back}>
+      <View style={[styles.camera, box]}>
+        <CameraView
+          key={attempt}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onMountError={() => setFailed(true)}
+          onCameraReady={() => setFailed(false)}
+          onBarcodeScanned={(result) => {
+            if (done.current || !result.data) return;
+            done.current = true;
+            onText(result.data);
+          }}
+          testID="qr-camera"
+        />
+        <View pointerEvents="none" style={styles.qrLive} />
+        <View pointerEvents="none" style={[styles.onCamera, { bottom: 14 }]}>
+          <Hint>{t2('Point at the QR on your Aadhaar')}</Hint>
+        </View>
+      </View>
+      {failed ? <CameraFailed onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      <Txt v="note">{t('qr.tips')}</Txt>
+      <Txt v="tiny" muted>{t('qr.noPhoto')}</Txt>
+    </StepPage>
+  );
+}
+
+// ------------------------------------------------------------------ the ID check
+
+type IdMode = 'choose' | 'scan' | 'other' | 'card';
+
+const QR_PROBLEM: Partial<Record<AadhaarQrResult['result'], MessageKey>> = {
+  name_mismatch: 'qr.nameMismatch',
+  old_qr: 'qr.oldCard',
+  bad_signature: 'qr.badSignature',
+  cert_missing: 'qr.certMissing',
+  unreadable: 'qr.unreadable',
+};
+const GENDER: Partial<Record<string, MessageKey>> = { M: 'qr.genderM', F: 'qr.genderF', T: 'qr.genderT' };
+
+/** The dark box that shows what to do before the camera opens: a drawing, not a picture of anything. */
+function CameraDrawing({ d, size, frame, hint }: { d: string; size: number; frame: 'qr' | 'card'; hint: string }) {
+  return (
+    <View style={styles.drawing} accessible accessibilityRole="image" accessibilityLabel={hint}>
+      <View style={frame === 'qr' ? styles.qrFrame : styles.cardDrawing}>
+        <Icon d={d} size={size} color={C.white} sw={1.4} />
+      </View>
+      <Txt v="tiny" w={700} center color={C.white}>{hint}</Txt>
+    </View>
+  );
+}
+
+function IdStep({ token, requestId, status, place, profileId, onCodeExpired, refresh, onFinished }: StepProps & { profileId: string; onFinished: () => void }) {
+  const { t } = useI18n();
+  const api = useStepsApi();
+  const { busy, error, run } = useRun(onCodeExpired);
+  const [qrResult, setQrResult] = useState<AadhaarQrResult | null>(null);
+  const [otherResult, setOtherResult] = useState<OtherIdResult | null>(null);
+  const [mode, setMode] = useState<IdMode>('choose');
+  const [other, setOther] = useState<OtherIdType>('pan');
+  const [number, setNumber] = useState('');
+
+  // 4 Dec 2026: his Aadhaar is genuine but its name is written differently ("partly verified", in his words, never the
+  // Aadhaar name); another ID stays open for him.
+  const partly = !qrResult && !otherResult && status.idCheck.partlyVerified === true;
+  const pending = !qrResult && !partly && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
+
+  // One capture token each time the card camera opens, and a new one after a failed try (it works once, for 2 minutes).
+  const nonce = useRef<Promise<{ token: string } | { error: unknown }> | null>(null);
+  const freshNonce = useCallback(() => {
+    nonce.current = api.registrationCaptureNonce(token, requestId).then(
+      (got) => ({ token: got.captureNonce }),
+      (failure: unknown) => ({ error: failure }),
+    );
+  }, [api, token, requestId]);
+  useEffect(() => {
+    if (mode === 'card') freshNonce();
+  }, [mode, freshNonce]);
+
+  // A QR that cannot be used (or a name that does not match) opens "Use another ID".
+  const [seenQr, setSeenQr] = useState(qrResult);
+  if (qrResult !== seenQr) {
+    setSeenQr(qrResult);
+    if (qrResult) setMode(qrResult.offerOtherId ? 'other' : 'choose');
+  }
+  // The card photo was sent: back to the first page, which says that the team has it.
+  const [seenPending, setSeenPending] = useState(pending);
+  if (pending !== seenPending) {
+    setSeenPending(pending);
+    if (pending) {
+      setMode('choose');
+      setNumber('');
+    }
+  }
+
+  const title = 'Check your ID';
+  if (status.stopped === 'under_18' || qrResult?.isAdult === false) {
+    return (
+      <StepPage title={title} {...place} page="stopped" testID="reg-id-stopped" footer={<Btn label="Back to home" onPress={onFinished} />}>
+        <ResultHead tone="wait" d={ic.warn} title={t('id.under18Title')} body={t(qrResult?.dateOfBirthUnreadable ? 'id.dobUnreadable' : 'id.under18Body')} />
+      </StepPage>
+    );
+  }
+
+  if (qrResult?.result === 'verified') {
+    const person = qrResult.person;
+    const gender = person?.gender ? GENDER[person.gender] : undefined;
+    return (
+      <StepPage title={title} kicker="Done" progress={100} page="verified" testID="id-verified" footer={<Btn label={t('rp.continue')} onPress={() => void refresh()} testID="id-continue" />}>
+        <ResultHead tone="ok" d={ic.check} title={t('qr.verified')} body={qrResult.maskedReference} />
+        <MyIdCard profileId={profileId} name={status.firstName} code={status.jobSeekerCode} verified />
+        {person ? (
+          <Card gap={0}>
+            <Txt v="small" muted>Your ID says</Txt>
+            <DL k={t('qr.name')} v={asTyped(person.name)} />
+            <DL k={t('qr.dob')} v={formatDob(person.dateOfBirth)} last={!gender} />
+            {gender ? <DL k={t('qr.gender')} v={t(gender)} last /> : null}
+          </Card>
+        ) : null}
+      </StepPage>
+    );
+  }
+
+  if (mode === 'scan') {
+    return (
+      <ScanPage
+        place={place}
+        onCancel={() => setMode('choose')}
+        onText={(text) => {
+          setMode('choose');
+          void run(async () => {
+            setOtherResult(null);
+            // The green result stays on screen until he taps Continue.
+            setQrResult(await api.registrationAadhaarQr(token, requestId, text));
+          });
+        }}
+      />
+    );
+  }
+
+  const chosen = OTHER_IDS.find((o) => o.id === other) ?? OTHER_IDS[0]!;
+  const cleanNumber = number.toUpperCase().replace(/\s+/g, '');
+  const numberOk = chosen.pattern.test(cleanNumber);
+  const failure = <StepError text={error} testID="reg-id-error" />;
+
+  if (mode === 'card') {
+    return (
+      <CapturePage
+        kind="card"
+        title="Use another ID"
+        place={place}
+        hint={t('id.cardTitle')}
+        takeLabel={t('id.cardTake')}
+        savingLabel={t('id.cardSaving')}
+        error={failure}
+        more={<Btn label={t('id.changeNumber')} variant="line" disabled={busy} onPress={() => setMode('other')} testID="id-change-number" />}
+        onCapture={async (photo) => {
+          const got = nonce.current ? await nonce.current : { error: new Error('NO_CAPTURE_TOKEN') };
+          if ('error' in got) {
+            const why = got.error;
+            void run(async () => {
+              throw why;
+            });
+            freshNonce();
+            return 'retry';
+          }
+          const ok = await run(async () => {
+            setQrResult(null);
+            setOtherResult(await api.registrationOtherId(token, requestId, chosen.id, cleanNumber, photo, got.token));
+            await refresh();
+          });
+          if (!ok) freshNonce();
+          return ok ? 'done' : 'retry';
+        }}
+        stepID="id-card"
+        testID="id-card-camera"
+      >
+        <Txt v="small" w={700}>{`${t(chosen.label)} · ${cleanNumber}`}</Txt>
+        <Txt v="note">{t('id.cardTips')}</Txt>
+      </CapturePage>
+    );
+  }
+
+  const qrProblem = qrResult ? QR_PROBLEM[qrResult.result] : null;
+  const last = status.idCheck.lastResult;
+  const otherFailed: MessageKey | null = qrResult || pending ? null : last === 'name_mismatch' ? 'id.nameMismatch' : last === 'photo_expired' ? 'id.photoExpired' : last === 'failed' ? 'id.failed' : null;
+  const top = (
+    <>
+      {status.steps.payment || status.payment.state === 'confirming' ? (
+        <Note tone="ok">
+          <Txt v="note" color={NOTE_FG.ok} testID="reg-id-paid">{t('id.paidNote', { amount: rupees(status.payment.amountPaise) })}</Txt>
+        </Note>
+      ) : null}
+      {partly ? (
+        <Note tone="ok">
+          <Col gap={4}>
+            <Txt v="h2" color={NOTE_FG.ok}>{t('idPartly.title')}</Txt>
+            <Txt v="note" color={NOTE_FG.ok} testID="reg-id-partly">{status.idCheck.anotherIdRequested ? `${t('idPartly.body')} ${t('idPartly.anotherId')}` : t('idPartly.body')}</Txt>
+          </Col>
+        </Note>
+      ) : null}
+      {qrProblem ? (
+        <Note tone="warn">
+          <Txt v="note" color={NOTE_FG.warn} testID="id-qr-problem">{t(qrProblem)}</Txt>
+        </Note>
+      ) : null}
+      {!qrProblem && otherFailed ? (
+        <Note tone="warn">
+          <Txt v="note" color={NOTE_FG.warn} testID="id-other-failed">{t(otherFailed)}</Txt>
+        </Note>
+      ) : null}
+    </>
+  );
+
+  if (mode === 'other') {
+    const wrong = number.length > 0 && !numberOk && cleanNumber.length >= (chosen.id === 'driving_licence' ? 8 : 10);
+    return (
+      <StepPage
+        title="Use another ID"
+        {...place}
+        page="other"
+        testID="reg-id"
+        footer={
+          <>
+            {failure}
+            <Btn label={t('id.next')} disabled={!numberOk || busy} onPress={() => setMode('card')} testID="id-next" />
+            <Btn label="Scan my Aadhaar" variant="line" disabled={busy} onPress={() => setMode('scan')} testID="id-scan" />
+          </>
+        }
+      >
+        {top}
+        <View style={styles.gap} testID="id-other-form">
+          <Txt v="lbl">Which ID do you have?</Txt>
+          <Seg
+            options={OTHER_IDS.map((o) => t(o.label))}
+            value={t(chosen.label)}
+            onChange={(label) => {
+              const next = OTHER_IDS.find((o) => t(o.label) === label);
+              if (next) {
+                setOther(next.id);
+                setNumber('');
+              }
+            }}
+          />
+          <CameraDrawing d={CARD_ICON} size={70} frame="card" hint={t2('Next you take a photo of the front of your {card}', { card: t(chosen.label) })} />
+          <Input label={t(chosen.numberLabel)} value={number} onChangeText={(text) => setNumber(text.toUpperCase())} maxLength={20} testID="id-number" />
+          {wrong ? <Txt v="tiny" color={C.redText} w={600}>{t('id.numberWrong')}</Txt> : null}
+        </View>
+        <List>
+          <Li left={<Tile small tone="blue">1</Tile>}>
+            <Txt v="small">{rich('Only a photo of the card. <b>No selfie with the card</b>: your selfie is already taken.')}</Txt>
+          </Li>
+          <Li left={<Tile small tone="blue">2</Tile>}>
+            <Txt v="small">Our team compares the card with your selfie, and tells you in Alerts.</Txt>
+          </Li>
+          <Li last left={<Tile small tone="green">3</Tile>}>
+            <Txt v="small">We keep only the kind of ID and its last 4 digits. The photo is deleted after the check, in 30 days at most.</Txt>
+          </Li>
+        </List>
+      </StepPage>
+    );
+  }
+
+  return (
+    <StepPage
+      title={title}
+      {...place}
+      testID="reg-id"
+      footer={
+        <>
+          {failure}
+          <Btn label={busy ? 'Checking…' : 'Scan my Aadhaar'} disabled={busy} onPress={() => setMode('scan')} testID="id-scan" />
+          {pending ? <Btn label="Back to home" variant="line" onPress={onFinished} testID="id-home" /> : null}
+        </>
+      }
+    >
+      {top}
+      {busy ? <Txt v="note">{t('qr.checking')}</Txt> : null}
+      {pending ? (
+        <>
+          <ResultHead tone="info" d={ic.clock} title={t('id.pendingTitle')} body={t('id.pendingBody')} testID="id-pending" />
+          <Note tone="info">{t('id.pendingOrQr')}</Note>
+        </>
+      ) : (
+        <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
+      )}
+      <List>
+        <Li
+          left={
+            <Tile small tone="green">
+              <Icon d={ic.check} size={18} color={tileFg('green')} sw={2.4} />
+            </Tile>
+          }
+        >
+          <Txt v="small">{rich('<b>Why your ID?</b> It proves you are a real person and 18 or older.')}</Txt>
+        </Li>
+        <Li
+          last
+          left={
+            <Tile small tone="blue">
+              <Icon d={ic.lock} size={18} color={tileFg('blue')} sw={2} />
+            </Tile>
+          }
+        >
+          <Txt v="small">We keep only the last 4 digits of your Aadhaar number, never a picture of the card.</Txt>
+        </Li>
+      </List>
+      <Txt v="link" center onPress={() => setMode('other')} style={styles.linkRow} testID="id-other">
+        No Aadhaar, or QR not working? Use PAN, driving licence or voter ID
+      </Txt>
+      <Card variant="soft" gap={8} testID="id-privacy">
+        {(
+          [
+            ['id.readTitle', 'id.read'],
+            ['id.keptTitle', 'id.kept'],
+            ['id.neverTitle', 'id.never'],
+          ] as const
+        ).map(([head, words]) => (
+          <Txt key={head} v="tiny" muted>
+            <Txt v="tiny" w={700}>{t(head)}</Txt>
+            {` ${t(words)}`}
+          </Txt>
+        ))}
+      </Card>
+    </StepPage>
+  );
+}
+
+// ------------------------------------------------------------------ the payment of an interview that waits
+
+function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, onPaid }: StepProps & { onPaid: () => void }) {
+  const { t, language } = useI18n();
+  const api = useStepsApi();
+  const blocked = status.waitingForTrade || status.stopped !== null;
+  const terms = useQuery({ queryKey: ['verify', 'reg-terms', token, requestId], queryFn: () => api.registrationTerms(token, requestId), enabled: !blocked, retry: false });
+  const legal = useQuery({ queryKey: ['verify', 'legal', 'job_seeker_terms', language], queryFn: () => api.legalDocument('job_seeker_terms', language), staleTime: 10 * 60_000, enabled: !blocked });
+  // The pay page's own token from his status, never the UPI reference.
+  const payPageToken = status.payPageToken ?? null;
+  const summary = useQuery({ queryKey: ['verify', 'pay-summary', payPageToken], queryFn: () => api.paymentSummary(payPageToken!), enabled: Boolean(payPageToken) });
+  const { busy, error, run } = useRun(onCodeExpired);
+  const other = useRun(onCodeExpired);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [otherPhone, setOtherPhone] = useState('');
+  const [otherSent, setOtherSent] = useState(false);
+  const [noUpiApp, setNoUpiApp] = useState(false);
+  const termsCodeExpired = terms.isError && isCodeExpired(terms.error);
+  useEffect(() => {
+    if (termsCodeExpired) onCodeExpired();
+  }, [termsCodeExpired, onCodeExpired]);
+
+  const fee = amountText(status.payment.amountPaise);
+  const page = (children: ReactNode) => (
+    <StepPage title="Confirm your interview" {...place} testID="reg-pay">
+      {children}
+    </StepPage>
+  );
+  if (status.waitingForTrade) return page(<Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="reg-pay-waiting-trade">{t('pay.waitingForTrade')}</Txt></Note>);
+  if (terms.isError && !termsCodeExpired) return page(<ErrorBody error={terms.error} onRetry={() => void terms.refetch()} />);
+  if (!terms.data) return page(<LoadingBody />);
+  if (summary.data?.underReview) return page(<Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="reg-pay-review">{t('pay.underReview')}</Txt></Note>);
+
+  const tr = terms.data;
+  const accepted = Boolean(status.termsAcceptedAt) && Boolean(payPageToken);
+  const pay = summary.data?.pay ?? null;
+  const minutes = summary.data?.paymentOnlyLinkMinutes ?? 15;
+  const payWithUpi = async () => {
+    if (!pay) return;
+    setNoUpiApp(false);
+    try {
+      await Linking.openURL(pay.upiUri);
+      onPaid();
+    } catch {
+      setNoUpiApp(true);
+    }
+  };
+  const accept = () => {
+    // Once agreed it is recorded; the box stays ticked.
+    if (busy || accepted) return;
+    void run(async () => {
+      await api.acceptRegistrationTerms(token, requestId);
+      await refresh();
+    });
+  };
+
+  return page(
+    <>
+      <PayingTo title="Interview fee" sub="Paid once · GST included" amount={fee} pill="Not paid yet" tone="amber" />
+      <Note tone="ok">
+        <Col gap={4}>
+          <Txt v="note" color={NOTE_FG.ok}>{t('pay.guaranteeLine', { days: tr.guaranteeDays, amount: rupees(tr.amountPaise) })}</Txt>
+          <Txt v="tiny" color={NOTE_FG.ok}>{t('pay.rules')}</Txt>
+        </Col>
+      </Note>
+      {/* The full terms were already shown and agreed to on the permission step: only the version he agrees to again here. */}
+      {legal.data?.version ? <Txt v="tiny" muted testID="reg-pay-legal">{t('verify.version', { version: legal.data.version })}</Txt> : null}
+      <Tick on={accepted} onPress={accept}>
+        <Txt v="tiny" w={500} testID="reg-pay-agree">{t('pay.agree')}</Txt>
+      </Tick>
+      <StepError text={error} testID="reg-pay-error" />
+      {accepted && pay ? (
+        <>
+          <Card variant="focus" gap={12} testID="reg-pay-qr">
+            <Txt v="h2" center>{t2('Scan to pay {amount}', { amount: amountText(pay.amountPaise) })}</Txt>
+            <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount: amountText(pay.amountPaise) })}>
+              <SvgXml xml={pay.qrSvg} width={220} height={220} />
+            </View>
+            <Txt v="tiny" muted center>{t('pay.payee', { payee: pay.payeeName, reference: pay.upiReference })}</Txt>
+            <Btn label="Pay with a UPI app" size="lg" onPress={() => void payWithUpi()} testID="reg-pay-upi" />
+          </Card>
+          {noUpiApp ? (
+            <Note tone="warn">
+              <Txt v="note" color={NOTE_FG.warn} testID="reg-pay-no-upi">{t('pay.noUpiApp')}</Txt>
+            </Note>
+          ) : null}
+          <Btn label={t('pay.paidButton')} variant="line" onPress={onPaid} testID="reg-pay-paid" />
+          <Btn label={t('pay.someoneElse')} variant="ghost" onPress={() => setOtherOpen((open) => !open)} testID="reg-pay-other" />
+          {otherOpen ? (
+            <Card gap={10} testID="reg-pay-other-form">
+              {otherSent ? (
+                <Note tone="ok">
+                  <Txt v="note" color={NOTE_FG.ok} testID="reg-pay-other-sent">{t('pay.otherSent', { minutes })}</Txt>
+                </Note>
+              ) : (
+                <>
+                  <Input label={t('pay.otherPhone')} prefix="+91" value={otherPhone} onChangeText={(text) => setOtherPhone(text.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" maxLength={12} testID="reg-pay-other-phone" />
+                  <Txt v="tiny" muted>{t('pay.otherHint', { minutes })}</Txt>
+                  {other.error ? <Note tone="bad">{other.error}</Note> : null}
+                  <Btn
+                    label={other.busy ? 'Sending…' : t('pay.otherSend')}
+                    disabled={otherPhone.length !== 10 || other.busy}
+                    onPress={() =>
+                      void other.run(async () => {
+                        await api.sendPaymentOnlyLink(token, requestId, `+91${otherPhone}`);
+                        setOtherSent(true);
+                      })
+                    }
+                    testID="reg-pay-other-send"
+                  />
+                </>
+              )}
+            </Card>
+          ) : null}
+          <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
+        </>
+      ) : (
+        <Txt v="note">{busy || summary.isLoading ? 'Loading…' : t('pay.tickFirst')}</Txt>
+      )}
+    </>,
+  );
+}
+
+/** After "I have paid": being checked by hand, or received as the server says. */
+function PaidPage({ status, onBackToPay, onIdCheck, onFinished }: { status: RegistrationOpen; onBackToPay: () => void; onIdCheck: () => void; onFinished: () => void }) {
+  const { t } = useI18n();
+  const api = useStepsApi();
+  const [utr, setUtr] = useState('');
+  const [utrSaved, setUtrSaved] = useState(false);
+  const [utrBusy, setUtrBusy] = useState(false);
+  const [utrError, setUtrError] = useState<string | null>(null);
+  const p = status.payment;
+
+  if (p.state === 'confirmed') {
+    const receipt = p.paymentId && status.receiptToken ? receiptUrl(apiBaseUrl(), p.paymentId, status.receiptToken) : null;
+    return (
+      <StepPage title="Confirm your interview" kicker="Done" progress={100} testID="reg-paid" footer={<Btn label="Back to home" onPress={onFinished} testID="reg-paid-home" />}>
+        <ResultHead tone="ok" d={ic.check} title={t('paid.done', { amount: rupees(p.amountPaise) })} body={t('paid.next')} />
+        {p.confirmedAt || p.guaranteeEndsAt || receipt ? (
+          <Card gap={0}>
+            {p.confirmedAt ? <DL k={t('paid.confirmedBy')} v={formatStampIst(p.confirmedAt)} last={!p.guaranteeEndsAt} /> : null}
+            {p.guaranteeEndsAt ? <DL k={t('paid.daysEnd')} v={formatDayIst(p.guaranteeEndsAt)} last /> : null}
+            {receipt ? <Btn label={t('paid.viewReceipt')} variant="line" onPress={() => void Linking.openURL(receipt)} style={{ marginTop: 10 }} testID="reg-paid-receipt" /> : null}
+          </Card>
+        ) : null}
+      </StepPage>
+    );
+  }
+
+  const payPageToken = status.payPageToken ?? null;
+  const send = (page: string) => {
+    setUtrBusy(true);
+    setUtrError(null);
+    api
+      .utrHint(page, utr)
+      .then(() => setUtrSaved(true))
+      .catch((e: unknown) => setUtrError(stepErrorText(t, e)))
+      .finally(() => setUtrBusy(false));
+  };
+  return (
+    <StepPage title="Confirm your interview" kicker="Being checked" progress={80} testID="reg-confirming" footer={<Btn label="Back to home" variant="line" onPress={onFinished} testID="reg-confirming-home" />}>
+      <ResultHead tone="wait" d={ic.clock} title="Our team is checking your payment" body={t('paid.confirmingBody')} />
+      {!status.steps.idCheck ? (
+        <Card variant="focus" tone="due" gap={8}>
+          <Txt v="h2">{t('paid.idNextTitle')}</Txt>
+          <Txt v="small" muted>{t('paid.idNext')}</Txt>
+          <Btn label={t('paid.idNextButton')} onPress={onIdCheck} testID="reg-paid-id-now" />
+        </Card>
+      ) : null}
+      {payPageToken && !utrSaved ? (
+        <Card gap={10}>
+          <Input label={t('paid.utrLabel')} value={utr} onChangeText={(text) => setUtr(text.replace(/\D/g, '').slice(0, 12))} keyboardType="number-pad" maxLength={14} testID="reg-paid-utr" />
+          {utrError ? <Note tone="bad">{utrError}</Note> : null}
+          <Btn label={utrBusy ? 'Sending…' : t('paid.utrSend')} variant="line" disabled={utr.length !== 12 || utrBusy} onPress={() => send(payPageToken)} testID="reg-paid-utr-send" />
+        </Card>
+      ) : null}
+      {utrSaved ? <Note tone="ok">{t('paid.utrSaved')}</Note> : null}
+      <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
+      {status.currentStep === 'payment' ? <Btn label={t('paid.backToPay')} variant="ghost" onPress={onBackToPay} testID="reg-paid-back" /> : null}
+    </StepPage>
+  );
+}
+
+/** The dark colour of a camera view. */
+const CAMERA = '#0B1E4A';
+
+const styles = StyleSheet.create({
+  gap: { gap: 14 },
+  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pickOn: { borderColor: C.blue, backgroundColor: C.blue100 },
+  search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
+  idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
+  idCard: { borderRadius: 22, overflow: 'hidden' },
+  idBody: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
+  idLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  idBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
+  idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
+  idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, maxWidth: '100%' },
+  idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%' },
+  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
+  idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
+  idLine1: { fontFamily: fonts.body600, fontSize: 15, color: C.white },
+  idLine2: { fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 },
+  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
+  idChipText: { fontFamily: fonts.body600, fontSize: 12.5, color: C.white },
+  idFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
+  idFootText: { fontFamily: fonts.body500, fontSize: 12, color: C.white, flexShrink: 1 },
+  areaMap: { minHeight: 150, paddingVertical: 14, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  areaRing: { minWidth: 170, minHeight: 120, padding: 12, borderRadius: 60, backgroundColor: 'rgba(0,85,192,0.18)', borderWidth: 2, borderStyle: 'dashed', borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
+  areaPill: { backgroundColor: C.blue, borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 170 },
+  areaText: { fontFamily: fonts.body700, fontSize: 13.5, color: C.white, textAlign: 'center' },
+  salBar: { height: 24, justifyContent: 'center' },
+  salTrack: { height: 14, borderRadius: 7, overflow: 'hidden', flexDirection: 'row' },
+  salDot: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, borderWidth: 4, borderColor: C.navy, marginLeft: -12 },
+  result: { gap: 8 },
+  fee: { gap: 6, backgroundColor: C.soft, borderRadius: 14, padding: 14 },
+  camera: { width: '100%', borderRadius: 26, backgroundColor: CAMERA, overflow: 'hidden' },
+  cameraPicture: { width: '100%', borderRadius: 26, backgroundColor: CAMERA },
+  oval: { position: 'absolute', alignSelf: 'center', height: '72%', aspectRatio: 0.76, top: '18%', borderRadius: 999, borderWidth: 3, borderColor: C.white },
+  cardFrame: { position: 'absolute', left: '6%', right: '6%', top: '22%', bottom: '26%', borderRadius: 14, borderWidth: 3, borderColor: C.white },
+  qrLive: { position: 'absolute', left: '14%', right: '14%', top: '8%', bottom: '18%', borderRadius: 18, borderWidth: 3, borderStyle: 'dashed', borderColor: C.cyan },
+  onCamera: { position: 'absolute', left: 10, right: 10, alignItems: 'center' },
+  hint: { backgroundColor: 'rgba(8,22,58,0.72)', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12 },
+  drawing: { borderRadius: 26, backgroundColor: CAMERA, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 20, paddingHorizontal: 16 },
+  qrFrame: { width: 160, height: 160, borderWidth: 3, borderStyle: 'dashed', borderColor: C.cyan, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  cardDrawing: { width: '84%', maxWidth: 280, height: 140, borderWidth: 3, borderColor: C.white, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  qr: { alignItems: 'center', paddingVertical: 8 },
+  linkRow: { paddingVertical: 12 },
+});

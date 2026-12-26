@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ApiError } from '@/api/errors';
 import type { FirstHireStatus, JobSeekerHome, PaymentsView, ProfileSummary } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
+import type { Match } from '@/api/meetings';
 import { account, bizProfile, jsHome, jsProfile, refProfile, runningJsHome } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import type { StepsApi } from '@/verify/stepsApi';
@@ -10,7 +11,7 @@ import { StepsApiProvider } from '@/verify/StepsApiProvider';
 import type { PaymentSummary } from '@/verify/types';
 import P1Pay from '../screens/P1Pay';
 import { V2Provider } from '../store';
-import LiveP1Pay, { daysLine, feeRows, firstHireAmount, firstHireStanding, planPoints } from './LiveP1Pay';
+import LiveP1Pay, { daysLine, feeRows, firstHireAmount, firstHireStanding, interviewWaits, planPoints } from './LiveP1Pay';
 import { cleanUtr } from './payParts';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -39,8 +40,19 @@ const status = (over: Partial<FirstHireStatus> & { planChosen?: boolean } = {}):
 });
 const pending = { code: 'PAY-1', status: 'pending', amountPaise: 58_882, upiUri: UPI, qrSvg: QR };
 
+/** A request that is open, before its QR code has been made. */
+const askedOnly = { code: 'PAY-1', status: 'pending', amountPaise: 58_882 };
+
+/** A match of his, with or without the interview fee still to pay (made up). */
+const match = (state: 'accepted' | 'waiting_seeker', payment: boolean): Match => ({
+  key: 'k-1', vacancyId: 'v-1', job: { trade: 'Cook', roleTitle: null, area: 'BTM Layout', salaryMinPaise: null, salaryMaxPaise: null, salaryPeriod: null }, person: null, place: null,
+  meeting: { id: 'm-1', state, timesOffered: [], timeChosen: '2026-12-29T05:30:00Z', payBy: null, startsAt: null, needs: { payment, idCheck: false, idWithTeam: false } },
+});
+/** No word about a fee, an amount or a way to pay. */
+const noFee = () => expect(screen.queryByText(/\bfee\b|₹|UPI/i)).toBeNull();
+
 /** GET /config with the server's switch for paying in the app. */
-const configPay = (appPayments: boolean | undefined) => async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments });
+const configPay = (appPayments: boolean | undefined, appInterviews?: boolean) => async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments, appInterviews });
 const switchedOn = { config: configPay(true) };
 
 const PAGE = { amountPaise: 58_882, payeeName: 'LABOURA', upiReference: 'PAY-1-ab', upiUri: UPI, qrSvg: QR };
@@ -82,16 +94,29 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
     process.env.EXPO_PUBLIC_V2 = '1';
   });
 
-  it('job seeker: the server\'s amount and state, "not switched on", a real call back, Help, and no way to pay', async () => {
-    const api = jsApi(jsHome({ payment: { status: 'not_paid', amountPaise: 59_900 } }));
+  it('job seeker with nothing asked: calm, no word about a fee, and no way to pay (switches off, or an old server)', async () => {
+    const api = jsApi(jsHome({ payment: { status: 'not_paid', amountPaise: 59_900 } }), { payments: money([]) });
     await draw(jsProfile, api);
-    expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Interview fee.*Not paid yet.*₹599/);
-    expect(screen.getByTestId('p1-pay-off')).toHaveTextContent('Nothing is paid in the app right now, and nothing is charged.');
-    await fireEvent.press(screen.getByTestId('p1-call'));
-    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'payment', when: 'now', from: null, to: null, note: null }));
+    expect(await screen.findByTestId('p1-none')).toHaveTextContent(/Nothing to pay now.*is free\. You pay only when an interview is waiting for you\./);
+    noFee();
+    for (const id of ['p1-fee', 'p1-how', 'p1-pay-off', 'p1-call', 'p1-go']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(api.matches).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('p1-help'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
-    for (const sample of [/3 jobs/, /3 more/, /PhonePe/, /LABOURA PRIVATE LIMITED/, /₹499/]) expect(screen.queryByText(sample)).toBeNull();
+    await fireEvent.press(screen.getByTestId('p1-list'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/Q1Payment?for=job_seeker');
+    for (const sample of [/3 jobs/, /3 more/, /PhonePe/, /LABOURA PRIVATE LIMITED/]) expect(screen.queryByText(sample)).toBeNull();
+    expectNoWayToPay(api, openURL);
+  });
+
+  it('job seeker: a request that is really open shows with the server\'s amount and state, and no way to pay while it is off', async () => {
+    const api = jsApi(jsHome({ payment: { status: 'not_paid', amountPaise: 59_900 } }), { payments: money([dueRow({ kind: 'job_seeker_fee', amountPaise: 59_900, payPageToken: null })]) });
+    await draw(jsProfile, api);
+    expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Interview fee.*Not paid yet.*Paid once · GST included.*₹599/);
+    expect(screen.getByText('Confirm your interview')).toBeTruthy();
+    expect(screen.getByTestId('p1-promise')).toHaveTextContent(/no business selects you in 30 days, your ₹599 comes back/);
+    expect(screen.getByTestId('p1-pay-off')).toHaveTextContent('Nothing is paid in the app right now, and nothing is charged.');
+    for (const sample of [/3 jobs/, /unlock/i, /₹499/]) expect(screen.queryByText(sample)).toBeNull();
     expectNoWayToPay(api, openURL);
   });
 
@@ -107,6 +132,7 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
     expect(await screen.findByTestId('p1-days')).toHaveTextContent(/Your 30 days end on .*2 Dec 2026/);
     expect(screen.getByTestId('p1-fee')).toHaveTextContent(/Paid/);
     expect(screen.queryByTestId('p1-pay-off')).toBeNull();
+    expect(screen.getByTestId('p1-done')).toHaveTextContent(/Paid ₹499/);
   });
 
   it('business: plan, amount and refund window from the server; an open request shows no UPI link or QR code', async () => {
@@ -116,17 +142,31 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
     expect(api.firstHire).toHaveBeenCalledWith('p-biz');
     expect(screen.getByTestId('p1-plan-now')).toHaveTextContent(/within 15 days \(not if you turned down 2 suitable people\)/);
     expect(screen.getByTestId('p1-pay-off')).toBeTruthy();
-    expect(screen.getByTestId('p1-call')).toBeTruthy();
+    expect(screen.getByTestId('p1-help')).toBeTruthy();
     for (const sample of [/3,000/, /3,540/, /3 people/, /Sri Sai/]) expect(screen.queryByText(sample)).toBeNull();
     expectNoWayToPay(api, openURL);
   });
 
-  it('business: before the agreement is signed, the agreement comes first', async () => {
+  it.each([
+    ['its agreement names a fee, but nothing was asked', status()],
+    ['no agreement asks for one', status({ required: false })],
+    ['it pays at selection', status({ plan: 'full_at_selection' })],
+  ])('business, %s: nothing to pay, and no word about a fee', async (_why, answer) => {
+    const api = fakeApi({ firstHire: async () => answer, payments: money([]) });
+    await draw(bizProfile, api);
+    expect(await screen.findByTestId('p1-none')).toHaveTextContent(/Nothing to pay now.*You pay only after you and a person both say yes\./);
+    noFee();
+    expect(screen.queryByTestId('p1-fee')).toBeNull();
+    expectNoWayToPay(api, openURL);
+  });
+
+  it('business: before the agreement is signed, the way to it, and nothing to pay', async () => {
     const api = fakeApi({ firstHire: async () => status({ agreementSigned: false, required: false }) });
     await draw(bizProfile, api);
     await fireEvent.press(await screen.findByTestId('p1-sign'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify?for=business');
     expect(screen.queryByTestId('p1-pay-off')).toBeNull();
+    noFee();
   });
 
   it('business: paid shows the day and until when the refund rule runs', async () => {
@@ -144,7 +184,7 @@ describe('connected "Pay the fee" with paying switched off (as every build is to
   });
 
   it('a fee that cannot be loaded says so, and can be tried again', async () => {
-    const firstHire = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue(status());
+    const firstHire = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue(status({ payment: askedOnly }));
     await draw(bizProfile, fakeApi({ firstHire }));
     await fireEvent.press(await screen.findByTestId('live-retry'));
     expect(screen.queryByText('boom')).toBeNull();
@@ -157,19 +197,52 @@ describe('connected "Pay the fee" with paying switched on by the server', () => 
     process.env.EXPO_PUBLIC_V2 = '1';
   });
 
-  it('job seeker: goes to the server\'s own payment step', async () => {
-    await draw(jsProfile, jsApi(jsHome(), switchedOn));
+  it('job seeker with no interview waiting: never invited to pay, also with paying switched on', async () => {
+    const api = jsApi(jsHome(), { config: configPay(true, true), payments: money([]), matches: async () => [match('waiting_seeker', true)] });
+    await draw(jsProfile, api);
+    expect(await screen.findByTestId('p1-none')).toBeTruthy();
+    // When and how much, in words only: the server's own amount, after a match.
+    expect(screen.getByTestId('p1-how')).toHaveTextContent(/Look at jobs and tap Interested.*A business says yes too.*Confirm your interview.*Only now you pay the interview fee of ₹499, once, for up to 3 interviews/);
+    expect(screen.queryByTestId('p1-go')).toBeNull();
+    expect(screen.queryByTestId('p1-fee')).toBeNull();
+    await fireEvent.press(screen.getByTestId('p1-look'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J3Jobs');
+    expectNoWayToPay(api, openURL);
+  });
+
+  it('job seeker with an interview that waits for the fee: goes to the server\'s own payment step', async () => {
+    await draw(jsProfile, jsApi(jsHome(), { config: configPay(true, true), payments: money([]), matches: async () => [match('accepted', true)] }));
     await fireEvent.press(await screen.findByTestId('p1-go'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify?pay=1');
+    expect(screen.getByTestId('p1-go')).toHaveTextContent('Confirm your interview');
     expect(screen.queryByTestId('p1-pay-off')).toBeNull();
     expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('job seeker: when it cannot be read whether an interview waits, the page never says that nothing is due', async () => {
+    const matches = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockResolvedValue([match('accepted', true)]);
+    await draw(jsProfile, jsApi(jsHome(), { config: configPay(true, true), payments: money([]), matches }));
+    const again = await screen.findByTestId('live-retry');
+    expect(screen.queryByTestId('p1-none')).toBeNull();
+    await fireEvent.press(again);
+    expect(await screen.findByTestId('p1-go')).toBeTruthy();
+  });
+
+  it('job seeker: when his payments cannot be read, the page never says that nothing is due', async () => {
+    const payments = jest.fn().mockRejectedValueOnce(new ApiError({ status: 500, messages: ['boom'] })).mockImplementation(money([]));
+    await draw(jsProfile, jsApi(jsHome(), { payments }));
+    const again = await screen.findByTestId('live-retry');
+    expect(screen.queryByTestId('p1-none')).toBeNull();
+    await fireEvent.press(again);
+    expect(await screen.findByTestId('p1-none')).toBeTruthy();
   });
 
   it('business owner: chooses the plan, asks to pay once, and it waits for the bank after the UPI app', async () => {
     const api = fakeApi({
       ...switchedOn,
-      firstHire: async () => status({ planChosen: false }),
-      chooseFirstHirePlan: async () => status({ plan: 'guarantee', planChosen: true }),
+      firstHire: async () => status({ planChosen: false, payment: askedOnly }),
+      payments: money([]),
+      chooseFirstHirePlan: async () => status({ plan: 'guarantee', planChosen: true, payment: askedOnly }),
       payFirstHire: async () => status({ plan: 'guarantee', planChosen: true, payment: pending }),
     });
     await draw(bizProfile, api);
@@ -194,7 +267,8 @@ describe('connected "Pay the fee" with paying switched on by the server', () => 
   it('a refusal is said in plain words, never the server\'s own', async () => {
     const api = fakeApi({
       ...switchedOn,
-      firstHire: async () => status(),
+      firstHire: async () => status({ payment: askedOnly }),
+      payments: money([]),
       payFirstHire: async () => {
         throw new ApiError({ status: 409, messages: ['The ₹499 first-hire payment is already paid'], body: { code: 'NOT_ALLOWED' } });
       },
@@ -215,7 +289,7 @@ describe('connected "Pay the fee" with paying switched on by the server', () => 
   it('nothing is asked on the plan that is paid at selection', async () => {
     const api = fakeApi({ ...switchedOn, firstHire: async () => status({ plan: 'full_at_selection' }) });
     await draw(bizProfile, api);
-    expect(await screen.findByTestId('p1-fee')).toHaveTextContent(/Nothing due now/);
+    expect(await screen.findByTestId('p1-none')).toBeTruthy();
     expectNoWayToPay(api, openURL);
   });
 });
@@ -306,7 +380,8 @@ describe('one payment request in every state (the server\'s pay page)', () => {
     const config = jest.fn().mockImplementationOnce(configPay(true)).mockImplementation(configPay(false));
     const api = fakeApi({
       config,
-      firstHire: async () => status(),
+      firstHire: async () => status({ payment: askedOnly }),
+      payments: money([]),
       payFirstHire: async () => {
         throw new ApiError({ status: 409, messages: ['Paying in the Laboura app is not open yet. Nothing was charged.'], body: { code: 'PAYMENTS_OFF' } });
       },
@@ -321,6 +396,15 @@ describe('one payment request in every state (the server\'s pay page)', () => {
   it('the UPI reference number is 12 digits, however it is typed', () => {
     expect(cleanUtr('4312 1200 8877')).toBe('431212008877');
     expect(cleanUtr('UTR: 4312-1200-887799')).toBe('431212008877');
+  });
+});
+
+describe('when an interview waits for the fee', () => {
+  it('only after he took a time, and only while the server still needs the payment', () => {
+    expect(interviewWaits([])).toBe(false);
+    expect(interviewWaits([match('waiting_seeker', true)])).toBe(false);
+    expect(interviewWaits([match('accepted', false)])).toBe(false);
+    expect(interviewWaits([match('waiting_seeker', true), match('accepted', true)])).toBe(true);
   });
 });
 
@@ -344,8 +428,8 @@ describe('the switch in P1Pay', () => {
 
   it('the connected build draws the real fee', async () => {
     process.env.EXPO_PUBLIC_V2 = '1';
-    await renderWithApp(<V2Provider><P1Pay /></V2Provider>, { api: jsApi(jsHome()), account: account({ profiles: [jsProfile] }) });
-    expect(await screen.findByTestId('p1-pay-off')).toBeTruthy();
+    await renderWithApp(<V2Provider><P1Pay /></V2Provider>, { api: jsApi(jsHome(), { payments: money([]) }), account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByTestId('p1-none')).toBeTruthy();
     expect(screen.queryByTestId('p1-pay-btn')).toBeNull();
   });
 });

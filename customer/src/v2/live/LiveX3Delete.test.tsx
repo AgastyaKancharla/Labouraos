@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ApiError, networkError } from '@/api/errors';
 import { PIN_PROOF, type DeletionInfo } from '@/api/types';
 import { router } from '@/test/expo-router-mock';
-import { account, bizProfile, jsProfile } from '@/test/fixtures';
+import { account, bizProfile, jsProfile, refHome, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import X3Delete from '../screens/X3Delete';
 import { V2Provider } from '../store';
@@ -223,6 +223,20 @@ describe('the connected "Delete my account" (LiveX3Delete)', () => {
     expect(screen.queryByTestId('x3-continue')).toBeNull();
     await fireEvent.press(screen.getByTestId('live-retry'));
     expect(await screen.findByTestId('x3-continue')).toBeTruthy();
+  });
+
+  it('a partner with rewards on their way is told the server\'s own amount first', async () => {
+    const shown = await draw(fakeApi({ config: pinConfig, deletionInfo: async () => info(), home: async () => refHome() }), pinAccount([refProfile]));
+    expect(await screen.findByTestId('x3-rewards')).toHaveTextContent(/₹200 is waiting for you\. Talk to Laboura about it first\./);
+    expect(screen.getByText('Referral partner')).toBeTruthy();
+    await shown.unmount();
+
+    // With nothing waiting, or a home that cannot be read, no amount is named and the way on stays.
+    const failed = fakeApi({ config: pinConfig, deletionInfo: async () => info(), home: jest.fn().mockRejectedValue(networkError()) });
+    await draw(failed, pinAccount([refProfile]));
+    expect(await screen.findByTestId('x3-continue')).toBeTruthy();
+    await waitFor(() => expect(failed.home).toHaveBeenCalledWith('p-ref'));
+    expect(screen.queryByTestId('x3-rewards')).toBeNull();
   });
 
   it('"Need help?" opens the remade Help', async () => {

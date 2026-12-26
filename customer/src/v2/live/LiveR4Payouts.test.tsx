@@ -46,7 +46,10 @@ describe('connected payouts (LiveR4Payouts)', () => {
     expect(api.earnings).toHaveBeenCalledWith('p-ref');
     expect(api.referrals).toHaveBeenCalledWith('p-ref');
     expect(screen.getByTestId('r4-coming')).toHaveTextContent(/COMING TO YOU.*₹150$/);
-    expect(screen.getByTestId('r4-split')).toHaveTextContent(/Waiting for Laboura to approve.*₹150.*Approved, not paid yet.*₹0/);
+    expect(screen.getByTestId('r4-split')).toHaveTextContent('₹150 waiting for Laboura to approve · ₹0 approved, not paid yet');
+    // The stages of the newest reward on its way: confirmed, waiting for approval, then the server's masked UPI ID.
+    expect(screen.getByTestId('r4-stages')).toHaveTextContent(/Ravi's ₹150.*Ravi joined a job.*Fri 4 Dec 2026.*Laboura confirmed the joining.*Waiting for Laboura to approve.*Then paid to UPI te••@okaxis/);
+    expect(screen.getByTestId('r4-tax')).toHaveTextContent(/Laboura deducts TDS and asks for your PAN/);
 
     // One line per reward: who, the joining day, where it stands and the amount, all from the server.
     expect(screen.getByTestId('r4-line-0')).toHaveTextContent(/Suma joined a job.*Joined Fri 20 Nov 2026 · Paid Wed 2 Dec · ref …4821.*₹150/);
@@ -54,7 +57,7 @@ describe('connected payouts (LiveR4Payouts)', () => {
 
     // Each referred person, first name only, in plain words.
     expect(await screen.findByTestId('r4-person-r-1')).toHaveTextContent(/Suma.*Reward ₹150 · Paid Wed 2 Dec · ref …4821 · Since Sun 1 Nov.*Joined a job/);
-    expect(screen.getByTestId('r4-person-r-2')).toHaveTextContent(/Mohan.*Waiting for their registration payment · Since Tue 10 Nov.*Registered/);
+    expect(screen.getByTestId('r4-person-r-2')).toHaveTextContent(/Mohan.*Looking for a job · Since Tue 10 Nov.*Registered/);
     expect(screen.getByTestId('r4-person-r-3')).toHaveTextContent(/Kiran.*Laboura's team will call them · Since Sat 5 Dec.*Number sent/);
     expect(screen.getByTestId('r4-person-r-4')).toHaveTextContent(/Ajay.*Since Thu 1 Oct.*Did not join/);
 
@@ -80,7 +83,8 @@ describe('connected payouts (LiveR4Payouts)', () => {
     await show(fakeApi({ earnings: async () => earnings, referrals: async () => [], home: async () => refHome() }));
     expect(await screen.findByTestId('r4-paid')).toHaveTextContent(/₹12,345$/);
     expect(screen.getByTestId('r4-coming')).toHaveTextContent(/₹525$/);
-    expect(screen.getByTestId('r4-split')).toHaveTextContent(/Waiting for Laboura to approve.*₹350.*Approved, not paid yet.*₹175/);
+    expect(screen.getByTestId('r4-split')).toHaveTextContent('₹350 waiting for Laboura to approve · ₹175 approved, not paid yet');
+    expect(screen.getByTestId('r4-stages')).toHaveTextContent(/₹175 for you.*A person you referred joined a job.*Approved by Laboura.*Then paid to UPI te••@okaxis/);
     expect(screen.getByTestId('r4-line-0')).toHaveTextContent(/A person you referred joined a job.*Approved, payment on its way.*₹175/);
   });
 
@@ -105,6 +109,9 @@ describe('connected payouts (LiveR4Payouts)', () => {
     await show(fakeApi({ earnings: async () => earningsAnswer({ payoutDetails: null }), referrals: async () => [], home: async () => refHome() }));
     expect(await screen.findByTestId('r4-payout-none')).toHaveTextContent(/No payout details yet/);
     expect(screen.queryByTestId('r4-payout')).toBeNull();
+    expect(screen.queryByTestId('payout-open')).toBeNull();
+    // With no place to pay to, the last stage says what is needed.
+    expect(screen.getByTestId('r4-stages')).toHaveTextContent(/Then paid to you.*Laboura needs a UPI ID or bank account/);
     expect(elementTypes()).not.toContain('TextInput');
   });
 
@@ -117,6 +124,7 @@ describe('connected payouts (LiveR4Payouts)', () => {
     await renderWithApp(<StepsApiProvider api={steps}><V2Provider><LiveR4Payouts /></V2Provider></StepsApiProvider>, { api, account: refAccount() });
     await fireEvent.press(await screen.findByTestId('payout-open'));
     expect(screen.queryByTestId('r4-payout-help')).toBeNull();
+    expect(screen.getByTestId('r4-change-note')).toHaveTextContent(/used 48 hours after you change them/);
     await fireEvent.press(screen.getByTestId('payout-send'));
     expect(screen.getByTestId('payout-error')).toHaveTextContent('Type your UPI ID, like name@okaxis.');
     // Typing in the box again takes the old message away.
@@ -140,6 +148,8 @@ describe('connected payouts (LiveR4Payouts)', () => {
     expect(screen.getByTestId('r4-paid')).toHaveTextContent(/₹0$/);
     expect(screen.getByTestId('r4-coming')).toHaveTextContent(/₹0$/);
     expect(screen.queryByText(/₹150|₹450/)).toBeNull();
+    expect(screen.queryByTestId('r4-stages')).toBeNull();
+    expect(screen.queryByTestId('r4-split')).toBeNull();
   });
 
   it('leaves the reward rule out when the server\'s home cannot be read; the money still shows', async () => {

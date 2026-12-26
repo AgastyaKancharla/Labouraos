@@ -1,6 +1,11 @@
 import { ALERT_LINES } from './alerts';
 import { BUSINESS_LINES } from './business';
 import { COMMON_LINES } from './common';
+import { DESIGN_BUSINESS_LINES } from './designBusiness';
+import { DESIGN_FORMS_LINES } from './designForms';
+import { DESIGN_PARTNER_LINES } from './designPartner';
+import { DESIGN_SEEKER_LINES } from './designSeeker';
+import { DESIGN_VISITS_LINES } from './designVisits';
 import { INTERVIEW_LINES } from './interviews';
 import { JOB_SEEKER_LINES } from './jobSeeker';
 import { LEGAL_LINES } from './legal';
@@ -24,6 +29,11 @@ export const LINES: readonly Line[] = [
   ...WORK_LINES,
   ...ALERT_LINES,
   ...LEGAL_LINES,
+  ...DESIGN_SEEKER_LINES,
+  ...DESIGN_VISITS_LINES,
+  ...DESIGN_BUSINESS_LINES,
+  ...DESIGN_PARTNER_LINES,
+  ...DESIGN_FORMS_LINES,
 ];
 
 export { REVIEW_LINES };

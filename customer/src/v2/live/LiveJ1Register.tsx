@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -13,7 +13,6 @@ import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
-import { fonts } from '@/theme';
 import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -22,8 +21,9 @@ import { t2, t2Join } from '../i18n';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, Txt, ic } from '../ui';
 import { AskForCall, RegisteredBefore } from './accountParts';
+import { ALL_PICTURE, AreaRing, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
 import {
   MONTHS,
   STARTS,
@@ -36,11 +36,9 @@ import {
   firstProblem,
   isStartChoice,
   jobSeekerProfile,
-  paiseOf,
   pickedTrades,
   plainError,
   registerProblem,
-  rupeesTyped,
   startChoiceOf,
   startDate,
   stepProblem,
@@ -59,7 +57,9 @@ import { useMeetingsOn } from './payParts';
  * exactly what the old app sends. Nothing is sent before the last button, except the date of birth for
  * the age check (the server stores nothing for it).
  *
- * Left out on purpose, because the server's sign-up does not take them: the other places to work. The last step is the real permission: the server's own terms and its own list of ticks. It is
+ * Left out on purpose: the other places to work (the server's sign-up does not take them) and how many jobs there are for
+ * an answer (the server tells nobody before the sign-up). The closing page is the person's own Laboura ID, and its first
+ * button goes straight into the app. The last step is the real permission: the server's own terms and its own list of ticks. It is
  * saved right after the record is made, on the person's own link, so nobody ticks the same things twice. When the
  * terms cannot be loaded, or the server wants a code for that link, the ticks are only the go-ahead to send the
  * form, and the permission stays to do on the home screen; the screen then says so.
@@ -106,24 +106,6 @@ const ALSO_CALLED: ReadonlyMap<string, string> = new Map(ALL_WORK.flatMap(([, en
 const labelOf = <V extends string>(pairs: readonly (readonly [string, V])[], value: string): string => pairs.find(([, v]) => v === value)?.[0] ?? '';
 const valueOf = <V extends string>(pairs: readonly (readonly [string, V])[], label: string): V | undefined => pairs.find(([l]) => l === label)?.[1];
 
-interface SearchFieldProps {
-  label: string;
-  placeholder: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  testID?: string;
-}
-
-/** The design's search field: `.inp` with the search icon inside. */
-function SearchField({ label, placeholder, value, onChangeText, testID }: SearchFieldProps) {
-  return (
-    <View style={styles.search}>
-      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
-      <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
-    </View>
-  );
-}
-
 export default function LiveJ1Register() {
   // The old form's own draft: the same shape and the same place on the phone.
   const [draft, setDraft, ready] = useDraft<JobSeekerDraft>('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
@@ -166,13 +148,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const [busy, setBusy] = useState(false);
   const [english, setEnglish] = useState(false);
   const [q, setQ] = useState('');
+  const [allWork, setAllWork] = useState(false);
   const [qa, setQa] = useState('');
   const [locating, setLocating] = useState(false);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
   const [note, setNote] = useState<StepNote | null>(null);
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<{ name: string; code: string | null; permission: boolean } | null>(null);
+  const [done, setDone] = useState<{ card: SeekerCard; permission: boolean } | null>(null);
 
   // Someone who already has a job seeker profile has nothing to fill in here: home. (Not after this
   // form was sent: then the "You are in" step is shown first.)
@@ -245,7 +228,11 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
     setNote(null);
     setRows(result.rows);
     setQ('');
+    setAllWork(false);
   };
+  // The design's pictures for the works of the server's own list; with none of them on it, the list itself.
+  const workTiles = pictured(WORK_PICTURES, tradeNames);
+  const showWorkList = allWork || qLow.length > 0 || workTiles.length === 0;
 
   // ---------------------------------------------------------------- step 3: where he stays
 
@@ -282,6 +269,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const byDay = draft.salaryPeriod === 'daily';
   const firstTrade = trades.find((tr) => tr.name === rows[0]?.trade);
   const hint = salaryHint(firstTrade, draft);
+  const usual = hint && hint.maxPaise > 0 && firstTrade ? { minPaise: hint.minPaise, maxPaise: hint.maxPaise, work: firstTrade.name } : null;
 
   // ---------------------------------------------------------------- step 9: send
 
@@ -353,6 +341,19 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       }
       return;
     }
+    // What the person typed, for the ID card of the last page.
+    const card: SeekerCard = {
+      name: form.fullName,
+      code: result.profile.code,
+      work: rows.map((row) => ({ name: tradeLabel(row), years: row.years })),
+      area: form.area,
+      travelKm: form.travelKm,
+      salaryMinPaise: form.salaryMinPaise,
+      daily: form.salaryPeriod === 'daily',
+      shift: form.shift,
+      jobType: form.jobType,
+      languages: form.languagesSpoken,
+    };
     // Saved on the server. From here nothing can make it look unsent.
     await refreshAccount();
     setActiveProfileId(result.profile.id);
@@ -364,7 +365,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       return;
     }
     const permission = await savePermission(result.profile.id);
-    setDone({ name: form.fullName, code: result.profile.code, permission });
+    setDone({ card, permission });
     setStep(STEP.done);
     setSending(false);
   };
@@ -489,37 +490,70 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                   <Icon d={ic.x} size={14} color={C.blue} sw={2.6} />
                 </Chip>
               ))}
+              <Txt v="tiny" muted>{t2('You can pick up to {n}.', { n: MAX_TRADES })}</Txt>
             </Row>
-          ) : null}
-          <Txt v="tiny" muted>{t2('You can pick up to {n}.', { n: MAX_TRADES })}</Txt>
+          ) : (
+            <Txt v="note" size={16}>{t2('You can pick up to {n}.', { n: MAX_TRADES })}</Txt>
+          )}
           <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} testID="j1-work-search" />
-          <View style={styles.listBox}>
-            <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-              {shownTrades.map((tr) => {
-                const on = rows.some((row) => row.trade === tr.name);
-                return (
-                  <Pressable key={tr.id} onPress={() => applyTrades(toggleTrade(rows, tr.name))} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]} testID={`j1-trade-${tr.name}`}>
-                    <Txt v="small" w={600} size={15.5} style={{ flex: 1 }}>{tr.name}</Txt>
-                    {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
-                  </Pressable>
-                );
-              })}
-              {canAddOwn ? (
-                <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
-                  <Icon d={ic.plus} size={20} color={C.orangeText} />
-                  <Col grow>
-                    <Txt v="small" w={600} color={C.orangeText}>{t2('Add "{words}" as my work', { words: q.trim() })}</Txt>
-                    <Txt v="cap" color={C.orangeText} size={12}>Not in the list? Add it in your own words.</Txt>
-                  </Col>
-                </Pressable>
+          {showWorkList ? (
+            <>
+              <View style={styles.listBox}>
+                <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                  {shownTrades.map((tr) => {
+                    const on = rows.some((row) => row.trade === tr.name);
+                    const also = ALSO_CALLED.get(tr.name.toLowerCase()) ?? '';
+                    const byOther = qLow !== '' && !tr.name.toLowerCase().includes(qLow) && !t2(tr.name).includes(qLow) && also !== '';
+                    return (
+                      <Pressable key={tr.id} onPress={() => applyTrades(toggleTrade(rows, tr.name))} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]} testID={`j1-trade-${tr.name}`}>
+                        <Col grow>
+                          <Txt v="small" w={600} size={15.5}>{tr.name}</Txt>
+                          {byOther ? <Txt v="cap" muted>{t2('also called: {words}', { words: also })}</Txt> : null}
+                        </Col>
+                        {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                  {canAddOwn ? (
+                    <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
+                      <Icon d={ic.plus} size={20} color={C.orangeText} />
+                      <Col grow>
+                        <Txt v="small" w={600} color={C.orangeText}>{t2('Add "{words}" as my work', { words: q.trim() })}</Txt>
+                        <Txt v="cap" color={C.orangeText} size={12}>Not in the list? Add it in your own words.</Txt>
+                      </Col>
+                    </Pressable>
+                  ) : null}
+                  {shownTrades.length === 0 && !canAddOwn ? (
+                    <View style={styles.listRow}>
+                      <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
+                    </View>
+                  ) : null}
+                </ScrollView>
+              </View>
+              {workTiles.length > 0 ? (
+                <Btn
+                  label="Show the pictures"
+                  variant="line"
+                  size="sm"
+                  onPress={() => {
+                    setAllWork(false);
+                    setQ('');
+                  }}
+                  testID="j1-pictures"
+                />
               ) : null}
-              {shownTrades.length === 0 && !canAddOwn ? (
-                <View style={styles.listRow}>
-                  <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
-                </View>
-              ) : null}
-            </ScrollView>
-          </View>
+            </>
+          ) : (
+            <>
+              <Txt v="lbl">Or tap a picture</Txt>
+              <Grid cols={3}>
+                {workTiles.map((tile) => (
+                  <PictureTile key={tile.name} label={tile.name} d={tile.d} on={rows.some((row) => row.trade === tile.name)} onPress={() => applyTrades(toggleTrade(rows, tile.name))} testID={`j1-trade-${tile.name}`} />
+                ))}
+                <PictureTile label="All work" d={ALL_PICTURE} onPress={() => setAllWork(true)} testID="j1-all-work" />
+              </Grid>
+            </>
+          )}
         </>
       ) : null}
 
@@ -556,6 +590,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} disabled={locating} onPress={() => void locate()} testID="j1-locate" />
           {draft.area ? (
             <Card gap={8}>
+              <AreaRing area={draft.area} />
               <Txt v="tiny" muted>Your area</Txt>
               <Txt v="h2" testID="j1-area">{draft.area}</Txt>
               <Input label="PIN code" value={draft.pincode} onChangeText={(text) => set('pincode', text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID="j1-pincode" />
@@ -599,6 +634,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             </Txt>
           </Row>
           <Txt v="lbl">How far from home can you go for work?</Txt>
+          <AreaRing area={draft.travelKm === null ? draft.area : `${draft.area} · ${t2('{n} km', { n: draft.travelKm })}`} />
           <Seg options={DISTANCES} value={draft.travelKm === null ? '' : `${draft.travelKm} km`} onChange={(label) => set('travelKm', Number.parseInt(label, 10))} />
         </>
       ) : null}
@@ -615,15 +651,20 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               if (period && period !== draft.salaryPeriod) setDraft((d) => ({ ...d, salaryPeriod: period, salaryMinPaise: null, salaryMaxPaise: null }));
             }}
           />
-          {hint && hint.maxPaise > 0 && firstTrade ? (
-            <Note tone="info">{t2('Usual pay for {work} in Bengaluru: {from} to {to} a month.', { work: t2(firstTrade.name), from: rupees(hint.minPaise), to: rupees(hint.maxPaise) })}</Note>
-          ) : null}
           <Txt v="note" size={16}>
             {rich(byDay ? 'What is the <b>lowest</b> salary you will take each day?' : 'What is the <b>lowest</b> salary you will take each month?')}
           </Txt>
-          <Input label={byDay ? 'Lowest salary, per day' : 'Lowest salary, per month'} prefix="₹" value={rupeesTyped(draft.salaryMinPaise)} onChangeText={(text) => set('salaryMinPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-min" />
+          <SalaryCard label={byDay ? 'Lowest salary, per day' : 'Lowest salary, per month'} paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} testID="j1-salary-min" />
+          {usual ? (
+            <Note tone={hint?.aboveRange ? 'warn' : 'info'}>
+              <Txt v="note" color={NOTE_FG[hint?.aboveRange ? 'warn' : 'info']} testID="j1-usual">
+                {t2('Usual pay for {work} in Bengaluru: {from} to {to} a month.', { work: t2(usual.work), from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}
+                {hint?.aboveRange ? ` ${t2('You ask for more than that, so fewer jobs will suit you.')}` : null}
+              </Txt>
+            </Note>
+          ) : null}
           <Txt v="note" size={16}>{rich('And what salary do you <b>hope</b> for?')}</Txt>
-          <Input label={byDay ? 'Salary you hope for, per day' : 'Salary you hope for, per month'} prefix="₹" value={rupeesTyped(draft.salaryMaxPaise)} onChangeText={(text) => set('salaryMaxPaise', paiseOf(text))} keyboardType="number-pad" maxLength={6} testID="j1-salary-max" />
+          <SalaryCard label={byDay ? 'Salary you hope for, per day' : 'Salary you hope for, per month'} paise={draft.salaryMaxPaise} onChange={(paise) => set('salaryMaxPaise', paise)} daily={byDay} testID="j1-salary-max" />
           <Txt v="tiny" muted center>A business may still offer you more.</Txt>
         </>
       ) : null}
@@ -673,6 +714,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               if (gender) set('gender', gender);
             }}
           />
+          <Note tone="info">Businesses see only your first name until an interview is fixed. They never see your number.</Note>
         </>
       ) : null}
 
@@ -690,6 +732,15 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.permission && options.data ? (
         <>
+          <Card variant="dash" gap={6} style={{ padding: 12 }}>
+            <Input
+              label="Partner code (only if someone sent you)"
+              value={draft.referralCode ?? ''}
+              onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
+              placeholder="RF-…"
+              testID="j1-partner-code"
+            />
+          </Card>
           {doc ? <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" /> : null}
           <Txt v="lbl">
             Your permission <Txt v="lbl" muted w={400}>{permissions.every((p) => p.required) ? '· all are needed' : '· needed, unless it says "if you want"'}</Txt>
@@ -709,13 +760,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
             </Card>
           ) : null}
-          <Input
-            label="Partner code (only if someone sent you)"
-            value={draft.referralCode ?? ''}
-            onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
-            placeholder="RF-…"
-            testID="j1-partner-code"
-          />
           <Txt v="tiny" muted>
             {'Nothing is sent until you tap Enter Laboura. You can ask us to delete your details any time, from Me. '}
             <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
@@ -726,28 +770,28 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.done && done ? (
         <>
           <Col gap={4}>
-            <Txt v="big" center testID="j1-done-name">{t2('You are in, {name}', { name: done.name })}</Txt>
-            <Txt v="note" center>Your details are with Laboura now.</Txt>
+            <Txt v="big" center testID="j1-done-name">{t2('You are in, {name}', { name: done.card.name })}</Txt>
+            <Txt v="note" center>Your Laboura ID is ready. You can use the app now.</Txt>
           </Col>
-          {done.code ? (
-            <Card variant="lift" gap={4} style={{ alignItems: 'center' }}>
-              <Txt v="tiny" muted w={600}>Your Laboura ID</Txt>
-              <Txt v="big" testID="j1-done-code">{done.code}</Txt>
-            </Card>
-          ) : null}
+          <View testID="j1-done-card">
+            <SeekerIdCard card={done.card} verified={false} />
+          </View>
           {meetings ? (
             <Note tone="info">{done.permission ? 'Next: see the jobs that suit you and tap Interested. It is free. Your ID check comes only when a business also says yes.' : 'Next: give your permission. Then you see the jobs that suit you and tap Interested. It is free.'}</Note>
           ) : (
             <>
-              <Note tone="info">
-                {t2Join(
-                  [
-                    done.permission ? 'Your permission is saved. Your photo and ID check are still to do.' : 'Your permission, photo and ID check are still to do.',
-                    account?.contactMe === true ? "Do them now, or later from your home screen, or with Laboura's team on a call." : 'Do them now, or later from your home screen.',
-                  ],
-                  ' ',
-                )}
-              </Note>
+              <Card variant="focus" gap={6} testID="j1-done-next">
+                <Txt v="h2">Add your photo and show your ID</Txt>
+                <Txt v="small" muted>
+                  {t2Join(
+                    [
+                      done.permission ? 'Your permission is saved. Your photo and ID check are still to do.' : 'Your permission, photo and ID check are still to do.',
+                      account?.contactMe === true ? "Do them now, or later from your home screen, or with Laboura's team on a call." : 'Do them now, or later from your home screen.',
+                    ],
+                    ' ',
+                  )}
+                </Txt>
+              </Card>
               <Txt v="note" center>When Laboura finds an interview for you, it shows in the app.</Txt>
             </>
           )}
@@ -758,8 +802,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 }
 
 const styles = StyleSheet.create({
-  search: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },

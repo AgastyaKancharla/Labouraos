@@ -1,41 +1,32 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
+import { v3bQueryKeys } from '@/api/v3b';
 import { useNow } from '@/lib/useNow';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, Card, Col, DL, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
+import { Bar, Btn, C, Card, Col, Header, Icon, Note, NOTE_FG, Panel, Pill, Row, Screen, Seg, Tabs, Txt, ic } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { Matches, interviewTold, useMatches } from './matchParts';
 import { useShopCheck } from './shopParts';
 import { useMeetingsOn } from './payParts';
-import { FirstHireNote, NotOpenYet, VACANCY_WORDS, dayAndTime, interviewWords, payLine, personLine, shownStatus } from './bizParts';
+import { FirstHireNote, NotOpenYet, VACANCY_WORDS, countsLine, payLine, shownStatus } from './bizParts';
+import { CalmCard, IconTile, InterviewCard, workIcon } from './designBusiness';
 
 /**
  * The Hiring tab, connected to Laboura's server: every vacancy with its state and how far it got
- * (GET …/hiring), and the interviews Laboura's team has fixed (from GET …/home), in plain words.
- * Today Laboura's team picks the people and fixes the interviews, so nothing here says "Interested",
- * and no result or fee is taken here: a result needs a code to the owner's number, so the team takes it on a call.
+ * (GET …/hiring), and the interviews (from GET …/home), in plain words, under the design's three tabs:
+ * Open (the vacancies still hiring), Interviews (still to come, or waiting for the result) and Done (vacancies filled
+ * or closed, and interviews with a result). What waits for the business, the matches first, stands above the tabs.
+ * A result of an interview that Laboura's team fixed is not taken here: it needs a code to the owner's number, so the
+ * team takes it on a call.
  */
 
-/** How far a vacancy got, from the server's own counts. */
-export function countsLine(v: HiringVacancy, meetings = false): string {
-  const c = v.counts;
-  // Paid interviews on: the owner looks at people under People, so only what came of them is counted here.
-  if (meetings) {
-    if (c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No interview yet');
-    return [t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }), t2('{n} selected', { n: c.selected }), t2('{n} joined', { n: c.joined })].join(' · ');
-  }
-  if (c.shown === 0 && c.interviews === 0 && c.selected === 0 && c.joined === 0) return t2('No one shown yet');
-  return [
-    t2(c.shown === 1 ? '1 person shown' : '{n} people shown', { n: c.shown }),
-    t2(c.interviews === 1 ? '1 interview' : '{n} interviews', { n: c.interviews }),
-    t2('{n} selected', { n: c.selected }),
-    t2('{n} joined', { n: c.joined }),
-  ].join(' · ');
-}
+type Tab = 'open' | 'interviews' | 'done';
+const TABS: readonly Tab[] = ['open', 'interviews', 'done'];
+const TAB_WORDS: Record<Tab, string> = { open: 'Open', interviews: 'Interviews', done: 'Done' };
 
 export default function LiveB5Hiring() {
   const nav = useNav();
@@ -57,12 +48,60 @@ export default function LiveB5Hiring() {
   const all = data?.vacancies ?? [];
   const active = all.filter((v) => v.status !== 'closed' && v.status !== 'filled');
   const done = all.filter((v) => v.status === 'closed' || v.status === 'filled');
-  const rows = [...active, ...done].map((v) => ({ ...v, status: shownStatus(v.status, biz, meetings) }));
-  const openNow = rows.filter((v) => v.status === 'open').length;
+  const shown = (list: typeof all) => list.map((v) => ({ ...v, status: shownStatus(v.status, biz, meetings) }));
+  const openNow = shown(active).filter((v) => v.status === 'open').length;
   const resultDue = interviews.some((iv) => iv.state === 'result_due');
+  const waiting = interviews.filter((iv) => iv.state !== 'result_sent');
+  const held = interviews.filter((iv) => iv.state === 'result_sent');
+
+  // A result that is asked for opens its own tab first; a tap on a tab stays as it is.
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const tab = picked ?? (resultDue && !told ? 'interviews' : 'open');
+  const counts: Record<Tab, number> = { open: active.length, interviews: waiting.length, done: done.length + held.length };
+  const label = (key: Tab) => `${t2(TAB_WORDS[key])} · ${counts[key]}`;
+  const numbers = data
+    ? [
+        { n: openNow, words: 'Vacancies open now' },
+        { n: data.interviewsToday, words: 'Interviews today' },
+        { n: data.staffUnderGuarantee, words: 'Staff under guarantee' },
+      ]
+    : [];
+
+  const vacancies = shown(tab === 'done' ? done : active).map((v) => (
+    <Card key={v.id} gap={12} onPress={() => nav.go('Q6Vacancy', { vacancyId: v.id })} testID={`b5-vac-${v.id}`}>
+      <Row gap={12} align="flex-start">
+        <IconTile d={workIcon(v.trade)} tone={tab === 'done' ? 'grey' : 'blue'} />
+        <Col gap={4} grow>
+          <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
+            <Txt v="h2" style={{ flexShrink: 1 }}>
+              {t2Join([v.trade, v.role], ' · ')}
+            </Txt>
+            <Pill tone={VACANCY_WORDS[v.status].tone}>{VACANCY_WORDS[v.status].pill}</Pill>
+          </Row>
+          <Txt v="tiny" muted>
+            {[v.code, payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
+          </Txt>
+        </Col>
+      </Row>
+      {v.openings > 0 ? (
+        <Col gap={6}>
+          <Txt v="tiny" muted w={600}>
+            {t2('{n} of {total} filled', { n: v.filled, total: v.openings })}
+          </Txt>
+          <Bar pct={(v.filled / v.openings) * 100} color={v.filled >= v.openings ? C.green : undefined} />
+        </Col>
+      ) : null}
+      <Row gap={8} style={{ justifyContent: 'space-between' }}>
+        <Txt v="tiny" w={600} style={{ flex: 1 }}>
+          {countsLine(v, meetings)}
+        </Txt>
+        <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
+      </Row>
+    </Card>
+  ));
 
   return (
-    <Screen testID="b5-hiring" page={shop?.state ?? ''} header={<Header kicker="Business" title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
+    <Screen testID="b5-hiring" page={shop?.state ?? ''} header={<Header title="Hiring" sub="Your vacancies and interviews" />} tabs={<Tabs kind="biz" active="hiring" plain />} footer={data ? <Btn label="Add a vacancy" to="B8Setup" params={{ add: '1' }} testID="b5-add" /> : undefined}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void hiring.refetch())} /> : null}
       {!failed && !data ? <LoadingBody /> : null}
       {!failed && data ? (
@@ -72,74 +111,48 @@ export default function LiveB5Hiring() {
           <Matches side="business" profile={mine.profile} now={now} />
           <FirstHireNote profileId={profileId} testID="b5-first-hire" />
           <Card gap={0} testID="b5-numbers">
-            <DL k="Vacancies open now" v={String(openNow)} />
-            <DL k="Interviews today" v={String(data.interviewsToday)} />
-            <DL k="Staff under guarantee" v={String(data.staffUnderGuarantee)} last />
+            <Row gap={8} align="stretch">
+              {numbers.map((x) => (
+                <Panel key={x.words} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 4 }}>
+                  <Txt v="big" center>
+                    {String(x.n)}
+                  </Txt>
+                  <Txt v="tiny" muted center>
+                    {x.words}
+                  </Txt>
+                </Panel>
+              ))}
+            </Row>
           </Card>
 
-          <Sec title="Your vacancies" />
-          {rows.length === 0 ? (
-            <Txt v="note" testID="b5-none">
-              No vacancies yet. Add one below.
-            </Txt>
-          ) : (
-            rows.map((v) => (
-              <Card key={v.id} gap={6} onPress={() => nav.go('Q6Vacancy', { vacancyId: v.id })} testID={`b5-vac-${v.id}`}>
-                <Between>
-                  <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                    {t2Join([v.trade, v.role], ' · ')}
-                  </Txt>
-                  <Pill tone={VACANCY_WORDS[v.status].tone}>{VACANCY_WORDS[v.status].pill}</Pill>
-                </Between>
-                <Txt v="tiny" muted>
-                  {[v.code, t2('{n} of {total} filled', { n: v.filled, total: v.openings }), payLine(v), v.startDate ? t2('Start {date}', { date: formatDateKey(v.startDate) }) : null].filter(Boolean).join(' · ')}
-                </Txt>
-                <Txt v="tiny" w={600}>
-                  {countsLine(v, meetings)}
-                </Txt>
-                <Txt v="link" size={14}>
-                  See this vacancy
-                </Txt>
-              </Card>
-            ))
-          )}
+          <Seg options={TABS.map(label)} value={label(tab)} onChange={(next) => setPicked(TABS.find((key) => label(key) === next) ?? null)} />
 
-          <Sec title="Interviews" />
-          {home.isError ? (
+          {tab === 'open' && active.length === 0 ? (
+            <CalmCard d={ic.briefcase} title={all.length === 0 ? 'No vacancies yet. Add one below.' : 'You have no open vacancy'} body="People who suit your vacancies will show under People." testID="b5-none" />
+          ) : null}
+          {tab === 'interviews' ? null : vacancies}
+
+          {home.isError && tab !== 'open' ? (
             <Txt v="tiny" muted testID="b5-interviews-error">
               The interviews could not be loaded just now. Open a vacancy to see its interviews.
             </Txt>
           ) : null}
-          {biz && interviews.length === 0 ? (
-            <Txt v="note" testID="b5-no-interviews">
-              No interviews fixed yet. When you and a person both say yes, you pick the time under Both said yes.
-            </Txt>
+          {tab === 'interviews' && biz && waiting.length === 0 ? (
+            <CalmCard d={ic.cal} title="No interviews yet" body={meetings ? 'When you and a person both say yes, you pick the time under Both said yes.' : 'When an interview is fixed, its day and time show here.'} testID="b5-no-interviews" />
           ) : null}
-          {interviews.length > 0 ? (
-            <List>
-              {interviews.map((iv, i) => {
-                const words = interviewWords(iv);
-                return (
-                  <Li
-                    key={iv.id}
-                    title={personLine({ firstName: iv.candidate.firstName, age: iv.candidate.age, trade: iv.candidate.trade, years: iv.candidate.yearsExperience })}
-                    sub={t2Join([dayAndTime(iv.startsAt), iv.trade, iv.vacancyCode], ' · ')}
-                    right={<Pill tone={words.tone}>{words.pill}</Pill>}
-                    last={i === interviews.length - 1}
-                    testID={`b5-interview-${iv.id}`}
-                  />
-                );
-              })}
-            </List>
-          ) : null}
-          {resultDue && !told ? (
+          {tab === 'interviews' ? waiting.map((iv) => <InterviewCard key={iv.id} iv={iv} testID={`b5-interview-${iv.id}`} />) : null}
+          {tab === 'interviews' && resultDue && !told ? (
             <Col gap={8}>
-              <Txt v="tiny" muted testID="b5-result-call">
-                Tell Laboura how the interview went. Ask for a call, and our team will note your answer.
-              </Txt>
+              <Note tone="warn">
+                <Txt v="note" color={NOTE_FG.warn} testID="b5-result-call">
+                  Tell Laboura how the interview went. Ask for a call, and our team will note your answer.
+                </Txt>
+              </Note>
               <AskForCall profileId={profileId} topic="interview" testID="b5-call" />
             </Col>
           ) : null}
+          {tab === 'done' ? held.map((iv) => <InterviewCard key={iv.id} iv={iv} past testID={`b5-interview-${iv.id}`} />) : null}
+          {tab === 'done' && done.length + held.length === 0 && biz ? <CalmCard d={ic.check} title="Nothing done yet" body="Filled and closed vacancies, and interviews with a result, show here." testID="b5-none-done" /> : null}
         </>
       ) : null}
     </Screen>

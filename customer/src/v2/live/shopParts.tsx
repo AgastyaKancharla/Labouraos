@@ -12,10 +12,10 @@ import type { PhotoFile } from '@/verify/types';
 import { asTyped, t2 } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, Card, Col, Input, Li, List, Note, NOTE_FG, Txt } from '../ui';
+import { BigIcon, Btn, C, Card, Col, Icon, Input, Li, List, Note, NOTE_FG, Num, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
-import { useMeetingsOn } from './payParts';
+import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
  * The shop check (contract §27; the owner's decision of 26 Dec 2026): at the first job the owner picks his shop on Google Maps
@@ -35,6 +35,33 @@ export function callHours(c: ShopCheck): string {
   return t2('We call Monday to Saturday, {from} to {to}.', { from: formatShiftTime(c.calls.from), to: formatShiftTime(c.calls.to) });
 }
 
+const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
+
+/** A picture, a title and a line under it: the top of every card of the shop check. */
+function ShopLine({ d, tone, title, body }: { d: string; tone: Tone; title: string; body: string }) {
+  return (
+    <Row gap={12} align="flex-start">
+      <Tile tone={tone}>
+        <Icon d={d} size={22} color={tileFg(tone)} sw={2} />
+      </Tile>
+      <Col gap={4} grow>
+        <Txt v="h2">{title}</Txt>
+        <Txt v="small" muted>{body}</Txt>
+      </Col>
+    </Row>
+  );
+}
+
+/** One of the two things to do, with its number. */
+function ShopStep({ n, label }: { n: number; label: string }) {
+  return (
+    <Row gap={10}>
+      <Num>{String(n)}</Num>
+      <Txt v="lbl" style={{ flex: 1 }}>{label}</Txt>
+    </Row>
+  );
+}
+
 /** On the business home: the step is due, or Laboura calls. Nothing at any other time. */
 export function ShopNews({ profileId }: { profileId: string }) {
   const nav = useNav();
@@ -42,19 +69,17 @@ export function ShopNews({ profileId }: { profileId: string }) {
   if (!data) return null;
   if (data.state === 'failed') {
     return (
-      <Card variant="focus" tone="due" gap={6} testID="b2-shop-failed">
-        <Txt v="h2">We could not confirm your shop</Txt>
-        <Txt v="small" muted>Your vacancies are not shown now. Talk to Laboura in Help.</Txt>
-        <Btn label="Open Help" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('X2Help')} testID="b2-shop-help" />
+      <Card variant="focus" tone="due" gap={12} testID="b2-shop-failed">
+        <ShopLine d={SHOP} tone="orange" title="We could not confirm your shop" body="Your vacancies are not shown now. Talk to Laboura in Help." />
+        <Btn label="Open Help" onPress={() => nav.go('X2Help')} testID="b2-shop-help" />
       </Card>
     );
   }
   if (data.state !== 'photo' || !data.asked || !data.canDo) return null;
   return (
-    <Card variant="flat" gap={6} testID="b2-shop">
-      <Txt v="h2">Show us your shop</Txt>
-      <Txt v="small" muted>One photo at your shop. It takes a minute, and you need it before you fix your first interview.</Txt>
-      <Btn label="Show my shop" size="sm" variant="line" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { shop: '1' })} testID="b2-shop-go" />
+    <Card variant="flat" gap={12} testID="b2-shop">
+      <ShopLine d={SHOP} tone="blue" title="Show us your shop" body="One photo at your shop. It takes a minute, and you need it before you fix your first interview." />
+      <Btn label="Show my shop" size="sm" variant="line" block onPress={() => nav.go('B8Setup', { shop: '1' })} testID="b2-shop-go" />
     </Card>
   );
 }
@@ -70,10 +95,12 @@ const WHY = {
 export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDone?: () => void }) {
   const nav = useNav();
   const { check, data } = useShopCheck(profileId);
+  const payOn = usePaySwitch() === 'on';
   if (!data) return check.isError ? <ErrorBody error={check.error} onRetry={() => void check.refetch()} /> : <LoadingBody />;
   if (data.state === 'done') {
     return (
       <>
+        <BigIcon bg={C.green100} d={ic.check} color={C.green} />
         <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="shop-done">Your shop is confirmed. You can fix interviews.</Txt></Note>
         {onDone ? <Btn label="Continue" onPress={onDone} testID="shop-continue" /> : null}
       </>
@@ -90,10 +117,9 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
   if (!data.canDo) return <Note tone="info">Only the owner of the business can do this.</Note>;
   if (data.state === 'call') {
     return (
-      <Card variant="focus" gap={8} testID="shop-call">
-        <Txt v="h2">Laboura will call you about your shop</Txt>
-        <Txt v="small">{callHours(data)}</Txt>
-        <Txt v="small" muted>You can keep looking at people and tapping Interested. You pay for your first interview after this call.</Txt>
+      <Card variant="focus" gap={12} testID="shop-call">
+        <ShopLine d={ic.phone} tone="blue" title="Laboura will call you about your shop" body={callHours(data)} />
+        <Txt v="small" muted>{payOn ? 'You can keep looking at people and tapping Interested. You pay for your first interview after this call.' : 'You can keep looking at people and tapping Interested.'}</Txt>
       </Card>
     );
   }
@@ -137,17 +163,18 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
   return (
     <Col gap={14}>
       {place ? null : said}
-      <Txt v="lbl">1. Find your shop on Google Maps</Txt>
+      {place || why ? null : <Note tone="info">Why this photo? It shows Laboura that your shop is real.</Note>}
+      <ShopStep n={1} label="Find your shop on Google Maps" />
       {place ? (
         <List>
-          <Li title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
+          <Li left={<Tile small tone="green"><Icon d={ic.pin} size={18} color={tileFg('green')} sw={2} /></Tile>} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
         </List>
       ) : (
         <PlacePicker profileId={profileId} search={data.placeSearch} onPick={(next, name) => { setPlace(next); setPlaceName(name); }} />
       )}
       {place ? (
         <>
-          <Txt v="lbl">2. Take a photo of the front of your shop</Txt>
+          <ShopStep n={2} label="Take a photo of the front of your shop" />
           <Txt v="note">Stand outside, so that the name board shows. When you send it, the app asks for your location once, to see that the photo was taken at your shop. Your location is not followed.</Txt>
           {said}
           <LiveCapture kind="card" tips={t('owner.shopTips')} takeLabel={t('owner.take')} savingLabel={t('owner.saving')} onCapture={async (photo) => { await send.mutateAsync(photo).catch(() => undefined); return 'retry'; }} testID="shop-photo" />
@@ -210,7 +237,7 @@ function PlacePicker({ profileId, search, onPick }: { profileId: string; search:
       {rows.length > 0 ? (
         <List>
           {rows.map((r, i) => (
-            <Li key={r.placeId} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
+            <Li key={r.placeId} left={<Tile small tone="blue"><Icon d={ic.pin} size={18} color={tileFg('blue')} sw={2} /></Tile>} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
           ))}
         </List>
       ) : null}

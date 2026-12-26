@@ -38,6 +38,10 @@ describe('connected build: privacy', () => {
     expect(screen.queryByText(/Nobody sees your number/)).toBeNull();
     expect(await screen.findByTestId('x4-company')).toHaveTextContent(/Laboura Private Limited.*Grievance Officer: Test Officer/);
     expect(screen.queryByTestId('x4-delete')).toBeNull();
+    expect(screen.getByText('This page opens without logging in, and shows in the language you chose.')).toBeTruthy();
+    // Help needs a sign-in, so it is not offered here; nor is a document the app has no page for.
+    expect(screen.queryByTestId('x4-help')).toBeNull();
+    expect(screen.queryByText(/Terms for job seekers|₹|30 days|8 years/)).toBeNull();
     expect(api.signedCopies).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('x4-privacy-open'));
     expect(open).toHaveBeenCalledWith(PRIVACY_URL);
@@ -53,5 +57,9 @@ describe('connected build: privacy', () => {
     expect(openSecureSheet).toHaveBeenCalledWith('https://app.test/copy/1');
     await fireEvent.press(screen.getByTestId('x4-delete'));
     expect(router.push).toHaveBeenCalledWith('/v2/X3Delete');
+    for (const [row, to] of [['x4-alerts', '/v2/X1Alerts'], ['x4-details', '/v2/J2fSalaryNudge'], ['x4-copy', '/v2/X2Help'], ['x4-help', '/v2/X2Help']] as const) {
+      await fireEvent.press(screen.getByTestId(row));
+      expect(router.push).toHaveBeenLastCalledWith(to);
+    }
   });
 });

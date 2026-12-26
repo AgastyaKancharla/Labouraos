@@ -160,13 +160,25 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     expect(screen.queryByText('staff words')).toBeNull();
   });
 
-  it('a selected person\'s fee is only shown, never paid here', async () => {
+  it('a selected person\'s fee: not spoken of while paying is switched off; switched on, only shown and never paid here', async () => {
     const person = vacancyView().pipeline.slice(0, 1).map((item) => ({ ...item, stage: 'selected' as const, placement: null }));
-    const api = fakeApi({ ...base, vacancyView: async () => vacancyView({ pipeline: person }) });
-    await show(api);
-    expect(await screen.findByTestId('q6-fee-due')).toHaveTextContent('You selected a person. The fee for them is not paid yet.');
-    expect(screen.getByTestId('q6-pay-soon')).toHaveTextContent(/Nothing is paid in the app right now/);
-    expect(api.payFirstHire).not.toHaveBeenCalled();
+    const answers = { ...base, vacancyView: async () => vacancyView({ pipeline: person }) };
+    const off = await show(fakeApi(answers));
+    expect(await screen.findByTestId('q6-person-p-1')).toHaveTextContent(/Selected/);
+    expect(screen.queryByTestId('q6-fee-due')).toBeNull();
+    expect(screen.queryByText(/\bfee\b|not paid/i)).toBeNull();
+    await off.unmount();
+
+    process.env.EXPO_PUBLIC_V2 = '1';
+    try {
+      const api = fakeApi({ ...answers, config: async () => ({ ...(await base.config()), appPayments: true }) });
+      await show(api);
+      expect(await screen.findByTestId('q6-fee-due')).toHaveTextContent('You selected a person. The fee for them is not paid yet.');
+      expect(screen.getByTestId('q6-pay-soon')).toHaveTextContent(/The owner can pay this by UPI in this app/);
+      expect(api.payFirstHire).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.EXPO_PUBLIC_V2;
+    }
   });
 
   it('someone who is not the owner cannot change, close or confirm it', async () => {

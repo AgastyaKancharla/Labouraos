@@ -17,7 +17,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Txt, ic } from '../ui';
+import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { WithTeamCard } from './accountParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
@@ -85,6 +85,8 @@ const TITLES: Record<Step, string> = {
 };
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+/** The design's WhatsApp bubble. */
+const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
 const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
 const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
@@ -718,7 +720,7 @@ export default function LiveS2Login() {
     >
       {step === 'kind' ? (
         <>
-          <Txt muted>Tap one.</Txt>
+          <Txt muted>Tap one. You can add another later from Me or Account.</Txt>
           <KindCards onPick={pick} />
           <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
             I already have an account · Log in
@@ -742,20 +744,29 @@ export default function LiveS2Login() {
             maxLength={16}
             testID="s2-phone"
           />
-          {codes ? (
-            <Txt v="note" testID="s2-code-note">
-              We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
-            </Txt>
+          {codes || !returning ? (
+            <Row align="flex-start">
+              <Tile small tone="green">
+                <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
+              </Tile>
+              <Col grow gap={6}>
+                {codes ? (
+                  <Txt v="note" testID="s2-code-note">
+                    We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+                  </Txt>
+                ) : null}
+                {returning ? null : (
+                  <Txt v="note">
+                    {'We use this number to sign you in and to reach you. '}
+                    <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
+                      Read the privacy policy
+                    </Txt>
+                    .
+                  </Txt>
+                )}
+              </Col>
+            </Row>
           ) : null}
-          {returning ? null : (
-            <Txt v="note">
-              {'We use this number to sign you in and to reach you. '}
-              <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
-                Read the privacy policy
-              </Txt>
-              .
-            </Txt>
-          )}
           {problem}
           <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
           {callInstead}
@@ -770,7 +781,7 @@ export default function LiveS2Login() {
       {step === 'code' ? (
         <>
           <Col gap={4}>
-            <Txt v="h2">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
+            <Txt v="big">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
             <Txt v="small" muted testID="s2-code-where">
               {sent ? t2('We sent it on WhatsApp to {number}. It works for 5 minutes.', { number: shown }) : t2('For {number}', { number: shown })}
             </Txt>

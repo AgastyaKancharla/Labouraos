@@ -26,8 +26,9 @@ import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Input, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Txt } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
+import { SalaryCard } from './designForms';
 import { MONTHS, STARTS, TRAVEL_KM, dobKey, dobParts, dobUsable, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
@@ -37,6 +38,10 @@ import { kindOf } from './LiveJ9Verify';
  * server still allows, and sends only what changed. A locked detail cannot be edited here: it says why, and "Ask us to
  * change it" makes a real call-back request. The rules (which details, locks, checks, what changed) are the present
  * app's own (screens/EditDetails/fields); the server decides every lock again when it saves.
+ *
+ * The design's salary nudge lives in "Salary you want": − and + around the amount, the bar of the server's usual pay for
+ * the person's work, and a line when they ask for more than that. How many jobs an amount brings is left out: the
+ * server does not say.
  *
  * Left out: the exact place on the map. When a job seeker who has a saved place moves to another area, the place moves
  * to that area with it, because the server measures the travel distance from the saved place.
@@ -127,6 +132,18 @@ const ROLES = options([['shop_owner', 'Shop owner'], ['shop_staff', 'Shop staff'
 /** The English names the server keeps (the sign-up's list). */
 const LANGUAGES = options(['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Urdu', 'Malayalam', 'Marathi', 'Bengali', 'Odia'].map((name) => [name, name] as const));
 const TRAVEL = options([...new Set([2, ...TRAVEL_KM, 30])].sort((a, b) => a - b).map((km) => [String(km), `${km} km`] as const));
+/** The picture beside the title of each part. */
+const SECTION_ICON: Partial<Record<MessageKey, string>> = {
+  'jobSeeker.sectionYou': ic.user,
+  'jobSeeker.sectionWhere': ic.pin,
+  'jobSeeker.sectionWork': ic.briefcase,
+  'jobSeeker.sectionPay': ic.rupee,
+  'business.sectionBusiness': ic.briefcase,
+  'business.sectionAddress': ic.pin,
+  'business.sectionBilling': ic.doc,
+  'details.sectionPartner': ic.user,
+};
+
 /** Used only when the server sends no list of its own. */
 const BUSINESS_KINDS = options([
   ['restaurant_hotel', 'Restaurant or hotel'], ['bakery', 'Bakery'], ['retail_shop', 'Shop'], ['supermarket', 'Supermarket'], ['apartment_society', 'Apartment or society'], ['office', 'Office'],
@@ -509,6 +526,11 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
     change({ locality: area, pincode, pin: pin ?? null });
   };
 
+  // The server's usual pay for his first work, for a month: the bar under the lowest salary, and a line when he asks for more.
+  const firstWork = lists.trades.find((tr) => tr.name === rowsOf(draft)[0]?.trade);
+  const usual = kind === 'job_seeker' && draft.salaryPeriod !== 'daily' && firstWork && firstWork.salaryMaxPaise > 0 ? { minPaise: firstWork.salaryMinPaise, maxPaise: firstWork.salaryMaxPaise, work: firstWork.name } : null;
+  const asksMore = usual !== null && typeof draft.minSalary === 'number' && draft.minSalary > usual.maxPaise;
+
   const control = (f: FieldSpec): ReactNode => {
     const value = draft[f.key];
     const label = labelOf(kind, f.key);
@@ -541,8 +563,11 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
             <Seg options={PERIODS.map((p) => p.label)} value={PERIODS.find((p) => p.value === text)?.label ?? ''} onChange={(word) => set(f.key, PERIODS.find((p) => p.label === word)?.value ?? text)} />
           </Col>
         );
-      case 'money':
-        return <Input label={label} prefix="₹" value={rupeesTyped(typeof value === 'number' ? value : null)} onChangeText={(next) => set(f.key, paiseOf(next))} keyboardType="number-pad" maxLength={6} testID={testID} />;
+      case 'money': {
+        const paise = typeof value === 'number' ? value : null;
+        if (kind === 'job_seeker') return <SalaryCard label={label} paise={paise} onChange={(next) => set(f.key, next)} daily={draft.salaryPeriod === 'daily'} usual={f.key === 'minSalary' ? usual : null} testID={testID} />;
+        return <Input label={label} prefix="₹" value={rupeesTyped(paise)} onChangeText={(next) => set(f.key, paiseOf(next))} keyboardType="number-pad" maxLength={6} testID={testID} />;
+      }
       case 'time':
         return <TimeSelect label={label} value={text} from={f.from ?? '00:00'} to={f.to ?? '23:30'} onChange={(next) => set(f.key, next)} />;
       case 'checkbox':
@@ -603,7 +628,12 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
       )}
       {sections.map((section) => (
         <Card key={section.title} gap={14}>
-          <Txt v="h2">{SECTION[section.title] ?? 'Your details'}</Txt>
+          <Row gap={12}>
+            <Tile small tone="blue">
+              <Icon d={SECTION_ICON[section.title] ?? ic.user} size={18} color={tileFg('blue')} sw={2} />
+            </Tile>
+            <Txt v="h2" style={{ flex: 1 }}>{SECTION[section.title] ?? 'Your details'}</Txt>
+          </Row>
           {section.fields.some((f) => f.key === 'name' && editable('name')) && kind !== 'business' ? (
             <Txt v="tiny" muted>
               {kind === 'job_seeker'
@@ -620,6 +650,14 @@ function EditForm({ profileId, details, lists, reload }: { profileId: string; de
                   <>
                     {control(f)}
                     <Problem text={problemOf(f)} testID={`j2f-${f.key}-problem`} />
+                    {f.key === 'minSalary' && usual && asksMore ? (
+                      <Note tone="warn">
+                        <Txt v="note" color={NOTE_FG.warn} testID="j2f-asks-more">
+                          {t2('Usual pay for {work} in Bengaluru: {from} to {to} a month.', { work: t2(usual.work), from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}
+                          {` ${t2('You ask for more than that, so fewer jobs will suit you.')}`}
+                        </Txt>
+                      </Note>
+                    ) : null}
                     {f.key === 'locality' ? <Problem text={errors.pincode && editable('pincode') ? 'Please check the PIN code: it has 6 digits.' : null} testID="j2f-pincode-problem" /> : null}
                   </>
                 ) : (

@@ -4,7 +4,6 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { ProfileKind, SheetPurpose } from '@/api/types';
 import { AgreementSteps } from '@/screens/Verify/AgreementSteps';
-import { JobSeekerSteps } from '@/screens/Verify/JobSeekerSteps';
 import { PartnerSteps } from '@/screens/Verify/PartnerSteps';
 import { UpdatedTerms } from '@/screens/UpdatedTerms';
 import { tokenFromLink } from '@/verify/stepsApi';
@@ -14,12 +13,14 @@ import { t2 } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Header, Screen, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
+import { SeekerSteps } from './designForms';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
- * "Finish your sign-up", connected: the person's own steps on Laboura's real server, in the app.
- * - Job seeker: permission, live selfie, ID check (Aadhaar QR, or another ID a Team Lead checks).
+ * "Photo and ID check", connected: the person's own steps on Laboura's real server, in the app.
+ * - Job seeker: permission, live selfie, ID check (Aadhaar QR, or another ID a Team Lead checks), on the design's own
+ *   pages (`SeekerSteps` in designForms).
  * - Business (`?for=business`): the owner's live selfie and shop photo, then the agreement.
  * - Partner (`?for=referral_partner`): the partner terms, live selfie, ID check.
  *
@@ -27,29 +28,27 @@ import { useMeetingsOn, usePaySwitch } from './payParts';
  * same ones the link pages use, so each check stays on the server. When the server opens the link without
  * a code there is no code step; when it asks for one, the code step shows as before.
  *
- * Paying switched off (`usePaySwitch`, the server's switch): the job seeker's fee and the first hire are then never opened. Switched on,
- * the job seeker goes on to the server's own terms and UPI payment, and a business gets a button to its fee page
- * after signing. The partner's payout details are never opened here: they need a code.
+ * The job seeker's fee opens only for an interview that waits (`?pay=1`, from "Confirm your interview") and only while
+ * paying is switched on (`usePaySwitch`, the server's switch). On every other visit the steps end with the ID check, and
+ * no page says a word about a fee. A business pays after a match, under Hiring. The partner's payout details are never
+ * opened here: they need a code.
  *
  * When Laboura's terms have changed since the person accepted them, the new terms come first (the server refuses a
  * payment before that). A business signs its new agreement in its own steps here.
  */
 
 const PURPOSE: Record<ProfileKind, Exclude<SheetPurpose, 'document'>> = { job_seeker: 'registration', business: 'business_agreement', referral_partner: 'referral_registration' };
-const TITLE: Record<ProfileKind, string> = { job_seeker: 'Finish your sign-up', business: 'Photos and agreement', referral_partner: 'Your partner checks' };
+const TITLE: Record<ProfileKind, string> = { job_seeker: 'Photo and ID check', business: 'Photos and agreement', referral_partner: 'Your partner checks' };
 
 export function kindOf(raw: string | undefined): ProfileKind {
   return raw === 'business' || raw === 'referral_partner' ? raw : 'job_seeker';
 }
 
 const LATER: Record<ProfileKind, { title: string; body: string }> = {
-  job_seeker: { title: 'Your ID check is done', body: 'Only the fee is left. Nothing is paid here. Ask for a call and our team will tell you the next step.' },
+  job_seeker: { title: 'Your ID check is done', body: 'Nothing more is needed from you now. When Laboura finds an interview for you, it shows in the app.' },
   business: { title: 'Your agreement is signed', body: 'Nothing is paid here.' },
   referral_partner: { title: 'Your ID check is done', body: 'Only your payout details are left. Ask for a call and our team will tell you how to give them.' },
 };
-
-/** What follows the agreement once paying is switched on. */
-const BUSINESS_PAY_NEXT = { title: 'Your agreement is signed', body: 'Your first hire fee is on the next page. Nothing is paid until you pay there.' };
 
 /** Paid interviews on: what is free, and when money is asked for. */
 const FREE_TILL_MATCH = {
@@ -57,7 +56,6 @@ const FREE_TILL_MATCH = {
   business: { title: 'Your agreement is signed', body: 'Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.' },
 } as const;
 
-/** The fee was paid already and is not matched yet (for example on a link Laboura's team sent), while paying here is off. */
 /** What a business pays with paid interviews on: one of two plans for a position, before the interview. The full text under it says the same. */
 function positionRows(d: AgreementDetails): [string, string][] {
   const fee = d.terms.feePercent;
@@ -76,11 +74,12 @@ function positionRows(d: AgreementDetails): [string, string][] {
   ];
 }
 
+/** The fee was paid already and is not matched yet (for example on a link Laboura's team sent). */
 const FEE_BEING_CHECKED = { title: 'Your ID check is done', body: "Your payment is being checked: our team is looking for it in Laboura's bank. Do not pay again." };
 
 export default function LiveJ9Verify() {
   const nav = useNav();
-  const payOn = usePaySwitch() === 'on';
+  const paySwitch = usePaySwitch();
   const api = useCustomerApi();
   const client = useQueryClient();
   const params = useParams();
@@ -123,12 +122,37 @@ export default function LiveJ9Verify() {
 
   const token = link.data ? tokenFromLink(link.data.url) : null;
   const failed: unknown = mine.error ?? (link.isError ? link.error : link.data && !token ? new Error('not a link the app can open') : null);
-  // Paid interviews on: the job seeker's fee opens only from an interview that waits (`pay=1`), and a business pays after a match.
   const meetings = useMeetingsOn();
-  const businessPay = payOn && kind === 'business' && !meetings;
-  const feeNow = payOn && (!meetings || forFee);
+  // Nobody is asked to pay before an interview waits, whatever the switches say.
+  const feeNow = paySwitch === 'on' && forFee && kind === 'job_seeker';
+  const waitSwitch = forFee && paySwitch === 'loading';
   const beingChecked = home.data?.kind === 'job_seeker' && home.data.payment.status === 'confirming';
-  const later = businessPay ? BUSINESS_PAY_NEXT : beingChecked ? FEE_BEING_CHECKED : meetings && kind !== 'referral_partner' ? FREE_TILL_MATCH[kind] : LATER[kind];
+  const later = beingChecked ? FEE_BEING_CHECKED : meetings && kind !== 'referral_partner' ? FREE_TILL_MATCH[kind] : LATER[kind];
+
+  if (kind === 'job_seeker' && !failed && !legal && token && !home.isLoading && !waitSwitch) {
+    const toHome = <Btn label="Back to home" variant={meetings ? 'line' : 'primary'} onPress={finish} testID="j9-home" />;
+    return (
+      <SeekerSteps
+        token={token}
+        profileId={profileId}
+        onFinished={finish}
+        idFirst={meetings}
+        after={
+          feeNow
+            ? undefined
+            : {
+                ...later,
+                footer: (
+                  <>
+                    {meetings ? <Btn label="See the jobs that suit you" onPress={() => nav.go('J3Jobs')} testID="j9-jobs" /> : null}
+                    {toHome}
+                  </>
+                ),
+              }
+        }
+      />
+    );
+  }
 
   const moneyLater: ReactNode = (
     <>
@@ -136,10 +160,8 @@ export default function LiveJ9Verify() {
         <Txt v="h2">{later.title}</Txt>
         <Txt v="small" muted>{later.body}</Txt>
       </Card>
-      {businessPay ? <Btn label="See my first hire fee" onPress={() => nav.go('P1Pay', { for: 'business' })} testID="j9-first-hire" /> : null}
-      {kind === 'business' || (meetings && kind === 'job_seeker') ? null : <AskForCall profileId={profileId} topic={kind === 'job_seeker' ? 'payment' : 'registration'} testID="j9-call" />}
-      {meetings && !businessPay && kind === 'business' ? <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
-      {meetings && kind === 'job_seeker' ? <Btn label="See the jobs that suit you" onPress={() => nav.go('J3Jobs')} testID="j9-jobs" /> : null}
+      {kind === 'referral_partner' ? <AskForCall profileId={profileId} topic="registration" testID="j9-call" /> : null}
+      {meetings && kind === 'business' ? <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
     </>
   );
@@ -148,12 +170,10 @@ export default function LiveJ9Verify() {
   if (failed) body = <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void link.refetch())} />;
   else if (notOwner) body = <OwnerMustSign profileId={profileId} testID="j9-owner" />;
   else if (legal) body = <UpdatedTerms profileId={profileId} legal={legal} />;
-  else if (!token || home.isLoading) body = <LoadingBody />;
+  else if (!token || home.isLoading || kind === 'job_seeker') body = <LoadingBody />;
   else {
-    // The e-Aadhaar PDF is left out here: it opens the web page of the same link, which goes on to the payment.
-    // Paying switched on: only the job seeker's own payment step opens (no `moneyLater`), with the server's terms and amount.
-    const flow = { token, browserBusy: false, onFinished: finish, moneyLater: feeNow && kind === 'job_seeker' ? undefined : moneyLater };
-    body = kind === 'job_seeker' ? <JobSeekerSteps {...flow} idFirst={meetings} /> : kind === 'business' ? <AgreementSteps {...flow} planRows={meetings ? positionRows : undefined} /> : <PartnerSteps {...flow} />;
+    const flow = { token, browserBusy: false, onFinished: finish, moneyLater };
+    body = kind === 'business' ? <AgreementSteps {...flow} planRows={meetings ? positionRows : undefined} /> : <PartnerSteps {...flow} />;
   }
 
   return (
@@ -162,7 +182,7 @@ export default function LiveJ9Verify() {
       header={
         <Header
           back
-          title={kind === 'business' && meetings ? 'Business agreement' : kind === 'job_seeker' && meetings ? (feeNow ? 'Confirm your interview' : 'Photo and ID check') : TITLE[kind]}
+          title={kind === 'business' && meetings ? 'Business agreement' : feeNow ? 'Confirm your interview' : TITLE[kind]}
           right={
             <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
               Need help?

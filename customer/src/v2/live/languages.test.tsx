@@ -66,8 +66,8 @@ describe('the connected screens in Hindi and Kannada', () => {
     await home('hi');
     expect(await screen.findByText('नमस्ते, Meena')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['होम', 'नौकरियां', 'इंटरव्यू', 'मैं']);
-    expect(screen.getByTestId('j2-news')).toHaveTextContent(/आपका इंटरव्यू तय हो गया.*सोम 28 दिसंबर, 11:00 AM · Test Tiffins · 12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent('आपकी सहमति, फोटो और ID जांचकिसी भी बिज़नेस में जाने से पहले ज़रूरी');
+    expect(screen.getByTestId('j2-interview')).toHaveTextContent(/सोम 28 दिसंबर, 11:00 AM.*Test Tiffins.*12 Test Road/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/आपकी सहमति, फोटो और ID जांच.*इसे अभी कर लें, ताकि कोई इंटरव्यू इसके लिए न रुके/);
     expect(screen.getByLabelText('मदद')).toBeTruthy();
     expect(englishLeft()).toEqual([]);
   });
@@ -76,8 +76,8 @@ describe('the connected screens in Hindi and Kannada', () => {
     await home('kn');
     expect(await screen.findByText('ನಮಸ್ಕಾರ, Meena')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['ಹೋಮ್', 'ಕೆಲಸಗಳು', 'ಇಂಟರ್ವ್ಯೂ', 'ನಾನು']);
-    expect(screen.getByTestId('j2-news')).toHaveTextContent(/ನಿಮ್ಮ ಇಂಟರ್ವ್ಯೂ ನಿಗದಿಯಾಗಿದೆ.*ಸೋಮ 28 ಡಿಸೆಂಬರ್, 11:00 AM · Test Tiffins · 12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent('ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆಯಾವುದೇ ಬಿಸಿನೆಸ್‌ಗೆ ಹೋಗುವ ಮೊದಲು ಬೇಕು');
+    expect(screen.getByTestId('j2-interview')).toHaveTextContent(/ಸೋಮ 28 ಡಿಸೆಂಬರ್, 11:00 AM.*Test Tiffins.*12 Test Road/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆ.*ಈಗಲೇ ಮಾಡಿ, ಆಗ ಯಾವ ಇಂಟರ್ವ್ಯೂ ಇದಕ್ಕಾಗಿ ಕಾಯಬೇಕಿಲ್ಲ/);
     expect(englishLeft()).toEqual([]);
   });
 

@@ -7,7 +7,7 @@ import { fakeApi, renderWithApp } from '@/test/render';
 import { staffMembers } from '@/test/v3bFixtures';
 import B6Staff from '../screens/B6Staff';
 import { V2Provider } from '../store';
-import LiveB6Staff, { claimWords, guaranteeLine, leftDay, reasonWords } from './LiveB6Staff';
+import LiveB6Staff, { claimSteps, claimWords, guaranteeLine, leftDay, reasonWords } from './LiveB6Staff';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -40,7 +40,9 @@ describe('connected staff (LiveB6Staff)', () => {
     expect(api.staff).toHaveBeenCalledWith('p-biz');
     expect(first).toHaveTextContent(/Ravi.*Working/);
     expect(first).toHaveTextContent(/Pay ₹18,000/);
-    expect(screen.getByTestId('b6-guarantee-pl-1')).toHaveTextContent(/^Guarantee day 18 of 60 · 2 free replacements left · ends .*2 Feb 2027$/);
+    expect(screen.getByTestId('b6-guarantee-pl-1')).toHaveTextContent(/^18 \/ 60days2free replacements.*2 Feb 2027last day$/);
+    expect(screen.getByTestId('b6-guarantee-pl-1').props.accessibilityLabel).toMatch(/^Guarantee day 18 of 60 · 2 free replacements left · ends .*2 Feb 2027$/);
+    expect(screen.getByTestId('b6-summary')).toHaveTextContent('2hired1under guarantee');
     expect(screen.getByTestId('b6-guarantee-pl-2')).toHaveTextContent('First hire option: no free replacement');
     expect(screen.queryByTestId('b6-left-pl-2')).toBeNull();
     expect(screen.queryByText(/Ravi Kumar/)).toBeNull();
@@ -97,7 +99,7 @@ describe('connected staff (LiveB6Staff)', () => {
     expect(screen.queryByTestId('b6-report-send')).toBeNull();
   });
 
-  it('a fee that is due is only shown, a claim is the server\'s, and past reports are listed', async () => {
+  it('with paying switched off no fee is spoken of; a claim is the server\'s, and past reports are listed', async () => {
     const rows = staffMembers().map((s, i) =>
       i === 0
         ? { ...s, claim: { state: 'checking', reportedAt: '2026-12-20T05:00:00Z', decisionDueAt: '2026-12-22T05:00:00Z', replacementDueAt: null } }
@@ -108,11 +110,27 @@ describe('connected staff (LiveB6Staff)', () => {
     await show(api);
     expect(await screen.findByTestId('b6-claim-pl-1')).toHaveTextContent('Laboura is checking this. A decision comes by Tue 22 Dec.');
     expect(screen.queryByTestId('b6-left-pl-1')).toBeNull();
-    expect(screen.getByTestId('b6-fee-pl-2')).toHaveTextContent('The fee for this hire is not paid yet.');
-    expect(screen.getByTestId('b6-pay-soon-pl-2')).toHaveTextContent(/Nothing is paid in the app right now/);
+    expect(screen.getByTestId('b6-steps-pl-1')).toHaveTextContent(/You told us.*Sun 20 Dec.*Laboura checks with both of you.*by Tue 22 Dec.*Laboura finds a new person.*The new person joins/);
+    expect(screen.getByTestId('b6-staff-pl-2')).toHaveTextContent(/Meena.*Selected/);
+    expect(screen.queryByTestId('b6-fee-pl-2')).toBeNull();
+    expect(screen.queryByText(/\bfee\b|not paid/i)).toBeNull();
     expect(await screen.findByTestId('b6-told-r-1')).toHaveTextContent(/Ravi · PL-00001.*They resigned or left the job.*Being checked/);
     expect(api.payFirstHire).not.toHaveBeenCalled();
     expect(api.addFirstHireGuarantee).not.toHaveBeenCalled();
+  });
+
+  it('a fee that is due is only shown while paying is switched on, and nothing is asked here', async () => {
+    process.env.EXPO_PUBLIC_V2 = '1';
+    try {
+      const config = async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true });
+      const api = fakeApi({ ...base, config, staff: async () => staffMembers().map((s) => ({ ...s, state: 'fee_due', guarantee: null })) });
+      await show(api);
+      expect(await screen.findByTestId('b6-fee-pl-2')).toHaveTextContent('The fee for this hire is not paid yet.');
+      expect(screen.getByTestId('b6-pay-soon-pl-2')).toHaveTextContent(/The owner can pay this by UPI in this app/);
+      expect(api.payFirstHire).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.EXPO_PUBLIC_V2;
+    }
   });
 
   it('empty, and a failed load that can be tried again', async () => {
@@ -127,6 +145,10 @@ describe('connected staff (LiveB6Staff)', () => {
     expect(guaranteeLine({ guarantee: null, guaranteeEnded: true })).toBe('Guarantee over');
     expect(claimWords({ state: 'something_new', reportedAt: null, decisionDueAt: null, replacementDueAt: null })).toBe("This is with Laboura's team.");
     expect(reasonWords('a_new_reason')).toBe('a new reason');
+    const claim = { reportedAt: '2026-12-20T05:00:00Z', decisionDueAt: null, replacementDueAt: null };
+    expect(claimSteps({ ...claim, state: 'rejected' })).toEqual([]);
+    expect(claimSteps({ ...claim, state: 'accepted' }).map((s) => s.done)).toEqual([true, true, false, false]);
+    expect(claimSteps({ ...claim, state: 'replaced' }).every((s) => s.done)).toBe(true);
   });
 });
 

@@ -7,12 +7,14 @@ import { queryKeys } from '@/api/queryClient';
 import type { PaymentsView, ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { routes } from '@/navigation/routes';
+import { useCompany } from '@/screens/shared/useCompany';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { t2, t2Join } from '../i18n';
 import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, Card, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
+import { Btn, Card, Col, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
+import { CompanyHead, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
 import { PayoutForm } from './PayoutForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -22,6 +24,7 @@ import { paymentWords } from './paymentWords';
  * "My payments", connected (GET /me/profiles/:id/payments): what is due, what was paid with its receipt, the
  * refunds, and where refunds go. For a job seeker, and for the owner of a business (`?for=business`); the
  * server shows a business's payments to nobody else. A partner pays nothing: their money is under Payouts.
+ * With nothing due and nothing paid it says so calmly, and says no word about a fee.
  * Nothing is paid here: a payment that is due leads to the fee page, which shows how to pay it (when paying is switched
  * on) and takes the UPI reference number of a payment already made.
  */
@@ -64,20 +67,23 @@ async function openPage(url: string): Promise<void> {
   }
 }
 
+/** The coloured square in front of a row of money. */
+function MoneyTile({ tone, d }: { tone: Tone; d: string }) {
+  return (
+    <Tile small tone={tone}>
+      <Icon d={d} size={18} color={tileFg(tone)} sw={2.4} />
+    </Tile>
+  );
+}
+
 function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: ProfileKind; onReceipt: (paymentId: string) => void }) {
-  if (paid.length === 0) {
-    return (
-      <Txt v="note" testID="q1-paid-none">
-        No payments yet.
-      </Txt>
-    );
-  }
   if (kind === 'job_seeker') {
     return (
       <List>
         {paid.map((p, i) => (
           <Li
             key={p.id}
+            left={<MoneyTile tone="green" d={ic.check} />}
             title={paymentWords(p.kind)}
             sub={t2Join([paidLine(p), 'Tap for the receipt'], ' · ')}
             right={<Txt v="money">{amountText(p.amountPaise)}</Txt>}
@@ -96,15 +102,14 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
         const { receiptUrl, invoiceUrl } = p;
         return (
           <Card key={p.id} gap={6} testID={`q1-paid-${p.id}`}>
-            <Between>
-              <Txt v="small" w={700} style={{ flexShrink: 1 }}>
-                {paymentWords(p.kind)}
-              </Txt>
+            <Row gap={12}>
+              <MoneyTile tone="green" d={ic.check} />
+              <Col grow gap={2}>
+                <Txt v="small" w={700}>{paymentWords(p.kind)}</Txt>
+                <Txt v="tiny" muted>{paidLine(p)}</Txt>
+              </Col>
               <Txt v="money">{amountText(p.amountPaise)}</Txt>
-            </Between>
-            <Txt v="tiny" muted>
-              {paidLine(p)}
-            </Txt>
+            </Row>
             {receiptUrl || invoiceUrl ? (
               <Row wrap gap={8}>
                 {receiptUrl ? <Btn label="Receipt" variant="line" size="sm" onPress={() => void openPage(receiptUrl)} testID={`q1-receipt-${p.id}`} /> : null}
@@ -115,6 +120,17 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
         );
       })}
     </>
+  );
+}
+
+/** Who the money goes to: only when the server names the registered company. */
+function Company() {
+  const company = useCompany();
+  if (!company.cin && !company.registeredOffice) return null;
+  return (
+    <Card testID="q1-company">
+      <CompanyHead />
+    </Card>
   );
 }
 
@@ -138,6 +154,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
 
   if (!data) return query.isError ? <ErrorBody error={query.error} onRetry={() => void query.refetch()} /> : <LoadingBody />;
   const details = data.payoutDetails;
+  const firstHire = !meetings && [...data.due, ...data.paid].some((p) => p.kind === 'first_hire');
   return (
     <>
       {data.due.length > 0 ? (
@@ -147,6 +164,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
             {data.due.map((d, i) => (
               <Li
                 key={d.id}
+                left={<MoneyTile tone="amber" d={ic.clock} />}
                 title={paymentWords(d.kind)}
                 sub={paySwitch === 'on' ? 'Not paid yet · Tap to pay by UPI' : 'Not paid yet · Tap to see it'}
                 chevron
@@ -167,8 +185,15 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
         </>
       ) : null}
 
-      <Sec title="Paid" />
-      <PaidList paid={data.paid} kind={kind} onReceipt={openReceipt} />
+      {data.paid.length > 0 ? (
+        <>
+          <Sec title="Paid" />
+          <PaidList paid={data.paid} kind={kind} onReceipt={openReceipt} />
+        </>
+      ) : null}
+      {data.due.length === 0 && data.paid.length === 0 ? (
+        <ResultHead tone="ok" d={ic.check} title="Nothing to pay now" body="No payments yet. When you pay something, it shows here with its receipt." testID="q1-paid-none" />
+      ) : null}
 
       {data.refunds.length > 0 ? (
         <>
@@ -179,6 +204,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
               return (
                 <Li
                   key={r.id}
+                  left={<MoneyTile tone={words.tone} d={ic.rupee} />}
                   title={amountText(r.amountPaise)}
                   sub={words.line || undefined}
                   right={<Pill tone={words.tone}>{words.pill}</Pill>}
@@ -194,15 +220,16 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
       <Sec title="Where a refund is sent" />
       <List>
         {details ? (
-          <Li title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
+          <Li left={<MoneyTile tone="blue" d={ic.rupee} />} title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
         ) : (
-          <Li title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
+          <Li left={<MoneyTile tone="grey" d={ic.rupee} />} title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
         )}
       </List>
       {codes ? <PayoutForm profileId={profile.id} onSaved={() => void query.refetch()} /> : null}
 
-      {/* With paid interviews a business pays for each position after a match, under Hiring: it has no first hire fee to look at. */}
-      {kind === 'business' && meetings ? null : <Btn label={kind === 'business' ? 'See my first hire fee' : 'See my fee'} variant="line" onPress={() => nav.go('P1Pay', { for: kind })} testID="q1-fee" />}
+      {data.paid.length > 0 || data.due.length > 0 ? <Company /> : null}
+      {/* A business sees its first hire page only when the server has a payment for it: with paid interviews it pays under Hiring. */}
+      {kind === 'business' && !firstHire ? null : <Btn label={kind === 'business' ? 'See my first hire fee' : 'When do I pay?'} variant="line" onPress={() => nav.go('P1Pay', { for: kind })} testID="q1-fee" />}
       <Btn label="Help with a payment" variant="ghost" onPress={() => nav.go('X2Help')} testID="q1-help" />
     </>
   );
@@ -218,10 +245,10 @@ export default function LiveQ1Payment() {
   else if (!mine.profile) body = <LoadingBody />;
   else if (kind === 'referral_partner') {
     body = (
-      <Card testID="q1-partner">
-        <Txt v="small">The money Laboura sends you for your referrals is under Payouts.</Txt>
+      <>
+        <ResultHead tone="info" d={ic.rupee} title="You pay nothing" body="The money Laboura sends you for your referrals is under Payouts." testID="q1-partner" />
         <Btn label="Open Payouts" onPress={() => nav.replace('R4Payouts')} testID="q1-payouts" />
-      </Card>
+      </>
     );
   } else if (kind === 'business' && !isBusinessOwner(mine.profile)) {
     body = (
@@ -234,7 +261,7 @@ export default function LiveQ1Payment() {
   } else body = <Payments profile={mine.profile} kind={kind} />;
 
   return (
-    <Screen testID="q1-payment-live" header={<Header back title="My payments" />}>
+    <Screen testID="q1-payment-live" header={<Header back title="My payments" sub="What you paid, and your receipts" />}>
       {body}
     </Screen>
   );

@@ -23,11 +23,11 @@ const NOT_SENT = 'We could not send the code on WhatsApp. Check that this number
  * server's. Drawn only while the server sends codes (`pinNeedsCode`); before that the team does it on a call.
  * What is typed is never kept on the phone: after saving only the server's masked copy shows.
  */
-export function PayoutForm({ profileId, onSaved }: { profileId: string; onSaved: () => void }) {
+export function PayoutForm({ profileId, onSaved, startOpen = false }: { profileId: string; onSaved: () => void; /** Drawn after a "Change" link: the form shows at once, with no button of its own first. */ startOpen?: boolean }) {
   const api = useCustomerApi();
   const steps = useStepsApi();
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [method, setMethod] = useState(UPI);
   const [upiId, setUpiId] = useState('');
   const [account, setAccount] = useState('');

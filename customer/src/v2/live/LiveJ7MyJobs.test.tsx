@@ -1,12 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { networkError } from '@/api/errors';
+import type { Match, MeetingState } from '@/api/meetings';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { router } from '@/test/expo-router-mock';
 import { account, bizProfile, jsHome, jsProfile, runningJsHome } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import J7MyJobs from '../screens/J7MyJobs';
 import { V2Provider } from '../store';
-import LiveJ7MyJobs, { detailsOf } from './LiveJ7MyJobs';
+import LiveJ7MyJobs, { jobsTab, looseMatches } from './LiveJ7MyJobs';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -53,22 +54,28 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     jest.clearAllMocks();
   });
 
-  it('shows the whole journey newest first, each step with its date', async () => {
+  it('shows the whole journey, each interview in its part with its date and how far it got', async () => {
     const api = apiWith();
     await draw(api);
     await screen.findByTestId('j7-entry-e-offer');
     expect(api.journey).toHaveBeenCalledWith('p-js');
-    expect(shownEntries()).toEqual(['j7-entry-e-offer', 'j7-entry-e-booked', 'j7-entry-e-missed', 'j7-entry-e-shared']);
-    expect(screen.getByTestId('j7-entry-e-offer')).toHaveTextContent(/Waiting for your answer.*Sun 6 Dec.*Interview offer: Housekeeping in BTM Layout.*₹17,000 – ₹19,000 a month.*Interview: Fri 2 Jan, 11:00 AM · Walk-in.*Reply by Thu 1 Jan, 5:30 PM/);
-    expect(screen.getByTestId('j7-entry-e-booked')).toHaveTextContent(/Interview booked.*Fri 4 Dec.*Interview booked at Test Tiffins.*Sat 3 Jan, 11:00 AM.*12 Test Road/);
-    expect(screen.getByTestId('j7-entry-e-missed')).toHaveTextContent(/Missed.*Wed 2 Dec.*You did not go to the interview at Example Mess.*This counted as a warning\./);
-    expect(screen.getByTestId('j7-entry-e-shared')).toHaveTextContent(/Profile sent.*Tue 1 Dec.*Your profile was sent to a business for Housekeeping in BTM Layout/);
+    // What is still open, newest first, then where the profile was sent.
+    expect(shownEntries()).toEqual(['j7-entry-e-offer', 'j7-entry-e-booked', 'j7-entry-e-shared']);
+    expect(screen.getByTestId('j7-entry-e-offer')).toHaveTextContent(/Waiting for your answer.*Sun 6 Dec.*Housekeeping.*BTM Layout · ₹17,000 – ₹19,000 a month · Walk-in.*You said yes.*Result.*Interview: Fri 2 Jan, 11:00 AM.*Reply by Thu 1 Jan, 5:30 PM/);
+    expect(screen.getByTestId('j7-entry-e-booked')).toHaveTextContent(/Interview booked.*Fri 4 Dec.*Housekeeping · Test Tiffins.*Sat 3 Jan, 11:00 AM.*12 Test Road/);
+    expect(screen.getByTestId('j7-entry-e-shared')).toHaveTextContent(/Your profile was sent to a business for Housekeeping in BTM Layout.*Tue 1 Dec/);
+    await fireEvent.press(screen.getByText('Closed · 1'));
+    expect(screen.getByTestId('j7-entry-e-missed')).toHaveTextContent(/Missed.*Wed 2 Dec.*Housekeeping · Example Mess.*This counted as a warning\./);
+    await fireEvent.press(screen.getByText('Joined · 0'));
+    expect(screen.getByTestId('j7-joined-none')).toHaveTextContent(/When you join a job, it shows here\./);
   });
 
-  it('shows the server\'s counts and its day count, in the server\'s own terms', async () => {
+  it('counts from the server\'s journey and shows its day count, in the server\'s own terms', async () => {
     await draw();
-    expect(await screen.findByTestId('j7-guarantee')).toHaveTextContent(/Your 30-day guarantee.*Day 12 of 30.*Ends Mon 19 Jan/);
-    expect(screen.getByTestId('j7-counts')).toHaveTextContent(/3.*Profile sent.*2.*Offers.*1.*Interviews/);
+    expect(await screen.findByTestId('j7-guarantee')).toHaveTextContent(/Your 30-day guarantee.*Started.*Sat 20 Dec.*Ends on.*Mon 19 Jan.*Day 12 of 30.*18 days left/);
+    expect(screen.getByTestId('j7-counts')).toHaveTextContent(/1.*Interviews now.*0.*Waiting for result.*0.*Jobs got/);
+    // The amount is there because Home says that it was paid.
+    await waitFor(() => expect(screen.getByTestId('j7-guarantee')).toHaveTextContent(/Paid.*₹499/));
     // The new promise is not on the server: it is not stated here.
     for (const future of [/3 jobs/, /3 more/, /money back/i, /Placement service/, /60 days/]) expect(screen.queryByText(future)).toBeNull();
   });
@@ -82,7 +89,8 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
         home: async () => runningJsHome({ guarantee: { status: 'ended', day: 30, totalDays: 30, endsOn: '2026-01-31', hits: 1, maxHits: 3 } }),
       }),
     );
-    expect(await screen.findByTestId('j7-guarantee')).toHaveTextContent(/Ended Sat 31 Jan/);
+    expect(await screen.findByTestId('j7-guarantee')).toHaveTextContent(/Over.*Ended.*Sat 31 Jan/);
+    expect(screen.queryByText(/days left/)).toBeNull();
     expect(screen.getByTestId('j7-entry-e-no')).toHaveTextContent(/This is not a warning\.$/);
     expect(screen.queryByText(/days continue/)).toBeNull();
   });
@@ -91,7 +99,8 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     await draw(
       apiWith({ home: async () => runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }) }),
     );
-    expect(await screen.findByTestId('j7-waiting')).toHaveTextContent(/Your profile is paused/);
+    expect(await screen.findByTestId('j7-waiting')).toHaveTextContent(/Your profile is paused.*To start again, talk to Laboura from Help\./);
+    expect(screen.queryByText(/\bfee\b|how to pay/i)).toBeNull();
     expect(screen.queryByTestId('j7-guarantee')).toBeNull();
     expect(screen.getByTestId('j7-entry-e-booked')).toBeTruthy();
   });
@@ -118,14 +127,16 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
       }),
     );
     expect(await screen.findByTestId('j7-warning-count')).toHaveTextContent('1 of 3');
-    expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/Did not reply to an offer in time.*Thu 3 Dec · Removed by our team.*Did not go to an interview.*Tue 1 Dec.*3 warnings pause your profile, with no refund\. You have 2 left\./);
+    expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/Did not reply to an offer in time.*Thu 3 Dec · Removed by our team.*Did not go to an interview.*Tue 1 Dec.*3 warnings pause your profile.*You have 2 left\./);
+    // Someone who paid is told about the refund too.
+    await waitFor(() => expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/with no refund/));
     await fireEvent.press(screen.getByTestId('j7-warning-help'));
     expect(router.push).toHaveBeenCalledWith('/v2/Q4Appeal');
   });
 
-  it('says "No warnings." when the server has none', async () => {
+  it('says that all is clear when the server has no warning', async () => {
     await draw(apiWith({ journey: async () => journey({ hits: [], counts: { shared: 3, offers: 2, interviews: 1, hits: 0, hitsMax: 3 } }) }));
-    expect(await screen.findByTestId('j7-warnings')).toHaveTextContent(/No warnings\..*You have 3 left\./);
+    expect(await screen.findByTestId('j7-warnings')).toHaveTextContent(/No warnings\. All clear\..*You have 3 left\./);
     expect(screen.getByTestId('j7-warning-count')).toHaveTextContent('0 of 3');
   });
 
@@ -144,19 +155,22 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
       }),
     );
     await screen.findByTestId('j7-entry-e-offer');
-    expect(screen.queryByText(/Secret Shop/)).toBeNull();
-    expect(screen.queryByText(/Hidden Road/)).toBeNull();
+    for (const part of ['Active · 1', 'Closed · 2']) {
+      await fireEvent.press(screen.getByText(part));
+      expect(screen.queryByText(/Secret Shop/)).toBeNull();
+      expect(screen.queryByText(/Hidden Road/)).toBeNull();
+    }
   });
 
   it('paid interviews on: once the person is selected, the 30-day count is no longer shown', async () => {
     const config = async () => ({ ...(await fakeApi({}).config()), appInterviews: true });
     const done = (result: 'selected' | 'not_selected') => async () =>
       journey({ entries: [entry({ id: 'e-res', kind: 'interview_done', at: '2026-12-08T06:00:00Z', result, businessName: 'Test Tiffins' })] });
-    const { unmount } = await draw(apiWith({ config, journey: done('selected') }));
-    expect(await screen.findByTestId('j7-entry-e-res')).toHaveTextContent(/Selected at Test Tiffins/);
+    const { unmount } = await draw(apiWith({ config, matches: async () => [], journey: done('selected') }));
+    expect(await screen.findByTestId('j7-entry-e-res')).toHaveTextContent(/Selected.*Housekeeping · Test Tiffins/);
     await waitFor(() => expect(screen.queryByTestId('j7-guarantee')).toBeNull());
     await unmount();
-    await draw(apiWith({ config, journey: done('not_selected') }));
+    await draw(apiWith({ config, matches: async () => [], journey: done('not_selected') }));
     expect(await screen.findByTestId('j7-guarantee')).toBeTruthy();
   });
 
@@ -175,10 +189,13 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
           }),
       }),
     );
-    expect(await screen.findByTestId('j7-entry-e-yes')).toHaveTextContent(/Selected.*Tue 8 Dec.*Selected at Test Tiffins.*Salary ₹18,000.*Joining on Mon 14 Dec/);
-    await waitFor(() => expect(screen.getByTestId('j7-entry-e-no')).toHaveTextContent(/Not selected at Example Mess.*Not selected this time\. This is not a warning, and your 30 days continue\./));
+    expect(await screen.findByTestId('j7-entry-e-yes')).toHaveTextContent(/Selected.*Tue 8 Dec.*Housekeeping · Test Tiffins.*Salary ₹18,000.*Joining on Mon 14 Dec/);
+    expect(screen.getByTestId('j7-counts')).toHaveTextContent(/1.*Jobs got/);
+    await fireEvent.press(screen.getByText('Joined · 1'));
+    expect(screen.getByTestId('j7-entry-e-joined')).toHaveTextContent(/Joined.*Housekeeping · Test Tiffins/);
+    await fireEvent.press(screen.getByText('Closed · 3'));
+    await waitFor(() => expect(screen.getByTestId('j7-entry-e-no')).toHaveTextContent(/Not selected.*Housekeeping · Example Mess.*Not selected this time\. This is not a warning, and your 30 days continue\./));
     expect(screen.getByTestId('j7-entry-e-moved')).toHaveTextContent(/New time: Mon 28 Dec, 11:00 AM/);
-    expect(screen.getByTestId('j7-entry-e-joined')).toHaveTextContent(/Joined.*You joined Test Tiffins/);
     expect(screen.queryByText(/attitude_problem/)).toBeNull();
     expect(screen.queryByText(/offer_not_followed_up/)).toBeNull();
   });
@@ -205,19 +222,21 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(api.payFirstHire).not.toHaveBeenCalled();
   });
 
-  it('an empty journey while the server is matching says so in plain words', async () => {
+  it('an empty journey says in plain words what will show there', async () => {
     await draw(apiWith({ journey: async () => none() }));
-    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/Nothing here yet.*Every step of your job search will show here\./);
+    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
     expect(screen.queryByTestId('j7-waiting')).toBeNull();
+    expect(screen.queryByTestId('j7-empty-checks')).toBeNull();
     expect(screen.queryByTestId('j7-answer')).toBeNull();
   });
 
-  it('an empty journey with a sign-up that is not finished says what is still to do', async () => {
+  it('an old server and a new person: the page is calm, names no fee, and offers the photo and ID check', async () => {
     await draw(apiWith({ journey: async () => none({ guarantee: null }), home: async () => jsHome() }));
-    const card = await screen.findByTestId('j7-waiting');
-    expect(card).toHaveTextContent(/Interviews start after your sign-up is complete.*Still to do: permission, photo, fee, ID check\./);
-    expect(card).toHaveTextContent(/Laboura's team will tell you how to pay the fee\./);
-    expect(screen.queryByTestId('j7-empty')).toBeNull();
+    expect(await screen.findByTestId('j7-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(screen.queryByText(/\bfee\b|refund|how to pay|₹|sign-up|still to do/i)).toBeNull();
+    expect(screen.getByTestId('j7-warnings')).toHaveTextContent(/3 warnings pause your profile\. You have 3 left\./);
+    await fireEvent.press(screen.getByTestId('j7-empty-checks'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
   });
 
   it('a journey that cannot be loaded says so and offers a retry', async () => {
@@ -229,13 +248,14 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(await screen.findByTestId('j7-entry-e-offer')).toBeTruthy();
   });
 
-  it('shows no sample value: no made-up job, count, fee or tab', async () => {
+  it('shows no sample value: no made-up job, count or promise', async () => {
     await draw();
     await screen.findByTestId('j7-entry-e-offer');
-    for (const sample of [/\[Shop name\]/, /Puttenahalli/, /Jayanagar/, /JP Nagar/, /Cook\b/, /cooking trial/i, /Active · 2/, /Interviews now/, /Waiting for result/, /Jobs got/, /₹499/, /See receipt/, /15 Jan/, /All clear/, /Appeal/, /Your money is protected/]) {
+    for (const sample of [/\[Shop name\]/, /Puttenahalli/, /Jayanagar/, /JP Nagar/, /Cook\b/, /cooking trial/i, /Closed · 2/, /See receipt/, /15 Jan/, /All clear/, /Appeal/, /Your money is protected/]) {
       expect(screen.queryByText(sample)).toBeNull();
     }
-    expect(screen.queryByRole('tab')).toBeNull();
+    // The normal tabs, with no made-up number on them.
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
   });
 
   it('an account with no job seeker profile goes to the start and asks the server nothing', async () => {
@@ -245,12 +265,32 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(api.journey).not.toHaveBeenCalled();
   });
 
-  it('writes under a step only what the server sent for it', () => {
-    expect(detailsOf(entry({ id: 'o', kind: 'offer', salaryMinPaise: null, salaryMaxPaise: null }), running)).toEqual([]);
-    expect(detailsOf(entry({ id: 'n', kind: 'interview_done', result: 'not_selected', resultReason: 'attitude_problem' }), null)).toEqual(['Not selected this time. This is not a warning.']);
-    expect(detailsOf(entry({ id: 'c', kind: 'interview_cancelled', cancelReason: 'offer_not_followed_up' }), running)).toEqual([]);
-    // A closed offer has no "Reply by".
-    expect(detailsOf(entry({ id: 'o', kind: 'offer', replyDueAt: '2099-01-01T12:00:00Z', canReply: false }), running)).toEqual(['₹17,000 – ₹19,000 a month']);
+  it('paid interviews on: a match without a fixed interview is among the active ones; a fixed one is not shown twice', async () => {
+    const config = async () => ({ ...(await fakeApi({}).config()), appInterviews: true });
+    const match = (state: MeetingState, startsAt: string | null): Match => ({
+      key: `v-${state}`, vacancyId: `v-${state}`, job: { trade: 'Cook', roleTitle: null, area: 'Test Nagar', salaryMinPaise: null, salaryMaxPaise: null, salaryPeriod: null }, person: null, place: null,
+      meeting: { id: `m-${state}`, state, timesOffered: [], timeChosen: null, payBy: null, startsAt, needs: { payment: false, idCheck: false, idWithTeam: false } },
+    });
+    const matches = [match('waiting_business', null), match('booked', '2099-01-03T05:30:00.000Z'), match('declined', null)];
+    expect(looseMatches(matches, journey()).map((m) => m.key)).toEqual(['v-waiting_business', 'v-declined']);
+    await draw(apiWith({ config, matches: async () => matches }));
+    const card = await screen.findByTestId('j7-match-v-waiting_business');
+    expect(card).toHaveTextContent(/Both said yes.*Cook.*Test Nagar.*Interested.*Both yes.*Interview.*Result/);
+    expect(screen.queryByTestId('j7-match-v-booked')).toBeNull();
+    await fireEvent.press(card);
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J5Requests');
+    await fireEvent.press(screen.getByText('Closed · 2'));
+    expect(screen.getByTestId('j7-match-v-declined')).toHaveTextContent(/Said no/);
+  });
+
+  it('puts every kind of step in one part', () => {
+    expect(jobsTab(entry({ id: 'a', kind: 'shared' }))).toBeNull();
+    expect(jobsTab(entry({ id: 'a', kind: 'offer', canReply: true }))).toBe('active');
+    expect(jobsTab(entry({ id: 'a', kind: 'offer' }))).toBe('closed');
+    expect(jobsTab(entry({ id: 'a', kind: 'interview_done' }))).toBe('active');
+    expect(jobsTab(entry({ id: 'a', kind: 'interview_done', result: 'not_selected' }))).toBe('closed');
+    expect(jobsTab(entry({ id: 'a', kind: 'joined' }))).toBe('joined');
+    for (const kind of ['offer_declined', 'offer_no_reply', 'interview_missed', 'interview_cancelled', 'interview_rescheduled'] as const) expect(jobsTab(entry({ id: 'a', kind }))).toBe('closed');
   });
 
   describe('the switch in J7MyJobs', () => {

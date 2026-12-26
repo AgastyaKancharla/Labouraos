@@ -5,9 +5,10 @@ import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile } from '@/test/fixtures';
 import { configWith, peoplePage, suitablePerson } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
+import { vacancyView } from '@/test/v3bFixtures';
 import B4Candidate from '../screens/B4Candidate';
 import { V2Provider } from '../store';
-import LiveB4Candidate from './LiveB4Candidate';
+import LiveB4Candidate, { whyFits } from './LiveB4Candidate';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -40,6 +41,23 @@ describe('one connected person (LiveB4Candidate)', () => {
     for (const sample of [/₹/, /Aadhaar/, /Selfie/, /15% option/, /24 hours/, /WhatsApp/, /JP Nagar/, /Your 3/i, /Call/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByLabelText('Verified')).toBeNull();
     expect(api.payFirstHire).not.toHaveBeenCalled();
+  });
+
+  it('says why the person fits only from the vacancy and the person\'s own answers', async () => {
+    const api = fakeApi({ config: configWith(true), suitablePeople: async () => peoplePage(), vacancyView: async () => vacancyView() });
+    await show(api);
+    expect(await screen.findByTestId('b4-why')).toHaveTextContent(/Does the work you need: Housekeeping.*Has the experience you asked for: 5 years of work/);
+    expect(api.vacancyView).toHaveBeenCalledWith('p-biz', 'v-1');
+    expect(whyFits(suitablePerson(), null)).toEqual([]);
+    expect(whyFits(suitablePerson({ trade: 'Cook', yearsExperience: 1 }), { trade: 'Waiter', experienceYears: 3 })).toEqual([]);
+    expect(whyFits(suitablePerson({ yearsExperience: null }), { trade: 'Housekeeping', experienceYears: 2 })).toEqual(['Does the work you need: Housekeeping']);
+  });
+
+  it('how it goes on: with paid interviews but no payment in the app, nothing speaks of paying', async () => {
+    const config = async () => ({ ...(await configWith(true)()), appInterviews: true });
+    await show(fakeApi({ config, suitablePeople: async () => peoplePage() }));
+    expect(await screen.findByTestId('b4-how')).toHaveTextContent(/You tap Interested. It is free.*pick the times for the interview under Hiring/);
+    expect(screen.queryByText(/\bfee\b|\bpay\b|paid|GST/i)).toBeNull();
   });
 
   it('"I\'m interested" sends it for that vacancy and person, and can be taken back', async () => {
@@ -118,7 +136,7 @@ describe('one connected person (LiveB4Candidate)', () => {
     await off.unmount();
 
     const due = await show(fakeApi({ config: configWith(true), suitablePeople: async () => peoplePage([], { waiting: 'fee_due' }) }));
-    expect(await screen.findByTestId('b4-waiting')).toHaveTextContent(/A fee is due first/);
+    expect(await screen.findByTestId('b4-waiting')).toHaveTextContent(/People are not showing for this vacancy right now/);
     expect(screen.queryByTestId('b4-interested')).toBeNull();
     await due.unmount();
 

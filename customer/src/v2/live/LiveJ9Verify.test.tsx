@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
-import { PIN_PROOF, type LegalDocumentView, type ProfileSummary } from '@/api/types';
+import { PIN_PROOF, type LegalDocumentView, type ProfileDetails, type ProfileSummary } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsHome, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
@@ -17,6 +17,15 @@ const TOKEN = 'b'.repeat(64);
 /** The server's switch for paying in the app (GET /config `appPayments`). */
 let payOn = false;
 
+/** What the server has of him (made up), for the ID card. */
+const details: ProfileDetails = {
+  profileId: 'p-js', kind: 'job_seeker', code: 'JS-1234', canEdit: true, locked: {},
+  values: { name: 'Ravi K', locality: 'BTM Layout', travelDistanceKm: 5, trades: [{ trade: 'Cook', years: 4 }], minSalary: 1_600_000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', spokenLanguages: ['Kannada', 'Hindi'] },
+};
+
+/** No page of this visit says a word about a fee (his ID card may say the salary he wants). */
+const noFee = () => expect(screen.queryByText(/\bfee\b|₹499|to pay\b|UPI/i)).toBeNull();
+
 function spied(withoutCode = true): jest.Mocked<StepsApi> {
   const steps = mockStepsApi(0, undefined, { withoutCode });
   for (const key of Object.keys(steps) as (keyof StepsApi)[]) jest.spyOn(steps, key);
@@ -26,7 +35,7 @@ function spied(withoutCode = true): jest.Mocked<StepsApi> {
 async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps: StepsApi, sheetLink: () => Promise<{ url: string }> = async () => ({ url: `https://app.test/p/x/${TOKEN}` }), more: Parameters<typeof fakeApi>[0] = {}, own: Partial<ProfileSummary> = {}, extra: Record<string, string> = {}) {
   searchParams.current = { ...(kind === 'job_seeker' ? {} : { for: kind }), ...extra };
   const profile = { ...(kind === 'job_seeker' ? jsProfile : kind === 'business' ? bizProfile : refProfile), ...own };
-  const api = fakeApi({ sheetLink, requestCallback: async () => ({ id: 'cb-1' }), ...(payOn ? { config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true }) } : {}), ...more });
+  const api = fakeApi({ sheetLink, profileDetails: async () => details, requestCallback: async () => ({ id: 'cb-1' }), ...(payOn ? { config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true, appPayments: true }) } : {}), ...more });
   await renderWithApp(
     <V2Provider>
       <StepsApiProvider api={steps}>
@@ -80,24 +89,63 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await scan('<qr text>');
     await waitFor(() => expect(steps.registrationAadhaarQr).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, '<qr text>'));
 
-    expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your ID check is done.*Only the fee is left.*Nothing is paid here/);
+    // The end says that nothing more is needed: not a word about a fee, with the switches off as on an old server.
+    expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your ID check is done.*Nothing more is needed from you now/);
+    noFee();
+    // His own card, from the server's details, verified only now.
+    expect(await screen.findByText('Ravi K')).toBeTruthy();
+    expect(screen.getByText('Cook · 4 years')).toBeTruthy();
+    expect(screen.getByText('BTM Layout · up to 5 km from home')).toBeTruthy();
+    expect(screen.getByText('VERIFIED')).toBeTruthy();
     for (const call of [steps.acceptRegistrationTerms, steps.registrationTerms, steps.paymentSummary, steps.utrHint, steps.sendPaymentOnlyLink, steps.sendLinkOtp]) expect(call).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByTestId('j9-call'));
-    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'payment', when: 'now', from: null, to: null, note: null }));
+    expect(screen.queryByTestId('j9-call')).toBeNull();
     await fireEvent.press(screen.getByTestId('j9-home'));
     expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
   });
 
-  it('job seeker: someone who comes back sees what is done, and that nothing is paid here', async () => {
+  it('job seeker: someone who comes back sees what is done and why each step is there, and no word about a fee', async () => {
     const steps = spied();
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
     await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
     await draw('job_seeker', steps);
-    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/Later/);
+    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*Done.*2\. Show your ID.*To do.*It proves you are a real person/);
+    expect(screen.getByText('One short step')).toBeTruthy();
+    noFee();
     await fireEvent.press(screen.getByTestId('reg-resume-continue'));
     expect(await screen.findByTestId('reg-id')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy();
+    noFee();
+  });
+
+  it('"Do it later" goes home, and nothing is sent', async () => {
+    const steps = spied();
+    await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+    await draw('job_seeker', steps);
+    await fireEvent.press(await screen.findByTestId('j9-do-later'));
+    expect(router.replace).toHaveBeenCalledWith('/v2/J2Home');
+    expect(steps.registrationSelfie).not.toHaveBeenCalled();
+  });
+
+  it('another ID: the kind, the number and a photo of the card go to the team, and the page says so', async () => {
+    const steps = spied();
+    await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+    await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+    await draw('job_seeker', steps);
+    await fireEvent.press(await screen.findByTestId('reg-resume-continue'));
+    await fireEvent.press(await screen.findByTestId('id-other'));
+    expect(screen.getByText('Use another ID')).toBeTruthy();
+    expect(screen.getByTestId('id-next')).toBeDisabled();
+    await fireEvent.press(screen.getByText('Voter ID'));
+    await fireEvent.changeText(screen.getByTestId('id-number'), 'abc1234567');
+    await fireEvent.press(screen.getByTestId('id-next'));
+    await fireEvent.press(await screen.findByTestId('id-card-camera-take'));
+    await fireEvent.press(await screen.findByTestId('id-card-camera-use'));
+    await waitFor(() => expect(steps.registrationOtherId).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, 'voter_id', 'ABC1234567', expect.objectContaining({ type: 'image/jpeg' }), 'nonce'));
+    expect(await screen.findByTestId('id-pending')).toHaveTextContent(/We have your ID/);
+    // Not checked yet: nothing says verified.
+    expect(screen.queryByText('VERIFIED')).toBeNull();
   });
 
   it('new terms are read and accepted here with the PIN, then the steps go on', async () => {
@@ -199,8 +247,8 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       const steps = spied();
       await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
       await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
-      await draw('job_seeker', steps);
-      expect(await screen.findByTestId('reg-resume')).not.toHaveTextContent(/Later/);
+      await draw('job_seeker', steps, undefined, {}, {}, { pay: '1' });
+      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/Confirm your interview.*₹499, paid once, for up to 3 interviews/);
       await fireEvent.press(screen.getByTestId('reg-resume-continue'));
 
       // The terms and the amount are the server's; there is nothing to pay with before the tick.
@@ -218,13 +266,28 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       expect(screen.queryByTestId('reg-paid')).toBeNull();
     });
 
+    it('job seeker without an interview that waits: the steps end with the ID check, and no fee is named or asked', async () => {
+      const steps = spied();
+      await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
+      await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
+      await draw('job_seeker', steps);
+      expect(await screen.findByTestId('reg-resume')).toBeTruthy();
+      noFee();
+      await fireEvent.press(screen.getByTestId('reg-resume-continue'));
+      await scan('<qr text>');
+      expect(await screen.findByTestId('j9-later')).toBeTruthy();
+      noFee();
+      expect(screen.queryByTestId('reg-pay')).toBeNull();
+      expect(steps.acceptRegistrationTerms).not.toHaveBeenCalled();
+    });
+
     it('paid interviews: the ID check comes before the fee, on the list and on the page', async () => {
       const steps = spied();
       await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
       await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
       const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, appPayments: true, appInterviews: true });
       await draw('job_seeker', steps, undefined, { config }, {}, { pay: '1' });
-      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/3\. Check your ID.*4\. Pay ₹499/);
+      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*2\. Show your ID.*3\. Confirm your interview.*₹499/);
       await fireEvent.press(screen.getByTestId('reg-resume-continue'));
       expect(await screen.findByTestId('reg-id')).toBeTruthy();
       expect(screen.queryByTestId('reg-pay')).toBeNull();
@@ -237,13 +300,13 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
       await steps.acceptRegistrationTerms(TOKEN, PAGE_PASS_REQUEST_ID);
       await steps.utrHint('mock-pay', '431212008877');
-      await draw('job_seeker', steps);
+      await draw('job_seeker', steps, undefined, {}, {}, { pay: '1' });
       expect(await screen.findByTestId('reg-confirming')).toHaveTextContent(/do not pay again/);
       expect(screen.queryByTestId('reg-pay-qr')).toBeNull();
       expect(screen.queryByTestId('reg-resume')).toBeNull();
     });
 
-    it('business: after signing, the button goes to the fee page of this app, never the old first hire screen', async () => {
+    it('business: after signing, no fee is asked: a business pays after a match', async () => {
       const steps = spied();
       await draw('business', steps);
       await fireEvent.press(await screen.findByTestId('owner-selfie-take'));
@@ -255,8 +318,9 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await fireEvent.changeText(screen.getByTestId('agree-name'), 'Test Owner');
       for (const tick of ['terms', 'authority', 'recording']) await fireEvent.press(screen.getByTestId(`agree-tick-${tick}`));
       await fireEvent.press(screen.getByTestId('agree-sign'));
-      await fireEvent.press(await screen.findByTestId('j9-first-hire'));
-      expect(router.push).toHaveBeenLastCalledWith('/v2/P1Pay?for=business');
+      expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your agreement is signed/);
+      expect(screen.queryByTestId('j9-first-hire')).toBeNull();
+      expect(router.push).not.toHaveBeenCalled();
       expect(screen.queryByTestId('agree-first-hire')).toBeNull();
       expect(router.replace).not.toHaveBeenCalledWith('/first-hire');
     });

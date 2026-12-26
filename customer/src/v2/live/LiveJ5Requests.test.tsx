@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
+import type { Match, MeetingState } from '@/api/meetings';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { router } from '@/test/expo-router-mock';
 import { account, bizProfile, jsHome, jsProfile, runningJsHome } from '@/test/fixtures';
@@ -55,8 +56,8 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     const card = await screen.findByTestId('j5-offer-e-offer');
     expect(api.journey).toHaveBeenCalledWith('p-js');
     expect(card).toHaveTextContent(/Reply in \d+ days/);
-    expect(card).toHaveTextContent(/Reply by Thu 1 Jan, 5:30 PM/);
-    expect(card).toHaveTextContent(/Interview offer: Housekeeping.*Job.*Housekeeping.*Salary.*₹17,000 – ₹19,000 a month.*Area.*BTM Layout.*Interview.*Fri 2 Jan, 11:00 AM · Walk-in/);
+    expect(card).toHaveTextContent(/Sent Sat 5 Dec, 11:30 AM/);
+    expect(card).toHaveTextContent(/A business in BTM Layout wants to meet you.*Job.*Housekeeping.*Salary.*₹17,000 – ₹19,000 a month.*They suggest.*Fri 2 Jan, 11:00 AM · Walk-in.*Reply before.*Thu 1 Jan, 5:30 PM/);
     expect(card).toHaveTextContent(/You will see the name and address of the business after you say yes\./);
     expect(screen.queryByTestId('j5-empty')).toBeNull();
     expect(api.replyToOffer).not.toHaveBeenCalled();
@@ -80,7 +81,8 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     await draw(apiWith({ journey: async () => journey({ entries: [offer({ salaryMinPaise: null, salaryMaxPaise: null, area: null, startsAt: null, interviewType: null })] }) }));
     const card = await screen.findByTestId('j5-offer-e-offer');
     expect(card).toHaveTextContent(/Job.*Housekeeping/);
-    expect(card).not.toHaveTextContent(/Salary|Area|₹/);
+    expect(card).toHaveTextContent(/A business wants to meet you/);
+    expect(card).not.toHaveTextContent(/Salary|They suggest|₹/);
   });
 
   it('Yes sends exactly the yes for that interview and says it was saved', async () => {
@@ -98,7 +100,7 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     const api = apiWith({ replyToOffer: async () => answered() });
     await draw(api);
     await fireEvent.press(await screen.findByTestId('j5-no-e-offer'));
-    expect(screen.getByText('Why not? You can skip this.')).toBeTruthy();
+    expect(screen.getByText('Why not this job?')).toBeTruthy();
     expect(api.replyToOffer).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Too far'));
     expect(api.replyToOffer).not.toHaveBeenCalled();
@@ -180,30 +182,101 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
 
   it('with no offer waiting it says so in plain words', async () => {
     await draw(apiWith({ journey: async () => answered() }));
-    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No offer is waiting for your answer.*A new interview offer will show here\./);
-    expect(screen.queryByTestId('j5-waiting')).toBeNull();
+    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    // Everything of this person is done, so nothing is left to do meanwhile.
+    expect(screen.queryByTestId('j5-empty-checks')).toBeNull();
   });
 
   it('an offer already answered or closed is not asked again', async () => {
     await draw(apiWith({ journey: async () => journey({ entries: [offer({ canReply: false })] }) }));
     expect(await screen.findByTestId('j5-empty')).toBeTruthy();
     expect(screen.queryByTestId('j5-yes-e-offer')).toBeNull();
+    await fireEvent.press(screen.getByText('Past · 1'));
+    expect(screen.getByTestId('j5-past-e-offer')).toHaveTextContent(/Offer.*Housekeeping/);
   });
 
-  it('a sign-up that is not finished is the reason given for an empty list', async () => {
+  it('an old server and a new person: the page is calm, names no fee, and offers the photo and ID check', async () => {
     await draw(apiWith({ journey: async () => journey({ guarantee: null, entries: [] }), home: async () => jsHome() }));
-    const card = await screen.findByTestId('j5-waiting');
-    expect(card).toHaveTextContent(/Interviews start after your sign-up is complete/);
-    expect(card).toHaveTextContent(/Still to do: permission, photo, fee, ID check\. Go to Home to do/);
-    expect(card).toHaveTextContent(/Laboura's team will tell you how to pay the fee\./);
-    expect(screen.queryByTestId('j5-empty')).toBeNull();
+    expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*When a business wants to meet you, it shows here\./);
+    expect(screen.queryByText(/\bfee\b|how to pay|₹|sign-up|still to do/i)).toBeNull();
+    const checks = screen.getByTestId('j5-empty-checks');
+    expect(checks).toHaveTextContent(/Your permission, photo and ID check.*Do it now, and no interview has to wait for it/);
+    await fireEvent.press(checks);
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J9Verify');
   });
 
-  it('a booked interview is listed with its business and opens that interview', async () => {
+  it('a profile paused after its warnings says how to start again, and nothing about paying', async () => {
+    const paused = jsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } });
+    await draw(apiWith({ journey: async () => journey({ guarantee: null, entries: [] }), home: async () => paused }));
+    await waitFor(() => expect(screen.getByTestId('j5-empty')).toHaveTextContent(/Your profile is paused.*To start again, talk to Laboura from Help\./));
+    expect(screen.queryByText(/\bfee\b|how to pay/i)).toBeNull();
+  });
+
+  it('an offer the person said yes to stands under Accepted until its details come', async () => {
+    const yes = offer({ canReply: false });
+    await draw(apiWith({ journey: async () => journey({ entries: [yes] }), home: async () => runningJsHome({ interviewAccepted: { startsAt: '2099-01-02T05:30:00Z' } }) }));
+    expect(await screen.findByTestId('j5-booked-e-offer')).toHaveTextContent(/You said yes.*Housekeeping.*The details of the business are on their way\./);
+  });
+
+  it('what is over is under Past, with what came of it', async () => {
+    const entries = [
+      entry({ id: 'e-no', kind: 'offer_declined' }),
+      entry({ id: 'e-lost', kind: 'interview_done', result: 'not_selected', businessName: 'Example Mess', interviewId: 'iv-3' }),
+      entry({ id: 'e-missed', kind: 'interview_missed', businessName: 'Example Mess', hit: true }),
+      entry({ id: 'e-shared', kind: 'shared' }),
+    ];
+    await draw(apiWith({ journey: async () => journey({ entries }) }));
+    await fireEvent.press(await screen.findByText('Past · 3'));
+    expect(screen.getByTestId('j5-past-e-no')).toHaveTextContent(/You said no.*No warning for this\./);
+    expect(screen.getByTestId('j5-past-e-lost')).toHaveTextContent(/Not selected.*Housekeeping · Example Mess.*This is not a warning\./);
+    expect(screen.getByTestId('j5-past-e-missed')).toHaveTextContent(/Missed.*This counted as a warning\./);
+    expect(screen.queryByTestId('j5-past-e-shared')).toBeNull();
+  });
+
+  describe('paid interviews on', () => {
+    const TIME = '2099-01-05T05:30:00.000Z';
+    const config = async () => ({ ...(await fakeApi({}).config()), appInterviews: true });
+    const match = (state: MeetingState, over: Partial<Match> = {}): Match => ({
+      key: `v-${state}`, vacancyId: `v-${state}`, job: { trade: 'Cook', roleTitle: null, area: 'Test Nagar', salaryMinPaise: 1_500_000, salaryMaxPaise: 1_800_000, salaryPeriod: 'monthly' }, person: null, place: null,
+      meeting: { id: `m-${state}`, state, timesOffered: [TIME], timeChosen: null, payBy: new Date(Date.now() + 5.5 * 3_600_000).toISOString(), startsAt: null, needs: { payment: true, idCheck: true, idWithTeam: false } },
+      ...over,
+    });
+    const show = (matches: Match[], entries: JourneyEntry[] = []) => draw(apiWith({ config, matches: async () => matches, journey: async () => journey({ entries }) }));
+
+    it('each match stands in its own part, with the real numbers', async () => {
+      await show([match('waiting_seeker'), match('waiting_business'), match('not_taken')]);
+      expect(await screen.findByTestId('match-v-waiting_seeker')).toHaveTextContent(/Reply in 5 hours.*A business in Test Nagar wants to meet you.*Job.*Cook.*Salary.*₹15,000 to ₹18,000 a month.*Mon 5 Jan, 11:00 AM/);
+      expect(screen.queryByTestId('match-v-waiting_business')).toBeNull();
+      await fireEvent.press(screen.getByText('Accepted · 1'));
+      expect(screen.getByTestId('match-v-waiting_business')).toHaveTextContent(/Both said yes.*You pay nothing now/);
+      await fireEvent.press(screen.getByText('Past · 1'));
+      expect(screen.getByTestId('match-v-not_taken')).toHaveTextContent(/The time to take this interview is over/);
+    });
+
+    it('a fixed interview opens the page at Accepted, once, and its page is asked for by its time', async () => {
+      const booked = match('booked', { place: { name: 'Test Tiffins', address: '12 Test Road', area: null, contactPerson: 'Meena', latitude: 12.9, longitude: 77.5 } });
+      booked.meeting = { ...booked.meeting!, startsAt: TIME };
+      await show([booked], [entry({ id: 'e-same', kind: 'interview_booked', interviewId: 'iv-1', businessName: 'Test Tiffins', startsAt: TIME })]);
+      await fireEvent.press(await screen.findByTestId('match-v-booked-change'));
+      expect(router.push).toHaveBeenLastCalledWith(`/v2/J6Interview?at=${encodeURIComponent(TIME)}`);
+      expect(screen.queryByTestId('j5-booked-e-same')).toBeNull();
+    });
+
+    it('with nothing yet it says what leads to an interview, and no fee', async () => {
+      await show([]);
+      expect(await screen.findByTestId('j5-empty')).toHaveTextContent(/No interview yet.*Say Interested in jobs you like/);
+      expect(screen.queryByText(/\bfee\b|₹/)).toBeNull();
+    });
+  });
+
+  it('a booked interview is under Accepted with its business and opens that interview', async () => {
     const booked = entry({ id: 'e-booked', kind: 'interview_booked', interviewId: 'iv-1', businessName: 'Test Tiffins', address: '12 Test Road', startsAt: '2099-01-03T05:30:00Z' });
     await draw(apiWith({ journey: async () => journey({ entries: [offer(), booked] }) }));
-    const row = await screen.findByTestId('j5-booked-e-booked');
-    expect(row).toHaveTextContent(/Sat 3 Jan, 11:00 AM.*Test Tiffins.*Housekeeping/);
+    // What waits for an answer is shown first, and the numbers are the real ones.
+    await fireEvent.press(await screen.findByText('Accepted · 1'));
+    expect(screen.getByText('New · 1')).toBeTruthy();
+    const row = screen.getByTestId('j5-booked-e-booked');
+    expect(row).toHaveTextContent(/Interview booked.*Housekeeping · Test Tiffins.*BTM Layout.*Sat 3 Jan, 11:00 AM/);
     await fireEvent.press(row);
     expect(router.push).toHaveBeenCalledWith('/v2/J6Interview?interviewId=iv-1');
   });
@@ -225,10 +298,10 @@ describe('the connected interview offers (LiveJ5Requests)', () => {
     expect(await screen.findByTestId('j5-offer-e-offer')).toBeTruthy();
   });
 
-  it('shows no sample value: no made-up shop, message, fee, countdown or tab', async () => {
+  it('shows no sample value: no made-up shop, message, fee, countdown or number', async () => {
     await draw();
     await screen.findByTestId('j5-offer-e-offer');
-    for (const sample of [/restaurant in JP Nagar/i, /JP Nagar/, /Cook\b/, /15,000/, /2\.1 km/, /23h 41m/, /We liked your profile/, /cooking trial/i, /Placement service fee/, /₹499/, /pay ₹499/, /3 jobs/, /money-back/, /Puttenahalli/, /\[Shop name\]/, /Message from the business/, /New · 1/]) {
+    for (const sample of [/restaurant in JP Nagar/i, /JP Nagar/, /Cook\b/, /15,000/, /2\.1 km/, /23h 41m/, /We liked your profile/, /cooking trial/i, /Placement service fee/, /₹499/, /pay ₹499/, /3 jobs/, /money-back/, /Puttenahalli/, /\[Shop name\]/, /Message from the business/, /Accepted · 2/, /Past · 3/]) {
       expect(screen.queryByText(sample)).toBeNull();
     }
     // The normal tabs, with no made-up number on them.

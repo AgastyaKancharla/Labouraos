@@ -13,7 +13,7 @@ import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
 import { useTopOn } from '../fit';
 import { t2 } from '../i18n';
-import { Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
+import { BigIcon, Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, amountText } from './accountParts';
 
 /**
@@ -78,7 +78,7 @@ export function UpiCard({ amountPaise, qrSvg, upiUri, payee, checking, onCheck }
   const amount = amountText(amountPaise);
   return (
     <Card variant="focus" gap={12} testID="p1-qr">
-      <Txt v="h2" center>
+      <Txt v="big" center>
         {t2('Scan to pay {amount}', { amount })}
       </Txt>
       <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount })}>
@@ -89,7 +89,7 @@ export function UpiCard({ amountPaise, qrSvg, upiUri, payee, checking, onCheck }
           {t2('The money goes to {payee}', { payee })}
         </Txt>
       ) : null}
-      {upiUri ? <Btn label="Pay with a UPI app" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
+      {upiUri ? <Btn label="Pay with a UPI app" size="lg" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
       {noUpiApp ? <Note tone="warn">No UPI app opened. Scan the QR code from another phone.</Note> : null}
       <Txt v="note" center>
         {t2('Pay {amount} exactly, and only once. A different amount cannot be matched.', { amount })}
@@ -217,11 +217,12 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
   let body: ReactNode;
   if (received) {
     body = (
-      <Note tone="ok">
-        <Txt v="note" color={NOTE_FG.ok} testID="pay-received">
+      <Card variant="focus" tone="good" gap={10}>
+        <BigIcon bg={C.green100} d={ic.check} color={C.green} />
+        <Txt v="h2" center testID="pay-received">
           {"Paid. The money is in Laboura's bank."}
         </Txt>
-      </Note>
+      </Card>
     );
   } else if (s.state === 'closed' || s.stopped) body = <Closed profileId={profileId} />;
   else if (s.underReview) {
@@ -239,14 +240,15 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
       <>
         {checking ? (
           <Card variant="focus" gap={10} testID="pay-checking">
-            <Txt v="h2">Our team is checking your payment</Txt>
-            <Txt v="note">
+            <BigIcon bg={C.amber100} d={ic.clock} color={C.amberText} />
+            <Txt v="big" center>Our team is checking your payment</Txt>
+            <Txt v="note" center>
               {"We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can take time. It shows as paid only when they find it."}
             </Txt>
-            <Txt v="note" w={700}>
+            <Txt v="note" w={700} center color={C.navy}>
               Do not pay again.
             </Txt>
-            <Txt v="note" testID="pay-checking-help">
+            <Txt v="tiny" muted center testID="pay-checking-help">
               If this still shows tomorrow, or you paid a different amount, ask us to call you.
             </Txt>
             <Btn label={asked.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={asked.isFetching} onPress={again} testID="pay-check" />

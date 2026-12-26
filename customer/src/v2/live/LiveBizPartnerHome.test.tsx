@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
+import type { BusinessInterview } from '@/api/types';
+import type { ProfileDetails } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refHome, refProfile } from '@/test/fixtures';
-import { configWith } from '@/test/interestFixtures';
+import { configWith, peoplePage, suitablePerson } from '@/test/interestFixtures';
+import { referralTracks } from '@/test/v3bFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
+import { hiringAnswer, staffMembers, teamMembers } from '@/test/v3bFixtures';
 import B7Account from '../screens/B7Account';
 import R2Home from '../screens/R2Home';
 import { V2Provider } from '../store';
@@ -16,6 +20,15 @@ jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 const bizAccount = () => account({ pinSet: true, phoneVerified: false, profiles: [bizProfile] });
 const refAccount = () => account({ pinSet: true, phoneVerified: false, profiles: [refProfile] });
+/** What the server has saved about the partner (made up). */
+const refDetails = (): ProfileDetails => ({
+  profileId: 'p-ref',
+  kind: 'referral_partner',
+  code: 'RF-0042',
+  canEdit: true,
+  values: { name: 'Test Partner Rao', individualRole: 'shop_owner', partnerBusinessType: null, partnerBusinessName: null, locality: 'JP Nagar', pincode: '560078' },
+  locked: {},
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -32,14 +45,19 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.queryByTestId('b2-stopped')).toBeNull();
     expect(api.home).toHaveBeenCalledWith('p-biz');
     expect(screen.getByText('Test Tiffins')).toBeTruthy();
-    expect(screen.getByText('Business ID BZ-0318')).toBeTruthy();
+    expect(screen.getByText('ID BZ-0318')).toBeTruthy();
     // Nothing of the sample home: its business, its owner, its ID, its people or its money.
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
     expect(screen.queryByText(/Suresh/)).toBeNull();
     expect(screen.queryByText(/verified cooks/)).toBeNull();
-    expect(screen.queryByText(/₹/)).toBeNull();
+    expect(screen.queryByText(/15,000|20,000/)).toBeNull();
     expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Checked')).toBeNull();
+    // The vacancies are the server's, with the pay the business typed; no area, owner or count that did not come.
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook · 2 people.*Not open yet.*₹18,000 to ₹22,000 a month/);
+    expect(screen.queryByText(/Owner/)).toBeNull();
+    expect(screen.queryByText(/open vacanc/)).toBeNull();
   });
 
   it('says where the business stands in plain words', () => {
@@ -49,6 +67,44 @@ describe('connected business home (LiveB2Home)', () => {
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } })).title).toBe('Your business is checked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'paused' } })).title).toBe('Your business is paused');
     expect(businessStatus(bizHome({ suspension: { until: null, permanent: false, reason: null } })).title).toBe('Your business account is on hold');
+  });
+
+  it('draws the business card, the interviews, the staff and the vacancies from the server', async () => {
+    const iv: BusinessInterview = {
+      id: 'iv-1', vacancyCode: 'VC-00018', trade: 'Housekeeping', startsAt: '2026-12-28T05:30:00.000Z', endsAt: '2026-12-28T06:30:00.000Z', resultOpensAt: '2026-12-28T06:30:00.000Z', state: 'upcoming', result: null, resultReason: null,
+      candidate: { firstName: 'Anil', age: 24, trade: 'Housekeeping', yearsExperience: 1, languages: [], photoUrl: null },
+    };
+    const api = fakeApi({
+      config: configWith(true),
+      home: async () => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' }, vacancies: [], interviews: [iv, { ...iv, id: 'iv-2', state: 'result_due', candidate: { ...iv.candidate, firstName: 'Mohan' } }], counts: { interviewsUpcoming: 1, placements: 2, workersPlaced: 2 } }),
+      hiring: async () => hiringAnswer(),
+      staff: async () => staffMembers(),
+      profileDetails: async () => ({ profileId: 'p-biz', kind: 'business' as const, code: 'BZ-0318', canEdit: true, values: { businessType: 'bakery', locality: 'Test Nagar', street: '2nd Main', ownerName: 'Meera' }, locked: {} }),
+      suitablePeople: async () => peoplePage([suitablePerson({ interest: 'other_side' }), suitablePerson({ ref: 'ref-2', firstName: 'Mohan' })]),
+    });
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
+    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 open vacancy.*Owner: Meera.*ID BZ-0318.*2nd Main.*Edit/));
+    expect(screen.queryByText('Add the shop photo')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('b2-people-card')).toHaveTextContent(/2 people suit your Housekeeping vacancy.*1 of them is interested/));
+    expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
+    expect(screen.getByTestId('b2-now')).toHaveTextContent(/Housekeeping · 2 people.*1\/2.*filled.*2 interviews · 1 selected · 1 joined/);
+    expect(screen.getByTestId('b2-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
+    expect(screen.getByTestId('b2-due-iv-2')).toHaveTextContent(/How did the interview with Mohan go\?/);
+    expect(await screen.findByTestId('b2-staff-pl-1')).toHaveTextContent(/18\/60.*Ravi · Housekeeping.*Guarantee day 18 of 60/);
+    // A closed vacancy is under Hiring, not on the home; the open one opens its own page.
+    expect(screen.queryByTestId('b2-vac-v-2')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b2-vac-v-1'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/Q6Vacancy?vacancyId=v-1');
+    await fireEvent.press(screen.getByTestId('b2-card'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?for=business');
+  });
+
+  it('with the switches off nothing speaks of a fee, of paying or of waiting for the team', async () => {
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome({ vacancies: [] }), hiring: async () => hiringAnswer() }), account: bizAccount() });
+    await screen.findByTestId('b2-people-off');
+    expect(await screen.findByTestId('b2-vac-v-1')).toBeTruthy();
+    expect(screen.queryByText(/\bfee\b|\bpay\b|paid|GST|499|refund|money back|Team Lead|approval/i)).toBeNull();
+    expect(screen.queryByTestId('b2-protect')).toBeNull();
   });
 
   it('a business on hold is told so first', async () => {
@@ -121,25 +177,54 @@ describe('connected business home (LiveB2Home)', () => {
 
 describe('connected partner home (LiveR2Home)', () => {
   it('shows the server\'s name, code and status, and no sample value', async () => {
-    const api = fakeApi({ home: async () => refHome() });
+    const api = fakeApi({ home: async () => refHome(), referrals: async () => referralTracks(), profileDetails: async () => refDetails() });
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api, account: refAccount() });
     expect(await screen.findByTestId('r2-refer')).toBeTruthy();
     expect(api.home).toHaveBeenCalledWith('p-ref');
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('r2-paused')).toBeNull();
-    expect(screen.getByText('Test Partner')).toBeTruthy();
-    expect(screen.getByText('Your code RF-0042')).toBeTruthy();
-    // The reward is the server's own figure (₹200 in this answer), never the sample's ₹150.
-    expect(screen.getByTestId('r2-reward')).toHaveTextContent('You earn ₹200 when a person you referred joins a job.');
-    expect(screen.getByTestId('r2-ready')).toHaveTextContent(/4 of 4 checks done/);
+    // The card: the saved name, what the partner is, the area, the code and the server's reward; VERIFIED from the ID check.
+    await waitFor(() => expect(screen.getByTestId('r2-card')).toHaveTextContent(/PARTNER ID.*VERIFIED.*Test Partner Rao.*Shop owner.*JP Nagar · 560078.*RF-0042.*₹200 per joining.*2 referred.*₹200 waiting.*Edit ›/));
+    // The reward is the server's own figure (₹200 in this answer), never the sample's ₹150, and never without its conditions.
+    expect(screen.getByTestId('r2-reward')).toHaveTextContent(/^You earn ₹200 when a person you referred joins a job\. It is paid after your checks are done and Laboura approves it\./);
+    expect(screen.getByTestId('r2-ready')).toHaveTextContent('4 of 4 checks done. ₹200 reaches you after Laboura approves it.');
+    expect(screen.getByTestId('r2-earned')).toHaveTextContent('Earned so far₹200');
+    expect(screen.getByTestId('r2-waiting')).toHaveTextContent('Waiting for you₹200');
+    // The people: a number sent is not yet a person referred, and someone who left is not "still looking".
+    expect(await screen.findByTestId('r2-funnel')).toHaveTextContent('3referred1still looking1joined a job');
+    expect(screen.getByTestId('r2-person-r-1')).toHaveTextContent(/Suma.*Joined a job · Registered Sun 1 Nov.*₹150 paid/);
+    expect(screen.getByTestId('r2-person-r-2')).toHaveTextContent(/Mohan.*Registered Tue 10 Nov.*No job yet/);
+    expect(screen.getByTestId('r2-person-r-3')).toHaveTextContent(/Kiran.*Sent Sat 5 Dec.*Number sent/);
+    expect(screen.getByTestId('r2-person-r-4')).toHaveTextContent(/Ajay.*Did not join/);
     // Nothing of the sample home: its partner, its code, its people or its money.
     expect(screen.queryByText('Ramesh Reddy')).toBeNull();
-    expect(screen.queryByText(/RF-00482/)).toBeNull();
-    expect(screen.queryByText(/Kiran/)).toBeNull();
-    expect(screen.queryByText(/₹150|₹450/)).toBeNull();
-    // People and payouts are on their own screens, so none are listed here.
-    expect(screen.queryByText(/Suma/)).toBeNull();
+    expect(screen.queryByText(/RF-00482|Suresh|Manju|₹450|linked/)).toBeNull();
+  });
+
+  it('checks not done: one small line, no VERIFIED, and never a card of steps', async () => {
+    const home = refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' }, money: { ...refHome().money, duePaise: 0, approvedPaise: 0, paidPaise: 0 }, referrals: [] });
+    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => home, referrals: async () => [] }), account: refAccount() });
+    expect(await screen.findByTestId('r2-ready')).toHaveTextContent('Before you can be paid: 1 of 4 checks done ›');
+    expect(screen.getByTestId('r2-card')).toHaveTextContent(/Not verified yet.*Add photo.*0 referred.*1 of 4 checks/);
+    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText(/Do this first/)).toBeNull();
+    expect(screen.getByTestId('r2-waiting')).toHaveTextContent('Waiting for you₹0');
+    expect(await screen.findByTestId('r2-people-none')).toHaveTextContent('No one yet. People who register with your code or link show here.');
+  });
+
+  it('money waiting while a check is left says so, with the real amount', async () => {
+    const home = refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'done', upi: 'not_started' } });
+    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => home, referrals: async () => [] }), account: refAccount() });
+    expect(await screen.findByTestId('r2-ready')).toHaveTextContent('₹200 is waiting for you. 3 of 4 checks done. Tap to finish them ›');
+  });
+
+  it('people and details that cannot be read are left out; the rest still works', async () => {
+    await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => refHome() }), account: refAccount() });
+    expect(await screen.findByTestId('r2-payouts')).toHaveTextContent(/Payouts and your people/);
+    expect(screen.queryByTestId('r2-funnel')).toBeNull();
+    expect(screen.getByText('Test Partner')).toBeTruthy();
+    expect(screen.queryByTestId('live-retry')).toBeNull();
   });
 
   it('opens refer someone, payouts and what is left before being paid', async () => {
@@ -189,6 +274,33 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     for (const old of ['/help', '/inbox', '/delete-account']) expect(router.push).not.toHaveBeenCalledWith(old);
   });
 
+  it('business: the vacancies, payments, details and people come from the server; a part that does not come is left out', async () => {
+    const api = fakeApi({
+      home: async () => bizHome({ vacancies: [], tracker: { ...bizHome().tracker, approval: 'approved' } }),
+      hiring: async () => hiringAnswer(),
+      team: async () => teamMembers(),
+      payments: async () => ({ due: [{ id: 'due-1', kind: 'first_hire', amountPaise: 58_882, label: 'staff words', payPageToken: null }], paid: [{ id: 'pay-1', kind: 'position_fee', amountPaise: 58_882, paidAt: '2026-12-21T06:00:00Z', method: 'upi', referenceLast4: '4821', receiptUrl: null, invoiceUrl: null }], refunds: [], payoutDetails: null }),
+      profileDetails: async () => ({ profileId: 'p-biz', kind: 'business' as const, code: 'BZ-0318', canEdit: true, values: { businessType: 'bakery', locality: 'Test Nagar', contactPersonName: 'Prakash' }, locked: { businessType: 'agreement_signed' as const } }),
+    });
+    await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api, account: bizAccount() });
+    expect(await screen.findByTestId('b7-vac-v-1')).toHaveTextContent(/Housekeeping · 2 people.*Open.*1 of 2 filled/);
+    expect(await screen.findByTestId('b7-paid-pay-1')).toHaveTextContent(/Paid .*21 Dec 2026.*₹588.82/);
+    expect(await screen.findByTestId('b7-team-p-m2')).toHaveTextContent(/Prakash.*Manager/);
+    expect(await screen.findByText('Bakery · Test Nagar')).toBeTruthy();
+    // What is locked has no "Change"; the money that is due is on the payments page, never here.
+    expect(screen.queryByText('staff words')).toBeNull();
+    await fireEvent.press(screen.getByText('Closed · 1'));
+    expect(await screen.findByTestId('b7-vac-v-2')).toHaveTextContent(/Cook · Tandoor/);
+    expect(screen.queryByTestId('b7-vac-v-1')).toBeNull();
+  });
+
+  it('business: a manager is not shown the payments, and none are asked for', async () => {
+    const api = fakeApi();
+    await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api, account: account({ profiles: [{ ...bizProfile, businessRole: 'manager' }] }) });
+    expect(await screen.findByTestId('b7-account-payments')).toBeTruthy();
+    expect(api.payments).not.toHaveBeenCalled();
+  });
+
   it('business: Log out really signs out, then goes to the start', async () => {
     const api = fakeApi();
     const { store } = await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api, account: bizAccount() });
@@ -202,7 +314,7 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     const api = fakeApi();
     await renderWithApp(<V2Provider><LiveR6Me /></V2Provider>, { api, account: refAccount() });
     expect(await screen.findByTestId('r6-me-name')).toHaveTextContent('Test Partner');
-    expect(screen.getByTestId('r6-me-code')).toHaveTextContent('ID RF-0042');
+    expect(screen.getByTestId('r6-me-code')).toHaveTextContent('Referral partner · code RF-0042');
     expect(screen.getByTestId('r6-me-mobile')).toHaveTextContent('Mobile +91 ••••••4321');
     expect(screen.queryByText('Ramesh Reddy')).toBeNull();
     await fireEvent.press(screen.getByTestId('r6-me-help'));
@@ -215,6 +327,35 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
     await fireEvent.press(screen.getByTestId('r6-me-logout'));
     await waitFor(() => expect(api.signOut).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+  });
+});
+
+describe('the partner\'s Me as designed (LiveR6Me)', () => {
+  it('shows the saved details and the four checks as the server has them, each with its way on', async () => {
+    const home = refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } });
+    await renderWithApp(<V2Provider><LiveR6Me /></V2Provider>, { api: fakeApi({ home: async () => home, profileDetails: async () => refDetails() }), account: refAccount() });
+    expect(await screen.findByTestId('r6-detail-role')).toHaveTextContent(/You are a.*Shop owner.*Change/);
+    expect(screen.getByTestId('r6-detail-area')).toHaveTextContent(/Area.*JP Nagar · 560078.*Change/);
+    expect(await screen.findByTestId('r6-check-selfie')).toHaveTextContent(/Your photo.*Done$/);
+    expect(screen.getByTestId('r6-check-idCheck')).toHaveTextContent(/ID check.*To do$/);
+    expect(screen.getByText('Finish your checks to be paid')).toBeTruthy();
+    expect(screen.queryByText(/Date of birth/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('r6-check-idCheck'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/R5Ready');
+    await fireEvent.press(screen.getByTestId('r6-detail-area'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge?for=referral_partner');
+    await fireEvent.press(screen.getByTestId('r6-refer'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/R3Refer');
+  });
+
+  it('checks and details that cannot be read are left out, never shown as not done', async () => {
+    const api = fakeApi();
+    await renderWithApp(<V2Provider><LiveR6Me /></V2Provider>, { api, account: refAccount() });
+    expect(await screen.findByTestId('r6-detail-name')).toHaveTextContent(/Test Partner/);
+    await waitFor(() => expect(api.home).toHaveBeenCalled());
+    expect(screen.queryByText('Get paid')).toBeNull();
+    expect(screen.queryByText('Finish your checks to be paid')).toBeNull();
+    expect(screen.queryByTestId('r6-detail-role')).toBeNull();
   });
 });
 
