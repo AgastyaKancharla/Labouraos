@@ -1,4 +1,5 @@
 import { deviceInfo, installationId } from '@/auth/installation';
+import { usableAreas } from '@/lib/areaFromLocation';
 import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
@@ -724,6 +725,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       const raw = await api.get<Omit<FormOptions, 'trades'> & { trades?: (Partial<Trade> & { name: string; marketSalaryMinPaise?: number; marketSalaryMaxPaise?: number })[] }>('/me/form-options');
       return {
         ...raw,
+        areas: usableAreas(raw.areas),
         trades: (raw.trades ?? []).map((t) => ({
           ...t,
           id: t.id ?? t.name,

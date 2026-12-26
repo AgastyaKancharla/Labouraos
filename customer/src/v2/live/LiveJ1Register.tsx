@@ -236,9 +236,9 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   // ---------------------------------------------------------------- step 3: where he stays
 
-  const pickArea = (name: string, pincode: string) => {
-    // Only the area and its PIN code are kept: never the phone's own position.
-    setDraft((d) => ({ ...d, area: name, pincode, pin: null }));
+  const pickArea = (name: string, pincode: string, pin: JobSeekerDraft['pin'] = null) => {
+    // Only the area and its PIN code are kept. For an area that is not in the list also its place to about a kilometre: never the phone's own.
+    setDraft((d) => ({ ...d, area: name, pincode, pin }));
     setQa('');
     setNote(null);
   };
@@ -252,17 +252,20 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       setNote({ step: STEP.home, text: result.status === 'denied' ? 'Location is switched off for Laboura. Pick your area from the list.' : 'We could not find where you are. Pick your area from the list.' });
       return;
     }
-    const where = areaFromLocation(areas, result.pin, result.postalCode);
+    const where = areaFromLocation(areas, result.pin, result.postalCode, result.areaName);
     const found = where.area;
     if (!found) {
       setNote({ step: STEP.home, text: 'We could not match your place to an area in our list. Pick the nearest area from the list.' });
       return;
     }
-    pickArea(found, where.pincode ?? areas.find((a) => a.name === found)?.pincode ?? '');
+    pickArea(found, where.pincode ?? '', areas.some((a) => a.name === found) ? null : where.pin);
   };
   const qaLow = qa.trim().toLowerCase();
   const shownAreas = areas.filter((a) => !qaLow || a.name.toLowerCase().includes(qaLow) || a.pincode.includes(qaLow)).slice(0, 40);
   const showAreaList = qaLow.length > 0 || !draft.area;
+  /** Laboura works all over India and the list is short: an area that is not in it can be typed. */
+  const typedArea = qa.trim().replace(/\s+/g, ' ').slice(0, 120);
+  const ownArea = typedArea.length > 2 && !/^\d+$/.test(typedArea) && !areas.some((a) => a.name.toLowerCase() === typedArea.toLowerCase()) ? typedArea : '';
 
   // ---------------------------------------------------------------- step 5: the salary
 
@@ -314,7 +317,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
     setNote(null);
     sent.current = true;
     // The area's centre stands for the place (the old form's rule when there is no GPS pin).
-    const form = toJobSeekerForm({ ...draft, pin: null }, areas, today);
+    const form = toJobSeekerForm(draft, areas, today);
     let result: RegisterResult;
     try {
       // PIN sign-in: a sign-up needs no code (the old app sends this same marker).
@@ -607,7 +610,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                     <Txt v="tiny" muted>{a.pincode}</Txt>
                   </Pressable>
                 ))}
-                {shownAreas.length === 0 ? (
+                {ownArea ? (
+                  <Pressable onPress={() => pickArea(ownArea, draft.pincode)} accessibilityRole="button" style={styles.addRow} testID="j1-area-own">
+                    <Icon d={ic.plus} size={20} color={C.orangeText} />
+                    <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: ownArea })}</Txt>
+                  </Pressable>
+                ) : null}
+                {shownAreas.length === 0 && !ownArea ? (
                   <View style={styles.listRow}>
                     <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt>
                   </View>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
+import { placeOfArea, readPin } from '@/device/location';
 import type { DetailsValue, ProfileDetails, ProfileSummary } from '@/api/types';
 import { searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, formOptions, jsProfile, refProfile } from '@/test/fixtures';
@@ -9,6 +10,7 @@ import { V2Provider } from '../store';
 import LiveJ2fSalaryNudge, { problemsOf, startDraft } from './LiveJ2fSalaryNudge';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+jest.mock('@/device/location', () => ({ readPin: jest.fn(), placeOfArea: jest.fn() }));
 
 /** Made-up saved details of a job seeker. */
 const jsDetails = (over: Partial<ProfileDetails> = {}): ProfileDetails => ({
@@ -119,6 +121,42 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     await fireEvent.press(screen.getByText('JP Nagar · 560078'));
     await save();
     await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { locality: 'JP Nagar', pincode: '560078', latitude: 12.9063, longitude: 77.5857 }));
+  });
+
+  it('"Use my location" fills the area and PIN code; only the place to about a kilometre is sent', async () => {
+    (readPin as jest.Mock).mockResolvedValue({ status: 'ok', pin: { latitude: 13.340881, longitude: 74.742142, accuracyM: 9 }, postalCode: '576101', areaName: 'Udupi' });
+    const start = jsDetails();
+    const api = await draw(fakeApi(saves(jsDetails({ values: { ...start.values, latitude: 12.9166, longitude: 77.6101 } }))));
+    await fireEvent.press(await screen.findByTestId('j2f-area-locate'));
+    await waitFor(() => expect(screen.getByTestId('j2f-area-pincode').props.value).toBe('576101'));
+    await fireEvent.press(screen.getByTestId('j2f-save'));
+    await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { locality: 'Udupi', pincode: '576101', latitude: 13.34, longitude: 74.74 }));
+  });
+
+  it('a no to the location says to pick from the list; the PIN code of one listed area picks it', async () => {
+    (readPin as jest.Mock).mockResolvedValue({ status: 'denied' });
+    await draw(fakeApi(saves(jsDetails())));
+    await fireEvent.press(await screen.findByTestId('j2f-area-locate'));
+    expect(await screen.findByTestId('j2f-area-note')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j2f-area-change'));
+    await fireEvent.changeText(screen.getByTestId('j2f-area-pincode'), '560078');
+    expect(await screen.findByText('JP Nagar')).toBeTruthy();
+  });
+
+  it('an area that is not in the list can be typed; one the phone cannot place is not saved with the old place', async () => {
+    const start = jsDetails();
+    const api = await draw(fakeApi(saves(jsDetails({ values: { ...start.values, latitude: 12.9166, longitude: 77.6101 } }))));
+    await fireEvent.press(await screen.findByTestId('j2f-area-change'));
+    await fireEvent.changeText(screen.getByTestId('j2f-area-search'), 'Manipal');
+    await fireEvent.press(screen.getByText('Use "Manipal" as my area'));
+    await fireEvent.changeText(screen.getByTestId('j2f-area-pincode'), '576104');
+    (placeOfArea as jest.Mock).mockResolvedValueOnce(null);
+    await save();
+    expect(await screen.findByTestId('j2f-area-note')).toBeTruthy();
+    expect(api.updateProfileDetails).not.toHaveBeenCalled();
+    (placeOfArea as jest.Mock).mockResolvedValueOnce({ latitude: 13.35, longitude: 74.79 });
+    await save();
+    await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { locality: 'Manipal', pincode: '576104', latitude: 13.35, longitude: 74.79 }));
   });
 
   it('another area with no saved place sends only the area and the PIN code', async () => {

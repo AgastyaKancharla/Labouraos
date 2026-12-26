@@ -6,7 +6,7 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })),
   getCurrentPositionAsync: jest.fn(),
   getLastKnownPositionAsync: jest.fn(),
-  reverseGeocodeAsync: jest.fn(async () => [{ postalCode: '560 041' }]),
+  reverseGeocodeAsync: jest.fn(async () => [{ postalCode: '560 041', district: 'Jayanagar', city: 'Bengaluru' }]),
 }));
 
 const at = (latitude: number) => ({ coords: { latitude, longitude: 77.5838, accuracy: 12.4 } });
@@ -21,7 +21,7 @@ describe('readPin', () => {
 
   it('gives the place and the pin code', async () => {
     now.mockResolvedValue(at(12.9308));
-    await expect(readPin()).resolves.toEqual({ status: 'ok', pin: { latitude: 12.9308, longitude: 77.5838, accuracyM: 12 }, postalCode: '560041' });
+    await expect(readPin()).resolves.toEqual({ status: 'ok', pin: { latitude: 12.9308, longitude: 77.5838, accuracyM: 12 }, postalCode: '560041', areaName: 'Jayanagar' });
   });
 
   it('a phone that never finds its place: the person is told after 15 seconds, not left waiting', async () => {

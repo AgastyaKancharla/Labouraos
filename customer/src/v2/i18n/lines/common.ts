@@ -231,4 +231,10 @@ export const COMMON_LINES: readonly Line[] = [
   ['Our team asked me to pay again', 'आपकी टीम ने मुझसे दोबारा पेमेंट करने को कहा है', 'ನಿಮ್ಮ ತಂಡ ನನಗೆ ಮತ್ತೆ ಪಾವತಿಸಲು ಹೇಳಿದೆ'],
   ['For {who}', '{who} के लिए', '{who} ಗಾಗಿ'],
   ['See what is left under Set up and vacancies, or talk to Laboura in Help.', '"सेटअप और वैकेंसी" में देखें कि क्या बाकी है, या मदद में Laboura से बात करें।', '"ಸೆಟಪ್ ಮತ್ತು ಹುದ್ದೆಗಳು" ನಲ್ಲಿ ಏನು ಬಾಕಿ ಇದೆ ನೋಡಿ, ಅಥವಾ ಸಹಾಯದಲ್ಲಿ Laboura ಜೊತೆ ಮಾತನಾಡಿ.'],
+  ['Use "{words}" as my area', '"{words}" को मेरा इलाका रखें', '"{words}" ಅನ್ನು ನನ್ನ ಏರಿಯಾ ಮಾಡಿ'],
+  ['Pick your area, or tap "Use my location".', 'अपना इलाका चुनें, या "मेरी लोकेशन इस्तेमाल करें" दबाएं।', 'ನಿಮ್ಮ ಏರಿಯಾ ಆರಿಸಿ, ಅಥವಾ "ನನ್ನ ಲೊಕೇಶನ್ ಬಳಸಿ" ಒತ್ತಿ.'],
+  ['We could not find this area. Tap "Use my location", or pick the nearest area from the list.', 'यह इलाका नहीं मिला। "मेरी लोकेशन इस्तेमाल करें" दबाएं, या लिस्ट से सबसे पास का इलाका चुनें।', 'ಈ ಏರಿಯಾ ಸಿಗಲಿಲ್ಲ. "ನನ್ನ ಲೊಕೇಶನ್ ಬಳಸಿ" ಒತ್ತಿ, ಅಥವಾ ಪಟ್ಟಿಯಿಂದ ಹತ್ತಿರದ ಏರಿಯಾ ಆರಿಸಿ.'],
+  ['Please check your area. Nothing was saved.', 'अपना इलाका जांचें। कुछ सेव नहीं हुआ।', 'ನಿಮ್ಮ ಏರಿಯಾ ಪರಿಶೀಲಿಸಿ. ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.'],
+  ['We could not find the name of your area. Type it, or pick the nearest one.', 'आपके इलाके का नाम नहीं मिला। उसे लिखें, या सबसे पास का इलाका चुनें।', 'ನಿಮ್ಮ ಏರಿಯಾದ ಹೆಸರು ಸಿಗಲಿಲ್ಲ. ಅದನ್ನು ಬರೆಯಿರಿ, ಅಥವಾ ಹತ್ತಿರದ್ದನ್ನು ಆರಿಸಿ.'],
+  ['Now type your 6-digit PIN code.', 'अब अपना 6 अंकों का PIN code लिखें।', 'ಈಗ ನಿಮ್ಮ 6 ಅಂಕಿಯ PIN code ಬರೆಯಿರಿ.'],
 ];

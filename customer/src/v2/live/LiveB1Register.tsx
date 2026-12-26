@@ -436,7 +436,7 @@ export default function LiveB1Register() {
       setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
       return;
     }
-    const place = areaFromLocation(areas, found.pin, found.postalCode);
+    const place = areaFromLocation(areas, found.pin, found.postalCode, found.areaName);
     setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
     setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
   };
