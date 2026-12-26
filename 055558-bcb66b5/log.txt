@@ -2668,3 +2668,82 @@ Real jobs nearby.
       |You pay only when an interview is ready for you.
       |Checked before an interview
       |Workers show a government ID and a live selfie. Shops are checked too.
+  tap s1-login "I already have an account · Log in I already have "
+  type s2-phone "9000000021"
+  tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body
+     [|Help
+     [|Alerts
+      |Laboura
+      |Tap the card to change your details
+     [b2-card|Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIED. Edit
+      |Laboura
+      |Laboura
+      |BUSINESS ID
+      |VERIFIED
+      |Green Leaf Cafe
+      |Restaurant
+      |Jayanagar
+      |1 open vacancy
+      |ID BZ-00004
+      |12 Test Street
+      |ತಿದ್ದಿ ›
+      |How did the interview go?
+      |Tell us: Selected or Not selected.
+     [b2-match-go|Give your answer
+      |Give your answer
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Hiring "Hiring Hiring"
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Did you select this person?
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-selected|Selected, You agreed on the pay and the first day.
+      |Selected
+      |You agreed on the pay and the first day.
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-not-selected|Not selected, Tell us why, in one tap.
+      |Not selected
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap ^match-.*-selected$ "Selected, You agreed on the pay and the first day."
+  -- b5-hiring-body-content
+      |Laboura
+      |Hiring
+      |Your vacancies and interviews
+      |Both said yes
+      |Ravi Kumar
+      |How did it go?
+      |Cook · ₹15,000 to ₹18,000 a month
+      |Did you select this person?
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-selected|Selected, You agreed on the pay and the first day.
+      |Selected
+      |You agreed on the pay and the first day.
+     [match-BeJ_Pmd_cfZo5ey7MZ-BocSM-not-selected|Not selected, Tell us why, in one tap.
+      |Not selected
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
