@@ -3906,7 +3906,7 @@ model AppInstall {
   stepAt         DateTime         @default(now())
   firstOpenAt    DateTime         @default(now())
   lastOpenAt     DateTime         @default(now())
-  /// The number typed, encrypted, only until the account exists (then the account holds it) or 90 days pass.
+  /// The number typed, encrypted, only until the account exists (then the account holds it) or 30 days pass.
   phoneEncrypted String?
   numberAt       DateTime?
   accountId      String?

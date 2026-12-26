@@ -123,6 +123,20 @@ export class CustomerAppController {
     return this.firstHire.addGuarantee(me.accountId, profileId);
   }
 
+  /** Areas by name, phases and layouts too: `?q=jp nagar&lat=&lng=` (the point only puts the near ones first). */
+  @Get('me/places')
+  @CustomerRoute()
+  places(@Query('q') q?: string, @Query('lat') lat?: string, @Query('lng') lng?: string) {
+    return this.options.places(q, lat, lng);
+  }
+
+  /** The named areas around a point, nearest first: what "up to 5 km" covers. */
+  @Get('me/places/around')
+  @CustomerRoute()
+  placesAround(@Query('lat') lat?: string, @Query('lng') lng?: string) {
+    return this.options.placesAround(lat, lng);
+  }
+
   @Get('me/form-options')
   @CustomerRoute()
   formOptions() {

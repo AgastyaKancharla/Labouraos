@@ -275,7 +275,7 @@ later sign-in is number + PIN with no code. `RUNTIME_SWITCH_APP_SIGNUP_CODE=off`
 | --- | --- | --- |
 | `POST /auth/pin/start` | `{ phone }` | as in §3.1b, plus `codeNeeded: true` with `create_pin` (send a code first) and `resetByCode: true` with `enter_pin` and `locked` ("Forgot PIN" by code) |
 | `POST /auth/pin/code/send` (public) | `{ phone, requestId?, channel?, humanCheckToken? }` | `{ requestId, resendAvailableAt, resendsLeft }`. `requestId` asks again for the same request (after 30 seconds, 3 times). `409 SIGN_IN_BY_PIN` (switch off), `409 CODE_NOT_DELIVERED` (WhatsApp did not take it), `403 PIN_NEEDS_HELP` (blocked), `403 HUMAN_CHECK_REQUIRED`, `429 OTP_LIMIT`, `503 OTP_PAUSED` |
-| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true }`. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
+| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true, found? }`. `found`: the profiles this number opens, `[{ kind: "job_seeker"/"business"/"referral", name, work, area, photoUrl }]` (own ones and the ones the office made), `[]` when there is none, absent when it could not be read. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
 | `POST /auth/pin/set` | §3.1b + `otpRequestId` | the session answer, with `linked`. `403 PIN_CODE_NEEDED` with no checked code; `400 OTP_EXPIRED` when the code was used, is older than 5 minutes, or belongs to another number or installation |
 
 Rules:
@@ -1933,8 +1933,12 @@ staff can offer**: staff matching and booking do not read it.
 ```
 { page, pageSize, total, waiting, canSayInterested,
   jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
-           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }] }
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }],
+  almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
+`almost` (26 Dec 2026): filled only when no job suits. Open jobs in his own work that ONE answer of his keeps away, as counts: his
+lowest pay (`payUpToPaise`, the most any of them pays a month), how far he goes (`nearestKm`, up to 40 km), or his shift.
+A start date that has passed means "now", and someone who can come within 15 days of the start still suits.
 The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
 are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
 

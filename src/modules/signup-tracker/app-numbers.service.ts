@@ -19,6 +19,8 @@ import type { Actor } from './signup-views.service';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IST_MS = 5.5 * 60 * 60 * 1000;
 const RANGES = [1, 7, 30, 90];
+/** A number typed by someone who stopped there is shown for this long, then only counted. */
+const TYPED_NUMBER_FOLLOW_UP_DAYS = 7;
 const PEOPLE_LIMIT = 2000;
 const NOT_IN_APP_LIMIT = 5000;
 
@@ -104,12 +106,13 @@ export class AppNumbersService {
   private async people(since: Date) {
     const [installs, openedOnly, accounts] = await Promise.all([
       this.prisma.appInstall.findMany({
-        where: { firstOpenAt: { gte: since }, accountId: null, phoneEncrypted: { not: null } },
+        // The number page promises a call only in the 7 days after the number was typed (legal check, 26 Dec 2026).
+        where: { firstOpenAt: { gte: since }, accountId: null, phoneEncrypted: { not: null }, numberAt: { gte: new Date(Date.now() - TYPED_NUMBER_FOLLOW_UP_DAYS * 24 * 60 * 60 * 1000) } },
         orderBy: { lastOpenAt: 'desc' },
         take: PEOPLE_LIMIT,
         select: { id: true, step: true, phoneEncrypted: true, lastOpenAt: true, firstOpenAt: true },
       }),
-      this.prisma.appInstall.count({ where: { firstOpenAt: { gte: since }, accountId: null, phoneEncrypted: null } }),
+      this.prisma.appInstall.count({ where: { firstOpenAt: { gte: since }, accountId: null, OR: [{ phoneEncrypted: null }, { numberAt: { lt: new Date(Date.now() - TYPED_NUMBER_FOLLOW_UP_DAYS * 24 * 60 * 60 * 1000) } }] } }),
       this.prisma.customerAccount.findMany({
         where: { createdAt: { gte: since }, status: { notIn: ['deleted', 'blocked'] } },
         orderBy: { createdAt: 'desc' },

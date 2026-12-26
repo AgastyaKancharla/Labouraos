@@ -189,6 +189,30 @@ export interface AppJobsPage {
   waiting: AppJobsWaiting | null;
   canSayInterested: boolean;
   jobs: AppJob[];
+  /** Open jobs in his own work that one answer of his keeps away, so an empty list can say why (first page only). */
+  almost?: AppAlmost[];
+}
+/** A job further than this is another town: moving there is not one changed answer. */
+const ALMOST_WITHIN_KM = 40;
+/** A job may ask for its start this many days before he can come, and is still worth asking both. */
+export const START_GRACE_DAYS = 15;
+
+/**
+ * Can he come in time? The start date is the day the business would LIKE someone: a vacancy still open after it needs a person
+ * now. Until 26 Dec 2026 a passed date hid the job from everyone (18 of the 20 open vacancies).
+ */
+export function canStartInTime(availableFrom: Date | null, startDate: Date | null, now: Date): boolean {
+  if (!availableFrom || !startDate) return true;
+  return availableFrom.getTime() <= Math.max(startDate.getTime(), now.getTime()) + START_GRACE_DAYS * 24 * 60 * 60 * 1000;
+}
+export type AppAlmostReason = 'pay' | 'distance' | 'shift';
+export interface AppAlmost {
+  reason: AppAlmostReason;
+  jobs: number;
+  /** pay: the most any of them pays, a month. */
+  payUpToPaise: number | null;
+  /** distance: the nearest of them, in whole kilometres. */
+  nearestKm: number | null;
 }
 export interface AppPerson {
   /** For the caller only: the app gets an opaque ref instead. */
@@ -655,6 +679,7 @@ export class MatchingService {
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
     const suitable = (await this.appSuitableVacancies(seeker, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+    const almost = suitable.length === 0 ? await this.appAlmost(seeker, policy, hidden, options) : [];
     const offset = (options.page - 1) * pageSize;
     return {
       page: options.page,
@@ -680,7 +705,29 @@ export class MatchingService {
           distanceKm: Math.round(distanceKm),
         };
       }),
+      almost,
     };
+  }
+
+  /** Which ONE answer keeps jobs in his own work away: his lowest pay, how far he goes, or his shift. Counts only, no job. */
+  private async appAlmost(seeker: MatchCandidate, policy: PricingPolicy, hidden: ReadonlySet<string>, options: AppMatchOptions): Promise<AppAlmost[]> {
+    const relaxed: Array<[AppAlmostReason, MatchCandidate]> = [
+      ['pay', { ...seeker, minSalary: 0, guaranteeFloorPaise: null }],
+      ['distance', { ...seeker, travelDistanceKm: ALMOST_WITHIN_KM }],
+      ['shift', { ...seeker, shiftPreference: 'any' }],
+    ];
+    const found: AppAlmost[] = [];
+    for (const [reason, person] of relaxed) {
+      const jobs = (await this.appSuitableVacancies(person, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+      if (jobs.length === 0) continue;
+      found.push({
+        reason,
+        jobs: jobs.length,
+        payUpToPaise: reason === 'pay' ? Math.max(...jobs.map((job) => job.monthlyMax)) : null,
+        nearestKm: reason === 'distance' ? Math.round(jobs[0]!.distanceKm) : null,
+      });
+    }
+    return found;
   }
 
   /**
@@ -974,7 +1021,7 @@ export class MatchingService {
       .map((value) => value.toLowerCase());
     if (vacancy.licencesRequired.some((licence) => !licences.includes(licence.toLowerCase()))) return false;
 
-    if (seeker.availableFrom && vacancy.startDate && seeker.availableFrom.getTime() > vacancy.startDate.getTime()) return false;
+    if (!canStartInTime(seeker.availableFrom, vacancy.startDate, now)) return false;
     if (!seeker.dateOfBirth) return false;
     const age = ageOn(seeker.dateOfBirth, now);
     if (age < adultMinimumAge || (vacancy.ageMin !== null && age < vacancy.ageMin) || (vacancy.ageMax !== null && age > vacancy.ageMax)) return false;

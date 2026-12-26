@@ -10,6 +10,7 @@ import { CustomerScopeService } from '../../common/customer-auth/customer-scope.
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { CUSTOMER_BUSINESS_ROLES, CUSTOMER_LANGUAGES } from '../../common/customer-auth/customer-app.constants';
 import { PricingService } from '../pricing/pricing.service';
+import { findPlaces, placesAround } from '../../common/geo/indian-places';
 import { JOB_TYPES, REGISTRATION_WINDOWS, SHIFT_PREFERENCES } from '../job-seeker/job-seeker.validator';
 import {
   EMPLOYEE_COUNT_BANDS,
@@ -21,6 +22,15 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { legalCopyLink } from '../legal/legal-copy-link';
 
 /** Languages people commonly speak in Bengaluru: suggestions; the form also takes others. */
+/** The furthest anyone can choose to travel in the app. */
+const AROUND_KM = 20;
+
+function pointOf(lat: unknown, lng: unknown): { latitude: number; longitude: number } | null {
+  const latitude = typeof lat === 'string' && lat.trim() ? Number(lat) : Number.NaN;
+  const longitude = typeof lng === 'string' && lng.trim() ? Number(lng) : Number.NaN;
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+}
+
 const SPOKEN_LANGUAGE_SUGGESTIONS = ['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Malayalam', 'Marathi', 'Bengali', 'Odia', 'Urdu'];
 const REFERRAL_INDIVIDUAL_ROLES = ['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'];
 const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'profile_change', 'other'];
@@ -72,6 +82,18 @@ export class CustomerOptionsService {
     const subjectId = (profile.jobSeekerId ?? profile.referralId)!;
     const textHash = typeof body.textHash === 'string' ? body.textHash : null;
     return this.consentLinks.recordReconsent(subjectType, subjectId, { purposes, language, method: 'in_app', otpRequestId: `customer-step-up:${sessionId}`, textHash });
+  }
+
+  places(q: unknown, lat: unknown, lng: unknown) {
+    const query = typeof q === 'string' ? q.slice(0, 60) : '';
+    return { places: findPlaces(query, pointOf(lat, lng), 25).map(({ name, city, latitude, longitude }) => ({ name, city, latitude, longitude })) };
+  }
+
+  placesAround(lat: unknown, lng: unknown) {
+    const point = pointOf(lat, lng);
+    if (!point) throw new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.VALIDATION, 'lat and lng are needed', { field: 'lat' });
+    // The areas people know (suburbs and their phases); the hundreds of small ones would only make the list long.
+    return { areas: placesAround(point, AROUND_KM).filter((p) => p.rank <= 2).map(({ name, km }) => ({ name, km })) };
   }
 
   async formOptions() {

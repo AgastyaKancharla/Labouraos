@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -106,6 +106,8 @@ const PIN_SELECT = {
  */
 @Injectable()
 export class CustomerPinService {
+  private readonly logger = new Logger(CustomerPinService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: CustomerAuthClock,
@@ -184,13 +186,21 @@ export class CustomerPinService {
     return this.signIn.sendPinSetupOtp(phone, body ?? {}, ctx);
   }
 
-  /** POST auth/pin/code/check: the right code opens no session, it only lets this phone set the PIN within its 5 minutes. */
+  /**
+   * POST auth/pin/code/check: the right code opens no session, it only lets this phone set the PIN within its 5 minutes.
+   * `found` says which profiles that number opens, so the person sees their own before the PIN, or that there is none
+   * (owner, 26 Dec 2026). If it cannot be read, it is left out and the app goes on to the PIN as before.
+   */
   async checkCode(body: { phone?: unknown; requestId?: unknown; code?: unknown }, ctx: RequestContext) {
     const phone = requirePhone(body?.phone);
     this.requireInstallation(ctx);
     await this.codeAllowed(phone);
     await this.signIn.checkPinSetupOtp(phone, body?.requestId, body?.code, ctx);
-    return { checked: true };
+    const found = await this.linking.foundFor(phone).catch((error: unknown) => {
+      this.logger.warn(`The profiles of a checked number could not be read: ${error instanceof Error ? error.name : 'error'}`);
+      return undefined;
+    });
+    return found ? { checked: true, found } : { checked: true };
   }
 
   /**

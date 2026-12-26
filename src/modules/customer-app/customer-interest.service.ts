@@ -95,6 +95,7 @@ export class CustomerInterestService {
       total: list.total,
       waiting: list.waiting,
       canSayInterested: list.canSayInterested,
+      almost: list.almost ?? [],
       // Written out field by field: nothing else about the business or the vacancy can slip through.
       jobs: list.jobs.map((job) => ({
         id: job.vacancyId,

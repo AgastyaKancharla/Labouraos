@@ -106,6 +106,15 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(JSON.stringify(page)).not.toMatch(/Green Leaf|Test Street|00009999|VC-|biz-1/);
     });
 
+    it('an empty list says which one answer keeps jobs in his work away, with no job in it', async () => {
+      const dear = setup({ seekers: [seeker('js-1', { minSalary: 3_000_000, guaranteeFloorPaise: null })] });
+      expect(await dear.service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 0, jobs: [], almost: [{ reason: 'pay', jobs: 1, payUpToPaise: 1_900_000, nearestKm: null }] });
+      const near = setup({ seekers: [seeker('js-1', { travelDistanceKm: 1 })] });
+      expect((await near.service.appJobsForSeeker('js-1', { page: 1 })).almost).toEqual([{ reason: 'distance', jobs: 1, payUpToPaise: null, nearestKm: 2 }]);
+      const fits = setup();
+      expect((await fits.service.appJobsForSeeker('js-1', { page: 1 })).almost).toEqual([]);
+    });
+
     it('drops free text that names the business or carries a phone number', async () => {
       const { service } = setup({ vacancies: [vacancy('v-1', { roleTitle: 'Electrician at Green Leaf Traders', workingHours: 'Call 00000 09999', weeklyOff: 'Sunday' })] });
       const page = await service.appJobsForSeeker('js-1', { page: 1 });
