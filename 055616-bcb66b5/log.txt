@@ -3254,3 +3254,9 @@ OK log in b2-home
 
 ### every button from b2-home
   * b2-home-body / Help "Help": went to x2-help-live-body-content
+  * x2-help-live-body-content / x2-report-3 "App not working App not working": went to com.laboura.app
+  * com.laboura.app / My business "My business My business": changed the page
+  * b2-home-body / Alerts "Alerts": went to x1-alerts-live-body-content
+  * x1-alerts-live-body-content / x1-item-5138d724-8b05-4366-954d-84bfa6ca2969 "Joining date confirmed. The joining is confirmed for Sat 26 ": went to b6-staff-body-content
+  * b6-staff-body-content / Home "Home Home": went to b2-home-body
+  * b2-home-body / b2-card "Green Leaf Cafe. Restaurant. Jayanagar. ID BZ-00004. VERIFIE": went to j2f-edit-body-content
