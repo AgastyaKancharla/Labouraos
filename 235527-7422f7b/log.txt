@@ -3314,3 +3314,57 @@ Real jobs nearby.
   tap s1-login "I already have an account · Log in I already have "
   type s2-phone "9000000021"
   tap s2-next "Continue Continue"
+  tap s2-log-in "Log in Log in"
+  -- b2-home-body-content
+     [|Help
+     [|Alerts
+      |Laboura
+      |BUSINESS
+      |Green Leaf Cafe
+      |Business ID BZ-00004
+      |Your interview is fixed
+      |Sun 27 Dec, 10:30 AM · Ravi Kumar
+     [b2-match-fixed-go|See the details
+      |See the details
+      |People for your vacancies
+     [b2-people|See people, People who suit your open vacancies
+      |See people
+      |People who suit your open vacancies
+      |Your hiring
+     [b2-add|Add a vacancy, Tell us who you need
+      |Add a vacancy
+      |Tell us who you need
+     [b2-hiring|भर्ती, आपकी वैकेंसी, दिखाए गए people and Interviews
+      |Hiring
+      |Your vacancies, the people shown and interviews
+     [b2-staff|Your staff, People you hired through Laboura
+      |Your staff
+      |People you hired through Laboura
+     [|Home
+      |Home
+     [|People
+      |People
+     [|Hiring
+      |Hiring
+     [|Account
+      |Account
+  tap Account "Account Account"
+  tap ^My payments "My payments"
+  -- q1-payment-live-body-content
+     [|Back
+      |Laboura
+      |My payments
+      |Paid
+      |Interview fee for a position
+      |₹588.82
+      |26 दिसंबर 2026 · UPI · रेफ. के आखिरी अंक 7450
+     [q1-receipt-dc286b1e-7267-473b-857a-e981e62d6d7d|Receipt
+      |Receipt
+      |Where a refund is sent
+      |Not added yet
+      |Add it here, so a refund can reach you.
+     [payout-open|Add or change payout details
+      |Add or change payout details
+     [q1-help|Help with a payment
+      |Help with a payment
+  BUSINESS receipt ['12:15 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:15 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:15 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:15 Android System notification: Wifi signal full. Phone signal full. Battery charging, ', '12:15 Android System notification:', '12:15 Android System notification:', '12:15 Android System notification:', '12:15', 'Android System notification:', 'Android System notification:', 'Android System notification:', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full. Battery charging, 100 percent.', 'Wifi signal full. Phone signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Wifi signal full.', 'Phone signal full.', 'Battery charging, 100 percent.', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to', 'Welcome to Chrome Add account to device Use without an account By continuing, you agree to']
