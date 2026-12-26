@@ -2852,3 +2852,7 @@ OK log in j2-home
   * j3-jobs-live-body / j3-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
   * j3-jobs-live-body / Home "Home Home": went to j2-home-body-content
   * j2-home-body-content / j2-jobs-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
+  * j2-home-body-content / Home "Home Home": NOTHING CHANGED
+  * j2-home-body-content / j2-help "Laboura ಜೊತೆ ಮಾತಾಡಿ, ಸಹಾಯ, ಫೋನ್ and Email Talk to Laboura He": went to x2-help-live-body-content
+  * x1-alerts-live-body-content / x1-item-3246dddc-1ee2-4aac-9996-5cc6bfd3364c "Your Interview ಬಗ್ಗೆ ಒಳ್ಳೆಯ ಸುದ್ದಿ. ನೀವು ಆಯ್ಕೆಯಾಗಿದ್ದೀರಿ. ಮು": went to j7-my-jobs-body-content
+  * x1-alerts-live-body-content / x1-item-e213afff-4bab-47c1-8c87-00f08093c99a "Your interview is fixed. Open Laboura for the name, the time": went to j2-home-body-content
