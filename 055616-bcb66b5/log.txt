@@ -3322,3 +3322,7 @@ OK log in b2-home
   * b7-account-body-content / b7-account-alerts "Alerts, 2 new Alerts 2 new": went to x1-alerts-live-body-content
   * x1-alerts-live-body-content / x1-item-a66c9e35-174e-4fe0-8899-aa377ad387b3 "Both of you are interested. Open Laboura to see the next ste": went to b2-home-body
   * b2-protect / b2-add "Add a vacancy, Tell us who you need Add a vacancy Tell us wh": went to b8-setup-body-content
+  * b2-protect / b2-setup "Set up and vacancies, Your vacancies, your shop and the agre": went to b8-setup-body-content
+  * b8-setup-body-content / b8-add "Add a vacancy Add a vacancy": changed the page
+  * b2-protect / Home "Home Home": went to b2-home-body
+  * b2-protect / People "People People": went to b3-people-live-body-content
