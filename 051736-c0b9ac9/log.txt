@@ -1135,3 +1135,58 @@ Real jobs nearby.
       |Hiring
      [|Account
       |Account
+  tap b2-draft-go "Open my vacancy Open my vacancy"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |Vacancy
+      |Confirm your vacancy
+      b8-draft-saved|Your Cook vacancy is not open yet. Type your PIN to open it.
+      |Cook
+      |1
+      |person
+      |Pay
+      |₹15,000 to ₹18,000 a month
+      |Not open yet
+      b8-tick-note|The pay is below the legal minimum wage. The legal minimum for this work is about ₹28,285 a month. You are the
+     [|I know the legal minimum wage
+      |I know the legal minimum wage
+      |Your 4-digit PIN
+     [b8-confirm-pin|Your 4-digit PIN
+     [b8-confirm-go|Confirm with my PIN
+      |Confirm with my PIN
+     [b8-later|Do it later
+      |Do it later
+  tap ^I know the legal minimum wage "I know the legal minimum wage I know the legal min"
+  keyboard top 1633, box b8-confirm-pin at [107, 1338, 973, 1396]
+  type b8-confirm-pin "4826"
+  tap b8-confirm-go "Confirm with my PIN Confirm with my PIN"
+  -- b8-setup-body-content
+     [|Back
+      b8-help|Need help?
+      |Laboura
+      |1 of 3 steps done
+      |Set up and vacancies
+      |Business ID BZ-00004
+      |Your Cook vacancy is confirmed
+      b8-confirmed-code|Vacancy VC-00007
+      |It is open. People who suit it show under People.
+     [b8-see-people|See people
+      |See people
+      |Before your first interview
+     [b8-shop|1, Show us your shop, One photo at your shop
+      |1
+      |Show us your shop
+      |One photo at your shop
+     [b8-agreement|2, Business agreement, Read it and sign it with your PIN or a code
+      |2
+      |Business agreement
+      |Read it and sign it with your PIN or a code
+      |Add your vacancies
+      |As many as you need
+      |Done
+      |Looking at people and tapping Interested is free. Both steps are needed only before you pay for your first int
+     [b8-add|Add a vacancy
+      |Add a vacancy
+  tap b8-see-people "See people See people"
