@@ -4051,3 +4051,6 @@ OK log in j2-home
   * j8-me-body-content / Jobs "Jobs Jobs": went to j3-jobs-live-body
   * j3-jobs-live-body / j3-waiting-next "See my jobs See my jobs": went to j7-my-jobs-body-content
   * j7-my-jobs-body-content / j7-help "Help, Talk to Laboura Help Talk to Laboura": went to x2-help-live-body-content
+  * j3-jobs-live-body / Home "Home Home": went to j2-home-body-content
+stopped: newer steps
+exit 143
