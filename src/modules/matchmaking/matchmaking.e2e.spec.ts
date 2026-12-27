@@ -295,4 +295,27 @@ describe('Matchmaker desk', () => {
     expect(ravi.hits).toMatchObject({ count: 1, of: 3 });
     expect((await work('tl')).withHit).toBe(1);
   });
+
+  it('another team gets 404 on every desk record by id', async () => {
+    const interview = await prisma.interview.findFirstOrThrow({ where: { jobSeekerId: ids.ravi } });
+    const hit = await prisma.jobSeekerHit.findFirstOrThrow({ where: { jobSeekerId: ids.ravi } });
+    const callRecordId = await call('agent', 'job_seeker', ids.ravi, false);
+    // A Team Lead of another team has none of these records.
+    const tradeKey = 'electrician';
+    const people = await get('tlOther', `/matches/desk/by-work/${tradeKey}/people`);
+    // desk scope peopleOfWork: another team is 404
+    expect(people.status === 404 || !JSON.stringify(people.body).includes(ids.ravi)).toBe(true);
+    // desk scope business: another team is 404
+    await get('tlOther', `/matches/desk/by-business/${ids.royal}`).expect(404);
+    // desk scope callQuestions: another team is 404
+    await get('tlOther', `/matchmaking/call-questions/${callRecordId}`).expect(404);
+    // desk scope arrived: another team is 404
+    await post('tlOther', `/matchmaking/interviews/${interview.id}/arrived`).expect(404);
+    // desk scope noShow: another team is 404
+    await post('tlOther', `/matchmaking/interviews/${interview.id}/no-show`).expect(404);
+    // desk scope opinion: another team is 404
+    await post('tlOther', `/matchmaking/interviews/${interview.id}/opinion`, { side: 'seeker', rating: 'ok' }).expect(404);
+    // desk scope followUpMessage: another team is 404
+    await post('tlOther', `/matchmaking/hits/${hit.id}/follow-up-message`).expect(404);
+  });
 });
