@@ -91,6 +91,16 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     const bar = within(box).getByRole('img', { name: 'Touched and not touched' });
     expect(bar).toHaveAttribute('data-touched', '5');
     expect(bar).toHaveAttribute('data-not-touched', '7');
+    // hovering the bar shows how many people each part is and what it means
+    const touchedPart = bar.querySelector('.ld-bar__touched') as HTMLElement;
+    await userEvent.hover(touchedPart);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Touched');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('5');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('A team member replied on WhatsApp, called them, or answered their call.');
+    await userEvent.unhover(touchedPart);
+    await userEvent.hover(bar.querySelector('.ld-bar__not') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('They wrote or called, and nobody has answered yet.');
+    await userEvent.unhover(bar.querySelector('.ld-bar__not') as HTMLElement);
     expect(within(box).getByTestId('ld-needs')).toHaveTextContent('7 not touched yet. The longest wait is 9 days, so start from the oldest.');
     const rows = within(within(box).getByTestId('ld-age')).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Today101', 'Yesterday532', '2 to 7 days ago523', 'Older101']);

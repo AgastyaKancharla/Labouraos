@@ -237,7 +237,7 @@ export default function VacanciesList() {
         </Card>
         <Card title="Time to fill by trade" aside="this month">
           {(d?.timeToFillByTrade ?? []).map((t) => (
-            <HBar key={t.trade} label={t.trade} value={t.days} max={maxDays} right={`${t.days} days`} warm={t.days > 10} />
+            <HBar key={t.trade} label={t.trade} value={t.days} max={maxDays} right={`${t.days} days`} warm={t.days > 10} name="Days to fill" meaning="Days from when the vacancy was confirmed until all its people joined, for vacancies filled this month." />
           ))}
           {d && d.timeToFillByTrade.length === 0 && <p className="ceo-sub">No vacancies filled this month yet.</p>}
         </Card>

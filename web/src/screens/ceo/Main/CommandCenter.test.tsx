@@ -137,6 +137,53 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByRole('link', { name: /Payouts due/ })).toHaveAttribute('href', '/ceo/payments/out');
   });
 
+  it('Revenue by week and Joined by week: real Monday-to-Sunday dates, the running week marked, details on hover', async () => {
+    mockApi(
+      ccRoutes({
+        'GET /ceo/command-center/insights': {
+          revenueByWeek: [
+            { week: '2026-11-02', weekEnd: '2026-11-08', running: false, netPaise: 9200000 },
+            { week: '2026-11-09', weekEnd: '2026-11-15', running: true, netPaise: 12600000 },
+          ],
+          joinedByWeek: [
+            { week: '2026-11-02', weekEnd: '2026-11-08', running: false, count: 6 },
+            { week: '2026-11-09', weekEnd: '2026-11-15', running: true, count: 12 },
+          ],
+          supplyDemand: [{ trade: 'Cook', pool: 9, open: 6 }],
+          shortTrades: ['Cook'],
+          team: { callAgents: [], fieldAgents: [] },
+          openVacanciesByArea: [{ name: 'Koramangala', count: 4 }],
+          openVacanciesTotal: 12,
+          activity: [],
+          pricing: { activationFeePaise: 49900, guaranteeDays: 30, placementFeePercent: 50, gstPercent: 18, replacementWindowDays: 60, replacementSearchDays: 15, referralPayoutPaise: 20000, effectiveFrom: '2026-10-20T00:00:00Z' },
+        },
+      }),
+    );
+    renderCC();
+    await screen.findByRole('heading', { name: 'Revenue by week' });
+    await waitFor(() => expect(screen.getAllByText('2–8 Nov').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('9–15 Nov').length).toBe(2); // once on each weekly chart
+    expect(screen.getAllByText('running')).toHaveLength(2);
+    const user = userEvent.setup();
+    const running = screen.getAllByText('9–15 Nov')[0].closest('.bar-col') as HTMLElement;
+    await user.hover(running);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('9–15 Nov (this week, still running)');
+    expect(tip).toHaveTextContent('Net revenue');
+    expect(tip).toHaveTextContent('₹1.26L');
+    expect(tip).toHaveTextContent('Money received without GST, minus refunds paid, from Monday to Sunday.');
+    await user.unhover(running);
+    await user.hover(screen.getAllByText('2–8 Nov')[0].closest('.bar-col') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('2–8 Nov');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('still running');
+    // supply vs demand and open vacancies by area give details too
+    await user.hover(screen.getByText('Cook').closest('.hbar-row') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Candidates in pool');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Open positions');
+    await user.hover(screen.getByText('Koramangala', { selector: '.hbar-row span' }).closest('.hbar-row') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Open vacancies in this area');
+  });
+
   it('CEO check 5 Dec: one cohort in the pipeline, "1 day", labelled top area, readable activity, ₹499 and no-bypass in pricing', async () => {
     const base = ccRoutes();
     const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
@@ -575,8 +622,9 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
     renderCC();
     await screen.findByTestId('cc-net');
-    expect(await screen.findByText('1–7 Oct')).toBeInTheDocument();
-    expect(screen.getByText('5–11 Nov')).toBeInTheDocument();
+    // Revenue by week and Candidates joined by week both name their bars with the real dates, so a week can appear on both charts.
+    expect((await screen.findAllByText('1–7 Oct')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('5–11 Nov').length).toBeGreaterThanOrEqual(1);
   });
 
   it('"Lines in use" is not on Home', async () => {
