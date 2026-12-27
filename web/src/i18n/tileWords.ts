@@ -7,11 +7,18 @@
 
 /** Home: the number row, the money row, the money-under-guarantee strip, the pipeline stages and the "Every part of the business" cards. */
 export const HOME_COUNTS = {
-  contacted: 'Different phone numbers that wrote to us on WhatsApp or rang us in these days. One number counts once, even if it did both.',
-  contactedSplit: 'The same people, each in one line only. “Only rang us” means a call nobody picked up; a person who wrote and rang is under “Wrote and rang”. Someone who wrote and whose call we picked up is under “Only wrote on WhatsApp”.',
-  contactedNewAnswered: 'New: the number never wrote or rang before these days. Answered: a team member replied, called them, or picked up their call after their first contact.',
+  contacted: 'Leads: different phone numbers that wrote to us on WhatsApp or rang us in these days. One number counts once, even if it did both. People who are already our customers count too.',
+  leadsAnswered: 'Answered: nobody of ours owes this person a reply or a call back now. A team member replied to their chat or closed it, picked up, or called back. A bot or an automatic message never counts. Not answered is the rest.',
+  leadsWhatsapp: 'Leads who wrote to us on WhatsApp in these days, including those who also rang. Not answered: their chat is waiting for a team member\'s reply.',
+  leadsCalls: 'Leads who rang us in these days, including those who also wrote. Missed: nobody picked up. Picked up: a team member picked up and they had no missed call.',
+  leadsCalledBack: 'Of the missed calls: not called back means a missed call of theirs is still open. Called back (tried) counts a call back even when they did not pick up, until the stricter “reached them” rule is switched on.',
+  leadsBoth: 'Leads who wrote on WhatsApp and also rang. They are inside both lines above, so they are taken out once in the check.',
+  leadsCheck: 'WhatsApp plus Calls minus WhatsApp and call equals Leads, because those who did both are in the first two numbers.',
+  leadsBefore: 'Leads of these days who had written or rung before these days. Shown only when it is not 0.',
+  leadsFunnel: 'Of these leads, how many have a saved record (Registered), paid their first payment in these days (Paid: job seekers and businesses, counts only), have a meeting saved, were selected, or came to work. A person is counted at each step they reached.',
+  needsNow: 'People waiting on us right now, all days, not only these days: a chat waiting for a team member\'s reply, or a missed call not called back. A person in both is counted once.',
   paidJobSeekers: 'Job seekers whose first ₹99 was received in these days.',
-  notPaid: 'People who contacted us in these days and have not paid.',
+  notPaid: 'Leads of these days who have not paid.',
   businessesWithVacancy: 'Different businesses whose owner confirmed at least one vacancy in these days.',
   businessesGotWorker: 'Businesses where a worker joined, or a meeting was held, in these days.',
   moneyReceived: 'Payments received in these days that are linked to a job seeker or business, GST included. Bank money not linked yet is not in it.',

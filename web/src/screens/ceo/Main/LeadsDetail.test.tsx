@@ -54,11 +54,11 @@ function renderEight(period = periodFor('month', NOW), over: Record<string, unkn
 }
 
 describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
-  it('asks for the chosen range, names it in the title, and says answered / waiting for us on the cards', async () => {
+  it('asks for the chosen range, names it in the title, and says answered / not answered on the cards', async () => {
     const api = renderEight();
     const leads = await screen.findByTestId('h8-leads');
     expect(await within(leads).findByText('12')).toBeInTheDocument();
-    expect(leads).toHaveTextContent('5 answered · 7 waiting for us');
+    expect(leads).toHaveTextContent('answered 5 / not answered 7');
     expect(screen.getByTestId('h8-not-closed')).toHaveTextContent('6 of them waiting for us');
     expect(screen.getByText('This month at a glance · 1–23 Dec')).toBeInTheDocument();
     const call = api.calls('GET /ceo/scoreboard')[0];
@@ -88,7 +88,7 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     await userEvent.click(tile);
     expect(tile).toHaveAttribute('aria-expanded', 'true');
     const box = await screen.findByTestId('h8-detail-leads');
-    const bar = within(box).getByRole('img', { name: 'Answered and waiting for us' });
+    const bar = within(box).getByRole('img', { name: 'Answered and not answered' });
     expect(bar).toHaveAttribute('data-touched', '5');
     expect(bar).toHaveAttribute('data-not-touched', '7');
     // hovering the bar shows how many people each part is and what it means
@@ -96,12 +96,12 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     await userEvent.hover(touchedPart);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Answered');
     expect(screen.getByRole('tooltip')).toHaveTextContent('5');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('A team member replied on WhatsApp, called them and they picked up, or picked up their call.');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('A team member replied to their chat or closed it, called them back, or picked up their call. A bot or an automatic message never counts.');
     await userEvent.unhover(touchedPart);
     await userEvent.hover(bar.querySelector('.ld-bar__not') as HTMLElement);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('They wrote or called, and nobody has answered yet.');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('They wrote and no team member has replied after their last message, or they rang, nobody picked up and nobody has called back.');
     await userEvent.unhover(bar.querySelector('.ld-bar__not') as HTMLElement);
-    expect(within(box).getByTestId('ld-needs')).toHaveTextContent('7 waiting for us. The longest wait is 9 days, so start from the oldest.');
+    expect(within(box).getByTestId('ld-needs')).toHaveTextContent('7 not answered. The longest wait is 9 days, so start from the oldest.');
     const rows = within(within(box).getByTestId('ld-age')).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Today101', 'Yesterday532', '2 to 7 days ago523', 'Older101']);
     const sum = (key: string) => rows.reduce((n, r) => n + Number(r.querySelectorAll('td')[key === 'people' ? 0 : key === 'touched' ? 1 : 2].textContent), 0);
@@ -127,19 +127,19 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
     const box = await screen.findByTestId('h8-detail-not-closed');
     expect(box).toHaveTextContent('Not paid yet · 1–23 Dec');
-    expect(within(box).getByRole('img', { name: 'Answered and waiting for us' })).toHaveAttribute('data-not-touched', '6');
+    expect(within(box).getByRole('img', { name: 'Answered and not answered' })).toHaveAttribute('data-not-touched', '6');
   });
 
   it('nobody waiting: says so plainly', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: detail({ notTouched: 0, touched: 12, needsUsNow: { count: 0, oldestWaitingSince: null } }) });
     await userEvent.click(await screen.findByTestId('h8-leads'));
-    expect(await screen.findByTestId('ld-needs')).toHaveTextContent('Nobody is waiting. Everyone who contacted us has been answered.');
+    expect(await screen.findByTestId('ld-needs')).toHaveTextContent('Nobody is waiting. Every lead of these days has been answered.');
   });
 
   it('an older server without the breakdown: the old card text, and a note instead of a box', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: undefined, couldNotCloseDetail: undefined });
     const tile = await screen.findByTestId('h8-leads');
-    expect(await within(tile).findByText(/9 new/)).toBeInTheDocument();
+    expect(await within(tile).findByText(/one number counts once/)).toBeInTheDocument();
     await userEvent.click(tile);
     expect(await screen.findByText(/breakdown is not available/)).toBeInTheDocument();
   });

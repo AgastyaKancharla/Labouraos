@@ -120,7 +120,7 @@ const cases: Case[] = [
     },
     tiles: 30,
     lines: [
-      [/People who contacted us/, HOME_COUNTS.contacted],
+      [/^Leads/, HOME_COUNTS.contacted],
       [/Job seekers who paid/, HOME_COUNTS.paidJobSeekers],
       [/Not paid yet/, HOME_COUNTS.notPaid],
       [/Businesses with a confirmed vacancy/, HOME_COUNTS.businessesWithVacancy],
