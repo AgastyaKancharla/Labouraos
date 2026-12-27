@@ -184,6 +184,8 @@ export function resultDue(e: JourneyEntry, now: number): boolean {
 
 /** The four parts of an interview that came as an offer. `ended`: it stopped there, so no part is "now". */
 export const OFFER_STEPS = ['Offer', 'You said yes', 'Interview', 'Result'] as const;
+/** The same four while the person has not said yes: nothing may read as an answer they did not give. */
+export const WAITING_STEPS = ['Offer', 'Your answer', 'Interview', 'Result'] as const;
 
 /** How far a step of the journey got: how many of the four parts are done. Null when it is not about an interview. */
 export function progressOf(e: JourneyEntry): { done: number; ended: boolean } | null {

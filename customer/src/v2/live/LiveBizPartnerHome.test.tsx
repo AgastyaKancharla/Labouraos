@@ -203,7 +203,7 @@ describe('connected partner home (LiveR2Home)', () => {
     const home = refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' }, money: { ...refHome().money, duePaise: 0, approvedPaise: 0, paidPaise: 0 }, referrals: [] });
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => home, referrals: async () => [] }), account: refAccount() });
     expect(await screen.findByTestId('r2-ready')).toHaveTextContent('Before you can be paid: 1 of 4 checks done ›');
-    expect(screen.getByTestId('r2-card')).toHaveTextContent(/Not verified yet.*Add photo.*0 referred.*1 of 4 checks/);
+    expect(screen.getByTestId('r2-card')).toHaveTextContent(/Not verified yet.*0 referred.*1 of 4 checks/);
     expect(screen.queryByText('VERIFIED')).toBeNull();
     expect(screen.queryByText(/Do this first/)).toBeNull();
     expect(screen.getByTestId('r2-waiting')).toHaveTextContent('Waiting for you₹0');

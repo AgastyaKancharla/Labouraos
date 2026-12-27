@@ -720,7 +720,7 @@ export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA
 /** `.map`: the grid that stands for a map, with a pin. */
 export function MapBox({ height = 110 }: { height?: number }) {
   return (
-    <View style={{ height, borderRadius: 14, backgroundColor: C.soft, borderWidth: 1, borderColor: C.blue100, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ height, borderRadius: 4, backgroundColor: C.soft, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
       <Icon d={ic.pin} size={34} color={C.orange} />
     </View>
   );

@@ -2845,4 +2845,6 @@ export const TA: Words = {
   "Mobile": "மொபைல்",
   "1 more job suits you": "இன்னும் 1 வேலை உங்களுக்குப் பொருத்தம்",
   "{n} more jobs suit you": "இன்னும் {n} வேலைகள் உங்களுக்குப் பொருத்தம்",
+  "Go to Interviews": "இன்டர்வியூக்குச் செல்",
+  "Your answer": "உங்கள் பதில்",
 };

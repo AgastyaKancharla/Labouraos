@@ -106,7 +106,7 @@ function NothingDue({ kind, feePaise = 0, children }: { kind: 'job_seeker' | 'bu
         <Txt muted>When there is something to pay, it shows here with the amount. Your receipts are under My payments.</Txt>
       )}
       {children}
-      {meetings ? <Btn label={seeker ? 'See jobs' : 'Go to Hiring'} onPress={() => nav.go(seeker ? 'J3Jobs' : 'B5Hiring')} testID="p1-look" /> : null}
+      {meetings ? <Btn label={seeker ? 'See jobs' : 'Go to Interviews'} onPress={() => nav.go(seeker ? 'J3Jobs' : 'B5Hiring')} testID="p1-look" /> : null}
       <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />
     </>
   );
@@ -307,7 +307,7 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
       {forPosition && !plan && !matches.isLoading ? (
         <>
           {matches.isError ? <ErrorBody error={matches.error} onRetry={() => void matches.refetch()} /> : null}
-          <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="p1-hiring" />
+          <Btn label="Go to Interviews" onPress={() => nav.go('B5Hiring')} testID="p1-hiring" />
         </>
       ) : null}
       {due.payPageToken ? (

@@ -161,7 +161,7 @@ export default function LiveJ9Verify() {
         <Txt v="hs">{later.body}</Txt>
       </Hero>
       {kind === 'referral_partner' ? <AskForCall profileId={profileId} topic="registration" testID="j9-call" /> : null}
-      {meetings && kind === 'business' ? <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
+      {meetings && kind === 'business' ? <Btn label="Go to Interviews" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
     </>
   );

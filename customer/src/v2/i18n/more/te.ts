@@ -2845,4 +2845,6 @@ export const TE: Words = {
   "Mobile": "మొబైల్",
   "1 more job suits you": "ఇంకా 1 ఉద్యోగం మీకు సరిపోతుంది",
   "{n} more jobs suit you": "ఇంకా {n} ఉద్యోగాలు మీకు సరిపోతాయి",
+  "Go to Interviews": "ఇంటర్వ్యూలకు వెళ్ళండి",
+  "Your answer": "మీ జవాబు",
 };

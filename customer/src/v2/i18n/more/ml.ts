@@ -2845,4 +2845,6 @@ export const ML: Words = {
   "Mobile": "മൊബൈൽ",
   "1 more job suits you": "ഇനിയും 1 ജോലി നിങ്ങൾക്ക് പറ്റിയതാണ്",
   "{n} more jobs suit you": "ഇനിയും {n} ജോലി നിങ്ങൾക്ക് പറ്റിയതാണ്",
+  "Go to Interviews": "ഇന്റർവ്യൂവിലേക്ക് പോകൂ",
+  "Your answer": "നിങ്ങളുടെ മറുപടി",
 };

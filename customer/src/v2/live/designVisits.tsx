@@ -8,7 +8,7 @@ import { Board, BoardTop, Label, Name, Word } from '../board';
 import { useDark } from '../ink';
 import { Between, Btn, C, Col, Icon, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { RealMap, type MapPoint } from './RealMap';
-import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
+import { OFFER_STEPS, WAITING_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
 /**
  * The pieces of the interview pages (J5Requests, J6Interview, J7MyJobs, B5Hiring) that several connected screens draw:
@@ -144,7 +144,7 @@ export function JourneyCard({ e, now, running = null, accepted = false, quiet, o
       when={formatDayIst(e.at)}
       title={jobLine(e)}
       sub={subLine(e)}
-      steps={steps ? { names: OFFER_STEPS, ...steps } : null}
+      steps={steps ? { names: steps.done < 2 ? WAITING_STEPS : OFFER_STEPS, ...steps } : null}
       notes={[...detailsOf(e, running), ...(accepted ? ['The details of the business are on their way.'] : [])]}
       hit={e.hit}
       quiet={quiet}
