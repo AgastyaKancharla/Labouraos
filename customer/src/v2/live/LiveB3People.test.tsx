@@ -40,7 +40,9 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     const page = JSON.stringify(screen.toJSON());
     expect(page.indexOf('b3-person-ref-2')).toBeLessThan(page.indexOf('b3-person-ref-1'));
     // Nothing of the sample: its people, pay, photos or money.
-    for (const sample of [/JP Nagar/, /₹/, /Aadhaar/, /photo/i, /Verified/i, /WhatsApp/, /Ready to talk/]) expect(screen.queryByText(sample)).toBeNull();
+    // The pay on the board is the business's own; what a person wants to earn is never sent, so it is never shown.
+    for (const row of [first, second]) expect(row).not.toHaveTextContent(/₹/);
+    for (const sample of [/JP Nagar/, /Aadhaar/, /photo/i, /Verified/i, /WhatsApp/, /Ready to talk/]) expect(screen.queryByText(sample)).toBeNull();
     await fireEvent.press(first);
     expect(router.push).toHaveBeenCalledWith('/v2/B4Candidate?vacancyId=v-1&ref=ref-1');
   });
