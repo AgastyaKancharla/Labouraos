@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Button } from '../../../components/Button';
@@ -23,6 +24,8 @@ import { MiniTile } from '../_kit/MiniTile';
 import { useCeoToday } from './CeoToday';
 import { MatchingCard } from './MatchingCard';
 import { HomeEight } from './HomeEight';
+import { HomeSections } from './home/HomeSections';
+import { HOME_QUERY_KEY } from './home/useHomeQuery';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
@@ -209,7 +212,7 @@ export default function CommandCenter() {
   const now = useNow(60_000);
   const { session } = useAuth();
   const to = useScreenPath();
-  const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
+  const [period, setPeriod] = useState<Period>(() => periodFor('today', now));
   const { money, pipeline, verticals, insights, guarantee, firstInterview, health, matching } = useCommandCenter(period);
   // 27 Dec 2026: the "At 2 of 3 hits" line belongs to the automatic hit rule and the "Waiting on ID check" line to the ID check step;
   // each is hidden while its switch is off (nobody can be at 2 of 3 automatic hits, and nobody is waiting in a queue nobody works).
@@ -223,7 +226,11 @@ export default function CommandCenter() {
   // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
   const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, matching, today.hr, today.complaints];
-  const refreshAll = () => all.forEach((q) => void q.refetch());
+  const queryClient = useQueryClient();
+  const refreshAll = () => {
+    all.forEach((q) => void q.refetch());
+    void queryClient.invalidateQueries({ queryKey: [HOME_QUERY_KEY] });
+  };
   const refreshing = all.some((q) => q.isFetching);
 
   const firstName = session?.staff.name.split(/\s+/)[0] ?? '';
@@ -258,6 +265,9 @@ export default function CommandCenter() {
       {/* The CEO's day (owner, 21 Dec 2026): leads, closed, not closed, businesses, revenue ---- */}
       {/* 23 Dec 2026 (owner, regrouped menu): eight numbers in place of the scoreboard and the four Today tiles. */}
       <HomeEight verticals={verticals} today={today} period={period} money={money} />
+
+      {/* Sections 2 to 8 of the Home (approved design, 28 Dec 2026). */}
+      <HomeSections period={period} />
 
       {/* Who's doing what now (18 Dec 2026): the live board, compact ---- */}
       <WhoIsDoingWhat />

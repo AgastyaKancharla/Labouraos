@@ -19,10 +19,13 @@ export interface CallSplit {
   incomingPickedUp: number;
 }
 
+/** The calls the split counts: also the rows behind the numbers on Home, so a number equals its list. */
+export const callSplitWhere = (range: { from: Date; to: Date }) => ({ createdAt: { gte: range.from, lte: range.to }, staff: { role: 'call_agent' } });
+
 export async function callSplit(prisma: Pick<PrismaService, 'callRecord'>, range: { from: Date; to: Date }): Promise<CallSplit> {
   const groups = await prisma.callRecord.groupBy({
     by: ['direction', 'answered'],
-    where: { createdAt: { gte: range.from, lte: range.to }, staff: { role: 'call_agent' } },
+    where: callSplitWhere(range),
     _count: { _all: true },
   });
   let made = 0;
