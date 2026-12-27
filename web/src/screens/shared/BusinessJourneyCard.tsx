@@ -55,7 +55,7 @@ export function BusinessJourneyCard({ businessId }: { businessId: string }) {
   const q = useBusinessJourney(businessId);
   const v = q.data;
   if (!v) return null;
-  const linkText = v.linkState === 'not_sent' ? 'No link sent yet' : v.linkState === 'expired' ? 'Link expired: send a new one' : v.linkSentAt ? `Link sent ${formatDateIST(v.linkSentAt)}` : 'Link sent';
+  const linkText = v.linkState === 'not_sent' ? 'No link sent yet' : v.linkState === 'expired' ? 'Link expired: send a new one' : v.linkSentAt ? `Link made ${formatDateIST(v.linkSentAt)}` : 'Link made';
   return (
     <Card
       title="Owner's one link"

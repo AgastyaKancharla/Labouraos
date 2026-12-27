@@ -1,4 +1,5 @@
 import { NIGHT_REPLY_TEMPLATE_NAME, NIGHT_REPLY_TEXT, nightStartOf } from '../missed-call-rule/night-reply';
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { notBannedChat } from '../../common/banned/banned-callers';
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
@@ -1844,7 +1845,7 @@ export class WhatsAppInboxService {
       },
     });
     await this.noteOutgoing(conversation, `${label} sent`, now);
-    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link goes only to a person who wrote to us in the last 24 hours. Ask them to send us a message on WhatsApp first, then send it again (or call them).');
+    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link did not go. Use Copy link and paste it in the chat, or call them.');
     await this.answered(conversation, actor, now, null);
     return { sent: true, sentBy };
   }
@@ -1890,6 +1891,11 @@ export class WhatsAppInboxService {
         return;
       }
       const staffId = row.relatedType === LINK_SENT_BY_STAFF ? row.relatedId : null;
+      // SMS off: there is no other channel, so no SMS is tried; the sender is told.
+      if (!smsCodesAvailable()) {
+        if (staffId) await this.tellLinkFailed(row, staffId, false);
+        return;
+      }
       // A fresh link by SMS; the earlier links keep working; not a contact attempt (hit rule).
       const fallback = { revokeOthers: false, contactAttempt: false, channel: 'sms' } as const;
       let sms: 'sms' | 'whatsapp' | null = null;
@@ -1919,7 +1925,7 @@ export class WhatsAppInboxService {
     await this.notifications.open({
       recipientStaffId: staffId,
       kind: LINK_FAILED_NOTIFICATION_KIND,
-      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}, and SMS failed too`,
+      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}${smsCodesAvailable() ? ', and SMS failed too' : ''}`,
       body: sms ? (freshLink ? 'A fresh link was sent by SMS; the earlier one still works.' : 'The same link went by SMS (at 9 AM when it failed after 9 PM).') : 'Call them and resend the link.',
       link: staff ? notificationLink(staff.role, LINK_FAILED_NOTIFICATION_KIND) : null,
       subjectType: 'message_log',

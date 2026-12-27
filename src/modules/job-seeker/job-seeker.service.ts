@@ -1,4 +1,5 @@
 import { renderTemplate } from '../message/whatsapp-templates';
+import { whyNotSent } from '../message/link-not-sent';
 import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
@@ -2190,7 +2191,7 @@ export class JobSeekerService {
       changedFields: ['paymentOnlyLink'],
       city: seeker.city,
     });
-    return { success: true, expiresAt, validMinutes, sentBy: sent.channel };
+    return { success: true, expiresAt, validMinutes, sentBy: sent.channel, ...whyNotSent(sent) };
   }
 
   // --- Trades (Phase 12 Task 3) ---
