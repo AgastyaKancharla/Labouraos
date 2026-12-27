@@ -14,7 +14,7 @@ import { SPOKEN_LANGUAGES, t2, t2In, tallScript, v2Speaks } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, SHADOW, Swoosh, Txt, ic } from '../ui';
+import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, SHADOW, Swoosh, Txt, ic, Wordmark } from '../ui';
 import { useJobsAndPeople } from './interestParts';
 import { Text } from '../words';
 
@@ -83,7 +83,7 @@ export default function LiveS1Welcome() {
       <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />
-          <Text style={styles.brand}>Laboura</Text>
+          <Wordmark height={27} />
         </Row>
         <View style={styles.stripe}>
           <Swoosh />
@@ -201,7 +201,6 @@ const styles = StyleSheet.create({
   app: { flex: 1 },
   fill: { flex: 1 },
   page: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 26 },
-  brand: { fontFamily: fonts.display800, fontSize: 30, color: C.white },
   stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
   spacer: { flex: 1, minHeight: 18 },
   bar: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 16 },

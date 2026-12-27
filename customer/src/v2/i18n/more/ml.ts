@@ -2836,4 +2836,8 @@ export const ML: Words = {
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura-യ്ക്ക് എന്റെ ബിസിനസ് തരവും ഏരിയയും ജോലി തേടുന്നവരെ കാണിക്കാം. പേരും വിലാസവും ആരെ കാണണം എന്നതും ഇന്റർവ്യൂ ഉറപ്പിച്ച ശേഷം മാത്രമേ അവർ കാണൂ. എന്റെ നമ്പർ അവർ ഒരിക്കലും കാണില്ല.",
   "Pick the work, then a few details.": "ജോലി തിരഞ്ഞെടുക്കൂ, അതിന് ശേഷം കുറച്ച് വിവരങ്ങൾ നൽകൂ.",
   "Full amount back if no interview can be arranged": "ഇന്റർവ്യൂ ഏർപ്പാടാക്കാൻ കഴിഞ്ഞില്ലെങ്കിൽ മുഴുവൻ പണവും തിരികെ",
+  "Use your WhatsApp number": "നിങ്ങളുടെ WhatsApp നമ്പർ നൽകൂ",
+  "First time, a code on WhatsApp. After that, your PIN logs you in.": "ആദ്യ തവണ WhatsApp-ൽ കോഡ് വരും. പിന്നെ നിങ്ങളുടെ PIN കൊണ്ട് ലോഗിൻ ചെയ്യാം.",
+  "No one else in the app sees your number.": "ആപ്പിൽ മറ്റാരും നിങ്ങളുടെ നമ്പർ കാണില്ല.",
+  "If you stop midway, we may call or WhatsApp you for 7 days to help.": "പകുതിയിൽ നിർത്തിയാൽ, സഹായിക്കാൻ ഞങ്ങൾ 7 ദിവസം വരെ വിളിക്കുകയോ WhatsApp ചെയ്യുകയോ ചെയ്തേക്കാം.",
 };

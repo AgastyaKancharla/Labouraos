@@ -2836,4 +2836,8 @@ export const TE: Words = {
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura నా బిజినెస్ రకం, ఏరియాను పని వెతికేవారికి చూపించవచ్చు. పేరు, అడ్రస్, ఎవరిని అడగాలో ఇంటర్వ్యూ ఫిక్స్ అయ్యాకే వారికి కనిపిస్తాయి. నా నంబర్ వారికి ఎప్పుడూ కనిపించదు.",
   "Pick the work, then a few details.": "పని ఎంచుకోండి, తర్వాత కొన్ని వివరాలు ఇవ్వండి.",
   "Full amount back if no interview can be arranged": "ఇంటర్వ్యూ ఫిక్స్ చేయలేకపోతే మొత్తం డబ్బు వాపసు",
+  "Use your WhatsApp number": "మీ WhatsApp నంబర్ ఇవ్వండి",
+  "First time, a code on WhatsApp. After that, your PIN logs you in.": "మొదటిసారి WhatsApp లో కోడ్ వస్తుంది. ఆ తర్వాత మీ PIN తో లాగిన్.",
+  "No one else in the app sees your number.": "యాప్‌లో ఇంకెవరూ మీ నంబర్ చూడరు.",
+  "If you stop midway, we may call or WhatsApp you for 7 days to help.": "మధ్యలో ఆపితే, సహాయం కోసం మేము 7 రోజుల వరకు మీకు కాల్ లేదా WhatsApp చేయవచ్చు.",
 };

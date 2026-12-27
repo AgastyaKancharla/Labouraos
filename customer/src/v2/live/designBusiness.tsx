@@ -16,7 +16,7 @@ import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { AddMark, Pic, ShopFront, workPic, type PicName } from '../pictures';
-import { Btn, C, Card, Col, Header, ID_GRADIENT, ID_STRIPE, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone } from '../ui';
+import { Btn, C, Card, Col, Header, ID_GRADIENT, ID_STRIPE, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, OtherProfiles, amountText, isBusinessOwner, maskedMobile, useMyProfile } from './accountParts';
 import { VACANCY_WORDS, countsLine, interviewWords, payLine, peopleWord, shownStatus } from './bizParts';
@@ -341,7 +341,7 @@ export function BizCard({ name, code, kind, area, verified, chips, good, photoDu
           <View style={idLook.top}>
             <View style={idLook.mark}>
               <Logo size={24} plain />
-              <Text style={idLook.brand}>Laboura</Text>
+              <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('BUSINESS ID')}</Text>
             </View>
             {verified ? (

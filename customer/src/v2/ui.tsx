@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
+import { Children, createContext, isValidElement, useContext, useRef, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
   BackHandler,
@@ -41,6 +41,9 @@ import { Text } from './words';
 export type { Marked } from './fit';
 
 const logoMark = require('../../assets/logo-mark.png');
+/** The LABOURA name in the logo's own lettering, white (owner, 2 Dec and 28 Dec 2026: the name is never typed in the app's font). */
+const wordmarkWhite = require('../../assets/wordmark.png');
+const WORDMARK_RATIO = 1200 / 183;
 
 /** The design's colours, one job each (see the top of its style sheet). */
 export const C = {
@@ -205,6 +208,11 @@ export function Logo({ size = 40, plain = false }: { size?: number; /** No white
       style={plain ? { width: size, height: size, borderRadius: Math.round(size * 0.29) } : { width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, borderColor: C.white, backgroundColor: C.white }}
     />
   );
+}
+
+/** The name beside the logo, on a blue ground. `height` is the height of its capital letters. */
+export function Wordmark({ height = 11 }: { height?: number }) {
+  return <Image source={wordmarkWhite} accessibilityLabel="Laboura" resizeMode="contain" style={{ width: Math.round(height * WORDMARK_RATIO), height, flexShrink: 1 }} />;
 }
 
 // ------------------------------------------------------------------ text
@@ -382,10 +390,33 @@ interface HeaderProps {
   children?: ReactNode;
 }
 
+/**
+ * A page that changes its steps under one address (log in, sign-up, add a vacancy): the phone's own Back goes one step back,
+ * as the arrow on the page does. Without this it left the whole form (owner, 28 Dec 2026).
+ */
+function usePhoneBack(onBack: (() => void) | null) {
+  const path = usePathname();
+  const [own] = useState(path);
+  const latest = useRef(onBack);
+  useEffect(() => {
+    latest.current = onBack;
+  });
+  const listens = onBack !== null && path === own;
+  useEffect(() => {
+    if (!listens || !isV2Connected()) return;
+    const listening = BackHandler.addEventListener('hardwareBackPress', () => {
+      latest.current?.();
+      return true;
+    });
+    return () => listening.remove();
+  }, [listens]);
+}
+
 /** `.hd` + `.sw`: the blue header with the Laboura mark, and the stripe under it. */
 export function Header({ title, sub, kicker, inline = false, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
   const nav = useNav();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
+  usePhoneBack(back && onBack ? onBack : null);
   if (useContext(Tight)) {
     return (
       <LinearGradient colors={[C.blue, C.blueDark]} style={[styles.hd, { paddingTop: 8, paddingBottom: 8 }]}>
@@ -1379,7 +1410,6 @@ export const idLook = StyleSheet.create({
   bodyEnd: { paddingBottom: 14 },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  brand: { fontFamily: fonts.display700, fontSize: 14, color: C.white },
   kind: { fontFamily: fonts.body600, fontSize: 11, letterSpacing: 1, color: C.idKind, flexShrink: 1 },
   /** With `kind`, for Hindi, Kannada and the other tall scripts. */
   kindTall: { letterSpacing: 0, fontSize: 12 },
@@ -1427,7 +1457,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
         <View style={idLook.top}>
           <View style={idLook.mark}>
             <Logo size={24} plain />
-            <Text style={idLook.brand}>Laboura</Text>
+            <Wordmark />
             <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{kind}</Text>
           </View>
           {verified ? (

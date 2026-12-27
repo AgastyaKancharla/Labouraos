@@ -2836,4 +2836,8 @@ export const TA: Words = {
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura என் பிசினஸ் வகையையும் ஏரியாவையும் வேலை தேடுபவர்களுக்குக் காட்டலாம். பெயர், முகவரி, யாரைக் கேட்பது ஆகியவை இன்டர்வியூ உறுதியான பிறகே அவர்களுக்குத் தெரியும். என் எண் அவர்களுக்கு ஒருபோதும் தெரியாது.",
   "Pick the work, then a few details.": "வேலையைத் தேர்வு செய்து, பிறகு சில விவரங்களைத் தாருங்கள்.",
   "Full amount back if no interview can be arranged": "இன்டர்வியூ ஏற்பாடு செய்ய முடியாவிட்டால் முழுப் பணமும் திரும்ப",
+  "Use your WhatsApp number": "உங்கள் WhatsApp எண்ணைப் போடுங்கள்",
+  "First time, a code on WhatsApp. After that, your PIN logs you in.": "முதல் முறை WhatsApp-இல் குறியீடு வரும். அதன் பிறகு உங்கள் PIN மூலம் உள்நுழையலாம்.",
+  "No one else in the app sees your number.": "ஆப்பில் வேறு யாரும் உங்கள் எண்ணைப் பார்க்க மாட்டார்கள்.",
+  "If you stop midway, we may call or WhatsApp you for 7 days to help.": "பாதியில் நிறுத்தினால், உதவ நாங்கள் 7 நாட்கள் வரை உங்களை அழைக்கலாம் அல்லது WhatsApp செய்யலாம்.",
 };

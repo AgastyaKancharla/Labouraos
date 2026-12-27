@@ -370,4 +370,8 @@ export const BUSINESS_LINES: readonly Line[] = [
   ['Open it with your PIN. Then you see the people who suit it.', 'इसे अपने PIN से खोलें। फिर आपको इसके लिए सही लोग दिखेंगे।', 'ಅದನ್ನು ನಿಮ್ಮ PIN ಬಳಸಿ ತೆರೆಯಿರಿ. ನಂತರ ಇದಕ್ಕೆ ಸರಿಹೊಂದುವ ಜನರನ್ನು ನೋಡುತ್ತೀರಿ.'],
   ['Your {work} vacancy is not open yet. Type your PIN to open it.', 'आपकी {work} वैकेंसी अभी खुली नहीं है। इसे खोलने के लिए अपना PIN डालें।', 'ನಿಮ್ಮ {work} ಹುದ್ದೆ ಇನ್ನೂ ತೆರೆದಿಲ್ಲ. ಅದನ್ನು ತೆರೆಯಲು ನಿಮ್ಮ PIN ಹಾಕಿ.'],
   ['Your vacancy is not open yet. Type your PIN to open it.', 'आपकी वैकेंसी अभी खुली नहीं है। इसे खोलने के लिए अपना PIN डालें।', 'ನಿಮ್ಮ ಹುದ್ದೆ ಇನ್ನೂ ತೆರೆದಿಲ್ಲ. ಅದನ್ನು ತೆರೆಯಲು ನಿಮ್ಮ PIN ಹಾಕಿ.'],
+  ["Use your WhatsApp number", "अपना WhatsApp नंबर डालें", "ನಿಮ್ಮ WhatsApp ನಂಬರ್ ಹಾಕಿ"],
+  ["First time, a code on WhatsApp. After that, your PIN logs you in.", "पहली बार WhatsApp पर कोड आएगा। उसके बाद आपके PIN से लॉग इन होगा।", "ಮೊದಲ ಸಲ WhatsApp ನಲ್ಲಿ ಕೋಡ್ ಬರುತ್ತದೆ. ನಂತರ ನಿಮ್ಮ PIN ನಿಂದ ಲಾಗಿನ್."],
+  ["No one else in the app sees your number.", "ऐप में कोई और आपका नंबर नहीं देखता।", "ಆ್ಯಪ್‌ನಲ್ಲಿ ಬೇರೆ ಯಾರೂ ನಿಮ್ಮ ನಂಬರ್ ನೋಡುವುದಿಲ್ಲ."],
+  ["If you stop midway, we may call or WhatsApp you for 7 days to help.", "बीच में रुक गए, तो मदद के लिए हम 7 दिन तक आपको कॉल या WhatsApp कर सकते हैं।", "ಮಧ್ಯದಲ್ಲಿ ನಿಲ್ಲಿಸಿದರೆ, ಸಹಾಯಕ್ಕಾಗಿ ನಾವು 7 ದಿನ ನಿಮಗೆ ಕಾಲ್ ಅಥವಾ WhatsApp ಮಾಡಬಹುದು."],
 ];

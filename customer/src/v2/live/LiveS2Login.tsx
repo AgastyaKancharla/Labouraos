@@ -235,7 +235,7 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
       <Row gap={12} style={styles.pins}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.pin, i <= pin.length ? styles.pinOn : null]}>
-            <Text style={styles.pinCh}>{i < pin.length ? '•' : ''}</Text>
+            {i < pin.length ? <View style={styles.pinDot} /> : null}
           </View>
         ))}
       </Row>
@@ -657,6 +657,11 @@ export default function LiveS2Login() {
     else if (step === 'number') {
       setStep('kind');
       setError(null);
+    } else if (step === 'create_pin' && first !== null) {
+      // From "Type the PIN again" to the first PIN, not all the way to the number.
+      setFirst(null);
+      setPin('');
+      setError(null);
     } else changeNumber();
   };
 
@@ -846,7 +851,7 @@ export default function LiveS2Login() {
 
       {step === 'number' ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp number'}</Txt>
           <Input
             label="Mobile number"
             prefix="+91"
@@ -860,27 +865,31 @@ export default function LiveS2Login() {
             maxLength={16}
             testID="s2-phone"
           />
-          {codes || !returning ? (
-            <Row align="flex-start">
+          {codes ? (
+            <Row>
               <Pic name="whatsapp" size={38} />
-              <Col grow gap={6}>
-                {codes ? (
-                  <Txt v="note" testID="s2-code-note">
-                    We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.
-                  </Txt>
-                ) : null}
-                {returning ? null : (
-                  <Txt v="note">
-                    {'We use it to sign you in. If you stop here, we may call or WhatsApp you in the next 7 days to help. No one else in the app sees it. '}
-                    <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
-                      Read the privacy policy
-                    </Txt>
-                    .
-                  </Txt>
-                )}
-              </Col>
+              <Txt v="note" style={styles.grow} testID="s2-code-note">
+                First time, a code on WhatsApp. After that, your PIN logs you in.
+              </Txt>
             </Row>
           ) : null}
+          {returning ? null : (
+            <>
+              <Grid cols={2}>
+                <Row gap={8} align="flex-start">
+                  <Pic name="privacy" size={38} />
+                  <Txt v="tiny" muted style={styles.grow}>No one else in the app sees your number.</Txt>
+                </Row>
+                <Row gap={8} align="flex-start">
+                  <Pic name="talk" size={38} />
+                  <Txt v="tiny" muted style={styles.grow}>If you stop midway, we may call or WhatsApp you for 7 days to help.</Txt>
+                </Row>
+              </Grid>
+              <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy" style={styles.link}>
+                Read the privacy policy
+              </Txt>
+            </>
+          )}
           {problem}
           <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
           {callInstead}
@@ -1065,6 +1074,7 @@ export default function LiveS2Login() {
 }
 
 const styles = StyleSheet.create({
+  grow: { flex: 1 },
   link: { paddingVertical: 10 },
   number: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
   numberLink: { paddingVertical: 6 },
@@ -1099,7 +1109,7 @@ const styles = StyleSheet.create({
   pins: { justifyContent: 'center' },
   pin: { width: 58, height: 62, borderRadius: 14, backgroundColor: C.white, borderWidth: 2, borderColor: C.inputLine, alignItems: 'center', justifyContent: 'center' },
   pinOn: { borderColor: C.blue, backgroundColor: C.tint },
-  pinCh: { fontFamily: fonts.display700, fontSize: 30, lineHeight: 36, color: C.navy },
+  pinDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: C.navy },
   key: {
     height: 56,
     borderRadius: 16,

@@ -16,7 +16,7 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, ID_GRADIENT, ID_STRIPE, Icon, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone } from '../ui';
+import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, ID_GRADIENT, ID_STRIPE, Icon, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone, Wordmark } from '../ui';
 import { amountText } from './accountParts';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
@@ -159,7 +159,7 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
           <View style={idLook.top}>
             <View style={idLook.mark}>
               <Logo size={24} plain />
-              <Text style={idLook.brand}>Laboura</Text>
+              <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('JOB SEEKER ID')}</Text>
             </View>
             <View style={verified ? idLook.verified : idLook.notYet} testID="j2-id-state">

@@ -668,7 +668,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await draw(api);
       await fireEvent.press(await screen.findByTestId('s2-role-job'));
       expect(screen.getByText('Step 2 of 4')).toBeTruthy();
-      expect(screen.getByTestId('s2-code-note')).toHaveTextContent('We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.');
+      expect(screen.getByTestId('s2-code-note')).toHaveTextContent('First time, a code on WhatsApp. After that, your PIN logs you in.');
       await giveNumber();
       expect(await screen.findByText('Type the 6-digit code')).toBeTruthy();
       expect(screen.getByText('Step 3 of 4')).toBeTruthy();

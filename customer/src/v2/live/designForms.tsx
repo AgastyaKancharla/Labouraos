@@ -27,7 +27,7 @@ import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Pic, ShopFront, kindPic, workPic, type PicName } from '../pictures';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone } from '../ui';
+import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 import { Text } from '../words';
@@ -251,7 +251,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
           <View style={idLook.top}>
             <View style={idLook.mark}>
               <Logo size={24} plain />
-              <Text style={idLook.brand}>Laboura</Text>
+              <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2(kind)}</Text>
             </View>
             <View style={verified ? idLook.verified : idLook.notYet}>
