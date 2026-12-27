@@ -15,11 +15,7 @@ interface Props {
   testID?: string;
 }
 
-/**
- * `.tag` pill from the designs: the text-safe colour of a family on its light
- * background — green (good), amber, crit (orange), tomato (red), cyan, blue
- * (royal), navy and neutral grey. Readable on white and on the hero gradient.
- */
+/** A status word in a flat box, as painted on a sign. Orange: it needs you. Green: done. Red: stopped. */
 export function StatusChip({ label, tone = 'neutral', dot = false, icon, accessibilityLabel, testID }: Props) {
   const t = tones[tone];
   return (
@@ -31,8 +27,8 @@ export function StatusChip({ label, tone = 'neutral', dot = false, icon, accessi
       testID={testID}
     >
       {dot ? <View style={[styles.dot, { backgroundColor: t.fg }]} /> : null}
-      {icon ? <Icon name={icon} size={12} color={t.fg} /> : null}
-      <Text style={[styles.text, { color: t.fg }]} numberOfLines={1}>
+      {icon ? <Icon name={icon} size={14} color={t.fg} /> : null}
+      <Text style={[styles.text, { color: t.fg }]} numberOfLines={2}>
         {label}
       </Text>
     </View>
@@ -40,16 +36,7 @@ export function StatusChip({ label, tone = 'neutral', dot = false, icon, accessi
 }
 
 const styles = StyleSheet.create({
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-    flexShrink: 0,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  text: { fontFamily: fonts.body700, fontSize: 12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start', maxWidth: '100%' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  text: { fontFamily: fonts.display700, fontSize: 15, lineHeight: 19, textTransform: 'uppercase', letterSpacing: 0.9, flexShrink: 1 },
 });

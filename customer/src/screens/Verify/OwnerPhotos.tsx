@@ -50,7 +50,7 @@ export function OwnerPhotos({ token, state, onChange }: { token: string; state: 
   };
 
   return (
-    <Card title={t('owner.title')} accent="royal" testID="owner-photos">
+    <Card title={t('owner.title')} testID="owner-photos">
       <View style={styles.gap}>
         <Text variant="muted">{t('owner.body')}</Text>
         <Text variant="bodyStrong">{t('owner.selfie')}</Text>

@@ -7,7 +7,8 @@ import { queryKeys } from '@/api/queryClient';
 import type { FoundShop, Pin } from '@/api/types';
 import { useLater } from '@/lib/useLater';
 import { asTyped } from '../i18n';
-import { Btn, C, Card, Col, Icon, Li, List, Row, Tile, Txt, ic, tileFg } from '../ui';
+import { Name } from '../board';
+import { Btn, C, Col, Li, List, Txt } from '../ui';
 import { SearchField } from './designForms';
 
 /**
@@ -65,26 +66,19 @@ export function ShopFinder({ name, near, shop, onPick, onClear, testID }: ShopFi
   if (!on) return null;
   if (shop) {
     return (
-      <Card gap={10} testID={`${testID}-picked`}>
-        <Row gap={12} align="flex-start">
-          <Tile tone="green">
-            <Icon d={ic.check} size={22} color={tileFg('green')} sw={3} />
-          </Tile>
-          <Col gap={3} grow>
-            <Txt v="h2">{asTyped(shop.name)}</Txt>
-            {shop.address ? <Txt v="tiny" muted>{asTyped(shop.address)}</Txt> : null}
-            <GoogleCredit />
-          </Col>
-        </Row>
-        <Txt v="link" onPress={onClear} testID={`${testID}-change`}>Not my shop? Change</Txt>
-      </Card>
+      <Col gap={4} testID={`${testID}-picked`}>
+        <Name size={34}>{shop.name}</Name>
+        {shop.address ? <Txt v="small" muted>{asTyped(shop.address)}</Txt> : null}
+        <GoogleCredit />
+        <Txt v="link" onPress={onClear} style={styles.link} testID={`${testID}-change`}>Not my shop? Change</Txt>
+      </Col>
     );
   }
   // The search does not work now: the page is as it is without it.
   if (found.isError || found.data === null) return null;
   const rows = wanted.length >= FEWEST ? (found.data ?? []) : [];
   return (
-    <Card gap={12} testID={testID}>
+    <Col gap={10} testID={testID}>
       <Txt v="h2">{rows.length > 0 ? 'Is this your shop?' : 'Find your shop on Google Maps'}</Txt>
       <SearchField label="Name of your shop" placeholder="Name of your shop and area" value={text} onChangeText={(next) => setText(next.slice(0, LONGEST))} testID={`${testID}-search`} />
       {found.isLoading ? <Txt v="small" muted>Looking…</Txt> : null}
@@ -94,7 +88,6 @@ export function ShopFinder({ name, near, shop, onPick, onClear, testID }: ShopFi
             {rows.map((row, i) => (
               <Li
                 key={row.placeId}
-                left={<Tile small tone="blue"><Icon d={ic.pin} size={18} color={tileFg('blue')} sw={2} /></Tile>}
                 title={asTyped(row.name)}
                 sub={row.area ? asTyped(row.area) : undefined}
                 chevron
@@ -111,7 +104,7 @@ export function ShopFinder({ name, near, shop, onPick, onClear, testID }: ShopFi
       ) : null}
       {pick.isPending ? <Txt v="small" muted>Getting the address…</Txt> : null}
       {pick.isError ? <Txt v="small" color={C.redText} testID={`${testID}-problem`}>Google did not answer. Use your location below.</Txt> : null}
-    </Card>
+    </Col>
   );
 }
 
@@ -120,4 +113,4 @@ export function OwnPinButton({ onPress, testID }: { onPress: () => void; testID:
   return <Btn label="Put the pin on the map myself" variant="line" size="sm" onPress={onPress} testID={testID} />;
 }
 
-const styles = StyleSheet.create({ credit: { alignItems: 'flex-end' } });
+const styles = StyleSheet.create({ credit: { alignItems: 'flex-end' }, link: { paddingVertical: 12 } });

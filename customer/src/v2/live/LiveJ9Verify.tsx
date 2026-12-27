@@ -11,7 +11,7 @@ import type { AgreementDetails } from '@/verify/types';
 import { rupees } from '@/lib/money';
 import { t2 } from '../i18n';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Header, Screen, Txt } from '../ui';
+import { Btn, Header, Hero, Screen, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { SeekerSteps } from './designForms';
 import { HOME_SCREEN } from './liveScreens';
@@ -156,10 +156,10 @@ export default function LiveJ9Verify() {
 
   const moneyLater: ReactNode = (
     <>
-      <Card variant="focus" tone="good" gap={6} testID="j9-later">
-        <Txt v="h2">{later.title}</Txt>
-        <Txt v="small" muted>{later.body}</Txt>
-      </Card>
+      <Hero gap={6} testID="j9-later">
+        <Txt v="title">{later.title}</Txt>
+        <Txt v="hs">{later.body}</Txt>
+      </Hero>
       {kind === 'referral_partner' ? <AskForCall profileId={profileId} topic="registration" testID="j9-call" /> : null}
       {meetings && kind === 'business' ? <Btn label="Go to Hiring" onPress={() => nav.go('B5Hiring')} testID="j9-hiring" /> : null}
       <Btn label="Back to home" variant="line" onPress={finish} testID="j9-home" />
@@ -184,7 +184,7 @@ export default function LiveJ9Verify() {
           back
           title={kind === 'business' && meetings ? 'Business agreement' : feeNow ? 'Confirm your interview' : TITLE[kind]}
           right={
-            <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
+            <Txt v="link" onPress={() => nav.go('X2Help')} testID="j9-help">
               Need help?
             </Txt>
           }

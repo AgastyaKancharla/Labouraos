@@ -7,7 +7,7 @@ interface Props {
   accent?: Accent;
   /** Tile size in px (the icon is a little over half of it). */
   size?: number;
-  /** Round badge instead of the rounded square (`.tile`). */
+  /** Kept for the older callers: there is no shape behind the drawing any more. */
   round?: boolean;
   testID?: string;
 }
@@ -18,16 +18,16 @@ interface Props {
  * only — the text next to it always says what it means, so screen readers
  * skip it.
  */
-export function IconTile({ icon, accent = 'royal', size = 34, round = false, testID }: Props) {
+export function IconTile({ icon, accent = 'royal', size = 34, testID }: Props) {
   const a = accents[accent];
   return (
     <View
-      style={[styles.tile, { width: size, height: size, borderRadius: round ? size / 2 : Math.round(size * 0.3), backgroundColor: a.raw }]}
+      style={[styles.tile, { width: size, height: size }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       testID={testID ? `${testID}-${accent}` : undefined}
     >
-      <Icon name={icon} size={Math.round(size * 0.55)} color={a.on} />
+      <Icon name={icon} size={Math.round(size * 0.72)} color={a.fg} />
     </View>
   );
 }

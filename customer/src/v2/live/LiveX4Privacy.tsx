@@ -10,7 +10,7 @@ import { openSecureSheet } from '@/sheet/openSheet';
 import { t2 } from '../i18n';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, Card, Col, Header, Li, List, Note, Screen, Sec, Txt, ic } from '../ui';
+import { Btn, Col, Header, Li, List, Note, Screen, Sec, Txt, ic } from '../ui';
 import { CompanyCard } from './accountParts';
 import { MyPermissions } from './MyPermissions';
 
@@ -71,32 +71,29 @@ export default function LiveX4Privacy() {
   const profile = signedIn ? activeProfile : null;
   return (
     <Screen header={<Header back title="Privacy and terms" sub={signedIn ? undefined : 'You can read this before you sign up'} />} testID="x4-privacy-live">
-      {signedIn ? null : <Note tone="info">This page opens without logging in, and shows in the language you chose.</Note>}
+      {signedIn ? null : <Txt v="note">This page opens without logging in, and shows in the language you chose.</Txt>}
 
-      <Card>
-        <Txt v="h2">Read in full</Txt>
-        <List>
-          <Li title="Privacy policy" sub="On Laboura's website. It opens in your browser." chevron last onPress={() => void Linking.openURL(PRIVACY_URL)} testID="x4-privacy-open" />
-        </List>
-      </Card>
+      <Sec title="Read in full" />
+      <List>
+        <Li title="Privacy policy" sub="On Laboura's website. It opens in your browser." chevron last onPress={() => void Linking.openURL(PRIVACY_URL)} testID="x4-privacy-open" />
+      </List>
 
       {profile ? <SignedDocuments profileId={profile.id} /> : null}
       {profile?.kind === 'job_seeker' ? <MyPermissions profileId={profile.id} /> : null}
 
-      <Card variant="soft">
-        <Txt v="h2">In short</Txt>
-        <Col gap={8}>
-          {IN_THIS_APP.map((row) => (
-            <Col key={row.title} gap={4}>
+      <Sec title="In short" />
+      <List>
+        {IN_THIS_APP.map((row, i) => (
+          <Li key={row.title} last={i === IN_THIS_APP.length - 1}>
+            <Col gap={4}>
               <Txt v="small" w={700}>{row.title}</Txt>
               <Txt v="tiny" muted>{row.text}</Txt>
             </Col>
-          ))}
-        </Col>
-      </Card>
+          </Li>
+        ))}
+      </List>
 
-      <Card>
-        <Txt v="h2">Your choices</Txt>
+      <Sec title="Your choices" />
         {profile ? (
           <List>
             <Li title="Choose your alerts" sub="Offers and news are optional" chevron onPress={() => nav.go('X1Alerts')} testID="x4-alerts" />
@@ -107,7 +104,6 @@ export default function LiveX4Privacy() {
         ) : (
           <Txt v="small" muted>You can ask us to delete your account from the Me or Account page, or by calling Laboura.</Txt>
         )}
-      </Card>
 
       <CompanyCard testID="x4-company" title="Who we are" />
       <Txt v="tiny" muted>Area names: © OpenStreetMap contributors (openstreetmap.org/copyright).</Txt>

@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     paddingVertical: 10,
   },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  divider: { borderBottomWidth: 1.5, borderBottomColor: colors.border },
   text: { flex: 1, gap: 2 },
-  pressed: { opacity: 0.6 },
+  pressed: { backgroundColor: colors.blue100 },
 });

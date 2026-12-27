@@ -18,7 +18,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useI18n, type Language, type MessageKey } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
-import { accents, colors, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { targetFor, topicOf } from './deepLinks';
 import { notificationStyle } from './notificationStyle';
 import { INBOX_QUERY_KEY } from './PushBridge';
@@ -130,7 +130,7 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
         ) : inbox.isError ? (
           <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />
         ) : items.length === 0 ? (
-          <EmptyState emoji="📭" message={filter === 'all' ? t('inbox.empty') : tr('inbox.filterEmpty')} />
+          <EmptyState message={filter === 'all' ? t('inbox.empty') : tr('inbox.filterEmpty')} />
         ) : (
           <View style={styles.list}>
             <View style={styles.toolbar}>
@@ -141,7 +141,7 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
                 <Button label={t('inbox.markAll')} variant="secondary" onPress={() => markAll.mutate()} testID="inbox-mark-all" />
               ) : null}
             </View>
-            <Card accent="orange">
+            <View style={styles.rows}>
               {rows.map(({ message, more }, index) => {
                 const look = notificationStyle(message.kind);
                 const about = many ? profileName(message.profileId) : null;
@@ -162,8 +162,7 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
                     testID={`inbox-item-${message.id}`}
                     style={({ pressed }) => [styles.row, index < rows.length - 1 && styles.divider, pressed && styles.pressed]}
                   >
-                    <View style={[styles.bar, { backgroundColor: message.readAt ? 'transparent' : accents[look.accent].raw }]} testID={`inbox-bar-${message.id}`} />
-                    <IconTile icon={look.icon} accent={look.accent} size={36} round testID={`inbox-icon-${message.id}`} />
+                    <IconTile icon={look.icon} accent={look.accent} size={30} testID={`inbox-icon-${message.id}`} />
                     <View style={styles.text}>
                       <Text variant={message.readAt ? 'body' : 'bodyStrong'}>{message.title}</Text>
                       <Text variant="muted">{message.body}</Text>
@@ -185,7 +184,7 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
                   </View>
                 );
               })}
-            </Card>
+            </View>
             {inbox.hasNextPage ? (
               <Button label={t('inbox.loadMore')} variant="secondary" onPress={() => void inbox.fetchNextPage()} loading={inbox.isFetchingNextPage} testID="inbox-more" />
             ) : null}
@@ -253,14 +252,14 @@ const styles = StyleSheet.create({
   section: { marginTop: space.sm },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
-  bar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: -10 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  pressed: { opacity: 0.7 },
+  rows: { borderTopWidth: 2, borderColor: colors.navy },
+  divider: { borderBottomWidth: 1.5, borderBottomColor: colors.border },
+  pressed: { backgroundColor: colors.blue100 },
   text: { flex: 1, gap: space.xxs },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.sm },
-  filter: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
-  filterOn: { backgroundColor: colors.navy, borderColor: colors.navy },
-  filterText: { color: colors.ink },
-  filterTextOn: { color: colors.white },
+  filter: { minHeight: 48, paddingHorizontal: 14, borderRadius: 4, borderWidth: 2, borderColor: colors.navy, backgroundColor: colors.surface, justifyContent: 'center' },
+  filterOn: { backgroundColor: colors.navy },
+  filterText: { color: colors.ink, fontSize: 16 },
+  filterTextOn: { color: colors.white, fontSize: 16 },
 });

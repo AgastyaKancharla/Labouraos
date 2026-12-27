@@ -10,7 +10,7 @@ export function LoadingState({ label, compact }: { label?: string; compact?: boo
   const { t } = useI18n();
   return (
     <View style={[styles.box, compact && styles.compact]} accessibilityRole="progressbar" accessibilityLabel={label ?? t('common.loading')}>
-      <ActivityIndicator color={colors.blue} />
+      <ActivityIndicator color={colors.navy} />
       <Text variant="muted">{label ?? t('common.loading')}</Text>
     </View>
   );
@@ -30,16 +30,11 @@ export function ErrorState({ error, onRetry, compact }: { error?: unknown; onRet
   );
 }
 
-/** Nothing to show yet. */
-export function EmptyState({ title, message, compact, emoji }: { title?: string; message?: string; compact?: boolean; emoji?: string }) {
+/** Nothing to show yet: words only. (`emoji` is kept for the older callers and not drawn.) */
+export function EmptyState({ title, message, compact }: { title?: string; message?: string; compact?: boolean; emoji?: string }) {
   const { t } = useI18n();
   return (
     <View style={[styles.box, compact && styles.compact]}>
-      {emoji ? (
-        <Text style={compact ? styles.emojiSmall : styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
-          {emoji}
-        </Text>
-      ) : null}
       {title ? (
         <Text variant="h2" align="center">
           {title}
@@ -55,6 +50,4 @@ export function EmptyState({ title, message, compact, emoji }: { title?: string;
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 32, paddingHorizontal: 16 },
   compact: { paddingVertical: 12 },
-  emoji: { fontSize: 40, lineHeight: 48 },
-  emojiSmall: { fontSize: 28, lineHeight: 34 },
 });

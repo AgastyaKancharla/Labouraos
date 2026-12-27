@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Banner, Button, Card, Text } from '@/components';
+import { Banner, Button, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 import { discardPhoto, preparePhoto, type PhotoKind } from './photo';
@@ -48,7 +48,7 @@ export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, tes
   if (!permission) return <View style={styles.frame} testID={`${testID}-waiting`} />;
   if (!permission.granted) {
     return (
-      <Card testID={`${testID}-permission`}>
+      <View testID={`${testID}-permission`}>
         <View style={styles.gap}>
           <Text variant="h2">{t('camera.permissionTitle')}</Text>
           <Text variant="muted">{t('camera.permissionBody')}</Text>
@@ -58,7 +58,7 @@ export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, tes
             <Button label={t('camera.openSettings')} onPress={() => void Linking.openSettings()} testID={`${testID}-settings`} />
           )}
         </View>
-      </Card>
+      </View>
     );
   }
 
@@ -139,7 +139,7 @@ export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, tes
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
-  frame: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.navy },
-  oval: { position: 'absolute', left: '15%', right: '15%', top: '12%', bottom: '18%', borderRadius: 999, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
-  cardFrame: { position: 'absolute', left: '6%', right: '6%', top: '30%', bottom: '30%', borderRadius: 12, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  frame: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.navy },
+  oval: { position: 'absolute', left: '15%', right: '15%', top: '12%', bottom: '18%', borderRadius: 999, borderWidth: 3, borderColor: colors.white },
+  cardFrame: { position: 'absolute', left: '6%', right: '6%', top: '30%', bottom: '30%', borderRadius: radius.card, borderWidth: 3, borderColor: colors.white },
 });

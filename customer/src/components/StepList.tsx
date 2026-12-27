@@ -35,7 +35,7 @@ export function StepList({ steps, testID }: { steps: StepItem[]; testID?: string
         return (
           <View
             key={step.key}
-            style={[styles.row, isCurrent && { backgroundColor: a.bg, borderColor: a.raw }]}
+            style={[styles.row, isCurrent && { backgroundColor: a.bg, borderColor: colors.navy }]}
             accessible
             accessibilityLabel={`${step.label}: ${word}`}
             testID={testID ? `${testID}-${step.key}-${step.state}` : undefined}
@@ -79,18 +79,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     marginHorizontal: -8,
     borderRadius: radius.lg,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: 'transparent',
   },
-  mark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 28, height: 28, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   done: { backgroundColor: colors.green },
-  in_progress: { backgroundColor: colors.amber },
-  not_started: { backgroundColor: colors.neutral100, borderWidth: 1, borderColor: colors.border },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  dotOn: { backgroundColor: colors.white },
+  in_progress: { backgroundColor: colors.orangeRaw },
+  not_started: { backgroundColor: colors.unlit },
+  dot: { width: 10, height: 10 },
+  dotOn: { backgroundColor: colors.navy },
   dotOff: { borderWidth: 1.5, borderColor: colors.soft },
   label: { flex: 1, fontFamily: fonts.body600, fontSize: 16, color: colors.ink },
   labelCurrent: { fontFamily: fonts.body700, color: colors.navy },
-  tick: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 26, height: 26, borderRadius: 2, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
   wordOn: { fontFamily: fonts.body700, color: colors.amber },
 });

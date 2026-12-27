@@ -15,7 +15,9 @@ import { businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
+import { Board, Label, Word } from '../board';
+import { Btn, Chip, Col, Header, Input, Li, List, Need, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
+import { PickHead, PickList, PickRow, SearchField } from './designForms';
 import {
   ErrorBody,
   LoadingBody,
@@ -138,7 +140,7 @@ export default function LiveR1Register() {
   });
 
   const help = (
-    <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="r1-help">
+    <Txt v="link" onPress={() => nav.go('X2Help')} testID="r1-help">
       Need help?
     </Txt>
   );
@@ -149,56 +151,47 @@ export default function LiveR1Register() {
     const link = home?.shareLink ?? null;
     const shareText = link ? home?.shareText || t2('Looking for a job in Bengaluru? Register with Laboura: {link}', { link }) : '';
     return (
-      <Screen testID="r1-register" header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}>
-        <Col gap={4} style={{ alignItems: 'center' }}>
-          <Txt v="big" center>
-            {code ? 'Your partner code is ready' : 'We have your details. Thank you.'}
-          </Txt>
-          {code ? (
-            <Txt v="note" center>
-              Share it now. People can join with it straight away.
-            </Txt>
-          ) : null}
+      <Screen
+        testID="r1-register"
+        header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}
+        footer={
+          <>
+            <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
+            <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
+          </>
+        }
+      >
+        <Col gap={4}>
+          <Txt v="title">{code ? 'Your partner code is ready' : 'We have your details. Thank you.'}</Txt>
+          {code ? <Txt v="note">Share it now. People can join with it straight away.</Txt> : null}
         </Col>
         {home ? (
           <View testID="r1-done-name">
             <PartnerCard name={done.profile.displayName} code={code} role={done.role} area={done.area} reward={rewardOf(home)} home={home} />
           </View>
         ) : (
-          <Card variant="focus" tone="good" gap={6}>
-            <Txt v="tiny" muted w={600}>
-              REFERRAL PARTNER
-            </Txt>
-            <Txt v="big" testID="r1-done-name">
-              {asTyped(done.profile.displayName)}
-            </Txt>
-            {done.role ? <Txt v="small" muted>{done.role}</Txt> : null}
-          </Card>
+          <Board>
+            <Label>REFERRAL PARTNER</Label>
+            <Word size={56} style={{ marginTop: 6 }} testID="r1-done-name">{asTyped(done.profile.displayName)}</Word>
+            {done.role ? <Txt w={600}>{done.role}</Txt> : null}
+          </Board>
         )}
         {code || link ? (
-          <Card row style={{ padding: 12, gap: 14 }}>
+          <Row gap={14} align="center">
             {link ? <LinkQr link={link} size={84} testID="r1-done-qr" /> : null}
             <Col grow gap={4}>
               {code ? (
-                <Txt v="h2" testID="r1-done-code">
+                <Txt v="big" testID="r1-done-code">
                   {t2('Your code {code}', { code })}
                 </Txt>
               ) : null}
               {link ? <Txt v="tiny" muted>Let them scan this with their phone camera</Txt> : null}
             </Col>
-          </Card>
+          </Row>
         ) : null}
-        {link ? <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
-        <Note tone="warn">
-          <Txt v="note" color={NOTE_FG.warn}>
-            {rich('<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.')}
-          </Txt>
-        </Note>
-        {done.willCall ? (
-          <Note tone="ok">{"Laboura's team will call you to help you finish these steps."}</Note>
-        ) : null}
-        <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
-        <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
+        {link ? <Btn label="Share on WhatsApp" variant="line" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
+        <Txt>{rich('<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.')}</Txt>
+        {done.willCall ? <Txt v="note">{"Laboura's team will call you to help you finish these steps."}</Txt> : null}
       </Screen>
     );
   }
@@ -322,20 +315,18 @@ export default function LiveR1Register() {
       {step === 0 ? (
         <>
           <List>
-            <Li left={<Tile tone="blue">1</Tile>} title="You get your own partner code" sub="It links the people you refer to you" />
-            <Li left={<Tile tone="blue">2</Tile>} title="They register on Laboura with your code" />
-            <Li left={<Tile tone="blue">3</Tile>} title="One of them joins a job" sub="Laboura confirms it" />
-            <Li left={<Tile tone="green">₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="After your checks, when Laboura approves it" last />
+            <Li left={<Tile small>1</Tile>} title="You get your own partner code" sub="It links the people you refer to you" />
+            <Li left={<Tile small>2</Tile>} title="They register on Laboura with your code" />
+            <Li left={<Tile small>3</Tile>} title="One of them joins a job" sub="Laboura confirms it" />
+            <Li left={<Tile small>₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="After your checks, when Laboura approves it" last />
           </List>
           {reward ? (
-            <Hero gap={8}>
-              <Txt v="money" size={30} color={C.white} testID="r1-reward">
-                {reward}
-              </Txt>
-              <Txt v="hs">for each person you refer who joins a job.</Txt>
-            </Hero>
+            <Col>
+              <Word plain tone="white" size={64} testID="r1-reward">{reward}</Word>
+              <Txt w={600}>for each person you refer who joins a job.</Txt>
+            </Col>
           ) : null}
-          <Note tone="info">After you sign up you can share your code from the app and do your ID check. You add your payout details under Payouts.</Note>
+          <Txt v="note">After you sign up you can share your code from the app and do your ID check. You add your payout details under Payouts.</Txt>
           <RegisteredBefore testID="r1-before" />
         </>
       ) : null}
@@ -368,17 +359,14 @@ export default function LiveR1Register() {
                 </Row>
               ) : (
                 <>
-                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="r1-kind-search" />
-                  {kindHits.map((g) => (
-                    <Col key={g.key} gap={6}>
-                      {g.label ? (
-                        <Txt v="tiny" muted w={600}>
-                          {g.label}
-                        </Txt>
-                      ) : null}
-                      <Row wrap gap={8}>
+                  <Txt v="lbl">What kind of business?</Txt>
+                  <SearchField label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="r1-kind-search" />
+                  <PickList max={320}>
+                    {kindHits.map((g) => (
+                      <View key={g.key}>
+                        {g.label ? <PickHead>{g.label}</PickHead> : null}
                         {g.types.map((k) => (
-                          <Chip
+                          <PickRow
                             key={k.value}
                             label={k.label}
                             onPress={() => {
@@ -388,14 +376,10 @@ export default function LiveR1Register() {
                             }}
                           />
                         ))}
-                      </Row>
-                    </Col>
-                  ))}
-                  {kindHits.length === 0 ? (
-                    <Txt v="tiny" muted>
-                      No kind matches. Try another word, or pick Other.
-                    </Txt>
-                  ) : null}
+                      </View>
+                    ))}
+                    {kindHits.length === 0 ? <PickRow label="No kind matches. Try another word, or pick Other." /> : null}
+                  </PickList>
                 </>
               )}
             </>
@@ -412,7 +396,7 @@ export default function LiveR1Register() {
             tries={tries}
             testPrefix="r1"
           />
-          <Note tone="info">Your area is saved with your partner details.</Note>
+          <Txt v="note">Your area is saved with your partner details.</Txt>
         </>
       ) : null}
 
@@ -441,7 +425,7 @@ export default function LiveR1Register() {
           ))}
           <Txt v="tiny" muted>
             This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on this page.{' '}
-            <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="r1-privacy">
+            <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="r1-privacy">
               Read the privacy notice
             </Txt>
           </Txt>

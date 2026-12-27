@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Card, Text } from '@/components';
+import { Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { colors, fonts } from '@/theme';
 import { htmlToText } from '@/lib/html';
@@ -21,28 +21,30 @@ export function LegalBox({ summaryHtml, bodyHtml, version, testID }: { summaryHt
   return (
     <View style={styles.gap} testID={testID}>
       {reading ? (
-        <Card title={t('verify.inShort')} accent="royal" testID={`${testID}-reading`}>
+        <View style={styles.part} testID={`${testID}-reading`}>
+          <Text variant="label" accessibilityRole="header">{t('verify.inShort')}</Text>
           <Text>{reading.map((line) => `• ${line}`).join('\n')}</Text>
           <Text variant="muted">{t2('This is the English text in your language, to help you read it. You agree to the English text.')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => setEnglish((v) => !v)} testID={`${testID}-english`}>
+          <Pressable accessibilityRole="button" onPress={() => setEnglish((v) => !v)} style={styles.tap} testID={`${testID}-english`}>
             <Text style={styles.link}>{t2(english ? 'Hide the English text' : 'See the English text')}</Text>
           </Pressable>
-        </Card>
+        </View>
       ) : null}
       {summaryHtml && (!reading || english) ? (
-        <Card title={reading ? 'In short' : t('verify.inShort')} accent="royal" testID={`${testID}-short`}>
+        <View style={styles.part} testID={`${testID}-short`}>
+          <Text variant="label" accessibilityRole="header">{reading ? 'In short' : t('verify.inShort')}</Text>
           <Text>{htmlToText(summaryHtml).replace(/^In short\n/, '')}</Text>
-        </Card>
+        </View>
       ) : null}
       {bodyHtml ? (
         <>
-          <Pressable accessibilityRole="button" onPress={() => setFull((v) => !v)} testID={`${testID}-toggle`}>
+          <Pressable accessibilityRole="button" onPress={() => setFull((v) => !v)} style={styles.tap} testID={`${testID}-toggle`}>
             <Text style={styles.link}>{full ? t('verify.hideFull') : t('verify.readFull')}</Text>
           </Pressable>
           {full ? (
-            <Card testID={`${testID}-full`}>
+            <View style={styles.part} testID={`${testID}-full`}>
               <Text variant="muted">{htmlToText(bodyHtml)}</Text>
-            </Card>
+            </View>
           ) : null}
         </>
       ) : null}
@@ -52,6 +54,9 @@ export function LegalBox({ summaryHtml, bodyHtml, version, testID }: { summaryHt
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 10 },
-  link: { color: colors.blue, fontFamily: fonts.body700, textDecorationLine: 'underline' },
+  gap: { gap: 6 },
+  // Words to read, not a box: a navy line above, like a section of a printed page.
+  part: { gap: 6, borderTopWidth: 2, borderColor: colors.navy, paddingTop: 10 },
+  tap: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+  link: { color: colors.navy, fontFamily: fonts.body700, fontSize: 16, textDecorationLine: 'underline' },
 });

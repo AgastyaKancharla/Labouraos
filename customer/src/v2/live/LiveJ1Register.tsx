@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type Dispatch, type SetStateAction } from 'react';
-import { Keyboard, Pressable, StyleSheet, View, TextInput } from 'react-native';
+import { Keyboard, View, TextInput } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -21,11 +21,12 @@ import { asTyped, t2 } from '../i18n';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Need, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
+import { Name } from '../board';
+import { Between, Btn, C, Chip, Col, Grid, Header, Hero, Input, Li, List, MonthGrid, Need, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
-import { ALL_PICTURE, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
+import { ALL_PICTURE, ChoiceCard, PickRow, Picked, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
 import {
   MONTHS,
   STARTS,
@@ -444,7 +445,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       <>
         <Btn label="Finish my profile" onPress={() => nav.replace('J9Verify')} testID="j1-go-on" />
         {meetings ? <Btn label="See jobs" variant="line" onPress={() => nav.replace('J3Jobs')} testID="j1-jobs" /> : null}
-        <Txt v="link" center onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" style={{ paddingVertical: 8 }}>
+        <Txt v="link" center onPress={() => nav.replace(HOME_SCREEN.job_seeker)} testID="j1-home" style={{ paddingVertical: 12 }}>
           {meetings ? 'Go to my home' : 'Later'}
         </Txt>
       </>
@@ -468,7 +469,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           progress={progress}
           right={
             step < LAST_STEP ? (
-              <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j1-help">
+              <Txt v="link" onPress={() => nav.go('X2Help')} testID="j1-help">
                 Need help?
               </Txt>
             ) : null
@@ -486,11 +487,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Between>
               <Row wrap gap={8}>
                 {rows.map((row) => (
-                  <Pressable key={`${row.trade}-${row.otherName}`} onPress={() => setRows(rows.filter((x) => x !== row))} accessibilityRole="button" accessibilityLabel={t2('Remove {work}', { work: t2(tradeLabel(row)) })} style={styles.chosen}>
-                    <Icon d={ic.check} size={16} color={C.white} sw={3.2} />
-                    <Txt v="small" w={700} color={C.white} style={{ flexShrink: 1 }}>{tradeLabel(row)}</Txt>
-                    <Icon d={ic.x} size={14} color={C.white} sw={2.6} />
-                  </Pressable>
+                  <Picked key={`${row.trade}-${row.otherName}`} label={tradeLabel(row)} onRemove={() => setRows(rows.filter((x) => x !== row))} removeLabel={t2('Remove {work}', { work: t2(tradeLabel(row)) })} />
                 ))}
               </Row>
             </View>
@@ -550,26 +547,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           {showWorkList ? (
             <>
               <WorkList trades={trades} typed={q} isOn={(name) => rows.some((row) => row.trade === name)} onPick={(name) => applyTrades(toggleTrade(rows, name))} testPrefix="j1-trade">
-                  {canAddOwn ? (
-                    <Pressable onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} accessibilityRole="button" style={styles.addRow} testID="j1-add-own">
-                      <Icon d={ic.plus} size={20} color={C.orangeText} />
-                      <Col grow>
-                        <Txt v="small" w={600} color={C.orangeText}>{t2('Add "{words}" as my work', { words: q.trim() })}</Txt>
-                        <Txt v="cap" color={C.orangeText} size={12}>Not in the list? Add it in your own words.</Txt>
-                      </Col>
-                    </Pressable>
-                  ) : null}
-                  {shownTrades.length === 0 && !canAddOwn ? (
-                    <View style={styles.listRow}>
-                      <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
-                    </View>
-                  ) : null}
+                  {canAddOwn ? <PickRow add label={t2('Add "{words}" as my work', { words: q.trim() })} sub={t2('Not in the list? Add it in your own words.')} onPress={() => applyTrades(addOwnTrade(rows, q, tradeNames))} testID="j1-add-own" /> : null}
+                  {shownTrades.length === 0 && !canAddOwn ? <PickRow label="No work with this name. Type a little more to add your own." /> : null}
               </WorkList>
               {workTiles.length > 0 ? (
                 <Btn
                   label="Show the pictures"
-                  variant="line"
-                  size="sm"
+                  variant="ghost"
                   onPress={() => {
                     setAllWork(false);
                     setQ('');
@@ -600,8 +584,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             const setY = (v: number) => setRows(rows.map((x, at) => (at === i ? { ...x, years: v } : x)));
             return (
               <Need key={`${row.trade}-${row.otherName}`} on={y === null && tries} testID={`j1-years-red-${i}`}>
-              <Card gap={12}>
-                <Txt v="h2">{name}</Txt>
+              <Col gap={12} style={i > 0 ? { marginTop: 10 } : null}>
+                <Name size={40}>{name}</Name>
                 <Stepper
                   value={y === null ? '–' : y === 0 ? 'New' : String(y)}
                   unit={y === null ? 'tap + or −' : y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
@@ -612,9 +596,9 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                 />
                 {/* One choice: Laboura's server keeps whole years, so new and under a year are both 0. */}
                 <Chip label={t2('I am new as {work}, or less than 1 year', { work: name })} on={y === 0} onPress={() => setY(0)} center style={{ alignSelf: 'stretch' }}>
-                  <Txt v="small" w={600} color={y === 0 ? C.blue : C.navy}>I am new, or less than 1 year</Txt>
+                  <Txt v="small" w={700}>I am new, or less than 1 year</Txt>
                 </Chip>
-              </Card>
+              </Col>
               </Need>
             );
           })}
@@ -636,12 +620,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.travel && options.data ? (
         <>
-          <Row gap={8}>
-            <Icon d={ic.pin} size={18} color={C.blue} sw={2} />
-            <Txt v="small" style={{ flex: 1 }}>
-              {rich('You stay in <b>{area}</b>', { area: draft.area })}
-            </Txt>
-          </Row>
+          <Txt>{rich('You stay in <b>{area}</b>', { area: draft.area })}</Txt>
           <Need on={bad('travel')} testID="j1-travel-red">
             <Grid cols={3} gap={8}>
               {DISTANCES.map((label) => (
@@ -651,11 +630,11 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           </Need>
           {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
           {covered ? (
-            <Card variant="soft" gap={6} testID="j1-covers">
+            <Col gap={4} testID="j1-covers">
               <Txt v="h2">{covered.names.length === 1 ? t2('Covers 1 area') : t2('Covers {n} areas', { n: covered.names.length })}</Txt>
               <Txt v="small" muted>{asTyped(covered.words)}</Txt>
               {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
-            </Card>
+            </Col>
           ) : null}
         </>
       ) : null}
@@ -663,10 +642,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.salary && options.data ? (
         <>
           {usual ? (
-            <Card variant="soft" gap={2} testID="j1-range">
+            <Col testID="j1-range">
               <Txt v="small" muted>{t2('What businesses in Bengaluru pay: {work}', { work: t2(usual.work) })}</Txt>
-              <Txt v="h2">{t2('{from} to {to} a month', { from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}</Txt>
-            </Card>
+              <Txt v="big">{t2('{from} to {to} a month', { from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}</Txt>
+            </Col>
           ) : null}
           <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
           {usual && (draft.salaryMinPaise ?? 0) > usual.maxPaise ? (
@@ -675,7 +654,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                 <Txt v="note" color={NOTE_FG.bad} testID="j1-usual">
                   {rich('<b>You may not get a job at this pay.</b> Most businesses pay up to {to} a month for {work}.', { to: rupees(usual.maxPaise), work: t2(usual.work) })}
                 </Txt>
-                <Btn label={t2('Change to {amount}', { amount: rupees(usual.maxPaise) })} variant="line" size="sm" onPress={() => set('salaryMinPaise', usual.maxPaise)} testID="j1-use-usual" />
+                <Btn label={t2('Change to {amount}', { amount: rupees(usual.maxPaise) })} variant="line" onPress={() => set('salaryMinPaise', usual.maxPaise)} testID="j1-use-usual" />
               </Col>
             </Note>
           ) : null}
@@ -692,12 +671,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Need on={!SHIFTS.some(([, , value]) => value === draft.shift) && tries} testID="j1-shift-red">
           <Grid cols={2} gap={8}>
             {SHIFTS.map(([label, sub, value]) => (
-              <Chip key={value} label={label} block on={draft.shift === value} onPress={() => set('shift', value)} style={{ minHeight: 60 }}>
-                <Col grow>
-                  <Txt v="small" w={600} size={16}>{label}</Txt>
-                  <Txt v="cap" muted size={13}>{sub}</Txt>
-                </Col>
-              </Chip>
+              <ChoiceCard key={value} label={label} sub={sub} on={draft.shift === value} onPress={() => set('shift', value)} />
             ))}
           </Grid>
           </Need>
@@ -712,12 +686,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Txt v="lbl">Kind of job</Txt>
           <Need on={!draft.jobType && tries} gap={8} testID="j1-kind-red">
             {JOB_TYPES.map(([label, sub, value]) => (
-              <Chip key={value} label={label} block on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
-                <Col grow>
-                  <Txt v="small" w={600} size={16}>{label}</Txt>
-                  <Txt v="cap" muted size={13}>{sub}</Txt>
-                </Col>
-              </Chip>
+              <ChoiceCard key={value} label={label} sub={sub} on={draft.jobType === value} onPress={() => set('jobType', value)} />
             ))}
           </Need>
         </>
@@ -748,7 +717,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.permission && options.data ? (
         <>
-          <Card variant="dash" gap={6} style={{ padding: 12 }}>
+          <View>
             <Input
               label="Partner code (only if someone sent you)"
               value={draft.referralCode ?? ''}
@@ -756,7 +725,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               placeholder="RF-…"
               testID="j1-partner-code"
             />
-          </Card>
+          </View>
           {terms.isLoading ? <Txt v="note" testID="j1-terms-loading">Loading…</Txt> : null}
           {!terms.isLoading && !doc ? (
             <>
@@ -778,14 +747,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                 </Tick>
               ))}
               {doc.consents.some((c) => permissionReading(c)) ? (
-                <Card gap={6} testID="j1-english">
+                <Col gap={6} testID="j1-english">
                   <Txt v="tiny" muted>This is the English text in your language, to help you read it. You agree to the English text.</Txt>
-                  <Txt v="link" size={14} onPress={() => setEnglish((on) => !on)} testID="j1-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
+                  <Txt v="link" onPress={() => setEnglish((on) => !on)} style={{ paddingVertical: 10 }} testID="j1-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
                   {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
-                </Card>
+                </Col>
               ) : null}
               <Txt v="small" muted>You can take a permission back later: Me, then Privacy, then My permissions.</Txt>
-              <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
+              <Txt v="link" onPress={() => nav.go('X4Privacy')} style={{ paddingVertical: 10 }} testID="j1-privacy">Read the privacy notice</Txt>
               <Txt v="lbl">{"Laboura's rules"}</Txt>
               <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" />
               <Tick on={ticks[TERMS_TICK] === true} warn={ticks[TERMS_TICK] !== true && tried} onPress={() => setTicks((cur) => ({ ...cur, [TERMS_TICK]: cur[TERMS_TICK] !== true }))}>
@@ -798,29 +767,21 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.done && done ? (
         <>
-          <Txt v="big" center testID="j1-done-name">{t2('Your profile is ready, {name}', { name: done.card.name })}</Txt>
+          <Txt v="title" testID="j1-done-name">{t2('Your profile is ready, {name}', { name: done.card.name })}</Txt>
           <View testID="j1-done-card">
             <SeekerIdCard card={done.card} verified={false} />
           </View>
-          <Card variant="focus" tone="due" gap={10} testID="j1-done-next">
-            <Txt v="h2">{done.permission ? '2 steps left' : '3 steps left'}</Txt>
-            <Txt v="small" muted>Businesses trust a checked profile. Finish it to be ready for an interview.</Txt>
-            {[...(done.permission ? [] : ['Your permission']), 'Take a selfie', 'Show your government ID'].map((label, i) => (
-              <Row key={label} gap={10}>
-                <Tile small tone="orange">{String(i + 1)}</Tile>
-                <Txt v="small" w={700}>{label}</Txt>
-              </Row>
-            ))}
-          </Card>
+          <Hero gap={8} testID="j1-done-next">
+            <Pill tone="orange">{done.permission ? '2 steps left' : '3 steps left'}</Pill>
+            <Txt>Businesses trust a checked profile. Finish it to be ready for an interview.</Txt>
+            <List style={{ borderColor: C.line }}>
+              {[...(done.permission ? [] : ['Your permission']), 'Take a selfie', 'Show your government ID'].map((label, i, all) => (
+                <Li key={label} last={i === all.length - 1} left={<Tile small tone="white">{String(i + 1)}</Tile>} title={label} />
+              ))}
+            </List>
+          </Hero>
         </>
       ) : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
-  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.blue, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, maxWidth: '100%' },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
-});

@@ -138,7 +138,7 @@ export function RealMap({ at, km = null, onMove, height = 220, label, testID }: 
         {r > 0 && width > 0 ? <View pointerEvents="none" style={[styles.circle, { left: pin.x - r, top: pin.y - r, width: r * 2, height: r * 2, borderRadius: r }]} /> : null}
         {width > 0 ? (
           <View pointerEvents="none" style={[styles.pin, { left: pin.x - 20, top: pin.y - 38 }]}>
-            <Icon d="M12 22s7-7.200 7-12.500A7 7 0 0 0 5 9.500C5 14.800 12 22 12 22z" size={40} color={C.orange} fill />
+            <Icon d="M12 22s7-7.200 7-12.500A7 7 0 0 0 5 9.500C5 14.800 12 22 12 22z" size={40} color={C.navy} fill />
             <View style={styles.pinDot} />
           </View>
         ) : null}
@@ -166,16 +166,17 @@ export function RealMap({ at, km = null, onMove, height = 220, label, testID }: 
 }
 
 const styles = StyleSheet.create({
-  map: { borderRadius: 16, overflow: 'hidden', backgroundColor: C.soft, borderWidth: 1, borderColor: C.blueLine, alignSelf: 'stretch' },
+  map: { borderRadius: 5, overflow: 'hidden', backgroundColor: C.soft, borderWidth: 2, borderColor: C.navy, alignSelf: 'stretch' },
   tile: { position: 'absolute', width: TILE, height: TILE },
-  circle: { position: 'absolute', backgroundColor: 'rgba(28,78,216,0.14)', borderWidth: 2, borderColor: C.blue },
+  circle: { position: 'absolute', backgroundColor: 'rgba(3,92,196,0.14)', borderWidth: 2, borderColor: C.blue },
   pin: { position: 'absolute', width: 40, height: 40 },
   pinDot: { position: 'absolute', left: 15.5, top: 11.5, width: 9, height: 9, borderRadius: 5, backgroundColor: C.white },
-  zoom: { position: 'absolute', right: 10, top: 10, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
-  zoomBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  zoomLine: { height: 1, backgroundColor: C.line },
+  zoom: { position: 'absolute', right: 8, top: 8, borderRadius: 4, backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, overflow: 'hidden' },
+  zoomBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  zoomLine: { height: 2, backgroundColor: C.navy },
   google: { position: 'absolute', left: 8, bottom: 4 },
-  googleText: { fontFamily: fonts.body700, fontSize: 13, color: '#3C4043', textShadowColor: '#FFFFFF', textShadowRadius: 3 },
-  credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6 },
-  creditText: { fontFamily: fonts.body600, fontSize: 10, color: '#33415F' },
+  googleText: { fontFamily: fonts.body700, fontSize: 14, color: C.grey, backgroundColor: C.white, paddingHorizontal: 4 },
+  credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: C.white, paddingHorizontal: 6, paddingVertical: 2 },
+  // The map makers' own line: as small as map credits are, it is not for reading the app.
+  creditText: { fontFamily: fonts.body600, fontSize: 10, color: C.grey },
 });

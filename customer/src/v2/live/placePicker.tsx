@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -8,9 +7,11 @@ import { postalCodeAt, readPin } from '@/device/location';
 import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
 import { useLater } from '@/lib/useLater';
 import { isPincode } from '@/lib/validate';
+import { View } from 'react-native';
 import { t2 } from '../i18n';
-import { Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Row, Txt, ic } from '../ui';
-import { SearchField } from './designForms';
+import { Name } from '../board';
+import { Btn, Chip, Col, Input, Note, NOTE_FG, Row, Txt } from '../ui';
+import { PickList, PickRow, SearchField } from './designForms';
 import { RealMap } from './RealMap';
 import { OwnPinButton } from './shopFinder';
 
@@ -121,14 +122,14 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
 
   return (
     <>
-      <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} variant={value.pin ? 'line' : 'primary'} disabled={locating} onPress={() => void locate()} testID={`${testPrefix}-locate`} />
+      <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} variant="line" disabled={locating} onPress={() => void locate()} testID={`${testPrefix}-locate`} />
       {note ? (
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn} testID={`${testPrefix}-place-note`}>{note}</Txt>
         </Note>
       ) : null}
       {value.area ? (
-        <Card gap={8}>
+        <Col gap={8}>
           {near && noMap ? (
             middle ? <OwnPinButton onPress={() => onChange((old) => ({ ...old, pin: keep(middle) }))} testID={`${testPrefix}-own-pin`} /> : null
           ) : near ? (
@@ -144,8 +145,12 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
               {exact ? <Txt v="small" w={700}>Move the map until the pin is on your shop.</Txt> : null}
             </>
           ) : null}
-          <Txt v="tiny" muted>{title}</Txt>
-          <Txt v="h2" testID={`${testPrefix}-area`}>{value.area}</Txt>
+          <Col>
+            <Txt v="tiny" muted>{title}</Txt>
+            <View testID={`${testPrefix}-area`}>
+              <Name size={34}>{value.area}</Name>
+            </View>
+          </Col>
           {parts.length > 0 ? (
             <Col gap={8}>
               <Txt v="small" w={700}>{t2('Which part of {area}?', { area: value.area })}</Txt>
@@ -157,45 +162,22 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
             </Col>
           ) : null}
           <Input label="PIN code" value={value.pincode} onChangeText={(text) => onChange((old) => ({ ...old, pincode: text.replace(/\D/g, '').slice(0, 6) }))} keyboardType="number-pad" maxLength={6} bad={value.area !== '' && !isPincode(value.pincode) && tries} testID={`${testPrefix}-pincode`} />
-        </Card>
+        </Col>
       ) : null}
       <SearchField label="Type your area" placeholder={value.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={q} onChangeText={setQ} bad={!value.area && tries} testID={`${testPrefix}-area-search`} />
       {low.length > 0 || !value.area ? (
-        <View style={styles.box}>
-          <ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-            {listed.map((a) => (
-              <Pressable key={`${a.name}-${a.pincode}`} onPress={() => pick(a.name, a.pincode)} accessibilityRole="button" accessibilityState={{ selected: a.name === value.area }} style={styles.row} testID={`${testPrefix}-area-${a.name}`}>
-                <Txt v="small" w={600} style={{ flex: 1 }}>{a.name}</Txt>
-                <Txt v="tiny" muted>{a.pincode}</Txt>
-              </Pressable>
-            ))}
-            {more.map((place) => (
-              <Pressable key={`${place.name}-${place.city}-${place.latitude}`} onPress={() => void pickPlace(place)} accessibilityRole="button" style={styles.row} testID={`${testPrefix}-place-${place.name}`}>
-                <Txt v="small" w={600} style={{ flex: 1 }}>{place.name}</Txt>
-                <Txt v="tiny" muted>{place.city}</Txt>
-              </Pressable>
-            ))}
-            {own ? (
-              <Pressable onPress={() => pick(own, value.pincode, exact ? value.pin : null)} accessibilityRole="button" style={styles.own} testID={`${testPrefix}-area-own`}>
-                <Icon d={ic.plus} size={20} color={C.orangeText} />
-                <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: own })}</Txt>
-              </Pressable>
-            ) : null}
-            {listed.length === 0 && !own ? (
-              <View style={styles.row}>
-                <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt>
-              </View>
-            ) : null}
-          </ScrollView>
-        </View>
+        <PickList max={320}>
+          {listed.map((a) => (
+            <PickRow key={`${a.name}-${a.pincode}`} label={a.name} right={a.pincode} on={a.name === value.area} onPress={() => pick(a.name, a.pincode)} testID={`${testPrefix}-area-${a.name}`} />
+          ))}
+          {more.map((place) => (
+            <PickRow key={`${place.name}-${place.city}-${place.latitude}`} label={place.name} right={place.city} onPress={() => void pickPlace(place)} testID={`${testPrefix}-place-${place.name}`} />
+          ))}
+          {own ? <PickRow add label={t2('Use "{words}" as my area', { words: own })} onPress={() => pick(own, value.pincode, exact ? value.pin : null)} testID={`${testPrefix}-area-own`} /> : null}
+          {listed.length === 0 && !own ? <PickRow label="We do not have this area in our list yet. Pick the nearest one." /> : null}
+        </PickList>
       ) : null}
       {children}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  box: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
-  own: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
-});

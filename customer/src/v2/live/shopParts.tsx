@@ -12,7 +12,7 @@ import type { PhotoFile } from '@/verify/types';
 import { asTyped, t2 } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav } from '../nav';
-import { BigIcon, Btn, C, Card, Col, Icon, Input, Li, List, Note, NOTE_FG, Num, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Col, Hero, Input, Li, List, Note, NOTE_FG, Row, Tile, Txt } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -35,20 +35,13 @@ export function callHours(c: ShopCheck): string {
   return t2('We call Monday to Saturday, {from} to {to}.', { from: formatShiftTime(c.calls.from), to: formatShiftTime(c.calls.to) });
 }
 
-const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
-
-/** A picture, a title and a line under it: the top of every card of the shop check. */
-function ShopLine({ d, tone, title, body }: { d: string; tone: Tone; title: string; body: string }) {
+/** A title and a line under it: the top of every part of the shop check. */
+function ShopLine({ title, body, bad = false }: { title: string; body: string; bad?: boolean }) {
   return (
-    <Row gap={12} align="flex-start">
-      <Tile tone={tone}>
-        <Icon d={d} size={22} color={tileFg(tone)} sw={2} />
-      </Tile>
-      <Col gap={4} grow>
-        <Txt v="h2">{title}</Txt>
-        <Txt v="small" muted>{body}</Txt>
-      </Col>
-    </Row>
+    <Col gap={4}>
+      <Txt v="title" color={bad ? C.redText : undefined}>{title}</Txt>
+      <Txt v="small" muted>{body}</Txt>
+    </Col>
   );
 }
 
@@ -56,7 +49,7 @@ function ShopLine({ d, tone, title, body }: { d: string; tone: Tone; title: stri
 function ShopStep({ n, label }: { n: number; label: string }) {
   return (
     <Row gap={10}>
-      <Num>{String(n)}</Num>
+      <Tile small>{String(n)}</Tile>
       <Txt v="lbl" style={{ flex: 1 }}>{label}</Txt>
     </Row>
   );
@@ -69,17 +62,17 @@ export function ShopNews({ profileId }: { profileId: string }) {
   if (!data) return null;
   if (data.state === 'failed') {
     return (
-      <Card variant="focus" tone="due" gap={12} testID="b2-shop-failed">
-        <ShopLine d={SHOP} tone="orange" title="We could not confirm your shop" body="Your vacancies are not shown now. Talk to Laboura in Help." />
-        <Btn label="Open Help" onPress={() => nav.go('X2Help')} testID="b2-shop-help" />
+      <Card gap={12} testID="b2-shop-failed">
+        <ShopLine bad title="We could not confirm your shop" body="Your vacancies are not shown now. Talk to Laboura in Help." />
+        <Btn label="Open Help" variant="line" onPress={() => nav.go('X2Help')} testID="b2-shop-help" />
       </Card>
     );
   }
   if (data.state !== 'photo' || !data.asked || !data.canDo) return null;
   return (
-    <Card variant="flat" gap={12} testID="b2-shop">
-      <ShopLine d={SHOP} tone="blue" title="Show us your shop" body="One photo at your shop. It takes a minute, and you need it before you fix your first interview." />
-      <Btn label="Show my shop" size="sm" variant="line" block onPress={() => nav.go('B8Setup', { shop: '1' })} testID="b2-shop-go" />
+    <Card gap={12} testID="b2-shop">
+      <ShopLine title="Show us your shop" body="One photo at your shop. It takes a minute, and you need it before you fix your first interview." />
+      <Btn label="Show my shop" variant="line" onPress={() => nav.go('B8Setup', { shop: '1' })} testID="b2-shop-go" />
     </Card>
   );
 }
@@ -100,8 +93,9 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
   if (data.state === 'done') {
     return (
       <>
-        <BigIcon bg={C.green100} d={ic.check} color={C.green} />
-        <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="shop-done">Your shop is confirmed. You can fix interviews.</Txt></Note>
+        <Hero>
+          <Txt v="title" testID="shop-done">Your shop is confirmed. You can fix interviews.</Txt>
+        </Hero>
         {onDone ? <Btn label="Continue" onPress={onDone} testID="shop-continue" /> : null}
       </>
     );
@@ -117,10 +111,11 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
   if (!data.canDo) return <Note tone="info">Only the owner of the business can do this.</Note>;
   if (data.state === 'call') {
     return (
-      <Card variant="focus" gap={12} testID="shop-call">
-        <ShopLine d={ic.phone} tone="blue" title="Laboura will call you about your shop" body={callHours(data)} />
-        <Txt v="small" muted>{payOn ? 'You can keep looking at people and tapping Interested. You pay for your first interview after this call.' : 'You can keep looking at people and tapping Interested.'}</Txt>
-      </Card>
+      <Hero gap={8} testID="shop-call">
+        <Txt v="title">Laboura will call you about your shop</Txt>
+        <Txt v="hs">{callHours(data)}</Txt>
+        <Txt v="hs">{payOn ? 'You can keep looking at people and tapping Interested. You pay for your first interview after this call.' : 'You can keep looking at people and tapping Interested.'}</Txt>
+      </Hero>
     );
   }
   return <ShopPhoto profileId={profileId} data={data} />;
@@ -168,7 +163,7 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
       <ShopStep n={1} label={place ? 'Your shop on Google Maps' : 'Find your shop on Google Maps'} />
       {place ? (
         <List>
-          <Li left={<Tile small tone="green"><Icon d={ic.pin} size={18} color={tileFg('green')} sw={2} /></Tile>} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
+          <Li title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
         </List>
       ) : (
         <PlacePicker profileId={profileId} search={data.placeSearch} onPick={(next, name) => { setPlace(next); setPlaceName(name); }} />
@@ -227,7 +222,7 @@ function PlacePicker({ profileId, search, onPick }: { profileId: string; search:
         <Txt v="note">Open your shop in Google Maps, tap Share, copy the link and paste it here.</Txt>
         <Input label="Google Maps link" value={link} onChangeText={setLink} testID="shop-link" />
         {link.trim() && !ready ? <Txt v="note">The link starts with https://maps.app.goo.gl</Txt> : null}
-        <Btn label="Use this link" disabled={!ready} onPress={() => onPick({ mapsLink: link.trim() }, '')} testID="shop-link-use" />
+        <Btn label="Use this link" variant="line" disabled={!ready} onPress={() => onPick({ mapsLink: link.trim() }, '')} testID="shop-link-use" />
       </Col>
     );
   }
@@ -238,7 +233,7 @@ function PlacePicker({ profileId, search, onPick }: { profileId: string; search:
       {rows.length > 0 ? (
         <List>
           {rows.map((r, i) => (
-            <Li key={r.placeId} left={<Tile small tone="blue"><Icon d={ic.pin} size={18} color={tileFg('blue')} sw={2} /></Tile>} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
+            <Li key={r.placeId} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
           ))}
         </List>
       ) : null}

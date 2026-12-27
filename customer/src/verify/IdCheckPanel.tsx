@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Banner, Button, Card, ListRow, Text, TextField } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
+import { colors, fonts } from '@/theme';
 import { AadhaarScanner } from './AadhaarScanner';
 import { LiveCapture } from './LiveCapture';
 import type { AadhaarQrResult, OtherIdType, PhotoFile } from './types';
@@ -167,12 +168,10 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
   return (
     <View style={styles.gap} testID="id-panel">
       {pending && !qrResult ? (
-        <Card testID="id-pending">
-          <View style={styles.gap}>
-            <Banner tone="ok" title={t('id.pendingTitle')} message={t('id.pendingBody')} />
-            <Text variant="muted">{t('id.pendingOrQr')}</Text>
-          </View>
-        </Card>
+        <View style={styles.gap} testID="id-pending">
+          <Banner tone="ok" title={t('id.pendingTitle')} message={t('id.pendingBody')} />
+          <Text variant="muted">{t('id.pendingOrQr')}</Text>
+        </View>
       ) : null}
       {busy && mode !== 'other' ? <Text variant="muted">{t('qr.checking')}</Text> : null}
       {qrProblem ? <Banner tone="warn" message={t(qrProblem)} testID="id-qr-problem" /> : null}
@@ -186,20 +185,20 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
       ) : null}
       <Button
         label={t('id.otherId')}
-        variant={mode === 'other' ? 'primary' : 'secondary'}
+        variant="secondary"
         onPress={() => setMode(mode === 'other' ? 'choose' : 'other')}
         accessibilityState={{ expanded: mode === 'other' }}
         testID="id-other"
       />
       {mode === 'other' ? (
-        <Card testID="id-other-form">
+        <View style={styles.part} testID="id-other-form">
           <View style={styles.gap}>
             <Text variant="muted">{t('id.otherIdText')}</Text>
             {OTHER_IDS.map((o) => (
               <Button
                 key={o.id}
                 label={t(o.label)}
-                variant={other === o.id ? 'primary' : 'secondary'}
+                variant={other === o.id ? 'navy' : 'secondary'}
                 onPress={() => {
                   setOther(o.id);
                   setNumber('');
@@ -224,9 +223,9 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
               </>
             ) : null}
           </View>
-        </Card>
+        </View>
       ) : null}
-      <Card testID="id-privacy">
+      <View style={styles.part} testID="id-privacy">
         <View style={styles.gap}>
           <Text variant="small">
             <Text variant="small" style={styles.bold}>{t('id.readTitle')}</Text> {t('id.read')}
@@ -238,9 +237,9 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
             <Text variant="small" style={styles.bold}>{t('id.neverTitle')}</Text> {t('id.never')}
           </Text>
         </View>
-      </Card>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ gap: { gap: 12 }, bold: { fontWeight: '700' } });
+const styles = StyleSheet.create({ gap: { gap: 12 }, part: { borderTopWidth: 2, borderColor: colors.navy, paddingTop: 12 }, bold: { fontFamily: fonts.body700 } });
