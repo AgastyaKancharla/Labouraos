@@ -32,10 +32,10 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     await show(api);
     const first = await screen.findByTestId('j3-job-job-1');
     expect(api.suitableJobs.mock.calls).toEqual([['p-js', 1]]);
-    expect(first).toHaveTextContent(/Housekeeping.*Hospital or clinic · Test Nagar.*1.7 km away.*Salary every month.*₹17,100–19,300.*Day shift.*9:00 AM to 6:00 PM · Weekly off: Monday.*Uniform.*PF and ESI.*See this job/);
+    expect(first).toHaveTextContent(/Housekeeping.*₹17,100 to ₹19,300 a month.*Hospital or clinic · Test Nagar.*1.7 km away · Day shift · Uniform · PF and ESI.*9:00 AM to 6:00 PM · Weekly off: Monday.*See this job/);
     expect(first).not.toHaveTextContent(/interested/i);
     const second = screen.getByTestId('j3-job-job-2');
-    expect(second).toHaveTextContent(/They are interested.*Cook · Tandoor.*4 km away/);
+    expect(second).toHaveTextContent(/They are interested.*Cook.*Tandoor.*4 km away/);
     expect(second).not.toHaveTextContent(/₹|Salary|shift|Weekly off|null|undefined/);
     expect(screen.getByTestId('j3-count')).toHaveTextContent('2 jobs suit you');
     expect(screen.queryByTestId('j3-preview')).toBeNull();

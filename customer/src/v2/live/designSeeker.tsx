@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitableJob } from '@/api/interest';
@@ -12,22 +11,24 @@ import { useNow } from '@/lib/useNow';
 import { defaultPushApi, type InboxMessage } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
-import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, Icon, Logo, Pill, Row, Sec, Step, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { Board, BoardTop, Label, Name, Numbers, Word, type BoardTone } from '../board';
+import { Between, Btn, C, Col, Hero, Pill, Row, Sec, Step, Txt, ic } from '../ui';
 import { amountText } from './accountParts';
+import { Face } from './designBusiness';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
 import { payLine } from './bizParts';
-import { InterestPill, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
-import { addressOf, businessOf, interviewKind, leftWords, newestFirst, whenIst } from './journeyParts';
+import { InterestPill, businessKindWords, distanceWords, extraWords, jobPay, jobTitle, shiftName } from './interestParts';
+import { addressOf, businessOf, interviewKind, leftWords, newestFirst } from './journeyParts';
 import { mapUrl } from './matchParts';
 
 /**
- * The drawing of the connected Home, Jobs and Job screens of a job seeker, block for block as in the approved design
- * (J2Home, J3Jobs, J4Job). Every value comes from Laboura's server; a piece whose value did not come is not drawn.
+ * The drawing of the connected Home, Jobs, Job and Me screens of a job seeker in the Wanted Board look: a job is a
+ * painted board, what needs an answer is a navy plate, the person's own details are their name board.
+ * Every value comes from Laboura's server; a piece whose value did not come is not drawn.
  */
 
 // ------------------------------------------------------------------ small phones and large letters
@@ -38,33 +39,14 @@ export function useNarrow(): boolean {
   return width / (fontScale || 1) < 340;
 }
 
-/** The design's two columns; one under the other where two do not fit. */
-export function Pairs({ children, gap = 10 }: { children?: ReactNode; gap?: number }) {
-  return useNarrow() ? <Col gap={gap}>{children}</Col> : <Grid cols={2} gap={gap}>{children}</Grid>;
-}
-
-/** The coloured square with an icon at the start of a row. */
-export function IconTile({ d, tone = 'blue', size = 38 }: { d: string; tone?: Tone; size?: number }) {
+/** Nothing to show yet: what is empty and what will come here. Words only: calm, never an error. */
+export function Calm({ title, body, testID, children }: { title: string; body?: string | null; testID?: string; children?: ReactNode }) {
   return (
-    <Tile tone={tone} size={size}>
-      <Icon d={d} size={Math.round(size * 0.52)} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
-}
-
-/** A calm empty part: an icon, what is not there, and what will show there. */
-export function EmptyCard({ d, title, body, testID, children }: { d: string; title: string; body: string; testID: string; children?: ReactNode }) {
-  return (
-    <Card gap={12} testID={testID}>
-      <Row gap={12} align="flex-start">
-        <IconTile d={d} size={44} />
-        <Col grow gap={4}>
-          <Txt v="h2">{title}</Txt>
-          <Txt v="small" muted>{body}</Txt>
-        </Col>
-      </Row>
+    <Col gap={6} style={styles.calm} testID={testID}>
+      <Txt v="title" size={24}>{title}</Txt>
+      {body ? <Txt muted>{body}</Txt> : null}
       {children}
-    </Card>
+    </Col>
   );
 }
 
@@ -128,121 +110,101 @@ export function seekerFacts(details: ProfileDetails | undefined): SeekerFacts {
   };
 }
 
-// ------------------------------------------------------------------ the ID card in the header
+// ------------------------------------------------------------------ the person's own name board
 
-interface IdCardProps {
+interface SeekerBoardProps {
   name: string;
   code: string | null;
   facts: SeekerFacts;
-  /** Only the server's own ID check. */
-  verified: boolean;
-  /** Our team is looking at the ID. */
-  checking?: boolean;
-  /** The photo step is done. */
-  hasPhoto: boolean;
-  /** The picture itself, when the server sent it. */
+  /** Under the name: the masked mobile number. */
+  under?: string | null;
+  /** Where the checks stand, in the app's language: only what the server says is done. Empty: nothing is. */
+  state: string;
   photoUrl?: string | null;
   onPress: () => void;
+  testID: string;
 }
 
-/**
- * The design's ID card with the person's own details. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top
- * line on one row, so on a phone of 390 points or less "Not verified yet" is cut off; here the line wraps.
- */
-export function SeekerIdCard({ name, code, facts, verified, checking = false, hasPhoto, photoUrl, onPress }: IdCardProps) {
+/** The words for where the ID check stands. Only the server's own check says "VERIFIED". */
+export function idWords(verified: boolean, checking: boolean): string {
+  return verified ? 'VERIFIED' : checking ? 'ID being checked' : 'Not verified yet';
+}
+
+/** The person's own board: the name painted big, the work, the area and where the ID check stands. Tapping it changes the details. */
+export function SeekerBoard({ name, code, facts, under, state, photoUrl, onPress, testID }: SeekerBoardProps) {
   const where = facts.area && facts.travelKm ? t2('{area} · up to {n} km away', { area: facts.area, n: facts.travelKm }) : facts.area;
-  const chips = [facts.pay ? t2('Wants {pay}', { pay: facts.pay }) : null, [shiftName(facts.shift), facts.jobType].filter(Boolean).join(' · ') || null].filter((x): x is string => x !== null);
-  const state = t2(verified ? 'VERIFIED' : checking ? 'ID being checked' : 'Not verified yet');
-  const words = [name, state, facts.work, where, ...chips, facts.languages, code ? t2('Laboura ID {code}', { code }) : null, t2('Edit my details')].filter(Boolean).join('. ');
+  const id = code ? t2('ID {code}', { code }) : null;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} style={styles.idWrap} testID="j2-id-card">
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={styles.idBody}>
-          <View style={styles.idTop}>
-            <Row gap={8} style={{ flexShrink: 1 }}>
-              <Logo size={28} />
-              <Text style={styles.idBrand}>Laboura</Text>
-              <Text style={styles.idKind}>{t2('JOB SEEKER ID')}</Text>
-            </Row>
-            <View style={verified ? styles.idVerified : styles.idNotVerified} testID="j2-id-state">
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : null}
-              <Text style={{ fontFamily: verified ? fonts.body700 : fonts.body600, fontSize: 12, color: verified ? C.navy : C.white, flexShrink: 1 }}>{state}</Text>
-            </View>
-          </View>
-          <Row gap={12} align="flex-start">
-            <View>
-              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} uri={photoUrl} />
-              {hasPhoto && photoUrl ? null : (
-                <View style={styles.idHint}>
-                  <Text style={styles.idHintText}>{t2(hasPhoto ? 'Photo done' : 'Add photo')}</Text>
-                </View>
-              )}
-            </View>
-            <Col grow gap={4}>
-              <Text style={[styles.idName, tall(24)]}>{name}</Text>
-              {facts.work ? <Text style={styles.idLine1}>{facts.work}</Text> : null}
-              {where ? <Text style={styles.idLine2}>{where}</Text> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6} style={{ marginTop: 2 }}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={styles.idChip}>
-                      <Text style={styles.idChipText}>{chip}</Text>
-                    </View>
-                  ))}
-                </Row>
-              ) : null}
-            </Col>
-          </Row>
-          <View style={styles.idFoot}>
-            {code ? <Text style={styles.idFootText}>{t2('ID {code}', { code })}</Text> : null}
-            {facts.languages ? <Text style={styles.idFootText}>{facts.languages}</Text> : null}
-            <Text style={styles.idFootText}>{`${t2('Change')} ›`}</Text>
-          </View>
+    <Board onPress={onPress} accessibilityLabel={[name, facts.work, where, under, id, state, t2('Edit my details')].filter(Boolean).join('. ')} testID={testID}>
+      <BoardTop label="Job seeker" right={id ? <Label>{id}</Label> : undefined} />
+      <Row gap={12} align="flex-start" style={{ marginTop: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Word size={56} room={photoUrl ? 190 : undefined} testID="j8-name">{asTyped(name)}</Word>
         </View>
-      </LinearGradient>
-    </Pressable>
+        <Face photoUrl={photoUrl} />
+      </Row>
+      {facts.work ? <Txt w={600} style={{ marginTop: 6 }}>{facts.work}</Txt> : null}
+      {where ? <Txt>{asTyped(where)}</Txt> : null}
+      {under ? <Txt>{under}</Txt> : null}
+      {state ? <Txt>{state}</Txt> : null}
+      <Txt v="link" style={{ marginTop: 10 }}>Edit my details</Txt>
+    </Board>
   );
 }
 
-// ------------------------------------------------------------------ "What's happening"
+// ------------------------------------------------------------------ what needs an answer
 
-interface HappeningProps {
-  /** The small word above the title. */
+interface NewsPlateProps {
+  /** The tag above the title. */
   pill?: string;
-  tone?: 'good' | 'due';
-  /** The person waits for our team: an amber word and a quiet button. */
-  waiting?: boolean;
-  /** On the right of the small word: how long there is. */
+  /** Red: the profile is stopped. */
+  stopped?: boolean;
+  /** Nothing to do for the person: plain words on the page, no plate. */
+  calm?: boolean;
+  /** On the right of the tag: how long there is. */
   when?: string | null;
   title: string;
   /** The job it is about. */
   about?: string | null;
-  /** What is done already: green ticks under the words. */
-  done?: readonly string[];
   body: string | null;
+  /** What is done already. */
+  done?: readonly string[];
   button?: { label: string; onPress: () => void; testID: string } | null;
+  /** This plate has the page's one gold button. */
+  main?: boolean;
   testID: string;
 }
 
-/** The design's first card: what is going on now, and the one thing to do next. */
-export function Happening({ pill = "What's happening", tone, waiting, when, title, about, body, done = [], button, testID }: HappeningProps) {
+/** What is going on now and the one thing to do next: a navy plate with its button. What only waits is plain words. */
+export function NewsPlate({ pill, stopped = false, calm = false, when, title, about, body, done = [], button, main = true, testID }: NewsPlateProps) {
+  const ticks = done.length > 0 ? (
+    <Row wrap gap={6}>
+      {done.map((word) => <Pill key={word} tone="green">{word}</Pill>)}
+    </Row>
+  ) : null;
+  if (calm) {
+    return (
+      <Calm title={title} body={body} testID={testID}>
+        {about ? <Txt w={600}>{about}</Txt> : null}
+        {ticks}
+        {button ? <Btn label={button.label} variant="ghost" onPress={button.onPress} style={styles.bare} testID={button.testID} /> : null}
+      </Calm>
+    );
+  }
   return (
-    <Card variant="focus" tone={tone} testID={testID}>
-      <Between style={styles.wrap}>
-        <Pill tone={waiting ? 'amber' : tone === 'due' ? 'orange' : tone === 'good' ? 'green' : 'blue'}>{pill}</Pill>
-        {when ? <Txt v="tiny" muted w={600}>{when}</Txt> : null}
-      </Between>
-      <Txt v="title">{title}</Txt>
-      {about ? <Txt v="small" w={600}>{about}</Txt> : null}
-      {body ? <Txt v="small" muted>{body}</Txt> : null}
-      {done.length > 0 ? (
-        <Row wrap gap={6}>
-          {done.map((word) => <Pill key={word} tone="green" d={ic.check}>{word}</Pill>)}
-        </Row>
+    <Hero gap={8} testID={testID}>
+      {pill || when ? (
+        <Between style={styles.wrap}>
+          {pill ? <Pill tone={stopped ? 'red' : 'orange'}>{pill}</Pill> : <View />}
+          {when ? <Txt v="tiny" w={600}>{when}</Txt> : null}
+        </Between>
       ) : null}
-      {button ? <Btn size="lg" variant={waiting ? 'line' : 'primary'} label={button.label} onPress={button.onPress} testID={button.testID} /> : null}
-    </Card>
+      <Name size={36}>{t2(title)}</Name>
+      {about ? <Txt w={600}>{about}</Txt> : null}
+      {body ? <Txt muted>{body}</Txt> : null}
+      {ticks}
+      {button ? <Btn label={button.label} variant={main ? 'primary' : 'line'} onPress={button.onPress} style={{ marginTop: 4 }} testID={button.testID} /> : null}
+    </Hero>
   );
 }
 
@@ -270,43 +232,37 @@ export function nextMeeting(home: JobSeekerHome, fixed: Match | null): NextMeeti
   return { startsAt: iv.startsAt, trade: iv.trade ?? null, businessName: iv.businessName, address: iv.address || null, latitude: iv.latitude, longitude: iv.longitude, interviewType: iv.interviewType ?? null };
 }
 
-/** Its time, its place, the way there, and Laboura's own number. The map piece shows only when the server sent the pin. */
-export function NextInterview({ meeting, onAll, onOpen, testID }: { meeting: NextMeeting; onAll: () => void; onOpen: () => void; testID: string }) {
+/** The fixed interview as a board: its day, its time painted big, the job and the place. Under it the map, the way there and Laboura's own number. */
+export function NextInterview({ meeting, main = false, onAll, onOpen, testID }: { meeting: NextMeeting; main?: boolean; onAll: () => void; onOpen: () => void; testID: string }) {
   const now = useNow();
   const phone = useSupport().phone;
-  const narrow = useNarrow();
   const byPhone = meeting.interviewType === 'phone';
   const pin = !byPhone && meeting.latitude !== null && meeting.longitude !== null ? { latitude: meeting.latitude, longitude: meeting.longitude } : null;
   const map = byPhone ? null : mapUrl({ name: meeting.businessName ?? '', address: meeting.address, area: null, contactPerson: null, latitude: meeting.latitude, longitude: meeting.longitude });
   const left = leftWords(meeting.startsAt, now);
   const kind = interviewKind(meeting);
-  const buttons = (
-    <>
-      {map ? <Btn size="sm" variant="sec2" d={ic.pin} label="Directions" flex={!narrow} block onPress={() => openUrl(map)} testID={`${testID}-map`} /> : null}
-      {phone ? <Btn size="sm" variant="line" d={ic.phone} label="Call Laboura" flex={!narrow} block onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
-    </>
-  );
+  const what = [meeting.trade ? t2(meeting.trade) : null, meeting.businessName ? asTyped(meeting.businessName) : null].filter(Boolean).join(' · ');
   return (
     <>
       <Sec title="Next interview" link={t2('All')} onLink={onAll} />
-      <Card gap={0} style={{ padding: 0, overflow: 'hidden' }} testID={testID}>
+      <View style={{ gap: 10 }} testID={testID}>
+        <Board onPress={onOpen} testID={`${testID}-open`}>
+          <BoardTop label="Interview fixed" right={<Label>{formatDayIst(meeting.startsAt)}</Label>} />
+          <Word size={76} style={{ marginTop: 6 }}>{formatTimeIst(meeting.startsAt)}</Word>
+          <Txt v="h2" style={{ marginTop: 4 }}>{what || 'Your interview is booked'}</Txt>
+          {meeting.address ? <Txt>{asTyped(meeting.address)}</Txt> : null}
+          {left || kind ? <Txt w={600} style={{ marginTop: 2 }}>{[left, kind].filter(Boolean).join(' · ')}</Txt> : null}
+          <Txt v="link" style={{ marginTop: 10 }}>See your interview</Txt>
+        </Board>
         {pin ? (
-          <View testID={`${testID}-pin`}>
-            <RealMap at={pin} height={150} label={t2('Map of {area}', { area: meeting.businessName ?? '' })} />
+          <View style={styles.map} testID={`${testID}-pin`}>
+            <RealMap at={pin} height={140} label={t2('Map of {area}', { area: meeting.businessName ?? '' })} />
           </View>
         ) : null}
-        <Col gap={8} style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 }}>
-          <Between style={styles.wrap}>
-            <Pill tone="blue">{whenIst(meeting.startsAt)}</Pill>
-            {left || kind ? <Txt v="tiny" muted>{[left, kind].filter(Boolean).join(' · ')}</Txt> : null}
-          </Between>
-          <Txt v="h2">{[meeting.trade ? t2(meeting.trade) : null, meeting.businessName ? asTyped(meeting.businessName) : null].filter(Boolean).join(' · ') || 'Your interview is booked'}</Txt>
-          {meeting.address ? <Txt v="small" muted>{asTyped(meeting.address)}</Txt> : null}
-          {map || phone ? narrow ? <Col gap={8}>{buttons}</Col> : <Row gap={8} align="stretch">{buttons}</Row> : null}
-          <Btn size="sm" variant="ghost" block label="See your interview" onPress={onOpen} testID={`${testID}-open`} />
-          <Txt v="tiny" muted>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
-        </Col>
-      </Card>
+        {map ? <Btn variant={main ? 'primary' : 'line'} d={ic.pin} label="Directions" onPress={() => openUrl(map)} testID={`${testID}-map`} /> : null}
+        {phone ? <Btn variant="ghost" label="Call Laboura" onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
+        <Txt v="tiny" muted>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
+      </View>
     </>
   );
 }
@@ -340,22 +296,22 @@ export function shortTime(iso: string, now: number): string {
 
 export function Latest({ items, onAll }: { items: InboxMessage[]; onAll: () => void }) {
   const now = useNow();
-  // As in the design: this part shows once there is news.
+  // This part shows once there is news.
   if (items.length === 0) return null;
   return (
     <>
       <Sec title="Latest" link={t2('All')} onLink={onAll} />
-      <Card gap={0} onPress={onAll} testID="j2-latest">
-        {items.map((m, i) => (
-          <Step key={m.id} color={m.readAt ? '#7385A8' : m.priority === 'urgent' ? C.orange : C.blue} last={i === items.length - 1}>
+      <Pressable onPress={onAll} accessibilityRole="button" style={styles.rows} testID="j2-latest">
+        {items.map((m) => (
+          <View key={m.id} style={styles.news}>
             <Between align="flex-start">
-              <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
+              <Txt w={m.readAt ? 600 : 700} style={{ flex: 1 }}>{alertText(m.title)}</Txt>
               <Txt v="tiny" muted>{shortTime(m.createdAt, now)}</Txt>
             </Between>
             <Txt v="tiny" muted>{alertText(m.body)}</Txt>
-          </Step>
+          </View>
         ))}
-      </Card>
+      </Pressable>
     </>
   );
 }
@@ -386,29 +342,28 @@ export function jobFound(journey: Journey | undefined): JobFound {
   };
 }
 
-/** The green card once the server says he has a job. The details come from his journey; without it the card still stands. */
+/** The board once the server says he has a job. The details come from his journey; without it the board still stands. */
 export function JobFoundHero({ profileId }: { profileId: string }) {
   const nav = useNav();
   const api = useCustomerApi();
   const journey = useQuery({ queryKey: queryKeys.journey(profileId), queryFn: () => api.journey(profileId), enabled: profileId !== '' });
   const job = jobFound(journey.data);
   const { map } = job;
-  const title = [job.trade ? t2(job.trade) : null, job.business ? asTyped(job.business) : null].filter(Boolean).join(' · ');
+  const numbers = [
+    ...(job.joiningDate ? [{ n: formatDayIst(job.joiningDate), under: 'Joining day' }] : []),
+    ...(job.salaryPaise ? [{ n: rupees(job.salaryPaise), under: 'Salary' }] : []),
+  ];
   return (
-    <View testID="j2-joined">
-      <Hero>
-        <Pill tone="white">You got the job</Pill>
-        <Txt color={C.white} size={22} style={{ fontFamily: fonts.display800 }}>{title || 'You have a job'}</Txt>
-        {job.joiningDate || job.salaryPaise ? (
-          <Row gap={10} align="stretch">
-            {job.joiningDate ? <Glass label="Joining day" value={formatDayIst(job.joiningDate)} /> : null}
-            {job.salaryPaise ? <Glass label="Salary" value={rupees(job.salaryPaise)} /> : null}
-          </Row>
-        ) : null}
-        <Txt v="hs">If something is wrong at work, talk to Laboura in Help.</Txt>
-        {map ? <Btn variant="white" d={ic.pin} label="Directions to work" onPress={() => openUrl(map)} testID="j2-joined-map" /> : null}
-        <Btn variant="white" label="See my jobs" onPress={() => nav.go('J7MyJobs')} testID="j2-joined-jobs" />
-      </Hero>
+    <View style={{ gap: 10 }} testID="j2-joined">
+      <Board>
+        <BoardTop label="You got the job" />
+        <Word size={job.trade ? 98 : 50} style={{ marginTop: 6 }}>{t2(job.trade ?? 'You have a job')}</Word>
+        {job.business ? <Txt v="h2">{asTyped(job.business)}</Txt> : null}
+        {numbers.length > 0 ? <Numbers items={numbers} style={{ marginTop: 8 }} /> : null}
+        <Txt style={{ marginTop: 8 }}>If something is wrong at work, talk to Laboura in Help.</Txt>
+      </Board>
+      {map ? <Btn variant="line" d={ic.pin} label="Directions to work" onPress={() => openUrl(map)} testID="j2-joined-map" /> : null}
+      <Btn variant="line" label="See my jobs" onPress={() => nav.go('J7MyJobs')} testID="j2-joined-jobs" />
     </View>
   );
 }
@@ -421,26 +376,26 @@ export function RefundPart({ refund }: { refund: NonNullable<JobSeekerHome['refu
   const amount = amountText(refund.amountPaise);
   if (refund.status === 'not_eligible') {
     return (
-      <EmptyCard d={ic.rupee} title="No refund is due" body="Talk to Laboura in Help if you want to know why." testID="j2-refund">
-        <Btn label="Talk to Laboura" variant="line" size="sm" onPress={() => nav.go('X2Help')} testID="j2-refund-help" />
-      </EmptyCard>
+      <Calm title="No refund is due" body="Talk to Laboura in Help if you want to know why." testID="j2-refund">
+        <Btn label="Talk to Laboura" variant="ghost" onPress={() => nav.go('X2Help')} style={styles.bare} testID="j2-refund-help" />
+      </Calm>
     );
   }
   const paid = refund.status === 'paid';
   const sending = refund.status === 'with_finance';
   return (
     <View style={{ gap: 14 }} testID="j2-refund">
-      <Hero>
-        <Pill tone="white">Refund</Pill>
-        <Txt color={C.white} size={21} style={{ fontFamily: fonts.display800 }}>{t2(paid ? 'Your {amount} is paid back' : 'Your {amount} is coming back', { amount })}</Txt>
-        <Txt v="hs">{paid ? 'Look for it in your bank or UPI app.' : 'We check once, then our finance team sends it to you.'}</Txt>
-        <Btn variant="white" label="My payments" onPress={() => nav.go('Q1Payment')} testID="j2-refund-payments" />
+      <Hero gap={8}>
+        <Label>Refund</Label>
+        <Name size={36}>{t2(paid ? 'Your {amount} is paid back' : 'Your {amount} is coming back', { amount })}</Name>
+        <Txt muted>{paid ? 'Look for it in your bank or UPI app.' : 'We check once, then our finance team sends it to you.'}</Txt>
+        <Btn variant="line" label="My payments" onPress={() => nav.go('Q1Payment')} style={{ marginTop: 4 }} testID="j2-refund-payments" />
       </Hero>
-      <Card gap={0} testID="j2-refund-steps">
+      <View testID="j2-refund-steps">
         <Step color={C.green} title="Your refund is due" sub={refund.dueOn ? formatDateKey(refund.dueOn.slice(0, 10)) : undefined} />
-        <Step color={paid ? C.green : sending ? C.blue : C.line} muted={!paid && !sending} title="Our finance team sends it" />
-        <Step color={paid ? C.green : C.line} muted={!paid} last title="Paid back" sub={paid ? (refund.upiRef ? t2('UPI reference {ref}', { ref: refund.upiRef }) : undefined) : 'You will see the UPI reference here.'} />
-      </Card>
+        <Step color={paid ? C.green : sending ? C.blue : C.unlit} muted={!paid && !sending} title="Our finance team sends it" />
+        <Step color={paid ? C.green : C.unlit} muted={!paid} last title="Paid back" sub={paid ? (refund.upiRef ? t2('UPI reference {ref}', { ref: refund.upiRef }) : undefined) : 'You will see the UPI reference here.'} />
+      </View>
     </View>
   );
 }
@@ -455,23 +410,53 @@ export function payRange(job: Pick<SuitableJob, 'salaryMinPaise' | 'salaryMaxPai
   return low === high ? rupees(low) : `${rupees(low)}–${rupees(high).slice(1)}`;
 }
 
-/** One job in the two columns of Home. */
-export function HomeJobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
-  const where = [businessKindWords(job.businessKind), job.area].filter(Boolean).join(' · ');
-  const pay = payRange(job);
-  const more = [shiftName(job.shift), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
-  const distance = distanceWords(job.distanceKm);
+interface JobBoardProps {
+  job: SuitableJob;
+  /** The first job of Home and the job's own page: the trade painted as big as the board allows. */
+  big?: boolean;
+  tone?: BoardTone;
+  /** The width it has in a row of boards. */
+  width?: number;
+  /** Only the work, the pay and the place: the page under it lists the rest. */
+  brief?: boolean;
+  onOpen?: () => void;
+  testID?: string;
+  /** Under the facts, inside the board: the button and its line. */
+  children?: ReactNode;
+}
+
+/** One job, the same everywhere: a WANTED board with the work painted on it, the pay, the kind of place and how far it is. */
+export function JobBoard({ job, big = false, tone = 'blue', width, brief = false, onOpen, testID, children }: JobBoardProps) {
+  const where = [businessKindWords(job.businessKind), job.area ? asTyped(job.area) : null].filter(Boolean).join(' · ');
+  // In a row of boards there is room for the amounts only; the head over the row says they are for a month.
+  const low = job.salaryMinPaise || job.salaryMaxPaise;
+  const high = job.salaryMaxPaise || job.salaryMinPaise;
+  const pay = !width ? jobPay(job) : !low || !high ? null : low === high ? rupees(low) : t2('{from} to {to}', { from: rupees(low), to: rupees(high) });
+  const more = brief ? '' : [distanceWords(job.distanceKm), shiftName(job.shift), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
+  const role = job.roleTitle && job.roleTitle !== job.trade ? t2(job.roleTitle) : null;
   return (
-    <Card onPress={onOpen} gap={6} style={{ padding: 12, flexGrow: 1 }} testID={`j2-job-${job.id}`}>
-      <Between gap={6} style={styles.wrap}>
-        <InterestPill interest={job.interest} full />
-        {distance ? <Txt v="tiny" muted>{distance}</Txt> : null}
-      </Between>
-      <Txt v="h2" size={16}>{jobTitle(job)}</Txt>
-      {where ? <Txt v="tiny" muted>{where}</Txt> : null}
-      {pay ? <Txt v="money" size={15} color={C.greenText}>{t2('{amount} a month', { amount: pay })}</Txt> : null}
-      {more ? <Txt v="tiny" muted>{more}</Txt> : null}
-    </Card>
+    <Board tone={tone} small={!big} onPress={onOpen} accessibilityLabel={onOpen ? [jobTitle(job), jobPay(job), where, more].filter(Boolean).join('. ') : undefined} style={width ? { width } : null} testID={testID}>
+      {job.interest === 'none' ? <BoardTop label="Wanted" /> : <InterestPill interest={job.interest} />}
+      <Word tone={tone} size={big ? 98 : width ? 44 : 56} room={width ? width - 36 : undefined} style={{ marginTop: big ? 8 : 4 }}>{t2(job.trade || 'Job')}</Word>
+      {role ? <Txt w={700}>{role}</Txt> : null}
+      {pay ? <Txt v={big ? 'big' : 'money'} fit={big} style={{ marginTop: 4 }}>{pay}</Txt> : null}
+      {where ? <Txt w={600} style={{ marginTop: 4 }}>{where}</Txt> : null}
+      {more ? <Txt>{more}</Txt> : null}
+      {children}
+    </Board>
+  );
+}
+
+/** More jobs side by side, white and navy in turn: the next one looks in from the right. */
+export function JobRow({ jobs, onOpen }: { jobs: readonly SuitableJob[]; onOpen: (job: SuitableJob) => void }) {
+  const { width, fontScale } = useWindowDimensions();
+  const one = Math.min(Math.min(width, 480) - 76, Math.round(228 * Math.min(fontScale || 1, 1.3)));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={one + 10} decelerationRate="fast" style={styles.bleed} contentContainerStyle={styles.row}>
+      {jobs.map((job, i) => (
+        <JobBoard key={job.id} job={job} tone={i % 2 === 0 ? 'white' : 'navy'} width={one} onOpen={() => onOpen(job)} testID={`j2-job-${job.id}`} />
+      ))}
+    </ScrollView>
   );
 }
 
@@ -495,21 +480,11 @@ export function paysEnough(job: SuitableJob, facts: SeekerFacts): boolean {
 
 const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
-  idWrap: { marginTop: 10, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idCard: { borderRadius: 22, overflow: 'hidden' },
-  idBody: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  idTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  idBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
-  idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
-  idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
-  idLine1: { fontFamily: fonts.body600, fontSize: 15, color: C.white },
-  idLine2: { fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
-  idChipText: { fontFamily: fonts.body600, fontSize: 12.5, color: C.white },
-  idFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
-  idFootText: { fontFamily: fonts.body500, fontSize: 12, color: C.white },
+  calm: { paddingVertical: 8 },
+  bare: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  bleed: { marginHorizontal: -16 },
+  row: { gap: 10, paddingHorizontal: 16, alignItems: 'stretch' },
+  rows: { borderTopWidth: 2, borderTopColor: C.navy },
+  news: { paddingVertical: 12, gap: 2, borderBottomWidth: 1.5, borderBottomColor: C.line },
+  map: { borderWidth: 2, borderColor: C.navy, borderRadius: 3, overflow: 'hidden' },
 });

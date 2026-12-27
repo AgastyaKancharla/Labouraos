@@ -5,18 +5,20 @@ import { useI18n } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Between, Btn, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Pill, Row, Screen, Seg, Sheet, Tabs, Txt, ic } from '../ui';
-import { BigTile, EmptyVisits, FactRows, JourneyCard, RowIcon } from './designVisits';
+import { Name, RateLink } from '../board';
+import { Between, Btn, Chip, Col, Header, Hero, Note, Pill, Screen, Seg, Sheet, Tabs, Txt } from '../ui';
+import { Calm } from './designSeeker';
+import { EmptyVisits, FactRows, JourneyCard } from './designVisits';
 import { interviewKind, leftWords, newestFirst, noBody, openOffers, replyError, salaryWords, upcomingInterviews, useMyJourney, useOfferAnswer, waitingOf, warningBody, whenIst } from './journeyParts';
 import { Matches, seekerTab, useMatches, type VisitTab } from './matchParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 
 /**
- * "Interviews", connected (the remade J5Requests on Laboura's real server), in the design's three parts: New (what waits
- * for the person's answer), Accepted (what both sides said yes to) and Past. Each part holds the real offers of Laboura's
- * team and the real matches of the app, with the server's own counts of them. An offer has a real Yes and No (the old app's
- * rules: a "no" the server counts as a warning is asked again before it is sent) and shows the job, salary, area and time
- * only: the business is named after the interview is booked. No offer, shop, distance or message is made up.
+ * "Interviews", connected, in three parts: New (what waits for the person's answer), Accepted (what both sides said yes
+ * to) and Past. Each part holds the real offers of Laboura's team and the real matches of the app, with the server's own
+ * counts of them. An offer is a navy plate with a real Yes and No (a "no" the server counts as a warning is asked again
+ * before it is sent) and shows the job, salary, area and time only: the business is named after the interview is booked.
+ * No offer, shop, distance or message is made up.
  */
 
 /** Why not, for the team (the server keeps it as words; it is optional). */
@@ -47,15 +49,12 @@ function OfferCard({ profileId, e, now, home, onDone, onGone }: { profileId: str
 
   return (
     <>
-      <Card variant="focus" tone="due" gap={12} testID={`j5-offer-${e.id}`}>
+      <Hero gap={10} testID={`j5-offer-${e.id}`}>
         <Between style={{ flexWrap: 'wrap' }}>
-          <Pill tone="orange" d={ic.clock}>{left ? t2('Reply {left}', { left }) : 'Waiting for your answer'}</Pill>
-          <Txt v="tiny" muted>{t2('Sent {when}', { when: whenIst(e.at) })}</Txt>
+          <Pill tone="orange">{left ? t2('Reply {left}', { left }) : 'Waiting for your answer'}</Pill>
+          <Txt v="tiny">{t2('Sent {when}', { when: whenIst(e.at) })}</Txt>
         </Between>
-        <Row gap={12}>
-          <BigTile />
-          <Txt v="title" style={{ flex: 1 }}>{e.area ? t2('A business in {area} wants to meet you', { area: e.area }) : 'A business wants to meet you'}</Txt>
-        </Row>
+        <Name size={36}>{e.area ? t2('A business in {area} wants to meet you', { area: e.area }) : t2('A business wants to meet you')}</Name>
         <FactRows
           rows={[
             { k: 'Job', v: e.trade },
@@ -64,7 +63,7 @@ function OfferCard({ profileId, e, now, home, onDone, onGone }: { profileId: str
             { k: 'Reply before', v: e.replyDueAt ? whenIst(e.replyDueAt) : null },
           ]}
         />
-        <Note tone="info">You will see the name and address of the business after you say yes.</Note>
+        <Txt v="tiny" muted>You will see the name and address of the business after you say yes.</Txt>
         {open ? null : problem}
         {e.interviewId ? (
           <>
@@ -72,9 +71,9 @@ function OfferCard({ profileId, e, now, home, onDone, onGone }: { profileId: str
             <Btn label="Not interested" variant="ghost" disabled={busy} onPress={() => setAsking(true)} testID={`j5-no-${e.id}`} />
           </>
         ) : (
-          <Note tone="info">To answer this offer, talk to Laboura from Help.</Note>
+          <Txt w={600}>To answer this offer, talk to Laboura from Help.</Txt>
         )}
-      </Card>
+      </Hero>
       <Sheet
         visible={open}
         title={warning ? 'Saying no counts as a warning' : 'Why not this job?'}
@@ -158,17 +157,10 @@ export default function LiveJ5Requests() {
     <Screen
       testID="j5-requests"
       page={tab}
-      header={
-        <Header title="Interviews" sub="Businesses that want to meet you">
-          {data ? (
-            <View style={{ marginTop: 14 }}>
-              <Seg options={[labels.new, labels.accepted, labels.past]} value={labels[tab]} onChange={pick} onDark />
-            </View>
-          ) : null}
-        </Header>
-      }
+      header={<Header title="Interviews" logo={false} />}
       tabs={<Tabs kind="js" active="interviews" plain />}
     >
+      {data ? <Seg options={[labels.new, labels.accepted, labels.past]} value={labels[tab]} onChange={pick} /> : null}
       {mine.error === null && !data ? <Txt v="note" testID="j5-loading">Loading…</Txt> : null}
 
       {mine.error !== null ? (
@@ -191,14 +183,7 @@ export default function LiveJ5Requests() {
               {offers.map((e) => (
                 <OfferCard key={e.id} profileId={mine.profileId} e={e} now={now} home={mine.home} onDone={answered} onGone={() => setSaid('gone')} />
               ))}
-              {offers.length > 0 ? (
-                <Note tone="warn">
-                  <Row gap={12} align="flex-start">
-                    <Icon d={ic.warn} size={22} color={NOTE_FG.warn} sw={2} />
-                    <Txt v="note" color={NOTE_FG.warn} style={{ flex: 1 }}>Reply before the time ends. No reply in time can count as a warning.</Txt>
-                  </Row>
-                </Note>
-              ) : null}
+              {offers.length > 0 ? <Txt v="tiny" muted>Reply before the time ends. No reply in time can count as a warning.</Txt> : null}
             </>
           ) : null}
 
@@ -221,20 +206,14 @@ export default function LiveJ5Requests() {
             tab === 'new' ? (
               <EmptyVisits waiting={waiting} title={counts.accepted > 0 ? 'Nothing waits for your answer' : undefined} testID="j5-empty" />
             ) : (
-              <Card variant="flat" row testID={`j5-${tab}-empty`}>
-                <BigTile tone="grey" d={ic.cal} />
-                <Col grow gap={4}>
-                  <Txt v="h2">Nothing here yet</Txt>
-                  <Txt v="small" muted>{tab === 'accepted' ? 'Interviews you say yes to show here, with the time and the place.' : 'Interviews that are over show here, with what came of them.'}</Txt>
-                </Col>
-              </Card>
+              <Calm title="Nothing here yet" body={tab === 'accepted' ? 'Interviews you say yes to show here, with the time and the place.' : 'Interviews that are over show here, with what came of them.'} testID={`j5-${tab}-empty`} />
             )
           ) : null}
 
-          <List>
-            <Li left={<RowIcon tone="blue" d={ic.briefcase} />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j5-my-jobs" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j5-help" />
-          </List>
+          <View style={{ marginTop: 6 }}>
+            <RateLink k="My jobs" onPress={() => nav.go('J7MyJobs')} testID="j5-my-jobs" />
+            <RateLink k="Talk to Laboura" onPress={() => nav.go('X2Help')} testID="j5-help" />
+          </View>
         </>
       ) : null}
     </Screen>

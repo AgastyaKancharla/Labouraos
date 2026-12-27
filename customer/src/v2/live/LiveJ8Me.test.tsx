@@ -48,7 +48,8 @@ describe('the connected "Me" of a job seeker (LiveJ8Me)', () => {
     await draw(api);
     await waitFor(() => expect(screen.getByTestId('j8-name')).toHaveTextContent('Meena Kumari'));
     expect(api.profileDetails).toHaveBeenCalledWith('p-js');
-    expect(screen.getByTestId('j8-who')).toHaveTextContent(/\+91 ••••••4321 · ID JS-1234/);
+    // The name board: the ID, the saved work and area, and the number, masked.
+    expect(screen.getByTestId('j8-who')).toHaveTextContent(/ID JS-1234.*Meena Kumari.*Cook · 5 years, Kitchen helper · new.*BTM Layout.*\+91 ••••••4321/);
     // The number is never shown in full.
     expect(screen.queryByText(/9876504321/)).toBeNull();
     expect(screen.getByTestId('j8-details')).toHaveTextContent(/Full name.*Meena Kumari.*Work and years.*Cook · 5 years, Kitchen helper · new.*Area.*BTM Layout · 560076.*Languages.*Kannada, Hindi/);

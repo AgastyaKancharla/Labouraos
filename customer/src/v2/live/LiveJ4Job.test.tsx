@@ -36,13 +36,12 @@ describe('one connected job (LiveJ4Job)', () => {
   it('shows the server\'s details, no business name, no call button and no payment', async () => {
     const api = serverWith();
     await show(api);
-    expect(await screen.findByTestId('j4-facts')).toHaveTextContent(/ShiftDay shift.*Weekly offMonday.*BusinessHospital or clinic.*AreaTest Nagar.*UniformGiven.*PF and ESIGiven/);
-    expect(screen.getByTestId('j4-pay')).toHaveTextContent('Salary every month₹17,100–19,300');
-    expect(screen.getByTestId('j4-glance')).toHaveTextContent(/Timing9:00 AM to 6:00 PM.*You getUniformPF and ESI.*Distance1.7 km/);
+    expect(await screen.findByTestId('j4-facts')).toHaveTextContent(/Timing9:00 AM to 6:00 PM.*ShiftDay shift.*Weekly offMonday.*You getUniform, PF and ESI.*BusinessHospital or clinic.*AreaTest Nagar.*Distance1.7 km away/);
+    // The job is the board on top: the work, the pay for a month and the kind of place.
+    expect(screen.getByTestId('j4-board')).toHaveTextContent(/Housekeeping.*₹17,100 to ₹19,300 a month.*Hospital or clinic · Test Nagar/);
     expect(screen.getByTestId('j4-next-steps')).toHaveTextContent(/You tap Interested.*It is free.*The business says yes too.*The interview is fixed/);
     // His own details did not come: nothing says that the job suits him.
     expect(screen.queryByTestId('j4-fits')).toBeNull();
-    expect(screen.getByText('Hospital or clinic · Test Nagar · 1.7 km away')).toBeTruthy();
     expect(screen.getByTestId('j4-name-later')).toHaveTextContent('The name of the business is not shown yet. You see it when the interview is fixed.');
     for (const sample of [/₹499/, /JP Nagar/, /₹15,000/, /Call/, /WhatsApp/, /Verified/i, /3 jobs/, /24 hours/, /address/i, /fee/i, /Best match/, /by bike/, /Pays what you want/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.queryByTestId('j4-state')).toBeNull();
@@ -64,7 +63,8 @@ describe('one connected job (LiveJ4Job)', () => {
   it('a detail the server did not send is not drawn', async () => {
     await show(serverWith({ businessKind: null, area: null, salaryMinPaise: null, salaryMaxPaise: null, shift: null, workingHours: null, weeklyOff: null, extras: [], distanceKm: null }));
     expect(await screen.findByTestId('j4-name-later')).toBeTruthy();
-    for (const gone of ['j4-pay', 'j4-glance', 'j4-facts', 'j4-fits']) expect(screen.queryByTestId(gone)).toBeNull();
+    for (const gone of ['j4-facts', 'j4-fits']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.getByTestId('j4-board')).not.toHaveTextContent(/₹|·|km/);
     expect(screen.queryByText(/null|undefined|₹/)).toBeNull();
   });
 

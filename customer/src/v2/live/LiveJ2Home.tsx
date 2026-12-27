@@ -7,25 +7,27 @@ import type { JobSeekerHome } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
+import { View } from 'react-native';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { RateLink } from '../board';
+import { Btn, Note, Screen, Sec, Tabs, Txt } from '../ui';
 import { DeletionCard, TermsChangedCard } from './accountParts';
 import { payLine } from './bizParts';
-import {
-  EmptyCard, Happening, HomeJobCard, IconTile, JobFoundHero, Latest, NextInterview, Pairs, RefundPart, SeekerIdCard, nextMeeting, payRange, seekerFacts, useLatest, useSeekerDetails,
-} from './designSeeker';
-import { AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { Calm, JobBoard, JobFoundHero, JobRow, Latest, NewsPlate, NextInterview, RefundPart, idWords, nextMeeting, useLatest } from './designSeeker';
+import { HomeTop } from './homeTop';
+import { AlmostCards, JobsWaitingCard, ProblemLine, interestProblem, isFeatureOff, listProblem, useJobInterest, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
 
 /**
- * Job seeker home, connected (the remade J2Home on Laboura's real server), drawn as in the approved design: the ID card
- * in the header, "What's happening", the next interview, the latest alerts, a job found or a refund, the jobs that suit
- * the person in two columns, and the way to Laboura. Every value is the person's own or the server's; a piece without
- * one is not drawn. There is no list of sign-up steps and no fee here (owner, 25 and 26 Dec 2026): what is still to do
- * (permission, photo, ID check) is one small line, and the fee is asked only by the card of an interview that waits.
+ * Job seeker home, connected (GET /me/profiles/:id/home), in the Wanted Board look: whose Home it is on top, then the one
+ * thing that needs an answer on a navy plate, the first job that suits as a big blue board with its Interested button
+ * (or the board of the fixed interview), more jobs as boards in a row, the latest alerts and the ways on. Every value is
+ * the person's own or the server's; a piece without one is not drawn. There is no list of sign-up steps and no fee here
+ * (owner, 25 and 26 Dec 2026): what is still to do (permission, photo, ID check) is one plate, and the fee is asked only
+ * by an interview that waits. The page has one gold button: the first of the plate, the board and the way to the interview.
  */
 
 interface Go {
@@ -126,10 +128,11 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
   return null;
 }
 
-/** How many jobs the home shows before "See all": two rows of two. */
+/** How many jobs the home shows before "See all": the big board and three in the row. */
 const HOME_JOBS = 4;
 
-function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolean; suitable: ReturnType<typeof useSuitableJobs> }) {
+/** The jobs part while there is no job to paint: switched off, none that suits, loading, an error, or a step that is needed first. */
+function NoJobs({ profileId, off, suitable, quiet }: { profileId: string; off: boolean; suitable: ReturnType<typeof useSuitableJobs>; quiet: boolean }) {
   const nav = useNav();
   const { t } = useI18n();
   const { list, first, jobs } = suitable;
@@ -140,14 +143,13 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
       <>
         <Sec title="Jobs for you" />
         {off ? null : <AlmostCards almost={first?.almost ?? []} testID="j2-almost" />}
-        <EmptyCard
-          d={ic.briefcase}
+        <Calm
           title={off ? 'Jobs that suit you will show here' : 'No job suits you right now'}
           body={off ? 'When a business wants to meet you, we tell you.' : 'New jobs that suit your work, pay and area will show here.'}
           testID={off ? 'j2-jobs-off' : 'j2-jobs-empty'}
         >
-          {off ? null : <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />}
-        </EmptyCard>
+          {off ? null : <Btn label="Edit my details" variant="line" onPress={() => nav.go('J2fSalaryNudge')} style={{ marginTop: 6 }} testID="j2-jobs-details" />}
+        </Calm>
       </>
     );
   }
@@ -158,7 +160,7 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
         {list.error !== null ? (
           <>
             <Note tone="bad">{listProblem(t, list.error)}</Note>
-            <Btn label="Try again" variant="line" size="sm" onPress={() => void list.refetch()} testID="j2-jobs-retry" />
+            <Btn label="Try again" variant="line" onPress={() => void list.refetch()} testID="j2-jobs-retry" />
           </>
         ) : (
           <Txt v="note" testID="j2-jobs-loading">Loading…</Txt>
@@ -170,29 +172,12 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
     return (
       <>
         <Sec title="Jobs for you" />
-        <JobsWaitingCard waiting={first.waiting} testID="j2-jobs-waiting" />
+        <JobsWaitingCard waiting={first.waiting} quiet={quiet} testID="j2-jobs-waiting" />
       </>
     );
   }
-  return (
-    <>
-      <Sec title="Jobs for you" link={t2('See all {n}', { n: first.total })} onLink={() => nav.replace('J3Jobs')} />
-      <Pairs>
-        {jobs.slice(0, HOME_JOBS).map((job) => (
-          <HomeJobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />
-        ))}
-      </Pairs>
-    </>
-  );
+  return null;
 }
-
-/** "Cook · BTM Layout · ₹15,000–18,000 a month": the job a card is about. */
-function aboutJob(job: SuitableJob): string {
-  const pay = payRange(job);
-  return [jobTitle(job), job.area, pay ? t2('{amount} a month', { amount: pay }) : null].filter(Boolean).join(' · ');
-}
-
-const HEADSET = 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1z';
 
 export default function LiveJ2Home() {
   const nav = useNav();
@@ -203,11 +188,11 @@ export default function LiveJ2Home() {
   const support = useSupport();
   const profileId = me.profile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: profileId !== '' });
-  const facts = seekerFacts(useSeekerDetails(profileId));
   const latest = useLatest(profileId);
   const { matches } = useMatches(profileId);
   const feature = useJobsAndPeople();
   const suitable = useSuitableJobs(profileId, feature === 'on');
+  const interest = useJobInterest(profileId);
 
   const data = home.data && home.data.kind === 'job_seeker' ? home.data : null;
   const wrongKind = home.data !== undefined && data === null;
@@ -226,46 +211,38 @@ export default function LiveJ2Home() {
 
   const off = feature === 'off' || isFeatureOff(suitable.list.error);
   const { first, jobs } = suitable;
+  const listed = !off && !paused && !placed && first !== null && first.waiting === null && jobs.length > 0;
   const quiet = data !== null && news.length === 0 && meeting === null && !placed && !data.refund;
-  const canLook = quiet && !off && first !== null && first.waiting === null && first.canSayInterested && jobs.length > 0;
+  const canLook = quiet && listed && first.canSayInterested;
   const total = first?.total ?? jobs.length;
+  // The job a business already wants this person for comes first, then one that still waits for an answer.
   const wantsYou = canLook ? (jobs.find((job) => job.interest === 'other_side') ?? null) : null;
+  // A job just answered here stays in front, so the board does not change under the finger.
+  const answered = interest.kept ? jobs.find((job) => job.id === interest.kept?.id) : undefined;
+  const front = listed ? (answered ?? wantsYou ?? (canLook ? jobs.find((job) => job.interest === 'none') : undefined) ?? jobs[0] ?? null) : null;
+  const more = listed ? jobs.filter((job) => job !== front).slice(0, HOME_JOBS - 1) : [];
+  const canSay = canLook && front !== null && (front.interest === 'none' || front.interest === 'other_side');
 
   const line = data ? leftToDo(data) : null;
   const hits = data?.guarantee.hits ?? 0;
-  const talk = [support.phone, code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ');
   const go = (to: Go) => nav.go(to.screen, to.params);
+  const openJob = (job: SuitableJob) => nav.go('J4Job', { jobId: job.id });
+
+  // One gold button on the page: the first of these that is there.
+  const gold = news.some((n) => n.tone === 'due' && n.label && n.to) ? 'news' : line?.to === 'J9Verify' ? 'left' : canSay ? 'job' : meeting ? 'interview' : null;
+  const firstNews = news.find((n) => n.tone === 'due' && n.label && n.to)?.id;
 
   return (
     <Screen
       testID="j2-home"
       tabs={<Tabs kind="js" active="home" plain />}
       header={
-        <Header
-          title={data ? t2('Hello, {name}', { name: data.firstName }) : 'Home'}
-          inline
-          right={
-            <>
-              <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
-              <IconBtn d={ic.bell} label="Alerts" dot={(latest?.unread ?? 0) > 0} onPress={() => nav.go('X1Alerts')} />
-            </>
-          }
-        >
-          {data ? (
-            <>
-              <SeekerIdCard
-                name={facts.name ?? (data.firstName || (me.profile?.displayName ?? ''))}
-                code={code}
-                facts={facts}
-                verified={data.steps.idCheck === 'done'}
-                checking={idBeingChecked(data)}
-                hasPhoto={data.steps.selfie === 'done'}
-                photoUrl={data.photoUrl ?? null}
-                onPress={() => nav.go('J2fSalaryNudge')}
-              />
-            </>
-          ) : null}
-        </Header>
+        <HomeTop
+          name={data ? t2('Hello, {name}', { name: data.firstName }) : t2('Home')}
+          sub={data ? [t2(idWords(data.steps.idCheck === 'done', idBeingChecked(data))), code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ') : null}
+          onPress={data ? () => nav.go('J2fSalaryNudge') : undefined}
+          testID="j2-id-card"
+        />
       }
     >
       {loading ? <Txt v="note" testID="j2-loading">Loading…</Txt> : null}
@@ -285,14 +262,22 @@ export default function LiveJ2Home() {
           {/* A person who got the job sees that first. */}
           {placed ? <JobFoundHero profileId={profileId} /> : null}
 
-          {news.map(({ id, buttonId, label, to, ...card }) => (
-            <Happening key={id} {...card} testID={id} button={label && to ? { label, onPress: () => go(to), testID: buttonId ?? `${id}-go` } : null} />
+          {news.map(({ id, buttonId, label, to, tone, ...card }) => (
+            <NewsPlate
+              key={id}
+              {...card}
+              pill={tone !== 'due' ? undefined : paused && id === 'j2-news' ? 'Paused' : 'Needs you now'}
+              stopped={paused && id === 'j2-news'}
+              calm={tone !== 'due'}
+              main={gold === 'news' && id === firstNews}
+              testID={id}
+              button={label && to ? { label, onPress: () => go(to), testID: buttonId ?? `${id}-go` } : null}
+            />
           ))}
           {/* What is still to do comes near the top with its own button, and what is done has a tick (owner, 26 Dec 2026). */}
           {line && line.to === null ? (
-            <Happening
-              pill="Nothing to do now"
-              waiting
+            <NewsPlate
+              calm
               title={line.title}
               body={line.sub}
               done={[...(data.steps.selfie === 'done' ? ['Photo done'] : []), 'ID received']}
@@ -301,59 +286,62 @@ export default function LiveJ2Home() {
             />
           ) : null}
           {line?.to === 'J9Verify' ? (
-            <Happening
+            <NewsPlate
               pill="Do this first"
               title={line.title}
               body={line.sub}
               done={data.steps.selfie === 'done' ? ['Photo done'] : []}
+              main={gold === 'left'}
               button={{ label: 'Do it now', onPress: () => nav.go('J9Verify'), testID: 'j2-left-go' }}
               testID="j2-left"
-            />
-          ) : null}
-          {wantsYou ? (
-            <Happening
-              tone="due"
-              title="A business is interested in you"
-              about={aboutJob(wantsYou)}
-              body="Tap Interested if you like this job. It is free."
-              button={{ label: 'See this job', onPress: () => nav.go('J4Job', { jobId: wantsYou.id }), testID: 'j2-wants-you-go' }}
-              testID="j2-wants-you"
-            />
-          ) : canLook ? (
-            <Happening
-              pill="Next step"
-              title="Find a job and tap Interested"
-              body={total === 1 ? '1 job suits you. Looking and Interested are free.' : t2('{n} jobs suit you. Looking and Interested are free.', { n: total })}
-              button={{ label: 'See the jobs that suit you', onPress: () => nav.replace('J3Jobs'), testID: 'j2-next-go' }}
-              testID="j2-next"
             />
           ) : null}
 
           {meeting ? (
             <NextInterview
               meeting={meeting}
+              main={gold === 'interview'}
               onAll={() => nav.go('J7MyJobs')}
               onOpen={() => (seen?.interview && !told ? nav.go('J6Interview', interviewId ? { interviewId } : undefined) : nav.go('J5Requests'))}
               testID="j2-interview"
             />
           ) : null}
 
+          {/* No offer comes to a paused profile, and a person with a job is shown no other: the plates above say why. */}
+          {front ? (
+            <>
+              <View style={{ gap: 10 }} testID={front === wantsYou ? 'j2-wants-you' : canLook ? 'j2-next' : undefined}>
+                <JobBoard job={front} big onOpen={() => openJob(front)} testID={`j2-job-${front.id}`}>
+                  {canSay ? (
+                    <View style={{ gap: 8, marginTop: 12 }}>
+                      <Btn label={interest.busy ? 'Sending…' : "I'm interested"} variant={gold === 'job' ? 'primary' : 'line'} disabled={interest.busy} onPress={() => interest.say(front)} testID="j2-interested" />
+                      <Txt v="tiny">It is free. You can take it back until the business also says yes.</Txt>
+                    </View>
+                  ) : (
+                    <Txt v="link" style={{ marginTop: 10 }}>See this job</Txt>
+                  )}
+                </JobBoard>
+                {interest.error === null ? null : <ProblemLine text={interestProblem(t, interest.error, 'job_seeker')} testID="j2-problem" />}
+              </View>
+              {more.length > 0 || total > 1 ? (
+                <Sec title={more.length > 0 ? t2(total - 1 === 1 ? '1 more job suits you' : '{n} more jobs suit you', { n: total - 1 }) : t2('Jobs for you')} link={t2('See all {n}', { n: total })} onLink={() => nav.replace('J3Jobs')} />
+              ) : null}
+              {more.length > 0 ? <JobRow jobs={more} onOpen={openJob} /> : null}
+            </>
+          ) : paused || placed || (meeting !== null && first?.waiting === 'offer_open') ? null : (
+            <NoJobs profileId={profileId} off={off} suitable={suitable} quiet={gold !== null} />
+          )}
+
           {latest ? <Latest items={latest.items} onAll={() => nav.go('X1Alerts')} /> : null}
 
           {data.refund ? <RefundPart refund={data.refund} /> : null}
 
-          {/* No offer comes to a paused profile, and a person with a job is shown no other: the cards above say why. */}
-          {paused || placed ? null : <JobsPart profileId={profileId} off={off} suitable={suitable} />}
-
-          <List>
-            {line?.to === 'P1Pay' ? (
-              <Li left={<IconTile d={ic.rupee} tone="amber" />} title={line.title} sub={line.sub} chevron onPress={() => nav.go('P1Pay')} testID="j2-left" />
-            ) : null}
-            {hits > 0 && !paused ? (
-              <Li left={<IconTile d={ic.warn} tone="orange" />} title={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} sub="My jobs shows each one and its date" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" />
-            ) : null}
-            <Li left={<IconTile d={HEADSET} />} title="Talk to Laboura" sub={talk ? asTyped(talk) : 'Help, phone and email'} chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
-          </List>
+          <View style={{ marginTop: 6 }}>
+            {line?.to === 'P1Pay' ? <RateLink k={line.title} onPress={() => nav.go('P1Pay')} testID="j2-left" /> : null}
+            {line?.to === 'P1Pay' ? <Txt v="tiny" muted>{line.sub}</Txt> : null}
+            {hits > 0 && !paused ? <RateLink k={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" /> : null}
+            <RateLink k="Talk to Laboura" v={support.phone ? asTyped(support.phone) : undefined} onPress={() => nav.go('X2Help')} testID="j2-help" />
+          </View>
         </>
       ) : null}
     </Screen>

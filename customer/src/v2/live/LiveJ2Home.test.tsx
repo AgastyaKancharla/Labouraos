@@ -83,7 +83,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await draw();
     await screen.findByText('Hello, Meena');
     for (const sample of [/Ravi/, /LB-20481/, /JP Nagar/, /₹/, /^VERIFIED$/, /Verified business/, /Paid/, /jobs near you/i, /Best match/, /by bike/, /3 jobs/, /30 days/, /9 am/, /^1$/]) expect(screen.queryByText(sample)).toBeNull();
-    expect(screen.getByTestId('j2-id-state')).toHaveTextContent('Not verified yet');
+    expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/Not verified yet/);
   });
 
   it('what is still to do is one small line that opens the real steps, and is never called done', async () => {
@@ -93,13 +93,13 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify');
   });
 
-  it('the ID card shows the saved details, and only the server\'s ID check makes it "VERIFIED"', async () => {
+  it('the top says whose Home it is and where the ID check stands, and only the server\'s ID check makes it "VERIFIED"', async () => {
     const api = fakeApi({ home: async () => meenaHome(), profileDetails: async () => saved });
     const first = await draw(api);
-    expect(await screen.findByText('Meena Kumari')).toBeTruthy();
-    expect(api.profileDetails).toHaveBeenCalledWith('p-9');
+    // The saved details themselves stand on the name board of "Me" (LiveJ8Me.test).
+    await screen.findByText('Hello, Meena');
     const card = screen.getByTestId('j2-id-card');
-    expect(card).toHaveTextContent(/Not verified yet.*Add photo.*Meena Kumari.*Cook · 5 years, Tailor · new.*BTM Layout · up to 10 km away.*Wants ₹18,000 to ₹22,000 a month.*Day shift · Full time.*ID JS-7001.*Kannada, Hindi/);
+    expect(card).toHaveTextContent(/Hello, Meena.*Not verified yet.*ID JS-7001/);
     await fireEvent.press(card);
     expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
     await first.unmount();
@@ -107,12 +107,11 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     // The photo alone verifies nothing.
     const base = meenaHome();
     const second = await draw(fakeApi({ home: async () => meenaHome({ steps: { ...base.steps, selfie: 'done', idCheck: 'in_progress' } }) }));
-    expect(await screen.findByTestId('j2-id-state')).toHaveTextContent('Not verified yet');
-    expect(screen.queryByText('Add photo')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/Not verified yet/));
     await second.unmount();
 
     await draw(fakeApi({ home: async () => runningJsHome() }));
-    expect(await screen.findByTestId('j2-id-state')).toHaveTextContent('VERIFIED');
+    await waitFor(() => expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/^Hello, [A-Za-z]+VERIFIED · ID /));
   });
 
   it('a detail that was not saved is left out of the card', () => {
@@ -176,7 +175,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(api.suitableJobs).not.toHaveBeenCalled();
     expect(api.matches).not.toHaveBeenCalled();
     for (const never of [/fee/i, /pay /i, /₹499/, /sign-up/i, /steps/i]) expect(screen.queryByText(never)).toBeNull();
-    expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/Meena Kumari/);
+    expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/Hello, Meena/);
     await fireEvent.press(screen.getByTestId('j2-id-card'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
   });
@@ -185,7 +184,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const base = meenaHome();
     await draw(fakeApi({ home: async () => ({ ...base, steps: { ...base.steps, consent: 'done', selfie: 'done', idCheck: 'in_progress' }, idPartlyVerified: true, idWaitingForTeamLead: true }) }));
     expect(await screen.findByTestId('j2-left')).toHaveTextContent(/Your ID is being checked.*Your Aadhaar is genuine\. Its name is written differently.*Photo done.*ID received/);
-    expect(screen.getByTestId('j2-id-state')).toHaveTextContent('ID being checked');
+    expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/ID being checked/);
     await fireEvent.press(screen.getByTestId('j2-left-help'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
   });
@@ -228,18 +227,22 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await fireEvent.press(await screen.findByText('See all 5'));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J3Jobs');
     expect(screen.getAllByTestId(/^j2-job-/)).toHaveLength(4);
-    expect(screen.getByTestId('j2-job-job-1')).toHaveTextContent(/1.7 km away.*Housekeeping.*Hospital or clinic · Test Nagar.*₹17,100–19,300 a month.*Day shift · Uniform · PF and ESI/);
-    expect(screen.getByTestId('j2-next')).toHaveTextContent(/Find a job and tap Interested.*5 jobs suit you. Looking and Interested are free./);
+    // The first job is the big board with its own Interested button; three more hang in the row.
+    expect(screen.getByTestId('j2-job-job-1')).toHaveTextContent(/Housekeeping.*₹17,100 to ₹19,300 a month.*Hospital or clinic · Test Nagar.*1.7 km away · Day shift · Uniform · PF and ESI/);
+    expect(screen.getByTestId('j2-next')).toHaveTextContent(/I'm interested.*It is free\. You can take it back until the business also says yes\./);
+    expect(screen.getByText('4 more jobs suit you')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j2-job-job-2'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J4Job?jobId=job-2');
+    await fireEvent.press(screen.getByTestId('j2-interested'));
+    await waitFor(() => expect(api.sayInterestedInJob).toHaveBeenCalledWith('p-9', 'job-1'));
   });
 
   it('a business that is interested comes first, and its job is one tap away', async () => {
     const rows = [suitableJob(), suitableJob({ id: 'job-2', trade: 'Cook', interest: 'other_side' })];
     await draw(fakeApi({ config: configWith(true), home: async () => meenaHome(), suitableJobs: async () => jobsPage(rows) }));
-    expect(await screen.findByTestId('j2-wants-you')).toHaveTextContent(/A business is interested in you.*Cook · Test Nagar · ₹17,100–19,300 a month/);
+    expect(await screen.findByTestId('j2-wants-you')).toHaveTextContent(/They are interested.*Cook.*₹17,100 to ₹19,300 a month.*Test Nagar/);
     expect(screen.queryByTestId('j2-next')).toBeNull();
-    await fireEvent.press(screen.getByTestId('j2-wants-you-go'));
+    await fireEvent.press(screen.getByTestId('j2-job-job-2'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J4Job?jobId=job-2');
   });
 
@@ -247,6 +250,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await draw(fakeApi({ config: configWith(true), home: async () => meenaHome(), suitableJobs: async () => jobsPage([suitableJob()], { canSayInterested: false }) }));
     expect(await screen.findByTestId('j2-job-job-1')).toBeTruthy();
     expect(screen.queryByTestId('j2-next')).toBeNull();
+    expect(screen.queryByTestId('j2-interested')).toBeNull();
   });
 
   it('jobs switched on but refused until a step is done: that part says so', async () => {
@@ -268,7 +272,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
         home: async () => meenaHome({ interview: { status: 'booked', id: 'iv-7', startsAt: '2026-12-28T05:30:00.000Z', trade: 'Cook', businessName: 'Test Tiffins', address: '12 Test Road', latitude: null, longitude: null, replyDueAt: null, interviewType: 'in_person' } }),
       }),
     );
-    expect(await screen.findByTestId('j2-interview')).toHaveTextContent(/Mon 28 Dec, 11:00 AM.*Walk-in.*Cook · Test Tiffins.*12 Test Road.*Directions.*Call Laboura/);
+    expect(await screen.findByTestId('j2-interview')).toHaveTextContent(/Mon 28 Dec.*11:00 AM.*Cook · Test Tiffins.*12 Test Road.*Walk-in.*Directions.*Call Laboura/);
     expect(screen.queryByTestId('j2-interview-pin')).toBeNull();
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await fireEvent.press(screen.getByTestId('j2-interview-map'));
@@ -302,7 +306,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const place = { name: 'Test Tiffins', address: '12 Test Road', area: null, contactPerson: null, latitude: null, longitude: null };
     const interview = { status: 'booked' as const, startsAt: LATER, businessName: 'Test Tiffins', address: '12 Test Road', latitude: null, longitude: null, replyDueAt: null };
     await draw(fakeApi({ config: meetingsOn, home: async () => meenaHome({ interview }), suitableJobs: async () => jobsPage([], { waiting: 'offer_open' }), matches: async () => [match({ place, meeting: meeting({ state: 'booked', startsAt: LATER }) })] }));
-    expect(await screen.findByTestId('j2-interview')).toHaveTextContent(/2 Jan, 11:00 AM.*Test Tiffins/);
+    expect(await screen.findByTestId('j2-interview')).toHaveTextContent(/2 Jan.*11:00 AM.*Test Tiffins/);
     expect(screen.getAllByText(/Test Tiffins/)).toHaveLength(1);
     expect(screen.queryByTestId('j2-match')).toBeNull();
   });
@@ -344,7 +348,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     });
   });
 
-  it('a job found: the green card with what the journey says, and no other jobs', async () => {
+  it('a job found: the board with what the journey says, and no other jobs', async () => {
     const base = runningJsHome();
     const journey: Journey = {
       guarantee: null, counts: { shared: 1, offers: 1, interviews: 1, hits: 0, hitsMax: 3 }, hits: [],
@@ -353,7 +357,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const placed = async () => runningJsHome({ guarantee: { ...base.guarantee, status: 'placed', hits: 0 } });
     const api = fakeApi({ config: configWith(true), home: placed, journey: async () => journey, suitableJobs: async () => jobsPage([], { waiting: 'placed' }) });
     const first = await draw(api);
-    await waitFor(() => expect(screen.getByTestId('j2-joined')).toHaveTextContent(/You got the job.*Cook · Test Tiffins.*Joining day.*Tue 22 Dec.*Salary.*₹16,500.*Directions to work/));
+    await waitFor(() => expect(screen.getByTestId('j2-joined')).toHaveTextContent(/You got the job.*Cook.*Test Tiffins.*Tue 22 Dec.*Joining day.*₹16,500.*Salary.*Directions to work/));
     expect(screen.queryByText('Jobs for you')).toBeNull();
     expect(screen.queryByText(/60 days|free/)).toBeNull();
     await fireEvent.press(screen.getByTestId('j2-joined-jobs'));

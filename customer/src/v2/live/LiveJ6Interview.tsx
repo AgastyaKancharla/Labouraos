@@ -10,7 +10,9 @@ import { useNow } from '@/lib/useNow';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Glass, Header, Hero, Input, Note, Pill, Row, Screen, Txt, ic } from '../ui';
+import { Board, BoardTop, Numbers, Word } from '../board';
+import { Btn, Col, Header, Input, Note, Row, Screen, Sec, Txt, ic } from '../ui';
+import { Calm } from './designSeeker';
 import { EmptyVisits, FactRows, PlaceBlock, VisitHero } from './designVisits';
 import { addressOf, businessOf, directionsUrl, interviewKind, jobLine, resultDue, salaryWords, timeChangeError, upcomingInterviews, useMyJourney, waitingOf, whenIst } from './journeyParts';
 import { fixedNext, useMatches, visitOf } from './matchParts';
@@ -50,18 +52,20 @@ function TimeChange({ profileId, e }: { profileId: string; e: JourneyEntry }) {
     return <Note tone="info">You asked to change the time. Our team will call you. Your time stays the same until then.</Note>;
   }
   if (!interviewId || !e.canAskTimeChange) return null;
-  if (!open) return <Btn label="Cannot go? Ask to change the time" variant="line" d={ic.clock} onPress={() => setOpen(true)} testID="j6-change" />;
+  if (!open) return <Btn label="Cannot go? Ask to change the time" variant="line" onPress={() => setOpen(true)} testID="j6-change" />;
   return (
-    <Card gap={10} testID="j6-change-form">
-      <Txt v="h2">Ask to change the time</Txt>
-      <Txt v="small" muted>Our team will call you to fix a new time. Your time stays the same until then.</Txt>
-      <Input label="Tell us more (you can leave this empty)" value={words} onChangeText={setWords} maxLength={WORDS_MAX} multiline testID="j6-change-words" />
-      {ask.isError ? <Note tone="bad">{timeChangeError(t, ask.error)}</Note> : null}
-      <Row gap={8}>
-        <Btn label="Go back" variant="line" flex disabled={ask.isPending} onPress={() => setOpen(false)} testID="j6-change-back" />
-        <Btn label={ask.isPending ? 'Sending…' : 'Send request'} flex disabled={ask.isPending} onPress={() => ask.mutate()} testID="j6-change-send" />
-      </Row>
-    </Card>
+    <>
+      <Sec title="Ask to change the time" />
+      <Col gap={10} testID="j6-change-form">
+        <Txt muted>Our team will call you to fix a new time. Your time stays the same until then.</Txt>
+        <Input label="Tell us more (you can leave this empty)" value={words} onChangeText={setWords} maxLength={WORDS_MAX} multiline testID="j6-change-words" />
+        {ask.isError ? <Note tone="bad">{timeChangeError(t, ask.error)}</Note> : null}
+        <Row gap={8}>
+          <Btn label="Go back" variant="ghost" flex disabled={ask.isPending} onPress={() => setOpen(false)} testID="j6-change-back" />
+          <Btn label={ask.isPending ? 'Sending…' : 'Send request'} variant="line" flex disabled={ask.isPending} onPress={() => ask.mutate()} testID="j6-change-send" />
+        </Row>
+      </Col>
+    </>
   );
 }
 
@@ -69,28 +73,24 @@ function TimeChange({ profileId, e }: { profileId: string; e: JourneyEntry }) {
 function ResultPart({ e }: { e: JourneyEntry }) {
   const nav = useNav();
   if (e.result === 'selected') {
+    const numbers = [
+      ...(e.joiningDate ? [{ n: formatDayIst(e.joiningDate), under: 'First day' }] : []),
+      ...(e.selectedSalaryPaise ? [{ n: rupees(e.selectedSalaryPaise), under: 'Salary' }] : []),
+    ];
     return (
-      <View testID="j6-result">
-        <Hero gap={12}>
-          <Pill tone="white">Result</Pill>
-          <Txt v="big" size={24} color={C.white}>You are selected</Txt>
-          {e.joiningDate || e.selectedSalaryPaise ? (
-            <Row gap={10} align="stretch">
-              {e.joiningDate ? <Glass label="First day" value={formatDayIst(e.joiningDate)} /> : null}
-              {e.selectedSalaryPaise ? <Glass label="Salary" value={rupees(e.selectedSalaryPaise)} /> : null}
-            </Row>
-          ) : null}
-          <Txt v="hs">Congratulations! Laboura tells you the next step for joining.</Txt>
-        </Hero>
-      </View>
+      <Board testID="j6-result">
+        <BoardTop label="Result" />
+        <Word size={64} style={{ marginTop: 6 }}>{t2('You are selected')}</Word>
+        {numbers.length > 0 ? <Numbers items={numbers} style={{ marginTop: 8 }} /> : null}
+        <Txt style={{ marginTop: 8 }}>Congratulations! Laboura tells you the next step for joining.</Txt>
+      </Board>
     );
   }
+  const no = e.result === 'not_selected';
   return (
-    <Card gap={10} testID="j6-result">
-      <Pill tone={e.result === 'not_selected' ? 'grey' : 'amber'}>{e.result === 'not_selected' ? 'Not selected' : 'Waiting for the result'}</Pill>
-      <Txt v="small" muted>{e.result === 'not_selected' ? 'Not selected this time. This is not a warning.' : 'The result shows here and under My jobs when the business gives it.'}</Txt>
-      {e.result === 'not_selected' ? <Btn label="See jobs" variant="sec2" size="sm" onPress={() => nav.go('J3Jobs')} testID="j6-more-jobs" /> : null}
-    </Card>
+    <Calm title={no ? 'Not selected' : 'Waiting for the result'} body={no ? 'Not selected this time. This is not a warning.' : 'The result shows here and under My jobs when the business gives it.'} testID="j6-result">
+      {no ? <Btn label="See jobs" variant="line" onPress={() => nav.go('J3Jobs')} style={{ marginTop: 6 }} testID="j6-more-jobs" /> : null}
+    </Calm>
   );
 }
 
@@ -124,7 +124,7 @@ export default function LiveJ6Interview() {
   const done = over !== null || (e !== null && resultDue(e, now));
 
   return (
-    <Screen testID="j6-interview" header={<Header back kicker="Interview" title={visit ? jobLine(visit) : 'Your interview'} />}>
+    <Screen testID="j6-interview" header={<Header back kicker="Interview" title={visit && !done ? undefined : visit ? jobLine(visit) : 'Your interview'} />}>
       {mine.loading ? <Txt v="note" testID="j6-loading">Loading…</Txt> : null}
 
       {mine.error !== null ? (
@@ -142,16 +142,20 @@ export default function LiveJ6Interview() {
             body={wanted ? 'My jobs shows what happened to it.' : undefined}
             testID="j6-none"
           />
-          <Btn label="See my interviews" onPress={() => nav.go('J5Requests')} testID="j6-offers" />
+          <Btn label="See my interviews" variant="line" onPress={() => nav.go('J5Requests')} testID="j6-offers" />
           <Btn label="My jobs" variant="line" onPress={() => nav.go('J7MyJobs')} testID="j6-my-jobs" />
         </>
       ) : null}
 
       {visit ? (
         <>
-          {done ? <ResultPart e={over ?? visit} /> : <VisitHero startsAt={visit.startsAt} kind={interviewKind(visit)} now={now} testID="j6-when" />}
+          {done ? <ResultPart e={over ?? visit} /> : (
+            <VisitHero startsAt={visit.startsAt} kind={interviewKind(visit)} now={now} testID="j6-when">
+              <Txt v="h2" style={{ marginTop: 6 }}>{jobLine(visit)}</Txt>
+            </VisitHero>
+          )}
 
-          <Card gap={0} testID="j6-place">
+          <View testID="j6-place">
             <PlaceBlock
               name={named === null ? 'The details of the business are on their way' : asTyped(named)}
               address={address}
@@ -159,9 +163,10 @@ export default function LiveJ6Interview() {
               pin={visit.latitude !== null && visit.longitude !== null ? { latitude: visit.latitude, longitude: visit.longitude } : null}
               onDirections={directions ? () => void Linking.openURL(directions).catch(() => undefined) : undefined}
               directionsID="j6-directions"
-              beside={<Btn label="Talk to Laboura" variant="green" size="sm" d={ic.phone} flex onPress={() => nav.go('X2Help')} testID="j6-help" />}
+              main={!done}
+              beside={<Btn label="Talk to Laboura" variant="line" d={ic.phone} onPress={() => nav.go('X2Help')} testID="j6-help" />}
             />
-          </Card>
+          </View>
 
           <View testID="j6-job">
             <FactRows
@@ -177,16 +182,13 @@ export default function LiveJ6Interview() {
           {e && !done ? (
             <>
               {e.interviewType === 'phone' && e.startsAt ? (
-                <Card variant="soft">
-                  <Txt v="h2">Good to know</Txt>
-                  <Txt v="small">{t2('Keep your phone on and charged at {time}. No travel needed.', { time: formatTimeIst(e.startsAt) })}</Txt>
-                </Card>
+                <Note tone="info">{t2('Keep your phone on and charged at {time}. No travel needed.', { time: formatTimeIst(e.startsAt) })}</Note>
               ) : null}
               <TimeChange profileId={mine.profileId} e={e} />
-              <Txt v="tiny" muted center>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
+              <Txt v="tiny" muted>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
             </>
           ) : null}
-          <Btn label="I have a problem or feel unsafe" variant="lineDanger" d={ic.warn} onPress={() => nav.go('Q3InterviewIssues', visit.startsAt ? { at: visit.startsAt } : undefined)} testID="j6-problem" />
+          <Btn label="I have a problem or feel unsafe" variant="lineDanger" onPress={() => nav.go('Q3InterviewIssues', visit.startsAt ? { at: visit.startsAt } : undefined)} testID="j6-problem" />
         </>
       ) : null}
     </Screen>
