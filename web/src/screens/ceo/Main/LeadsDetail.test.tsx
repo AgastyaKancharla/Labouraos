@@ -53,14 +53,11 @@ function renderEight(period = periodFor('month', NOW), over: Record<string, unkn
   return api;
 }
 
-describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
-  it('asks for the chosen range, names it in the title, and says answered / not answered on the cards', async () => {
+describe('CEO Home: the Leads full picture (owner, 23 Dec 2026)', () => {
+  it('asks for the chosen range and names it in the title', async () => {
     const api = renderEight();
-    const leads = await screen.findByTestId('h8-leads');
-    expect(await within(leads).findByText('12')).toBeInTheDocument();
-    expect(leads).toHaveTextContent('answered 5 / not answered 7');
-    expect(screen.getByTestId('h8-not-closed')).toHaveTextContent('6 of them waiting for us');
-    expect(screen.getByText('This month at a glance · 1–23 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('This month at a glance · 1–23 Dec')).toBeInTheDocument();
+    await screen.findByTestId('h8-leads-total');
     const call = api.calls('GET /ceo/scoreboard')[0];
     expect(call.query.get('from')).toBe('2026-12-01');
     expect(call.query.get('to')).toBe('2026-12-23');
@@ -83,7 +80,7 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
 
   it('tapping Leads opens the box: bar, needs us now, age, how they came, job seeker or business, trade; each split adds up', async () => {
     renderEight();
-    const tile = await screen.findByTestId('h8-leads');
+    const tile = await screen.findByRole('button', { name: 'Leads' });
     expect(tile).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(tile);
     expect(tile).toHaveAttribute('aria-expanded', 'true');
@@ -111,36 +108,23 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     expect(count('ld-type', 'data-type')).toEqual([3, 2, 7]);
     expect(count('ld-trade', 'data-trade')).toEqual([2, 1, 9]);
     expect(within(box).getByTestId('ld-trade')).toHaveTextContent('Cook');
-    expect(within(box).getByTestId('ld-open-list')).toHaveAttribute('href', '/ceo/leads-today');
-    // The other cards are still links; Calls and Staff now follow the days chosen, so the old "always show today" note is gone.
-    expect(document.querySelectorAll('a.stage')).toHaveLength(8);
+    expect(within(box).getByTestId('ld-open-list')).toHaveAttribute('href', '/ceo/contacted?from=2026-12-01&to=2026-12-23');
     expect(screen.queryByText('Calls and Staff always show today.')).toBeNull();
     // Tapping again, or Close, shuts it.
     await userEvent.click(within(box).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
   });
 
-  it('Could not close opens its own numbers, and opening one closes the other', async () => {
-    renderEight();
-    await userEvent.click(await screen.findByTestId('h8-leads'));
-    await userEvent.click(screen.getByTestId('h8-not-closed'));
-    expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
-    const box = await screen.findByTestId('h8-detail-not-closed');
-    expect(box).toHaveTextContent('Not paid yet · 1–23 Dec');
-    expect(within(box).getByRole('img', { name: 'Answered and not answered' })).toHaveAttribute('data-not-touched', '6');
-  });
-
   it('nobody waiting: says so plainly', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: detail({ notTouched: 0, touched: 12, needsUsNow: { count: 0, oldestWaitingSince: null } }) });
-    await userEvent.click(await screen.findByTestId('h8-leads'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leads' }));
     expect(await screen.findByTestId('ld-needs')).toHaveTextContent('Nobody is waiting. Every lead of these days has been answered.');
   });
 
-  it('an older server without the breakdown: the old card text, and a note instead of a box', async () => {
+  it('an older server without the breakdown: a note instead of the full picture', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: undefined, couldNotCloseDetail: undefined });
-    const tile = await screen.findByTestId('h8-leads');
-    expect(await within(tile).findByText(/one number counts once/)).toBeInTheDocument();
-    await userEvent.click(tile);
+    await screen.findByText('This month at a glance · 1–23 Dec');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leads' }));
     expect(await screen.findByText(/breakdown is not available/)).toBeInTheDocument();
   });
 });

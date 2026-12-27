@@ -213,7 +213,10 @@ describe('the Leads tile: WhatsApp + calls - both = leads, and every number is t
     expect(len({ line: 'both' })).toBe(box.both);
     expect(len({ novelty: 'came_before' })).toBe(box.contactedBefore);
     expect(box.contactedBefore).toBe(1);
-    expect(LEAD_LINES).toHaveLength(9);
+    expect(len({ line: 'calls_answered' })).toBe(box.calls.answered);
+    expect(box.calls.answered).toBe(box.calls.calledBack + box.calls.pickedUp);
+    expect(box.calls.answered + box.calls.notCalledBack).toBe(box.calls.total);
+    expect(LEAD_LINES).toHaveLength(10);
   });
   it('the funnel: each step is a count of these leads, and a step is a filter on the same rows', () => {
     const stepped = [
